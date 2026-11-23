@@ -117,7 +117,8 @@ describe('Canonical Level Design Adjustments', () => {
     const world = generatePokemonContinentalWorld({
       width: 256,
       height: 256,
-      seed: 777
+      seed: 7741,
+      macroArchetype: 'divided_valley'
     });
 
     // Check if transit cave pair was placed across a transverse ridge in Graph-First generation

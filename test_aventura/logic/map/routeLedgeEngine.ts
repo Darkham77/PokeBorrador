@@ -170,6 +170,7 @@ export function generateRouteLedges(options: GenerateLedgesOptions): readonly Le
     for (let dx = 0; dx < runLength; dx++) {
       const cx = sx + dx;
       if (!isCellValidLedgeGround(cx, y) || occupiedCells.has(`${cx}_${y}`)) return false;
+      if (!isCellValidLedgeGround(cx, y - 1) || !isCellValidLedgeGround(cx, y + 1)) return false;
       if (transitableGrid && !transitableGrid[y]?.[cx]) return false;
       if (!allowRoad && pathGrid[y]?.[cx]) return false;
       if (!isPassableCorridor(cx, y - 1) || !isPassableCorridor(cx, y + 1)) return false;
@@ -243,9 +244,14 @@ export function generateRouteLedges(options: GenerateLedgesOptions): readonly Le
       occupiedCells.add(`${cx}_${y}`);
     }
 
-    // Mark margin in occupiedCells to avoid contiguous parallel ledges
-    const LEDGE_PARALLEL_VERTICAL_MARGIN = 2 as const;
-    for (let dx = -1; dx <= runLength; dx++) {
+    // Mark wide margin in occupiedCells so ledge runs stay meaningfully spaced (>= 6 tiles apart)
+    const LEDGE_PARALLEL_VERTICAL_MARGIN = 6 as const;
+    const LEDGE_HORIZONTAL_SPACING_MARGIN = 6 as const;
+    for (
+      let dx = -LEDGE_HORIZONTAL_SPACING_MARGIN;
+      dx < runLength + LEDGE_HORIZONTAL_SPACING_MARGIN;
+      dx++
+    ) {
       for (let dy = -LEDGE_PARALLEL_VERTICAL_MARGIN; dy <= LEDGE_PARALLEL_VERTICAL_MARGIN; dy++) {
         occupiedCells.add(`${chosenStartX + dx}_${y + dy}`);
       }

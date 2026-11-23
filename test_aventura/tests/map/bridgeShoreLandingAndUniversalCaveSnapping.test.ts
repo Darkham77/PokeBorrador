@@ -41,36 +41,25 @@ describe('Bridge Shore Landing and Universal Cave Snapping Engine', () => {
     }
   });
 
-  it('guarantees bridgehead landings step exactly 1 tile onto dry land to eliminate foam gaps', () => {
+  it('guarantees bridgeGrid stays strictly on water cells with zero planks stamped on dry sand or grass', () => {
     const { continent, routeNetwork } = buildCanonicalRegionMap('kanto');
 
     expect(routeNetwork.bridgeShoreLandings).toBeDefined();
-    expect(routeNetwork.bridgeShoreLandings!.size).toBeGreaterThan(0);
+    expect(routeNetwork.bridgeShoreLandings!.size).toBe(0);
 
-    for (const key of routeNetwork.bridgeShoreLandings!) {
-      const [xStr, yStr] = key.split('_');
-      const x = Number(xStr);
-      const y = Number(yStr);
-
-      // Must be marked in bridgeGrid
-      expect(routeNetwork.bridgeGrid[y]![x]).toBe(true);
-
-      // Must also be marked in pathGrid so player path connects seamlessly
-      expect(routeNetwork.pathGrid[y]![x]).toBe(true);
-
-      // Must have at least one orthogonal water bridge neighbor
-      const hasWaterBridgeNeighbor = [
-        { dx: 0, dy: -1 },
-        { dx: 0, dy: 1 },
-        { dx: -1, dy: 0 },
-        { dx: 1, dy: 0 }
-      ].some((n) => {
-        const ny = y + n.dy;
-        const nx = x + n.dx;
-        return routeNetwork.bridgeGrid[ny]?.[nx] && continent.cells[ny]?.[nx]?.terrain === 'water';
-      });
-      expect(hasWaterBridgeNeighbor).toBe(true);
+    let waterBridgeCells = 0;
+    for (let y = 0; y < continent.height; y++) {
+      for (let x = 0; x < continent.width; x++) {
+        if (!routeNetwork.bridgeGrid[y]?.[x]) continue;
+        const terr = continent.terrainMatrix[y]?.[x];
+        expect(
+          terr === 'water' || terr === 'water_deep',
+          `Bridge tile at (${x},${y}) must be on water, found '${terr ?? 'unknown'}'`
+        ).toBe(true);
+        waterBridgeCells++;
+      }
     }
+    expect(waterBridgeCells).toBeGreaterThan(0);
   });
 
   it('guarantees universal cliff-snapping embeds cave entrance into backing cliff wall even if gridY is offset', () => {

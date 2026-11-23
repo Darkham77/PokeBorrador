@@ -71,9 +71,11 @@ const DEEP_SHELF_TRENCH_THRESHOLD = 0.74 as const;
 const DEEP_SHELF_NOISE_MIDPOINT = 0.4 as const;
 const DEEP_SHELF_MIN_ORTHO_NEIGHBORS = 2 as const;
 
-const FRONTIER_ROCK_NOISE_THRESHOLD = 0.48 as const;
-const FRONTIER_STAGGER_HASH_THRESHOLD = 0.36 as const;
-const MAX_STRAIGHT_FRONTIER_ROCK_RUN = 2 as const;
+const FRONTIER_ROCK_NOISE_THRESHOLD = 0.24 as const;
+const FRONTIER_STAGGER_HASH_THRESHOLD = 0.05 as const;
+const MAX_STRAIGHT_FRONTIER_ROCK_RUN = 5 as const;
+const MIN_CONTIGUOUS_REEF_CLUSTER_SIZE = 5 as const;
+const REEF_PRUNE_NEIGHBOR_RADIUS = 2 as const;
 const REEF_DEEP_HALO_HASH_THRESHOLD = 0.22 as const;
 const CALM_ROCK_HASH_THRESHOLD = 0.5 as const;
 const OUTER_REEF_HASH_SEED_OFFSET = 17 as const;
@@ -645,6 +647,70 @@ function enforceZeroBorderEscapeBFS(
 }
 
 /**
+ * Prunes tiny isolated 1-4 rock confetti specks floating disconnected from continuous
+ * FireRed reef chains so coastal barriers read as cohesive rock formations.
+ */
+function pruneDetachedMaritimeSpecks(
+  maritimeRockObstacles: MaritimeRockObstacle[],
+  rockKeys: Set<string>,
+  deepMask: readonly (readonly boolean[])[]
+): void {
+  if (maritimeRockObstacles.length === 0) return;
+
+  const coordSet = new Set<string>(maritimeRockObstacles.map((r) => `${r.x}_${r.y}`));
+  const visited = new Set<string>();
+  const keptKeys = new Set<string>();
+
+  const collectReefComponent = (startX: number, startY: number): string[] => {
+    const queue: GridPoint[] = [{ x: startX, y: startY }];
+    const component: string[] = [];
+    visited.add(`${startX}_${startY}`);
+    while (queue.length > 0) {
+      const cur = queue.pop()!;
+      component.push(`${cur.x}_${cur.y}`);
+      for (let dy = -REEF_PRUNE_NEIGHBOR_RADIUS; dy <= REEF_PRUNE_NEIGHBOR_RADIUS; dy++) {
+        for (let dx = -REEF_PRUNE_NEIGHBOR_RADIUS; dx <= REEF_PRUNE_NEIGHBOR_RADIUS; dx++) {
+          if (dx === 0 && dy === 0) continue;
+          const nk = `${cur.x + dx}_${cur.y + dy}`;
+          if (coordSet.has(nk) && !visited.has(nk)) {
+            visited.add(nk);
+            queue.push({ x: cur.x + dx, y: cur.y + dy });
+          }
+        }
+      }
+    }
+    return component;
+  };
+
+  for (const rock of maritimeRockObstacles) {
+    const startKey = `${rock.x}_${rock.y}`;
+    if (visited.has(startKey)) continue;
+    const component = collectReefComponent(rock.x, rock.y);
+    if (component.length >= MIN_CONTIGUOUS_REEF_CLUSTER_SIZE) {
+      for (const k of component) keptKeys.add(k);
+    }
+  }
+
+  // Keep rocks that belong to continuous reef chains (or sit directly on shallow critical boundaries)
+  const filtered = maritimeRockObstacles.filter((r) => {
+    const k = `${r.x}_${r.y}`;
+    if (keptKeys.has(k)) return true;
+    // If rock sits in deep water halo or isolated speck, prune it so only cohesive chains remain
+    if (deepMask[r.y]?.[r.x]) {
+      rockKeys.delete(k);
+      return false;
+    }
+    rockKeys.delete(k);
+    return false;
+  });
+
+  maritimeRockObstacles.length = 0;
+  for (const r of filtered) {
+    maritimeRockObstacles.push(r);
+  }
+}
+
+/**
  * Seals all navigable coastal waters and Surf routes using impassable `'water_deep'` ocean basins
  * and staggered 8-connected sea-rock limits. Returns newly designated `'water_deep'` grid points.
  */
@@ -668,6 +734,7 @@ export function sealCoastalSeaWithMaritimeRocks(
     surfProtectedGrid,
     rockKeys
   );
+  pruneDetachedMaritimeSpecks(opts.maritimeRockObstacles, rockKeys, deepMask);
   enforceZeroBorderEscapeBFS(opts, oceanMask, deepMask, landDist, rockKeys);
 
   const deepWaterCells: GridPoint[] = [];

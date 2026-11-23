@@ -11,6 +11,28 @@ export interface GridBfsQueueItem {
   readonly d: number;
 }
 
+export function seedGridDistanceField(
+  width: number,
+  height: number,
+  isSeed: (x: number, y: number) => boolean,
+  onSeed?: (x: number, y: number) => void
+): { readonly dist: number[][]; readonly queue: GridBfsQueueItem[] } {
+  const dist: number[][] = Array.from({ length: height }, () =>
+    Array<number>(width).fill(Infinity)
+  );
+  const queue: GridBfsQueueItem[] = [];
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      if (isSeed(x, y)) {
+        dist[y]![x] = 0;
+        queue.push({ x, y, d: 0 });
+        if (onSeed) onSeed(x, y);
+      }
+    }
+  }
+  return { dist, queue };
+}
+
 export function computeGridDistanceField(
   queue: GridBfsQueueItem[],
   dist: number[][],

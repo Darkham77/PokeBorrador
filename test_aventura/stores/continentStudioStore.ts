@@ -61,6 +61,7 @@ import type { ContinentMapResult } from '../logic/map/continentGenerator.ts';
 import {
   executeFullWorkerGeneration,
   executeHealAllWorkerJob,
+  executeParcelBoxWorkerJob,
   executePresetWorkerJob,
   executeRerouteJob,
   type FullWorkerGenerationOutput,
@@ -1289,6 +1290,51 @@ export const useRegionalContinentStudioStore = defineStore('regionalContinentStu
     }
   }
 
+  function loadParcelBoxPrototype(size: 128 | 256 = 128): void {
+    pendingManualMapEdits = null;
+    clearPendingDebounce();
+    resetBusyWorkerIfNeeded();
+    mapDimension.value = size;
+
+    const nextJobId = ++currentJobId.value;
+    isGenerating.value = true;
+    generationPhase.value = 'sculpting';
+    generationProgressPercent.value = 0;
+    statusLabel.value = `${PHASE_STATUS_LABELS.sculpting}...`;
+
+    const parcelParams = {
+      oceanWaterPercentage: oceanWaterPercentage.value,
+      mountainPercentage: mountainPercentage.value,
+      lakeCount: lakeCount.value,
+      poiTargetCount: poiTargetCount.value,
+      allowBridges: allowBridges.value
+    };
+
+    const worker = ensureWorker();
+    if (worker) {
+      const request: WorkerInboundMessage = {
+        type: 'LOAD_PARCEL_BOX_PROTOTYPE',
+        jobId: nextJobId,
+        seed: seed.value,
+        size,
+        params: parcelParams
+      };
+      worker.postMessage(request);
+      return;
+    }
+
+    try {
+      const genOut = executeParcelBoxWorkerJob(seed.value, undefined, size, parcelParams);
+      if (currentJobId.value === nextJobId) {
+        applyGenerationOutput(genOut, false);
+      }
+    } finally {
+      if (currentJobId.value === nextJobId) {
+        isGenerating.value = false;
+      }
+    }
+  }
+
   return {
     // Sliders & State
     seed,
@@ -1386,6 +1432,7 @@ export const useRegionalContinentStudioStore = defineStore('regionalContinentStu
     exportProjectJson,
     importProjectJson,
     loadCanonicalPreset,
+    loadParcelBoxPrototype,
     toggleHealingBrush,
     setHealingBrushDomain,
     setDefectFilterDomain,

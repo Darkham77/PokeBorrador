@@ -15,18 +15,13 @@ import { describe, it, expect } from 'vitest';
 
 import { scanContinentAutotileDefects } from '../../logic/map/autotileDefectScanner.ts';
 import { executeRegionalGenerationJob } from '../../logic/map/continentGenerator.worker.ts';
+import { IMPASSABLE_WILDERNESS_PROP_TYPES } from '../../logic/map/wildernessBoundarySealing.ts';
 import { floodFillGrid, type GridPoint } from '../../logic/utils/gridBfsUtils.ts';
 import type { POINode } from '../../types/map/poiTypes.ts';
 
 const TEST_SEEDS = [42, 100, 2305, 777, 999] as const;
 const TEST_DIMENSIONS = [128, 256, 400] as const;
 const MULTI_SEED_TEST_TIMEOUT_MS = 240_000 as const;
-
-const IMPASSABLE_PROP_TYPE_LIST = ['boulder', 'fence_h', 'fence_v', 'bush', 'sapling'] as const;
-type ImpassablePropType = (typeof IMPASSABLE_PROP_TYPE_LIST)[number];
-const IMPASSABLE_PROP_TYPES: ReadonlySet<ImpassablePropType> = new Set<ImpassablePropType>(
-  IMPASSABLE_PROP_TYPE_LIST
-);
 
 function buildWalkableCollisionGrid(
   result: ReturnType<typeof executeRegionalGenerationJob>
@@ -84,8 +79,7 @@ function buildWalkableCollisionGrid(
     }
     for (const prop of poi.urbanLayout?.props ?? []) {
       if (
-        (IMPASSABLE_PROP_TYPES.has(prop.type as ImpassablePropType) ||
-          prop.prefabFile.includes('fence')) &&
+        (IMPASSABLE_WILDERNESS_PROP_TYPES.has(prop.type) || prop.prefabFile.includes('fence')) &&
         prop.y >= 0 &&
         prop.y < H &&
         prop.x >= 0 &&
@@ -113,8 +107,7 @@ function buildWalkableCollisionGrid(
   // Wilderness props
   for (const prop of wilderness.props) {
     if (
-      (IMPASSABLE_PROP_TYPES.has(prop.type as ImpassablePropType) ||
-        prop.prefabFile.includes('fence')) &&
+      (IMPASSABLE_WILDERNESS_PROP_TYPES.has(prop.type) || prop.prefabFile.includes('fence')) &&
       prop.y >= 0 &&
       prop.y < H &&
       prop.x >= 0 &&

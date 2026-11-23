@@ -44,6 +44,29 @@ const DEEP_FOREST_CLEARANCE_RADIUS = 5 as const;
 const PINE_GLADE_BREAK_NOISE_SCALE = 0.21 as const;
 const PINE_GLADE_BREAK_THRESHOLD = 0.72 as const;
 const BIOME_SEAM_TRANSITION_BUFFER = 1 as const;
+const MAX_ALIGNED_VERTICAL_COLUMN_RUN = 2 as const;
+const VERTICAL_COLUMN_LOOKBACK_ROWS = 7 as const;
+
+function wouldCreateRoboticVerticalColumn(
+  rawTrees: readonly TreePlacement[],
+  x: number,
+  y: number
+): boolean {
+  let alignedCount = 0;
+  let lastY = y;
+  for (let i = rawTrees.length - 1; i >= 0; i--) {
+    const other = rawTrees[i]!;
+    if (y - other.y > VERTICAL_COLUMN_LOOKBACK_ROWS) break;
+    if (other.x === x && lastY - other.y <= 3) {
+      alignedCount++;
+      lastY = other.y;
+      if (alignedCount >= MAX_ALIGNED_VERTICAL_COLUMN_RUN) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
 
 function hasForeignBiomeWithinRadius(
   continent: ContinentMapResult,
@@ -334,9 +357,11 @@ export function placeTreeMasses(ctx: TreeMassPlacementContext): void {
   const treeSpeciesGrid: (string | null)[][] = Array.from({ length: H }, () => Array(W).fill(null));
 
   for (let y = 3; y < H - 4; y += 1) {
-    // Brick-stagger alternating trunk bands so conifers interlock naturally instead of forming vertical lanes
-    const bandParity = (Math.floor(y / TREE_TRUNK_HEIGHT) + Math.abs(continent.seed)) % 2;
-    const xStart = 2 + bandParity;
+    // Organic staggered row offset breaks vertical orchard alignment while preserving dense overlapping walls
+    const bandIdx = Math.floor(y / TREE_TRUNK_HEIGHT);
+    const bandStagger =
+      (Math.imul(bandIdx + 1, 2654435761) ^ Math.imul(continent.seed + 13, 2246822519)) >>> 0;
+    const xStart = 2 + (bandStagger % 2);
     for (let x = xStart; x < W - 4; x += 1) {
       let forceDenseTree = false;
       if (
@@ -349,6 +374,17 @@ export function placeTreeMasses(ctx: TreeMassPlacementContext): void {
       }
 
       if (!forceDenseTree && !forestMask[y]![x]) continue;
+
+      // Break vertical robotic columns by nudging aligned interior candidates onto adjacent staggered x
+      if (wouldCreateRoboticVerticalColumn(rawTrees, x, y)) {
+        const nextRowStillForest =
+          !treeBlocked[y]?.[x + 1] &&
+          continent.terrainMatrix[y]?.[x + 1] === 'grass' &&
+          (continent.heightmap[y]?.[x + 1] ?? 0) === 0;
+        if (nextRowStillForest) {
+          continue;
+        }
+      }
 
       const mBiome = continent.macroBiomes?.biomeGrid[y]?.[x] ?? 'temperate_meadow';
       if (

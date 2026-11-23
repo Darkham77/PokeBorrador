@@ -14,6 +14,7 @@ import type { POINode } from '../../../types/map/poiTypes.ts';
 import type { EmbeddedCorridor } from '../../../types/map/pokemonGraphTypes.ts';
 import type { ContinentMapResult } from '../continentGenerator.ts';
 import { pruneSlicedMountainArtifactsAfterZones } from '../continentMountainEngine.ts';
+import { reclaimInteriorSandToGrass } from '../continentSculptingEngine.ts';
 import { compileGeologicalAutotiling } from '../geologicalAutotilingEngine.ts';
 import {
   applyDeepWaterCellsToContinent,
@@ -48,6 +49,8 @@ interface GridCoordinatePoint {
   readonly y: number;
 }
 
+const PORT_DEPARTURE_EXTRA_SEA_CLEARANCE = 18 as const;
+
 function isPointInHarborBasin(pt: GridCoordinatePoint, pois: readonly POINode[]): boolean {
   for (const p of pois) {
     if (p.type === 'port_dock') {
@@ -55,7 +58,11 @@ function isPointInHarborBasin(pt: GridCoordinatePoint, pois: readonly POINode[])
         pt.x >= p.gridX - PORT_DOCK_EXCLUSION_PADDING_X &&
         pt.x <= p.gridX + p.footprint.width + PORT_DOCK_EXCLUSION_PADDING_X &&
         pt.y >= p.gridY - PORT_DOCK_EXCLUSION_PADDING_TOP &&
-        pt.y <= p.gridY + p.footprint.height + PORT_DOCK_EXCLUSION_PADDING_BOTTOM
+        pt.y <=
+          p.gridY +
+            p.footprint.height +
+            PORT_DOCK_EXCLUSION_PADDING_BOTTOM +
+            PORT_DEPARTURE_EXTRA_SEA_CLEARANCE
       ) {
         return true;
       }
@@ -75,7 +82,6 @@ const SURF_MEANDER_PRIME_B = 17 as const;
 const SURF_MEANDER_PRIME_C = 13 as const;
 const SURF_MEANDER_PRIME_D = 7 as const;
 const DOUBLE_BOARDWALK_MIN_RUN = 5 as const;
-const BRIDGE_SHORE_APRON_MAX_SAND = 2 as const;
 const BRIDGE_LAND_APPROACH_ROAD = 3 as const;
 
 function isStraightAxisRun(
@@ -108,7 +114,7 @@ function isBridgeSpanCompanionAvailable(
   if (y < 0 || y >= H || x < 0 || x >= W) return false;
   if ((heightmap[y]?.[x] ?? 0) !== 0) return false;
   const t = terrainMatrix[y]?.[x];
-  if (t !== 'water' && t !== 'water_deep' && t !== 'sand') return false;
+  if (t !== 'water' && t !== 'water_deep') return false;
   if (isPointInHarborBasin({ x, y }, pois)) return false;
   for (const p of pois) {
     if (
@@ -204,7 +210,6 @@ function stampWaterBridgesForPath(
   ): void => {
     const H = terrainMatrix.length;
     const W = terrainMatrix[0]?.length ?? 0;
-    let sandBridged = 0;
     for (let step = 1; step <= BRIDGE_LAND_APPROACH_ROAD; step++) {
       const idx = endIdx + outStep * step;
       if (idx < 0 || idx >= pathCells.length) break;
@@ -214,15 +219,6 @@ function stampWaterBridgesForPath(
       if ((heightmap[pt.y]?.[pt.x] ?? 0) !== 0) break;
       if (isPointInHarborBasin(pt, pois)) break;
       pathGrid[pt.y]![pt.x] = true;
-      const isSymmetricalSandLanding =
-        step === 1 &&
-        t === 'sand' &&
-        sandBridged < BRIDGE_SHORE_APRON_MAX_SAND &&
-        (!sideOffset || terrainMatrix[pt.y + sideOffset[1]]?.[pt.x + sideOffset[0]] === 'sand');
-      if (isSymmetricalSandLanding) {
-        bridgeGrid[pt.y]![pt.x] = true;
-        sandBridged++;
-      }
       if (sideOffset) {
         const ax = pt.x + sideOffset[0];
         const ay = pt.y + sideOffset[1];
@@ -238,9 +234,6 @@ function stampWaterBridgesForPath(
           at !== 'water_deep'
         ) {
           pathGrid[ay]![ax] = true;
-          if (isSymmetricalSandLanding) {
-            bridgeGrid[ay]![ax] = true;
-          }
         }
       }
     }
@@ -358,10 +351,23 @@ function findExistingCliffCaveSiteNearPoi(
         (continent.heightmap[cy]?.[cx] ?? 0) >= 1 &&
         (continent.heightmap[cy + 1]?.[cx] ?? 0) === 0;
       const frontT = continent.terrainMatrix[cy + 1]?.[cx];
+      const landingT = continent.terrainMatrix[cy + 2]?.[cx];
+      const hasOpenLanding =
+        landingT === 'grass' &&
+        (continent.heightmap[cy + 2]?.[cx] ?? 0) === 0 &&
+        !continent.resolvedMountain?.occupiedFootCells?.[cy + 2]?.[cx];
       const hasBacking =
         (continent.heightmap[cy - 1]?.[cx] ?? 0) >= 1 &&
         (continent.heightmap[cy - 2]?.[cx] ?? 0) >= 1;
-      if (!isSouthWall || !hasBacking || frontT === 'water' || frontT === 'water_deep') continue;
+      if (
+        !isSouthWall ||
+        !hasBacking ||
+        !hasOpenLanding ||
+        frontT === 'water' ||
+        frontT === 'water_deep'
+      ) {
+        continue;
+      }
       if (isNearForeignGuideOrOtherPoi(cx, cy, poi, pois, foreignPathGuide)) continue;
       const nearExistingCave = pois.some(
         (p) =>
@@ -1294,6 +1300,19 @@ export function carveContinentalCorridorsAndPaths(
     return false;
   };
 
+  // Parcel-First Ownership: preserve all settlement building footprints & doorsteps on solid grass
+  const buildingReservedCells = new Set<string>();
+  for (const p of pois) {
+    for (const b of p.urbanLayout?.buildings ?? []) {
+      for (let by = b.y; by < b.y + b.height; by++) {
+        for (let bx = b.x; bx < b.x + b.width; bx++) {
+          buildingReservedCells.add(`${bx}_${by}`);
+        }
+      }
+      buildingReservedCells.add(`${b.doorX}_${b.doorY + 1}`);
+    }
+  }
+
   for (const port of pois) {
     if (port.type !== 'port_dock') continue;
     const minX = Math.max(0, port.gridX - HARBOR_BEACH_PADDING_WEST);
@@ -1306,12 +1325,16 @@ export function carveContinentalCorridorsAndPaths(
 
     for (let y = minY; y <= maxY; y++) {
       for (let x = minX; x <= maxX; x++) {
+        if (buildingReservedCells.has(`${x}_${y}`)) continue;
         if (continent.terrainMatrix[y]?.[x] === 'grass' && isNearHarborWater(x, y)) {
           (continent.terrainMatrix as WaterTerrainKind[][])[y]![x] = 'sand';
         }
       }
     }
   }
+
+  // Reclaim any interior sand pockets stranded far from water back to natural grass
+  reclaimInteriorSandToGrass(continent.terrainMatrix as WaterTerrainKind[][]);
 
   // Clean any 1x1 mountain spires or thin ridges sliced by harbor beaches or port terminals
   pruneSlicedMountainArtifactsAfterZones(
@@ -1329,6 +1352,49 @@ export function carveContinentalCorridorsAndPaths(
     const cR = postCarveResolved.cellDetails[s.y]?.[s.x + 1];
     return cL?.role === 'edge_south_top' && cR?.role === 'edge_south_top';
   });
+
+  // Guarantee any elevated Pokémon League plateau retains a valid connected south cliff staircase
+  for (const poi of pois) {
+    if (poi.type !== 'pokemon_league' || poi.elevation < 1) continue;
+    const minX = Math.max(2, poi.gridX - 4);
+    const maxX = Math.min(width - 4, poi.gridX + poi.footprint.width + 4);
+    const minY = Math.max(2, poi.gridY + 4);
+    const maxY = Math.min(height - 3, poi.gridY + poi.footprint.height + 6);
+    const hasLeagueStair = finalStairs.some(
+      (s) => s.x >= minX && s.x <= maxX && s.y >= minY && s.y <= maxY
+    );
+    if (hasLeagueStair) continue;
+
+    const preferredX = poi.gridX + Math.floor(poi.footprint.width / 2) - 1;
+    let bestStair: { x: number; y: number } | null = null;
+    let bestDist = Infinity;
+    for (let sy = minY; sy <= maxY; sy++) {
+      for (let sx = minX; sx <= maxX; sx++) {
+        const cL = postCarveResolved.cellDetails[sy]?.[sx];
+        const cR = postCarveResolved.cellDetails[sy]?.[sx + 1];
+        if (cL?.role !== 'edge_south_top' || cR?.role !== 'edge_south_top') continue;
+        if (
+          (continent.heightmap[sy + 1]?.[sx] ?? 0) !== 0 ||
+          (continent.heightmap[sy + 1]?.[sx + 1] ?? 0) !== 0
+        ) {
+          continue;
+        }
+        const tL = continent.terrainMatrix[sy + 2]?.[sx];
+        const tR = continent.terrainMatrix[sy + 2]?.[sx + 1];
+        if (tL === 'water' || tL === 'water_deep' || tR === 'water' || tR === 'water_deep') {
+          continue;
+        }
+        const dist = Math.abs(sx - preferredX) + Math.abs(sy - (poi.gridY + poi.footprint.height));
+        if (dist < bestDist) {
+          bestDist = dist;
+          bestStair = { x: sx, y: sy };
+        }
+      }
+    }
+    if (bestStair) {
+      finalStairs.push({ x: bestStair.x, y: bestStair.y, tier: 1 });
+    }
+  }
   (continent as { placedStairs: typeof continent.placedStairs }).placedStairs = finalStairs;
 
   // Phase 8b: Unified Geological Autotiling (Coasts, Cliffs, Deep Water, Macro-Biomes)

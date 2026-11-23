@@ -48,10 +48,15 @@ import {
 } from '../progressionObstacleEngine.ts';
 import { generateRouteLedges, type LedgeRun } from '../routeLedgeEngine.ts';
 import type { MaritimeRockObstacle } from '../routeNetworkEngine.ts';
-import { computeTransitableGrid } from '../transitableGridEngine.ts';
+import {
+  computeTransitableGrid,
+  expandCoastalBeachTransitability
+} from '../transitableGridEngine.ts';
 import {
   anchorUrbanPropsToStreetsAndYards,
+  compileParcelCityFenceFrames,
   filterIsolatedUrbanFences,
+  resolveTallGrassBushSandwiches,
   sanitizeContinentalUrbanFences
 } from '../urbanPavingEngine.ts';
 import { IMPASSABLE_WILDERNESS_PROP_TYPES } from '../wildernessBoundarySealing.ts';
@@ -140,16 +145,18 @@ function reserveAreaWithMargin(
   y: number,
   w: number,
   h: number,
-  transitableGrid: readonly (readonly boolean[])[],
-  reservedCells: Set<string>
+  width: number,
+  height: number,
+  reservedCells: Set<string>,
+  southCanopyPad = 2
 ): void {
-  for (let dy = -1; dy <= h; dy++) {
-    for (let dx = -1; dx <= w; dx++) {
-      const nx = x + dx;
-      const ny = y + dy;
-      if (transitableGrid[ny]?.[nx]) {
-        reservedCells.add(`${nx},${ny}`);
-      }
+  const minY = Math.max(0, y - 1);
+  const maxY = Math.min(height - 1, y + h + southCanopyPad);
+  const minX = Math.max(0, x - 1);
+  const maxX = Math.min(width - 1, x + w);
+  for (let ny = minY; ny <= maxY; ny++) {
+    for (let nx = minX; nx <= maxX; nx++) {
+      reservedCells.add(`${nx},${ny}`);
     }
   }
 }
@@ -178,6 +185,136 @@ function markSandApproachesOnTransitableGrid(
         const row = transitableGrid[cy];
         if (!isCliff && row) {
           row[cx] = true;
+        }
+      }
+    }
+  }
+}
+
+function isDryFlatLandForBypassCheck(continent: ContinentMapResult, x: number, y: number): boolean {
+  const t = continent.terrainMatrix[y]?.[x];
+  if (!t || t === 'water' || t === 'water_deep') return false;
+  return (continent.heightmap[y]?.[x] ?? 0) === 0;
+}
+
+function areLandAnchorsLocallyReachable(
+  anchors: readonly GridCoordPoint[],
+  continent: ContinentMapResult,
+  maxHops: number
+): boolean {
+  if (anchors.length <= 1) return true;
+  const H = continent.height;
+  const W = continent.width;
+  const targetKeys = new Set(anchors.map((a) => `${a.x}_${a.y}`));
+  const start = anchors[0]!;
+  const visited = new Set<string>([`${start.x}_${start.y}`]);
+  const queue: { x: number; y: number; d: number }[] = [{ x: start.x, y: start.y, d: 0 }];
+  let found = 1;
+  const dirs = [
+    [1, 0],
+    [-1, 0],
+    [0, 1],
+    [0, -1]
+  ] as const;
+
+  for (let head = 0; head < queue.length; head++) {
+    const cur = queue[head]!;
+    if (cur.d >= maxHops) continue;
+    for (const [dx, dy] of dirs) {
+      const nx = cur.x + dx;
+      const ny = cur.y + dy;
+      if (nx < 0 || nx >= W || ny < 0 || ny >= H) continue;
+      if (!isDryFlatLandForBypassCheck(continent, nx, ny)) continue;
+      const nk = `${nx}_${ny}`;
+      if (visited.has(nk)) continue;
+      visited.add(nk);
+      if (targetKeys.has(nk)) {
+        found++;
+        if (found === targetKeys.size) return true;
+      }
+      queue.push({ x: nx, y: ny, d: cur.d + 1 });
+    }
+  }
+  return found === targetKeys.size;
+}
+
+/**
+ * Prunes stray non-port boardwalk stubs skimming an outer ocean corner where all dry-land
+ * touchpoints are already trivially connected by adjacent flat beach/grass within <= 14 steps.
+ */
+const MAX_SKIMMING_BRIDGE_COMPONENT_CELLS = 28 as const;
+const MAX_LOCAL_BYPASS_STEPS = 8 as const;
+
+function pruneRedundantCoastSkimmingBridges(
+  bridgeGrid: boolean[][],
+  continent: ContinentMapResult,
+  pois: readonly POINode[]
+): void {
+  const H = bridgeGrid.length;
+  const W = H > 0 ? bridgeGrid[0]!.length : 0;
+  const protectedZones = pois.filter((p) => p.type === 'port_dock' || p.type === 'water_landmark');
+  const isNearProtectedWaterPoi = (x: number, y: number): boolean =>
+    protectedZones.some(
+      (p) =>
+        x >= p.gridX - 10 &&
+        x <= p.gridX + p.footprint.width + 10 &&
+        y >= p.gridY - 10 &&
+        y <= p.gridY + p.footprint.height + 10
+    );
+
+  const visited: boolean[][] = Array.from({ length: H }, () => Array<boolean>(W).fill(false));
+  const dirs = [
+    [1, 0],
+    [-1, 0],
+    [0, 1],
+    [0, -1]
+  ] as const;
+
+  const collectComponent = (
+    startX: number,
+    startY: number
+  ): {
+    readonly comp: GridCoordPoint[];
+    readonly touchesProtected: boolean;
+    readonly landAnchors: Map<string, GridCoordPoint>;
+  } => {
+    const comp: GridCoordPoint[] = [];
+    const queue: GridCoordPoint[] = [{ x: startX, y: startY }];
+    visited[startY]![startX] = true;
+    let touchesProtected = false;
+    const landAnchors = new Map<string, GridCoordPoint>();
+
+    for (let head = 0; head < queue.length; head++) {
+      const cur = queue[head]!;
+      comp.push(cur);
+      if (isNearProtectedWaterPoi(cur.x, cur.y)) touchesProtected = true;
+      for (const [dx, dy] of dirs) {
+        const nx = cur.x + dx;
+        const ny = cur.y + dy;
+        if (nx < 0 || nx >= W || ny < 0 || ny >= H) continue;
+        if (bridgeGrid[ny]?.[nx]) {
+          if (!visited[ny]![nx]) {
+            visited[ny]![nx] = true;
+            queue.push({ x: nx, y: ny });
+          }
+        } else if (isDryFlatLandForBypassCheck(continent, nx, ny)) {
+          landAnchors.set(`${nx}_${ny}`, { x: nx, y: ny });
+        }
+      }
+    }
+    return { comp, touchesProtected, landAnchors };
+  };
+
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) {
+      if (!bridgeGrid[y]?.[x] || visited[y]![x]) continue;
+      const { comp, touchesProtected, landAnchors } = collectComponent(x, y);
+      if (touchesProtected || comp.length > MAX_SKIMMING_BRIDGE_COMPONENT_CELLS) continue;
+      if (
+        areLandAnchorsLocallyReachable([...landAnchors.values()], continent, MAX_LOCAL_BYPASS_STEPS)
+      ) {
+        for (const pt of comp) {
+          bridgeGrid[pt.y]![pt.x] = false;
         }
       }
     }
@@ -236,6 +373,15 @@ export function compileWildernessAndFramingLayer(
     corridorRadius
   );
   markSandApproachesOnTransitableGrid(continent, transitableGrid, sandApproachCells, 1);
+  // Re-run coastal beach absorption after sand approaches so open shoreline ribbons facing ocean
+  // stay clean walkable sand (never lined with parallel sealing logs)
+  expandCoastalBeachTransitability(
+    continent,
+    pois,
+    transitableGrid,
+    continent.width,
+    continent.height
+  );
   (continent as { transitableGrid?: readonly (readonly boolean[])[] }).transitableGrid =
     transitableGrid;
 
@@ -265,8 +411,10 @@ export function compileWildernessAndFramingLayer(
       obs.y,
       obs.width,
       obs.height,
-      transitableGrid,
-      reservedEntityCells
+      continent.width,
+      continent.height,
+      reservedEntityCells,
+      1
     );
     if (obs.flankingProps) {
       reserveFlankingPropsCells(obs.flankingProps, transitableGrid, reservedEntityCells);
@@ -279,16 +427,59 @@ export function compileWildernessAndFramingLayer(
       vig.bounds.y,
       vig.bounds.w,
       vig.bounds.h,
-      transitableGrid,
-      reservedEntityCells
+      continent.width,
+      continent.height,
+      reservedEntityCells,
+      2
     );
   }
 
-  const wilderness = generateWildernessLayer(continent, pois, pathGrid, {
+  const rawWilderness = generateWildernessLayer(continent, pois, pathGrid, {
     seed,
     transitableGrid,
     reservedEntityCells
   });
+
+  // Unified WorldOccupancyBoard post-pass:
+  // 1. Prune any tree (trunk OR canopy) touching a microVignette or mountain cliff/foot.
+  // 2. Prune any prop sitting inside tall grass or any bush sandwiched >=2 cardinal sides by tall grass.
+  const cleanTrees = rawWilderness.trees.filter((t) => {
+    const overhang = Math.max(0, t.height - 2);
+    const tMinY = t.y - overhang;
+    const tMaxY = t.y + 2;
+    for (const vig of microVignettes) {
+      const hitsVig = !(
+        t.x + t.width <= vig.bounds.x ||
+        t.x >= vig.bounds.x + vig.bounds.w ||
+        tMaxY <= vig.bounds.y ||
+        tMinY >= vig.bounds.y + vig.bounds.h
+      );
+      if (hitsVig) return false;
+    }
+    for (let cy = tMinY; cy < tMaxY; cy++) {
+      for (let cx = t.x; cx < t.x + t.width; cx++) {
+        if (
+          (continent.heightmap[cy]?.[cx] ?? 0) > 0 ||
+          continent.resolvedMountain.occupiedFootCells[cy]?.[cx]
+        ) {
+          return false;
+        }
+      }
+    }
+    return true;
+  });
+
+  const cleanProps = resolveTallGrassBushSandwiches(
+    rawWilderness.tallGrassGrid,
+    rawWilderness.props,
+    transitableGrid
+  );
+
+  const wilderness: WildernessLayerResult = {
+    ...rawWilderness,
+    trees: cleanTrees,
+    props: cleanProps
+  };
 
   return {
     wilderness,
@@ -415,7 +606,13 @@ export function generatePokemonContinentalWorld(
     seed
   });
 
-  // Phase 8b: Heal any residual biome slivers or diagonal pinches while widening/preserving route bridges
+  // Phase 8b: Prune redundant outer-corner boardwalk stubs BEFORE healing so any leftover
+  // 1-tile shore path slivers are healed cleanly in the same pass.
+  pruneRedundantCoastSkimmingBridges(
+    settlementPois.bridgeGrid,
+    signatureContinent,
+    settlementPois.pois
+  );
   const healed = healAllContinentDefects(signatureContinent, carvedCorridors.pathGrid, {
     pois: settlementPois.pois,
     bridgeGrid: settlementPois.bridgeGrid,
@@ -423,7 +620,63 @@ export function generatePokemonContinentalWorld(
   });
   const finalContinent = healed.continent;
   const pathGrid = healed.pathGrid;
-  const finalBridgeGrid = healed.bridgeGrid ?? settlementPois.bridgeGrid;
+  // Preserve a valid 2x2 doorstep road apron for paired transit caves if healing or stray-path sweeping trimmed it
+  const stampTransitCaveApron = (poi: POINode): void => {
+    if (poi.type !== 'cave_entrance' || !poi.transitPairId) return;
+    const doorX = poi.gridX;
+    const doorY = poi.gridY + 1;
+    if (pathGrid[doorY]?.[doorX] || pathGrid[doorY + 1]?.[doorX]) return;
+    const candidateAnchors: readonly (readonly [number, number])[] = [
+      [doorX, doorY + 1],
+      [doorX - 1, doorY + 1],
+      [doorX, doorY],
+      [doorX - 1, doorY]
+    ];
+    for (const [baseX, baseY] of candidateAnchors) {
+      const cells: readonly (readonly [number, number])[] = [
+        [baseX, baseY],
+        [baseX + 1, baseY],
+        [baseX, baseY + 1],
+        [baseX + 1, baseY + 1]
+      ];
+      const allFlatGrass = cells.every(([cx, cy]) => {
+        if (cx < 0 || cx >= width || cy < 0 || cy >= height) return false;
+        const t = finalContinent.terrainMatrix[cy]?.[cx];
+        const elev = finalContinent.heightmap[cy]?.[cx] ?? 0;
+        const isFoot = Boolean(finalContinent.resolvedMountain.occupiedFootCells[cy]?.[cx]);
+        return t === 'grass' && elev === 0 && !isFoot;
+      });
+      if (!allFlatGrass) continue;
+      const createsDiagonalPinch =
+        (Boolean(pathGrid[baseY - 1]?.[baseX - 1]) &&
+          !pathGrid[baseY - 1]?.[baseX] &&
+          !pathGrid[baseY]?.[baseX - 1]) ||
+        (Boolean(pathGrid[baseY - 1]?.[baseX + 2]) &&
+          !pathGrid[baseY - 1]?.[baseX + 1] &&
+          !pathGrid[baseY]?.[baseX + 2]) ||
+        (Boolean(pathGrid[baseY + 2]?.[baseX - 1]) &&
+          !pathGrid[baseY + 2]?.[baseX] &&
+          !pathGrid[baseY + 1]?.[baseX - 1]) ||
+        (Boolean(pathGrid[baseY + 2]?.[baseX + 2]) &&
+          !pathGrid[baseY + 2]?.[baseX + 1] &&
+          !pathGrid[baseY + 1]?.[baseX + 2]);
+      if (createsDiagonalPinch) continue;
+      for (const [cx, cy] of cells) {
+        pathGrid[cy]![cx] = true;
+      }
+      return;
+    }
+  };
+  for (const poi of settlementPois.pois) {
+    stampTransitCaveApron(poi);
+  }
+  const finalBridgeGrid = (healed.bridgeGrid ?? settlementPois.bridgeGrid).map((row, y) =>
+    row.map((isBridge, x) => {
+      if (!isBridge) return false;
+      const t = finalContinent.terrainMatrix[y]?.[x];
+      return t === 'water' || t === 'water_deep';
+    })
+  );
   const sandApproachCells = preHealCorridorCells.filter(
     (pt) =>
       finalContinent.terrainMatrix[pt.y]?.[pt.x] === 'sand' &&
@@ -463,12 +716,26 @@ export function generatePokemonContinentalWorld(
         (!transitableMask || transitableMask[p.y]?.[p.x])
       )
   );
-  const { pois: fenceSanitizedPois, wildernessProps: finalProps } = sanitizeContinentalUrbanFences(
+  const fencedPois = compileParcelCityFenceFrames(
     cleanedPois,
     finalContinent,
+    pathGrid,
+    finalBridgeGrid,
+    framing.wilderness.trees,
     prunedProps
   );
+  const { pois: fenceSanitizedPois, wildernessProps: fenceSanitizedProps } =
+    sanitizeContinentalUrbanFences(fencedPois, finalContinent, prunedProps);
+  const finalProps = resolveTallGrassBushSandwiches(
+    framing.wilderness.tallGrassGrid,
+    fenceSanitizedProps,
+    transitableMask
+  );
   const finalPois = anchorUrbanPropsToStreetsAndYards(fenceSanitizedPois);
+  // Preserve 2x2 doorstep road apron for paired transit caves even if stray-path sweeping trimmed it
+  for (const poi of finalPois) {
+    stampTransitCaveApron(poi);
+  }
   const cleanWilderness = {
     ...framing.wilderness,
     props: finalProps

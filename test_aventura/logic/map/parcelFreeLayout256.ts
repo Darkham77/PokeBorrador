@@ -1,0 +1,1368 @@
+/**
+ * test_aventura/logic/map/parcelFreeLayout256.ts
+ *
+ * TRULY FREE PROCEDURAL 256x256 PARCEL REGION GENERATOR (BLOCK 2 — ASYMMETRIC GEOGRAPHY)
+ *
+ * Composes genuinely distinct Pokémon regional geographies per seed without rigid 4x4 symmetry:
+ *   - Irregular band widths + diagonal brick-stagger + wide AABB-guarded city jitter
+ *   - Asymmetric macro-silhouettes ('organic_arc', 'twin_valleys', 'diagonal_sweep', 'coastal_peninsula', 'grand_ring')
+ *   - 6-11 mainland cities + Pokémon League (graph-farthest city) + Harbor City
+ *   - 1-2 detached Badge 5+ Surf Islands on ANY open ocean flank (North, East, West, or South)
+ *   - Long coastal Silence-Bridge crossings over open ocean bays/straits
+ *   - Dual-mouth mountain tunnel caves piercing a shared massif between distinct valleys
+ *   - Authentic FireRed Route Gatehouses, multi-axis rivers & hidden deep-forest lakes
+ */
+
+import type { DisplayText } from '@francogp/auditor';
+
+import {
+  resolveRegionalClimateProfile,
+  type ParcelSliderOverrides,
+  type RegionalClimateProfile
+} from './parcelClimateProfiles.ts';
+import {
+  buildIrregularBandLayout,
+  buildSurfCityBlueprints,
+  computeAsymmetricCityBox,
+  FREE_LAYOUT_SHAPES,
+  pickFrom,
+  planMultiCoastSurfIslands,
+  rectsOverlapWithPad,
+  scoreShapeSectorBias,
+  sectorKey,
+  snapEven,
+  tryAttachCoastalBayBridge,
+  tryBuildDualMouthMountainTunnel,
+  type FreeLayoutShape,
+  type IrregularBandLayout,
+  type PlacedSectorCity,
+  type SectorCoord
+} from './parcelFreeLayoutFeatures.ts';
+import type { RectBox } from './parcelOccupancyBoard.ts';
+import {
+  createParcelRng,
+  PARCEL_LEAGUE_STYLES,
+  type BayCutoutSpec,
+  type CityParcelBlueprint,
+  type CityPersonality,
+  type CityStreetPattern,
+  type MountainMassifSpec,
+  type ParcelLeagueStyle,
+  type ParcelRegionBlueprint,
+  type RouteGateSpec,
+  type RouteParcelBlueprint,
+  type RoutePersonality
+} from './parcelRegionLayouts.ts';
+
+const GRID_COLS = 4 as const;
+const GRID_ROWS = 4 as const;
+
+const TOWN_NAMES_POOL = [
+  'Ciudad Central',
+  'Villa Roble',
+  'Ciudad Cumbre',
+  'Pueblo Sierra',
+  'Ciudad Mirador',
+  'Aldea Bosque',
+  'Ciudad Brisa',
+  'Villa Cristal',
+  'Ciudad Azafrán',
+  'Pueblo Prado'
+] as const;
+
+const SURF_ISLAND_NAMES = ['Isla Coral (Medalla 5+)', 'Isla Sol (Medalla 6+)'] as const;
+
+const ROUTE_PERSONALITY_POOL: readonly RoutePersonality[] = [
+  'classic_meadow',
+  'cascading_ledges',
+  'forest_fork',
+  'flower_gardens',
+  'mountain_pass',
+  'coastal_breeze'
+];
+
+function shuffle<T>(items: readonly T[], rng: () => number): T[] {
+  const arr = [...items];
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    const tmp = arr[i]!;
+    arr[i] = arr[j]!;
+    arr[j] = tmp;
+  }
+  return arr;
+}
+
+function getOrthoNeighbors(col: number, row: number): SectorCoord[] {
+  const res: SectorCoord[] = [];
+  if (col > 0) res.push({ col: col - 1, row });
+  if (col < GRID_COLS - 1) res.push({ col: col + 1, row });
+  if (row > 0) res.push({ col, row: row - 1 });
+  if (row < GRID_ROWS - 1) res.push({ col, row: row + 1 });
+  return res;
+}
+
+function computeGraphDistances(
+  startKey: string,
+  adjacency: ReadonlyMap<string, ReadonlySet<string>>
+): Map<string, number> {
+  const dist = new Map<string, number>();
+  dist.set(startKey, 0);
+  const queue: string[] = [startKey];
+  let head = 0;
+  while (head < queue.length) {
+    const curr = queue[head++]!;
+    const d = dist.get(curr)!;
+    for (const nb of adjacency.get(curr) ?? []) {
+      if (!dist.has(nb)) {
+        dist.set(nb, d + 1);
+        queue.push(nb);
+      }
+    }
+  }
+  return dist;
+}
+
+function resolveMacroShape(seed: number, profile: RegionalClimateProfile): FreeLayoutShape {
+  if (profile.archetype === 'alpine_cordillera') return 'twin_valleys';
+  if (profile.archetype === 'archipelago_coast') {
+    return seed % 2 === 0 ? 'coastal_peninsula' : 'organic_arc';
+  }
+  return FREE_LAYOUT_SHAPES[Math.abs(seed * 5 + Math.trunc(seed / 3)) % FREE_LAYOUT_SHAPES.length]!;
+}
+
+const LAYOUT_256_TUNING = {
+  frontierRngWeight: 1.6,
+  frontierNewAxisBonus: 1.8,
+  frontierClusterPenalty: 0.7,
+  minFoothillVerticalSpan: 8,
+  minFoothillEastClearance: 6,
+  minFoothillWestClearance: 8,
+  starterW: 28,
+  starterH: 22,
+  leagueW: 26,
+  leagueH: 18,
+  harborW: 32,
+  harborH: 22,
+  metropolisW: 36,
+  metropolisH: 26,
+  gardenW: 32,
+  gardenH: 22,
+  harborSouthGateRel: 14,
+  riverSpawnProb: 0.72,
+  routeBoxLateralPad: 8,
+  vertGateW: 6,
+  vertGateH: 7,
+  horizGateW: 8,
+  leaguePlateauWPad: 6,
+  leagueDefaultStairOffset: 12
+} as const;
+
+function clampHorizontalRouteSpan(
+  startY: number,
+  endY: number,
+  minRoadX: number,
+  maxRoadX: number,
+  initBoxX: number,
+  initMaxX: number,
+  topBox: RectBox,
+  botBox: RectBox,
+  placedBoxes: readonly RectBox[]
+): { readonly boxX: number; readonly desiredMaxX: number } {
+  let boxX = initBoxX;
+  let desiredMaxX = initMaxX;
+  for (const other of placedBoxes) {
+    if (other === topBox || other === botBox) continue;
+    if (other.y >= endY || other.y + other.h <= startY) continue;
+    if (other.x + other.w <= minRoadX && boxX < other.x + other.w + 2) {
+      boxX = snapEven(other.x + other.w + 2);
+    }
+    if (other.x >= maxRoadX && desiredMaxX > other.x - 2) {
+      desiredMaxX = snapEven(other.x - 2);
+    }
+  }
+  return { boxX, desiredMaxX };
+}
+
+function clampVerticalRouteSpan(
+  startX: number,
+  endX: number,
+  minRoadY: number,
+  maxRoadY: number,
+  initBoxY: number,
+  initMaxY: number,
+  leftBox: RectBox,
+  rightBox: RectBox,
+  placedBoxes: readonly RectBox[]
+): { readonly boxY: number; readonly desiredMaxY: number } {
+  let boxY = initBoxY;
+  let desiredMaxY = initMaxY;
+  for (const other of placedBoxes) {
+    if (other === leftBox || other === rightBox) continue;
+    if (other.x >= endX || other.x + other.w <= startX) continue;
+    if (other.y + other.h <= minRoadY && boxY < other.y + other.h + 2) {
+      boxY = snapEven(other.y + other.h + 2);
+    }
+    if (other.y >= maxRoadY && desiredMaxY > other.y - 2) {
+      desiredMaxY = snapEven(other.y - 2);
+    }
+  }
+  return { boxY, desiredMaxY };
+}
+
+function growMainlandGraph(
+  allMainlandSectors: readonly SectorCoord[],
+  oceanSectorKeys: ReadonlySet<string>,
+  targetMainlandCities: number,
+  shape: FreeLayoutShape,
+  seedParity: number,
+  rng: () => number
+): {
+  readonly selectedKeys: Set<string>;
+  readonly selectedCoords: SectorCoord[];
+  readonly treeEdges: [string, string][];
+  readonly adjacency: Map<string, Set<string>>;
+} {
+  const startSeedSector = pickFrom(allMainlandSectors, rng);
+  const selectedKeys = new Set<string>([sectorKey(startSeedSector.col, startSeedSector.row)]);
+  const selectedCoords: SectorCoord[] = [startSeedSector];
+  const treeEdges: [string, string][] = [];
+
+  while (selectedCoords.length < targetMainlandCities) {
+    const frontier: { from: SectorCoord; to: SectorCoord; score: number }[] = [];
+    const usedCols = new Set<number>(selectedCoords.map((s) => s.col));
+    const usedRows = new Set<number>(selectedCoords.map((s) => s.row));
+
+    for (const s of selectedCoords) {
+      for (const nb of getOrthoNeighbors(s.col, s.row)) {
+        const k = sectorKey(nb.col, nb.row);
+        if (oceanSectorKeys.has(k) || selectedKeys.has(k)) continue;
+        let score =
+          rng() * LAYOUT_256_TUNING.frontierRngWeight +
+          scoreShapeSectorBias(shape, nb.col, nb.row, seedParity);
+        if (!usedCols.has(nb.col)) score += LAYOUT_256_TUNING.frontierNewAxisBonus;
+        if (!usedRows.has(nb.row)) score += LAYOUT_256_TUNING.frontierNewAxisBonus;
+        const adjSelectedCount = getOrthoNeighbors(nb.col, nb.row).filter((x) =>
+          selectedKeys.has(sectorKey(x.col, x.row))
+        ).length;
+        score -= adjSelectedCount * LAYOUT_256_TUNING.frontierClusterPenalty;
+        frontier.push({ from: s, to: nb, score });
+      }
+    }
+    if (frontier.length === 0) break;
+    frontier.sort((a, b) => b.score - a.score);
+    const topPool = frontier.slice(0, Math.min(2, frontier.length));
+    const chosen = pickFrom(topPool, rng);
+    const toKey = sectorKey(chosen.to.col, chosen.to.row);
+    selectedKeys.add(toKey);
+    selectedCoords.push(chosen.to);
+    treeEdges.push([sectorKey(chosen.from.col, chosen.from.row), toKey]);
+  }
+
+  const adjacency = new Map<string, Set<string>>();
+  for (const k of selectedKeys) adjacency.set(k, new Set<string>());
+  for (const [a, b] of treeEdges) {
+    adjacency.get(a)!.add(b);
+    adjacency.get(b)!.add(a);
+  }
+
+  return { selectedKeys, selectedCoords, treeEdges, adjacency };
+}
+
+function buildSingleMouthScenicMassif(opts: {
+  readonly s: SectorCoord;
+  readonly bands: IrregularBandLayout;
+  readonly anchorNb: SectorCoord;
+  readonly anchorCity: PlacedSectorCity;
+  readonly mw: number;
+  readonly mh: number;
+  readonly routeNumber: number;
+  readonly allCityBoxes: readonly RectBox[];
+  readonly existingRouteBoxes: readonly RectBox[];
+  readonly existingMassifBoxes: readonly RectBox[];
+  readonly bayCutouts: readonly BayCutoutSpec[];
+  readonly portEsplanadeBox: RectBox;
+}): {
+  readonly massif: MountainMassifSpec;
+  readonly route: RouteParcelBlueprint;
+  readonly fBoxY: number;
+  readonly fBoxH: number;
+  readonly mx: number;
+} | null {
+  const { s, bands, anchorNb, anchorCity, mw, mh, routeNumber } = opts;
+  const originX = bands.colOrigins[s.col]!;
+  const bandW = bands.colSizes[s.col]!;
+  const originY = bands.rowOrigins[s.row]!;
+  const bandH = bands.rowSizes[s.row]!;
+
+  const obstacles: readonly RectBox[] = [
+    ...opts.allCityBoxes,
+    ...opts.existingRouteBoxes,
+    ...opts.existingMassifBoxes,
+    opts.portEsplanadeBox
+  ];
+  const isClearMassif = (box: RectBox): boolean => {
+    for (const ob of obstacles) {
+      if (rectsOverlapWithPad(box, ob, 4)) return false;
+    }
+    for (const bay of opts.bayCutouts) {
+      const bayBox: RectBox = {
+        x: bay.minX,
+        y: bay.minY,
+        w: bay.maxX - bay.minX + 1,
+        h: bay.maxY - bay.minY + 1
+      };
+      if (rectsOverlapWithPad(box, bayBox, 4)) return false;
+    }
+    return true;
+  };
+  const isClearSeg = (seg: RectBox, massifBox: RectBox): boolean => {
+    if (seg.w < 6 || seg.h < 6) return false;
+    if (rectsOverlapWithPad(seg, massifBox, 0)) return false;
+    if (rectsOverlapWithPad(seg, opts.portEsplanadeBox, 2)) return false;
+    for (const c of opts.allCityBoxes) {
+      if (c === anchorCity.box) continue;
+      if (rectsOverlapWithPad(seg, c, 2)) return false;
+    }
+    for (const rBox of opts.existingRouteBoxes) {
+      if (rectsOverlapWithPad(seg, rBox, 1)) return false;
+    }
+    for (const bay of opts.bayCutouts) {
+      const bayBox: RectBox = {
+        x: bay.minX,
+        y: bay.minY,
+        w: bay.maxX - bay.minX + 1,
+        h: bay.maxY - bay.minY + 1
+      };
+      if (rectsOverlapWithPad(seg, bayBox, 2)) return false;
+    }
+    return true;
+  };
+
+  if (anchorNb.row === s.row + 1) {
+    const gateRel = anchorCity.gateways.north ?? anchorCity.gateways.south ?? 12;
+    const gateX = anchorCity.box.x + gateRel;
+    const mx = snapEven(Math.max(originX + 4, Math.min(originX + bandW - mw - 4, gateX - mw + 10)));
+    const my = snapEven(originY + Math.max(6, Math.floor((bandH - mh) / 2) - 4));
+    const mBox: RectBox = { x: mx, y: my, w: mw, h: mh };
+    if (!isClearMassif(mBox)) return null;
+    const stairX = mx + mw - 6;
+    const caveX = stairX - 4;
+    const trailStartY = my + mh;
+    const trailEndY = anchorCity.box.y;
+    if (trailEndY - trailStartY < LAYOUT_256_TUNING.minFoothillVerticalSpan) return null;
+    const fBoxX = snapEven(Math.min(caveX, gateX) - 6);
+    const fBoxW = snapEven(Math.max(14, Math.max(caveX, gateX) + 8 - fBoxX));
+    const seg: RectBox = { x: fBoxX, y: trailStartY, w: fBoxW, h: trailEndY - trailStartY };
+    if (!isClearSeg(seg, mBox)) return null;
+    anchorCity.gateways.north = gateRel;
+    const midY = snapEven(trailStartY + Math.floor((trailEndY - trailStartY) / 2));
+    return {
+      massif: { box: mBox, stairX, isLeaguePlateau: false },
+      route: {
+        id: `route_${routeNumber}` as DisplayText,
+        fromId: anchorCity.id,
+        toId: anchorCity.id,
+        routeNumber,
+        personality: 'mountain_pass',
+        segments: [seg],
+        pathWaypoints:
+          caveX === gateX
+            ? [
+                { x: caveX, y: trailStartY + 1 },
+                { x: gateX, y: trailEndY }
+              ]
+            : [
+                { x: caveX, y: trailStartY + 1 },
+                { x: caveX, y: midY },
+                { x: gateX, y: midY },
+                { x: gateX, y: trailEndY }
+              ]
+      },
+      fBoxY: trailStartY,
+      fBoxH: trailEndY - trailStartY,
+      mx
+    };
+  }
+
+  if (anchorNb.col === s.col - 1) {
+    const gateRel =
+      anchorCity.gateways.east ??
+      anchorCity.gateways.west ??
+      (anchorCity.personality === 'harbor_city' ? 6 : 8);
+    const gateY = anchorCity.box.y + gateRel;
+    const mx = snapEven(originX + 10);
+    const my = snapEven(Math.max(originY + 4, gateY - mh - 2));
+    const mBox: RectBox = { x: mx, y: my, w: mw, h: mh };
+    if (!isClearMassif(mBox)) return null;
+    const stairX = mx + mw - 6;
+    const caveX = stairX - 4;
+    const trailY = my + mh + 2;
+    const startX = anchorCity.box.x + anchorCity.box.w;
+    if (caveX - startX < LAYOUT_256_TUNING.minFoothillEastClearance) return null;
+    const fBoxY = snapEven(Math.min(gateY, trailY) - 4);
+    const fBoxH = snapEven(Math.max(12, Math.max(gateY, trailY) + 6 - fBoxY));
+    const seg: RectBox = { x: startX, y: fBoxY, w: snapEven(caveX + 8 - startX), h: fBoxH };
+    if (!isClearSeg(seg, mBox)) return null;
+    anchorCity.gateways.east = gateRel;
+    const bendX = snapEven(startX + 4);
+    return {
+      massif: { box: mBox, stairX, isLeaguePlateau: false },
+      route: {
+        id: `route_${routeNumber}` as DisplayText,
+        fromId: anchorCity.id,
+        toId: anchorCity.id,
+        routeNumber,
+        personality: 'mountain_pass',
+        segments: [seg],
+        pathWaypoints:
+          gateY === trailY
+            ? [
+                { x: startX - 1, y: gateY },
+                { x: caveX, y: trailY },
+                { x: caveX, y: my + mh + 1 }
+              ]
+            : [
+                { x: startX - 1, y: gateY },
+                { x: bendX, y: gateY },
+                { x: bendX, y: trailY },
+                { x: caveX, y: trailY },
+                { x: caveX, y: my + mh + 1 }
+              ]
+      },
+      fBoxY,
+      fBoxH,
+      mx
+    };
+  }
+
+  if (anchorNb.col === s.col + 1) {
+    const gateRel =
+      anchorCity.gateways.west ??
+      anchorCity.gateways.east ??
+      (anchorCity.personality === 'harbor_city' ? 6 : 8);
+    const gateY = anchorCity.box.y + gateRel;
+    const mx = snapEven(originX + 8);
+    const my = snapEven(Math.max(originY + 4, gateY - mh - 2));
+    const mBox: RectBox = { x: mx, y: my, w: mw, h: mh };
+    if (!isClearMassif(mBox)) return null;
+    const stairX = mx + mw - 6;
+    const caveX = stairX - 4;
+    const trailY = my + mh + 2;
+    const endX = anchorCity.box.x;
+    const fBoxX = snapEven(caveX - 4);
+    if (endX - fBoxX < LAYOUT_256_TUNING.minFoothillWestClearance) return null;
+    const fBoxY = snapEven(Math.min(gateY, trailY) - 4);
+    const fBoxH = snapEven(Math.max(12, Math.max(gateY, trailY) + 6 - fBoxY));
+    const seg: RectBox = { x: fBoxX, y: fBoxY, w: snapEven(endX - fBoxX), h: fBoxH };
+    if (!isClearSeg(seg, mBox)) return null;
+    anchorCity.gateways.west = gateRel;
+    const bendX = snapEven(endX - 6);
+    return {
+      massif: { box: mBox, stairX, isLeaguePlateau: false },
+      route: {
+        id: `route_${routeNumber}` as DisplayText,
+        fromId: anchorCity.id,
+        toId: anchorCity.id,
+        routeNumber,
+        personality: 'mountain_pass',
+        segments: [seg],
+        pathWaypoints:
+          gateY === trailY
+            ? [
+                { x: caveX, y: my + mh + 1 },
+                { x: caveX, y: trailY },
+                { x: endX, y: gateY }
+              ]
+            : [
+                { x: caveX, y: my + mh + 1 },
+                { x: caveX, y: trailY },
+                { x: bendX, y: trailY },
+                { x: bendX, y: gateY },
+                { x: endX, y: gateY }
+              ]
+      },
+      fBoxY,
+      fBoxH,
+      mx
+    };
+  }
+
+  return null;
+}
+
+export type ParcelFreeLayout256Params = ParcelSliderOverrides;
+
+/**
+ * Generates a genuinely free-form, asymmetric 256x256 Parcel Region Blueprint with:
+ *   - Broken 4x4 grid symmetry (irregular bands + diagonal stagger + wide jitter + macro-shapes)
+ *   - Multi-coast Badge 5+ Surf Islands (North, South, East, or West ocean flanks)
+ *   - Long coastal Silence-Bridge bay crossings
+ *   - Dual-mouth mountain tunnel caves piercing massifs between distinct valleys
+ */
+export function buildFreeParcelRegion256(
+  seed: number,
+  explicitLeagueStyle?: ParcelLeagueStyle,
+  params: ParcelFreeLayout256Params = {},
+  precomputedProfile?: RegionalClimateProfile
+): ParcelRegionBlueprint {
+  const W = 256;
+  const H = 256;
+  const rng = createParcelRng(seed * 104729 + 31337);
+  const profile = precomputedProfile ?? resolveRegionalClimateProfile(seed, params);
+  const bands = buildIrregularBandLayout(rng);
+  const shape = resolveMacroShape(seed, profile);
+
+  // 1. Place 1 or 2 Badge 5+ Surf Islands on ANY open ocean flank (North, East, West, or South)!
+  const surfPlans = planMultiCoastSurfIslands({
+    surfCount: profile.surfIslandCount,
+    seed,
+    bands,
+    rng,
+    mapW: W,
+    mapH: H
+  });
+  const oceanSectorKeys = new Set<string>(
+    surfPlans.map((p) => sectorKey(p.coord.col, p.coord.row))
+  );
+  const surfBoxes: readonly RectBox[] = surfPlans.map((p) => p.box);
+
+  // Reserve 1 coastal bay sector (not already occupied by Surf Islands) for organic bays / coastal bridges
+  const extraBayCandidates: SectorCoord[] = [
+    { col: 1, row: 3 },
+    { col: 2, row: 3 },
+    { col: 1, row: 0 },
+    { col: 2, row: 0 },
+    { col: 0, row: 1 },
+    { col: 3, row: 1 },
+    { col: 0, row: 2 },
+    { col: 3, row: 2 }
+  ].filter((c) => !oceanSectorKeys.has(sectorKey(c.col, c.row)));
+  const extraBaySector =
+    extraBayCandidates.length > 0 && rng() > 0.25 ? pickFrom(extraBayCandidates, rng) : null;
+  if (extraBaySector) {
+    oceanSectorKeys.add(sectorKey(extraBaySector.col, extraBaySector.row));
+  }
+
+  // 2. Grow an asymmetric connected mainland graph across remaining sectors
+  const allMainlandSectors: SectorCoord[] = [];
+  for (let r = 0; r < GRID_ROWS; r++) {
+    for (let c = 0; c < GRID_COLS; c++) {
+      if (!oceanSectorKeys.has(sectorKey(c, r))) {
+        allMainlandSectors.push({ col: c, row: r });
+      }
+    }
+  }
+
+  const targetMainlandCities = Math.max(
+    6,
+    Math.min(Math.min(11, allMainlandSectors.length - 2), profile.targetMainlandCities)
+  );
+  const { selectedKeys, selectedCoords, treeEdges, adjacency } = growMainlandGraph(
+    allMainlandSectors,
+    oceanSectorKeys,
+    targetMainlandCities,
+    shape,
+    Math.abs(seed) % 2,
+    rng
+  );
+
+  // 3. Choose Starter Town (prefer leaf), Pokémon League (graph-farthest), and scenic loops
+  const sortedByDegree = [...selectedCoords].sort(
+    (a, b) =>
+      adjacency.get(sectorKey(a.col, a.row))!.size - adjacency.get(sectorKey(b.col, b.row))!.size
+  );
+  const starterCoord = pickFrom(sortedByDegree.slice(0, Math.min(3, sortedByDegree.length)), rng);
+  const starterKey = sectorKey(starterCoord.col, starterCoord.row);
+
+  const distFromStarter = computeGraphDistances(starterKey, adjacency);
+  const farthestSorted = [...selectedCoords]
+    .filter((s) => sectorKey(s.col, s.row) !== starterKey)
+    .sort((a, b) => {
+      const da = distFromStarter.get(sectorKey(a.col, a.row)) ?? 0;
+      const db = distFromStarter.get(sectorKey(b.col, b.row)) ?? 0;
+      if (db !== da) return db - da;
+      return a.row - b.row;
+    });
+  const leagueCoord = farthestSorted[0]!;
+  const leagueKey = sectorKey(leagueCoord.col, leagueCoord.row);
+
+  const rawLeagueStyle =
+    explicitLeagueStyle ??
+    PARCEL_LEAGUE_STYLES[Math.abs(seed + Math.trunc(seed / 3)) % PARCEL_LEAGUE_STYLES.length]!;
+  const leagueNeighbors = [...(adjacency.get(leagueKey) ?? [])];
+  const southOfLeagueKey = sectorKey(leagueCoord.col, leagueCoord.row + 1);
+  const canDoMountainPlateau =
+    leagueNeighbors.length === 1 && leagueNeighbors[0] === southOfLeagueKey;
+  const leagueStyle: ParcelLeagueStyle =
+    rawLeagueStyle === 'mountain_plateau' && !canDoMountainPlateau
+      ? rng() > 0.5
+        ? 'ceremonial_meadow'
+        : 'coastal_sanctuary'
+      : rawLeagueStyle;
+
+  const potentialLoops: [string, string][] = [];
+  for (const s of selectedCoords) {
+    const kA = sectorKey(s.col, s.row);
+    for (const nb of getOrthoNeighbors(s.col, s.row)) {
+      const kB = sectorKey(nb.col, nb.row);
+      if (kA >= kB || !selectedKeys.has(kB) || adjacency.get(kA)!.has(kB)) continue;
+      if (leagueStyle === 'mountain_plateau' && (kA === leagueKey || kB === leagueKey)) continue;
+      potentialLoops.push([kA, kB]);
+    }
+  }
+  const extraLoops = shuffle(potentialLoops, rng).slice(0, Math.min(3, potentialLoops.length));
+  const allEdgePairs: [string, string][] = [...treeEdges, ...extraLoops];
+  for (const [a, b] of extraLoops) {
+    adjacency.get(a)!.add(b);
+    adjacency.get(b)!.add(a);
+  }
+
+  // 4. Pick Harbor City facing open southern ocean (never directly above a South Surf Island!)
+  const surfSectorKeys = new Set<string>(surfPlans.map((p) => sectorKey(p.coord.col, p.coord.row)));
+  const hasSouthSurfBelow = (s: SectorCoord): boolean => {
+    for (let r = s.row + 1; r < GRID_ROWS; r++) {
+      if (surfSectorKeys.has(sectorKey(s.col, r))) return true;
+    }
+    return false;
+  };
+  const harborCandidates = selectedCoords.filter((s) => {
+    const k = sectorKey(s.col, s.row);
+    if (k === starterKey || k === leagueKey || hasSouthSurfBelow(s)) return false;
+    const southK = sectorKey(s.col, s.row + 1);
+    return s.row === GRID_ROWS - 1 || (oceanSectorKeys.has(southK) && !surfSectorKeys.has(southK));
+  });
+  const fallbackHarborCandidates = selectedCoords
+    .filter((s) => {
+      const k = sectorKey(s.col, s.row);
+      if (k === starterKey || k === leagueKey || hasSouthSurfBelow(s)) return false;
+      return !selectedKeys.has(sectorKey(s.col, s.row + 1));
+    })
+    .sort((a, b) => b.row - a.row);
+  const harborCoord =
+    harborCandidates.length > 0
+      ? pickFrom(harborCandidates, rng)
+      : (fallbackHarborCandidates[0] ??
+        selectedCoords.find(
+          (s) => sectorKey(s.col, s.row) !== starterKey && sectorKey(s.col, s.row) !== leagueKey
+        )!);
+  const harborKey = sectorKey(harborCoord.col, harborCoord.row);
+
+  // 5. Assign Asymmetric Even-Aligned City Boxes using Irregular Bands + Diagonal Stagger + Jitter
+  const shuffledNames = shuffle(TOWN_NAMES_POOL, rng);
+  let nameIdx = 0;
+  let metropolisCount = 0;
+  let rusticTownCount = 0;
+  const cityByKey = new Map<string, PlacedSectorCity>();
+  const placedBoxes: RectBox[] = [];
+
+  const finalDists = computeGraphDistances(starterKey, adjacency);
+  const orderedMainland = [...selectedCoords].sort(
+    (a, b) =>
+      (finalDists.get(sectorKey(a.col, a.row)) ?? 0) -
+      (finalDists.get(sectorKey(b.col, b.row)) ?? 0)
+  );
+
+  for (let idx = 0; idx < orderedMainland.length; idx++) {
+    const s = orderedMainland[idx]!;
+    const k = sectorKey(s.col, s.row);
+
+    let personality: CityPersonality;
+    let poiType: 'town' | 'city' | 'pokemon_league' = 'city';
+    const roadMaterial: 'dirt' | 'paved' | 'stone' = 'dirt';
+    let w: number;
+    let h: number;
+    let id: DisplayText;
+    let name: DisplayText;
+    let hasGym = false;
+    let hasPort = false;
+    let elevation = 0;
+
+    if (k === starterKey) {
+      personality = 'starter';
+      poiType = 'town';
+      w = LAYOUT_256_TUNING.starterW;
+      h = LAYOUT_256_TUNING.starterH;
+      id = 'town_starter';
+      name = 'Pueblo Inicio';
+    } else if (k === leagueKey) {
+      personality = 'league_sanctuary';
+      poiType = 'pokemon_league';
+      w = LAYOUT_256_TUNING.leagueW;
+      h = LAYOUT_256_TUNING.leagueH;
+      id = 'pokemon_league';
+      name = 'Liga Pokémon';
+      elevation = leagueStyle === 'mountain_plateau' ? 1 : 0;
+    } else if (k === harborKey) {
+      personality = 'harbor_city';
+      w = LAYOUT_256_TUNING.harborW;
+      h = LAYOUT_256_TUNING.harborH;
+      id = 'town_harbor';
+      name = 'Ciudad Puerto';
+      hasGym = true;
+      hasPort = true;
+    } else {
+      const deg = adjacency.get(k)!.size;
+      const makeMetropolis = metropolisCount < 2 && (deg >= 2 || idx >= 2);
+      if (makeMetropolis) {
+        personality = 'metropolis_square';
+        w = LAYOUT_256_TUNING.metropolisW;
+        h = LAYOUT_256_TUNING.metropolisH;
+        hasGym = true;
+        metropolisCount++;
+      } else {
+        personality = 'garden_town';
+        w = LAYOUT_256_TUNING.gardenW;
+        h = LAYOUT_256_TUNING.gardenH;
+        hasGym = idx % 2 === 1;
+        if (!hasGym && rusticTownCount < 2) {
+          poiType = 'town';
+          rusticTownCount++;
+        }
+      }
+      id = `city_sector_${s.col}_${s.row}` as DisplayText;
+      name = shuffledNames[nameIdx++ % shuffledNames.length] ?? 'Ciudad Nueva';
+    }
+
+    const box = computeAsymmetricCityBox({
+      col: s.col,
+      row: s.row,
+      w,
+      h,
+      isHarbor: k === harborKey,
+      bands,
+      existingBoxes: placedBoxes,
+      surfBoxes,
+      rng,
+      mapW: W,
+      mapH: H
+    });
+    placedBoxes.push(box);
+
+    const streetPattern: CityStreetPattern =
+      personality === 'metropolis_square'
+        ? pickFrom<CityStreetPattern>(['cross', 'plaza_ring', 'h_avenue'], rng)
+        : personality === 'garden_town'
+          ? pickFrom<CityStreetPattern>(['t_junction', 'stepped_l', 'cross'], rng)
+          : personality === 'harbor_city'
+            ? 'cross'
+            : 't_junction';
+
+    cityByKey.set(k, {
+      col: s.col,
+      row: s.row,
+      key: k,
+      id,
+      name,
+      personality,
+      poiType,
+      streetPattern,
+      roadMaterial,
+      box,
+      elevation,
+      hasGym,
+      hasPort,
+      progressionIndex: idx,
+      tier: idx + 1,
+      gateways: {}
+    });
+  }
+
+  // Harbor Port Dock strictly below Harbor City facing open southern ocean
+  const harborCity = cityByKey.get(harborKey)!;
+  harborCity.gateways.south = LAYOUT_256_TUNING.harborSouthGateRel;
+  const portDockOrigin = {
+    x: harborCity.box.x + 12,
+    y: harborCity.box.y + harborCity.box.h + 2
+  };
+  const portEsplanadeBox: RectBox = {
+    x: portDockOrigin.x - 4,
+    y: harborCity.box.y + harborCity.box.h,
+    w: 16,
+    h: 8
+  };
+
+  // 6. Build Even-Aligned Wide GBA Route Boxes, Gatehouses & Multi-Axis Rivers
+  const routes: RouteParcelBlueprint[] = [];
+  const routeGates: RouteGateSpec[] = [];
+  let vertGateCount = 0;
+  let horizGateCount = 0;
+  let vertRiverCount = 0;
+  let horizRiverCount = 0;
+  const usedVertRiverCols = new Set<number>();
+  const usedHorizRiverRows = new Set<number>();
+  const maxTotalRivers = profile.maxRivers;
+  let routeNumber = 1;
+  const lastPersonalityByCity = new Map<string, RoutePersonality>();
+
+  for (const [kA, kB] of allEdgePairs) {
+    const cityA = cityByKey.get(kA)!;
+    const cityB = cityByKey.get(kB)!;
+    const isVertical = cityA.col === cityB.col;
+
+    const prevA = lastPersonalityByCity.get(kA);
+    const prevB = lastPersonalityByCity.get(kB);
+    let personality: RoutePersonality;
+
+    const totalRivers = vertRiverCount + horizRiverCount;
+    const canPlaceVertRiver =
+      !isVertical &&
+      totalRivers < maxTotalRivers &&
+      vertRiverCount < (maxTotalRivers >= 3 ? 2 : 1) &&
+      !usedVertRiverCols.has(Math.min(cityA.col, cityB.col)) &&
+      !usedVertRiverCols.has(Math.min(cityA.col, cityB.col) - 1) &&
+      !usedVertRiverCols.has(Math.min(cityA.col, cityB.col) + 1);
+    const canPlaceHorizRiver =
+      isVertical &&
+      totalRivers < maxTotalRivers &&
+      horizRiverCount < (maxTotalRivers >= 3 ? 2 : 1) &&
+      cityA.personality !== 'league_sanctuary' &&
+      cityB.personality !== 'league_sanctuary' &&
+      !usedHorizRiverRows.has(Math.min(cityA.row, cityB.row)) &&
+      !usedHorizRiverRows.has(Math.min(cityA.row, cityB.row) - 1) &&
+      !usedHorizRiverRows.has(Math.min(cityA.row, cityB.row) + 1);
+
+    if (canPlaceVertRiver && rng() < LAYOUT_256_TUNING.riverSpawnProb) {
+      personality = 'river_crossing';
+      vertRiverCount++;
+      usedVertRiverCols.add(Math.min(cityA.col, cityB.col));
+    } else if (canPlaceHorizRiver && rng() < LAYOUT_256_TUNING.riverSpawnProb) {
+      personality = 'river_crossing';
+      horizRiverCount++;
+      usedHorizRiverRows.add(Math.min(cityA.row, cityB.row));
+    } else {
+      const pool = ROUTE_PERSONALITY_POOL.filter((p) => p !== prevA && p !== prevB);
+      personality = pickFrom(pool.length > 0 ? pool : ROUTE_PERSONALITY_POOL, rng);
+    }
+    lastPersonalityByCity.set(kA, personality);
+    lastPersonalityByCity.set(kB, personality);
+
+    if (isVertical) {
+      const topCity = cityA.row < cityB.row ? cityA : cityB;
+      const botCity = cityA.row < cityB.row ? cityB : cityA;
+
+      const sharedAxisX = snapEven(
+        Math.max(
+          Math.max(topCity.box.x + 8, botCity.box.x + 8),
+          Math.min(
+            Math.min(topCity.box.x + topCity.box.w - 8, botCity.box.x + botCity.box.w - 8),
+            Math.floor((topCity.box.x + topCity.box.w / 2 + botCity.box.x + botCity.box.w / 2) / 2)
+          )
+        )
+      );
+      const topMaxGate = Math.min(14, topCity.box.w - 8);
+      const botMaxGate = Math.min(14, botCity.box.w - 8);
+      const topGateRel =
+        topCity.gateways.south ??
+        topCity.gateways.north ??
+        (topCity.personality === 'league_sanctuary'
+          ? 12
+          : snapEven(Math.max(8, Math.min(topMaxGate, sharedAxisX - topCity.box.x))));
+      const desiredWorldX = topCity.box.x + topGateRel;
+      const botGateRel =
+        botCity.gateways.north ??
+        botCity.gateways.south ??
+        (botCity.personality === 'harbor_city'
+          ? 14
+          : snapEven(Math.max(8, Math.min(botMaxGate, desiredWorldX - botCity.box.x))));
+      topCity.gateways.south = topGateRel;
+      botCity.gateways.north = botGateRel;
+
+      const topX = topCity.box.x + topGateRel;
+      const botX = botCity.box.x + botGateRel;
+      const startY = topCity.box.y + topCity.box.h;
+      const endY = botCity.box.y;
+      const spanH = endY - startY;
+
+      const minRoadX = Math.min(topX, botX);
+      const maxRoadX = Math.max(topX, botX) + 2;
+      const clampLeft = snapEven(Math.min(topCity.box.x + 2, botCity.box.x + 2));
+      const clampRight = snapEven(
+        Math.max(topCity.box.x + topCity.box.w - 2, botCity.box.x + botCity.box.w - 2)
+      );
+      const { boxX, desiredMaxX } = clampHorizontalRouteSpan(
+        startY,
+        endY,
+        minRoadX,
+        maxRoadX,
+        snapEven(
+          Math.min(
+            minRoadX - 4,
+            Math.max(clampLeft, minRoadX - LAYOUT_256_TUNING.routeBoxLateralPad)
+          )
+        ),
+        snapEven(
+          Math.max(
+            maxRoadX + 4,
+            Math.min(clampRight, maxRoadX + LAYOUT_256_TUNING.routeBoxLateralPad)
+          )
+        ),
+        topCity.box,
+        botCity.box,
+        placedBoxes
+      );
+      const boxW = snapEven(Math.max(maxRoadX - minRoadX + 4, desiredMaxX - boxX));
+      const routeBox: RectBox = { x: boxX, y: startY, w: boxW, h: spanH };
+      const midY = snapEven(startY + Math.floor(spanH / 2));
+
+      const allowGate =
+        routeGates.length < 3 &&
+        vertGateCount < 2 &&
+        spanH >= 18 &&
+        topCity.personality !== 'league_sanctuary' &&
+        personality !== 'river_crossing';
+      const bendY = allowGate && topX !== botX ? snapEven(startY + 4) : midY;
+
+      const waypoints =
+        topX === botX
+          ? [
+              { x: topX, y: startY - 1 },
+              { x: botX, y: endY }
+            ]
+          : [
+              { x: topX, y: startY - 1 },
+              { x: topX, y: bendY },
+              { x: botX, y: bendY },
+              { x: botX, y: endY }
+            ];
+
+      if (allowGate) {
+        const straightStartY = topX === botX ? startY : bendY;
+        const gateY = snapEven(
+          straightStartY + Math.floor((endY - straightStartY - LAYOUT_256_TUNING.vertGateH) / 2)
+        );
+        routeGates.push({
+          id: `gate_route_${routeNumber}` as DisplayText,
+          name: `Caseta Ruta ${routeNumber}` as DisplayText,
+          x: botX - 2,
+          y: gateY,
+          width: LAYOUT_256_TUNING.vertGateW,
+          height: LAYOUT_256_TUNING.vertGateH,
+          facing: 'south'
+        });
+        vertGateCount++;
+      }
+
+      const horizRiverCoord = snapEven(
+        startY + Math.max(4, Math.min(Math.floor(spanH * 0.35), midY - startY - 4))
+      );
+      const horizRiverChannel =
+        personality === 'river_crossing' && spanH >= 14
+          ? {
+              axis: 'horizontal' as const,
+              coord: horizRiverCoord,
+              spanMin: 10,
+              spanMax: W - 11,
+              bridgeCoord: topX
+            }
+          : undefined;
+
+      routes.push({
+        id: `route_${routeNumber}` as DisplayText,
+        fromId: topCity.id,
+        toId: botCity.id,
+        routeNumber,
+        personality: horizRiverChannel
+          ? 'river_crossing'
+          : personality === 'river_crossing'
+            ? 'classic_meadow'
+            : personality,
+        segments: [routeBox],
+        pathWaypoints: waypoints,
+        riverChannel: horizRiverChannel
+      });
+    } else {
+      const leftCity = cityA.col < cityB.col ? cityA : cityB;
+      const rightCity = cityA.col < cityB.col ? cityB : cityA;
+
+      const sharedAxisY = snapEven(
+        Math.max(
+          Math.max(leftCity.box.y + 6, rightCity.box.y + 6),
+          Math.min(
+            Math.min(leftCity.box.y + leftCity.box.h - 8, rightCity.box.y + rightCity.box.h - 8),
+            Math.floor(
+              (leftCity.box.y + leftCity.box.h / 2 + rightCity.box.y + rightCity.box.h / 2) / 2
+            )
+          )
+        )
+      );
+      const leftMaxGate = Math.min(10, leftCity.box.h - 10);
+      const rightMaxGate = Math.min(10, rightCity.box.h - 10);
+      const leftGateRel =
+        leftCity.gateways.east ??
+        leftCity.gateways.west ??
+        (leftCity.personality === 'league_sanctuary'
+          ? 10
+          : leftCity.personality === 'harbor_city'
+            ? 6
+            : snapEven(Math.max(6, Math.min(leftMaxGate, sharedAxisY - leftCity.box.y))));
+      const desiredWorldY = leftCity.box.y + leftGateRel;
+      const rightGateRel =
+        rightCity.gateways.west ??
+        rightCity.gateways.east ??
+        (rightCity.personality === 'league_sanctuary'
+          ? 10
+          : rightCity.personality === 'harbor_city'
+            ? 6
+            : snapEven(Math.max(6, Math.min(rightMaxGate, desiredWorldY - rightCity.box.y))));
+      leftCity.gateways.east = leftGateRel;
+      rightCity.gateways.west = rightGateRel;
+
+      const leftY = leftCity.box.y + leftGateRel;
+      const rightY = rightCity.box.y + rightGateRel;
+      const startX = leftCity.box.x + leftCity.box.w;
+      const endX = rightCity.box.x;
+      const spanW = endX - startX;
+
+      const minRoadY = Math.min(leftY, rightY);
+      const maxRoadY = Math.max(leftY, rightY) + 2;
+      const clampTop = snapEven(Math.min(leftCity.box.y + 2, rightCity.box.y + 2));
+      const clampBot = snapEven(
+        Math.max(leftCity.box.y + leftCity.box.h - 2, rightCity.box.y + rightCity.box.h - 2)
+      );
+      const { boxY, desiredMaxY } = clampVerticalRouteSpan(
+        startX,
+        endX,
+        minRoadY,
+        maxRoadY,
+        snapEven(
+          Math.min(
+            minRoadY - 4,
+            Math.max(clampTop, minRoadY - LAYOUT_256_TUNING.routeBoxLateralPad)
+          )
+        ),
+        snapEven(
+          Math.max(
+            maxRoadY + 4,
+            Math.min(clampBot, maxRoadY + LAYOUT_256_TUNING.routeBoxLateralPad)
+          )
+        ),
+        leftCity.box,
+        rightCity.box,
+        placedBoxes
+      );
+      const boxH = snapEven(Math.max(maxRoadY - minRoadY + 4, desiredMaxY - boxY));
+      const routeBox: RectBox = { x: startX, y: boxY, w: spanW, h: boxH };
+      const midX = snapEven(startX + Math.floor(spanW / 2));
+
+      const allowHorizGate =
+        routeGates.length < 3 &&
+        horizGateCount < 2 &&
+        spanW >= 16 &&
+        personality !== 'river_crossing';
+      const bendX = allowHorizGate && leftY !== rightY ? snapEven(startX + 4) : midX;
+
+      const waypoints =
+        leftY === rightY
+          ? [
+              { x: startX - 1, y: leftY },
+              { x: endX, y: rightY }
+            ]
+          : [
+              { x: startX - 1, y: leftY },
+              { x: bendX, y: leftY },
+              { x: bendX, y: rightY },
+              { x: endX, y: rightY }
+            ];
+
+      const riverCoord = snapEven(
+        startX + Math.max(4, Math.min(Math.floor(spanW * 0.35), midX - startX - 4))
+      );
+      const riverChannel =
+        personality === 'river_crossing' && spanW >= 14
+          ? {
+              axis: 'vertical' as const,
+              coord: riverCoord,
+              spanMin: 10,
+              spanMax: H - 11,
+              bridgeCoord: leftY
+            }
+          : undefined;
+
+      if (allowHorizGate) {
+        const straightStartX = leftY === rightY ? startX : bendX;
+        const gateX = snapEven(
+          straightStartX + Math.floor((endX - straightStartX - LAYOUT_256_TUNING.horizGateW) / 2)
+        );
+        routeGates.push({
+          id: `gate_route_${routeNumber}` as DisplayText,
+          name: `Caseta Ruta ${routeNumber}` as DisplayText,
+          x: gateX,
+          y: rightY - 3,
+          width: LAYOUT_256_TUNING.horizGateW,
+          height: 5,
+          facing: 'east'
+        });
+        horizGateCount++;
+      }
+
+      routes.push({
+        id: `route_${routeNumber}` as DisplayText,
+        fromId: leftCity.id,
+        toId: rightCity.id,
+        routeNumber,
+        personality,
+        segments: [routeBox],
+        pathWaypoints: waypoints,
+        riverChannel
+      });
+    }
+
+    routeNumber++;
+  }
+
+  // 6b. Block 2: Attach Long Coastal Silence-Bridge across an open ocean bay/strait (when bridges allowed!)
+  const bayCutouts: BayCutoutSpec[] = [
+    {
+      minX: portDockOrigin.x - 10,
+      maxX: portDockOrigin.x + 16,
+      minY: portDockOrigin.y + 6,
+      maxY: H - 1
+    },
+    ...surfPlans.map((p) => p.bayCutout)
+  ];
+
+  const gatedRouteNumbers = new Set<number>(
+    routeGates.map((g) => Number(g.id.replace('gate_route_', '')))
+  );
+  if (params.allowBridges !== false) {
+    const emptyCoastalBays: SectorCoord[] = [];
+    for (let r = 0; r < GRID_ROWS; r++) {
+      for (let c = 0; c < GRID_COLS; c++) {
+        const k = sectorKey(c, r);
+        if (selectedKeys.has(k) || surfSectorKeys.has(k)) continue;
+        if (c === harborCity.col && r > harborCity.row) continue;
+        if (r === 0 || r === GRID_ROWS - 1 || c === 0 || c === GRID_COLS - 1) {
+          emptyCoastalBays.push({ col: c, row: r });
+        }
+      }
+    }
+    const bridgeOut = tryAttachCoastalBayBridge({
+      routes,
+      cityByKey,
+      allCityBoxes: placedBoxes,
+      surfBoxes,
+      portEsplanadeBox,
+      portDockOrigin,
+      gatedRouteNumbers,
+      emptyBayCoords: emptyCoastalBays,
+      nextRouteNumber: routeNumber,
+      mapW: W,
+      mapH: H,
+      rng
+    });
+    routeNumber = bridgeOut.nextRouteNumber;
+    bayCutouts.push(...bridgeOut.bayCutouts);
+  }
+
+  // 7. Populate Unused Sectors with Dual-Mouth Mountain Tunnels, Scenic Massifs & Forest Lakes!
+  const massifs: MountainMassifSpec[] = [];
+  const forestLakes: RectBox[] = [];
+
+  if (leagueStyle === 'mountain_plateau') {
+    const leagueCity = cityByKey.get(leagueKey)!;
+    massifs.push({
+      box: {
+        x: leagueCity.box.x - 3,
+        y: leagueCity.box.y - 3,
+        w: leagueCity.box.w + LAYOUT_256_TUNING.leaguePlateauWPad,
+        h: leagueCity.box.h + 4
+      },
+      stairX:
+        leagueCity.box.x +
+        (leagueCity.gateways.south ?? LAYOUT_256_TUNING.leagueDefaultStairOffset),
+      isLeaguePlateau: true
+    });
+  }
+
+  const unusedMainlandSectors = shuffle(
+    allMainlandSectors.filter((s) => !selectedKeys.has(sectorKey(s.col, s.row))),
+    rng
+  );
+  // Prioritize sectors with >= 2 adjacent valley cities first so Dual-Mouth Tunnels claim prime dividing ridges!
+  const countValidAdjCities = (s: SectorCoord): number =>
+    getOrthoNeighbors(s.col, s.row).filter((nb) => {
+      const k = sectorKey(nb.col, nb.row);
+      if (!selectedKeys.has(k) || k === leagueKey) return false;
+      if (nb.row === s.row - 1 && (k === starterKey || k === harborKey)) return false;
+      return true;
+    }).length;
+  unusedMainlandSectors.sort((a, b) => countValidAdjCities(b) - countValidAdjCities(a));
+
+  const mountainDimsPool: readonly (readonly [number, number])[] =
+    profile.maxMountainTier <= 1
+      ? [
+          [16, 12],
+          [18, 12],
+          [14, 12],
+          [16, 14]
+        ]
+      : [
+          [26, 16],
+          [22, 14],
+          [16, 12],
+          [24, 15]
+        ];
+  const lakeDimsPool: readonly (readonly [number, number])[] = [
+    [18, 12],
+    [11, 10],
+    [15, 9],
+    [12, 13]
+  ];
+  const maxSectorMassifs = profile.maxSectorMassifs;
+  const maxSectorLakes = Math.min(6, profile.targetLakeCount);
+  let tunnelCount = 0;
+
+  for (const s of unusedMainlandSectors) {
+    if (s.col === harborCity.col && s.row > harborCity.row) continue;
+
+    const adjCityCoords = getOrthoNeighbors(s.col, s.row)
+      .filter((nb) => {
+        const k = sectorKey(nb.col, nb.row);
+        if (!selectedKeys.has(k) || k === leagueKey) return false;
+        if (nb.row === s.row - 1 && (k === starterKey || k === harborKey)) return false;
+        return true;
+      })
+      .sort((a, b) => {
+        const score = (nb: SectorCoord): number =>
+          nb.row === s.row + 1 ? 3 : nb.col !== s.col ? 2 : 1;
+        return score(b) - score(a);
+      });
+    if (adjCityCoords.length === 0) continue;
+
+    const existingRouteBoxes = routes.flatMap((r) => r.segments);
+    const existingMassifBoxes = massifs.map((m) => m.box);
+
+    // Block 2: Try Dual-Mouth Mountain Tunnel piercing a ridge between 2 distinct valleys!
+    if (
+      massifs.length < maxSectorMassifs &&
+      tunnelCount < 2 &&
+      profile.maxMountainTier >= 1 &&
+      adjCityCoords.length >= 2
+    ) {
+      const builtTunnel = tryBuildDualMouthMountainTunnel({
+        sector: s,
+        bands,
+        adjCities: adjCityCoords.map((coord) => ({
+          coord,
+          city: cityByKey.get(sectorKey(coord.col, coord.row))!
+        })),
+        allCityBoxes: [...placedBoxes, ...surfBoxes],
+        existingRouteBoxes,
+        existingMassifBoxes,
+        bayCutouts,
+        portEsplanadeBox,
+        tunnelIndex: tunnelCount,
+        startRouteNumber: routeNumber
+      });
+      if (builtTunnel) {
+        massifs.push(builtTunnel.massif);
+        routes.push(...builtTunnel.routes);
+        routeNumber = builtTunnel.nextRouteNumber;
+        tunnelCount++;
+        continue;
+      }
+    }
+
+    const anchorNb = adjCityCoords[0]!;
+    const anchorCity = cityByKey.get(sectorKey(anchorNb.col, anchorNb.row))!;
+    const originX = bands.colOrigins[s.col]!;
+    const bandW = bands.colSizes[s.col]!;
+    const originY = bands.rowOrigins[s.row]!;
+    const bandH = bands.rowSizes[s.row]!;
+
+    if (massifs.length < maxSectorMassifs) {
+      const [mw, mh] = mountainDimsPool[massifs.length % mountainDimsPool.length]!;
+      const built = buildSingleMouthScenicMassif({
+        s,
+        bands,
+        anchorNb,
+        anchorCity,
+        mw,
+        mh,
+        routeNumber,
+        allCityBoxes: [...placedBoxes, ...surfBoxes],
+        existingRouteBoxes,
+        existingMassifBoxes,
+        bayCutouts,
+        portEsplanadeBox
+      });
+      if (built) {
+        massifs.push(built.massif);
+        routes.push(built.route);
+        routeNumber++;
+        const [lw, lh] = lakeDimsPool[forestLakes.length % lakeDimsPool.length]!;
+        const lakeCand: RectBox = {
+          x: snapEven(built.mx + 2),
+          y: snapEven(built.fBoxY + built.fBoxH + 4),
+          w: lw,
+          h: lh
+        };
+        const fitsBelowFoothill =
+          forestLakes.length < maxSectorLakes &&
+          built.fBoxY + built.fBoxH + lh + 4 <= originY + bandH &&
+          !bayCutouts.some((b) =>
+            rectsOverlapWithPad(
+              lakeCand,
+              { x: b.minX, y: b.minY, w: b.maxX - b.minX + 1, h: b.maxY - b.minY + 1 },
+              3
+            )
+          );
+        if (fitsBelowFoothill) forestLakes.push(lakeCand);
+        continue;
+      }
+    }
+
+    if (forestLakes.length < maxSectorLakes) {
+      const [lw, lh] = lakeDimsPool[forestLakes.length % lakeDimsPool.length]!;
+      const lx = snapEven(originX + Math.floor((bandW - lw) / 2));
+      const ly = snapEven(originY + Math.floor((bandH - lh) / 2));
+      const lakeBox: RectBox = { x: lx, y: ly, w: lw, h: lh };
+      const blocked = [...placedBoxes, ...surfBoxes, ...existingRouteBoxes, portEsplanadeBox].some(
+        (b) => rectsOverlapWithPad(lakeBox, b, 3)
+      );
+      if (!blocked) {
+        forestLakes.push(lakeBox);
+      }
+    }
+  }
+
+  // 8. Assemble Mainland + Multi-Coast Badge 5+ Surf Island Cities
+  const mainlandCityBlueprints: CityParcelBlueprint[] = [...cityByKey.values()].map((c) => ({
+    id: c.id,
+    name: c.name,
+    box: c.box,
+    poiType: c.poiType,
+    personality: c.personality,
+    streetPattern: c.streetPattern,
+    roadMaterial: c.roadMaterial,
+    elevation: c.elevation,
+    hasGym: c.hasGym,
+    hasPort: c.hasPort,
+    isSurfOnly: false,
+    progressionIndex: c.progressionIndex,
+    tier: c.tier,
+    gateways: c.gateways
+  }));
+  const surfCityBlueprints = buildSurfCityBlueprints(
+    surfPlans,
+    SURF_ISLAND_NAMES,
+    orderedMainland.length
+  );
+
+  return {
+    width: W,
+    height: H,
+    seed,
+    archetype: 'classic_ring',
+    leagueStyle,
+    mirroredX: false,
+    cities: [...mainlandCityBlueprints, ...surfCityBlueprints],
+    routes,
+    portDockOrigin,
+    portEsplanadeBox,
+    massifs,
+    bayCutouts,
+    routeGates,
+    forestLakes
+  };
+}

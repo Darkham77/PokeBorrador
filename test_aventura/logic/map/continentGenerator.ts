@@ -92,6 +92,7 @@ export interface ContinentGeneratorOptions {
   readonly maxMountainTiers?: number; // default: 4 (1 to 4 floors allowed depending on massif mass)
   readonly settlementExclusionZones?: readonly SettlementExclusionZone[];
   readonly leaguePlateauZone?: SettlementExclusionZone;
+  readonly skipFallbackLeagueMassif?: boolean;
   readonly caveLocations?: readonly { readonly x: number; readonly y: number }[];
   readonly macroArchetype?: RegionMacroArchetype;
 }

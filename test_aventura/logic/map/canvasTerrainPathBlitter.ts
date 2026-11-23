@@ -884,8 +884,19 @@ export function renderBaseTerrainAndCliffs(ctx: TerrainPathBlitContext): void {
 
     const isPortDockCell = (cx: number, cy: number): boolean =>
       portDockBridgeKeys.has(`${cx}_${cy}`);
+    const silenceBridgeKeys = options?.routeNetwork?.silenceBridgeKeys;
+    const getBridgeStyle =
+      silenceBridgeKeys && silenceBridgeKeys.size > 0
+        ? (cx: number, cy: number) => {
+            const key = `${cx}_${cy}`;
+            if (portDockBridgeKeys.has(key)) return 'stone_pier' as const;
+            if (silenceBridgeKeys.has(key)) return 'silence_wood' as const;
+            return undefined;
+          }
+        : undefined;
     const bridgeBlits = resolveCanonicalBridges(bridgeGrid, continent.cells, {
       isPortDockCell,
+      getBridgeStyle,
       bounds: renderBounds
     });
     for (const b of bridgeBlits) {

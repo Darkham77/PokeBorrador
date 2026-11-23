@@ -308,8 +308,13 @@ export function generateMicroVignettes(
       props.push({ type: 'flower', x: cx + 4, y: cy + 3, prefabFile: 'poke_flowers_red.png' });
     } else if (kind === 'explorer_camp') {
       if (variantIdx === 0) {
-        // Woodland Ranger Clearing: fallen timber, rest bench & wooden trail post
-        props.push({ type: 'log', x: cx + 1, y: cy + 1, prefabFile: 'poke_log_fallen_trio.png' });
+        // Woodland Ranger Clearing: supply crate, rest bench & wooden trail post
+        props.push({
+          type: 'crate',
+          x: cx + 1,
+          y: cy + 1,
+          prefabFile: 'poke_crate_wood_single.png'
+        });
         props.push({ type: 'bench', x: cx + 1, y: cy + 3, prefabFile: 'poke_bench.png' });
         props.push({
           type: 'signpost',

@@ -1,6 +1,6 @@
 {
   "name": "pokemon-online",
-  "version": "0.6.20-build.20261119-134856",
+  "version": "0.7.0-build.20261122-171602",
   "private": true,
   "type": "module",
   "scripts": {

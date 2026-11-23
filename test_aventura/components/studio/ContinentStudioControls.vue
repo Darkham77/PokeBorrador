@@ -164,6 +164,24 @@ function handleSliderChange(): void {
           >
             Johto
           </button>
+          <button
+            id="btn-preset-cajas"
+            type="button"
+            class="dim-btn"
+            title="Prototipo limpio por Cajas 128x128"
+            @click="store.loadParcelBoxPrototype(128)"
+          >
+            Cajas 128
+          </button>
+          <button
+            id="btn-preset-cajas-256"
+            type="button"
+            class="dim-btn"
+            title="Región libre por Cajas 256x256 (8 ciudades, casetas, cuevas, islas Surf)"
+            @click="store.loadParcelBoxPrototype(256)"
+          >
+            Cajas 256
+          </button>
         </div>
       </div>
     </section>

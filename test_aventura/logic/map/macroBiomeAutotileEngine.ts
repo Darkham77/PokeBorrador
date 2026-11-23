@@ -26,6 +26,22 @@ import {
 
 const CANONICAL_PLAIN_GRASS_TILE = 'poke_grass_plain.png' as const;
 
+const CANONICAL_GRASS_MEADOW_BRUSH: Readonly<WaterCoastBrushSet> = {
+  center: 'poke_grass_meadow_center.png',
+  edgeNorth: 'poke_grass_meadow_edge_n.png',
+  edgeSouth: 'poke_grass_meadow_edge_s.png',
+  edgeWest: 'poke_grass_meadow_edge_w.png',
+  edgeEast: 'poke_grass_meadow_edge_e.png',
+  cornerOuterNW: 'poke_grass_meadow_corner_outer_nw.png',
+  cornerOuterNE: 'poke_grass_meadow_corner_outer_ne.png',
+  cornerOuterSW: 'poke_grass_meadow_corner_outer_sw.png',
+  cornerOuterSE: 'poke_grass_meadow_corner_outer_se.png',
+  cornerInnerNW: 'poke_grass_meadow_corner_inner_nw.png',
+  cornerInnerNE: 'poke_grass_meadow_corner_inner_ne.png',
+  cornerInnerSW: 'poke_grass_meadow_corner_inner_sw.png',
+  cornerInnerSE: 'poke_grass_meadow_corner_inner_se.png'
+};
+
 export const CANONICAL_MINT_GRASS_BRUSH: Readonly<WaterCoastBrushSet> = {
   center: 'poke_grass_mint_center.png',
   edgeNorth: 'poke_grass_mint_edge_n.png',
@@ -86,6 +102,8 @@ export interface ResolvedMacroBiomeMapResult {
 function getBrushForMacroBiome(biome: MacroBiome): WaterCoastBrushSet | null {
   // result-ok: Estructura o identificador procedural de aventura
   switch (biome) {
+    case 'viridian_forest':
+      return CANONICAL_GRASS_MEADOW_BRUSH;
     case 'mint_highland':
       return CANONICAL_MINT_GRASS_BRUSH;
     case 'arid_desert':

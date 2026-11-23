@@ -136,6 +136,24 @@ export function resolvePoiLandmarksAndBuildings(
   const W = continent.width;
   const buildingsToStamp: StampedBuilding[] = [];
 
+  // Parcel-First Ownership: pre-populate a unified mask of ALL city buildings & doorsteps
+  // BEFORE stamping port props (pickup truck, cargo crates, beacons) regardless of POI order.
+  const allBuildingCells: boolean[][] = Array.from({ length: H }, (_, y) =>
+    Array.from({ length: W }, (_, x) => Boolean(buildingFootprintMask[y]?.[x]))
+  );
+  for (const poi of pois) {
+    for (const b of poi.urbanLayout?.buildings ?? []) {
+      for (let by = Math.max(0, b.y); by < Math.min(H, b.y + b.height); by++) {
+        for (let bx = Math.max(0, b.x); bx < Math.min(W, b.x + b.width); bx++) {
+          allBuildingCells[by]![bx] = true;
+        }
+      }
+      if (b.doorY + 1 >= 0 && b.doorY + 1 < H && b.doorX >= 0 && b.doorX < W) {
+        allBuildingCells[b.doorY + 1]![b.doorX] = true;
+      }
+    }
+  }
+
   for (const poi of pois) {
     if (poi.urbanLayout && poi.urbanLayout.buildings.length > 0) {
       for (const b of poi.urbanLayout.buildings) {
@@ -275,11 +293,21 @@ export function resolvePoiLandmarksAndBuildings(
             buffer = 1
           ): boolean => {
             if (!isPureDryLand(x, y, wTiles, hTiles, buffer)) return false;
-            for (let dy = 0; dy < hTiles; dy++) {
-              for (let dx = 0; dx < wTiles; dx++) {
+            const bPad = Math.max(0, buffer);
+            for (let dy = -bPad; dy < hTiles + bPad; dy++) {
+              for (let dx = -bPad; dx < wTiles + bPad; dx++) {
                 const cx = x + dx;
                 const cy = y + dy;
-                if (unifiedPathGrid?.[cy]?.[cx] || bridgeGrid?.[cy]?.[cx]) return false;
+                if (cx < 0 || cx >= W || cy < 0 || cy >= H) return false;
+                if (allBuildingCells[cy]?.[cx]) return false;
+                if (dy >= 0 && dy < hTiles && dx >= 0 && dx < wTiles) {
+                  if (unifiedPathGrid?.[cy]?.[cx] || bridgeGrid?.[cy]?.[cx]) return false;
+                  const blockedByMountain =
+                    buffer > 0 &&
+                    ((continent.heightmap[cy]?.[cx] ?? 0) !== 0 ||
+                      Boolean(continent.resolvedMountain.occupiedFootCells[cy]?.[cx]));
+                  if (blockedByMountain) return false;
+                }
               }
             }
             return true;

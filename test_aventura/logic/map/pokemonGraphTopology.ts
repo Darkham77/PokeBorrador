@@ -39,7 +39,7 @@ const ARCHETYPE_SEED_KNUTH_HASH = 2654435761;
 const ARCHIPELAGO_MIN_SURF_ROUTES = 2;
 const ARCHIPELAGO_LATE_SURF_INDEX = 3;
 const ARCHIPELAGO_ISLAND_MIN_GYM = 6;
-const ARCHIPELAGO_MAX_ISLAND_NODES = 3;
+const ARCHIPELAGO_MAX_ISLAND_NODES = 2;
 
 const SKIPPED_TOPOLOGY_EDGE_KIND_LIST = ['main_chain', 'branch_stub', 'wormhole_tunnel'] as const;
 type SkippedTopologyEdgeKind = (typeof SKIPPED_TOPOLOGY_EDGE_KIND_LIST)[number];
@@ -615,11 +615,9 @@ function markArchipelagoIslandNodes(
     const isEligibleLateGym =
       n.role === 'gym_city' &&
       n.gymNumber !== undefined &&
-      n.gymNumber >= ARCHIPELAGO_MIN_SURF_ROUTES &&
       n.gymNumber >= ARCHIPELAGO_ISLAND_MIN_GYM &&
       surfEndpointIds.has(n.id);
-    const isEligibleSecondary = n.role === 'secondary_landmark' && surfEndpointIds.size > 0;
-    if (isEligibleLateGym || isEligibleSecondary) {
+    if (isEligibleLateGym) {
       nodes[i] = { ...n, isIsland: true };
       marked++;
     }

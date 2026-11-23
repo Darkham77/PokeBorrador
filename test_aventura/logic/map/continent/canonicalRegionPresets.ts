@@ -27,6 +27,7 @@ import {
 } from '../canvasTileRenderer.ts';
 import { generateSettlementLayout } from '../cityLayoutEngine.ts';
 import type { ContinentMapResult, ContinentCellDetails } from '../continentGenerator.ts';
+import { reclaimInteriorSandToGrass } from '../continentSculptingEngine.ts';
 import { clusterMountainMassifs } from '../geologicalClusterEngine.ts';
 import { resolveMacroBiomeAutotile } from '../macroBiomeAutotileEngine.ts';
 import { synthesizeMacroBiomes } from '../macroBiomeSynthesizer.ts';
@@ -41,6 +42,8 @@ import type { MaritimeRockObstacle, ResolvedRouteNetworkResult } from '../routeN
 import { findPathAStar, computeOceanGrid, getBestGateway } from '../routePathfinding.ts';
 import {
   anchorUrbanPropsToStreetsAndYards,
+  compileParcelCityFenceFrames,
+  resolveTallGrassBushSandwiches,
   sanitizeContinentalUrbanFences
 } from '../urbanPavingEngine.ts';
 import {
@@ -749,11 +752,12 @@ function sculptKantoTerrain(
     1
   );
 
-  for (
-    let y = KANTO_TERRAIN_CONFIG.POWER_PLANT_CHANNEL.minY;
-    y <= KANTO_TERRAIN_CONFIG.POWER_PLANT_CHANNEL.maxY;
-    y++
-  ) {
+  // Carve Kanto's Power Plant river channel stopping cleanly north of the Power Plant building footprint
+  const powerPlantBp = KANTO_BLUEPRINTS.find((bp) => bp.id === 'powerplant');
+  const powerPlantSafeMaxY = powerPlantBp
+    ? Math.min(KANTO_TERRAIN_CONFIG.POWER_PLANT_CHANNEL.maxY, powerPlantBp.gridY - 2)
+    : KANTO_TERRAIN_CONFIG.POWER_PLANT_CHANNEL.maxY;
+  for (let y = KANTO_TERRAIN_CONFIG.POWER_PLANT_CHANNEL.minY; y <= powerPlantSafeMaxY; y++) {
     for (
       let x = KANTO_TERRAIN_CONFIG.POWER_PLANT_CHANNEL.minX;
       x <= KANTO_TERRAIN_CONFIG.POWER_PLANT_CHANNEL.maxX;
@@ -762,6 +766,26 @@ function sculptKantoTerrain(
       terrain[y]![x] = 'water';
     }
   }
+  if (powerPlantBp) {
+    for (
+      let y = Math.max(1, powerPlantBp.gridY);
+      y < Math.min(H - 1, powerPlantBp.gridY + powerPlantBp.height);
+      y++
+    ) {
+      for (
+        let x = Math.max(1, powerPlantBp.gridX);
+        x < Math.min(W - 1, powerPlantBp.gridX + powerPlantBp.width);
+        x++
+      ) {
+        if (terrain[y]![x] === 'sand') {
+          terrain[y]![x] = 'grass';
+        }
+      }
+    }
+  }
+
+  // Reclaim any interior sand pockets stranded far from water
+  reclaimInteriorSandToGrass(terrain);
 
   for (const crest of KANTO_SUMMIT_CRESTS) {
     promoteSummitCrest(terrain, heightmap, W, H, crest, KANTO_TERRAIN_CONFIG.FLAT_RESERVES);
@@ -782,43 +806,46 @@ function sculptJohtoTerrain(
   const heightmap: number[][] = Array.from({ length: H }, () => Array(W).fill(0));
   const noise = new SimplexNoise(JOHTO_PRESET_SEED);
 
-  // 1. Organic continental Johto mainland with Whirl Islands SW ocean bay & Southern Tohjo Cove
+  // 1. Organic continental Johto mainland with Whirl Islands SW ocean bay, NW/NE coves & Southern Tohjo Cove
   for (let y = JOHTO_TERRAIN_CONFIG.MAINLAND_MIN_Y; y <= JOHTO_TERRAIN_CONFIG.MAINLAND_MAX_Y; y++) {
     const westWave = sampleCoastalDisplacement(noise, JOHTO_TERRAIN_CONFIG.MAINLAND_MIN_X, y, {
-      amplitude: 4.5,
-      scale: 0.065
+      amplitude: 6.5,
+      scale: 0.055
     });
     const eastWave = sampleCoastalDisplacement(noise, JOHTO_TERRAIN_CONFIG.MAINLAND_MAX_X, y, {
-      amplitude: 4.5,
-      scale: 0.065
+      amplitude: 6.5,
+      scale: 0.055
     });
     // Curve southwest coast inward past Olivine toward Goldenrod to open the Whirl Islands sea bay
     const isSwBayBand = y >= JOHTO_ORGANIC_SHAPES.SW_BAY_MIN_Y && y <= 96;
     const swBayBlend = isSwBayBand
-      ? Math.sin(((y - JOHTO_ORGANIC_SHAPES.SW_BAY_MIN_Y) / 36) * Math.PI) * 8
+      ? Math.sin(((y - JOHTO_ORGANIC_SHAPES.SW_BAY_MIN_Y) / 36) * Math.PI) * 9
       : 0;
+    // Carve natural northwest bay north of Olivine and northeast cove north of Blackthorn
+    const nwCoveIndent = y < 38 ? Math.sin(((38 - y) / 22) * Math.PI * 0.5) * 6 : 0;
+    const neCoveIndent = y < 44 ? Math.sin(((44 - y) / 28) * Math.PI * 0.5) * 7 : 0;
     const baseWestX = Math.max(
       JOHTO_TERRAIN_CONFIG.MAINLAND_MIN_X,
-      Math.round(JOHTO_TERRAIN_CONFIG.MAINLAND_MIN_X + swBayBlend)
+      Math.round(JOHTO_TERRAIN_CONFIG.MAINLAND_MIN_X + swBayBlend + nwCoveIndent)
     );
-    const silverBulge = y >= 54 && y <= 84 ? 4 : 0;
+    const silverBulge = y >= 54 && y <= 88 ? 6 : 0;
     const westX = Math.max(
       24,
       Math.min(JOHTO_ORGANIC_SHAPES.SW_BAY_GOLD_X, Math.round(baseWestX + westWave))
     );
     const eastX = Math.min(
       W - 6,
-      Math.round(JOHTO_TERRAIN_CONFIG.MAINLAND_MAX_X + silverBulge + eastWave)
+      Math.round(JOHTO_TERRAIN_CONFIG.MAINLAND_MAX_X + silverBulge - neCoveIndent + eastWave)
     );
 
     for (let x = westX; x <= eastX; x++) {
       const northWave = sampleCoastalDisplacement(noise, x, JOHTO_TERRAIN_CONFIG.MAINLAND_MIN_Y, {
-        amplitude: 4.5,
-        scale: 0.065
+        amplitude: 6.0,
+        scale: 0.055
       });
       const southWave = sampleCoastalDisplacement(noise, x, JOHTO_TERRAIN_CONFIG.MAINLAND_MAX_Y, {
-        amplitude: 4.0,
-        scale: 0.065
+        amplitude: 5.5,
+        scale: 0.055
       });
       // Carve Southern Tohjo Cove east of Azalea (Cherrygrove & New Bark sit naturally along the southern shore)
       const localSouthMax =
@@ -1098,8 +1125,41 @@ export function buildCanonicalRegionMap(
     return [];
   };
 
+  const findKantoStairs = (): MountainStairLocation[] => {
+    const stairs: MountainStairLocation[] = [{ x: 53, y: 221 }];
+    const preliminary = resolveMountainMapGrid(heightmap, {
+      palette: 'brown',
+      paletteMatrix: geologicalClusters.paletteMatrix
+    });
+    // Dynamically anchor Indigo Plateau south cliff staircase closest to Victory Road approach (x=36..56, y=38..68)
+    let bestIndigo: { x: number; y: number } | null = null;
+    let bestDist = Infinity;
+    for (let y = 38; y <= 68; y++) {
+      for (let x = 28; x <= 62; x++) {
+        const left = preliminary.cellDetails[y]?.[x];
+        const right = preliminary.cellDetails[y]?.[x + 1];
+        if (left?.role !== 'edge_south_top' || right?.role !== 'edge_south_top') continue;
+        if ((heightmap[y + 1]?.[x] ?? 0) !== 0 || (heightmap[y + 1]?.[x + 1] ?? 0) !== 0) continue;
+        const tL = terrainMatrix[y + 2]?.[x];
+        const tR = terrainMatrix[y + 2]?.[x + 1];
+        if (tL === 'water' || tL === 'water_deep' || tR === 'water' || tR === 'water_deep') {
+          continue;
+        }
+        const dist = Math.abs(x - 41) + Math.abs(y - 52);
+        if (dist < bestDist) {
+          bestDist = dist;
+          bestIndigo = { x, y };
+        }
+      }
+    }
+    if (bestIndigo) {
+      stairs.push(bestIndigo);
+    }
+    return stairs;
+  };
+
   const placedStairs: MountainStairLocation[] =
-    presetId === 'kanto' ? [{ x: 53, y: 221 }] : findJohtoSouthCliffStair();
+    presetId === 'kanto' ? findKantoStairs() : findJohtoSouthCliffStair();
   const mountainResult = resolveMountainMapGrid(heightmap, {
     palette: 'brown',
     paletteMatrix: geologicalClusters.paletteMatrix,
@@ -1449,31 +1509,15 @@ export function buildCanonicalRegionMap(
 
   const bridgeShoreLandings = new Set<string>();
 
+  // Strict Water-Only Bridge Mask: never allow wooden bridge planks over dry sand or grass
   for (let y = 0; y < H; y++) {
     for (let x = 0; x < W; x++) {
-      if (pathGrid[y]?.[x] && terrainMatrix[y]?.[x] !== 'water') {
-        const hasWaterBridgeNeighbor = [
-          { dx: 0, dy: -1 },
-          { dx: 0, dy: 1 },
-          { dx: -1, dy: 0 },
-          { dx: 1, dy: 0 }
-        ].some((n) => {
-          const ny = y + n.dy;
-          const nx = x + n.dx;
-          return (
-            ny >= 0 &&
-            ny < H &&
-            nx >= 0 &&
-            nx < W &&
-            terrainMatrix[ny]?.[nx] === 'water' &&
-            bridgeGrid[ny]?.[nx]
-          );
-        });
-
-        if (hasWaterBridgeNeighbor) {
-          bridgeGrid[y]![x] = true;
-          bridgeShoreLandings.add(`${x}_${y}`);
-        }
+      if (
+        bridgeGrid[y]?.[x] &&
+        terrainMatrix[y]?.[x] !== 'water' &&
+        terrainMatrix[y]?.[x] !== 'water_deep'
+      ) {
+        bridgeGrid[y]![x] = false;
       }
     }
   }
@@ -1546,10 +1590,20 @@ export function buildCanonicalRegionMap(
     corridorRadius: 2
   });
 
-  const { pois: fenceSanitizedPois, wildernessProps: finalProps } = sanitizeContinentalUrbanFences(
+  const fencedPois = compileParcelCityFenceFrames(
     pois,
     continent,
+    pathGrid,
+    bridgeGrid,
+    framing.wilderness.trees,
     framing.wilderness.props
+  );
+  const { pois: fenceSanitizedPois, wildernessProps: fenceSanitizedProps } =
+    sanitizeContinentalUrbanFences(fencedPois, continent, framing.wilderness.props);
+  const finalProps = resolveTallGrassBushSandwiches(
+    framing.wilderness.tallGrassGrid,
+    fenceSanitizedProps,
+    continent.transitableGrid
   );
   const finalPois = anchorUrbanPropsToStreetsAndYards(fenceSanitizedPois);
   const finalRouteNetwork: ResolvedRouteNetworkResult = {

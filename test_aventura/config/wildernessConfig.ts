@@ -66,7 +66,6 @@ export const VOLCANIC_BOULDER_THRESHOLD = 0.55 as const;
 export const MINT_BUSH_THRESHOLD = 0.42 as const;
 
 export const VIRIDIAN_BUSH_THRESHOLD = 0.5 as const;
-export const VIRIDIAN_LOG_THRESHOLD = -0.52 as const;
 
 export const MEADOW_FLOWER_MIN = 0.46 as const;
 export const MEADOW_FLOWER_MAX = 0.6 as const;

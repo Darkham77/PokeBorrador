@@ -1105,7 +1105,11 @@ export function generateContinentalMountains(
   const NORTH_MASSIF_MIN_X_RATIO = 0.18 as const;
   const NORTH_MASSIF_MAX_X_RATIO = 0.82 as const;
 
-  if (!options.leaguePlateauZone && Math.min(W, H) >= MASSIVE_MAP_DIMENSION) {
+  if (
+    !options.leaguePlateauZone &&
+    !options.skipFallbackLeagueMassif &&
+    Math.min(W, H) >= MASSIVE_MAP_DIMENSION
+  ) {
     const pW = 24;
     const pH = LEAGUE_MASSIF_HEIGHT;
     const LEAGUE_MASSIF_MARGIN = 2 as const;
@@ -1457,12 +1461,16 @@ export function generateContinentalMountains(
     }
   }
 
-  // Guarantee uniform elevation 1 plateau across the Pokémon League footprint + margin
-  // Guarantee uniform elevation 1 plateau across the Pokémon League upper palace
+  // Guarantee uniform elevation 1 plateau across the Pokémon League upper palace (min 10 rows so 7-row palace sits 100% on floor_center)
+  const LEAGUE_PLATEAU_FLOOR_MIN_HEIGHT = 10 as const;
+  const LEAGUE_PLATEAU_SOUTH_RESERVE = 2 as const;
   if (options.leaguePlateauZone) {
     const lz = options.leaguePlateauZone;
     const m = lz.margin ?? 4;
-    const plateauH = Math.max(LEAGUE_PLATEAU_MIN_HEIGHT, lz.height - LEAGUE_PLATEAU_HEIGHT_OFFSET);
+    const plateauH = Math.max(
+      LEAGUE_PLATEAU_FLOOR_MIN_HEIGHT,
+      lz.height - LEAGUE_PLATEAU_SOUTH_RESERVE
+    );
     const bounds = computeClampedZoneBounds(lz, W, H, plateauH);
     applyPlateauGrassElevation(sanitizedHeightmap, terrainMatrix, bounds, 1);
 
@@ -1519,6 +1527,26 @@ export function generateContinentalMountains(
     W,
     H
   );
+
+  // Parcel-First Ownership: never allow Tier 2+ peaks to intrude onto the League palace floor
+  if (options.leaguePlateauZone) {
+    const lz = options.leaguePlateauZone;
+    const plateauH = Math.max(
+      LEAGUE_PLATEAU_FLOOR_MIN_HEIGHT,
+      lz.height - LEAGUE_PLATEAU_SOUTH_RESERVE
+    );
+    const minY = Math.max(1, lz.y - 1);
+    const maxY = Math.min(H - 2, lz.y + plateauH - 1);
+    const minX = Math.max(1, lz.x - 1);
+    const maxX = Math.min(W - 2, lz.x + lz.width);
+    for (let y = minY; y <= maxY; y++) {
+      for (let x = minX; x <= maxX; x++) {
+        if (terrainMatrix[y]?.[x] === 'grass') {
+          sanitizedHeightmap[y]![x] = 1;
+        }
+      }
+    }
+  }
 
   // Phase 2: Geological Clusterer enforces single palette per massif
   const geologicalClusters = clusterMountainMassifs({
@@ -1578,14 +1606,69 @@ export function generateContinentalMountains(
   // Stamp single monumental central staircase for Pokémon League if zone present
   if (options.leaguePlateauZone) {
     const lz = options.leaguePlateauZone;
-    const plateauH = Math.max(LEAGUE_PLATEAU_MIN_HEIGHT, lz.height - LEAGUE_PLATEAU_HEIGHT_OFFSET);
-    const wallY = lz.y + plateauH - 1;
+    const plateauH = Math.max(
+      LEAGUE_PLATEAU_FLOOR_MIN_HEIGHT,
+      lz.height - LEAGUE_PLATEAU_SOUTH_RESERVE
+    );
+    const targetWallY = Math.min(H - 3, lz.y + plateauH - 1);
     const midAvenueX = lz.x + Math.floor(lz.width / 2);
-    const stairX = midAvenueX - 1;
-    const cL = initialResolved.cellDetails[wallY]?.[stairX];
-    const cR = initialResolved.cellDetails[wallY]?.[stairX + 1];
-    if (cL?.role === 'edge_south_top' && cR?.role === 'edge_south_top') {
-      placedStairs.push({ x: stairX, y: wallY, tier: 1 });
+    const preferredStairX = midAvenueX - 1;
+
+    const isValidLeagueStairAt = (sx: number, sy: number): boolean => {
+      if (placedStairs.some((s) => s.y === sy && Math.abs(s.x - sx) <= 2)) return false;
+      const cL = initialResolved.cellDetails[sy]?.[sx];
+      const cR = initialResolved.cellDetails[sy]?.[sx + 1];
+      if (cL?.role !== 'edge_south_top' || cR?.role !== 'edge_south_top') return false;
+      const belowL = terrainMatrix[sy + 2]?.[sx];
+      const belowR = terrainMatrix[sy + 2]?.[sx + 1];
+      const elevBelowL = sanitizedHeightmap[sy + 1]?.[sx] ?? 0;
+      const elevBelowR = sanitizedHeightmap[sy + 1]?.[sx + 1] ?? 0;
+      return (
+        elevBelowL === 0 &&
+        elevBelowR === 0 &&
+        belowL !== 'water' &&
+        belowL !== 'water_deep' &&
+        belowR !== 'water' &&
+        belowR !== 'water_deep'
+      );
+    };
+
+    const alreadyHasLeagueStair = placedStairs.some(
+      (s) =>
+        s.x >= Math.max(2, lz.x - (lz.margin ?? 4)) &&
+        s.x <= Math.min(W - 4, lz.x + lz.width + (lz.margin ?? 4)) &&
+        s.y >= Math.max(2, lz.y + 3) &&
+        s.y <= Math.min(H - 3, lz.y + lz.height + (lz.margin ?? 4))
+    );
+
+    if (alreadyHasLeagueStair) {
+      // Existing stair already connects this League plateau cleanly
+    } else if (isValidLeagueStairAt(preferredStairX, targetWallY)) {
+      placedStairs.push({ x: preferredStairX, y: targetWallY, tier: 1 });
+    } else {
+      const findBestLeagueStair = (): { x: number; y: number } | null => {
+        let bestStair: { x: number; y: number } | null = null;
+        let bestDist = Infinity;
+        const minScanY = Math.max(2, lz.y + 3);
+        const maxScanY = Math.min(H - 3, lz.y + lz.height + (lz.margin ?? 4));
+        const minScanX = Math.max(2, lz.x - (lz.margin ?? 4));
+        const maxScanX = Math.min(W - 4, lz.x + lz.width + (lz.margin ?? 4));
+        for (let sy = minScanY; sy <= maxScanY; sy++) {
+          for (let sx = minScanX; sx <= maxScanX; sx++) {
+            if (!isValidLeagueStairAt(sx, sy)) continue;
+            const dist = Math.abs(sx - preferredStairX) + Math.abs(sy - targetWallY) * 2;
+            if (dist < bestDist) {
+              bestDist = dist;
+              bestStair = { x: sx, y: sy };
+            }
+          }
+        }
+        return bestStair;
+      };
+      const bestStair = findBestLeagueStair();
+      if (bestStair) {
+        placedStairs.push({ x: bestStair.x, y: bestStair.y, tier: 1 });
+      }
     }
   }
 

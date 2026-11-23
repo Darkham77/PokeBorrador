@@ -20,6 +20,7 @@ import type { EmbeddedTopologyGraph } from '../../types/map/pokemonGraphTypes.ts
 import {
   computeGridDistanceField,
   floodFillGrid,
+  seedGridDistanceField,
   type GridBfsQueueItem,
   type GridPoint
 } from '../utils/gridBfsUtils.ts';
@@ -53,6 +54,54 @@ export interface PerimeterBeachOptions {
   readonly seed?: number;
 }
 
+const LEAGUE_ENTRANCE_STYLES = [
+  'mountain_plateau',
+  'ceremonial_meadow',
+  'coastal_sanctuary'
+] as const;
+
+export type LeagueEntranceStyle = (typeof LEAGUE_ENTRANCE_STYLES)[number];
+
+const LEAGUE_STYLE_KNUTH_HASH = 2654435761 as const;
+const MAX_COASTAL_SAND_DISTANCE_TILES = 3 as const;
+
+/**
+ * Deterministically selects a varied grand entrance setting for the regional Pokémon League.
+ * Supports classic Indigo-style elevated mountain plateaus as well as ground-level ceremonial
+ * meadow citadels and coastal sanctuaries.
+ */
+export function resolveLeagueEntranceStyle(seed: number): LeagueEntranceStyle {
+  const hashed = Math.imul((seed + 18) >>> 0, LEAGUE_STYLE_KNUTH_HASH) >>> 0;
+  return LEAGUE_ENTRANCE_STYLES[hashed % LEAGUE_ENTRANCE_STYLES.length]!;
+}
+
+/**
+ * Reclaims interior sand cells that ended up stranded far away from any water body back to grass,
+ * preserving natural 2-3 tile coastal beaches while eliminating naked desert-like sand blobs.
+ */
+export function reclaimInteriorSandToGrass(
+  matrix: WaterTerrainKind[][],
+  maxCoastDist: number = MAX_COASTAL_SAND_DISTANCE_TILES
+): void {
+  const H = matrix.length;
+  const W = matrix[0]?.length ?? 0;
+  if (H === 0 || W === 0) return;
+
+  const { dist, queue } = seedGridDistanceField(W, H, (x, y) => {
+    const t = matrix[y]![x];
+    return t === 'water' || t === 'water_deep';
+  });
+  computeGridDistanceField(queue, dist, W, H, maxCoastDist + 1);
+
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) {
+      if (matrix[y]![x] === 'sand' && (dist[y]![x] ?? Infinity) > maxCoastDist) {
+        matrix[y]![x] = 'grass';
+      }
+    }
+  }
+}
+
 /**
  * Distributes a natural sand beach transition buffer of width `beachWidth`
  * along the perimeter separating ocean water from continental grass.
@@ -84,17 +133,7 @@ export function distributePerimeterBeach(
   );
 
   // Multi-source BFS from ocean water cells
-  const dist: number[][] = Array.from({ length: H }, () => Array(W).fill(Infinity));
-  const queue: GridBfsQueueItem[] = [];
-
-  for (let y = 0; y < H; y++) {
-    for (let x = 0; x < W; x++) {
-      if (matrix[y]![x] === 'water') {
-        dist[y]![x] = 0;
-        queue.push({ x, y, d: 0 });
-      }
-    }
-  }
+  const { dist, queue } = seedGridDistanceField(W, H, (x, y) => matrix[y]![x] === 'water');
 
   const maxPossibleWidth = beachWidth + 2;
   computeGridDistanceField(queue, dist, W, H, maxPossibleWidth);
@@ -466,6 +505,7 @@ function carveSurfRoutePointCorridor(
     height: number;
   }[],
   surfWaterMask: boolean[][],
+  terrestrialCorridorMask: readonly (readonly boolean[])[],
   noise: SimplexNoise
 ): void {
   for (let dy = -rad; dy <= rad; dy++) {
@@ -475,6 +515,7 @@ function carveSurfRoutePointCorridor(
       if (dx * dx + dy * dy > rad * rad) continue;
       const wx = pt.x + dx;
       if (wx < 0 || wx >= W) continue;
+      if (terrestrialCorridorMask[wy]?.[wx]) continue;
       if (!isProtectedByOrganicNodeEnvelope(wx, wy, nodes, noise)) {
         surfWaterMask[wy]![wx] = true;
       }
@@ -504,6 +545,80 @@ function computeDirectionalGulfIndent(x: number, y: number, cfg: DirectionalGulf
   if (!cfg.isDividedValley || y >= cfg.halfH) return indent;
   const fNorm = Math.hypot((x - cfg.valleyFjordCx) / cfg.valleyFjordRx, y / cfg.valleyFjordRy);
   return fNorm < 1.0 ? Math.max(indent, (1.0 - fNorm) * cfg.maxIndent) : indent;
+}
+
+function stampBoxIntoMask(
+  mask: boolean[][],
+  minX: number,
+  maxX: number,
+  minY: number,
+  maxY: number,
+  W: number,
+  H: number
+): void {
+  const y0 = Math.max(0, minY);
+  const y1 = Math.min(H - 1, maxY);
+  const x0 = Math.max(0, minX);
+  const x1 = Math.min(W - 1, maxX);
+  for (let y = y0; y <= y1; y++) {
+    for (let x = x0; x <= x1; x++) {
+      mask[y]![x] = true;
+    }
+  }
+}
+
+function buildMainlandParcelShieldMask(
+  embedded: EmbeddedTopologyGraph,
+  W: number,
+  H: number
+): boolean[][] {
+  const mask: boolean[][] = Array.from({ length: H }, () => Array<boolean>(W).fill(false));
+  const coreMainlandIds = new Set<string>(
+    embedded.nodes
+      .filter(
+        (n) =>
+          !n.isIsland &&
+          (n.role === 'starter' ||
+            n.role === 'port_city' ||
+            (n.role === 'gym_city' && (n.gymNumber ?? 99) <= 6))
+      )
+      .map((n) => n.id)
+  );
+  const ROUTE_BOX_SHIELD_RADIUS = 2 as const;
+  for (const corridor of embedded.corridors) {
+    if (corridor.kind === 'surf_route' || corridor.kind === 'wormhole_tunnel') continue;
+    if (!coreMainlandIds.has(corridor.fromId) || !coreMainlandIds.has(corridor.toId)) continue;
+    for (const cell of corridor.pathCells) {
+      stampBoxIntoMask(
+        mask,
+        cell.x - ROUTE_BOX_SHIELD_RADIUS,
+        cell.x + ROUTE_BOX_SHIELD_RADIUS,
+        cell.y - ROUTE_BOX_SHIELD_RADIUS,
+        cell.y + ROUTE_BOX_SHIELD_RADIUS,
+        W,
+        H
+      );
+    }
+  }
+  return mask;
+}
+
+function smoothIsolatedGrassSpecklesOnSand(matrix: WaterTerrainKind[][]): void {
+  const H = matrix.length;
+  const W = H > 0 ? matrix[0]!.length : 0;
+  for (let y = 1; y < H - 1; y++) {
+    for (let x = 1; x < W - 1; x++) {
+      if (matrix[y]![x] !== 'grass') continue;
+      const hasGrassNeighbor =
+        matrix[y - 1]![x] === 'grass' ||
+        matrix[y + 1]![x] === 'grass' ||
+        matrix[y]![x - 1] === 'grass' ||
+        matrix[y]![x + 1] === 'grass';
+      if (!hasGrassNeighbor) {
+        matrix[y]![x] = 'sand';
+      }
+    }
+  }
 }
 
 /**
@@ -601,6 +716,10 @@ function generateGraphEnvelopeLandmass(
     }
   }
 
+  // Parcel-First Shield: protect ALL mainland city parcels and terrestrial route boxes from
+  // inland surf shortcuts so mainland cities never get carved into square Lego islands.
+  const terrestrialCorridorMask = buildMainlandParcelShieldMask(embedded, W, H);
+
   // Mark organic surf route marine corridors (gentle S-curve meander on 320+ continents)
   const surfWaterMask: boolean[][] = Array.from({ length: H }, () => Array(W).fill(false));
   const capeNoise = new SimplexNoise(seed + NODE_CAPE_PRNG_OFFSET);
@@ -637,7 +756,16 @@ function generateGraphEnvelopeLandmass(
         CONTINENT_SCULPT.SURF_MIN_RADIUS,
         Math.round(CONTINENT_SCULPT.SURF_BASE_RADIUS + n * CONTINENT_SCULPT.SURF_NOISE_AMP)
       );
-      carveSurfRoutePointCorridor(targetPt, rad, W, H, embedded.nodes, surfWaterMask, capeNoise);
+      carveSurfRoutePointCorridor(
+        targetPt,
+        rad,
+        W,
+        H,
+        embedded.nodes,
+        surfWaterMask,
+        terrestrialCorridorMask,
+        capeNoise
+      );
     }
   }
 
@@ -990,6 +1118,11 @@ export function sculptContinentFromGraph(
     applyArchipelagoBeachBuffers(sanitizedWaterMatrix, archipelagoIslands, W, H);
   }
 
+  // Reclaim any interior sand blobs stranded far from water back to natural grass,
+  // and smooth 1-tile isolated grass speckles stranded on coastal beaches.
+  reclaimInteriorSandToGrass(sanitizedWaterMatrix);
+  smoothIsolatedGrassSpecklesOnSand(sanitizedWaterMatrix);
+
   // Guarantee outer perimeter remains 100% ocean water
   for (let x = 0; x < W; x++) {
     sanitizedWaterMatrix[0]![x] = 'water';
@@ -1028,20 +1161,31 @@ export function sculptContinentFromGraph(
     macroArchetype: embedded.macroArchetype
   });
 
-  // 9. Continental Mountains & Stairs
+  // 9. Continental Mountains & Stairs (supports varied League entrance styles across seeds)
+  const leagueEntranceStyle = resolveLeagueEntranceStyle(seed);
   const settlementExclusionZones: SettlementExclusionZone[] = [];
   let leaguePlateauZone: SettlementExclusionZone | undefined;
   const caveLocations: { x: number; y: number }[] = [];
 
   for (const node of embedded.nodes) {
     if (node.role === 'league') {
-      leaguePlateauZone = {
-        x: node.gridX,
-        y: node.gridY,
-        width: node.width,
-        height: node.height,
-        margin: 4
-      };
+      if (leagueEntranceStyle === 'mountain_plateau') {
+        leaguePlateauZone = {
+          x: node.gridX,
+          y: node.gridY,
+          width: node.width,
+          height: node.height,
+          margin: 4
+        };
+      } else {
+        settlementExclusionZones.push({
+          x: node.gridX,
+          y: node.gridY,
+          width: node.width,
+          height: node.height,
+          margin: 4
+        });
+      }
     } else if (node.role === 'secondary_cave') {
       caveLocations.push({
         x: node.gridX + Math.floor(node.width / 2),
@@ -1066,6 +1210,7 @@ export function sculptContinentFromGraph(
     macroBiomeGrid: macroBiomes.biomeGrid,
     settlementExclusionZones,
     leaguePlateauZone,
+    skipFallbackLeagueMassif: leagueEntranceStyle !== 'mountain_plateau',
     caveLocations,
     withStairs: options?.withStairs ?? true
   });

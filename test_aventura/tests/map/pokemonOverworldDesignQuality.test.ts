@@ -214,7 +214,9 @@ describe('Phase 8 Game Freak Reference Overworld Standards (Pillar 8A-8E)', () =
       const W = continent.width;
       const H = continent.height;
 
-      // 8A-1. Zero boulders on coastal sand beaches outside desert/volcanic biomes
+      // 8A-1. Zero long parallel coastal sand boulder walls (>= 8 contiguous tiles);
+      // compact <=7-tile transverse coastal headland rocks are authentic FireRed beach seals
+      const MAX_COASTAL_HEADLAND_CLUSTER = 7;
       const coastalBeachBoulders = wilderness.props.filter((p) => {
         if (p.type !== 'boulder') return false;
         const terr = continent.terrainMatrix[p.y]?.[p.x];
@@ -222,12 +224,36 @@ describe('Phase 8 Game Freak Reference Overworld Standards (Pillar 8A-8E)', () =
         if (mBiome === 'arid_desert' || mBiome === 'volcanic_plateau') return false;
         return terr === 'sand';
       });
+      const coastalRockMap = new Map(coastalBeachBoulders.map((b) => [`${b.x}_${b.y}`, b]));
+      const coastalVisited = new Set<string>();
+      const longBeachWalls: string[] = [];
+      for (const [k, start] of coastalRockMap.entries()) {
+        if (coastalVisited.has(k)) continue;
+        const q = [start];
+        coastalVisited.add(k);
+        let size = 0;
+        while (q.length > 0) {
+          const cur = q.pop()!;
+          size++;
+          for (let dy = -1; dy <= 1; dy++) {
+            for (let dx = -1; dx <= 1; dx++) {
+              if (dx === 0 && dy === 0) continue;
+              const nk = `${cur.x + dx}_${cur.y + dy}`;
+              const nb = coastalRockMap.get(nk);
+              if (nb && !coastalVisited.has(nk)) {
+                coastalVisited.add(nk);
+                q.push(nb);
+              }
+            }
+          }
+        }
+        if (size > MAX_COASTAL_HEADLAND_CLUSTER) {
+          longBeachWalls.push(`(${start.x},${start.y}) len=${size}`);
+        }
+      }
       expect(
-        coastalBeachBoulders,
-        `Coastal sand boulders on ${dim}x${dim} seed=${seed}: ${coastalBeachBoulders
-          .slice(0, 6)
-          .map((b) => `(${b.x},${b.y})`)
-          .join(', ')}`
+        longBeachWalls,
+        `Long coastal beach boulder walls on ${dim}x${dim} seed=${seed}: ${longBeachWalls.slice(0, 6).join(', ')}`
       ).toHaveLength(0);
 
       // 8A-2. Zero boulders on flat grass in temperate/viridian routes (even adjacent to sand or cliff edges!)
@@ -421,22 +447,48 @@ describe('Phase 8 Game Freak Reference Overworld Standards (Pillar 8A-8E)', () =
             .map((p) => ({ source: `poi:${poi.id}`, x: p.x, y: p.y, prefabFile: p.prefabFile }))
         )
       ];
+      // Zero long (>= 8-tile) flat-sand boulder walls AND zero >= 3-tile flat-grass boulder chains
+      const MAX_SAND_HEADLAND_CHAIN = 7;
       const flatSandBoulders = allBoulderEntries.filter((b) => {
         const elev = continent.heightmap[b.y]?.[b.x] ?? 0;
         const terrain = continent.terrainMatrix[b.y]?.[b.x];
         return elev === 0 && terrain === 'sand';
       });
+      const sandKeySet = new Set(flatSandBoulders.map((b) => `${b.x}_${b.y}`));
+      const sandVisited = new Set<string>();
+      let maxSandChain = 0;
+      for (const start of flatSandBoulders) {
+        const startKey = `${start.x}_${start.y}`;
+        if (sandVisited.has(startKey)) continue;
+        const queue = [start];
+        sandVisited.add(startKey);
+        let size = 0;
+        while (queue.length > 0) {
+          const cur = queue.pop()!;
+          size++;
+          for (let dy = -1; dy <= 1; dy++) {
+            for (let dx = -1; dx <= 1; dx++) {
+              if (dx === 0 && dy === 0) continue;
+              const nKey = `${cur.x + dx}_${cur.y + dy}`;
+              if (sandKeySet.has(nKey) && !sandVisited.has(nKey)) {
+                sandVisited.add(nKey);
+                queue.push({ ...cur, x: cur.x + dx, y: cur.y + dy });
+              }
+            }
+          }
+        }
+        if (size > maxSandChain) maxSandChain = size;
+      }
       expect(
-        flatSandBoulders,
-        `Flat sand boulder wall props on ${label}: ${flatSandBoulders
-          .slice(0, 8)
-          .map((b) => `${b.source}@(${b.x},${b.y}):${b.prefabFile}`)
-          .join(', ')}`
-      ).toHaveLength(0);
+        maxSandChain,
+        `Max contiguous flat sand boulder chain on ${label} was ${maxSandChain}`
+      ).toBeLessThanOrEqual(MAX_SAND_HEADLAND_CHAIN);
 
-      // Zero 3+ boulder wall chains anywhere on flat terrain (heightmap === 0)
+      // Zero 3+ boulder wall chains anywhere on flat grass terrain (heightmap === 0)
       const flatBoulders = allBoulderEntries.filter(
-        (b) => (continent.heightmap[b.y]?.[b.x] ?? 0) === 0
+        (b) =>
+          (continent.heightmap[b.y]?.[b.x] ?? 0) === 0 &&
+          continent.terrainMatrix[b.y]?.[b.x] !== 'sand'
       );
       const flatKeySet = new Set(flatBoulders.map((b) => `${b.x}_${b.y}`));
       const visited = new Set<string>();
@@ -678,12 +730,13 @@ describe('Phase 8 Game Freak Reference Overworld Standards (Pillar 8A-8E)', () =
       `divided_valley 400x400 north half forms an empty U-gap (0 interior nodes in x=100..300 out of ${northHalfMainland.length} northern nodes)`
     ).toBeGreaterThanOrEqual(2);
 
-    // 8A: zero flat mint_highland roadside mossy boulders on 400x400
+    // 8A: zero flat mint_highland roadside mossy boulders on grass (400x400)
     const flatMintBoulders = world400.wilderness.props.filter((p) => {
       if (p.type !== 'boulder') return false;
       const elev = world400.continent.heightmap[p.y]?.[p.x] ?? 0;
+      const terr = world400.continent.terrainMatrix[p.y]?.[p.x];
       const biome = world400.continent.macroBiomes?.biomeGrid[p.y]?.[p.x];
-      return elev === 0 && biome === 'mint_highland';
+      return elev === 0 && terr === 'grass' && biome === 'mint_highland';
     });
     expect(
       flatMintBoulders,

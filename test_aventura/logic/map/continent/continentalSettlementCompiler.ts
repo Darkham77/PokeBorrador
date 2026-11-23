@@ -24,6 +24,7 @@ import type {
 import { resolvePortGateAsset } from '../canvasLandmarkRenderer.ts';
 import { generateSettlementLayout, type SettlementTerrainContext } from '../cityLayoutEngine.ts';
 import type { ContinentMapResult } from '../continentGenerator.ts';
+import { resolveLeagueEntranceStyle } from '../continentSculptingEngine.ts';
 import type { WaterTerrainKind } from '../waterAutotileEngine.ts';
 import { placeProceduralRouteGates } from './routeGatePlacementEngine.ts';
 
@@ -90,7 +91,8 @@ function pavePortTerminalFootprint(
   width: number,
   height: number,
   terrainMatrix: WaterTerrainKind[][],
-  heightmap: number[][]
+  heightmap: number[][],
+  reservedBuildingCells: ReadonlySet<string>
 ): void {
   for (let dy = -PORT_TERMINAL_NORTH_PADDING; dy < gateH; dy++) {
     for (
@@ -101,6 +103,7 @@ function pavePortTerminalFootprint(
       const gy = gateY + dy;
       const gx = gateX + dx;
       if (gy < 0 || gy >= height || gx < 0 || gx >= width) continue;
+      if (reservedBuildingCells.has(`${gx}_${gy}`)) continue;
 
       const t = terrainMatrix[gy]?.[gx];
       if (t !== 'water' && t !== 'water_deep') {
@@ -201,10 +204,21 @@ export function compileContinentalSettlementPois(
       name = 'Pueblo Paleta';
       terrainPreference = isPortCity ? 'coast_water' : 'flat_grass';
     } else if (en.role === 'league') {
+      const leagueStyle = resolveLeagueEntranceStyle(seed);
       type = 'pokemon_league';
-      name = 'Meseta Añil (Liga Pokémon)';
-      terrainPreference = 'mountain_plateau';
-      elevation = 1;
+      name =
+        leagueStyle === 'mountain_plateau'
+          ? 'Meseta Añil (Liga Pokémon)'
+          : leagueStyle === 'coastal_sanctuary'
+            ? 'Santuario Costero (Liga Pokémon)'
+            : 'Ciudadela Suprema (Liga Pokémon)';
+      terrainPreference =
+        leagueStyle === 'mountain_plateau'
+          ? 'mountain_plateau'
+          : leagueStyle === 'coastal_sanctuary'
+            ? 'coast_water'
+            : 'flat_grass';
+      elevation = leagueStyle === 'mountain_plateau' ? 1 : 0;
     } else if (en.role === 'port_city') {
       type = 'city';
       name = 'Ciudad Carmín';
@@ -262,6 +276,15 @@ export function compileContinentalSettlementPois(
       terrainPreference = 'flat_grass';
     }
 
+    const progressionIndex =
+      en.role === 'starter'
+        ? 0
+        : en.role === 'league'
+          ? 9
+          : en.gymNumber !== undefined
+            ? en.gymNumber
+            : undefined;
+
     const poiNode: POINode = {
       id: en.id,
       name,
@@ -273,7 +296,8 @@ export function compileContinentalSettlementPois(
       elevation,
       hasGym,
       hasPort,
-      tier: en.role === 'starter' ? 0 : 1
+      tier: en.role === 'starter' ? 0 : 1,
+      progressionIndex
     };
 
     if (URBAN_POI_TYPES.has(type as UrbanPoiType)) {
@@ -294,18 +318,6 @@ export function compileContinentalSettlementPois(
       const gateX = poiGridX + Math.floor((en.width - gateW) / 2);
       const gateY = poiGridY + en.height - gateH;
 
-      // Ensure dry land for terminal footprint and continuous beach promenade along harbor coast
-      pavePortTerminalFootprint(
-        gateX,
-        gateY,
-        gateW,
-        gateH,
-        width,
-        height,
-        continent.terrainMatrix as WaterTerrainKind[][],
-        continent.heightmap as number[][]
-      );
-
       // Filter out any standard residential building or props that overlap the port terminal footprint or its direct approach
       if (poiNode.urbanLayout?.buildings) {
         const reservedLeft = gateX;
@@ -323,6 +335,40 @@ export function compileContinentalSettlementPois(
             return !overlaps;
           });
       }
+
+      // Parcel-First Ownership: preserve all surviving building footprints & doorsteps on solid grass
+      const reservedBuildingCells = new Set<string>();
+      const addBuildingFootprintCells = (b: {
+        readonly x: number;
+        readonly y: number;
+        readonly width: number;
+        readonly height: number;
+        readonly doorX: number;
+        readonly doorY: number;
+      }): void => {
+        for (let by = b.y; by < b.y + b.height; by++) {
+          for (let bx = b.x; bx < b.x + b.width; bx++) {
+            reservedBuildingCells.add(`${bx}_${by}`);
+          }
+        }
+        reservedBuildingCells.add(`${b.doorX}_${b.doorY + 1}`);
+      };
+      for (const b of poiNode.urbanLayout?.buildings ?? []) {
+        addBuildingFootprintCells(b);
+      }
+
+      // Ensure dry land for terminal footprint and continuous beach promenade along harbor coast
+      pavePortTerminalFootprint(
+        gateX,
+        gateY,
+        gateW,
+        gateH,
+        width,
+        height,
+        continent.terrainMatrix as WaterTerrainKind[][],
+        continent.heightmap as number[][],
+        reservedBuildingCells
+      );
       if (poiNode.urbanLayout?.props) {
         (poiNode.urbanLayout as { props: typeof poiNode.urbanLayout.props }).props =
           poiNode.urbanLayout.props.filter((p) => {
@@ -454,11 +500,18 @@ export function compileContinentalSettlementPois(
             elevation: 0,
             buildingFile: 'poke_port_lighthouse_beacon.png'
           });
-          // 2-tile wooden pier extending toward adjacent water
+          // 2-tile wooden pier extending strictly over adjacent water cells
           for (let dy = 2; dy <= 3; dy++) {
             const py = island.cy + dy;
             const px = island.cx;
-            if (py >= 0 && py < height && px >= 0 && px < width) {
+            const ptTerr = continent.terrainMatrix[py]?.[px];
+            if (
+              py >= 0 &&
+              py < height &&
+              px >= 0 &&
+              px < width &&
+              (ptTerr === 'water' || ptTerr === 'water_deep')
+            ) {
               bridgeGrid[py]![px] = true;
             }
           }

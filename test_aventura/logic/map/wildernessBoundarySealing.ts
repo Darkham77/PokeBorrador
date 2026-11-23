@@ -16,21 +16,19 @@ import type { ContinentMapResult } from './continentGenerator.ts';
 import type { MacroBiome } from './macroBiomeSynthesizer.ts';
 import type { TreePlacement, WildernessPropPlacement } from './wildernessVegetationEngine.ts';
 
-export type NaturalBushPrefab = 'poke_fern_wild_bush.png' | 'poke_bush_round.png';
+export type NaturalBushPrefab = 'poke_bush_round.png';
 
 /**
- * Resolves a varied natural bush/fern prefab for sealing or flanking tiles,
- * strictly avoiding fern prefabs in Mint Highland per biome palette rules.
+ * Resolves the authentic FireRed 1x1 solid round bush prefab for route/city enclosures.
+ * Strictly avoids poke_fern_wild_bush.png (which visually mimics wild tall grass and creates
+ * 1-to-1 tall-grass/bush checkerboard artifacts along borders).
  */
 export function resolveNaturalBushPrefab(
-  mBiome: MacroBiome | undefined,
-  x: number,
-  y: number,
-  parityOffset = 0
+  _mBiome: MacroBiome | undefined,
+  _x: number,
+  _y: number,
+  _parityOffset = 0
 ): NaturalBushPrefab {
-  if (mBiome !== 'mint_highland' && ((parityOffset + x + y) & 1) === 0) {
-    return 'poke_fern_wild_bush.png';
-  }
   return 'poke_bush_round.png';
 }
 
@@ -39,7 +37,8 @@ const IMPASSABLE_WILDERNESS_PROP_TYPE_LIST = [
   'fence_h',
   'fence_v',
   'bush',
-  'sapling'
+  'sapling',
+  'log'
 ] as const;
 export const IMPASSABLE_WILDERNESS_PROP_TYPES: ReadonlySet<string> = new Set<string>( // runtime-set: heterogeneous prop type lookups
   IMPASSABLE_WILDERNESS_PROP_TYPE_LIST
@@ -64,7 +63,6 @@ const TRUNK_DEPTH_ROWS = 2;
 const GATE_ROADWAY_CLEAR_EXTENT = 6;
 const HORIZONTAL_GATE_DOOR_OFFSET_Y = 6;
 const CLIFF_PROXIMITY_RADIUS = 2 as const;
-const FENCE_MOUNTAIN_SAFETY_RADIUS = 2 as const;
 const AUTUMN_OAK_SEGREGATION_RADIUS = 8 as const;
 const PARSE_INT_RADIX = 10 as const;
 
@@ -375,7 +373,9 @@ function canPlaceSealingTreeFootprint(params: SealingTreeCanopyContext): boolean
         propCells.has(cellKey) ||
         fenceKeys.has(cellKey) ||
         reservedEntityKeys.has(cellKey) ||
-        tallGrassGrid[cy]?.[cx]
+        tallGrassGrid[cy]?.[cx] ||
+        (continent.heightmap[cy]?.[cx] ?? 0) !== 0 ||
+        continent.resolvedMountain.occupiedFootCells[cy]?.[cx]
       ) {
         return false;
       }
@@ -505,9 +505,9 @@ const ROCK_VARIETY_COASTAL = [
   'poke_rock_boulder.png'
 ] as const;
 
-const SAND_DUNE_EDGE_FLORA = [
-  { type: 'bush', prefabFile: 'poke_fern_wild_bush.png' },
-  { type: 'bush', prefabFile: 'poke_bush_round.png' }
+const COASTAL_HEADLAND_ROCKS = [
+  'poke_rock_boulder_mossy_1.png',
+  'poke_rock_boulder_mossy_2.png'
 ] as const;
 
 const SEAL_CLUSTER_CELL_SPAN = 6 as const;
@@ -526,54 +526,6 @@ function sealClusterHash(x: number, y: number, seed: number): number {
     clusterX * SEAL_HASH_PRIME_X + clusterY * SEAL_HASH_PRIME_Y + seed * SEAL_HASH_PRIME_SEED
   );
   return raw % SEAL_HASH_MODULO;
-}
-
-const SEAL_PROP_THRESHOLDS = {
-  SAND_FLORA_MAX: 42
-} as const;
-
-function hasVerticalTransitableNeighbor(
-  transitableGrid: readonly (readonly boolean[])[],
-  x: number,
-  y: number
-): boolean {
-  return Boolean(transitableGrid[y - 1]?.[x] || transitableGrid[y + 1]?.[x]);
-}
-
-function canPlaceFenceSafely(
-  continent: ContinentMapResult,
-  x: number,
-  y: number,
-  treeCanopyKeys: ReadonlySet<string>,
-  dungeonForestMarginKeys: ReadonlySet<string>,
-  stairSet: ReadonlySet<string>
-): boolean {
-  const key = `${x}_${y}`;
-  if (treeCanopyKeys.has(key) || dungeonForestMarginKeys.has(key)) return false;
-  if ((continent.heightmap[y]?.[x] ?? 0) !== 0) return false;
-  if (continent.resolvedMountain.occupiedFootCells[y]?.[x]) return false;
-  if (continent.resolvedMountain.cellDetails[y]?.[x]) return false;
-
-  for (let dy = -FENCE_MOUNTAIN_SAFETY_RADIUS; dy <= FENCE_MOUNTAIN_SAFETY_RADIUS; dy++) {
-    for (let dx = -FENCE_MOUNTAIN_SAFETY_RADIUS; dx <= FENCE_MOUNTAIN_SAFETY_RADIUS; dx++) {
-      const nx = x + dx;
-      const ny = y + dy;
-      if (nx < 0 || nx >= continent.width || ny < 0 || ny >= continent.height) continue;
-      if (stairSet.has(`${nx}_${ny}`)) return false;
-      const mCell = continent.resolvedMountain.cellDetails[ny]?.[nx];
-      if (
-        mCell?.role.includes('stairs') ||
-        mCell?.role.includes('cliff') ||
-        mCell?.role.includes('edge_south')
-      ) {
-        return false;
-      }
-      if (Math.abs(dx) <= 1 && Math.abs(dy) <= 1 && (continent.heightmap[ny]?.[nx] ?? 0) > 0) {
-        return false;
-      }
-    }
-  }
-  return true;
 }
 
 function classifySealingZoneArchetype(
@@ -600,12 +552,7 @@ function classifySealingZoneArchetype(
 
 interface ResolveSealPropInput {
   readonly continent: ContinentMapResult;
-  readonly transitableGrid: readonly (readonly boolean[])[];
-  readonly cliffProximity: readonly (readonly boolean[])[];
   readonly settlementRimKeys: ReadonlySet<string>;
-  readonly dungeonForestMarginKeys: ReadonlySet<string>;
-  readonly treeCanopyKeys: ReadonlySet<string>;
-  readonly stairSet: ReadonlySet<string>;
   readonly x: number;
   readonly y: number;
 }
@@ -614,29 +561,10 @@ function resolveNaturalSealProp(input: ResolveSealPropInput): {
   readonly type: WildernessPropPlacement['type'];
   readonly prefabFile: string;
 } {
-  const {
-    continent,
-    transitableGrid,
-    cliffProximity,
-    settlementRimKeys,
-    dungeonForestMarginKeys,
-    treeCanopyKeys,
-    stairSet,
-    x,
-    y
-  } = input;
+  const { continent, settlementRimKeys, x, y } = input;
   const mBiome = continent.macroBiomes?.biomeGrid[y]?.[x] ?? 'temperate_meadow';
   const roll = sealClusterHash(x, y, continent.seed);
   const archetype = classifySealingZoneArchetype(continent, x, y, settlementRimKeys);
-  const horizontalEdge = hasVerticalTransitableNeighbor(transitableGrid, x, y);
-  const fenceSafe = canPlaceFenceSafely(
-    continent,
-    x,
-    y,
-    treeCanopyKeys,
-    dungeonForestMarginKeys,
-    stairSet
-  );
 
   if (archetype === 'desert_volcanic_boulder') {
     return {
@@ -648,32 +576,17 @@ function resolveNaturalSealProp(input: ResolveSealPropInput): {
   const naturalBushPrefab = resolveNaturalBushPrefab(mBiome, x, y, roll);
 
   if (archetype === 'beach_dune_flora') {
-    const touchesGrass = EIGHT_DIRECTION_OFFSETS.some(
-      ([dx, dy]) => continent.terrainMatrix[y + dy]?.[x + dx] === 'grass'
-    );
-    if (touchesGrass && roll < SEAL_PROP_THRESHOLDS.SAND_FLORA_MAX) {
-      const def = SAND_DUNE_EDGE_FLORA[roll % SAND_DUNE_EDGE_FLORA.length]!;
-      return { type: def.type, prefabFile: def.prefabFile };
-    }
+    // Remaining narrow transverse coastal pinches use authentic 1x1 FireRed gray coastal rocks
+    // (never poke_log_fallen_trio.png, which is a 48x16 3-tile jumpable ledge sprite sheet!)
     return {
-      type: 'bush',
-      prefabFile: naturalBushPrefab
+      type: 'boulder',
+      prefabFile: COASTAL_HEADLAND_ROCKS[roll % COASTAL_HEADLAND_ROCKS.length]!
     };
   }
 
-  if (archetype === 'settlement_picket_perimeter') {
-    if (fenceSafe && !cliffProximity[y]?.[x]) {
-      const prefabFile = horizontalEdge
-        ? roll % 2 === 0
-          ? 'poke_fence_picket.png'
-          : 'poke_fence_white_h_mid.png'
-        : 'poke_fence_white_v_left.png';
-      return { type: horizontalEdge ? 'fence_h' : 'fence_v', prefabFile };
-    }
-    return { type: 'bush', prefabFile: 'poke_bush_round.png' };
-  }
-
-  // Flat grass route enclosure: continuous alternating green hedges and ferns (never random mid-route fences or boulder walls)
+  // Parcel-First Single Owner Rule: city perimeter picket fences are owned exclusively by
+  // compileParcelCityFenceFrames on each city's clean rectangular parcel box (never jagged
+  // double wilderness fences here). Wilderness boundary seals use solid round green bushes.
   return { type: 'bush', prefabFile: naturalBushPrefab };
 }
 
@@ -722,8 +635,6 @@ export function sealNonTransitableWildernessBoundary(ctx: WildernessSealingConte
     treeCanopyKeys,
     fenceKeys,
     settlementRimKeys,
-    dungeonForestMarginKeys,
-    cliffProximity,
     reservedEntityKeys
   } = buildInitialCollisionState(ctx);
   const stairSet = new Set(continent.placedStairs.map((s) => `${s.x}_${s.y}`));
@@ -736,7 +647,6 @@ export function sealNonTransitableWildernessBoundary(ctx: WildernessSealingConte
       if (stairSet.has(key) || settlementInterior[y]![x] || gateRoadwayReserved[y]![x]) continue;
 
       const isOuterLandRim = x <= 1 || x >= W - 2 || y <= 1 || y >= H - 2;
-      if (!isOuterLandRim && reservedEntityKeys.has(key)) continue;
 
       const bordersTransitable = EIGHT_DIRECTION_OFFSETS.some(([dx, dy]) =>
         Boolean(transitableGrid[y + dy]?.[x + dx])
@@ -762,12 +672,7 @@ export function sealNonTransitableWildernessBoundary(ctx: WildernessSealingConte
 
       const propDef = resolveNaturalSealProp({
         continent,
-        transitableGrid,
-        cliffProximity,
         settlementRimKeys,
-        dungeonForestMarginKeys,
-        treeCanopyKeys,
-        stairSet,
         x,
         y
       });

@@ -253,7 +253,28 @@ function reservePortDockBuilding(
   const gx = poi.gridX;
   const gy = poi.gridY;
   const facing = poi.facing ?? 'south';
-  reserveArea(gx, gy, poi.footprint.width, poi.footprint.height);
+  const portWideFootprintW = 7 as const;
+  const portLegacyFootprintW = 6 as const;
+  const portFootprintH = 6 as const;
+  if (
+    facing === 'south' &&
+    poi.footprint.width === portWideFootprintW &&
+    poi.footprint.height === portFootprintH
+  ) {
+    reserveArea(gx, gy, 2, portFootprintH);
+    reserveArea(gx + 5, gy, 2, portFootprintH);
+    reserveArea(gx + 2, gy + 3, 3, 3);
+  } else if (
+    facing === 'south' &&
+    poi.footprint.width === portLegacyFootprintW &&
+    poi.footprint.height === portFootprintH
+  ) {
+    reserveArea(gx, gy, 2, portFootprintH);
+    reserveArea(gx + 4, gy, 2, portFootprintH);
+    reserveArea(gx + 2, gy + 3, 2, 3);
+  } else {
+    reserveArea(gx, gy, poi.footprint.width, poi.footprint.height);
+  }
 
   const reserveIfGround = (rx: number, ry: number, rw: number, rh: number): void => {
     for (let dy = 0; dy < rh; dy++) {

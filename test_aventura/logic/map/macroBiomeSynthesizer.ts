@@ -56,6 +56,7 @@ const DEFAULT_TEMP_SCALE = 0.018;
 const DEFAULT_MOIST_SCALE = 0.018;
 const MIN_CLUSTER_SIZE = 16;
 const BIOME_MIN_CLUSTER_AREA_RATIO = 0.0012;
+const NON_VOLCANIC_DESERT_MIN_AREA_RATIO = 0.008;
 const VOLCANIC_CENTER_TEMP_BOOST = 0.22;
 const VOLCANIC_CORE_RADIUS = 0.45;
 const VOLCANIC_RADIAL_GAIN = 2.2;
@@ -179,7 +180,8 @@ function absorbSmallClusters(
   width: number,
   height: number,
   isLand: (x: number, y: number) => boolean,
-  minClusterSize: number = MIN_CLUSTER_SIZE
+  minClusterSize: number = MIN_CLUSTER_SIZE,
+  minDesertClusterSize: number = minClusterSize
 ): void {
   const visited: boolean[][] = Array.from({ length: height }, () => Array(width).fill(false));
 
@@ -248,8 +250,12 @@ function absorbSmallClusters(
         );
       }
 
-      // If cluster is smaller than minClusterSize, absorb into dominant neighbor
-      if (component.length < minClusterSize && neighborBiomeCounts.size > 0) {
+      // If cluster is smaller than effective minimum size, absorb into dominant neighbor
+      const requiredSize =
+        currentBiome === 'arid_desert'
+          ? Math.max(minClusterSize, minDesertClusterSize)
+          : minClusterSize;
+      if (component.length < requiredSize && neighborBiomeCounts.size > 0) {
         const dominantBiome = findDominantNeighborBiome(neighborBiomeCounts, currentBiome);
         for (const cell of component) {
           grid[cell.y]![cell.x] = dominantBiome;
@@ -421,8 +427,12 @@ export function synthesizeMacroBiomes(options: MacroBiomeSynthesizerOptions): Ma
     }
   }
 
-  // 2. Eradicate small patchwork clusters scaled to world size
-  absorbSmallClusters(rawBiomeGrid, width, height, isLand, minClusterSize);
+  // 2. Eradicate small patchwork clusters scaled to world size (and tiny bald desert dots outside volcanic archetypes)
+  const minDesertSize =
+    macroArchetype === 'volcanic_horseshoe'
+      ? minClusterSize
+      : Math.max(minClusterSize, Math.round(width * height * NON_VOLCANIC_DESERT_MIN_AREA_RATIO));
+  absorbSmallClusters(rawBiomeGrid, width, height, isLand, minClusterSize, minDesertSize);
 
   // 3. Compute 2-cell containment buffers for desert/volcanic borders touching plains
   const transitionBufferGrid = computeContainmentBuffer(

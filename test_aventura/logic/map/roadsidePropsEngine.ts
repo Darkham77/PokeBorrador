@@ -24,7 +24,6 @@ import {
   VOLCANIC_BOULDER_THRESHOLD,
   MINT_BUSH_THRESHOLD,
   VIRIDIAN_BUSH_THRESHOLD,
-  VIRIDIAN_LOG_THRESHOLD,
   MEADOW_FLOWER_MIN,
   MEADOW_FLOWER_MAX
 } from '../../config/wildernessConfig.ts';
@@ -418,21 +417,7 @@ export function placeRoadsideProps(ctx: RoadsidePropsContext): void {
           placeMintHighlandBushPair(x, y, isCandidatePropCell, addRoadsideProp);
         }
       } else if (mBiome === 'viridian_forest') {
-        if (
-          n < VIRIDIAN_LOG_THRESHOLD &&
-          isCandidatePropCell(x + 1, y) &&
-          isCandidatePropCell(x + 2, y)
-        ) {
-          addRoadsideProp(
-            {
-              type: 'log',
-              x,
-              y,
-              prefabFile: 'poke_log_fallen_trio.png'
-            },
-            ROADSIDE_BOULDER_CLEARANCE
-          );
-        } else if (n > VIRIDIAN_BUSH_THRESHOLD && isCandidatePropCell(x + 1, y)) {
+        if (n > VIRIDIAN_BUSH_THRESHOLD && isCandidatePropCell(x + 1, y)) {
           addRoadsideProp(
             {
               type: 'flower',

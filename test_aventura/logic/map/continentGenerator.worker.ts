@@ -35,7 +35,13 @@ import {
   type ContinentGeneratorOptions,
   type ContinentMapResult
 } from './continentGenerator.ts';
+import { reclaimInteriorSandToGrass } from './continentSculptingEngine.ts';
 import type { MicroVignette } from './microVignetteEngine.ts';
+import {
+  generateParcelBoxWorld,
+  type ParcelBoxGenerationParams,
+  type ParcelBoxWorldSize
+} from './parcelBoxWorldEngine.ts';
 import { placeRegionalPOIs, type POIPlacementOptions } from './poiPlacementEngine.ts';
 import type { ProgressionObstacle } from './progressionObstacleEngine.ts';
 import type { LedgeRun } from './routeLedgeEngine.ts';
@@ -46,6 +52,11 @@ import {
 } from './routeNetworkEngine.ts';
 import { rerouteIncidentEdges } from './routePathfinding.ts';
 import { computeTransitableGrid } from './transitableGridEngine.ts';
+import {
+  resolveTallGrassBushSandwiches,
+  sanitizeContinentalUrbanFences
+} from './urbanPavingEngine.ts';
+import type { WaterTerrainKind } from './waterAutotileEngine.ts';
 import {
   generateWildernessLayer,
   type WildernessLayerResult,
@@ -102,6 +113,14 @@ export interface LoadCanonicalPresetRequest {
   readonly seed: number;
 }
 
+export interface LoadParcelBoxPrototypeRequest {
+  readonly type: 'LOAD_PARCEL_BOX_PROTOTYPE';
+  readonly jobId: number;
+  readonly seed: number;
+  readonly size?: ParcelBoxWorldSize;
+  readonly params?: ParcelBoxGenerationParams;
+}
+
 export interface HealAllDefectsRequest {
   readonly type: 'HEAL_ALL_DEFECTS';
   readonly jobId: number;
@@ -123,6 +142,7 @@ export interface RerouteNodeRequest {
 export type WorkerInboundMessage =
   | GenerateMapRequest
   | LoadCanonicalPresetRequest
+  | LoadParcelBoxPrototypeRequest
   | HealAllDefectsRequest
   | RerouteNodeRequest;
 
@@ -269,13 +289,91 @@ function finalizeWorkerPipelineOutput(
       wilderness: result.wilderness
     });
     const nextPathGrid = healed.pathGrid;
-    const nextBridgeGrid = healed.bridgeGrid ?? result.routeNetwork.bridgeGrid;
-    const nextWilderness = healed.wilderness ?? result.wilderness;
+    const nextBridgeGrid = (healed.bridgeGrid ?? result.routeNetwork.bridgeGrid).map((row, y) =>
+      row.map((isBridge, x) => {
+        if (!isBridge) return false;
+        const t = healed.continent.terrainMatrix[y]?.[x];
+        return t === 'water' || t === 'water_deep';
+      })
+    );
+    // Reclaim only deep interior sand pockets (> 4 tiles from water) without pinching healed coastlines
+    reclaimInteriorSandToGrass(healed.continent.terrainMatrix as WaterTerrainKind[][], 4);
+    const rawWilderness = healed.wilderness ?? result.wilderness;
+    const isNearCoastalWater = (x: number, y: number): boolean => {
+      for (let dy = -2; dy <= 2; dy++) {
+        for (let dx = -2; dx <= 2; dx++) {
+          const t = healed.continent.terrainMatrix[y + dy]?.[x + dx];
+          if (t === 'water' || t === 'water_deep') return true;
+        }
+      }
+      return false;
+    };
+    const isNearRouteGate = (x: number, y: number): boolean =>
+      result.pois.some(
+        (poi) =>
+          poi.type === 'route_gate' &&
+          x >= poi.gridX - 2 &&
+          x <= poi.gridX + poi.footprint.width + 1 &&
+          y >= poi.gridY - 2 &&
+          y <= poi.gridY + poi.footprint.height + 1
+      );
+    const beachSanitizedProps = rawWilderness.props.flatMap((prop) => {
+      const onBeachSand = healed.continent.terrainMatrix[prop.y]?.[prop.x] === 'sand';
+      if (
+        onBeachSand &&
+        (prop.type === 'fence_h' || prop.type === 'fence_v' || prop.type === 'bush')
+      ) {
+        // When healing widened a shoreline into sand facing ocean water (away from route gates),
+        // let the ocean itself act as the boundary instead of turning a row of bushes into a log ladder
+        if (isNearCoastalWater(prop.x, prop.y) && !isNearRouteGate(prop.x, prop.y)) {
+          return [];
+        }
+        return [
+          {
+            ...prop,
+            type: 'boulder' as const,
+            prefabFile: 'poke_rock_boulder_mossy_1.png'
+          }
+        ];
+      }
+      return [prop];
+    });
+    const beachFilteredPois = result.pois.map((poi) => {
+      if (!poi.urbanLayout || poi.urbanLayout.props.length === 0) return poi;
+      const filteredUrbanProps = poi.urbanLayout.props.filter((prop) => {
+        const onBeachSand = healed.continent.terrainMatrix[prop.y]?.[prop.x] === 'sand';
+        if (!onBeachSand) return true;
+        return prop.type !== 'fence_h' && prop.type !== 'fence_v' && prop.type !== 'bush';
+      });
+      if (filteredUrbanProps.length === poi.urbanLayout.props.length) return poi;
+      return {
+        ...poi,
+        urbanLayout: {
+          ...poi.urbanLayout,
+          props: filteredUrbanProps
+        }
+      };
+    });
+    const { pois: nextPois, wildernessProps: postHealFenceProps } = sanitizeContinentalUrbanFences(
+      beachFilteredPois,
+      healed.continent,
+      beachSanitizedProps
+    );
+    const nextWilderness = {
+      ...rawWilderness,
+      props: resolveTallGrassBushSandwiches(
+        rawWilderness.tallGrassGrid,
+        postHealFenceProps,
+        healed.continent.transitableGrid
+      )
+    };
     finalResult = {
       ...result,
       continent: healed.continent,
+      pois: nextPois,
       routeNetwork: {
         ...result.routeNetwork,
+        nodes: nextPois,
         pathGrid: nextPathGrid,
         bridgeGrid: nextBridgeGrid
       },
@@ -338,6 +436,20 @@ export function executePresetWorkerJob(
 ): FullWorkerGenerationOutput {
   onProgress?.('sculpting', PROGRESS_PERCENT_SCULPTING);
   const result = buildCanonicalRegionMap(presetId, seed);
+  return finalizeWorkerPipelineOutput(result, onProgress);
+}
+
+/**
+ * Executes the clean Parcel-First ("Cajas") prototype generator (128x128 or 256x256) off-main-thread.
+ */
+export function executeParcelBoxWorkerJob(
+  seed: number,
+  onProgress?: WorkerProgressCallback,
+  size: ParcelBoxWorldSize = 128,
+  params?: ParcelBoxGenerationParams
+): FullWorkerGenerationOutput {
+  onProgress?.('sculpting', PROGRESS_PERCENT_SCULPTING);
+  const result = generateParcelBoxWorld({ seed, size, ...params });
   return finalizeWorkerPipelineOutput(result, onProgress);
 }
 
@@ -460,6 +572,15 @@ function dispatchWorkerMessage(scope: DedicatedWorkerScope, msg: WorkerInboundMe
       scope,
       msg.jobId,
       executePresetWorkerJob(msg.presetId, msg.seed, emitProgress)
+    );
+    return;
+  }
+  if (msg.type === 'LOAD_PARCEL_BOX_PROTOTYPE') {
+    const defaultParcelSize = 128 as const;
+    postGenerationOutput(
+      scope,
+      msg.jobId,
+      executeParcelBoxWorkerJob(msg.seed, emitProgress, msg.size ?? defaultParcelSize, msg.params)
     );
     return;
   }

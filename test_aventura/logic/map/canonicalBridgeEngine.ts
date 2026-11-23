@@ -271,7 +271,7 @@ function resolveBridgeComponentStyleMap(
   bridgeGrid: readonly (readonly boolean[])[],
   W: number,
   H: number,
-  getBridgeStyle: (x: number, y: number) => BridgeStyle
+  getBridgeStyle: (x: number, y: number) => BridgeStyle | undefined
 ): Map<number, BridgeStyle> {
   const componentStyle = new Map<number, BridgeStyle>();
   const visited = new Uint8Array(W * H);
@@ -280,15 +280,12 @@ function resolveBridgeComponentStyleMap(
     for (let sx = 0; sx < W; sx++) {
       const sKey = sy * W + sx;
       if (visited[sKey] || !bridgeGrid[sy]?.[sx]) continue;
-      stampComponentStyleBfs(
-        sKey,
-        getBridgeStyle(sx, sy),
-        bridgeGrid,
-        W,
-        H,
-        visited,
-        componentStyle
-      );
+      const chosenStyle = getBridgeStyle(sx, sy);
+      if (chosenStyle === undefined) {
+        visited[sKey] = 1;
+        continue;
+      }
+      stampComponentStyleBfs(sKey, chosenStyle, bridgeGrid, W, H, visited, componentStyle);
     }
   }
   return componentStyle;
@@ -305,7 +302,7 @@ export function resolveCanonicalBridges(
     readonly isWaterLandmarkCell?: (x: number, y: number) => boolean;
     readonly isPortDockCell?: (x: number, y: number) => boolean;
     readonly defaultBridgeStyle?: BridgeStyle;
-    readonly getBridgeStyle?: (x: number, y: number) => BridgeStyle;
+    readonly getBridgeStyle?: (x: number, y: number) => BridgeStyle | undefined;
     readonly bounds?: DirtyTileBounds;
   }
 ): readonly BridgeBlit[] {
