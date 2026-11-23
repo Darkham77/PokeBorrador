@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { resolveAssetWebPath } from '../../logic/map/assetWebPathResolver.ts';
 import { scanContinentAutotileDefects } from '../../logic/map/autotileDefectScanner.ts';
 import { resolveCanonicalBridges } from '../../logic/map/canonicalBridgeEngine.ts';
 import { executeParcelBoxWorkerJob } from '../../logic/map/continentGenerator.worker.ts';
@@ -26,7 +27,8 @@ const BANNED_SPRITE_FILES = new Set([
   'poke_grass_single_flower_r0.png',
   'poke_sign_bulletin_small.png',
   'poke_bulletin_board_wood.png',
-  'poke_fence_wood_h.png'
+  'poke_fence_wood_h.png',
+  'poke_mailbox_post_white.png'
 ]);
 
 function countWalkableReachable(
@@ -180,7 +182,10 @@ function assertParcelWorldInvariants(
         expect(continent.terrainMatrix[cy]?.[cx]).toBe('grass');
         expect(continent.heightmap[cy]?.[cx]).toBe(0);
         expect(buildingCells.has(`${cx}_${cy}`)).toBe(false);
-        expect(routeNetwork.pathGrid[cy]?.[cx]).toBe(false);
+        expect(
+          routeNetwork.pathGrid[cy]?.[cx],
+          `[${label}] tree ${tree.prefabFile}@(${tree.x},${tree.y}) overlaps pathGrid at (${cx},${cy})`
+        ).toBe(false);
         expect(wilderness.tallGrassGrid[cy]?.[cx]).toBe(false);
       }
     }
@@ -985,5 +990,396 @@ describe('Parcel-First ("Cajas") 256x256 Free-Form Procedural World Engine', () 
         ).toBe(true);
       }
     }
+  });
+
+  describe('Block 3A: 400x400 Regional Scale & 128x128 Options Compliance', () => {
+    it('generates clean 400x400 regions with 0 autotile defects, >= 10 mainland cities, >= 2 Surf islands, canonical 7x6 port, and 100% playability', () => {
+      for (const seed of [42, 777, 2026]) {
+        const world = generateParcelBoxWorld({ seed, size: 400 });
+        expect(world.continent.width).toBe(400);
+        expect(world.continent.height).toBe(400);
+
+        const defects = scanContinentAutotileDefects({
+          continent: world.continent,
+          pathGrid: world.routeNetwork.pathGrid,
+          bridgeGrid: world.routeNetwork.bridgeGrid,
+          pois: world.pois
+        });
+        expect(
+          defects.defects,
+          `400x400 seed=${seed} must have 0 raw autotile defects (found ${defects.totalDefects})`
+        ).toEqual([]);
+
+        const settlements = world.pois.filter(
+          (p) => p.type === 'town' || p.type === 'city' || p.type === 'pokemon_league'
+        );
+        const surfIslands = settlements.filter((p) => p.id.startsWith('town_surf_isle'));
+        const mainland = settlements.filter((p) => !p.id.startsWith('town_surf_isle'));
+
+        expect(mainland.length, `400x400 seed=${seed} mainland city count`).toBeGreaterThanOrEqual(
+          10
+        );
+        expect(surfIslands.length, `400x400 seed=${seed} Surf island count`).toBeGreaterThanOrEqual(
+          2
+        );
+
+        const uniqueNames = new Set(settlements.map((s) => s.name));
+        expect(uniqueNames.size, `400x400 seed=${seed} must assign unique settlement names`).toBe(
+          settlements.length
+        );
+
+        const portDock = world.pois.find((p) => p.type === 'port_dock');
+        expect(portDock, `400x400 seed=${seed} must include canonical port_dock`).toBeDefined();
+        expect(portDock!.footprint).toEqual({ width: 7, height: 6 });
+
+        const obstacles = world.progressionObstacles ?? [];
+        expect(
+          obstacles.some((o) => o.type === 'cut_tree'),
+          `400x400 seed=${seed} must place HM01 Cut obstacle`
+        ).toBe(true);
+        expect(
+          obstacles.some((o) => o.type === 'strength_boulder'),
+          `400x400 seed=${seed} must place MO04 Strength obstacle`
+        ).toBe(true);
+      }
+    });
+
+    it('respects allowBridges: false on both 128x128 and 400x400 without Silence Bridges', () => {
+      const world400 = generateParcelBoxWorld({ seed: 2026, size: 400, allowBridges: false });
+      expect(world400.routeNetwork.silenceBridgeKeys?.size ?? 0).toBe(0);
+
+      const world128 = generateParcelBoxWorld({ seed: 100, size: 128, allowBridges: false });
+      expect(world128.routeNetwork.silenceBridgeKeys?.size ?? 0).toBe(0);
+      const portKeys = world128.routeNetwork.portDockBridgeKeys ?? new Set<string>();
+      let nonPortBridges = 0;
+      for (let y = 0; y < 128; y++) {
+        for (let x = 0; x < 128; x++) {
+          if (world128.routeNetwork.bridgeGrid[y]?.[x] && !portKeys.has(`${x}_${y}`)) {
+            nonPortBridges++;
+          }
+        }
+      }
+      expect(nonPortBridges).toBe(0);
+    });
+
+    it('respects climateArchetype override in 128x128 mode', () => {
+      const alpine = generateParcelBoxWorld({
+        seed: 100,
+        size: 128,
+        climateArchetype: 'alpine_cordillera'
+      });
+      const woodland = generateParcelBoxWorld({
+        seed: 100,
+        size: 128,
+        climateArchetype: 'emerald_woodland'
+      });
+      const countElevated = (hm: readonly (readonly number[])[]): number => {
+        let total = 0;
+        for (const row of hm) {
+          for (const h of row) {
+            if (h > 0) total++;
+          }
+        }
+        return total;
+      };
+      expect(countElevated(alpine.continent.heightmap)).toBeGreaterThan(
+        countElevated(woodland.continent.heightmap)
+      );
+    });
+  });
+
+  describe('Block 3B: Surf Channel Both-Flank Rocks, Iconic Sub-Zones, Contextual NPCs & 2nd-Batch Kanto Prefabs', () => {
+    it('frames ocean Surf channels with sea rocks flanking the navigable shallow-water corridor while keeping every Surf island 100% reachable', () => {
+      for (const { seed, size } of [
+        { seed: 42, size: 128 as const },
+        { seed: 2026, size: 256 as const },
+        { seed: 777, size: 400 as const }
+      ]) {
+        const world = generateParcelBoxWorld({ seed, size });
+        const { width: W, height: H, terrainMatrix } = world.continent;
+        const rockSet = new Set(
+          (world.routeNetwork.maritimeRockObstacles ?? []).map((r) => `${r.x}_${r.y}`)
+        );
+        const portDock = world.pois.find((p) => p.type === 'port_dock');
+        expect(portDock, `${size}x${size} seed=${seed} port_dock`).toBeDefined();
+
+        // BFS navigable shallow water starting south of the port stone pier
+        const startX = portDock!.gridX + 3;
+        let startY = portDock!.gridY + portDock!.footprint.height;
+        while (startY < H && world.routeNetwork.bridgeGrid[startY]?.[startX]) {
+          startY++;
+        }
+        const isNavigableShallow = (x: number, y: number): boolean =>
+          terrainMatrix[y]?.[x] === 'water' &&
+          !world.routeNetwork.bridgeGrid[y]?.[x] &&
+          !rockSet.has(`${x}_${y}`);
+
+        const reachableWater = countWalkableReachable(startX, startY, isNavigableShallow, W, H);
+        const surfIslands = world.pois.filter((p) => p.id.startsWith('town_surf_isle'));
+        expect(surfIslands.length).toBeGreaterThan(0);
+
+        // Verify every Surf island coast is reachable via navigable shallow water
+        for (const isle of surfIslands) {
+          let touchedCoast = false;
+          for (
+            let y = Math.max(1, isle.gridY - 8);
+            y < Math.min(H - 1, isle.gridY + isle.footprint.height + 8);
+            y++
+          ) {
+            for (
+              let x = Math.max(1, isle.gridX - 8);
+              x < Math.min(W - 1, isle.gridX + isle.footprint.width + 8);
+              x++
+            ) {
+              if (!reachableWater.has(`${x}_${y}`)) continue;
+              const adjLand =
+                terrainMatrix[y - 1]?.[x] === 'sand' ||
+                terrainMatrix[y + 1]?.[x] === 'sand' ||
+                terrainMatrix[y]?.[x - 1] === 'sand' ||
+                terrainMatrix[y]?.[x + 1] === 'sand' ||
+                terrainMatrix[y - 1]?.[x] === 'grass' ||
+                terrainMatrix[y + 1]?.[x] === 'grass' ||
+                terrainMatrix[y]?.[x - 1] === 'grass' ||
+                terrainMatrix[y]?.[x + 1] === 'grass';
+              if (adjLand) {
+                touchedCoast = true;
+                break;
+              }
+            }
+            if (touchedCoast) break;
+          }
+          expect(
+            touchedCoast,
+            `${size}x${size} seed=${seed} Surf island ${isle.id} must remain 100% reachable by shallow Surf water`
+          ).toBe(true);
+        }
+
+        // Count maritime rocks that directly flank the open-sea Surf channel (landDist >= 5 away from immediate shore)
+        let openSeaChannelFlankRocks = 0;
+        for (const rock of world.routeNetwork.maritimeRockObstacles ?? []) {
+          let bordersReachable = false;
+          for (let dy = -1; dy <= 1 && !bordersReachable; dy++) {
+            for (let dx = -1; dx <= 1; dx++) {
+              if (reachableWater.has(`${rock.x + dx}_${rock.y + dy}`)) {
+                bordersReachable = true;
+                break;
+              }
+            }
+          }
+          if (!bordersReachable) continue;
+          let nearLand = false;
+          for (let dy = -4; dy <= 4 && !nearLand; dy++) {
+            for (let dx = -4; dx <= 4; dx++) {
+              const t = terrainMatrix[rock.y + dy]?.[rock.x + dx];
+              if (t && t !== 'water' && t !== 'water_deep') {
+                nearLand = true;
+                break;
+              }
+            }
+          }
+          if (!nearLand) openSeaChannelFlankRocks++;
+        }
+        expect(
+          openSeaChannelFlankRocks,
+          `${size}x${size} seed=${seed} must flank the open-sea Surf channel with FireRed sea rocks`
+        ).toBeGreaterThanOrEqual(size >= 256 ? 12 : 4);
+      }
+    });
+
+    it('places context-aware oriented NPCs with zero overlaps, >= 8 spacing, valid sprites, and authentic terrain/facing coherence', () => {
+      const dirDelta: Record<CardinalDirection, readonly [number, number]> = {
+        north: [0, -1],
+        south: [0, 1],
+        east: [1, 0],
+        west: [-1, 0]
+      };
+
+      for (const { seed, size, minNpcs } of [
+        { seed: 42, size: 128 as const, minNpcs: 4 },
+        { seed: 2026, size: 256 as const, minNpcs: 10 },
+        { seed: 777, size: 400 as const, minNpcs: 16 }
+      ]) {
+        const world = generateParcelBoxWorld({ seed, size });
+        const npcs = world.npcs ?? [];
+        expect(
+          npcs.length,
+          `${size}x${size} seed=${seed} must populate contextual NPCs`
+        ).toBeGreaterThanOrEqual(minNpcs);
+
+        const { terrainMatrix, heightmap } = world.continent;
+        const buildingMask = new Set<string>();
+        const doorstepMask = new Set<string>();
+        for (const poi of world.pois) {
+          for (const b of poi.urbanLayout?.buildings ?? []) {
+            for (let dy = 0; dy < b.height; dy++) {
+              for (let dx = 0; dx < b.width; dx++) {
+                buildingMask.add(`${b.x + dx}_${b.y + dy}`);
+              }
+            }
+            doorstepMask.add(`${b.doorX}_${b.doorY + 1}`);
+          }
+          if (
+            poi.type === 'port_dock' ||
+            poi.type === 'route_gate' ||
+            poi.type === 'cave_entrance'
+          ) {
+            for (let dy = 0; dy < poi.footprint.height; dy++) {
+              for (let dx = 0; dx < poi.footprint.width; dx++) {
+                buildingMask.add(`${poi.gridX + dx}_${poi.gridY + dy}`);
+              }
+            }
+          }
+        }
+        const ledgeSet = new Set<string>();
+        for (const run of world.ledges ?? []) {
+          for (const c of run.cells) {
+            ledgeSet.add(`${c.x}_${c.y}`);
+          }
+        }
+        const treeSet = new Set<string>();
+        for (const t of world.wilderness.trees) {
+          for (let dy = 0; dy < 2; dy++) {
+            for (let dx = 0; dx < t.width; dx++) {
+              treeSet.add(`${t.x + dx}_${t.y + dy}`);
+            }
+          }
+        }
+
+        const caveSites = world.pois.filter((p) => p.type === 'cave_entrance');
+
+        for (let i = 0; i < npcs.length; i++) {
+          const npc = npcs[i]!;
+          const key = `${npc.x}_${npc.y}`;
+          expect(
+            resolveAssetWebPath(npc.prefabFile),
+            `NPC sprite ${npc.prefabFile} must resolve in ASSET_FILES_INDEX`
+          ).toBeDefined();
+          expect(
+            world.routeNetwork.pathGrid[npc.y]?.[npc.x],
+            `NPC ${npc.id} must not block road`
+          ).toBeFalsy();
+          expect(
+            world.routeNetwork.bridgeGrid[npc.y]?.[npc.x],
+            `NPC ${npc.id} must not block bridge`
+          ).toBeFalsy();
+          expect(
+            world.wilderness.tallGrassGrid[npc.y]?.[npc.x],
+            `NPC ${npc.id} must not stand in tall grass`
+          ).toBeFalsy();
+          expect(buildingMask.has(key), `NPC ${npc.id} must not overlap building`).toBe(false);
+          expect(doorstepMask.has(key), `NPC ${npc.id} must not block building doorstep`).toBe(
+            false
+          );
+          expect(ledgeSet.has(key), `NPC ${npc.id} must not overlap ledge`).toBe(false);
+          expect(treeSet.has(key), `NPC ${npc.id} must not overlap tree trunk`).toBe(false);
+
+          // Pairwise spacing >= 8 tiles (Chebyshev)
+          for (let j = i + 1; j < npcs.length; j++) {
+            const other = npcs[j]!;
+            const cheb = Math.max(Math.abs(npc.x - other.x), Math.abs(npc.y - other.y));
+            expect(
+              cheb,
+              `NPCs ${npc.id} and ${other.id} must be spaced >= 8 tiles apart`
+            ).toBeGreaterThanOrEqual(8);
+          }
+
+          // Geographic context checks
+          const [fdx, fdy] = dirDelta[npc.facing];
+          const frontTerr = terrainMatrix[npc.y + fdy]?.[npc.x + fdx];
+          if (npc.archetype === 'fisherman') {
+            expect(
+              frontTerr === 'water' || frontTerr === 'water_deep',
+              `Fisherman ${npc.id} at (${npc.x},${npc.y}) facing ${npc.facing} must directly face water (saw ${frontTerr ?? '?'})`
+            ).toBe(true);
+          } else if (npc.archetype === 'swimmer') {
+            const standTerr = terrainMatrix[npc.y]?.[npc.x];
+            expect(
+              standTerr === 'sand' || standTerr === 'water',
+              `Swimmer ${npc.id} must stand on sand or shallow water`
+            ).toBe(true);
+            expect(
+              frontTerr === 'water' || frontTerr === 'water_deep',
+              `Swimmer ${npc.id} must face water`
+            ).toBe(true);
+          } else if (npc.archetype === 'hiker') {
+            let nearMountain = caveSites.some(
+              (c) => Math.hypot(c.gridX - npc.x, c.gridY - npc.y) <= 8
+            );
+            if (!nearMountain) {
+              for (let dy = -6; dy <= 6 && !nearMountain; dy++) {
+                for (let dx = -6; dx <= 6; dx++) {
+                  if ((heightmap[npc.y + dy]?.[npc.x + dx] ?? 0) > 0) {
+                    nearMountain = true;
+                    break;
+                  }
+                }
+              }
+            }
+            expect(
+              nearMountain,
+              `Hiker ${npc.id} at (${npc.x},${npc.y}) must be near mountain or cave`
+            ).toBe(true);
+          }
+        }
+      }
+    });
+
+    it('integrates deduplicated 2nd-batch Kanto prefabs with zero duplicate/blacklisted assets across seeds', () => {
+      const seenPrefabs = new Set<string>();
+      for (const seed of [42, 100, 777, 2026]) {
+        const world = generateParcelBoxWorld({ seed, size: 256 });
+        for (const poi of world.pois) {
+          for (const b of poi.urbanLayout?.buildings ?? []) {
+            seenPrefabs.add(b.prefabFile);
+            expect(
+              resolveAssetWebPath(b.prefabFile),
+              `Building ${b.prefabFile} must resolve`
+            ).toBeDefined();
+            expect(BANNED_SPRITE_FILES.has(b.prefabFile)).toBe(false);
+          }
+          for (const p of poi.urbanLayout?.props ?? []) {
+            seenPrefabs.add(p.prefabFile);
+            expect(
+              resolveAssetWebPath(p.prefabFile),
+              `Urban prop ${p.prefabFile} must resolve`
+            ).toBeDefined();
+            expect(BANNED_SPRITE_FILES.has(p.prefabFile)).toBe(false);
+          }
+        }
+        for (const p of world.wilderness.props) {
+          seenPrefabs.add(p.prefabFile);
+          expect(
+            resolveAssetWebPath(p.prefabFile),
+            `Wilderness prop ${p.prefabFile} must resolve`
+          ).toBeDefined();
+          expect(BANNED_SPRITE_FILES.has(p.prefabFile)).toBe(false);
+        }
+        for (const v of world.microVignettes ?? []) {
+          for (const p of v.props) {
+            seenPrefabs.add(p.prefabFile);
+            expect(
+              resolveAssetWebPath(p.prefabFile),
+              `Vignette prop ${p.prefabFile} must resolve`
+            ).toBeDefined();
+            expect(BANNED_SPRITE_FILES.has(p.prefabFile)).toBe(false);
+          }
+        }
+      }
+
+      // Every verified 2nd-batch Kanto prefab must be actively exercised across the seed suite
+      const expectedBatch = [
+        'house_pewter_slate.png',
+        'power_plant.png',
+        'poke_pot_clay_urn.png',
+        'poke_signpost_wood_small.png'
+      ] as const;
+      const missingBatch = expectedBatch.filter((file) => !seenPrefabs.has(file));
+      expect(missingBatch, `Missing 2nd-batch prefabs across seeds`).toEqual([]);
+      expect(
+        seenPrefabs.has('poke_ship_seagallop_east.png') ||
+          seenPrefabs.has('poke_ship_seagallop_west.png'),
+        'Expected docked Seagallop catamaran prefab'
+      ).toBe(true);
+    });
   });
 });

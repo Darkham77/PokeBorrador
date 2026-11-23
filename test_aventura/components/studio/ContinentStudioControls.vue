@@ -15,6 +15,8 @@ import { computed } from 'vue';
 import { PERCENT_BASE_MULTIPLIER } from '@/logic/constants/gameplay';
 
 import { SLIDER_DEBOUNCE_DELAY_MS } from '../../config/studioConstants.ts';
+import type { ClimateArchetypeSelection } from '../../logic/map/parcelClimateProfiles.ts';
+import { PARCEL_BOX_WORLD_SIZES } from '../../logic/map/parcelFreeLayoutScale.ts';
 import { useRegionalContinentStudioStore } from '../../stores/continentStudioStore.ts';
 
 const store = useRegionalContinentStudioStore();
@@ -23,7 +25,20 @@ const emit = defineEmits<{
   (e: 'close'): void;
 }>();
 
-const MAP_DIMENSIONS = [64, 128, 256, 400] as const;
+interface ClimateOptionItem {
+  readonly value: ClimateArchetypeSelection;
+  readonly label: string;
+}
+
+const CLIMATE_OPTIONS: readonly ClimateOptionItem[] = [
+  { value: 'auto', label: 'Automático (por semilla)' },
+  { value: 'grand_mosaic', label: 'Gran Mosaico (Clásico)' },
+  { value: 'alpine_cordillera', label: 'Cordillera Alpina' },
+  { value: 'emerald_woodland', label: 'Bosque Esmeralda' },
+  { value: 'archipelago_coast', label: 'Costa Archipiélago' },
+  { value: 'river_lakelands', label: 'Cuenca de Ríos y Lagos' },
+  { value: 'foothill_crags', label: 'Peñascos y Colinas' }
+];
 
 const oceanWaterPercentText = computed(
   () => `${Math.round(store.oceanWaterPercentage * PERCENT_BASE_MULTIPLIER)}%`
@@ -127,7 +142,7 @@ function handleSliderChange(): void {
         <label>Escala de Mapa</label>
         <div class="dimension-preset-group">
           <button
-            v-for="dim in MAP_DIMENSIONS"
+            v-for="dim in PARCEL_BOX_WORLD_SIZES"
             :id="'btn-dim-' + dim"
             :key="dim"
             type="button"
@@ -144,8 +159,22 @@ function handleSliderChange(): void {
       </div>
 
       <div class="field-row">
+        <label for="select-climate-archetype">Clima Regional</label>
+        <select
+          id="select-climate-archetype"
+          v-model="store.climateArchetype"
+          class="climate-select"
+          @change="handleSliderChange"
+        >
+          <option v-for="opt in CLIMATE_OPTIONS" :key="opt.value" :value="opt.value">
+            {{ opt.label }}
+          </option>
+        </select>
+      </div>
+
+      <div class="field-row">
         <label>Presets Canónicos</label>
-        <div class="dimension-preset-group">
+        <div class="dimension-preset-group is-two-col">
           <button
             id="btn-preset-kanto"
             type="button"
@@ -163,24 +192,6 @@ function handleSliderChange(): void {
             @click="store.loadCanonicalPreset('johto')"
           >
             Johto
-          </button>
-          <button
-            id="btn-preset-cajas"
-            type="button"
-            class="dim-btn"
-            title="Prototipo limpio por Cajas 128x128"
-            @click="store.loadParcelBoxPrototype(128)"
-          >
-            Cajas 128
-          </button>
-          <button
-            id="btn-preset-cajas-256"
-            type="button"
-            class="dim-btn"
-            title="Región libre por Cajas 256x256 (8 ciudades, casetas, cuevas, islas Surf)"
-            @click="store.loadParcelBoxPrototype(256)"
-          >
-            Cajas 256
           </button>
         </div>
       </div>
@@ -500,10 +511,30 @@ function handleSliderChange(): void {
     }
   }
 
+  .climate-select {
+    width: 100%;
+    padding: 6px 8px;
+    border: 1px solid Rgb(255 255 255 / 15%);
+    border-radius: $radius-md;
+    background: Rgb(15 23 42 / 90%);
+    color: var(--slate-100);
+    font-size: var(--font-13);
+    cursor: pointer;
+
+    option {
+      background: var(--slate-900);
+      color: var(--slate-100);
+    }
+  }
+
   .dimension-preset-group {
     display: grid;
     gap: $spacing-xs;
-    grid-template-columns: repeat(4, 1fr);
+    grid-template-columns: repeat(3, 1fr);
+
+    &.is-two-col {
+      grid-template-columns: repeat(2, 1fr);
+    }
 
     .dim-btn {
       padding: 5px 0;

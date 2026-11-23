@@ -73,6 +73,7 @@ const DEEP_SHELF_MIN_ORTHO_NEIGHBORS = 2 as const;
 
 const FRONTIER_ROCK_NOISE_THRESHOLD = 0.24 as const;
 const FRONTIER_STAGGER_HASH_THRESHOLD = 0.05 as const;
+const SURF_CHANNEL_FLANK_GAP_THRESHOLD = 0.12 as const;
 const MAX_STRAIGHT_FRONTIER_ROCK_RUN = 5 as const;
 const MIN_CONTIGUOUS_REEF_CLUSTER_SIZE = 5 as const;
 const REEF_PRUNE_NEIGHBOR_RADIUS = 2 as const;
@@ -278,12 +279,20 @@ function stampSurfProtectedDisk(
   }
 }
 
+interface SurfChannelProtectionGrids {
+  readonly protectedGrid: boolean[][];
+  readonly coreGrid: boolean[][];
+}
+
 function computeSurfProtectedGrid(
   opts: CoastalMaritimeSealingOptions,
   landDist: readonly (readonly number[])[]
-): boolean[][] {
+): SurfChannelProtectionGrids {
   const { bridgeGrid, surfWaypoints, portZones, seed, width, height } = opts;
   const protectedGrid: boolean[][] = Array.from({ length: height }, () =>
+    Array<boolean>(width).fill(false)
+  );
+  const coreGrid: boolean[][] = Array.from({ length: height }, () =>
     Array<boolean>(width).fill(false)
   );
   const channelNoise = new SimplexNoise(seed + SURF_CHANNEL_SEED_OFFSET);
@@ -295,15 +304,18 @@ function computeSurfProtectedGrid(
         !isWithinMarginRing(x, y, width, height, STRICT_ESCAPE_RING_CLEARANCE)
       ) {
         protectedGrid[y]![x] = true;
+        coreGrid[y]![x] = true;
       }
       if (!bridgeGrid[y]?.[x]) continue;
       markCircleMask(protectedGrid, x, y, BRIDGE_PROTECTED_RADIUS, width, height);
+      markCircleMask(coreGrid, x, y, BRIDGE_PROTECTED_RADIUS, width, height);
     }
   }
 
   if (portZones) {
     for (const port of portZones) {
       markPortExitMask(protectedGrid, port, PORT_EXIT_CLEARANCE_TILES, width, height);
+      markPortExitMask(coreGrid, port, PORT_EXIT_CLEARANCE_TILES, width, height);
     }
   }
 
@@ -320,7 +332,10 @@ function computeSurfProtectedGrid(
         octaves: REEF_NOISE_OCTAVES
       });
       const radiusSpan = SURF_CORRIDOR_MAX_RADIUS - SURF_CORRIDOR_MIN_RADIUS;
-      const radius = Math.round(SURF_CORRIDOR_MIN_RADIUS + nVal * radiusSpan);
+      const radius = Math.max(
+        SURF_CORRIDOR_MIN_RADIUS + 1,
+        Math.round(SURF_CORRIDOR_MIN_RADIUS + nVal * radiusSpan)
+      );
       const jitterX = Math.round((bVal - 0.5) * SURF_WAYPOINT_CURVE_JITTER_GAIN);
       const jitterY = Math.round((nVal - 0.5) * SURF_WAYPOINT_CURVE_JITTER_GAIN);
       stampSurfProtectedDisk(
@@ -337,12 +352,21 @@ function computeSurfProtectedGrid(
         width,
         height
       );
-      // Keep the waypoint's exact 2-tile navigable core clear as well
-      stampSurfProtectedDisk(protectedGrid, wp.x, wp.y, SURF_CORRIDOR_MIN_RADIUS, width, height);
+      // Guarantee outer flank rim around the exact waypoint corridor so both sides frame smoothly
+      stampSurfProtectedDisk(
+        protectedGrid,
+        wp.x,
+        wp.y,
+        SURF_CORRIDOR_MIN_RADIUS + 1,
+        width,
+        height
+      );
+      // Keep the waypoint's exact 2-tile navigable core 100% clear of sea rocks
+      stampSurfProtectedDisk(coreGrid, wp.x, wp.y, SURF_CORRIDOR_MIN_RADIUS, width, height);
     }
   }
 
-  return protectedGrid;
+  return { protectedGrid, coreGrid };
 }
 
 function resolveShelfRange(width: number, height: number): { base: number; extra: number } {
@@ -559,6 +583,62 @@ function lineDeepFrontierWithOrganicReefChains(
 }
 
 /**
+ * Lines BOTH flanks of every open-sea Surf channel (outer rim outside the navigable core)
+ * with thin staggered FireRed sea-rock chains bordering `'water_deep'`.
+ */
+function frameSurfChannelFlanksWithMaritimeRocks(
+  opts: CoastalMaritimeSealingOptions,
+  oceanMask: readonly (readonly boolean[])[],
+  deepMask: boolean[][],
+  landDist: readonly (readonly number[])[],
+  surfProtectedGrid: readonly (readonly boolean[])[],
+  surfCoreGrid: readonly (readonly boolean[])[],
+  rockKeys: Set<string>
+): void {
+  const { terrainMatrix, bridgeGrid, maritimeRockObstacles, seed, width, height } = opts;
+
+  for (let y = STRICT_ESCAPE_RING_CLEARANCE; y < height - STRICT_ESCAPE_RING_CLEARANCE; y++) {
+    for (let x = STRICT_ESCAPE_RING_CLEARANCE; x < width - STRICT_ESCAPE_RING_CLEARANCE; x++) {
+      if (!oceanMask[y]?.[x] || deepMask[y]?.[x] || bridgeGrid[y]?.[x]) continue;
+      if (!surfProtectedGrid[y]?.[x] || surfCoreGrid[y]?.[x]) continue;
+      if ((landDist[y]?.[x] ?? 0) < MIN_DEEP_WATER_LAND_DISTANCE) continue;
+      if (touchesGrass8(terrainMatrix, x, y, width, height)) continue;
+      if (!touchesDeepMaskCardinal(deepMask, x, y, width, height)) continue;
+
+      const key = `${x}_${y}`;
+      if (rockKeys.has(key)) continue;
+      if (
+        deterministicHash(x, y, seed + OUTER_REEF_HASH_SEED_OFFSET) <
+        SURF_CHANNEL_FLANK_GAP_THRESHOLD
+      ) {
+        continue;
+      }
+      if (wouldForm2x2RockBlock(rockKeys, x, y)) continue;
+      if (wouldExceedStraightCardinalRun(rockKeys, x, y, MAX_STRAIGHT_FRONTIER_ROCK_RUN)) continue;
+
+      const giveDeepHalo =
+        deterministicHash(x, y, seed + HALO_HASH_SEED_OFFSET) >= REEF_DEEP_HALO_HASH_THRESHOLD;
+      if (giveDeepHalo) {
+        deepMask[y]![x] = true;
+      }
+
+      rockKeys.add(key);
+      maritimeRockObstacles.push({
+        x,
+        y,
+        prefabFile: pickRockPrefab({
+          x,
+          y,
+          seed,
+          isFirstRock: maritimeRockObstacles.length === 0,
+          inDeepWater: giveDeepHalo
+        })
+      });
+    }
+  }
+}
+
+/**
  * Verifies via 4-way BFS from every coastal shallow water tile that NO reachable `'water'`
  * cell can reach the outer 2-tile map boundary; plugs any residual leak hermetically.
  */
@@ -721,7 +801,10 @@ export function sealCoastalSeaWithMaritimeRocks(
   const rockKeys: Set<string> = opts.occupiedKeys ?? new Set<string>();
   const oceanMask = computeOceanMask(terrainMatrix, width, height);
   const landDist = computeLandDistanceField(terrainMatrix, width, height);
-  const surfProtectedGrid = computeSurfProtectedGrid(opts, landDist);
+  const { protectedGrid: surfProtectedGrid, coreGrid: surfCoreGrid } = computeSurfProtectedGrid(
+    opts,
+    landDist
+  );
 
   const deepMask = buildOrganicDeepOceanMask(opts, oceanMask, landDist, surfProtectedGrid);
 
@@ -732,6 +815,15 @@ export function sealCoastalSeaWithMaritimeRocks(
     deepMask,
     landDist,
     surfProtectedGrid,
+    rockKeys
+  );
+  frameSurfChannelFlanksWithMaritimeRocks(
+    opts,
+    oceanMask,
+    deepMask,
+    landDist,
+    surfProtectedGrid,
+    surfCoreGrid,
     rockKeys
   );
   pruneDetachedMaritimeSpecks(opts.maritimeRockObstacles, rockKeys, deepMask);

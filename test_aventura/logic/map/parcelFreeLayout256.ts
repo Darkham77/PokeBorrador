@@ -17,6 +17,7 @@ import type { DisplayText } from '@francogp/auditor';
 
 import {
   resolveRegionalClimateProfile,
+  resolveScaledClimateTargets,
   type ParcelSliderOverrides,
   type RegionalClimateProfile
 } from './parcelClimateProfiles.ts';
@@ -25,12 +26,9 @@ import {
   buildSurfCityBlueprints,
   computeAsymmetricCityBox,
   FREE_LAYOUT_SHAPES,
-  pickFrom,
   planMultiCoastSurfIslands,
   rectsOverlapWithPad,
   scoreShapeSectorBias,
-  sectorKey,
-  snapEven,
   tryAttachCoastalBayBridge,
   tryBuildDualMouthMountainTunnel,
   type FreeLayoutShape,
@@ -38,6 +36,11 @@ import {
   type PlacedSectorCity,
   type SectorCoord
 } from './parcelFreeLayoutFeatures.ts';
+import {
+  FREE_LAYOUT_SCALE_CONFIGS,
+  PARCEL_SIZE_MEDIUM,
+  type FreeLayoutWorldSize
+} from './parcelFreeLayoutScale.ts';
 import type { RectBox } from './parcelOccupancyBoard.ts';
 import {
   createParcelRng,
@@ -53,9 +56,7 @@ import {
   type RouteParcelBlueprint,
   type RoutePersonality
 } from './parcelRegionLayouts.ts';
-
-const GRID_COLS = 4 as const;
-const GRID_ROWS = 4 as const;
+import { pickFrom, sectorKey, shuffleDeterministic, snapEven } from './parcelRngUtils.ts';
 
 const TOWN_NAMES_POOL = [
   'Ciudad Central',
@@ -67,10 +68,22 @@ const TOWN_NAMES_POOL = [
   'Ciudad Brisa',
   'Villa Cristal',
   'Ciudad Azafrán',
-  'Pueblo Prado'
+  'Pueblo Prado',
+  'Ciudad Ámbar',
+  'Villa Cedro',
+  'Ciudad Alba',
+  'Pueblo Sauzal',
+  'Ciudad Cobalto',
+  'Villa Neblina',
+  'Ciudad Jade',
+  'Aldea Cascada'
 ] as const;
 
-const SURF_ISLAND_NAMES = ['Isla Coral (Medalla 5+)', 'Isla Sol (Medalla 6+)'] as const;
+const SURF_ISLAND_NAMES = [
+  'Isla Coral (Medalla 5+)',
+  'Isla Sol (Medalla 6+)',
+  'Isla Bruma (Medalla 7+)'
+] as const;
 
 const ROUTE_PERSONALITY_POOL: readonly RoutePersonality[] = [
   'classic_meadow',
@@ -81,23 +94,17 @@ const ROUTE_PERSONALITY_POOL: readonly RoutePersonality[] = [
   'coastal_breeze'
 ];
 
-function shuffle<T>(items: readonly T[], rng: () => number): T[] {
-  const arr = [...items];
-  for (let i = arr.length - 1; i > 0; i--) {
-    const j = Math.floor(rng() * (i + 1));
-    const tmp = arr[i]!;
-    arr[i] = arr[j]!;
-    arr[j] = tmp;
-  }
-  return arr;
-}
-
-function getOrthoNeighbors(col: number, row: number): SectorCoord[] {
+function getOrthoNeighbors(
+  col: number,
+  row: number,
+  gridCols: number,
+  gridRows: number
+): SectorCoord[] {
   const res: SectorCoord[] = [];
   if (col > 0) res.push({ col: col - 1, row });
-  if (col < GRID_COLS - 1) res.push({ col: col + 1, row });
+  if (col < gridCols - 1) res.push({ col: col + 1, row });
   if (row > 0) res.push({ col, row: row - 1 });
-  if (row < GRID_ROWS - 1) res.push({ col, row: row + 1 });
+  if (row < gridRows - 1) res.push({ col, row: row + 1 });
   return res;
 }
 
@@ -215,6 +222,8 @@ function growMainlandGraph(
   targetMainlandCities: number,
   shape: FreeLayoutShape,
   seedParity: number,
+  gridCols: number,
+  gridRows: number,
   rng: () => number
 ): {
   readonly selectedKeys: Set<string>;
@@ -233,15 +242,15 @@ function growMainlandGraph(
     const usedRows = new Set<number>(selectedCoords.map((s) => s.row));
 
     for (const s of selectedCoords) {
-      for (const nb of getOrthoNeighbors(s.col, s.row)) {
+      for (const nb of getOrthoNeighbors(s.col, s.row, gridCols, gridRows)) {
         const k = sectorKey(nb.col, nb.row);
         if (oceanSectorKeys.has(k) || selectedKeys.has(k)) continue;
         let score =
           rng() * LAYOUT_256_TUNING.frontierRngWeight +
-          scoreShapeSectorBias(shape, nb.col, nb.row, seedParity);
+          scoreShapeSectorBias(shape, nb.col, nb.row, seedParity, gridCols, gridRows);
         if (!usedCols.has(nb.col)) score += LAYOUT_256_TUNING.frontierNewAxisBonus;
         if (!usedRows.has(nb.row)) score += LAYOUT_256_TUNING.frontierNewAxisBonus;
-        const adjSelectedCount = getOrthoNeighbors(nb.col, nb.row).filter((x) =>
+        const adjSelectedCount = getOrthoNeighbors(nb.col, nb.row, gridCols, gridRows).filter((x) =>
           selectedKeys.has(sectorKey(x.col, x.row))
         ).length;
         score -= adjSelectedCount * LAYOUT_256_TUNING.frontierClusterPenalty;
@@ -490,79 +499,106 @@ function buildSingleMouthScenicMassif(opts: {
   return null;
 }
 
-export type ParcelFreeLayout256Params = ParcelSliderOverrides;
+export interface FreeParcelRegionOptions {
+  readonly size: FreeLayoutWorldSize;
+  readonly seed: number;
+  readonly explicitLeagueStyle?: ParcelLeagueStyle;
+  readonly params?: ParcelSliderOverrides;
+  readonly precomputedProfile?: RegionalClimateProfile;
+}
+
+function buildPerimeterBayCandidates(gridCols: number, gridRows: number): SectorCoord[] {
+  const maxCol = gridCols - 1;
+  const maxRow = gridRows - 1;
+  const res: SectorCoord[] = [];
+  for (let c = 1; c < maxCol; c++) {
+    res.push({ col: c, row: maxRow }, { col: c, row: 0 });
+  }
+  for (let r = 1; r < maxRow; r++) {
+    res.push({ col: 0, row: r }, { col: maxCol, row: r });
+  }
+  return res;
+}
 
 /**
- * Generates a genuinely free-form, asymmetric 256x256 Parcel Region Blueprint with:
- *   - Broken 4x4 grid symmetry (irregular bands + diagonal stagger + wide jitter + macro-shapes)
- *   - Multi-coast Badge 5+ Surf Islands (North, South, East, or West ocean flanks)
- *   - Long coastal Silence-Bridge bay crossings
- *   - Dual-mouth mountain tunnel caves piercing massifs between distinct valleys
+ * Generates a genuinely free-form, asymmetric 256x256 (4x4) or 400x400 (6x6) Parcel Region Blueprint.
  */
-export function buildFreeParcelRegion256(
-  seed: number,
-  explicitLeagueStyle?: ParcelLeagueStyle,
-  params: ParcelFreeLayout256Params = {},
-  precomputedProfile?: RegionalClimateProfile
-): ParcelRegionBlueprint {
-  const W = 256;
-  const H = 256;
+export function buildFreeParcelRegion(options: FreeParcelRegionOptions): ParcelRegionBlueprint {
+  const scale = FREE_LAYOUT_SCALE_CONFIGS[options.size];
+  const { seed, explicitLeagueStyle, precomputedProfile } = options;
+  const params = options.params ?? {};
+  const W = scale.size;
+  const H = scale.size;
+  const gridCols = scale.gridCols;
+  const gridRows = scale.gridRows;
   const rng = createParcelRng(seed * 104729 + 31337);
   const profile = precomputedProfile ?? resolveRegionalClimateProfile(seed, params);
-  const bands = buildIrregularBandLayout(rng);
+  const bands = buildIrregularBandLayout(rng, scale);
   const shape = resolveMacroShape(seed, profile);
 
-  // 1. Place 1 or 2 Badge 5+ Surf Islands on ANY open ocean flank (North, East, West, or South)!
+  const initialScaled = resolveScaledClimateTargets(
+    profile,
+    scale,
+    params,
+    gridCols * gridRows - scale.minSurfIslands
+  );
+
+  // 1. Place 1 to 3 Badge 5+ Surf Islands on ANY open ocean flank (North, East, West, or South)!
   const surfPlans = planMultiCoastSurfIslands({
-    surfCount: profile.surfIslandCount,
+    surfCount: initialScaled.surfIslandCount,
     seed,
     bands,
     rng,
     mapW: W,
-    mapH: H
+    mapH: H,
+    gridCols,
+    gridRows
   });
   const oceanSectorKeys = new Set<string>(
     surfPlans.map((p) => sectorKey(p.coord.col, p.coord.row))
   );
   const surfBoxes: readonly RectBox[] = surfPlans.map((p) => p.box);
 
-  // Reserve 1 coastal bay sector (not already occupied by Surf Islands) for organic bays / coastal bridges
-  const extraBayCandidates: SectorCoord[] = [
-    { col: 1, row: 3 },
-    { col: 2, row: 3 },
-    { col: 1, row: 0 },
-    { col: 2, row: 0 },
-    { col: 0, row: 1 },
-    { col: 3, row: 1 },
-    { col: 0, row: 2 },
-    { col: 3, row: 2 }
-  ].filter((c) => !oceanSectorKeys.has(sectorKey(c.col, c.row)));
-  const extraBaySector =
-    extraBayCandidates.length > 0 && rng() > 0.25 ? pickFrom(extraBayCandidates, rng) : null;
-  if (extraBaySector) {
-    oceanSectorKeys.add(sectorKey(extraBaySector.col, extraBaySector.row));
+  // Reserve 1-2 coastal bay sectors (not already occupied by Surf Islands) for organic bays / coastal bridges
+  const extraBayCandidates = shuffleDeterministic(
+    buildPerimeterBayCandidates(gridCols, gridRows).filter(
+      (c) => !oceanSectorKeys.has(sectorKey(c.col, c.row))
+    ),
+    rng
+  );
+  const extraBayProb = 0.25 as const;
+  let reservedExtraBays = 0;
+  for (const cand of extraBayCandidates) {
+    if (reservedExtraBays >= scale.extraBayCount) break;
+    if (reservedExtraBays === 0 && rng() <= extraBayProb) break;
+    oceanSectorKeys.add(sectorKey(cand.col, cand.row));
+    reservedExtraBays++;
   }
 
   // 2. Grow an asymmetric connected mainland graph across remaining sectors
   const allMainlandSectors: SectorCoord[] = [];
-  for (let r = 0; r < GRID_ROWS; r++) {
-    for (let c = 0; c < GRID_COLS; c++) {
+  for (let r = 0; r < gridRows; r++) {
+    for (let c = 0; c < gridCols; c++) {
       if (!oceanSectorKeys.has(sectorKey(c, r))) {
         allMainlandSectors.push({ col: c, row: r });
       }
     }
   }
 
-  const targetMainlandCities = Math.max(
-    6,
-    Math.min(Math.min(11, allMainlandSectors.length - 2), profile.targetMainlandCities)
+  const scaledTargets = resolveScaledClimateTargets(
+    profile,
+    scale,
+    params,
+    allMainlandSectors.length
   );
   const { selectedKeys, selectedCoords, treeEdges, adjacency } = growMainlandGraph(
     allMainlandSectors,
     oceanSectorKeys,
-    targetMainlandCities,
+    scaledTargets.targetMainlandCities,
     shape,
     Math.abs(seed) % 2,
+    gridCols,
+    gridRows,
     rng
   );
 
@@ -603,14 +639,17 @@ export function buildFreeParcelRegion256(
   const potentialLoops: [string, string][] = [];
   for (const s of selectedCoords) {
     const kA = sectorKey(s.col, s.row);
-    for (const nb of getOrthoNeighbors(s.col, s.row)) {
+    for (const nb of getOrthoNeighbors(s.col, s.row, gridCols, gridRows)) {
       const kB = sectorKey(nb.col, nb.row);
       if (kA >= kB || !selectedKeys.has(kB) || adjacency.get(kA)!.has(kB)) continue;
       if (leagueStyle === 'mountain_plateau' && (kA === leagueKey || kB === leagueKey)) continue;
       potentialLoops.push([kA, kB]);
     }
   }
-  const extraLoops = shuffle(potentialLoops, rng).slice(0, Math.min(3, potentialLoops.length));
+  const extraLoops = shuffleDeterministic(potentialLoops, rng).slice(
+    0,
+    Math.min(scale.defaultExtraLoops, potentialLoops.length)
+  );
   const allEdgePairs: [string, string][] = [...treeEdges, ...extraLoops];
   for (const [a, b] of extraLoops) {
     adjacency.get(a)!.add(b);
@@ -620,7 +659,7 @@ export function buildFreeParcelRegion256(
   // 4. Pick Harbor City facing open southern ocean (never directly above a South Surf Island!)
   const surfSectorKeys = new Set<string>(surfPlans.map((p) => sectorKey(p.coord.col, p.coord.row)));
   const hasSouthSurfBelow = (s: SectorCoord): boolean => {
-    for (let r = s.row + 1; r < GRID_ROWS; r++) {
+    for (let r = s.row + 1; r < gridRows; r++) {
       if (surfSectorKeys.has(sectorKey(s.col, r))) return true;
     }
     return false;
@@ -629,7 +668,7 @@ export function buildFreeParcelRegion256(
     const k = sectorKey(s.col, s.row);
     if (k === starterKey || k === leagueKey || hasSouthSurfBelow(s)) return false;
     const southK = sectorKey(s.col, s.row + 1);
-    return s.row === GRID_ROWS - 1 || (oceanSectorKeys.has(southK) && !surfSectorKeys.has(southK));
+    return s.row === gridRows - 1 || (oceanSectorKeys.has(southK) && !surfSectorKeys.has(southK));
   });
   const fallbackHarborCandidates = selectedCoords
     .filter((s) => {
@@ -648,7 +687,7 @@ export function buildFreeParcelRegion256(
   const harborKey = sectorKey(harborCoord.col, harborCoord.row);
 
   // 5. Assign Asymmetric Even-Aligned City Boxes using Irregular Bands + Diagonal Stagger + Jitter
-  const shuffledNames = shuffle(TOWN_NAMES_POOL, rng);
+  const shuffledNames = shuffleDeterministic(TOWN_NAMES_POOL, rng);
   let nameIdx = 0;
   let metropolisCount = 0;
   let rusticTownCount = 0;
@@ -702,7 +741,7 @@ export function buildFreeParcelRegion256(
       hasPort = true;
     } else {
       const deg = adjacency.get(k)!.size;
-      const makeMetropolis = metropolisCount < 2 && (deg >= 2 || idx >= 2);
+      const makeMetropolis = metropolisCount < scale.maxMetropolisCount && (deg >= 2 || idx >= 2);
       if (makeMetropolis) {
         personality = 'metropolis_square';
         w = LAYOUT_256_TUNING.metropolisW;
@@ -714,7 +753,7 @@ export function buildFreeParcelRegion256(
         w = LAYOUT_256_TUNING.gardenW;
         h = LAYOUT_256_TUNING.gardenH;
         hasGym = idx % 2 === 1;
-        if (!hasGym && rusticTownCount < 2) {
+        if (!hasGym && rusticTownCount < scale.maxRusticTownCount) {
           poiType = 'town';
           rusticTownCount++;
         }
@@ -790,7 +829,7 @@ export function buildFreeParcelRegion256(
   let horizRiverCount = 0;
   const usedVertRiverCols = new Set<number>();
   const usedHorizRiverRows = new Set<number>();
-  const maxTotalRivers = profile.maxRivers;
+  const maxTotalRivers = scaledTargets.maxRivers;
   let routeNumber = 1;
   const lastPersonalityByCity = new Map<string, RoutePersonality>();
 
@@ -905,8 +944,8 @@ export function buildFreeParcelRegion256(
       const midY = snapEven(startY + Math.floor(spanH / 2));
 
       const allowGate =
-        routeGates.length < 3 &&
-        vertGateCount < 2 &&
+        routeGates.length < scale.maxRouteGates &&
+        vertGateCount < scale.maxVertGates &&
         spanH >= 18 &&
         topCity.personality !== 'league_sanctuary' &&
         personality !== 'river_crossing';
@@ -1045,8 +1084,8 @@ export function buildFreeParcelRegion256(
       const midX = snapEven(startX + Math.floor(spanW / 2));
 
       const allowHorizGate =
-        routeGates.length < 3 &&
-        horizGateCount < 2 &&
+        routeGates.length < scale.maxRouteGates &&
+        horizGateCount < scale.maxHorizGates &&
         spanW >= 16 &&
         personality !== 'river_crossing';
       const bendX = allowHorizGate && leftY !== rightY ? snapEven(startX + 4) : midX;
@@ -1126,12 +1165,12 @@ export function buildFreeParcelRegion256(
   );
   if (params.allowBridges !== false) {
     const emptyCoastalBays: SectorCoord[] = [];
-    for (let r = 0; r < GRID_ROWS; r++) {
-      for (let c = 0; c < GRID_COLS; c++) {
+    for (let r = 0; r < gridRows; r++) {
+      for (let c = 0; c < gridCols; c++) {
         const k = sectorKey(c, r);
         if (selectedKeys.has(k) || surfSectorKeys.has(k)) continue;
         if (c === harborCity.col && r > harborCity.row) continue;
-        if (r === 0 || r === GRID_ROWS - 1 || c === 0 || c === GRID_COLS - 1) {
+        if (r === 0 || r === gridRows - 1 || c === 0 || c === gridCols - 1) {
           emptyCoastalBays.push({ col: c, row: r });
         }
       }
@@ -1148,6 +1187,9 @@ export function buildFreeParcelRegion256(
       nextRouteNumber: routeNumber,
       mapW: W,
       mapH: H,
+      gridCols,
+      gridRows,
+      maxBridges: scale.maxCoastalBridges,
       rng
     });
     routeNumber = bridgeOut.nextRouteNumber;
@@ -1174,13 +1216,13 @@ export function buildFreeParcelRegion256(
     });
   }
 
-  const unusedMainlandSectors = shuffle(
+  const unusedMainlandSectors = shuffleDeterministic(
     allMainlandSectors.filter((s) => !selectedKeys.has(sectorKey(s.col, s.row))),
     rng
   );
   // Prioritize sectors with >= 2 adjacent valley cities first so Dual-Mouth Tunnels claim prime dividing ridges!
   const countValidAdjCities = (s: SectorCoord): number =>
-    getOrthoNeighbors(s.col, s.row).filter((nb) => {
+    getOrthoNeighbors(s.col, s.row, gridCols, gridRows).filter((nb) => {
       const k = sectorKey(nb.col, nb.row);
       if (!selectedKeys.has(k) || k === leagueKey) return false;
       if (nb.row === s.row - 1 && (k === starterKey || k === harborKey)) return false;
@@ -1208,14 +1250,14 @@ export function buildFreeParcelRegion256(
     [15, 9],
     [12, 13]
   ];
-  const maxSectorMassifs = profile.maxSectorMassifs;
-  const maxSectorLakes = Math.min(6, profile.targetLakeCount);
+  const maxSectorMassifs = scaledTargets.maxSectorMassifs;
+  const maxSectorLakes = scaledTargets.maxSectorLakes;
   let tunnelCount = 0;
 
   for (const s of unusedMainlandSectors) {
     if (s.col === harborCity.col && s.row > harborCity.row) continue;
 
-    const adjCityCoords = getOrthoNeighbors(s.col, s.row)
+    const adjCityCoords = getOrthoNeighbors(s.col, s.row, gridCols, gridRows)
       .filter((nb) => {
         const k = sectorKey(nb.col, nb.row);
         if (!selectedKeys.has(k) || k === leagueKey) return false;
@@ -1235,7 +1277,7 @@ export function buildFreeParcelRegion256(
     // Block 2: Try Dual-Mouth Mountain Tunnel piercing a ridge between 2 distinct valleys!
     if (
       massifs.length < maxSectorMassifs &&
-      tunnelCount < 2 &&
+      tunnelCount < scale.maxMountainTunnels &&
       profile.maxMountainTier >= 1 &&
       adjCityCoords.length >= 2
     ) {
@@ -1365,4 +1407,22 @@ export function buildFreeParcelRegion256(
     routeGates,
     forestLakes
   };
+}
+
+/**
+ * Generates a free-form, asymmetric 256x256 Parcel Region Blueprint.
+ */
+export function buildFreeParcelRegion256(
+  seed: number,
+  explicitLeagueStyle?: ParcelLeagueStyle,
+  params: ParcelSliderOverrides = {},
+  precomputedProfile?: RegionalClimateProfile
+): ParcelRegionBlueprint {
+  return buildFreeParcelRegion({
+    size: PARCEL_SIZE_MEDIUM,
+    seed,
+    explicitLeagueStyle,
+    params,
+    precomputedProfile
+  });
 }

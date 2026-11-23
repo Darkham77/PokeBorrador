@@ -17,6 +17,8 @@
 import { isValidFishingBalcony } from './canonicalBridgeEngine.ts';
 import type { OccupancyOwner, RectBox, WorldOccupancyBoard } from './parcelOccupancyBoard.ts';
 import type { RouteParcelBlueprint } from './parcelRegionLayouts.ts';
+import { forEachOrthogonalWaypointStep, type GridWaypoint } from './parcelRngUtils.ts';
+import { composeParcelRouteSubzones } from './parcelRouteSubzones.ts';
 import type { LedgeRun, LedgeTilePlacement } from './routeLedgeEngine.ts';
 import type { WaterTerrainKind } from './waterAutotileEngine.ts';
 import type {
@@ -140,11 +142,35 @@ function stampFlowerGardenFence(
   }
 }
 
+const ORGANIC_DETOUR_BLOCKED_OWNERS: ReadonlySet<OccupancyOwner> = new Set<OccupancyOwner>([
+  'building',
+  'mountain_cliff',
+  'mountain_stair',
+  'ocean'
+]);
+
+function isBrushFootprintClear(board: WorldOccupancyBoard, cx: number, cy: number): boolean {
+  return (
+    !ORGANIC_DETOUR_BLOCKED_OWNERS.has(board.getOwner(cx, cy)) &&
+    !ORGANIC_DETOUR_BLOCKED_OWNERS.has(board.getOwner(cx + 1, cy)) &&
+    !ORGANIC_DETOUR_BLOCKED_OWNERS.has(board.getOwner(cx, cy + 1)) &&
+    !ORGANIC_DETOUR_BLOCKED_OWNERS.has(board.getOwner(cx + 1, cy + 1))
+  );
+}
+
+function isOrganicDetourClear(
+  board: WorldOccupancyBoard,
+  waypoints: readonly GridWaypoint[]
+): boolean {
+  return forEachOrthogonalWaypointStep(waypoints, (cx, cy) => isBrushFootprintClear(board, cx, cy));
+}
+
 /**
  * Adds a gentle, deterministic 2-tile S-bend inside long straight single-segment Route Boxes
- * (when safe and away from bridges/rivers) so trails feel organic instead of ruler-straight.
+ * (when safe and away from bridges/rivers/cliffs) so trails feel organic instead of ruler-straight.
  */
 function buildOrganicRouteWaypoints(
+  board: WorldOccupancyBoard,
   spec: RouteParcelBlueprint,
   rng: () => number,
   skipOrganicBend = false
@@ -183,7 +209,7 @@ function buildOrganicRouteWaypoints(
     if (shiftedX >= seg.x + 2 && shiftedX + 1 <= seg.x + seg.w - 3) {
       const midY1 = Math.round(a.y + (b.y - a.y) * 0.28);
       const midY2 = Math.round(a.y + (b.y - a.y) * 0.72);
-      return [
+      const candidate = [
         a,
         { x: a.x, y: midY1 },
         { x: shiftedX, y: midY1 },
@@ -191,6 +217,7 @@ function buildOrganicRouteWaypoints(
         { x: b.x, y: midY2 },
         b
       ];
+      if (isOrganicDetourClear(board, candidate)) return candidate;
     }
   }
 
@@ -213,7 +240,7 @@ function buildOrganicRouteWaypoints(
     if (shiftedY >= seg.y + 2 && shiftedY + 1 <= seg.y + seg.h - 3) {
       const midX1 = Math.round(a.x + (b.x - a.x) * 0.28);
       const midX2 = Math.round(a.x + (b.x - a.x) * 0.72);
-      return [
+      const candidate = [
         a,
         { x: midX1, y: a.y },
         { x: midX1, y: shiftedY },
@@ -221,6 +248,7 @@ function buildOrganicRouteWaypoints(
         { x: midX2, y: b.y },
         b
       ];
+      if (isOrganicDetourClear(board, candidate)) return candidate;
     }
   }
 
@@ -240,27 +268,16 @@ export function stampParcelRoutePath(
   skipOrganicBend = false,
   silenceBridgeKeys?: Set<string>
 ): readonly { readonly x: number; readonly y: number }[] {
-  const waypoints = buildOrganicRouteWaypoints(spec, rng, skipOrganicBend);
+  const waypoints = buildOrganicRouteWaypoints(board, spec, rng, skipOrganicBend);
   const trackSilence =
     spec.coastalBridge?.bridgeStyle === 'silence_wood' ? silenceBridgeKeys : undefined;
 
-  for (let i = 0; i < waypoints.length - 1; i++) {
-    const a = waypoints[i]!;
-    const b = waypoints[i + 1]!;
-    const dx = Math.sign(b.x - a.x);
-    const dy = Math.sign(b.y - a.y);
-    let cx = a.x;
-    let cy = a.y;
-    const steps = Math.abs(b.x - a.x) + Math.abs(b.y - a.y);
-    for (let s = 0; s <= steps; s++) {
-      paintRoadBrush(board, pathGrid, bridgeGrid, terrainMatrix, cx, cy, trackSilence);
-      paintRoadBrush(board, pathGrid, bridgeGrid, terrainMatrix, cx + 1, cy, trackSilence);
-      paintRoadBrush(board, pathGrid, bridgeGrid, terrainMatrix, cx, cy + 1, trackSilence);
-      paintRoadBrush(board, pathGrid, bridgeGrid, terrainMatrix, cx + 1, cy + 1, trackSilence);
-      if (cx !== b.x) cx += dx;
-      else if (cy !== b.y) cy += dy;
-    }
-  }
+  forEachOrthogonalWaypointStep(waypoints, (cx, cy) => {
+    paintRoadBrush(board, pathGrid, bridgeGrid, terrainMatrix, cx, cy, trackSilence);
+    paintRoadBrush(board, pathGrid, bridgeGrid, terrainMatrix, cx + 1, cy, trackSilence);
+    paintRoadBrush(board, pathGrid, bridgeGrid, terrainMatrix, cx, cy + 1, trackSilence);
+    paintRoadBrush(board, pathGrid, bridgeGrid, terrainMatrix, cx + 1, cy + 1, trackSilence);
+  });
 
   // Stamp verified 1-tile Silence-Bridge fishing balconies over open water
   const balconies = spec.coastalBridge?.fishingBalconies;
@@ -430,9 +447,10 @@ function tryPlaceJumpableLedge(
   ) {
     return false;
   }
-  // Ensure no other ledge is within 2 rows vertically so ledges never stack awkwardly
-  for (let cy = ly - 2; cy <= ly + 2; cy++) {
-    for (let cx = lx - 1; cx <= lx + ledgeLen; cx++) {
+  // Ensure every other ledge run is strictly >= 6 tiles Chebyshev distance away (Golden Rule 18)
+  const ledgeExclusionRadius = 5 as const;
+  for (let cy = ly - ledgeExclusionRadius; cy <= ly + ledgeExclusionRadius; cy++) {
+    for (let cx = lx - ledgeExclusionRadius; cx <= lx + ledgeLen - 1 + ledgeExclusionRadius; cx++) {
       if (board.getOwner(cx, cy) === 'ledge') return false;
     }
   }
@@ -539,7 +557,12 @@ function placeSecondaryAnchoredLedges(
   wildernessProps: WildernessPropPlacement[]
 ): void {
   if (state.ledgeCount >= targetLedges || seg.w < 10 || seg.h < 10) return;
-  for (let ly = innerMinY + 2; ly <= innerMaxY - 2 && state.ledgeCount < targetLedges; ly += 5) {
+  const ledgeRowStep = 6 as const;
+  for (
+    let ly = innerMinY + 2;
+    ly <= innerMaxY - 2 && state.ledgeCount < targetLedges;
+    ly += ledgeRowStep
+  ) {
     if (
       tryPlaceAnchoredLedgeBarrier(
         board,
@@ -591,8 +614,13 @@ function decorateSegmentByPersonality(
   if (spec.personality === 'cascading_ledges') {
     // Authentic Route 1 / Route 3 wall-to-anchor 1-way ledges flanking the road with tall-grass bypass strips!
     const maxLedges = isWideRoute ? 3 : 2;
+    const cascadeRowStep = 6 as const;
     let sideToggle = 0;
-    for (let ly = innerMinY + 2; ly <= innerMaxY - 2 && state.ledgeCount < maxLedges; ly += 4) {
+    for (
+      let ly = innerMinY + 2;
+      ly <= innerMaxY - 2 && state.ledgeCount < maxLedges;
+      ly += cascadeRowStep
+    ) {
       const firstSide: 'left' | 'right' = sideToggle % 2 === 0 ? 'left' : 'right';
       const secondSide: 'left' | 'right' = firstSide === 'left' ? 'right' : 'left';
       if (
@@ -825,6 +853,8 @@ export function composeParcelRoute(
 ): RouteCompositionOutput {
   const internalTrees: TreePlacement[] = [];
   const state = { placedSign: spec.fromId === spec.toId, ledgeCount: 0 };
+
+  composeParcelRouteSubzones(board, spec, wildernessProps, internalTrees, rng);
 
   for (const seg of spec.segments) {
     decorateSegmentByPersonality(

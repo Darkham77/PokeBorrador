@@ -699,6 +699,78 @@
     "alphaKey": "white_frame"
   },
   {
+    "id": "house_pewter_slate",
+    "category": "buildings",
+    "name": "Pewter Slate-Roofed Town House",
+    "sourceImage": "house_pewter_slate.png",
+    "sourceRect": {
+      "x": 0,
+      "y": 0,
+      "w": 80,
+      "h": 80
+    },
+    "tileDimensions": {
+      "w": 5,
+      "h": 5
+    },
+    "pixelDimensions": {
+      "w": 160,
+      "h": 160
+    },
+    "doorOffsets": [
+      {
+        "dx": 1,
+        "dy": 4
+      }
+    ],
+    "collisionMask": [
+      [1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1],
+      [1, 0, 1, 1, 1]
+    ],
+    "runtimePath": "canon/buildings/house_pewter_slate.png",
+    "alphaKey": "transparent"
+  },
+  {
+    "id": "power_plant",
+    "category": "buildings",
+    "name": "Kanto Power Plant Industrial Hall",
+    "sourceImage": "firered_route_10.png",
+    "sourceRect": {
+      "x": 40,
+      "y": 576,
+      "w": 176,
+      "h": 112
+    },
+    "tileDimensions": {
+      "w": 11,
+      "h": 7
+    },
+    "pixelDimensions": {
+      "w": 352,
+      "h": 224
+    },
+    "doorOffsets": [
+      {
+        "dx": 5,
+        "dy": 6
+      }
+    ],
+    "collisionMask": [
+      [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1]
+    ],
+    "runtimePath": "canon/buildings/power_plant.png",
+    "alphaKey": "transparent"
+  },
+  {
     "id": "poke_fountain",
     "category": "props",
     "name": "Celadon Stone Water Fountain with Geyser",

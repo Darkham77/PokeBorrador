@@ -50,6 +50,7 @@ import { renderBaseTerrainAndCliffs } from './canvasTerrainPathBlitter.ts';
 import type { ContinentMapResult } from './continentGenerator.ts';
 import type { MacroBiome } from './macroBiomeSynthesizer.ts';
 import type { MicroVignette } from './microVignetteEngine.ts';
+import type { WorldNpcPlacement } from './parcelNpcComposer.ts';
 import type { ProgressionObstacle } from './progressionObstacleEngine.ts';
 import type { LedgeRun } from './routeLedgeEngine.ts';
 import type { ResolvedRouteNetworkResult } from './routeNetworkEngine.ts';
@@ -64,6 +65,7 @@ export interface RegionalGenerationPipelineResult {
   readonly ledges?: readonly LedgeRun[];
   readonly progressionObstacles?: readonly ProgressionObstacle[];
   readonly microVignettes?: readonly MicroVignette[];
+  readonly npcs?: readonly WorldNpcPlacement[];
   readonly rawBuffer?: ArrayBuffer;
 }
 
@@ -208,6 +210,7 @@ export interface BuildMapBlitOptions {
   readonly ledges?: readonly LedgeRun[];
   readonly progressionObstacles?: readonly ProgressionObstacle[];
   readonly microVignettes?: readonly MicroVignette[];
+  readonly npcs?: readonly WorldNpcPlacement[];
   readonly routeNetwork?: ResolvedRouteNetworkResult;
   readonly bounds?: DirtyTileBounds;
   readonly manualPathGrid?: readonly (readonly boolean[])[];
@@ -254,7 +257,6 @@ function reservePortDockBuilding(
   const gy = poi.gridY;
   const facing = poi.facing ?? 'south';
   const portWideFootprintW = 7 as const;
-  const portLegacyFootprintW = 6 as const;
   const portFootprintH = 6 as const;
   if (
     facing === 'south' &&
@@ -264,14 +266,6 @@ function reservePortDockBuilding(
     reserveArea(gx, gy, 2, portFootprintH);
     reserveArea(gx + 5, gy, 2, portFootprintH);
     reserveArea(gx + 2, gy + 3, 3, 3);
-  } else if (
-    facing === 'south' &&
-    poi.footprint.width === portLegacyFootprintW &&
-    poi.footprint.height === portFootprintH
-  ) {
-    reserveArea(gx, gy, 2, portFootprintH);
-    reserveArea(gx + 4, gy, 2, portFootprintH);
-    reserveArea(gx + 2, gy + 3, 2, 3);
   } else {
     reserveArea(gx, gy, poi.footprint.width, poi.footprint.height);
   }

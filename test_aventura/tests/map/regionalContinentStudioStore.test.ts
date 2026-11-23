@@ -124,7 +124,7 @@ describe('useRegionalContinentStudioStore', () => {
 
   it('executes generation and populates domain state with zero-copy buffer', () => {
     const store = useRegionalContinentStudioStore();
-    store.mapDimension = 64; // Fast generation for unit test
+    store.mapDimension = 128; // Fast generation for unit test
 
     store.executeGenerationNow();
 
@@ -132,13 +132,13 @@ describe('useRegionalContinentStudioStore', () => {
     expect(store.pois.length).toBeGreaterThan(0);
     expect(store.routes.length).toBeGreaterThan(0);
     expect(store.rawPreviewBuffer).toBeDefined();
-    expect(store.rawPreviewBuffer!.byteLength).toBe(64 * 64 * 4);
+    expect(store.rawPreviewBuffer!.byteLength).toBe(128 * 128 * 4);
     expect(store.isGenerating).toBe(false);
   });
 
   it('updates visual position at 60 FPS during drag without mutating grid data (Directive 3)', () => {
     const store = useRegionalContinentStudioStore();
-    store.mapDimension = 64;
+    store.mapDimension = 128;
     store.executeGenerationNow();
 
     const firstPoi = store.pois[0]!;
@@ -167,7 +167,7 @@ describe('useRegionalContinentStudioStore', () => {
   describe('Block A Store Upgrades: Delta Undo, No-Op Suppression, Defect Inspector & Stroke Cancel', () => {
     it('suppresses undo stack growth when a healing stroke produces zero mutations', () => {
       const store = useRegionalContinentStudioStore();
-      store.mapDimension = 64;
+      store.mapDimension = 128;
       store.executeGenerationNow();
 
       // First heal entire map so (2, 2) neighborhood has 0 defects
@@ -184,7 +184,7 @@ describe('useRegionalContinentStudioStore', () => {
 
     it('records compact DirtyRectHistoryDelta and restores wilderness + bridgeGrid across undo/redo without bumping fullRenderVersion', () => {
       const store = useRegionalContinentStudioStore();
-      store.mapDimension = 64;
+      store.mapDimension = 128;
       store.executeGenerationNow();
 
       const continent = store.continentMap!;
@@ -240,7 +240,7 @@ describe('useRegionalContinentStudioStore', () => {
 
     it('retains defectRecords, filters by domain, and emits cameraFocusRequest on stepToDefect', () => {
       const store = useRegionalContinentStudioStore();
-      store.mapDimension = 64;
+      store.mapDimension = 128;
       store.executeGenerationNow();
 
       const continent = store.continentMap!;
@@ -275,7 +275,7 @@ describe('useRegionalContinentStudioStore', () => {
 
     it('rolls back uncommitted mutations on cancelActiveBrushStroke without touching undo history', () => {
       const store = useRegionalContinentStudioStore();
-      store.mapDimension = 64;
+      store.mapDimension = 128;
       store.executeGenerationNow();
 
       const continent = store.continentMap!;
@@ -297,7 +297,7 @@ describe('useRegionalContinentStudioStore', () => {
 
     it('heals all domains across the entire map on healEntireMapDefects even when healingBrushDomain is filtered to mountain', () => {
       const store = useRegionalContinentStudioStore();
-      store.mapDimension = 64;
+      store.mapDimension = 128;
       store.executeGenerationNow();
       expect(store.detectedDefectCount).toBe(0);
 
@@ -324,6 +324,25 @@ describe('useRegionalContinentStudioStore', () => {
       expect(store.detectedDefectCount).toBe(0);
       expect(store.defectCountsByDomain.water).toBe(0);
       expect(store.defectCountsByDomain.mountain).toBe(0);
+    });
+  });
+
+  describe('Block 3A: Parcel-First Primary Studio Generator', () => {
+    it('routes executeGenerationNow() directly through Parcel-First with climateArchetype support and 0 autotile defects', () => {
+      const store = useRegionalContinentStudioStore();
+      expect(store.climateArchetype).toBe('auto');
+
+      store.mapDimension = 128;
+      store.seed = 2026;
+      store.climateArchetype = 'emerald_woodland';
+      store.executeGenerationNow();
+
+      expect(store.continentMap?.width).toBe(128);
+      expect(store.continentMap?.height).toBe(128);
+      expect(store.detectedDefectCount).toBe(0);
+      const portDock = store.pois.find((p) => p.id === 'port_harbor_dock');
+      expect(portDock).toBeDefined();
+      expect(portDock!.footprint).toEqual({ width: 7, height: 6 });
     });
   });
 });

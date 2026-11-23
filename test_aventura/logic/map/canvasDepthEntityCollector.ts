@@ -197,6 +197,12 @@ function resolveVignettePropHeight(prefabFile: string): number {
   if (prefabFile === 'poke_fountain.png' || prefabFile === 'poke_street_lamp.png') {
     return CANVAS_RENDERER.HEIGHT_SPAN_FOUNTAIN;
   }
+  if (
+    prefabFile === 'poke_ship_seagallop_east.png' ||
+    prefabFile === 'poke_ship_seagallop_west.png'
+  ) {
+    return CANVAS_RENDERER.HEIGHT_SPAN_SHIP;
+  }
   if (prefabFile === 'poke_port_cargo_crates_stack.png') {
     return CANVAS_RENDERER.HEIGHT_SPAN_CARGO;
   }
@@ -424,6 +430,26 @@ export function collectStandingDepthEntities(
           });
         }
       }
+    }
+  }
+
+  // 6a-5. Context-Aware Overworld Trainers & NPCs
+  if (options?.npcs) {
+    for (const npc of options.npcs) {
+      if (!isPointWithinMargin(npc.x, npc.y, scanBounds, 1, 1, 2, 1)) continue;
+      if (buildingFootprintMask[npc.y]?.[npc.x]) continue;
+      const isWideSideSprite =
+        npc.archetype === 'biker' && (npc.facing === 'east' || npc.facing === 'west');
+      const px =
+        npc.x * CANVAS_TILE_SIZE - (isWideSideSprite ? CANVAS_RENDERER.NPC_WIDE_X_OFFSET_PX : 0);
+      const py = npc.y * CANVAS_TILE_SIZE - CANVAS_RENDERER.NPC_Y_OFFSET_PX;
+      standingEntities.push({
+        file: npc.prefabFile,
+        px,
+        py,
+        ySort: (npc.y + 1) * CANVAS_TILE_SIZE,
+        zPriority: CANVAS_RENDERER.Z_PRIORITY_URBAN_PROPS
+      });
     }
   }
 

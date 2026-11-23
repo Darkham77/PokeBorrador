@@ -22,6 +22,7 @@ import { getImageCache, preloadTileImages } from './canvasImageLoader.ts';
 import { buildMapBlitInstructions } from './canvasTileRenderer.ts';
 import type { ContinentMapResult } from './continentGenerator.ts';
 import type { MicroVignette } from './microVignetteEngine.ts';
+import type { WorldNpcPlacement } from './parcelNpcComposer.ts';
 import type { ProgressionObstacle } from './progressionObstacleEngine.ts';
 import type { LedgeRun } from './routeLedgeEngine.ts';
 import type { ResolvedRouteNetworkResult } from './routeNetworkEngine.ts';
@@ -200,6 +201,7 @@ export interface DirtyRectRenderLayers {
   readonly ledges?: readonly LedgeRun[];
   readonly progressionObstacles?: readonly ProgressionObstacle[];
   readonly microVignettes?: readonly MicroVignette[];
+  readonly npcs?: readonly WorldNpcPlacement[];
   readonly routeNetwork?: ResolvedRouteNetworkResult;
 }
 
@@ -251,6 +253,7 @@ export async function renderRegionalContinentDirtyRect(
       ledges: layers.ledges,
       progressionObstacles: layers.progressionObstacles,
       microVignettes: layers.microVignettes,
+      npcs: layers.npcs,
       routeNetwork: layers.routeNetwork
     }
   );

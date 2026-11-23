@@ -162,6 +162,7 @@ async function flushDirtyRectQueue(): Promise<void> {
         ledges: store.ledges,
         progressionObstacles: store.progressionObstacles,
         microVignettes: store.microVignettes,
+        npcs: store.npcs,
         routeNetwork: routeNetworkSnapshot
       });
     }
@@ -224,6 +225,7 @@ async function renderFullTilemap(): Promise<void> {
           ledges: store.ledges,
           progressionObstacles: store.progressionObstacles,
           microVignettes: store.microVignettes,
+          npcs: store.npcs,
           routeNetwork: routeNetworkSnapshot
         }
       );

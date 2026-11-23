@@ -59,14 +59,12 @@ import {
 } from '../logic/map/continent/regionalPersistenceHelper.ts';
 import type { ContinentMapResult } from '../logic/map/continentGenerator.ts';
 import {
-  executeFullWorkerGeneration,
   executeHealAllWorkerJob,
   executeParcelBoxWorkerJob,
   executePresetWorkerJob,
   executeRerouteJob,
   type FullWorkerGenerationOutput,
   type HealAllWorkerJobOutput,
-  type RegionalGenerationOptions,
   type WorkerInboundMessage,
   type WorkerOutboundResponse
 } from '../logic/map/continentGenerator.worker.ts';
@@ -79,6 +77,15 @@ import {
 } from '../logic/map/continentPaintEngine.ts';
 import type { MicroVignette } from '../logic/map/microVignetteEngine.ts';
 import type { MountainPalette } from '../logic/map/mountainAutotileEngine.ts';
+import type {
+  ClimateArchetypeSelection,
+  ParcelSliderOverrides
+} from '../logic/map/parcelClimateProfiles.ts';
+import {
+  normalizeParcelWorldSize,
+  type ParcelBoxWorldSize
+} from '../logic/map/parcelFreeLayoutScale.ts';
+import type { WorldNpcPlacement } from '../logic/map/parcelNpcComposer.ts';
 import type { ProgressionObstacle } from '../logic/map/progressionObstacleEngine.ts';
 import type { LedgeRun } from '../logic/map/routeLedgeEngine.ts';
 import type { MaritimeRockObstacle } from '../logic/map/routeNetworkEngine.ts';
@@ -142,7 +149,7 @@ export interface DirtyRectRenderSignal {
   readonly bounds: DirtyTileBounds;
 }
 
-export type ContinentMapDimension = 64 | 128 | 256 | 400;
+export type ContinentMapDimension = ParcelBoxWorldSize;
 
 function getInitialMapDimension(): ContinentMapDimension {
   if (
@@ -183,6 +190,7 @@ export const useRegionalContinentStudioStore = defineStore('regionalContinentStu
   const lakeCount = ref<number>(DEFAULT_LAKE_COUNT);
   const poiTargetCount = ref<number>(DEFAULT_POI_TARGET_COUNT);
   const allowBridges = ref<boolean>(true);
+  const climateArchetype = ref<ClimateArchetypeSelection>('auto');
 
   // 2. Interactive & Async Progress State
   const displayMode = ref<ContinentRenderMode>('hybrid');
@@ -222,6 +230,7 @@ export const useRegionalContinentStudioStore = defineStore('regionalContinentStu
   const ledges = shallowRef<readonly LedgeRun[]>([]);
   const progressionObstacles = shallowRef<readonly ProgressionObstacle[]>([]);
   const microVignettes = shallowRef<readonly MicroVignette[]>([]);
+  const npcs = shallowRef<readonly WorldNpcPlacement[]>([]);
   const rawPreviewBuffer = shallowRef<ArrayBuffer | null>(null);
   const packedBlit = shallowRef<PackedMapBlitPayload | null>(null);
 
@@ -480,6 +489,7 @@ export const useRegionalContinentStudioStore = defineStore('regionalContinentStu
     ledges.value = [...(genOut.result.ledges ?? [])];
     progressionObstacles.value = [...(genOut.result.progressionObstacles ?? [])];
     microVignettes.value = [...(genOut.result.microVignettes ?? [])];
+    npcs.value = [...(genOut.result.npcs ?? [])];
 
     resetManualEditTracker(manualEditTracker);
     clearHistoryStacks();
@@ -968,6 +978,7 @@ export const useRegionalContinentStudioStore = defineStore('regionalContinentStu
       ledges: ledges.value,
       progressionObstacles: progressionObstacles.value,
       microVignettes: microVignettes.value,
+      npcs: npcs.value,
       domain: 'auto' as const,
       mountainPolicy: mountainPolicy.value
     };
@@ -999,31 +1010,35 @@ export const useRegionalContinentStudioStore = defineStore('regionalContinentStu
     generationProgressPercent.value = 0;
     statusLabel.value = `${PHASE_STATUS_LABELS.sculpting}...`;
 
-    const options: RegionalGenerationOptions = {
-      width: mapDimension.value,
-      height: mapDimension.value,
-      seed: seed.value,
+    const parcelParams: ParcelSliderOverrides = {
       oceanWaterPercentage: oceanWaterPercentage.value,
       mountainPercentage: mountainPercentage.value,
       lakeCount: lakeCount.value,
-      targetCount: poiTargetCount.value,
+      poiTargetCount: poiTargetCount.value,
       allowBridges: allowBridges.value,
-      withStairs: true
+      ...(climateArchetype.value !== 'auto' ? { climateArchetype: climateArchetype.value } : {})
     };
 
     const worker = ensureWorker();
     if (worker) {
       const request: WorkerInboundMessage = {
-        type: 'GENERATE_REGIONAL_MAP',
+        type: 'LOAD_PARCEL_BOX_PROTOTYPE',
         jobId: nextJobId,
-        options
+        seed: seed.value,
+        size: mapDimension.value,
+        params: parcelParams
       };
       worker.postMessage(request);
       return;
     }
 
     try {
-      const genOut = executeFullWorkerGeneration(options);
+      const genOut = executeParcelBoxWorkerJob(
+        seed.value,
+        undefined,
+        mapDimension.value,
+        parcelParams
+      );
       if (currentJobId.value === nextJobId) {
         applyGenerationOutput(genOut, false);
       }
@@ -1202,6 +1217,7 @@ export const useRegionalContinentStudioStore = defineStore('regionalContinentStu
       lakeCount: lakeCount.value,
       poiTargetCount: poiTargetCount.value,
       allowBridges: allowBridges.value,
+      climateArchetype: climateArchetype.value,
       pois: pois.value,
       routes: routes.value,
       ...(manualMapEdits ? { manualMapEdits } : {})
@@ -1217,12 +1233,13 @@ export const useRegionalContinentStudioStore = defineStore('regionalContinentStu
   function applyImportedProjectSettings(project: ContinentProjectExportPayload): void {
     projectName.value = project.name;
     seed.value = project.seed;
-    mapDimension.value = project.mapDimension as ContinentMapDimension;
+    mapDimension.value = normalizeParcelWorldSize(project.mapDimension);
     oceanWaterPercentage.value = project.oceanWaterPercentage;
     mountainPercentage.value = project.mountainPercentage;
     lakeCount.value = project.lakeCount;
     poiTargetCount.value = project.poiTargetCount;
     allowBridges.value = project.allowBridges;
+    climateArchetype.value = project.climateArchetype ?? 'auto';
     pois.value = [...project.pois];
     routes.value = [...project.routes];
     pendingManualMapEdits = project.manualMapEdits ?? null;
@@ -1290,51 +1307,6 @@ export const useRegionalContinentStudioStore = defineStore('regionalContinentStu
     }
   }
 
-  function loadParcelBoxPrototype(size: 128 | 256 = 128): void {
-    pendingManualMapEdits = null;
-    clearPendingDebounce();
-    resetBusyWorkerIfNeeded();
-    mapDimension.value = size;
-
-    const nextJobId = ++currentJobId.value;
-    isGenerating.value = true;
-    generationPhase.value = 'sculpting';
-    generationProgressPercent.value = 0;
-    statusLabel.value = `${PHASE_STATUS_LABELS.sculpting}...`;
-
-    const parcelParams = {
-      oceanWaterPercentage: oceanWaterPercentage.value,
-      mountainPercentage: mountainPercentage.value,
-      lakeCount: lakeCount.value,
-      poiTargetCount: poiTargetCount.value,
-      allowBridges: allowBridges.value
-    };
-
-    const worker = ensureWorker();
-    if (worker) {
-      const request: WorkerInboundMessage = {
-        type: 'LOAD_PARCEL_BOX_PROTOTYPE',
-        jobId: nextJobId,
-        seed: seed.value,
-        size,
-        params: parcelParams
-      };
-      worker.postMessage(request);
-      return;
-    }
-
-    try {
-      const genOut = executeParcelBoxWorkerJob(seed.value, undefined, size, parcelParams);
-      if (currentJobId.value === nextJobId) {
-        applyGenerationOutput(genOut, false);
-      }
-    } finally {
-      if (currentJobId.value === nextJobId) {
-        isGenerating.value = false;
-      }
-    }
-  }
-
   return {
     // Sliders & State
     seed,
@@ -1344,6 +1316,7 @@ export const useRegionalContinentStudioStore = defineStore('regionalContinentStu
     lakeCount,
     poiTargetCount,
     allowBridges,
+    climateArchetype,
     displayMode,
     isGenerating,
     isRenderingTiles,
@@ -1401,6 +1374,7 @@ export const useRegionalContinentStudioStore = defineStore('regionalContinentStu
     ledges,
     progressionObstacles,
     microVignettes,
+    npcs,
     rawPreviewBuffer,
     packedBlit,
 
@@ -1432,7 +1406,6 @@ export const useRegionalContinentStudioStore = defineStore('regionalContinentStu
     exportProjectJson,
     importProjectJson,
     loadCanonicalPreset,
-    loadParcelBoxPrototype,
     toggleHealingBrush,
     setHealingBrushDomain,
     setDefectFilterDomain,

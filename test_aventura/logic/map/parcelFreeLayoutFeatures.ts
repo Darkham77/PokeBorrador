@@ -13,6 +13,7 @@
 import type { DisplayText } from '@francogp/auditor';
 
 import { GEO_CARDINAL_DIRECTIONS, type CardinalDirection } from '../../types/map/poiTypes.ts';
+import { FREE_LAYOUT_SCALE_CONFIGS, type FreeLayoutScaleConfig } from './parcelFreeLayoutScale.ts';
 import type { RectBox } from './parcelOccupancyBoard.ts';
 import type {
   BayCutoutSpec,
@@ -23,6 +24,7 @@ import type {
   MountainMassifSpec,
   RouteParcelBlueprint
 } from './parcelRegionLayouts.ts';
+import { pickFrom, sectorKey, snapEven } from './parcelRngUtils.ts';
 
 export const FREE_LAYOUT_SHAPES = [
   'organic_arc',
@@ -74,18 +76,6 @@ export interface SurfIslandPlacementPlan {
   readonly bayCutout: BayCutoutSpec;
 }
 
-export function snapEven(v: number): number {
-  return Math.floor(v / 2) * 2;
-}
-
-export function sectorKey(col: number, row: number): string {
-  return `${col}_${row}`;
-}
-
-export function pickFrom<T>(items: readonly T[], rng: () => number): T {
-  return items[Math.floor(rng() * items.length) % items.length]!;
-}
-
 export function rectsOverlapWithPad(a: RectBox, b: RectBox, pad: number): boolean {
   return (
     a.x - pad < b.x + b.w && a.x + a.w + pad > b.x && a.y - pad < b.y + b.h && a.y + a.h + pad > b.y
@@ -93,35 +83,49 @@ export function rectsOverlapWithPad(a: RectBox, b: RectBox, pad: number): boolea
 }
 
 /**
- * Generates non-uniform column and row band widths (46..62 tiles, summing to 216)
- * plus diagonal brick-stagger amplitudes so city centers never fall on a rigid 4x4 grid.
+ * Generates non-uniform column and row band widths summing to scale.targetSpan
+ * plus diagonal brick-stagger amplitudes so city centers never fall on a rigid N×M grid.
  */
-export function buildIrregularBandLayout(rng: () => number): IrregularBandLayout {
-  const buildAxis = (origin: number): { origins: number[]; sizes: number[] } => {
-    const raw = [
-      48 + Math.floor(rng() * 14),
-      48 + Math.floor(rng() * 14),
-      48 + Math.floor(rng() * 14),
-      48 + Math.floor(rng() * 14)
-    ];
-    const sum = raw[0]! + raw[1]! + raw[2]! + raw[3]!;
-    const targetSpan = 216;
-    const sizes = raw.map((v) => Math.max(46, Math.min(62, snapEven((v / sum) * targetSpan))));
-    const diff = targetSpan - (sizes[0]! + sizes[1]! + sizes[2]! + sizes[3]!);
-    sizes[1] = Math.max(46, Math.min(62, sizes[1]! + snapEven(diff)));
-    const origins = [
-      origin,
-      origin + sizes[0]!,
-      origin + sizes[0]! + sizes[1],
-      origin + sizes[0]! + sizes[1] + sizes[2]!
-    ];
+export function buildIrregularBandLayout(
+  rng: () => number,
+  scale: FreeLayoutScaleConfig = FREE_LAYOUT_SCALE_CONFIGS[256]
+): IrregularBandLayout {
+  const buildAxis = (count: number, origin: number): { origins: number[]; sizes: number[] } => {
+    const raw: number[] = [];
+    let sum = 0;
+    for (let i = 0; i < count; i++) {
+      const value = scale.bandRawBase + Math.floor(rng() * scale.bandRawJitter);
+      raw.push(value);
+      sum += value;
+    }
+    const sizes = raw.map((v) =>
+      Math.max(
+        scale.bandMinSize,
+        Math.min(scale.bandMaxSize, snapEven((v / sum) * scale.targetSpan))
+      )
+    );
+    let total = 0;
+    for (const sz of sizes) total += sz;
+    const diff = scale.targetSpan - total;
+    const adjustIdx = Math.min(1, count - 1);
+    sizes[adjustIdx] = Math.max(
+      scale.bandMinSize,
+      Math.min(scale.bandMaxSize, sizes[adjustIdx]! + snapEven(diff))
+    );
+    const origins: number[] = [];
+    let cursor = origin;
+    for (const sz of sizes) {
+      origins.push(cursor);
+      cursor += sz;
+    }
     return { origins, sizes };
   };
 
-  const xAxis = buildAxis(18);
-  const yAxis = buildAxis(18);
-  const staggerX = rng() > 0.5 ? 6 : 4;
-  const staggerY = rng() > 0.5 ? 6 : 4;
+  const xAxis = buildAxis(scale.gridCols, scale.bandOrigin);
+  const yAxis = buildAxis(scale.gridRows, scale.bandOrigin);
+  const staggerHigh = 6 as const;
+  const staggerX = rng() > 0.5 ? staggerHigh : 4;
+  const staggerY = rng() > 0.5 ? staggerHigh : 4;
 
   return {
     colOrigins: xAxis.origins,
@@ -144,6 +148,12 @@ const FEATURE_TUNING = {
   peninsulaInteriorPenalty: -0.7,
   organicArcRadiusThreshold: 1.2,
   organicArcInnerPenalty: -0.4,
+  organicArcScaledCutoff: 0.8,
+  twinValleyMinNorm: 0.25,
+  twinValleyMaxNorm: 0.75,
+  diagThresholdMargin: 0.05,
+  bayApproxPad: 8,
+  bayCutoutOverlapPad: 6,
   surfCoastEdgeOffset: 18,
   surfBayLateralPad: 8,
   surfBayDepthPad: 7,
@@ -160,11 +170,7 @@ const FEATURE_TUNING = {
   northGateMaxRel: 14
 } as const;
 
-/**
- * Computes an organic, non-grid-aligned city box inside its irregular band with diagonal stagger
- * and wide random jitter, clamped safely against map margins and existing boxes.
- */
-export function computeAsymmetricCityBox(opts: {
+export interface AsymmetricCityBoxOptions {
   readonly col: number;
   readonly row: number;
   readonly w: number;
@@ -176,7 +182,13 @@ export function computeAsymmetricCityBox(opts: {
   readonly rng: () => number;
   readonly mapW: number;
   readonly mapH: number;
-}): RectBox {
+}
+
+/**
+ * Computes an organic, non-grid-aligned city box inside its irregular band with diagonal stagger
+ * and wide random jitter, clamped safely against map margins and existing boxes.
+ */
+export function computeAsymmetricCityBox(opts: AsymmetricCityBoxOptions): RectBox {
   const { col, row, w, h, isHarbor, bands, existingBoxes, surfBoxes, rng, mapW, mapH } = opts;
   const bandX = bands.colOrigins[col]!;
   const bandW = bands.colSizes[col]!;
@@ -237,96 +249,124 @@ export function scoreShapeSectorBias(
   shape: FreeLayoutShape,
   col: number,
   row: number,
-  seedParity: number
+  seedParity: number,
+  gridCols = 4,
+  gridRows = 4
 ): number {
+  const maxCol = Math.max(1, gridCols - 1);
+  const maxRow = Math.max(1, gridRows - 1);
+  const normX = col / maxCol;
+  const normY = row / maxRow;
+  const diagThreshold = 1 / maxCol + FEATURE_TUNING.diagThresholdMargin;
+
   if (shape === 'twin_valleys') {
-    // Leave central column gap for a dividing mountain cordillera + tunnel cave
-    return col === 1 || col === 2
-      ? row === 1 || row === 2
+    const isCenterCol =
+      normX > FEATURE_TUNING.twinValleyMinNorm && normX < FEATURE_TUNING.twinValleyMaxNorm;
+    const isCenterRow =
+      normY > FEATURE_TUNING.twinValleyMinNorm && normY < FEATURE_TUNING.twinValleyMaxNorm;
+    return isCenterCol
+      ? isCenterRow
         ? FEATURE_TUNING.twinValleyCorePenalty
         : FEATURE_TUNING.twinValleyEdgeBonus
       : FEATURE_TUNING.twinValleyOuterBonus;
   }
   if (shape === 'diagonal_sweep') {
-    const diagDist = seedParity === 0 ? Math.abs(col - row) : Math.abs(col - (3 - row));
-    return diagDist <= 1 ? FEATURE_TUNING.diagSweepMatchBonus : FEATURE_TUNING.diagSweepMissPenalty;
+    const diagDist = seedParity === 0 ? Math.abs(normX - normY) : Math.abs(normX - (1 - normY));
+    return diagDist <= diagThreshold
+      ? FEATURE_TUNING.diagSweepMatchBonus
+      : FEATURE_TUNING.diagSweepMissPenalty;
   }
   if (shape === 'coastal_peninsula') {
-    const isOuterRim = col === 0 || col === 3 || row === 0 || row === 3;
+    const isOuterRim = col === 0 || col === maxCol || row === 0 || row === maxRow;
     return isOuterRim ? FEATURE_TUNING.peninsulaRimBonus : FEATURE_TUNING.peninsulaInteriorPenalty;
   }
   if (shape === 'organic_arc') {
-    const awayFromCenter = Math.hypot(col - 1.5, row - 1.5);
-    return awayFromCenter >= FEATURE_TUNING.organicArcRadiusThreshold
+    const centerX = maxCol / 2;
+    const centerY = maxRow / 2;
+    const scaledDist = Math.hypot((col - centerX) / centerX, (row - centerY) / centerY);
+    return scaledDist >= FEATURE_TUNING.organicArcScaledCutoff
       ? 1.0
       : FEATURE_TUNING.organicArcInnerPenalty;
   }
   return 0;
 }
 
-const COAST_SECTOR_CANDIDATES: Readonly<Record<CardinalDirection, readonly SectorCoord[]>> = {
-  north: [
-    { col: 0, row: 0 },
-    { col: 3, row: 0 },
-    { col: 1, row: 0 },
-    { col: 2, row: 0 }
-  ],
-  south: [
-    { col: 0, row: 3 },
-    { col: 3, row: 3 },
-    { col: 1, row: 3 },
-    { col: 2, row: 3 }
-  ],
-  west: [
-    { col: 0, row: 1 },
-    { col: 0, row: 2 },
-    { col: 0, row: 0 },
-    { col: 0, row: 3 }
-  ],
-  east: [
-    { col: 3, row: 1 },
-    { col: 3, row: 2 },
-    { col: 3, row: 0 },
-    { col: 3, row: 3 }
-  ]
-};
+function buildCoastSectorCandidates(
+  coast: CardinalDirection,
+  gridCols: number,
+  gridRows: number
+): readonly SectorCoord[] {
+  const maxCol = gridCols - 1;
+  const maxRow = gridRows - 1;
+  if (coast === 'north' || coast === 'south') {
+    const row = coast === 'north' ? 0 : maxRow;
+    const res: SectorCoord[] = [
+      { col: 0, row },
+      { col: maxCol, row }
+    ];
+    for (let c = 1; c < maxCol; c++) {
+      res.push({ col: c, row });
+    }
+    return res;
+  }
+  const col = coast === 'west' ? 0 : maxCol;
+  const res: SectorCoord[] = [];
+  for (let r = 1; r < maxRow; r++) {
+    res.push({ col, row: r });
+  }
+  res.push({ col, row: 0 }, { col, row: maxRow });
+  return res;
+}
 
-/**
- * Selects 1 or 2 Badge 5+ Surf Islands distributed freely across North, South, East, or West ocean coasts.
- */
-export function planMultiCoastSurfIslands(opts: {
-  readonly surfCount: 1 | 2;
+export interface PlanMultiCoastSurfIslandsOptions {
+  readonly surfCount: 1 | 2 | 3;
   readonly seed: number;
   readonly bands: IrregularBandLayout;
   readonly rng: () => number;
   readonly mapW: number;
   readonly mapH: number;
-}): readonly SurfIslandPlacementPlan[] {
+  readonly gridCols?: number;
+  readonly gridRows?: number;
+}
+
+/**
+ * Selects 1 to 3 Badge 5+ Surf Islands distributed freely across North, South, East, or West ocean coasts.
+ */
+export function planMultiCoastSurfIslands(
+  opts: PlanMultiCoastSurfIslandsOptions
+): readonly SurfIslandPlacementPlan[] {
   const { surfCount, seed, bands, rng, mapW, mapH } = opts;
-  const sw = 22;
-  const sh = 16;
+  const gridCols = opts.gridCols ?? bands.colOrigins.length;
+  const gridRows = opts.gridRows ?? bands.rowOrigins.length;
+  const sw = 22 as const;
+  const sh = 16 as const;
+  const surfSeedDivisor = 7 as const;
 
   // Deterministic rotation across all 4 ocean coasts so seeds explore North, East, West & South evenly
   const primaryCoastIndex =
-    Math.abs(seed * 3 + Math.trunc(seed / 7)) % GEO_CARDINAL_DIRECTIONS.length;
+    Math.abs(seed * 3 + Math.trunc(seed / surfSeedDivisor)) % GEO_CARDINAL_DIRECTIONS.length;
   const primaryCoast = GEO_CARDINAL_DIRECTIONS[primaryCoastIndex]!;
   const otherCoasts = GEO_CARDINAL_DIRECTIONS.filter((c) => c !== primaryCoast);
   const secondaryCoast = pickFrom(otherCoasts, rng);
+  const remainingCoasts = otherCoasts.filter((c) => c !== secondaryCoast);
+  const tertiaryCoast = pickFrom(remainingCoasts, rng);
 
   const chosenCoasts: readonly CardinalDirection[] =
-    surfCount === 2 ? [primaryCoast, secondaryCoast] : [primaryCoast];
+    surfCount === 3
+      ? [primaryCoast, secondaryCoast, tertiaryCoast]
+      : surfCount === 2
+        ? [primaryCoast, secondaryCoast]
+        : [primaryCoast];
 
   const plans: SurfIslandPlacementPlan[] = [];
   const usedCoords: SectorCoord[] = [];
 
   for (const coast of chosenCoasts) {
-    const candidates = COAST_SECTOR_CANDIDATES[coast].filter((cand) =>
+    const allCandidates = buildCoastSectorCandidates(coast, gridCols, gridRows);
+    const candidates = allCandidates.filter((cand) =>
       usedCoords.every((u) => Math.abs(u.col - cand.col) + Math.abs(u.row - cand.row) >= 2)
     );
-    const coord = pickFrom(
-      candidates.length > 0 ? candidates : COAST_SECTOR_CANDIDATES[coast],
-      rng
-    );
+    const coord = pickFrom(candidates.length > 0 ? candidates : allCandidates, rng);
     usedCoords.push(coord);
 
     const bx = bands.colOrigins[coord.col]!;
@@ -623,6 +663,8 @@ interface SpanningBayBridgeInput {
   readonly routeNumber: number;
   readonly mapW: number;
   readonly mapH: number;
+  readonly gridCols: number;
+  readonly gridRows: number;
 }
 
 function trySpanHorizontalBay(
@@ -835,13 +877,15 @@ function tryBuildSpanningBayBridge(input: SpanningBayBridgeInput): {
     h: input.mapH - (input.portDockOrigin.y + 4)
   };
   const existingRouteBoxes = input.routes.flatMap((r) => r.segments);
+  const maxRow = input.gridRows - 1;
+  const maxCol = input.gridCols - 1;
 
   for (const bay of input.emptyBayCoords) {
-    if (bay.row === 0 || bay.row === 3) {
+    if (bay.row === 0 || bay.row === maxRow) {
       const horiz = trySpanHorizontalBay(bay, input, portSeaLane, existingRouteBoxes);
       if (horiz) return horiz;
     }
-    if (bay.col === 0 || bay.col === 3) {
+    if (bay.col === 0 || bay.col === maxCol) {
       const vert = trySpanVerticalBay(bay, input, portSeaLane, existingRouteBoxes);
       if (vert) return vert;
     }
@@ -849,70 +893,122 @@ function tryBuildSpanningBayBridge(input: SpanningBayBridgeInput): {
   return null;
 }
 
+export interface AttachCoastalBayBridgeOptions extends CoastalBridgeAttemptInput {
+  readonly emptyBayCoords?: readonly SectorCoord[];
+  readonly nextRouteNumber?: number;
+  readonly gridCols?: number;
+  readonly gridRows?: number;
+  readonly maxBridges?: number;
+}
+
 /**
- * Upgrades 1 eligible coastal route (or spans an empty coastal bay sector) into an iconic
- * Silence-Bridge crossing over an open ocean bay/strait.
+ * Upgrades eligible coastal routes (or spans empty coastal bay sectors) into iconic
+ * Silence-Bridge crossings over open ocean bays/straits.
  */
-export function tryAttachCoastalBayBridge(
-  input: CoastalBridgeAttemptInput & {
-    readonly emptyBayCoords?: readonly SectorCoord[];
-    readonly nextRouteNumber?: number;
-  }
-): {
+export function tryAttachCoastalBayBridge(input: AttachCoastalBayBridgeOptions): {
   readonly bayCutouts: readonly BayCutoutSpec[];
   readonly attachedCount: number;
   readonly nextRouteNumber: number;
 } {
-  const nextRouteNumber = input.nextRouteNumber ?? input.routes.length + 1;
+  let nextRouteNumber = input.nextRouteNumber ?? input.routes.length + 1;
+  const gridCols = input.gridCols ?? 4;
+  const gridRows = input.gridRows ?? 4;
+  const maxBridges = Math.max(1, input.maxBridges ?? 1);
+  const addedCutouts: BayCutoutSpec[] = [];
 
-  // Priority 1: Long Silence-Bridge spanning an empty coastal bay between 2 peninsular cities!
+  // Priority 1: Long Silence-Bridge spanning empty coastal bays between peninsular cities!
   if (input.emptyBayCoords && input.emptyBayCoords.length > 0) {
-    const spanning = tryBuildSpanningBayBridge({
-      emptyBayCoords: input.emptyBayCoords,
-      cityByKey: input.cityByKey,
-      allCityBoxes: input.allCityBoxes,
-      surfBoxes: input.surfBoxes,
-      routes: input.routes,
-      portEsplanadeBox: input.portEsplanadeBox,
-      portDockOrigin: input.portDockOrigin,
-      routeNumber: nextRouteNumber,
-      mapW: input.mapW,
-      mapH: input.mapH
-    });
-    if (spanning) {
+    let remainingBays = [...input.emptyBayCoords];
+    while (addedCutouts.length < maxBridges && remainingBays.length > 0) {
+      const spanning = tryBuildSpanningBayBridge({
+        emptyBayCoords: remainingBays,
+        cityByKey: input.cityByKey,
+        allCityBoxes: input.allCityBoxes,
+        surfBoxes: input.surfBoxes,
+        routes: input.routes,
+        portEsplanadeBox: input.portEsplanadeBox,
+        portDockOrigin: input.portDockOrigin,
+        routeNumber: nextRouteNumber,
+        mapW: input.mapW,
+        mapH: input.mapH,
+        gridCols,
+        gridRows
+      });
+      if (!spanning) break;
       input.routes.push(spanning.route);
-      return {
-        bayCutouts: [spanning.bayCutout],
-        attachedCount: 1,
-        nextRouteNumber: nextRouteNumber + 1
+      addedCutouts.push(spanning.bayCutout);
+      nextRouteNumber++;
+      const usedBox: RectBox = {
+        x: spanning.bayCutout.minX,
+        y: spanning.bayCutout.minY,
+        w: spanning.bayCutout.maxX - spanning.bayCutout.minX + 1,
+        h: spanning.bayCutout.maxY - spanning.bayCutout.minY + 1
       };
+      remainingBays = remainingBays.filter((b) => {
+        const approxX = Math.floor(((b.col + 0.5) / gridCols) * input.mapW);
+        const approxY = Math.floor(((b.row + 0.5) / gridRows) * input.mapH);
+        return !rectsOverlapWithPad(
+          {
+            x: approxX - 4,
+            y: approxY - 4,
+            w: FEATURE_TUNING.bayApproxPad,
+            h: FEATURE_TUNING.bayApproxPad
+          },
+          usedBox,
+          FEATURE_TUNING.bayApproxPad
+        );
+      });
     }
   }
 
-  // Priority 2: Upgrade the longest eligible outer coastal route with an open bay strait!
+  if (addedCutouts.length >= maxBridges) {
+    return { bayCutouts: addedCutouts, attachedCount: addedCutouts.length, nextRouteNumber };
+  }
+
+  // Priority 2: Upgrade the longest eligible outer coastal route(s) with an open bay strait!
   const cityById = new Map<DisplayText, PlacedSectorCity>();
   for (const c of input.cityByKey.values()) {
     cityById.set(c.id, c);
   }
 
+  const straightBonusVal = 20 as const;
   const rankedIndices = input.routes
     .map((r, idx) => {
       const a = r.pathWaypoints[0];
       const b = r.pathWaypoints[r.pathWaypoints.length - 1];
       const span = a && b ? Math.abs(b.x - a.x) + Math.abs(b.y - a.y) : 0;
-      const straightBonus = a && b && (a.x === b.x || a.y === b.y) ? 20 : 0;
+      const straightBonus = a && b && (a.x === b.x || a.y === b.y) ? straightBonusVal : 0;
       return { idx, score: span + straightBonus };
     })
     .sort((a, b) => b.score - a.score);
 
-  const addedCutouts: BayCutoutSpec[] = [];
   for (const item of rankedIndices) {
+    if (addedCutouts.length >= maxBridges) break;
     const route = input.routes[item.idx]!;
+    if (route.coastalBridge) continue;
     const built = buildCoastalBridgeForRoute(route, cityById, input);
     if (!built) continue;
+    const candBox: RectBox = {
+      x: built.bayCutout.minX,
+      y: built.bayCutout.minY,
+      w: built.bayCutout.maxX - built.bayCutout.minX + 1,
+      h: built.bayCutout.maxY - built.bayCutout.minY + 1
+    };
+    const overlapsExistingCutout = addedCutouts.some((existing) =>
+      rectsOverlapWithPad(
+        candBox,
+        {
+          x: existing.minX,
+          y: existing.minY,
+          w: existing.maxX - existing.minX + 1,
+          h: existing.maxY - existing.minY + 1
+        },
+        FEATURE_TUNING.bayCutoutOverlapPad
+      )
+    );
+    if (overlapsExistingCutout) continue;
     input.routes[item.idx] = built.updatedRoute;
     addedCutouts.push(built.bayCutout);
-    break;
   }
 
   return { bayCutouts: addedCutouts, attachedCount: addedCutouts.length, nextRouteNumber };

@@ -37,11 +37,10 @@ import {
 } from './continentGenerator.ts';
 import { reclaimInteriorSandToGrass } from './continentSculptingEngine.ts';
 import type { MicroVignette } from './microVignetteEngine.ts';
-import {
-  generateParcelBoxWorld,
-  type ParcelBoxGenerationParams,
-  type ParcelBoxWorldSize
-} from './parcelBoxWorldEngine.ts';
+import { generateParcelBoxWorld } from './parcelBoxWorldEngine.ts';
+import type { ParcelSliderOverrides } from './parcelClimateProfiles.ts';
+import type { ParcelBoxWorldSize } from './parcelFreeLayoutScale.ts';
+import type { WorldNpcPlacement } from './parcelNpcComposer.ts';
 import { placeRegionalPOIs, type POIPlacementOptions } from './poiPlacementEngine.ts';
 import type { ProgressionObstacle } from './progressionObstacleEngine.ts';
 import type { LedgeRun } from './routeLedgeEngine.ts';
@@ -83,6 +82,7 @@ export interface HealAllWorkerJobInput {
   readonly ledges?: readonly LedgeRun[];
   readonly progressionObstacles?: readonly ProgressionObstacle[];
   readonly microVignettes?: readonly MicroVignette[];
+  readonly npcs?: readonly WorldNpcPlacement[];
   readonly domain?: HealingDomain;
   readonly mountainPolicy?: MountainHealPolicy;
 }
@@ -118,7 +118,7 @@ export interface LoadParcelBoxPrototypeRequest {
   readonly jobId: number;
   readonly seed: number;
   readonly size?: ParcelBoxWorldSize;
-  readonly params?: ParcelBoxGenerationParams;
+  readonly params?: ParcelSliderOverrides;
 }
 
 export interface HealAllDefectsRequest {
@@ -402,6 +402,7 @@ function finalizeWorkerPipelineOutput(
       ledges: finalResult.ledges,
       progressionObstacles: finalResult.progressionObstacles,
       microVignettes: finalResult.microVignettes,
+      npcs: finalResult.npcs,
       routeNetwork: finalResult.routeNetwork
     }
   );
@@ -440,13 +441,13 @@ export function executePresetWorkerJob(
 }
 
 /**
- * Executes the clean Parcel-First ("Cajas") prototype generator (128x128 or 256x256) off-main-thread.
+ * Executes the clean Parcel-First ("Cajas") generator (128x128, 256x256, or 400x400) off-main-thread.
  */
 export function executeParcelBoxWorkerJob(
   seed: number,
   onProgress?: WorkerProgressCallback,
   size: ParcelBoxWorldSize = 128,
-  params?: ParcelBoxGenerationParams
+  params?: ParcelSliderOverrides
 ): FullWorkerGenerationOutput {
   onProgress?.('sculpting', PROGRESS_PERCENT_SCULPTING);
   const result = generateParcelBoxWorld({ seed, size, ...params });
@@ -479,7 +480,8 @@ export function executeHealAllWorkerJob(input: HealAllWorkerJobInput): HealAllWo
       manualPathGrid: nextManualPathGrid,
       ledges: input.ledges,
       progressionObstacles: input.progressionObstacles,
-      microVignettes: input.microVignettes
+      microVignettes: input.microVignettes,
+      npcs: input.npcs
     }
   );
   const defectRecords =

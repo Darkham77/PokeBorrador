@@ -21,7 +21,11 @@
 import type { DisplayText } from '@francogp/auditor';
 
 import type { POINode, RouteEdge } from '../../types/map/poiTypes.ts';
-import type { RegionalGenerationPipelineResult } from './canvasTileRenderer.ts';
+import { isValidFishingBalcony } from './canonicalBridgeEngine.ts';
+import {
+  buildZeroCopyPreviewBuffer,
+  type RegionalGenerationPipelineResult
+} from './canvasTileRenderer.ts';
 import { carveOrganicLake, carveRiverSystem } from './continent/riverHydrographyEngine.ts';
 import type { ContinentMapResult, MountainStairLocation } from './continentGenerator.ts';
 import {
@@ -39,7 +43,7 @@ import type { MicroVignette, VignetteProp } from './microVignetteEngine.ts';
 import { resolveMountainMapGrid } from './mountainAutotileEngine.ts';
 import { SimplexNoise } from './noise/simplexNoise.ts';
 import { findStairCandidates } from './organicMountainGenerator.ts';
-import { composeParcelCity } from './parcelCityComposer.ts';
+import { composeParcelCity, type RegionalUniqueLandmarkFlags } from './parcelCityComposer.ts';
 import {
   REGION_CLIMATE_ARCHETYPES,
   resolveRegionalClimateProfile,
@@ -47,7 +51,13 @@ import {
   type RegionClimateArchetype,
   type RegionalClimateProfile
 } from './parcelClimateProfiles.ts';
-import { buildFreeParcelRegion256 } from './parcelFreeLayout256.ts';
+import { buildFreeParcelRegion } from './parcelFreeLayout256.ts';
+import {
+  FREE_LAYOUT_SCALE_CONFIGS,
+  isFreeLayoutWorldSize,
+  type ParcelBoxWorldSize
+} from './parcelFreeLayoutScale.ts';
+import { composeParcelWorldNpcs } from './parcelNpcComposer.ts';
 import { type OccupancyOwner, type RectBox, WorldOccupancyBoard } from './parcelOccupancyBoard.ts';
 import {
   buildParcelRegionBlueprint,
@@ -59,6 +69,7 @@ import {
   type ParcelRegionBlueprint,
   type RegionMacroArchetype
 } from './parcelRegionLayouts.ts';
+import { forEachOrthogonalWaypointStep } from './parcelRngUtils.ts';
 import { composeParcelRoute, stampParcelRoutePath } from './parcelRouteComposer.ts';
 import type { ProgressionObstacle, ProgressionObstacleFlank } from './progressionObstacleEngine.ts';
 import type { LedgeRun } from './routeLedgeEngine.ts';
@@ -74,10 +85,7 @@ import type {
 export { PARCEL_LEAGUE_STYLES, REGION_CLIMATE_ARCHETYPES, REGION_MACRO_ARCHETYPES };
 export type { ParcelLeagueStyle, RegionClimateArchetype, RegionMacroArchetype };
 
-const PARCEL_BOX_DEFAULT_SIZE = 128 as const;
-export type ParcelBoxWorldSize = 128 | 256;
-
-export type ParcelBoxGenerationParams = ParcelSliderOverrides;
+const PARCEL_BOX_DEFAULT_SIZE: ParcelBoxWorldSize = 128;
 
 export interface ParcelBoxWorldOptions extends ParcelSliderOverrides {
   readonly seed?: number;
@@ -171,8 +179,10 @@ const PARCEL_ENGINE_TUNING = {
   oceanSeedSearchMaxR: 12,
   portDockW: 7,
   portDockH: 6,
+  xlargeMapSize: 400,
   largeMapSize: 256,
-  largeRouteDist: 28,
+  largeVignetteMax: 6,
+  xlargeVignetteMax: 10,
   smallRouteDist: 16,
   gateFlankScanNeg: 18,
   gateFlankScanPosH: 16,
@@ -233,23 +243,12 @@ function clearCoastalBridgeAbutmentSand(
     const cb = r.coastalBridge;
     if (!cb) continue;
     // Clear sand strictly along the 2-tile-wide road trail approaching both ends of the Silence Bridge
-    for (let i = 0; i < r.pathWaypoints.length - 1; i++) {
-      const a = r.pathWaypoints[i]!;
-      const b = r.pathWaypoints[i + 1]!;
-      const dx = Math.sign(b.x - a.x);
-      const dy = Math.sign(b.y - a.y);
-      let cx = a.x;
-      let cy = a.y;
-      const steps = Math.abs(b.x - a.x) + Math.abs(b.y - a.y);
-      for (let s = 0; s <= steps; s++) {
-        clearGrassIfSand(cx, cy);
-        clearGrassIfSand(cx + 1, cy);
-        clearGrassIfSand(cx, cy + 1);
-        clearGrassIfSand(cx + 1, cy + 1);
-        if (cx !== b.x) cx += dx;
-        else if (cy !== b.y) cy += dy;
-      }
-    }
+    forEachOrthogonalWaypointStep(r.pathWaypoints, (cx, cy) => {
+      clearGrassIfSand(cx, cy);
+      clearGrassIfSand(cx + 1, cy);
+      clearGrassIfSand(cx, cy + 1);
+      clearGrassIfSand(cx + 1, cy + 1);
+    });
   }
 }
 
@@ -2276,18 +2275,55 @@ function hydrateBoardFromContinent(
  *   - Segregates lush green oak woods, golden autumn oak groves, and alpine pine belts via Simplex noise.
  *   - Seals every City & Route Box perimeter cleanly with flush 2x3 evergreen pines.
  */
+function doesTreeOverlapPath(t: TreePlacement, pathGrid: readonly (readonly boolean[])[]): boolean {
+  const overhang = t.height - 2;
+  for (let dy = -overhang; dy <= 1; dy++) {
+    for (let dx = 0; dx < t.width; dx++) {
+      if (pathGrid[t.y + dy]?.[t.x + dx]) return true;
+    }
+  }
+  return false;
+}
+
+function clearOverlappingTreeTrunk(board: WorldOccupancyBoard, t: TreePlacement): void {
+  for (let dy = 0; dy <= 1; dy++) {
+    for (let dx = 0; dx < t.width; dx++) {
+      if (board.getOwner(t.x + dx, t.y + dy) === 'forest_tree') {
+        board.setOwner(t.x + dx, t.y + dy, 'grass_open');
+      }
+    }
+  }
+}
+
+function pruneOverlappingInternalTrees(
+  board: WorldOccupancyBoard,
+  extraInternalTrees: readonly TreePlacement[],
+  pathGrid: readonly (readonly boolean[])[]
+): TreePlacement[] {
+  const valid: TreePlacement[] = [];
+  for (const t of extraInternalTrees) {
+    if (doesTreeOverlapPath(t, pathGrid)) {
+      clearOverlappingTreeTrunk(board, t);
+      continue;
+    }
+    valid.push(t);
+  }
+  return valid;
+}
+
 function fillWildernessWithEcologicalForest(
   board: WorldOccupancyBoard,
   continent: ContinentMapResult,
   seed: number,
   extraInternalTrees: readonly TreePlacement[],
-  profile: RegionalClimateProfile
+  profile: RegionalClimateProfile,
+  pathGrid: readonly (readonly boolean[])[]
 ): readonly TreePlacement[] {
   const W = board.width;
   const H = board.height;
   const autumnNoise = new SimplexNoise(seed + 777);
   const alpineNoise = new SimplexNoise(seed + 911);
-  const trees: TreePlacement[] = [...extraInternalTrees];
+  const trees: TreePlacement[] = pruneOverlappingInternalTrees(board, extraInternalTrees, pathGrid);
 
   const isNearPlayableBox = (x: number, y: number, radius: number): boolean => {
     for (let dy = -radius; dy <= radius; dy++) {
@@ -2413,9 +2449,28 @@ function fillWildernessWithEcologicalForest(
     }
   }
 
-  // Pass 2: Flush 2x3 Evergreen Pines on the exact 2x2 macro-grid sealing every City & Route Box rim
+  const treeAnchorsLedge = (tx: number, ty: number): boolean => {
+    for (let dy = 0; dy < PINE_H; dy++) {
+      for (let dx = -1; dx <= PINE_W; dx++) {
+        if (board.getOwner(tx + dx, ty + dy) === 'ledge') return true;
+      }
+    }
+    return false;
+  };
+
+  // Pass 2a: Flush 2x3 Evergreen Pines directly anchoring any Route Box jumpable ledge outer flank
   for (let ty = 2; ty < H - 3; ty += 2) {
     for (let tx = 2; tx < W - 3; tx += 2) {
+      if (!treeAnchorsLedge(tx, ty)) continue;
+      if (!board.tryClaimTree(tx, ty, PINE_W, PINE_H)) continue;
+      trees.push({ x: tx, y: ty, width: PINE_W, height: PINE_H, prefabFile: PINE_FILE });
+    }
+  }
+
+  // Pass 2b: Organic brick-staggered 2x3 Pines across exterior wilderness (prevents robotic vertical columns — Rule 11)
+  for (let ty = 2; ty < H - 3; ty += 2) {
+    const rowShift = (ty / 2) % 2 === 0 ? 0 : 1;
+    for (let tx = 2 + rowShift; tx < W - 3; tx += 2) {
       if (!board.tryClaimTree(tx, ty, PINE_W, PINE_H)) continue;
       trees.push({ x: tx, y: ty, width: PINE_W, height: PINE_H, prefabFile: PINE_FILE });
     }
@@ -2873,10 +2928,15 @@ function placeParcelObstaclesAndVignettes(
 } {
   const progressionObstacles: ProgressionObstacle[] = [];
   const microVignettes: MicroVignette[] = [];
-  const isLarge256 = bp.width >= 256;
-  const maxCut = isLarge256 ? 2 : 1;
-  const maxStrength = isLarge256 ? 2 : 1;
-  const maxVignettes = isLarge256 ? 6 : 2;
+  const isXLarge400 = bp.width >= PARCEL_ENGINE_TUNING.xlargeMapSize;
+  const isLarge256 = bp.width >= PARCEL_ENGINE_TUNING.largeMapSize;
+  const maxCut = isXLarge400 ? 3 : isLarge256 ? 2 : 1;
+  const maxStrength = isXLarge400 ? 3 : isLarge256 ? 2 : 1;
+  const maxVignettes = isXLarge400
+    ? PARCEL_ENGINE_TUNING.xlargeVignetteMax
+    : isLarge256
+      ? PARCEL_ENGINE_TUNING.largeVignetteMax
+      : 2;
 
   const isOffRoadRouteAlcove = (cx: number, cy: number, w: number, h: number): boolean => {
     for (let dy = 0; dy < h; dy++) {
@@ -2925,14 +2985,17 @@ function placeParcelObstaclesAndVignettes(
     if (cutCount >= maxCut && strengthCount >= maxStrength) break;
     if (gatedRouteNumbers.has(rSpec.routeNumber) || rSpec.coastalBridge !== undefined) continue;
 
+    const isLeagueRoute = rSpec.fromId === 'pokemon_league' || rSpec.toId === 'pokemon_league';
     const isLeagueOrMountain =
-      rSpec.fromId === 'pokemon_league' ||
-      rSpec.toId === 'pokemon_league' ||
+      isLeagueRoute ||
       rSpec.fromId === rSpec.toId ||
       rSpec.personality === 'mountain_pass' ||
       rSpec.personality === 'cascading_ledges';
+    const needFirstCut = cutCount === 0 && strengthCount >= 1 && !isLeagueRoute;
     const wantStrength =
-      strengthCount < maxStrength && (isLeagueOrMountain || cutCount > strengthCount);
+      !needFirstCut &&
+      strengthCount < maxStrength &&
+      (isLeagueOrMountain || cutCount > strengthCount);
     const wantCut = !wantStrength && cutCount < maxCut;
     if (!wantCut && !wantStrength) continue;
 
@@ -3009,10 +3072,17 @@ function placeParcelObstaclesAndVignettes(
       if (board.tryClaimProp(x, y + 2, 1, 1, 0, 'flower', PARCEL_OPEN_GRASS)) {
         props.push({ type: 'flower', x, y: y + 2, prefabFile: 'poke_flowers_red.png' });
       }
+      for (let dy = 0; dy < 3; dy++) {
+        for (let dx = 0; dx < 4; dx++) {
+          if (board.getOwner(x + dx, y + dy) === 'grass_open') {
+            board.setOwner(x + dx, y + dy, 'doorstep');
+          }
+        }
+      }
       microVignettes.push({
         id: `parcel_vignette_${microVignettes.length + 1}`,
         kind: 'berry_orchard',
-        bounds: { x, y, w: 5, h: 4 },
+        bounds: { x, y, w: 4, h: 3 },
         props
       });
       return true;
@@ -3041,10 +3111,17 @@ function placeParcelObstaclesAndVignettes(
     if (board.tryClaimProp(x, y + 2, 1, 1, 0, 'flower', PARCEL_OPEN_GRASS)) {
       props.push({ type: 'flower', x, y: y + 2, prefabFile: 'poke_flower_pot_circular.png' });
     }
+    for (let dy = 0; dy < 3; dy++) {
+      for (let dx = 0; dx < 4; dx++) {
+        if (board.getOwner(x + dx, y + dy) === 'grass_open') {
+          board.setOwner(x + dx, y + dy, 'doorstep');
+        }
+      }
+    }
     microVignettes.push({
       id: `parcel_vignette_${microVignettes.length + 1}`,
       kind: 'explorer_camp',
-      bounds: { x, y, w: 5, h: 4 },
+      bounds: { x, y, w: 4, h: 3 },
       props
     });
     return true;
@@ -3186,8 +3263,248 @@ function traceOceanSurfWaypoints(
   return sampled;
 }
 
+function sanitizeBridgeSliversOnce(
+  board: WorldOccupancyBoard,
+  pathGrid: boolean[][],
+  bridgeGrid: boolean[][],
+  continent: ContinentMapResult,
+  portDockBridgeKeys: ReadonlySet<string>,
+  silenceBridgeKeys: Set<string>
+): boolean {
+  const { width: W, height: H, terrainMatrix } = continent;
+  const isWater = (x: number, y: number): boolean => {
+    const t = terrainMatrix[y]?.[x];
+    return t === 'water' || t === 'water_deep';
+  };
+  const bridgeLookup = {
+    isBridge: (x: number, y: number): boolean => Boolean(bridgeGrid[y]?.[x]),
+    isWater: (x: number, y: number): boolean => x < 0 || x >= W || y < 0 || y >= H || isWater(x, y)
+  };
+  const tryExtendBridge = (x: number, y: number, isSilence: boolean): boolean => {
+    if (x <= 1 || x >= W - 2 || y <= 1 || y >= H - 2) return false;
+    if (bridgeGrid[y]?.[x] || !isWater(x, y)) return false;
+    bridgeGrid[y]![x] = true;
+    pathGrid[y]![x] = true;
+    board.setOwner(x, y, 'bridge');
+    if (isSilence) silenceBridgeKeys.add(`${x}_${y}`);
+    return true;
+  };
+
+  let changed = false;
+  for (let y = 1; y < H - 1; y++) {
+    for (let x = 1; x < W - 1; x++) {
+      if (!bridgeGrid[y]?.[x] || !isWater(x, y)) continue;
+      if (portDockBridgeKeys.has(`${x}_${y}`)) continue;
+      const bN = Boolean(bridgeGrid[y - 1]?.[x]);
+      const bS = Boolean(bridgeGrid[y + 1]?.[x]);
+      const bW = Boolean(bridgeGrid[y]?.[x - 1]);
+      const bE = Boolean(bridgeGrid[y]?.[x + 1]);
+      if ((bN || bS) && (bW || bE)) continue;
+      if (isValidFishingBalcony(bridgeLookup, x, y)) continue;
+      const isSilence = silenceBridgeKeys.has(`${x}_${y}`);
+      const extended =
+        (!bN &&
+          !bS &&
+          (tryExtendBridge(x, y - 1, isSilence) || tryExtendBridge(x, y + 1, isSilence))) ||
+        (!bW &&
+          !bE &&
+          (tryExtendBridge(x - 1, y, isSilence) || tryExtendBridge(x + 1, y, isSilence)));
+      if (extended) {
+        changed = true;
+        continue;
+      }
+      bridgeGrid[y]![x] = false;
+      pathGrid[y]![x] = false;
+      silenceBridgeKeys.delete(`${x}_${y}`);
+      board.setOwner(x, y, 'ocean');
+      changed = true;
+    }
+  }
+  return changed;
+}
+
+function sanitizeDirtPathSliversOnce(
+  board: WorldOccupancyBoard,
+  pathGrid: boolean[][],
+  bridgeGrid: readonly (readonly boolean[])[],
+  continent: ContinentMapResult
+): boolean {
+  const { width: W, height: H, terrainMatrix, heightmap, resolvedMountain } = continent;
+  const isDirtPath = (x: number, y: number): boolean => {
+    if (x < 0 || x >= W || y < 0 || y >= H) return false;
+    if (!pathGrid[y]?.[x] || bridgeGrid[y]?.[x]) return false;
+    const t = terrainMatrix[y]?.[x];
+    if (t === 'water' || t === 'water_deep') return false;
+    return !resolvedMountain.occupiedFootCells[y]?.[x];
+  };
+  const tryWiden = (x: number, y: number): boolean => {
+    if (x <= 1 || x >= W - 2 || y <= 1 || y >= H - 2) return false;
+    if (pathGrid[y]?.[x] || bridgeGrid[y]?.[x] || board.getZone(x, y) === 'none') return false;
+    const t = terrainMatrix[y]?.[x];
+    if (t !== 'grass' && t !== 'sand') return false;
+    if ((heightmap[y]?.[x] ?? 0) !== 0 || resolvedMountain.occupiedFootCells[y]?.[x]) return false;
+    if (board.getOwner(x, y) !== 'grass_open') return false;
+    pathGrid[y]![x] = true;
+    board.setOwner(x, y, 'road');
+    return true;
+  };
+
+  let changed = false;
+  for (let y = 1; y < H - 1; y++) {
+    for (let x = 1; x < W - 1; x++) {
+      if (!isDirtPath(x, y)) continue;
+      const n = isDirtPath(x, y - 1);
+      const s = isDirtPath(x, y + 1);
+      const w = isDirtPath(x - 1, y);
+      const e = isDirtPath(x + 1, y);
+      const isVertSliver = !w && !e;
+      const isHorizSliver = !n && !s;
+      const widenedSliver =
+        (isVertSliver && (tryWiden(x - 1, y) || tryWiden(x + 1, y))) ||
+        (isHorizSliver && (tryWiden(x, y - 1) || tryWiden(x, y + 1)));
+      if (widenedSliver) {
+        changed = true;
+        continue;
+      }
+      const nw = isDirtPath(x - 1, y - 1);
+      const ne = isDirtPath(x + 1, y - 1);
+      const sw = isDirtPath(x - 1, y + 1);
+      const se = isDirtPath(x + 1, y + 1);
+      const isEdge = !n || !s || !w || !e;
+      const missingDiags =
+        (n && w && !nw ? 1 : 0) +
+        (n && e && !ne ? 1 : 0) +
+        (s && w && !sw ? 1 : 0) +
+        (s && e && !se ? 1 : 0);
+      const droppedInner = (isEdge && missingDiags >= 1) || missingDiags >= 2;
+      const filledCorner =
+        droppedInner &&
+        ((n && w && !nw && tryWiden(x - 1, y - 1)) ||
+          (n && e && !ne && tryWiden(x + 1, y - 1)) ||
+          (s && w && !sw && tryWiden(x - 1, y + 1)) ||
+          (s && e && !se && tryWiden(x + 1, y + 1)));
+      if (filledCorner) {
+        changed = true;
+        continue;
+      }
+      const pinch = (se && !e && !s) || (sw && !w && !s) || (nw && !w && !n) || (ne && !e && !n);
+      if (isVertSliver || isHorizSliver || pinch || droppedInner) {
+        pathGrid[y]![x] = false;
+        if (board.getOwner(x, y) === 'road') board.setOwner(x, y, 'grass_open');
+        changed = true;
+      }
+    }
+  }
+  return changed;
+}
+
 /**
- * Generates a unique, non-repeating 128x128 or 256x256 Parcel-First ("Cajas") regional map guaranteed to have:
+ * Repairs any 1-cell bridge stub or dirt path sliver/S-bend pinch caused when a route grazes water/cliffs.
+ */
+function sanitizePathGridSlivers(
+  board: WorldOccupancyBoard,
+  pathGrid: boolean[][],
+  bridgeGrid: boolean[][],
+  continent: ContinentMapResult,
+  portDockBridgeKeys: ReadonlySet<string>,
+  silenceBridgeKeys: Set<string>
+): void {
+  for (let pass = 0; pass < PARCEL_ENGINE_TUNING.sanitizerMaxPasses; pass++) {
+    if (
+      !sanitizeBridgeSliversOnce(
+        board,
+        pathGrid,
+        bridgeGrid,
+        continent,
+        portDockBridgeKeys,
+        silenceBridgeKeys
+      )
+    ) {
+      break;
+    }
+  }
+  for (let pass = 0; pass < PARCEL_ENGINE_TUNING.sanitizerMaxPasses; pass++) {
+    if (!sanitizeDirtPathSliversOnce(board, pathGrid, bridgeGrid, continent)) break;
+  }
+}
+
+const SEAGALLOP_SHIP_W = 5 as const;
+const SEAGALLOP_SHIP_H = 3 as const;
+
+function tryAnchorHarborSeagallopShip(
+  terrainMatrix: readonly (readonly WaterTerrainKind[])[],
+  bridgeGrid: readonly (readonly boolean[])[],
+  portDockOrigin: { readonly x: number; readonly y: number },
+  W: number,
+  H: number,
+  shipOccupiedKeys: Set<string>,
+  surfWaypoints: { readonly x: number; readonly y: number }[],
+  microVignettes: MicroVignette[]
+): void {
+  const candidates: readonly { readonly x: number; readonly y: number; readonly file: string }[] = [
+    {
+      x: portDockOrigin.x + 8,
+      y: portDockOrigin.y + 7,
+      file: 'poke_ship_seagallop_east.png'
+    },
+    {
+      x: portDockOrigin.x - 6,
+      y: portDockOrigin.y + 7,
+      file: 'poke_ship_seagallop_west.png'
+    },
+    {
+      x: portDockOrigin.x + 9,
+      y: portDockOrigin.y + 9,
+      file: 'poke_ship_seagallop_east.png'
+    },
+    {
+      x: portDockOrigin.x - 7,
+      y: portDockOrigin.y + 9,
+      file: 'poke_ship_seagallop_west.png'
+    }
+  ];
+
+  for (const cand of candidates) {
+    if (
+      cand.x < 4 ||
+      cand.x + SEAGALLOP_SHIP_W >= W - 4 ||
+      cand.y < 4 ||
+      cand.y + SEAGALLOP_SHIP_H >= H - 4
+    ) {
+      continue;
+    }
+    let allOpenWater = true;
+    for (let dy = -1; dy <= SEAGALLOP_SHIP_H && allOpenWater; dy++) {
+      for (let dx = -1; dx <= SEAGALLOP_SHIP_W; dx++) {
+        const cx = cand.x + dx;
+        const cy = cand.y + dy;
+        const t = terrainMatrix[cy]?.[cx];
+        if ((t !== 'water' && t !== 'water_deep') || bridgeGrid[cy]?.[cx]) {
+          allOpenWater = false;
+          break;
+        }
+      }
+    }
+    if (!allOpenWater) continue;
+
+    for (let dy = -1; dy <= SEAGALLOP_SHIP_H; dy++) {
+      for (let dx = -1; dx <= SEAGALLOP_SHIP_W; dx++) {
+        shipOccupiedKeys.add(`${cand.x + dx}_${cand.y + dy}`);
+      }
+    }
+    surfWaypoints.push({ x: cand.x + 2, y: cand.y + 1 });
+    microVignettes.push({
+      id: 'harbor_seagallop_catamaran',
+      kind: 'explorer_camp',
+      bounds: { x: cand.x, y: cand.y, w: SEAGALLOP_SHIP_W, h: SEAGALLOP_SHIP_H },
+      props: [{ type: 'ship', x: cand.x, y: cand.y, prefabFile: cand.file }]
+    });
+    return;
+  }
+}
+
+/**
+ * Generates a unique, non-repeating 128x128, 256x256, or 400x400 Parcel-First ("Cajas") regional map guaranteed to have:
  *   - Zero entity overlaps (single WorldOccupancyBoard)
  *   - Zero poke_bush_round.png border walls (flush 2x2 interlocking FireRed forest)
  *   - Zero autotile defects
@@ -3204,10 +3521,18 @@ export function generateParcelBoxWorld(
 
   // Step 1: Resolve Seed-Driven Regional Climate Profile & Build Free-Form Blueprint
   const profile = resolveRegionalClimateProfile(seed, options);
-  const bp =
-    size === 256
-      ? buildFreeParcelRegion256(seed, options.leagueStyle, options, profile)
-      : buildParcelRegionBlueprint(W, H, seed, options.leagueStyle, options.archetype);
+  const bp = isFreeLayoutWorldSize(size)
+    ? buildFreeParcelRegion({
+        size,
+        seed,
+        explicitLeagueStyle: options.leagueStyle,
+        params: options,
+        precomputedProfile: profile
+      })
+    : buildParcelRegionBlueprint(W, H, seed, options.leagueStyle, options.archetype, {
+        allowBridges: options.allowBridges,
+        climateArchetype: options.climateArchetype
+      });
   const sculpted = sculptOrganicRegionTerrain(bp, profile);
   const macroBiomes = buildMacroBiomeResult(
     sculpted.terrainMatrix,
@@ -3278,8 +3603,16 @@ export function generateParcelBoxWorld(
 
   // Step 2: Procedurally compose every City Parcel Box
   const pois: POINode[] = [];
+  const regionalFlags: RegionalUniqueLandmarkFlags = { powerPlantPlaced: false };
   for (const cityBp of bp.cities) {
-    const composed = composeParcelCity(board, cityBp, pathGrid, bp.portDockOrigin, rng);
+    const composed = composeParcelCity(
+      board,
+      cityBp,
+      pathGrid,
+      bp.portDockOrigin,
+      rng,
+      regionalFlags
+    );
     pois.push(composed.poi);
     internalTrees.push(...composed.internalTrees);
   }
@@ -3392,15 +3725,23 @@ export function generateParcelBoxWorld(
       fromNodeId: rSpec.fromId,
       toNodeId: rSpec.toId,
       routeType: rSpec.coastalBridge ? 'water_crossing' : 'road',
-      distance:
-        size === PARCEL_ENGINE_TUNING.largeMapSize
-          ? PARCEL_ENGINE_TUNING.largeRouteDist
-          : PARCEL_ENGINE_TUNING.smallRouteDist,
+      distance: isFreeLayoutWorldSize(size)
+        ? FREE_LAYOUT_SCALE_CONFIGS[size].routeDistanceEstimate
+        : PARCEL_ENGINE_TUNING.smallRouteDist,
       waypoints: actualWaypoints,
       isWaterCrossing: Boolean(rSpec.coastalBridge),
       routeNumber: rSpec.routeNumber
     });
   }
+
+  sanitizePathGridSlivers(
+    board,
+    pathGrid,
+    bridgeGrid,
+    baseContinent,
+    portDockBridgeKeys,
+    silenceBridgeKeys
+  );
 
   // Claim canonical cave scenery props AFTER route path stamping so cave trails never bite into signposts/boulders
   for (const site of sculpted.caveSites) {
@@ -3508,7 +3849,7 @@ export function generateParcelBoxWorld(
 
   // Step 3b: Place Verified HM Obstacles & Clean Route Micro-Vignettes BEFORE tall grass scatter
   //          so Berry Seedling Gardens & Explorer Camps always claim clean off-road clearings!
-  const { progressionObstacles, microVignettes } = placeParcelObstaclesAndVignettes(
+  const { progressionObstacles, microVignettes: baseVignettes } = placeParcelObstaclesAndVignettes(
     board,
     baseContinent,
     bp,
@@ -3517,6 +3858,7 @@ export function generateParcelBoxWorld(
     internalTrees,
     rng
   );
+  const microVignettes: MicroVignette[] = [...baseVignettes];
 
   for (const rSpec of bp.routes) {
     const routeOut = composeParcelRoute(
@@ -3537,7 +3879,8 @@ export function generateParcelBoxWorld(
     baseContinent,
     seed,
     internalTrees,
-    profile
+    profile,
+    pathGrid
   );
 
   // Step 5: Authentic GBA Maritime Rock Frontier + Navigable Surf Channels to EVERY Surf Island (Any Coast!)
@@ -3570,11 +3913,24 @@ export function generateParcelBoxWorld(
     }
   }
 
+  const shipOccupiedKeys = new Set<string>();
+  tryAnchorHarborSeagallopShip(
+    finalContinent.terrainMatrix,
+    bridgeGrid,
+    bp.portDockOrigin,
+    W,
+    H,
+    shipOccupiedKeys,
+    surfWaypoints,
+    microVignettes
+  );
+
   const maritimeSealing = sealCoastalSeaWithMaritimeRocks({
     terrainMatrix: finalContinent.terrainMatrix,
     bridgeGrid,
     maritimeRockObstacles,
     surfWaypoints,
+    occupiedKeys: shipOccupiedKeys,
     portZones: [
       {
         x: bp.portDockOrigin.x,
@@ -3588,6 +3944,21 @@ export function generateParcelBoxWorld(
     height: H
   });
   applyDeepWaterCellsToContinent(finalContinent, maritimeSealing.deepWaterCells, bridgeGrid);
+
+  // Step 6: Context-Aware Oriented Overworld Trainers & NPCs
+  const npcs = composeParcelWorldNpcs({
+    board,
+    continent: finalContinent,
+    blueprint: bp,
+    pois,
+    pathGrid,
+    bridgeGrid,
+    silenceBridgeKeys,
+    tallGrassGrid,
+    microVignettes,
+    progressionObstacles,
+    rng
+  });
 
   const routeNetwork: ResolvedRouteNetworkResult = {
     nodes: pois,
@@ -3606,6 +3977,8 @@ export function generateParcelBoxWorld(
     props: wildernessProps
   };
 
+  const rawBuffer = buildZeroCopyPreviewBuffer(finalContinent, pathGrid);
+
   return {
     continent: finalContinent,
     pois,
@@ -3613,6 +3986,8 @@ export function generateParcelBoxWorld(
     wilderness,
     ledges,
     progressionObstacles,
-    microVignettes
+    microVignettes,
+    npcs,
+    rawBuffer
   };
 }

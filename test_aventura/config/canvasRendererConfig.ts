@@ -19,6 +19,7 @@ export const CANVAS_RENDERER = {
 
   // Entity height spans (tiles)
   HEIGHT_SPAN_FOUNTAIN: 3,
+  HEIGHT_SPAN_SHIP: 3,
   HEIGHT_SPAN_CARGO: 2,
   HEIGHT_SPAN_TREE: 2,
 
@@ -30,10 +31,12 @@ export const CANVAS_RENDERER = {
   RUBBLE_THRESHOLD: 0.86,
   RUBBLE_CENTER_OFFSET_PX: 8,
 
-  // Urban prop pixel offsets
+  // Urban prop & NPC pixel offsets
   STATUE_Y_OFFSET_PX: 32,
   LAMP_Y_OFFSET_PX: 64,
   MAILBOX_Y_OFFSET_PX: 32,
+  NPC_Y_OFFSET_PX: 16,
+  NPC_WIDE_X_OFFSET_PX: 4,
 
   // Viewport culling buffer
   VIEWPORT_CULL_PADDING_PX: 128,

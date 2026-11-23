@@ -45,6 +45,7 @@ import type {
 import { getBuildingPrefabMeta } from './canonicalAssetsRegistry.ts';
 import type { OccupancyOwner, WorldOccupancyBoard } from './parcelOccupancyBoard.ts';
 import type { CityParcelBlueprint } from './parcelRegionLayouts.ts';
+import { pickFrom } from './parcelRngUtils.ts';
 import { computeUrbanCurbs } from './urbanPavingEngine.ts';
 import type { TreePlacement } from './wildernessVegetationEngine.ts';
 
@@ -76,8 +77,15 @@ const TALL_HOUSE_PREFABS = [
   'house_pallet_red',
   'house_celadon_brick_2story',
   'house_twostory_red',
-  'house_celadon_condo'
+  'house_celadon_condo',
+  'house_pewter_slate'
 ] as const;
+
+const HOUSE_WHITE_MAILBOX_PROB = 0.35 as const;
+
+export interface RegionalUniqueLandmarkFlags {
+  powerPlantPlaced: boolean;
+}
 
 const COASTAL_HOUSE_PREFABS = [
   'house_vermilion_ranch',
@@ -120,10 +128,6 @@ function createEmptyCityLayout(): MutableCityLayout {
     plazaKeys: new Set<string>(),
     internalTrees: []
   };
-}
-
-function pickFrom<T>(pool: readonly T[], rng: () => number): T {
-  return pool[Math.floor(rng() * pool.length) % pool.length]!;
 }
 
 function addStreetCell(
@@ -664,7 +668,8 @@ function composeMetropolisCity(
   board: WorldOccupancyBoard,
   bp: CityParcelBlueprint,
   pathGrid: boolean[][],
-  rng: () => number
+  rng: () => number,
+  regionalFlags?: RegionalUniqueLandmarkFlags
 ): MutableCityLayout {
   const layout = createEmptyCityLayout();
   const { x, y, w } = bp.box;
@@ -1129,8 +1134,8 @@ function composeMetropolisCity(
     const houseC = pickFrom(MEDIUM_HOUSE_PREFABS, rng);
     const houseD = pickFrom(COMPACT_HOUSE_PREFABS, rng);
 
-    // Fill the spacious North-East avenue wing with a Dojo (6x4) + Condo/House so there is no empty grass corner
-    const northWingLandmark = bp.progressionIndex % 2 === 0 ? 'poke_dojo' : 'house_blue';
+    // Fill the spacious North-East avenue wing with a Dojo (6x4) or Pewter Slate House (5x5) so there is no empty grass corner
+    const northWingLandmark = bp.progressionIndex % 2 === 0 ? 'poke_dojo' : 'house_pewter_slate';
     const northWingType: UrbanBuildingType = bp.progressionIndex % 2 === 0 ? 'dojo' : 'house';
     placeCanonicalBuilding(
       board,
@@ -1140,7 +1145,7 @@ function composeMetropolisCity(
       northWingType,
       northWingLandmark,
       x + w - CITY_GRID.offset14,
-      nY + 1,
+      bp.progressionIndex % 2 === 0 ? nY + 1 : nY,
       spineY
     );
     placeCanonicalBuilding(
@@ -1173,20 +1178,39 @@ function composeMetropolisCity(
       bp.streetPattern === 'h_avenue' ||
       (bp.streetPattern === 'plaza_ring' && bp.progressionIndex % 3 === 0)
     ) {
-      // H-Avenue (or Cultural Plaza-Ring): Pewter Museum of Science (16x8) or Silph Co. Corp Tower (9x7)!
+      // H-Avenue (or Cultural Plaza-Ring): Power Plant (10x7, max 1/region), Museum (16x8), or Corp Tower (9x7)!
       paintStreetRect(board, layout, pathGrid, southSpineX, southWalkY, x + w - 3 - southSpineX, 2);
-      const placedMuseum = placeCanonicalBuilding(
-        board,
-        layout,
-        pathGrid,
-        `${bp.id}_museum`,
-        'museum',
-        'poke_museum',
-        eastBlockX,
-        southWalkY - 8,
-        southWalkY
-      );
-      if (!placedMuseum) {
+      const placedPowerPlant =
+        regionalFlags !== undefined &&
+        !regionalFlags.powerPlantPlaced &&
+        placeCanonicalBuilding(
+          board,
+          layout,
+          pathGrid,
+          `${bp.id}_power_plant`,
+          'corp_tower',
+          'power_plant',
+          eastBlockX,
+          southWalkY - CITY_GRID.offset7,
+          southWalkY
+        );
+      if (placedPowerPlant && regionalFlags) {
+        regionalFlags.powerPlantPlaced = true;
+      }
+      const placedMuseum =
+        !placedPowerPlant &&
+        placeCanonicalBuilding(
+          board,
+          layout,
+          pathGrid,
+          `${bp.id}_museum`,
+          'museum',
+          'poke_museum',
+          eastBlockX,
+          southWalkY - 8,
+          southWalkY
+        );
+      if (!placedPowerPlant && !placedMuseum) {
         placeCanonicalBuilding(
           board,
           layout,
@@ -1265,7 +1289,25 @@ function composeMetropolisCity(
           towerWalkY
         );
       } else {
+        const placedPlantCross =
+          regionalFlags !== undefined &&
+          !regionalFlags.powerPlantPlaced &&
+          placeCanonicalBuilding(
+            board,
+            layout,
+            pathGrid,
+            `${bp.id}_power_plant`,
+            'corp_tower',
+            'power_plant',
+            eastBlockX,
+            towerWalkY - CITY_GRID.offset7,
+            towerWalkY
+          );
+        if (placedPlantCross && regionalFlags) {
+          regionalFlags.powerPlantPlaced = true;
+        }
         if (
+          !placedPlantCross &&
           !placeCanonicalBuilding(
             board,
             layout,
@@ -1948,7 +1990,7 @@ function composeLeagueSanctuary(
       board,
       layout,
       'flower',
-      'poke_flower_pot_circular.png',
+      'poke_pot_clay_urn.png',
       palaceX + 1,
       frontY + 2,
       1,
@@ -1959,7 +2001,7 @@ function composeLeagueSanctuary(
       board,
       layout,
       'flower',
-      'poke_flower_pot_circular.png',
+      'poke_pot_clay_urn.png',
       palaceX + 10,
       frontY + 2,
       1,
@@ -2049,7 +2091,7 @@ function composeLeagueSanctuary(
     board,
     layout,
     'flower',
-    'poke_flower_pot_circular.png',
+    'poke_pot_clay_urn.png',
     palaceX + 3,
     y + CITY_GRID.offset13,
     1,
@@ -2060,7 +2102,7 @@ function composeLeagueSanctuary(
     board,
     layout,
     'flower',
-    'poke_flower_pot_circular.png',
+    'poke_pot_clay_urn.png',
     palaceX + CITY_GRID.offset8,
     y + CITY_GRID.offset13,
     1,
@@ -2199,13 +2241,14 @@ export function composeParcelCity(
   bp: CityParcelBlueprint,
   pathGrid: boolean[][],
   portDockOrigin: { readonly x: number; readonly y: number },
-  rng: () => number
+  rng: () => number,
+  regionalFlags?: RegionalUniqueLandmarkFlags
 ): ComposedCityResult {
   let layout: MutableCityLayout;
   if (bp.personality === 'starter') {
     layout = composeStarterTown(board, bp, pathGrid, rng);
   } else if (bp.personality === 'metropolis_square') {
-    layout = composeMetropolisCity(board, bp, pathGrid, rng);
+    layout = composeMetropolisCity(board, bp, pathGrid, rng, regionalFlags);
   } else if (bp.personality === 'garden_town') {
     layout = composeGardenTown(board, bp, pathGrid, rng);
   } else if (bp.personality === 'harbor_city') {
@@ -2216,34 +2259,93 @@ export function composeParcelCity(
     layout = composeSurfIslandTown(board, bp, pathGrid, rng);
   }
 
-  // Post-building accent pass: stamp an authentic FireRed GYM sign beside every placed Gym building!
+  // Post-building accent pass: Gym signs, ceremonial clay urns, and residential white mailboxes
   for (const b of layout.buildings) {
-    if (b.type !== 'gym') continue;
-    const placedLeft = placeUrbanProp(
-      board,
-      layout,
-      'signpost',
-      'poke_gym_sign.png',
-      b.x - 1,
-      b.doorY,
-      1,
-      1,
-      1,
-      CITY_FENCE_ALLOWED
-    );
-    if (!placedLeft) {
-      placeUrbanProp(
+    if (b.type === 'gym') {
+      const placedLeft = placeUrbanProp(
         board,
         layout,
         'signpost',
         'poke_gym_sign.png',
-        b.x + b.width,
+        b.x - 1,
         b.doorY,
         1,
         1,
         1,
         CITY_FENCE_ALLOWED
       );
+      if (!placedLeft) {
+        placeUrbanProp(
+          board,
+          layout,
+          'signpost',
+          'poke_gym_sign.png',
+          b.x + b.width,
+          b.doorY,
+          1,
+          1,
+          1,
+          CITY_FENCE_ALLOWED
+        );
+      }
+      continue;
+    }
+
+    if (b.type === 'museum' || b.type === 'dojo') {
+      placeUrbanProp(
+        board,
+        layout,
+        'flower',
+        'poke_pot_clay_urn.png',
+        b.x - 1,
+        b.doorY,
+        1,
+        1,
+        0,
+        PLAZA_OR_GRASS_ALLOWED
+      );
+      placeUrbanProp(
+        board,
+        layout,
+        'flower',
+        'poke_pot_clay_urn.png',
+        b.x + b.width,
+        b.doorY,
+        1,
+        1,
+        0,
+        PLAZA_OR_GRASS_ALLOWED
+      );
+      continue;
+    }
+
+    if (b.type === 'house' && rng() < HOUSE_WHITE_MAILBOX_PROB) {
+      const placedLeft = placeUrbanProp(
+        board,
+        layout,
+        'mailbox',
+        'poke_mailbox.png',
+        b.x - 1,
+        b.doorY,
+        1,
+        1,
+        1,
+        CITY_FENCE_ALLOWED
+      );
+      if (!placedLeft) {
+        placeUrbanProp(
+          board,
+          layout,
+          'mailbox',
+          'poke_mailbox.png',
+          b.x + b.width,
+          b.doorY,
+          1,
+          1,
+          1,
+          CITY_FENCE_ALLOWED
+        );
+      }
     }
   }
 
@@ -2252,11 +2354,34 @@ export function composeParcelCity(
     reservedClearance.add(`${b.doorX}_${b.doorY + 1}`);
     reservedClearance.add(`${b.doorX}_${b.doorY + 2}`);
   }
+  const maxPlazaDistToBuilding = 6 as const;
+  const validPlazas =
+    layout.buildings.length === 0
+      ? layout.plazas
+      : layout.plazas.filter((cell) => {
+          for (const b of layout.buildings) {
+            const dx =
+              cell.x < b.x
+                ? b.x - cell.x
+                : cell.x >= b.x + b.width
+                  ? cell.x - (b.x + b.width - 1)
+                  : 0;
+            const dy =
+              cell.y < b.y
+                ? b.y - cell.y
+                : cell.y >= b.y + b.height
+                  ? cell.y - (b.y + b.height - 1)
+                  : 0;
+            if (dx + dy <= maxPlazaDistToBuilding) return true;
+          }
+          return false;
+        });
+
   const curbs =
     bp.roadMaterial === 'dirt'
       ? []
       : computeUrbanCurbs({
-          pavedPlazaCells: layout.plazas,
+          pavedPlazaCells: validPlazas,
           internalStreets: layout.streets,
           reservedClearance,
           crosswalkKeys: new Set<string>()
@@ -2267,7 +2392,7 @@ export function composeParcelCity(
     buildings: layout.buildings,
     props: layout.props,
     internalStreets: layout.streets,
-    pavedPlazaCells: layout.plazas,
+    pavedPlazaCells: validPlazas,
     curbs,
     roadMaterial: bp.roadMaterial
   };

@@ -6,6 +6,7 @@
 
 import type { SerializedContinentManualEdits } from '../../../types/map/continentBrushTypes.ts';
 import type { POINode, RouteEdge } from '../../../types/map/poiTypes.ts';
+import type { ClimateArchetypeSelection } from '../parcelClimateProfiles.ts';
 
 const STORAGE_PROJECT_PREFIX = 'pokevicio_continent_project_';
 const STORAGE_PROFILES_KEY = 'pokevicio_continent_profiles_v3';
@@ -27,6 +28,7 @@ export interface ContinentProjectExportPayload {
   readonly lakeCount: number;
   readonly poiTargetCount: number;
   readonly allowBridges: boolean;
+  readonly climateArchetype?: ClimateArchetypeSelection;
   readonly pois: readonly POINode[];
   readonly routes: readonly RouteEdge[];
   readonly manualMapEdits?: SerializedContinentManualEdits;

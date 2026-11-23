@@ -13,6 +13,7 @@
  *   - 'grand_mosaic':      Balanced classic Pokémon region combining mountains, rivers, lakes, coast & forest
  */
 
+import { PARCEL_SIZE_MEDIUM, type FreeLayoutScaleConfig } from './parcelFreeLayoutScale.ts';
 import { createParcelRng } from './parcelRegionLayouts.ts';
 
 export const REGION_CLIMATE_ARCHETYPES = [
@@ -24,6 +25,8 @@ export const REGION_CLIMATE_ARCHETYPES = [
   'grand_mosaic'
 ] as const;
 export type RegionClimateArchetype = (typeof REGION_CLIMATE_ARCHETYPES)[number];
+
+export type ClimateArchetypeSelection = 'auto' | RegionClimateArchetype;
 
 const FOREST_BIOME_STYLES = ['emerald_oak', 'autumn_golden', 'pine_taiga', 'mixed_woods'] as const;
 export type ForestBiomeStyle = (typeof FOREST_BIOME_STYLES)[number];
@@ -342,5 +345,73 @@ export function resolveRegionalClimateProfile(
     surfIslandCount,
     targetMainlandCities,
     mountainFrequency
+  };
+}
+
+export interface ScaledClimateTargets {
+  readonly targetMainlandCities: number;
+  readonly surfIslandCount: 1 | 2 | 3;
+  readonly maxSectorMassifs: number;
+  readonly maxRivers: number;
+  readonly maxSectorLakes: number;
+}
+
+const SCALED_CLIMATE_TUNING = {
+  poiSliderMin: 10,
+  poiSliderMax: 26,
+  defaultLargeMainlandBase: 14,
+  smallMapCityBias: 8
+} as const;
+
+export function resolveScaledClimateTargets(
+  profile: RegionalClimateProfile,
+  scale: FreeLayoutScaleConfig,
+  overrides: ParcelSliderOverrides,
+  availableMainlandCount: number
+): ScaledClimateTargets {
+  const maxAllowedCities = Math.min(
+    scale.maxMainlandCities,
+    Math.max(scale.minMainlandCities, availableMainlandCount - 2)
+  );
+  let desiredCities: number;
+  if (scale.size === PARCEL_SIZE_MEDIUM) {
+    desiredCities = profile.targetMainlandCities;
+  } else if (overrides.poiTargetCount !== undefined) {
+    const t = clamp(
+      (overrides.poiTargetCount - SCALED_CLIMATE_TUNING.poiSliderMin) /
+        (SCALED_CLIMATE_TUNING.poiSliderMax - SCALED_CLIMATE_TUNING.poiSliderMin),
+      0,
+      1
+    );
+    desiredCities = Math.round(
+      scale.minMainlandCities + t * (scale.maxMainlandCities - scale.minMainlandCities)
+    );
+  } else {
+    const seedDelta = profile.targetMainlandCities - SCALED_CLIMATE_TUNING.smallMapCityBias;
+    desiredCities = SCALED_CLIMATE_TUNING.defaultLargeMainlandBase + seedDelta;
+  }
+
+  const targetMainlandCities = clamp(desiredCities, scale.minMainlandCities, maxAllowedCities);
+  const surfIslandCount: 1 | 2 | 3 =
+    profile.surfIslandCount < scale.minSurfIslands
+      ? scale.minSurfIslands
+      : profile.surfIslandCount > scale.maxSurfIslands
+        ? scale.maxSurfIslands
+        : profile.surfIslandCount;
+
+  const maxSectorMassifs =
+    profile.maxMountainTier === 0 ? 0 : profile.maxSectorMassifs + scale.maxSectorMassifsBonus;
+  const maxRivers =
+    overrides.allowBridges === false || profile.maxRivers === 0
+      ? 0
+      : profile.maxRivers + scale.extraRiversBonus;
+  const maxSectorLakes = Math.min(scale.maxSectorLakesCap, profile.targetLakeCount);
+
+  return {
+    targetMainlandCities,
+    surfIslandCount,
+    maxSectorMassifs,
+    maxRivers,
+    maxSectorLakes
   };
 }

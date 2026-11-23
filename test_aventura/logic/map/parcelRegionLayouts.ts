@@ -18,7 +18,9 @@
 import type { DisplayText } from '@francogp/auditor';
 
 import type { BridgeStyle, CardinalDirection } from '../../types/map/poiTypes.ts';
+import type { RegionClimateArchetype } from './parcelClimateProfiles.ts';
 import type { RectBox } from './parcelOccupancyBoard.ts';
+import { pickFrom, snapEven } from './parcelRngUtils.ts';
 
 export const REGION_MACRO_ARCHETYPES = [
   'classic_ring',
@@ -192,14 +194,6 @@ export function createParcelRng(seed: number): () => number {
     t = (t + Math.imul(t ^ (t >>> MULBERRY_SHIFT_B), MULBERRY_MULT_B | t)) ^ t;
     return ((t ^ (t >>> MULBERRY_SHIFT_C)) >>> 0) / UINT32_DIVISOR;
   };
-}
-
-function snapEven(value: number): number {
-  return Math.floor(value / 2) * 2;
-}
-
-function pickFrom<T>(items: readonly T[], rng: () => number): T {
-  return items[Math.floor(rng() * items.length) % items.length]!;
 }
 
 function mirrorRectX(box: RectBox, W: number): RectBox {
@@ -445,7 +439,7 @@ function buildClassicRingBlueprint(
       hasGym: true,
       hasPort: false,
       isSurfOnly: true,
-      progressionIndex: 4,
+      progressionIndex: 5,
       tier: 5,
       gateways: { south: 8 }
     }
@@ -752,7 +746,7 @@ function buildCrescentBayBlueprint(
       hasGym: true,
       hasPort: false,
       isSurfOnly: true,
-      progressionIndex: 4,
+      progressionIndex: 5,
       tier: 5,
       gateways: { south: 8 }
     }
@@ -1026,7 +1020,7 @@ function buildTwinValleysBlueprint(
       hasGym: true,
       hasPort: false,
       isSurfOnly: true,
-      progressionIndex: 4,
+      progressionIndex: 5,
       tier: 5,
       gateways: { south: 8 }
     }
@@ -1318,7 +1312,7 @@ function buildPeninsulaArchipelagoBlueprint(
       hasGym: true,
       hasPort: false,
       isSurfOnly: true,
-      progressionIndex: 4,
+      progressionIndex: 5,
       tier: 5,
       gateways: { south: 8 }
     },
@@ -1334,7 +1328,7 @@ function buildPeninsulaArchipelagoBlueprint(
       hasGym: true,
       hasPort: false,
       isSurfOnly: true,
-      progressionIndex: 5,
+      progressionIndex: 6,
       tier: 6,
       gateways: { south: 8 }
     }
@@ -1481,6 +1475,21 @@ function buildPeninsulaArchipelagoBlueprint(
   };
 }
 
+export interface ParcelRegion128Options {
+  readonly allowBridges?: boolean;
+  readonly climateArchetype?: RegionClimateArchetype;
+}
+
+function resolveArchetypeFromClimate(
+  climate: RegionClimateArchetype
+): RegionMacroArchetype | undefined {
+  if (climate === 'alpine_cordillera') return 'twin_valleys';
+  if (climate === 'archipelago_coast') return 'peninsula_archipelago';
+  if (climate === 'river_lakelands') return 'crescent_bay';
+  if (climate === 'emerald_woodland') return 'classic_ring';
+  return undefined;
+}
+
 /**
  * Generates a rich, seed-unique Parcel Region Blueprint combining 4 macro-archetypes,
  * horizontal mirroring, varied League entrance styles, city street patterns, and route personalities.
@@ -1490,11 +1499,17 @@ export function buildParcelRegionBlueprint(
   H: number,
   seed: number,
   explicitLeagueStyle?: ParcelLeagueStyle,
-  explicitArchetype?: RegionMacroArchetype
+  explicitArchetype?: RegionMacroArchetype,
+  options?: ParcelRegion128Options
 ): ParcelRegionBlueprint {
   const rng = createParcelRng(seed * 7919 + 404);
+  const climateBias = options?.climateArchetype
+    ? resolveArchetypeFromClimate(options.climateArchetype)
+    : undefined;
   const archetype =
-    explicitArchetype ?? REGION_MACRO_ARCHETYPES[Math.abs(seed) % REGION_MACRO_ARCHETYPES.length]!;
+    explicitArchetype ??
+    climateBias ??
+    REGION_MACRO_ARCHETYPES[Math.abs(seed) % REGION_MACRO_ARCHETYPES.length]!;
   const leagueStyle =
     explicitLeagueStyle ??
     PARCEL_LEAGUE_STYLES[Math.abs(Math.trunc(seed / 3) + seed) % PARCEL_LEAGUE_STYLES.length]!;
@@ -1511,5 +1526,26 @@ export function buildParcelRegionBlueprint(
     bp = buildClassicRingBlueprint(W, H, seed, leagueStyle, rng);
   }
 
-  return shouldMirrorX ? mirrorBlueprintX(bp) : bp;
+  let resolved = shouldMirrorX ? mirrorBlueprintX(bp) : bp;
+
+  if (options?.allowBridges === false) {
+    resolved = {
+      ...resolved,
+      routes: resolved.routes.map((route) => ({
+        ...route,
+        personality: route.personality === 'river_crossing' ? 'classic_meadow' : route.personality,
+        riverChannel: undefined,
+        coastalBridge: undefined
+      }))
+    };
+  }
+
+  if (options?.climateArchetype === 'emerald_woodland') {
+    resolved = {
+      ...resolved,
+      massifs: resolved.massifs.filter((m) => m.isLeaguePlateau)
+    };
+  }
+
+  return resolved;
 }

@@ -18,6 +18,7 @@ import { resolvePoiLandmarksAndBuildings } from '../../logic/map/canvasLandmarkR
 import type { RegionalGenerationPipelineResult } from '../../logic/map/canvasTileRenderer.ts';
 import {
   executeFullWorkerGeneration,
+  executeParcelBoxWorkerJob,
   executePresetWorkerJob
 } from '../../logic/map/continentGenerator.worker.ts';
 import type { CardinalDirection, POINode } from '../../types/map/poiTypes.ts';
@@ -39,6 +40,18 @@ const JUDGE_TARGETS: readonly JudgeTarget[] = [
   {
     label: '400x400 (seed=2026)',
     generate: () => executeFullWorkerGeneration({ width: 400, height: 400, seed: 2026 }).result
+  },
+  {
+    label: 'Parcel-First 128x128 (seed=100)',
+    generate: () => executeParcelBoxWorkerJob(100, undefined, 128).result
+  },
+  {
+    label: 'Parcel-First 256x256 (seed=777)',
+    generate: () => executeParcelBoxWorkerJob(777, undefined, 256).result
+  },
+  {
+    label: 'Parcel-First 400x400 (seed=2026)',
+    generate: () => executeParcelBoxWorkerJob(2026, undefined, 400).result
   },
   {
     label: 'Preset Kanto',
