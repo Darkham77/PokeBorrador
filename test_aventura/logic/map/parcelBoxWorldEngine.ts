@@ -44,6 +44,7 @@ import { resolveMountainMapGrid } from './mountainAutotileEngine.ts';
 import { SimplexNoise } from './noise/simplexNoise.ts';
 import { findStairCandidates } from './organicMountainGenerator.ts';
 import { composeParcelCity, type RegionalUniqueLandmarkFlags } from './parcelCityComposer.ts';
+import { carveUrbanCityPonds } from './parcelCityDistricts.ts';
 import {
   REGION_CLIMATE_ARCHETYPES,
   resolveRegionalClimateProfile,
@@ -682,6 +683,7 @@ function sculptOrganicRegionTerrain(
   readonly heightmap: number[][];
   readonly placedStairs: MountainStairLocation[];
   readonly caveSites: readonly SculptedCaveSite[];
+  readonly urbanPondsByCity: ReadonlyMap<DisplayText, RectBox>;
 } {
   const { width: W, height: H, seed, cities, routes, portDockOrigin, massifs, bayCutouts } = bp;
   const oceanPct = profile.coastalWaterLevel;
@@ -1566,6 +1568,14 @@ function sculptOrganicRegionTerrain(
     }
   }
 
+  const urbanPondsByCity = carveUrbanCityPonds(
+    mutableTerrain,
+    cities,
+    W,
+    H,
+    createParcelRng(seed * 2029 + 73)
+  );
+
   let finalWaterSanitized = sanitizeWaterTerrainMatrix(mutableTerrain).map((r) => [...r]);
   for (let round = 0; round < 3; round++) {
     sanitizeCoastalSandAndGrass(
@@ -2093,7 +2103,8 @@ function sculptOrganicRegionTerrain(
     terrainMatrix: finalWaterSanitized,
     heightmap,
     placedStairs,
-    caveSites
+    caveSites,
+    urbanPondsByCity
   };
 }
 
@@ -2384,7 +2395,8 @@ function fillWildernessWithEcologicalForest(
           owner === 'flower' ||
           owner === 'prop' ||
           owner === 'mountain_stair' ||
-          owner === 'mountain_cliff'
+          owner === 'mountain_cliff' ||
+          (zone === 'city_box' && owner === 'forest_tree')
         ) {
           return false;
         }
@@ -3603,7 +3615,11 @@ export function generateParcelBoxWorld(
 
   // Step 2: Procedurally compose every City Parcel Box
   const pois: POINode[] = [];
-  const regionalFlags: RegionalUniqueLandmarkFlags = { powerPlantPlaced: false };
+  const regionalFlags: RegionalUniqueLandmarkFlags = {
+    powerPlantPlaced: false,
+    metropolisCounter: Math.floor(rng() * 4),
+    townCounter: Math.floor(rng() * 3)
+  };
   for (const cityBp of bp.cities) {
     const composed = composeParcelCity(
       board,
@@ -3611,7 +3627,8 @@ export function generateParcelBoxWorld(
       pathGrid,
       bp.portDockOrigin,
       rng,
-      regionalFlags
+      regionalFlags,
+      sculpted.urbanPondsByCity.get(cityBp.id)
     );
     pois.push(composed.poi);
     internalTrees.push(...composed.internalTrees);

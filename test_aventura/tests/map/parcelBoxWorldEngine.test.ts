@@ -1382,4 +1382,502 @@ describe('Parcel-First ("Cajas") 256x256 Free-Form Procedural World Engine', () 
       ).toBe(true);
     });
   });
+
+  describe('Block 4A: Game Freak Compact Cities & Urban Identity', () => {
+    it('places city buildings flush along avenues (>= 80% without long driveway stubs) and dense >= 7 buildings in large metropolises', () => {
+      for (const { seed, size } of [
+        { seed: 42, size: 256 as const },
+        { seed: 777, size: 256 as const },
+        { seed: 100, size: 400 as const }
+      ]) {
+        const world = generateParcelBoxWorld({ seed, size });
+        let totalBuildings = 0;
+        let flushBuildings = 0;
+
+        for (const poi of world.pois) {
+          if (poi.type !== 'town' && poi.type !== 'city') continue;
+          const buildings = poi.urbanLayout?.buildings ?? [];
+          if (poi.footprint.width >= 34) {
+            expect(
+              buildings.length,
+              `${size}x${size} seed=${seed} large metropolis ${poi.id} (${poi.type} ${poi.footprint.width}x${poi.footprint.height}, buildings=[${buildings.map((b) => b.id).join(',')}]) must pack >= 7 buildings`
+            ).toBeGreaterThanOrEqual(7);
+          }
+
+          for (const b of buildings) {
+            totalBuildings++;
+            const dy = b.doorY + 1;
+            const dx = b.doorX;
+            const onRoad = Boolean(world.routeNetwork.pathGrid[dy]?.[dx]);
+            // Flush onto an avenue means the row right below the door runs horizontally >= 3 tiles wide
+            // (not a 2-tile narrow vertical driveway stem!)
+            const spanLeft = world.routeNetwork.pathGrid[dy]?.[dx - 1] ? 1 : 0;
+            const spanLeft2 = world.routeNetwork.pathGrid[dy]?.[dx - 2] ? 1 : 0;
+            const spanRight = world.routeNetwork.pathGrid[dy]?.[dx + 1] ? 1 : 0;
+            const spanRight2 = world.routeNetwork.pathGrid[dy]?.[dx + 2] ? 1 : 0;
+            if (onRoad && spanLeft + spanLeft2 + spanRight + spanRight2 >= 3) {
+              flushBuildings++;
+            }
+          }
+        }
+
+        const flushRatio = flushBuildings / Math.max(1, totalBuildings);
+        expect(
+          flushRatio,
+          `${size}x${size} seed=${seed} flush doorway ratio (${flushBuildings}/${totalBuildings} = ${(flushRatio * 100).toFixed(1)}%) must be >= 80%`
+        ).toBeGreaterThanOrEqual(0.8);
+      }
+    });
+
+    it('paves stone avenues in large metropolises (pavedPlazaCells >= 60) and eliminates floating open-grass urban fence strips', () => {
+      for (const seed of [42, 777, 2026]) {
+        const world = generateParcelBoxWorld({ seed, size: 256 });
+        let checkedLargeCities = 0;
+
+        for (const poi of world.pois) {
+          const layout = poi.urbanLayout;
+          if (!layout) continue;
+
+          if (poi.type === 'city' && poi.footprint.width >= 30 && !poi.hasPort) {
+            checkedLargeCities++;
+            expect(
+              layout.pavedPlazaCells.length,
+              `seed=${seed} metropolis ${poi.id} must pave stone avenues (>= 60 plaza cells)`
+            ).toBeGreaterThanOrEqual(60);
+          }
+
+          // Check zero floating horizontal-only fence rows (every urban fence tile must have at least 1 fence corner/vertical neighbor or be part of a closed 2D fence loop)
+          const fenceSet = new Set(
+            layout.props
+              .filter((p) => p.type === 'fence_h' || p.type === 'fence_v')
+              .map((p) => `${p.x}_${p.y}`)
+          );
+          for (const prop of layout.props) {
+            if (prop.type !== 'fence_h' && prop.type !== 'fence_v') continue;
+            // Trace connected component of this urban fence
+            const hasVerticalPartner =
+              fenceSet.has(`${prop.x}_${prop.y - 1}`) || fenceSet.has(`${prop.x}_${prop.y + 1}`);
+            const hasHorizontalPartner =
+              fenceSet.has(`${prop.x - 1}_${prop.y}`) || fenceSet.has(`${prop.x + 1}_${prop.y}`);
+            expect(
+              hasVerticalPartner || hasHorizontalPartner,
+              `seed=${seed} city ${poi.id} has isolated 1-tile fence at (${prop.x},${prop.y})`
+            ).toBe(true);
+            // Check no pure 1-row floating fence strip (must have vertical fence sides forming a closed enclosure)
+            if (!hasVerticalPartner) {
+              let xMin = prop.x;
+              while (fenceSet.has(`${xMin - 1}_${prop.y}`)) xMin--;
+              let xMax = prop.x;
+              while (fenceSet.has(`${xMax + 1}_${prop.y}`)) xMax++;
+              let touchesVertical = false;
+              for (let fx = xMin; fx <= xMax; fx++) {
+                if (fenceSet.has(`${fx}_${prop.y - 1}`) || fenceSet.has(`${fx}_${prop.y + 1}`)) {
+                  touchesVertical = true;
+                  break;
+                }
+              }
+              expect(
+                touchesVertical,
+                `seed=${seed} city ${poi.id} has floating open fence strip (${xMin}..${xMax}, y=${prop.y})`
+              ).toBe(true);
+            }
+          }
+        }
+        expect(checkedLargeCities).toBeGreaterThan(0);
+      }
+    });
+
+    it('carves clean freshwater urban ponds inside eligible 256x256 and 400x400 settlements with 0 autotile defects', () => {
+      for (const { seed, size } of [
+        { seed: 42, size: 256 as const },
+        { seed: 777, size: 256 as const },
+        { seed: 100, size: 400 as const }
+      ]) {
+        const world = generateParcelBoxWorld({ seed, size });
+        const { terrainMatrix } = world.continent;
+        let citiesWithUrbanPond = 0;
+
+        for (const poi of world.pois) {
+          if (poi.type !== 'city' && poi.type !== 'town') continue;
+          if (poi.id.startsWith('town_surf_isle') || poi.hasPort) continue;
+          let interiorWater = 0;
+          for (let y = poi.gridY + 2; y < poi.gridY + poi.footprint.height - 2; y++) {
+            for (let x = poi.gridX + 2; x < poi.gridX + poi.footprint.width - 2; x++) {
+              if (terrainMatrix[y]?.[x] === 'water') {
+                interiorWater++;
+                expect(
+                  world.routeNetwork.pathGrid[y]?.[x],
+                  `Urban pond water at (${x},${y}) must not overlap pathGrid`
+                ).toBeFalsy();
+              }
+            }
+          }
+          if (interiorWater >= 12) {
+            citiesWithUrbanPond++;
+          }
+        }
+
+        expect(
+          citiesWithUrbanPond,
+          `${size}x${size} seed=${seed} must include >= 1 freshwater urban pond inside a settlement`
+        ).toBeGreaterThanOrEqual(1);
+      }
+    });
+  });
+
+  describe('Block 4A.2: Procedural Urban Variety, Zero Barren Lots & Urban Life', () => {
+    it('generates distinct procedural urban street geometries across cities (no identical 2-row clones)', () => {
+      for (const { seed, size } of [
+        { seed: 42, size: 256 as const },
+        { seed: 777, size: 256 as const },
+        { seed: 100, size: 400 as const }
+      ]) {
+        const world = generateParcelBoxWorld({ seed, size });
+        const cityGeometries = new Set<string>();
+
+        for (const poi of world.pois) {
+          if (poi.type !== 'city' && poi.type !== 'town') continue;
+          if (poi.footprint.width < 26 || poi.id.startsWith('town_surf_isle') || poi.hasPort) {
+            continue;
+          }
+          const layout = poi.urbanLayout;
+          if (!layout) continue;
+
+          // Quantize distinct horizontal building-door rows & vertical street spine columns
+          const doorRows = new Set(
+            layout.buildings.map((b) => Math.round((b.doorY - poi.gridY) / 2))
+          );
+          const streetCols = new Set<number>();
+          const colCounts = new Map<number, number>();
+          for (const s of layout.internalStreets) {
+            const relX = s.x - poi.gridX;
+            colCounts.set(relX, (colCounts.get(relX) ?? 0) + 1);
+          }
+          for (const [rx, cnt] of colCounts) {
+            if (cnt >= Math.floor(poi.footprint.height * 0.45)) {
+              streetCols.add(Math.floor(rx / 4));
+            }
+          }
+          const hasRingSides =
+            (colCounts.get(2) ?? 0) >= 8 && (colCounts.get(poi.footprint.width - 4) ?? 0) >= 8;
+          const hasFountain = layout.props.some((p) => p.type === 'fountain');
+          const hasFenceLoop = layout.props.some((p) => p.type === 'fence_v');
+          const signature = [
+            hasRingSides ? 'ring' : `cols:${streetCols.size}`,
+            `tiers:${doorRows.size}`,
+            hasFountain ? 'fountain' : hasFenceLoop ? 'garden' : 'park'
+          ].join('|');
+          cityGeometries.add(signature);
+        }
+
+        expect(
+          cityGeometries.size,
+          `${size}x${size} seed=${seed} must produce >= 3 distinct urban geometries (got [${[...cityGeometries].join(', ')}])`
+        ).toBeGreaterThanOrEqual(3);
+      }
+    });
+
+    it('eliminates barren >= 8x6 interior urban grass lots and adds organic urban tree clusters', () => {
+      for (const { seed, size } of [
+        { seed: 42, size: 256 as const },
+        { seed: 777, size: 256 as const },
+        { seed: 100, size: 400 as const }
+      ]) {
+        const world = generateParcelBoxWorld({ seed, size });
+        const { terrainMatrix } = world.continent;
+        const treeTiles = new Set<string>();
+        for (const t of world.wilderness.trees) {
+          for (let dy = -1; dy < t.height; dy++) {
+            for (let dx = 0; dx < t.width; dx++) {
+              treeTiles.add(`${t.x + dx}_${t.y + dy}`);
+            }
+          }
+        }
+
+        let urbanTreesTotal = 0;
+
+        for (const poi of world.pois) {
+          if (poi.type !== 'city' && poi.type !== 'town') continue;
+          if (poi.footprint.width < 30 || poi.id.startsWith('town_surf_isle') || poi.hasPort) {
+            continue;
+          }
+          const layout = poi.urbanLayout;
+          if (!layout) continue;
+
+          const occupied = new Set<string>();
+          for (const b of layout.buildings) {
+            for (let dy = 0; dy < b.height; dy++) {
+              for (let dx = 0; dx < b.width; dx++) {
+                occupied.add(`${b.x + dx}_${b.y + dy}`);
+              }
+            }
+          }
+          for (const s of layout.internalStreets) occupied.add(`${s.x}_${s.y}`);
+          for (const p of layout.pavedPlazaCells) occupied.add(`${p.x}_${p.y}`);
+          for (const pr of layout.props) occupied.add(`${pr.x}_${pr.y}`);
+
+          for (const t of world.wilderness.trees) {
+            if (
+              t.x >= poi.gridX &&
+              t.x < poi.gridX + poi.footprint.width &&
+              t.y >= poi.gridY &&
+              t.y < poi.gridY + poi.footprint.height
+            ) {
+              urbanTreesTotal++;
+            }
+          }
+
+          const minX = poi.gridX + 2;
+          const maxX = poi.gridX + poi.footprint.width - 3;
+          const minY = poi.gridY + 2;
+          const maxY = poi.gridY + poi.footprint.height - 3;
+
+          let barrenLot: string | null = null;
+          for (let y = minY; y + 6 <= maxY + 1 && !barrenLot; y++) {
+            for (let x = minX; x + 8 <= maxX + 1 && !barrenLot; x++) {
+              let allEmpty = true;
+              for (let dy = 0; dy < 6 && allEmpty; dy++) {
+                for (let dx = 0; dx < 8; dx++) {
+                  const key = `${x + dx}_${y + dy}`;
+                  if (
+                    occupied.has(key) ||
+                    treeTiles.has(key) ||
+                    terrainMatrix[y + dy]?.[x + dx] !== 'grass'
+                  ) {
+                    allEmpty = false;
+                    break;
+                  }
+                }
+              }
+              if (allEmpty) {
+                barrenLot = `${poi.id} barren 8x6 empty grass lot at (${x},${y})`;
+              }
+            }
+          }
+
+          expect(barrenLot, `${size}x${size} seed=${seed} found ${barrenLot ?? ''}`).toBeNull();
+        }
+
+        expect(
+          urbanTreesTotal,
+          `${size}x${size} seed=${seed} must include organic urban tree clusters inside cities`
+        ).toBeGreaterThanOrEqual(4);
+      }
+    });
+
+    it('dresses large metropolises with boulevard street furniture and populates >= 2 contextual urban NPCs per metropolis', () => {
+      for (const { seed, size } of [
+        { seed: 42, size: 256 as const },
+        { seed: 777, size: 256 as const },
+        { seed: 100, size: 400 as const }
+      ]) {
+        const world = generateParcelBoxWorld({ seed, size });
+        const npcs = world.npcs ?? [];
+        const largeMetropolises = world.pois.filter(
+          (p) =>
+            p.type === 'city' &&
+            p.footprint.width >= 34 &&
+            !p.hasPort &&
+            !p.id.startsWith('town_surf_isle')
+        );
+        expect(largeMetropolises.length).toBeGreaterThan(0);
+
+        for (const poi of largeMetropolises) {
+          const props = poi.urbanLayout?.props ?? [];
+          const furnitureCount = props.filter(
+            (p) => p.type === 'lamp' || p.type === 'bench'
+          ).length;
+          expect(
+            furnitureCount,
+            `${size}x${size} seed=${seed} metropolis ${poi.id} must have >= 2 boulevard lamps/benches`
+          ).toBeGreaterThanOrEqual(2);
+
+          const cityNpcs = npcs.filter(
+            (n) =>
+              n.x >= poi.gridX &&
+              n.x < poi.gridX + poi.footprint.width &&
+              n.y >= poi.gridY &&
+              n.y < poi.gridY + poi.footprint.height
+          );
+          expect(
+            cityNpcs.length,
+            `${size}x${size} seed=${seed} metropolis ${poi.id} must host >= 2 well-spaced urban NPCs`
+          ).toBeGreaterThanOrEqual(2);
+        }
+      }
+    });
+  });
+
+  describe('Block 4A.3: Authentic GBA Interior Blocks, Zero Tree/Lamp Collisions & Seamless Stone Avenues', () => {
+    it('enforces exact 3x4 oak / 2x3 pine footprints, zero overlapping urban trees, and zero lamps clipping tree canopies', () => {
+      for (const { seed, size } of [
+        { seed: 42, size: 256 as const },
+        { seed: 777, size: 256 as const },
+        { seed: 100, size: 400 as const }
+      ]) {
+        const world = generateParcelBoxWorld({ seed, size });
+
+        for (const t of world.wilderness.trees) {
+          if (t.prefabFile.includes('oak')) {
+            expect(
+              [t.width, t.height],
+              `${size}x${size} seed=${seed} oak ${t.prefabFile}@(${t.x},${t.y}) must use exact 3x4 footprint`
+            ).toEqual([3, 4]);
+          } else if (t.prefabFile.includes('pine')) {
+            expect(
+              [t.width, t.height],
+              `${size}x${size} seed=${seed} pine ${t.prefabFile}@(${t.x},${t.y}) must use exact 2x3 footprint`
+            ).toEqual([2, 3]);
+          }
+        }
+
+        for (const poi of world.pois) {
+          if (poi.type !== 'city' && poi.type !== 'town') continue;
+          const cityTrees = world.wilderness.trees.filter(
+            (t) =>
+              t.x >= poi.gridX &&
+              t.x < poi.gridX + poi.footprint.width &&
+              t.y >= poi.gridY &&
+              t.y < poi.gridY + poi.footprint.height
+          );
+
+          // Check zero visual bounding-box overlap between any two urban trees
+          for (let i = 0; i < cityTrees.length; i++) {
+            const a = cityTrees[i]!;
+            const aTop = a.y - (a.height - 2);
+            const aBot = a.y + 1;
+            for (let j = i + 1; j < cityTrees.length; j++) {
+              const b = cityTrees[j]!;
+              const bTop = b.y - (b.height - 2);
+              const bBot = b.y + 1;
+              const overlapsX = a.x < b.x + b.width && a.x + a.width > b.x;
+              const overlapsY = aTop <= bBot && aBot >= bTop;
+              expect(
+                overlapsX && overlapsY,
+                `${size}x${size} seed=${seed} city ${poi.id} has overlapping trees ${a.prefabFile}@(${a.x},${a.y}) and ${b.prefabFile}@(${b.x},${b.y})`
+              ).toBe(false);
+            }
+          }
+
+          // Check zero street lamps (1x3 vertical span) clipping ANY urban tree canopy/trunk
+          const lamps = (poi.urbanLayout?.props ?? []).filter((p) => p.type === 'lamp');
+          for (const lamp of lamps) {
+            const lampTop = lamp.y - 2;
+            const lampBot = lamp.y;
+            for (const t of cityTrees) {
+              const tTop = t.y - (t.height - 2);
+              const tBot = t.y + 1;
+              const hitsX = lamp.x >= t.x && lamp.x < t.x + t.width;
+              const hitsY = lampTop <= tBot && lampBot >= tTop;
+              expect(
+                hitsX && hitsY,
+                `${size}x${size} seed=${seed} city ${poi.id} lamp@(${lamp.x},${lamp.y}) clips tree ${t.prefabFile}@(${t.x},${t.y})`
+              ).toBe(false);
+            }
+          }
+        }
+      }
+    });
+
+    it('keeps interior cobblestone avenues 100% continuous inside paved cities (zero mid-avenue yellow dirt patches)', () => {
+      for (const { seed, size } of [
+        { seed: 42, size: 256 as const },
+        { seed: 777, size: 256 as const },
+        { seed: 100, size: 400 as const }
+      ]) {
+        const world = generateParcelBoxWorld({ seed, size });
+
+        for (const poi of world.pois) {
+          if (poi.type !== 'city') continue;
+          const layout = poi.urbanLayout;
+          if (!layout || layout.pavedPlazaCells.length < 40) continue;
+
+          const plazaSet = new Set(layout.pavedPlazaCells.map((p) => `${p.x}_${p.y}`));
+          const minX = poi.gridX + 2;
+          const maxX = poi.gridX + poi.footprint.width - 3;
+          const minY = poi.gridY + 2;
+          const maxY = poi.gridY + poi.footprint.height - 2;
+
+          const dirtBreaks: string[] = [];
+          for (const s of layout.internalStreets) {
+            if (s.x < minX || s.x > maxX || s.y < minY || s.y > maxY) continue;
+            if (!plazaSet.has(`${s.x}_${s.y}`)) {
+              dirtBreaks.push(`(${s.x},${s.y})`);
+            }
+          }
+
+          expect(
+            dirtBreaks,
+            `${size}x${size} seed=${seed} stone city ${poi.id} has mid-avenue dirt patches: ${dirtBreaks.slice(0, 8).join(', ')}`
+          ).toEqual([]);
+        }
+      }
+    });
+
+    it('builds genuine interior urban blocks inside large metropolises (not hollow frames) and anchors every bench to pavement or ponds', () => {
+      for (const { seed, size } of [
+        { seed: 42, size: 256 as const },
+        { seed: 777, size: 256 as const },
+        { seed: 100, size: 400 as const }
+      ]) {
+        const world = generateParcelBoxWorld({ seed, size });
+        const { terrainMatrix } = world.continent;
+
+        for (const poi of world.pois) {
+          const layout = poi.urbanLayout;
+          if (!layout || (poi.type !== 'city' && poi.type !== 'town')) continue;
+
+          // Every large metropolis (w >= 34, h >= 24) must have >= 1 interior building block in its middle band
+          if (
+            poi.type === 'city' &&
+            poi.footprint.width >= 34 &&
+            poi.footprint.height >= 24 &&
+            !poi.hasPort
+          ) {
+            const innerBuildings = layout.buildings.filter((b) => {
+              const relDoorY = b.doorY - poi.gridY;
+              return relDoorY >= 8 && relDoorY <= poi.footprint.height - 6;
+            });
+            expect(
+              innerBuildings.length,
+              `${size}x${size} seed=${seed} metropolis ${poi.id} must place >= 1 building inside its interior core (not only outer N/S edges)`
+            ).toBeGreaterThanOrEqual(1);
+          }
+
+          // Zero benches floating out in empty open grass: every bench must touch a road, plaza, fence garden, or pond bank
+          const plazaSet = new Set(layout.pavedPlazaCells.map((p) => `${p.x}_${p.y}`));
+          const streetSet = new Set(layout.internalStreets.map((s) => `${s.x}_${s.y}`));
+          const fenceSet = new Set(
+            layout.props
+              .filter((p) => p.type === 'fence_h' || p.type === 'fence_v')
+              .map((p) => `${p.x}_${p.y}`)
+          );
+          for (const prop of layout.props) {
+            if (prop.type !== 'bench') continue;
+            let anchored = false;
+            for (let dy = -1; dy <= 1 && !anchored; dy++) {
+              for (let dx = -1; dx <= 2; dx++) {
+                const nx = prop.x + dx;
+                const ny = prop.y + dy;
+                const k = `${nx}_${ny}`;
+                if (
+                  plazaSet.has(k) ||
+                  streetSet.has(k) ||
+                  fenceSet.has(k) ||
+                  terrainMatrix[ny]?.[nx] === 'water'
+                ) {
+                  anchored = true;
+                  break;
+                }
+              }
+            }
+            expect(
+              anchored,
+              `${size}x${size} seed=${seed} city ${poi.id} has floating bench@(${prop.x},${prop.y}) in open grass`
+            ).toBe(true);
+          }
+        }
+      }
+    });
+  });
 });

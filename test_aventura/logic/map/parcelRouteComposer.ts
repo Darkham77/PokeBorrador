@@ -825,11 +825,17 @@ function decorateSegmentByPersonality(
         board.canClaimOpenGrass(cx, cy, 2, 1) &&
         board.tryClaimProp(cx, cy, 2, 1, 0, 'flower', ROUTE_DECOR_ALLOWED)
       ) {
-        const pairSapling = rng() < 0.25;
+        const sx = cx + 1;
+        const adjTallGrass =
+          (tallGrassGrid[cy - 1]?.[sx] ? 1 : 0) +
+          (tallGrassGrid[cy + 1]?.[sx] ? 1 : 0) +
+          (tallGrassGrid[cy]?.[sx - 1] ? 1 : 0) +
+          (tallGrassGrid[cy]?.[sx + 1] ? 1 : 0);
+        const pairSapling = adjTallGrass < 2 && rng() < 0.25;
         wildernessProps.push({ type: 'flower', x: cx, y: cy, prefabFile: 'poke_flowers_red.png' });
         wildernessProps.push({
           type: pairSapling ? 'bush' : 'flower',
-          x: cx + 1,
+          x: sx,
           y: cy,
           prefabFile: pairSapling ? 'poke_tree_sapling.png' : 'poke_flowers_red.png'
         });

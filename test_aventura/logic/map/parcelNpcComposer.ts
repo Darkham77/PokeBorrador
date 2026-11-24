@@ -71,9 +71,14 @@ const NPC_TUNING = {
   borderMargin: 4,
   minSpacingChebyshev: 8,
   minWalkableNeighbors: 2,
-  maxNpcsSmall: 10,
-  maxNpcsMedium: 22,
-  maxNpcsLarge: 36,
+  maxNpcsSmall: 16,
+  maxNpcsMedium: 44,
+  maxNpcsLarge: 76,
+  largeCityNpcMinW: 34,
+  mediumCityNpcMinW: 26,
+  largeCityTargetNpcs: 3,
+  mediumCityTargetNpcs: 2,
+  smallCityTargetNpcs: 1,
   mediumSizeThreshold: 200,
   largeSizeThreshold: 320,
   mountainScanRadius: 6,
@@ -698,6 +703,102 @@ function resolveNpcScaleTier(dim: number): NpcScaleTier {
   return 'small';
 }
 
+function countNpcsInBox(placed: readonly WorldNpcPlacement[], box: RectBox): number {
+  let count = 0;
+  for (const n of placed) {
+    if (n.x >= box.x && n.x < box.x + box.w && n.y >= box.y && n.y < box.y + box.h) {
+      count++;
+    }
+  }
+  return count;
+}
+
+const ROAD_NEAR_RADIUS = 2 as const;
+
+function isNearRoadTile(pathGrid: readonly (readonly boolean[])[], x: number, y: number): boolean {
+  for (let dy = -ROAD_NEAR_RADIUS; dy <= ROAD_NEAR_RADIUS; dy++) {
+    for (let dx = -ROAD_NEAR_RADIUS; dx <= ROAD_NEAR_RADIUS; dx++) {
+      if (pathGrid[y + dy]?.[x + dx]) return true;
+    }
+  }
+  return false;
+}
+
+const URBAN_CITIZEN_POOL: readonly WorldNpcArchetype[] = [
+  'youngster',
+  'lass',
+  'picnicker',
+  'camper'
+] as const;
+
+/**
+ * Populates towns, cities, and metropolises with lively, context-authentic citizens
+ * (e.g. 3+ in large Metropolises, lakeside Fishermen at urban ponds, boulevard walkers)
+ * strictly enforcing >= 8 tile spacing and zero road/doorstep obstruction.
+ */
+function placeUrbanCitizens(state: NpcPlacementState): void {
+  const { continent, blueprint, pathGrid, rng } = state.input;
+
+  for (const city of blueprint.cities) {
+    if (city.personality === 'league_sanctuary') continue;
+    const { box } = city;
+    const target =
+      box.w >= NPC_TUNING.largeCityNpcMinW
+        ? NPC_TUNING.largeCityTargetNpcs
+        : box.w >= NPC_TUNING.mediumCityNpcMinW
+          ? NPC_TUNING.mediumCityTargetNpcs
+          : NPC_TUNING.smallCityTargetNpcs;
+
+    let current = countNpcsInBox(state.placed, box);
+    if (current >= target) continue;
+
+    const pondSpots: { x: number; y: number; facing: CardinalDirection }[] = [];
+    const boulevardSpots: GridPoint[] = [];
+    const lawnSpots: GridPoint[] = [];
+
+    for (let y = box.y + 2; y <= box.y + box.h - 3; y++) {
+      for (let x = box.x + 2; x <= box.x + box.w - 3; x++) {
+        if (continent.terrainMatrix[y]?.[x] !== 'grass') continue;
+        const waterDir = findWaterFacing(continent, x, y);
+        if (waterDir) {
+          pondSpots.push({ x, y, facing: waterDir });
+          continue;
+        }
+        if (isNearRoadTile(pathGrid, x, y)) {
+          boulevardSpots.push({ x, y });
+        } else {
+          lawnSpots.push({ x, y });
+        }
+      }
+    }
+
+    // 1. Place a Fisherman overlooking any freshwater urban pond!
+    for (const p of shuffleDeterministic(pondSpots, rng)) {
+      if (current >= target) break;
+      if (tryCommitNpc(state, 'fisherman', p.x, p.y, p.facing, 'urban_pond_angler')) {
+        current++;
+        break;
+      }
+    }
+
+    // 2. Fill remaining citizen slots along city sidewalks, plazas, and parks
+    const orderedCandidates = [
+      ...shuffleDeterministic(boulevardSpots, rng),
+      ...shuffleDeterministic(lawnSpots, rng)
+    ];
+    let pickOffset = Math.floor(rng() * URBAN_CITIZEN_POOL.length);
+    for (const c of orderedCandidates) {
+      if (current >= target || state.placed.length >= state.maxTotal) break;
+      const archetype = URBAN_CITIZEN_POOL[pickOffset % URBAN_CITIZEN_POOL.length]!;
+      const facing = computeRoadFacing(pathGrid, c.x, c.y, 'south');
+      if (tryCommitNpc(state, archetype, c.x, c.y, facing, 'urban_citizen')) {
+        current++;
+        pickOffset++;
+      }
+    }
+  }
+}
+
 /**
  * Populates geographically authentic, properly oriented FireRed trainers and NPCs
  * across the finished Parcel-First world.
@@ -719,6 +820,7 @@ export function composeParcelWorldNpcs(
   placeMountainHikers(state, quota.hikers);
   placeSailorsAndBikers(state, quota.sailors, quota.bikers);
   placeScientistsAndElites(state, quota.scientists, quota.elites);
+  placeUrbanCitizens(state);
   placeForestCampersAndRouteTrainers(state, quota.bugs, quota.campers);
 
   return state.placed;
