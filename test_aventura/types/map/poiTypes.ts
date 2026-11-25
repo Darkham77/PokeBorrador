@@ -170,12 +170,62 @@ export interface SettlementCurbPlacement {
 export const URBAN_ROAD_MATERIALS = ['dirt', 'paved', 'asphalt', 'stone', 'wood', 'brick'] as const;
 export type UrbanRoadMaterial = (typeof URBAN_ROAD_MATERIALS)[number];
 
+export const URBAN_FLOOR_STYLES = [
+  'classic_lawn',
+  'full_stone_metropolis',
+  'coastal_sand_plaza'
+] as const;
+export type UrbanFloorStyle = (typeof URBAN_FLOOR_STYLES)[number];
+
+export const URBAN_PERIMETER_FRAMES = [
+  'open_natural',
+  'mountain_amphitheater',
+  'deep_forest_enclave',
+  'walled_perimeter',
+  'waterfront_moat'
+] as const;
+export type UrbanPerimeterFrame = (typeof URBAN_PERIMETER_FRAMES)[number];
+
+export const URBAN_GARDEN_FOCUSES = [
+  'gated_pokemon_park',
+  'enclosed_house_yards',
+  'pond_sanctuary',
+  'fountain_plaza',
+  'market_crates'
+] as const;
+export type UrbanGardenFocus = (typeof URBAN_GARDEN_FOCUSES)[number];
+
+const URBAN_FENCE_STYLES = ['white_picket', 'wood_rail'] as const;
+export type UrbanFenceStyle = (typeof URBAN_FENCE_STYLES)[number];
+
+const URBAN_PERIMETER_WALL_STYLES = [
+  'white_picket',
+  'wood_rail',
+  'urban_hedge',
+  'urban_railing'
+] as const;
+export type UrbanPerimeterWallStyle = (typeof URBAN_PERIMETER_WALL_STYLES)[number];
+
+export interface UrbanGenome {
+  readonly floorStyle: UrbanFloorStyle;
+  readonly perimeterFrame: UrbanPerimeterFrame;
+  readonly gardenFocus: UrbanGardenFocus;
+  readonly fenceStyle: UrbanFenceStyle;
+  readonly perimeterWallStyle?: UrbanPerimeterWallStyle;
+}
+
 export interface SettlementLayoutResult {
   readonly nodeId: DisplayText;
   readonly buildings: readonly UrbanBuildingPlacement[];
   readonly props: readonly UrbanPropPlacement[];
   readonly internalStreets: readonly { readonly x: number; readonly y: number }[];
   readonly pavedPlazaCells: readonly { readonly x: number; readonly y: number }[];
+  readonly parkBedRects?: readonly {
+    readonly x: number;
+    readonly y: number;
+    readonly w: number;
+    readonly h: number;
+  }[];
   readonly curbs?: readonly SettlementCurbPlacement[];
   readonly roadMaterial?: UrbanRoadMaterial;
 }
@@ -204,6 +254,7 @@ export interface POINode {
   readonly isTransitCaveExit?: boolean;
   readonly transitTargetId?: DisplayText;
   readonly urbanTheme?: DisplayText;
+  readonly urbanGenome?: UrbanGenome;
 }
 
 export interface RouteWaypoint {

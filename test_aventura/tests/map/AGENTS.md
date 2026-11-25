@@ -28,8 +28,8 @@ Testing / QA Engineers.
 - Validate alpha transparency blending for paths on macro biomes and ground terrain under mountain outer corners (`macroBiomePathAndMountainCorners.test.ts`).
 - Validate highland vegetation and decorative rock props consistency (`mintHighlandVegetationAndProps.test.ts`).
 - Validate creative Continent Map brush targets, open-field `manualPathGrid` visibility, bridge masking, Bresenham lines, flood-fill caps, eyedropper priority, delta Undo/Redo, and sparse JSON persistence (`continentPaintEngine.test.ts`).
-- Validate Parcel-First ("Cajas") 128x128 & 256x256 world invariants: 0 autotile defects, 6 regional climate archetypes, Studio slider sensitivity, FireRed Option A ground discipline, banned sprite blacklist, Oak's Lab & Pokémon League placement, and Surf Island isolation (`parcelBoxWorldEngine.test.ts`).
-- Validate the 15 Map Golden Rules across procedural and canonical Kanto/Johto presets (`mapGoldenRulesJudge.test.ts`).
+- Validate Parcel-First ("Cajas") 128x128, 256x256, and 400x400 world invariants (`parcelBoxWorldEngine.test.ts`): 0 autotile defects, 6 regional climate archetypes, Studio slider sensitivity, FireRed Option A ground discipline, banned sprite blacklist, Oak's Lab & Pokémon League placement, Surf Island isolation, Block 4A.4–4A.6 10-typology cities, composable `UrbanGenome` (`full_stone_metropolis` walled perimeter flush stone paving, `coastal_sand_plaza` proximity, `wood_rail` vs `white_picket` coherence, `urban_hedge`/`urban_railing`), anti-repetition caps, and Option 3 `merrp` overworld Pokémon.
+- Validate the 15 Map Golden Rules across procedural and canonical Kanto/Johto presets (`mapGoldenRulesJudge.test.ts`, enforcing bounded walled-stone city paving in Rule 4).
 
 ## Verification
 

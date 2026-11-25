@@ -244,12 +244,25 @@ function findGhostPlazaCells(result: RegionalGenerationPipelineResult): readonly
     const plazaCells = poi.urbanLayout?.pavedPlazaCells ?? [];
     if (plazaCells.length === 0) continue;
     const buildings = poi.urbanLayout?.buildings ?? [];
+    const isWalledFullStone =
+      poi.urbanGenome?.floorStyle === 'full_stone_metropolis' &&
+      poi.urbanGenome?.perimeterFrame === 'walled_perimeter';
 
     for (const cell of plazaCells) {
       if (buildings.length === 0) {
         violations.push(`${poi.id}@(${cell.x},${cell.y}:no-buildings)`);
         continue;
       }
+      const inParcelBox =
+        cell.x >= poi.gridX &&
+        cell.x < poi.gridX + poi.footprint.width &&
+        cell.y >= poi.gridY &&
+        cell.y < poi.gridY + poi.footprint.height;
+      const maxAllowedDist =
+        isWalledFullStone && inParcelBox
+          ? MAX_PLAZA_DISTANCE_TO_BUILDING * 2
+          : MAX_PLAZA_DISTANCE_TO_BUILDING;
+
       let minDist = Infinity;
       for (const b of buildings) {
         const clampedX = Math.max(b.x, Math.min(cell.x, b.x + b.width - 1));
@@ -257,7 +270,7 @@ function findGhostPlazaCells(result: RegionalGenerationPipelineResult): readonly
         const dist = Math.abs(cell.x - clampedX) + Math.abs(cell.y - clampedY);
         if (dist < minDist) minDist = dist;
       }
-      if (minDist > MAX_PLAZA_DISTANCE_TO_BUILDING) {
+      if (minDist > maxAllowedDist) {
         violations.push(`${poi.id}@(${cell.x},${cell.y}:dist=${minDist})`);
       }
     }

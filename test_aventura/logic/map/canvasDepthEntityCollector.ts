@@ -433,16 +433,22 @@ export function collectStandingDepthEntities(
     }
   }
 
-  // 6a-5. Context-Aware Overworld Trainers & NPCs
+  // 6a-5. Context-Aware Overworld Trainers & NPCs & GBA 2x Overworld Pokemon
   if (options?.npcs) {
+    const POKEMON_SPRITE_X_OFFSET_PX = 16;
+    const POKEMON_SPRITE_Y_OFFSET_PX = 32;
     for (const npc of options.npcs) {
       if (!isPointWithinMargin(npc.x, npc.y, scanBounds, 1, 1, 2, 1)) continue;
       if (buildingFootprintMask[npc.y]?.[npc.x]) continue;
+      const isPokemonCompanion = npc.archetype === 'pokemon_companion';
       const isWideSideSprite =
         npc.archetype === 'biker' && (npc.facing === 'east' || npc.facing === 'west');
-      const px =
-        npc.x * CANVAS_TILE_SIZE - (isWideSideSprite ? CANVAS_RENDERER.NPC_WIDE_X_OFFSET_PX : 0);
-      const py = npc.y * CANVAS_TILE_SIZE - CANVAS_RENDERER.NPC_Y_OFFSET_PX;
+      const px = isPokemonCompanion
+        ? npc.x * CANVAS_TILE_SIZE - POKEMON_SPRITE_X_OFFSET_PX
+        : npc.x * CANVAS_TILE_SIZE - (isWideSideSprite ? CANVAS_RENDERER.NPC_WIDE_X_OFFSET_PX : 0);
+      const py = isPokemonCompanion
+        ? npc.y * CANVAS_TILE_SIZE - POKEMON_SPRITE_Y_OFFSET_PX
+        : npc.y * CANVAS_TILE_SIZE - CANVAS_RENDERER.NPC_Y_OFFSET_PX;
       standingEntities.push({
         file: npc.prefabFile,
         px,

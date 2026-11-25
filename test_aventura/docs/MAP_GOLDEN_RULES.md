@@ -38,7 +38,7 @@ Instead of throwing random terrain/mountains/water first and trying to squeeze c
 3. **Zero Buildings on Cliffs, Water, or Beach Sand**:
    - No building footprint cell may overlap a mountain cliff, water cell, or loose beach sand. Every building doorway (`doorX, doorY + 1`) must remain unobstructed and connected to the local street/path.
 4. **Zero Ghost Stone Plazas**:
-   - Urban cobblestone/paved plaza tiles (`pavedPlazaCells`) may only exist inside a settlement footprint adjacent to real buildings—never as empty slabs stranded in forests or wilderness.
+   - Urban cobblestone/paved plaza tiles (`pavedPlazaCells`) may only exist inside a settlement footprint adjacent to real buildings (`<= 6` tiles on open plazas, or up to the enclosed outer wall within parcel bounds `<= 12` tiles on `full_stone_metropolis` + `walled_perimeter` cities)—never as empty slabs stranded in forests or wilderness.
 5. **Zero Beach Fences or Blocked Exits**:
    - Fences and decorative bush rows may never be stamped on beach sand cells or blocking route entrances, doorways, or stair landings.
 6. **Hermetic Route Gatehouses**:
@@ -88,7 +88,8 @@ Instead of throwing random terrain/mountains/water first and trying to squeeze c
 - **Completed — Block 3 (3A + 3B, `v0.8.0`, `124/124` test files / `915/915` tests passing, `✨ Auto-Sanar (0)`)**:
   1. **Block 3A**: Promoted Parcel-First ("Cajas") as the primary Continent Studio generator across `128²`, `256²`, and `400²` (`parcelFreeLayoutScale.ts`, `6×6` lattice @ 400) with regional climate selector (`climateArchetype`), canonical `Kanto`/`Johto` presets, and full `mapGoldenRulesJudge.test.ts` coverage (`136/136`).
   2. **Block 3B**: Added both-flank maritime Surf channel rock framing (`maritimeBarrierEngine.ts`), iconic route sub-zones (`parcelRouteSubzones.ts`: Viridian forest labyrinth ribs, Silence-Bridge approach signs, alpine lookouts), 13 context-aware 4-direction FireRed NPC archetypes (`parcelNpcComposer.ts` + 52 sprites in `canon/npcs/`), and SHA-256/1:1 deduplicated 2nd-batch Kanto prefabs (`house_pewter_slate` 5x5, complete `11x7` `power_plant` from `firered_route_10.png`, `poke_pot_clay_urn.png`, `poke_signpost_wood_small.png`, and docked `poke_ship_seagallop_east/west.png`).
-- **Planned — Block 4 (Game Freak Level-Design Overhaul)**:
-  1. **Block 4A (Compact Identity-Rich Cities)**: Tight building blocks with doors opening directly onto avenues, 3–4 tile stone avenues in metropolises, urban ponds, integrated mountain cliffs, wall-to-wall patio fences, and zero dead-end street stubs.
-  2. **Block 4B (Puzzle-Driven Distinct Routes)**: Archetype-defining route geometry (internal cliff spurs & ledges in `mountain_pass`, wall-to-wall Route-1 ledge/tall-grass belts, branching dense forest labyrinths, zigzag bridge islets, organic meandering rivers, zero floating fences or duplicate signs).
-  3. **Block 4C (Route Life & Exploration Rewards)**: Higher tactical trainer density (2–5 per route) and visible ground item Poké Balls rewarding detours behind HM Cut trees, ledges, and forest forks.
+- **Completed — Block 4A (4A–4A.6: Composable GBA Cities, Beaches, Coherent Perimeters & Living Overworld Pokémon)**:
+  - Compact 10-typology GBA/Johto/Hoenn districts (`parcelCityGridTypologies.ts`, `parcelCityOrganicTypologies.ts`), 4-axis composable urban genome (`parcelCityPalettes.ts`, banning `highland_gravel` and rustic wood rails in stone cities), geographically varied beaches (`ensureCoastalSand2x2Backing`), merged `CANONICAL_SAND_BEACH_BRUSH` coastal cities, complete 4-corner flush `urban_hedge` / `urban_railing` stone perimeters, anti-repetition caps (`<= 2` urns, unique city Pokémon), and Option 3 `merrp` overworld Pokémon (`parcelPokemonComposer.ts`).
+- **Next — Block 4B & 4C (Puzzle-Driven Routes & Exploration Rewards)**:
+  1. **Block 4B (Puzzle-Driven Distinct Routes)**: Archetype-defining route geometry (internal cliff spurs & ledges in `mountain_pass`, wall-to-wall Route-1 ledge/tall-grass belts, branching dense forest labyrinths, zigzag bridge islets, organic meandering rivers, zero floating fences or duplicate signs).
+  2. **Block 4C (Route Life & Exploration Rewards)**: Higher tactical trainer density (2–5 per route) and visible ground item Poké Balls rewarding detours behind HM Cut trees, ledges, and forest forks.

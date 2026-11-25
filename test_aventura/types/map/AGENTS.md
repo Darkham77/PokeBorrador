@@ -27,7 +27,7 @@ Frontend Engineers / Map Systems Architects.
 - [`kantoGridModel.ts`](./kantoGridModel.ts): Grid coordinates and spatial model contracts for Kanto regional map.
 - [`kantoTileEngineTypes.ts`](./kantoTileEngineTypes.ts): Canonical type contracts and interfaces for Kanto tile rendering, autotile layouts, and prefabs.
 - [`mapLenses.ts`](./mapLenses.ts): Module implementation.
-- [`poiTypes.ts`](./poiTypes.ts): Module implementation.
+- [`poiTypes.ts`](./poiTypes.ts): POI nodes, gateways, urban layout contracts, and composable `UrbanGenome` domain unions (`UrbanFloorStyle`, `UrbanPerimeterFrame`, `UrbanGardenFocus`, `UrbanFenceStyle`, `UrbanPerimeterWallStyle`).
 - [`pokemonGraphTypes.ts`](./pokemonGraphTypes.ts): Module implementation.
 - [`proceduralMapTypes.ts`](./proceduralMapTypes.ts): Canonical type contracts for procedural map generation, tiles, layers, collision matrices, spawns, and warps.
 

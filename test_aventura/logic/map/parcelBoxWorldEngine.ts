@@ -21,6 +21,10 @@
 import type { DisplayText } from '@francogp/auditor';
 
 import type { POINode, RouteEdge } from '../../types/map/poiTypes.ts';
+import {
+  buildBuildingProtectionMask,
+  isBlockedPathElevationCell
+} from './autotileDefectScanner.ts';
 import { isValidFishingBalcony } from './canonicalBridgeEngine.ts';
 import {
   buildZeroCopyPreviewBuffer,
@@ -29,7 +33,7 @@ import {
 import { carveOrganicLake, carveRiverSystem } from './continent/riverHydrographyEngine.ts';
 import type { ContinentMapResult, MountainStairLocation } from './continentGenerator.ts';
 import {
-  distributePerimeterBeach,
+  distributeGeographicVariableBeach,
   reclaimInteriorSandToGrass
 } from './continentSculptingEngine.ts';
 import { compileGeologicalAutotiling } from './geologicalAutotilingEngine.ts';
@@ -44,7 +48,12 @@ import { resolveMountainMapGrid } from './mountainAutotileEngine.ts';
 import { SimplexNoise } from './noise/simplexNoise.ts';
 import { findStairCandidates } from './organicMountainGenerator.ts';
 import { composeParcelCity, type RegionalUniqueLandmarkFlags } from './parcelCityComposer.ts';
-import { carveUrbanCityPonds } from './parcelCityDistricts.ts';
+import { carveVariedUrbanCityPonds, type UrbanPondPlan } from './parcelCityGreenSpaces.ts';
+import {
+  assignRegionalCityTypologies,
+  type CityDesignAssignment,
+  type UrbanTypologyId
+} from './parcelCityPalettes.ts';
 import {
   REGION_CLIMATE_ARCHETYPES,
   resolveRegionalClimateProfile,
@@ -187,7 +196,8 @@ const PARCEL_ENGINE_TUNING = {
   smallRouteDist: 16,
   gateFlankScanNeg: 18,
   gateFlankScanPosH: 16,
-  gateFlankScanPosV: 17
+  gateFlankScanPosV: 17,
+  maxVariableBeachReclaim: 9
 } as const;
 
 const PINE_FILE = 'poke_tree_pine_small.png';
@@ -677,13 +687,14 @@ function sanitizeCoastalSandAndGrass(
 
 function sculptOrganicRegionTerrain(
   bp: ParcelRegionBlueprint,
-  profile: RegionalClimateProfile
+  profile: RegionalClimateProfile,
+  cityAssignments: ReadonlyMap<DisplayText, CityDesignAssignment>
 ): {
   readonly terrainMatrix: WaterTerrainKind[][];
   readonly heightmap: number[][];
   readonly placedStairs: MountainStairLocation[];
   readonly caveSites: readonly SculptedCaveSite[];
-  readonly urbanPondsByCity: ReadonlyMap<DisplayText, RectBox>;
+  readonly urbanPondsByCity: ReadonlyMap<DisplayText, UrbanPondPlan>;
 } {
   const { width: W, height: H, seed, cities, routes, portDockOrigin, massifs, bayCutouts } = bp;
   const oceanPct = profile.coastalWaterLevel;
@@ -951,10 +962,10 @@ function sculptOrganicRegionTerrain(
     }
   }
 
-  // 5. Sanitize ocean coastlines & paint clean 3-tile golden perimeter beach BEFORE freshwater rivers
+  // 5. Sanitize ocean coastlines & paint variable geographic beaches BEFORE freshwater rivers
   const sanitizedOcean = sanitizeWaterTerrainMatrix(terrainMatrix);
   const mutableTerrain = sanitizedOcean.map((row) => [...row]);
-  distributePerimeterBeach(mutableTerrain, 3, { seed, variableBeach: false });
+  distributeGeographicVariableBeach(mutableTerrain, 3, seed);
 
   const portGateBox: RectBox = {
     x: portDockOrigin.x,
@@ -1037,7 +1048,7 @@ function sculptOrganicRegionTerrain(
   }
   // Keep both dry-land shore abutments of every Long Coastal Silence Bridge pure grass (0 pinched sand!)
   clearCoastalBridgeAbutmentSand(mutableTerrain, routes, W, H);
-  reclaimInteriorSandToGrass(mutableTerrain, 4);
+  reclaimInteriorSandToGrass(mutableTerrain, PARCEL_ENGINE_TUNING.maxVariableBeachReclaim);
   sanitizeCoastalSandAndGrass(
     mutableTerrain,
     coastalProtectedBoxes,
@@ -1568,9 +1579,56 @@ function sculptOrganicRegionTerrain(
     }
   }
 
-  const urbanPondsByCity = carveUrbanCityPonds(
+  // 6c. Carve flanking waterfront_moat perimeter canals for eligible Block 4A.5 cities (clear of gateways & sand)
+  const isDryGrassMoatPad = (
+    cx: number,
+    cy: number,
+    minX: number,
+    maxX: number,
+    minY: number,
+    maxY: number
+  ): boolean => {
+    for (let dy = -1; dy <= 1; dy++) {
+      for (let dx = -1; dx <= 1; dx++) {
+        const ny = cy + dy;
+        const nx = cx + dx;
+        const insideSpan = ny >= minY && ny <= maxY && nx >= minX && nx <= maxX;
+        if (mutableTerrain[ny]?.[nx] !== 'grass' && !insideSpan) return false;
+      }
+    }
+    return true;
+  };
+  for (const city of cities) {
+    if (city.elevation > 0 || city.hasPort || city.isSurfOnly) continue;
+    if (cityAssignments.get(city.id)?.genome.perimeterFrame !== 'waterfront_moat') continue;
+    const { x, y, w, h } = city.box;
+    const westGate = city.gateways.west !== undefined ? y + city.gateways.west : undefined;
+    const eastGate = city.gateways.east !== undefined ? y + city.gateways.east : undefined;
+    const tryPaintMoatSpan = (minX: number, maxX: number, minY: number, maxY: number): void => {
+      if (maxX - minX + 1 < 3 || maxY - minY + 1 < 3) return;
+      for (let cy = minY; cy <= maxY; cy++) {
+        for (let cx = minX; cx <= maxX; cx++) {
+          if (isProtectedFromFreshwater(cx, cy)) continue;
+          if (isDryGrassMoatPad(cx, cy, minX, maxX, minY, maxY)) {
+            mutableTerrain[cy]![cx] = 'water';
+          }
+        }
+      }
+    };
+    const wTopEnd = westGate !== undefined ? westGate - 3 : y + h - 3;
+    if (wTopEnd >= y + 2) tryPaintMoatSpan(x - 4, x - 2, y + 1, wTopEnd);
+    const eTopEnd = eastGate !== undefined ? eastGate - 3 : y + h - 3;
+    if (eTopEnd >= y + 2) tryPaintMoatSpan(x + w + 1, x + w + 3, y + 1, eTopEnd);
+  }
+
+  const cityTypologies = new Map<DisplayText, UrbanTypologyId>();
+  for (const [id, assign] of cityAssignments) {
+    cityTypologies.set(id, assign.typology);
+  }
+  const urbanPondsByCity = carveVariedUrbanCityPonds(
     mutableTerrain,
     cities,
+    cityTypologies,
     W,
     H,
     createParcelRng(seed * 2029 + 73)
@@ -1997,6 +2055,90 @@ function sculptOrganicRegionTerrain(
     }
   }
 
+  // 7c. Raise Pewter-style elevated Tier-1 city terraces + double stone stairs inside eligible City Boxes
+  for (const [, assignment] of cityAssignments) {
+    const terrace = assignment.terrace;
+    if (!terrace) continue;
+    const tb = terrace.box;
+    let allClear = true;
+    for (let cy = tb.y - 1; cy <= tb.y + tb.h + 1 && allClear; cy++) {
+      for (let cx = tb.x - 1; cx <= tb.x + tb.w; cx++) {
+        if (finalWaterSanitized[cy]?.[cx] !== 'grass' || (heightmap[cy]?.[cx] ?? 0) !== 0) {
+          allClear = false;
+          break;
+        }
+      }
+    }
+    if (!allClear) continue;
+    for (let cy = tb.y; cy < tb.y + tb.h; cy++) {
+      for (let cx = tb.x; cx < tb.x + tb.w; cx++) {
+        heightmap[cy]![cx] = 1;
+      }
+    }
+    placedStairs.push({ x: terrace.stairX, y: tb.y + tb.h - 1, tier: 1 });
+  }
+
+  // 7d. Carve U-shaped Tier-1 Mountain Amphitheater rims hugging cities with perimeterFrame === 'mountain_amphitheater'
+  if (isLarge256) {
+    for (const city of cities) {
+      if (city.elevation > 0 || city.hasPort || city.isSurfOnly) continue;
+      if (cityAssignments.get(city.id)?.genome.perimeterFrame !== 'mountain_amphitheater') continue;
+      const { x, y, w, h } = city.box;
+      const gNorth = city.gateways.north !== undefined ? x + city.gateways.north : undefined;
+      const gWest = city.gateways.west !== undefined ? y + city.gateways.west : undefined;
+      const gEast = city.gateways.east !== undefined ? y + city.gateways.east : undefined;
+
+      const isAmphCellSafe = (cx: number, cy: number): boolean => {
+        if (cx < 6 || cx >= W - 6 || cy < 6 || cy >= H - 8) return false;
+        if (gNorth !== undefined && Math.abs(cx - gNorth) <= 3 && cy <= y + 2) return false;
+        if (gWest !== undefined && Math.abs(cy - gWest) <= 3 && cx <= x + 2) return false;
+        if (gEast !== undefined && Math.abs(cy - gEast) <= 3 && cx >= x + w - 3) return false;
+        for (let dy = -2; dy <= 3; dy++) {
+          for (let dx = -2; dx <= 2; dx++) {
+            if (finalWaterSanitized[cy + dy]?.[cx + dx] !== 'grass') return false;
+          }
+        }
+        for (const r of routes) {
+          for (const seg of r.segments) {
+            if (
+              cx >= seg.x - 1 &&
+              cx < seg.x + seg.w + 1 &&
+              cy + 1 >= seg.y - 1 &&
+              cy <= seg.y + seg.h + 1
+            ) {
+              return false;
+            }
+          }
+        }
+        for (const other of cities) {
+          if (other.id === city.id) continue;
+          if (
+            cx >= other.box.x - 1 &&
+            cx < other.box.x + other.box.w + 1 &&
+            cy + 1 >= other.box.y - 1 &&
+            cy <= other.box.y + other.box.h + 1
+          ) {
+            return false;
+          }
+        }
+        return true;
+      };
+
+      const raiseAmphSpan = (minX: number, maxX: number, minY: number, maxY: number): void => {
+        for (let cy = minY; cy <= maxY; cy++) {
+          for (let cx = minX; cx <= maxX; cx++) {
+            if (isAmphCellSafe(cx, cy)) heightmap[cy]![cx] = 1;
+          }
+        }
+      };
+
+      // North crown behind the city + flanking west/east cliff walls
+      raiseAmphSpan(x - 3, x + w + 2, y - 4, y - 2);
+      raiseAmphSpan(x - 4, x - 2, y - 2, y + h - 4);
+      raiseAmphSpan(x + w + 1, x + w + 3, y - 2, y + h - 4);
+    }
+  }
+
   // Sanitize all elevation tiers (L = 3, 2, 1) against thin ridges, south jags, steep drops & 2x2 diagonal pinches!
   const sanitizeMountainTierPass = (tier: 1 | 2 | 3): boolean => {
     let changed = false;
@@ -2108,6 +2250,117 @@ function sculptOrganicRegionTerrain(
   };
 }
 
+function isNearElevatedCell(
+  heightmap: readonly (readonly number[])[],
+  x: number,
+  y: number,
+  radius: number
+): boolean {
+  for (let dy = -radius; dy <= radius; dy++) {
+    for (let dx = -radius; dx <= radius; dx++) {
+      if ((heightmap[y + dy]?.[x + dx] ?? 0) > 0) return true;
+    }
+  }
+  return false;
+}
+
+function isNearWaterOrSandCell(
+  terrainMatrix: readonly (readonly WaterTerrainKind[])[],
+  cx: number,
+  cy: number,
+  radius = 1
+): boolean {
+  for (let dy = -radius; dy <= radius; dy++) {
+    for (let dx = -radius; dx <= radius; dx++) {
+      const nt = terrainMatrix[cy + dy]?.[cx + dx];
+      if (nt === 'water' || nt === 'water_deep' || nt === 'sand') return true;
+    }
+  }
+  return false;
+}
+
+function computeMacroBiomeStats(
+  grid: readonly (readonly MacroBiome[])[],
+  W: number,
+  H: number
+): Record<MacroBiome, number> {
+  const stats: Record<MacroBiome, number> = {
+    temperate_meadow: 0,
+    mint_highland: 0,
+    viridian_forest: 0,
+    arid_desert: 0,
+    volcanic_plateau: 0
+  };
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) {
+      stats[grid[y]![x]!]++;
+    }
+  }
+  return stats;
+}
+
+function shouldPruneFlatBiomeCell(
+  biomeGrid: readonly (readonly MacroBiome[])[],
+  terrainMatrix: readonly (readonly WaterTerrainKind[])[],
+  x: number,
+  y: number,
+  W: number,
+  H: number
+): boolean {
+  const b = biomeGrid[y]![x]!;
+  const isSame = (cx: number, cy: number): boolean => {
+    if (cx < 0 || cx >= W || cy < 0 || cy >= H) return true;
+    return terrainMatrix[cy]?.[cx] === 'grass' && biomeGrid[cy]?.[cx] === b;
+  };
+  const sameN = isSame(x, y - 1);
+  const sameS = isSame(x, y + 1);
+  const sameW = isSame(x - 1, y);
+  const sameE = isSame(x + 1, y);
+  const sameNW = isSame(x - 1, y - 1);
+  const sameNE = isSame(x + 1, y - 1);
+  const sameSW = isSame(x - 1, y + 1);
+  const sameSE = isSame(x + 1, y + 1);
+
+  const isSliver = (!sameN && !sameS) || (!sameW && !sameE);
+  const sePinch = sameSE && !sameE && !sameS;
+  const swPinch = sameSW && !sameW && !sameS;
+  const nwPinch = sameNW && !sameW && !sameN;
+  const nePinch = sameNE && !sameE && !sameN;
+
+  const isEdge = !sameN || !sameS || !sameW || !sameE;
+  const missingDiags =
+    (sameN && sameW && !sameNW ? 1 : 0) +
+    (sameN && sameE && !sameNE ? 1 : 0) +
+    (sameS && sameW && !sameSW ? 1 : 0) +
+    (sameS && sameE && !sameSE ? 1 : 0);
+  const droppedInner = (isEdge && missingDiags >= 1) || missingDiags >= 2;
+  return isSliver || sePinch || swPinch || nwPinch || nePinch || droppedInner;
+}
+
+function sanitizeFlatMacroBiomeGrid(
+  biomeGrid: MacroBiome[][],
+  terrainMatrix: readonly (readonly WaterTerrainKind[])[],
+  heightmap: readonly (readonly number[])[],
+  W: number,
+  H: number
+): void {
+  for (let pass = 0; pass < PARCEL_ENGINE_TUNING.sanitizerMaxPasses; pass++) {
+    let changed = false;
+    for (let y = 1; y < H - 1; y++) {
+      for (let x = 1; x < W - 1; x++) {
+        if ((heightmap[y]?.[x] ?? 0) > 0) continue;
+        if (terrainMatrix[y]?.[x] !== 'grass') continue;
+        if (biomeGrid[y]![x] === 'temperate_meadow') continue;
+        if (shouldPruneFlatBiomeCell(biomeGrid, terrainMatrix, x, y, W, H)) {
+          biomeGrid[y]![x] = 'temperate_meadow';
+          changed = true;
+        }
+      }
+    }
+    if (!changed) break;
+  }
+}
+
 function buildMacroBiomeResult(
   terrainMatrix: readonly (readonly WaterTerrainKind[])[],
   heightmap: readonly (readonly number[])[],
@@ -2128,50 +2381,32 @@ function buildMacroBiomeResult(
     return false;
   };
 
-  const isNearElevated = (x: number, y: number, radius: number): boolean => {
-    for (let dy = -radius; dy <= radius; dy++) {
-      for (let dx = -radius; dx <= radius; dx++) {
-        if ((heightmap[y + dy]?.[x + dx] ?? 0) > 0) return true;
-      }
-    }
-    return false;
-  };
-
   // Authentic FireRed Ground Discipline (Option A):
-  //   - Uniform classic 'temperate_meadow' (poke_grass_plain.png) across all towns & routes (0 jarring seams!)
-  //   - 'volcanic_plateau' (poke_mountain_dirt_* gravel) ONLY as the Indigo Plateau courtyard at Pokémon League
-  //   - 'viridian_forest' (poke_grass_meadow_* soft light meadow) ONLY in subtle open route/forest clearings
-  //     strictly outside city boxes (NEVER slicing a town or building in half!)
+  //   - Uniform classic 'temperate_meadow' (poke_grass_plain.png) across standard towns & routes
+  //   - 'volcanic_plateau' gravel at Indigo Plateau & post-compose Highland Gravel courtyards
+  //   - 'viridian_forest' (poke_grass_meadow_* soft light meadow) ONLY in open route/forest clearings
   const biomeGrid: MacroBiome[][] = Array.from({ length: H }, (_, y) =>
     Array.from({ length: W }, (_, x): MacroBiome => {
       if ((heightmap[y]?.[x] ?? 0) > 0) return 'temperate_meadow';
       if (terrainMatrix[y]?.[x] !== 'grass') return 'temperate_meadow';
       if (!isLarge256) return 'temperate_meadow';
 
-      // Indigo Plateau ceremonial gravel courtyard strictly inside the Pokémon League Sanctuary box
       if (
         leagueCity &&
         x >= leagueCity.box.x + 2 &&
         x < leagueCity.box.x + leagueCity.box.w - 2 &&
         y >= leagueCity.box.y + 2 &&
         y < leagueCity.box.y + leagueCity.box.h - 2 &&
-        !isNearElevated(x, y, 1)
+        !isNearElevatedCell(heightmap, x, y, 1)
       ) {
         return 'volcanic_plateau';
       }
 
-      // Subtle soft meadow patches strictly outside cities, cliffs, beaches & water
-      let nearCoastOrWater = false;
-      for (let dy = -2; dy <= 2 && !nearCoastOrWater; dy++) {
-        for (let dx = -2; dx <= 2; dx++) {
-          const nt = terrainMatrix[y + dy]?.[x + dx];
-          if (nt === 'sand' || nt === 'water' || nt === 'water_deep') {
-            nearCoastOrWater = true;
-            break;
-          }
-        }
-      }
-      if (isInsideAnyCity(x, y) || isNearElevated(x, y, 2) || nearCoastOrWater) {
+      if (
+        isInsideAnyCity(x, y) ||
+        isNearElevatedCell(heightmap, x, y, 2) ||
+        isNearWaterOrSandCell(terrainMatrix, x, y, 2)
+      ) {
         return 'temperate_meadow';
       }
       const sx = Math.floor(x / 2) * 2;
@@ -2180,69 +2415,12 @@ function buildMacroBiomeResult(
     })
   );
 
-  // Exact fixpoint sanitizer matching autotileDefectScanner.ts (preserves valid concave inner corners!)
-  const isSameFlatBiome = (cx: number, cy: number, target: MacroBiome): boolean => {
-    if (cx < 0 || cx >= W || cy < 0 || cy >= H) return true;
-    return terrainMatrix[cy]?.[cx] === 'grass' && biomeGrid[cy]?.[cx] === target;
-  };
-
-  for (let pass = 0; pass < PARCEL_ENGINE_TUNING.sanitizerMaxPasses; pass++) {
-    let changed = false;
-    for (let y = 1; y < H - 1; y++) {
-      for (let x = 1; x < W - 1; x++) {
-        if ((heightmap[y]?.[x] ?? 0) > 0) continue;
-        if (terrainMatrix[y]?.[x] !== 'grass') continue;
-        const b = biomeGrid[y]![x]!;
-        if (b === 'temperate_meadow') continue;
-
-        const sameN = isSameFlatBiome(x, y - 1, b);
-        const sameS = isSameFlatBiome(x, y + 1, b);
-        const sameW = isSameFlatBiome(x - 1, y, b);
-        const sameE = isSameFlatBiome(x + 1, y, b);
-        const sameNW = isSameFlatBiome(x - 1, y - 1, b);
-        const sameNE = isSameFlatBiome(x + 1, y - 1, b);
-        const sameSW = isSameFlatBiome(x - 1, y + 1, b);
-        const sameSE = isSameFlatBiome(x + 1, y + 1, b);
-
-        const isSliver = (!sameN && !sameS) || (!sameW && !sameE);
-        const sePinch = sameSE && !sameE && !sameS;
-        const swPinch = sameSW && !sameW && !sameS;
-        const nwPinch = sameNW && !sameW && !sameN;
-        const nePinch = sameNE && !sameE && !sameN;
-
-        const isEdge = !sameN || !sameS || !sameW || !sameE;
-        const missingDiags =
-          (sameN && sameW && !sameNW ? 1 : 0) +
-          (sameN && sameE && !sameNE ? 1 : 0) +
-          (sameS && sameW && !sameSW ? 1 : 0) +
-          (sameS && sameE && !sameSE ? 1 : 0);
-        const droppedInner = (isEdge && missingDiags >= 1) || missingDiags >= 2;
-
-        if (isSliver || sePinch || swPinch || nwPinch || nePinch || droppedInner) {
-          biomeGrid[y]![x] = 'temperate_meadow';
-          changed = true;
-        }
-      }
-    }
-    if (!changed) break;
-  }
+  sanitizeFlatMacroBiomeGrid(biomeGrid, terrainMatrix, heightmap, W, H);
 
   const transitionBufferGrid: boolean[][] = Array.from({ length: H }, () =>
     Array.from({ length: W }, () => false)
   );
-  const stats: Record<MacroBiome, number> = {
-    temperate_meadow: 0,
-    mint_highland: 0,
-    viridian_forest: 0,
-    arid_desert: 0,
-    volcanic_plateau: 0
-  };
-  for (let y = 0; y < H; y++) {
-    for (let x = 0; x < W; x++) {
-      const b = biomeGrid[y]![x]!;
-      stats[b]++;
-    }
-  }
+  const stats = computeMacroBiomeStats(biomeGrid, W, H);
   return {
     biomeGrid,
     transitionBufferGrid,
@@ -2373,8 +2551,9 @@ function fillWildernessWithEcologicalForest(
     if (zone !== 'city_box' && zone !== 'route_box') return false;
     if (isNearMountain(tx + 1, ty + 1, 3) || isNearWaterOrBeach(tx + 1, ty + 1, 3)) return false;
     let nearOutside = false;
-    for (let dy = -2; dy <= 3; dy++) {
-      for (let dx = -2; dx <= 3; dx++) {
+    const outerScanPad = zone === 'city_box' ? 3 : 2;
+    for (let dy = -outerScanPad; dy <= outerScanPad + 1; dy++) {
+      for (let dx = -outerScanPad; dx <= outerScanPad + 1; dx++) {
         if (board.getZone(tx + dx, ty + dy) === 'none') nearOutside = true;
       }
     }
@@ -3339,36 +3518,61 @@ function sanitizeDirtPathSliversOnce(
   board: WorldOccupancyBoard,
   pathGrid: boolean[][],
   bridgeGrid: readonly (readonly boolean[])[],
-  continent: ContinentMapResult
+  continent: ContinentMapResult,
+  buildingMask: readonly (readonly boolean[])[],
+  stairBottomSet: ReadonlySet<string>,
+  clearedCells: Set<string>
 ): boolean {
-  const { width: W, height: H, terrainMatrix, heightmap, resolvedMountain } = continent;
+  const { width: W, height: H, terrainMatrix, heightmap } = continent;
   const isDirtPath = (x: number, y: number): boolean => {
     if (x < 0 || x >= W || y < 0 || y >= H) return false;
-    if (!pathGrid[y]?.[x] || bridgeGrid[y]?.[x]) return false;
-    const t = terrainMatrix[y]?.[x];
-    if (t === 'water' || t === 'water_deep') return false;
-    return !resolvedMountain.occupiedFootCells[y]?.[x];
+    if (!pathGrid[y]?.[x] || bridgeGrid[y]?.[x] || buildingMask[y]?.[x]) return false;
+    if (terrainMatrix[y]?.[x] !== 'grass') return false;
+    return !isBlockedPathElevationCell(heightmap, stairBottomSet, x, y);
+  };
+  const isNeighborConnectedPath = (x: number, y: number): boolean => {
+    if (x < 0 || x >= W || y < 0 || y >= H) return false;
+    if (bridgeGrid[y]?.[x]) return true;
+    if (buildingMask[y]?.[x]) return false;
+    return isDirtPath(x, y);
   };
   const tryWiden = (x: number, y: number): boolean => {
     if (x <= 1 || x >= W - 2 || y <= 1 || y >= H - 2) return false;
-    if (pathGrid[y]?.[x] || bridgeGrid[y]?.[x] || board.getZone(x, y) === 'none') return false;
-    const t = terrainMatrix[y]?.[x];
-    if (t !== 'grass' && t !== 'sand') return false;
-    if ((heightmap[y]?.[x] ?? 0) !== 0 || resolvedMountain.occupiedFootCells[y]?.[x]) return false;
+    if (clearedCells.has(`${x}_${y}`)) return false;
+    if (
+      pathGrid[y]?.[x] ||
+      bridgeGrid[y]?.[x] ||
+      buildingMask[y]?.[x] ||
+      board.getZone(x, y) === 'none'
+    ) {
+      return false;
+    }
+    if (terrainMatrix[y]?.[x] !== 'grass') return false;
+    if (isBlockedPathElevationCell(heightmap, stairBottomSet, x, y)) return false;
     if (board.getOwner(x, y) !== 'grass_open') return false;
     pathGrid[y]![x] = true;
     board.setOwner(x, y, 'road');
     return true;
   };
+  const clearCell = (x: number, y: number): void => {
+    pathGrid[y]![x] = false;
+    clearedCells.add(`${x}_${y}`);
+    if (board.getOwner(x, y) === 'road') board.setOwner(x, y, 'grass_open');
+  };
 
   let changed = false;
   for (let y = 1; y < H - 1; y++) {
     for (let x = 1; x < W - 1; x++) {
-      if (!isDirtPath(x, y)) continue;
-      const n = isDirtPath(x, y - 1);
-      const s = isDirtPath(x, y + 1);
-      const w = isDirtPath(x - 1, y);
-      const e = isDirtPath(x + 1, y);
+      if (!pathGrid[y]?.[x] || bridgeGrid[y]?.[x] || buildingMask[y]?.[x]) continue;
+      if (!isDirtPath(x, y)) {
+        clearCell(x, y);
+        changed = true;
+        continue;
+      }
+      const n = isNeighborConnectedPath(x, y - 1);
+      const s = isNeighborConnectedPath(x, y + 1);
+      const w = isNeighborConnectedPath(x - 1, y);
+      const e = isNeighborConnectedPath(x + 1, y);
       const isVertSliver = !w && !e;
       const isHorizSliver = !n && !s;
       const widenedSliver =
@@ -3378,10 +3582,10 @@ function sanitizeDirtPathSliversOnce(
         changed = true;
         continue;
       }
-      const nw = isDirtPath(x - 1, y - 1);
-      const ne = isDirtPath(x + 1, y - 1);
-      const sw = isDirtPath(x - 1, y + 1);
-      const se = isDirtPath(x + 1, y + 1);
+      const nw = isNeighborConnectedPath(x - 1, y - 1);
+      const ne = isNeighborConnectedPath(x + 1, y - 1);
+      const sw = isNeighborConnectedPath(x - 1, y + 1);
+      const se = isNeighborConnectedPath(x + 1, y + 1);
       const isEdge = !n || !s || !w || !e;
       const missingDiags =
         (n && w && !nw ? 1 : 0) +
@@ -3401,8 +3605,7 @@ function sanitizeDirtPathSliversOnce(
       }
       const pinch = (se && !e && !s) || (sw && !w && !s) || (nw && !w && !n) || (ne && !e && !n);
       if (isVertSliver || isHorizSliver || pinch || droppedInner) {
-        pathGrid[y]![x] = false;
-        if (board.getOwner(x, y) === 'road') board.setOwner(x, y, 'grass_open');
+        clearCell(x, y);
         changed = true;
       }
     }
@@ -3419,8 +3622,15 @@ function sanitizePathGridSlivers(
   bridgeGrid: boolean[][],
   continent: ContinentMapResult,
   portDockBridgeKeys: ReadonlySet<string>,
-  silenceBridgeKeys: Set<string>
+  silenceBridgeKeys: Set<string>,
+  pois: readonly POINode[]
 ): void {
+  const buildingMask = buildBuildingProtectionMask(continent.width, continent.height, pois);
+  const stairBottomSet = new Set<string>();
+  for (const st of continent.placedStairs) {
+    stairBottomSet.add(`${st.x}_${st.y + 1}`);
+    stairBottomSet.add(`${st.x + 1}_${st.y + 1}`);
+  }
   for (let pass = 0; pass < PARCEL_ENGINE_TUNING.sanitizerMaxPasses; pass++) {
     if (
       !sanitizeBridgeSliversOnce(
@@ -3435,8 +3645,21 @@ function sanitizePathGridSlivers(
       break;
     }
   }
+  const clearedCells = new Set<string>();
   for (let pass = 0; pass < PARCEL_ENGINE_TUNING.sanitizerMaxPasses; pass++) {
-    if (!sanitizeDirtPathSliversOnce(board, pathGrid, bridgeGrid, continent)) break;
+    if (
+      !sanitizeDirtPathSliversOnce(
+        board,
+        pathGrid,
+        bridgeGrid,
+        continent,
+        buildingMask,
+        stairBottomSet,
+        clearedCells
+      )
+    ) {
+      break;
+    }
   }
 }
 
@@ -3545,7 +3768,31 @@ export function generateParcelBoxWorld(
         allowBridges: options.allowBridges,
         climateArchetype: options.climateArchetype
       });
-  const sculpted = sculptOrganicRegionTerrain(bp, profile);
+  const coastalCityIds = new Set<DisplayText>();
+  const cityById = new Map(bp.cities.map((c) => [c.id, c]));
+  const maxCoastalBridgeBoxDist = 14;
+  for (const c of bp.cities) {
+    if (c.hasPort || c.isSurfOnly) coastalCityIds.add(c.id);
+  }
+  for (const r of bp.routes) {
+    const wb = r.coastalBridge?.waterBox;
+    if (!wb) continue;
+    for (const endId of [r.fromId, r.toId]) {
+      const city = cityById.get(endId);
+      if (!city) continue;
+      const dx = Math.max(0, city.box.x - (wb.x + wb.w), wb.x - (city.box.x + city.box.w));
+      const dy = Math.max(0, city.box.y - (wb.y + wb.h), wb.y - (city.box.y + city.box.h));
+      if (dx + dy <= maxCoastalBridgeBoxDist) {
+        coastalCityIds.add(endId);
+      }
+    }
+  }
+  const cityAssignments = assignRegionalCityTypologies(
+    bp.cities,
+    createParcelRng(seed * 4129 + 17),
+    coastalCityIds
+  );
+  const sculpted = sculptOrganicRegionTerrain(bp, profile, cityAssignments);
   const macroBiomes = buildMacroBiomeResult(
     sculpted.terrainMatrix,
     sculpted.heightmap,
@@ -3621,15 +3868,19 @@ export function generateParcelBoxWorld(
     townCounter: Math.floor(rng() * 3)
   };
   for (const cityBp of bp.cities) {
-    const composed = composeParcelCity(
+    const assignment = cityAssignments.get(cityBp.id)!;
+    const composed = composeParcelCity({
       board,
-      cityBp,
+      bp: cityBp,
       pathGrid,
-      bp.portDockOrigin,
+      bridgeGrid,
+      portDockOrigin: bp.portDockOrigin,
       rng,
+      assignment,
       regionalFlags,
-      sculpted.urbanPondsByCity.get(cityBp.id)
-    );
+      urbanPond: sculpted.urbanPondsByCity.get(cityBp.id),
+      profile
+    });
     pois.push(composed.poi);
     internalTrees.push(...composed.internalTrees);
   }
@@ -3757,7 +4008,8 @@ export function generateParcelBoxWorld(
     bridgeGrid,
     baseContinent,
     portDockBridgeKeys,
-    silenceBridgeKeys
+    silenceBridgeKeys,
+    pois
   );
 
   // Claim canonical cave scenery props AFTER route path stamping so cave trails never bite into signposts/boulders

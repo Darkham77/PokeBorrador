@@ -220,17 +220,14 @@ export class WorldOccupancyBoard {
   }
 
   /**
-   * Claims a standing urban or roadside prop along with its upward visual overhang rows
-   * (e.g., street lamps span 3 tiles tall: y-2, y-1, y; statues/mailboxes span y-1, y).
-   * Prevents lamps, signs, statues, benches, or fountains from ever clipping buildings or fences.
+   * Checks whether a standing urban or roadside prop + upward overhang fits without overlapping.
    */
-  public tryClaimProp(
+  public canClaimProp(
     x: number,
     y: number,
     w: number,
     h: number,
     upwardOverhang: number,
-    owner: OccupancyOwner = 'prop',
     allowedBase: ReadonlySet<OccupancyOwner> = WALKABLE_BUILDING_SURFACE
   ): boolean {
     if (!this.canClaim(x, y, w, h, allowedBase)) return false;
@@ -239,7 +236,6 @@ export class WorldOccupancyBoard {
         if (this.propOverhang[y + dy]?.[x + dx]) return false;
       }
     }
-    // Check upward visual overhang does not intersect any building, prop, fence, tree, or other overhang
     for (let oy = 1; oy <= upwardOverhang; oy++) {
       for (let dx = 0; dx < w; dx++) {
         const cx = x + dx;
@@ -258,6 +254,24 @@ export class WorldOccupancyBoard {
         }
       }
     }
+    return true;
+  }
+
+  /**
+   * Claims a standing urban or roadside prop along with its upward visual overhang rows
+   * (e.g., street lamps span 3 tiles tall: y-2, y-1, y; statues/mailboxes span y-1, y).
+   * Prevents lamps, signs, statues, benches, or fountains from ever clipping buildings or fences.
+   */
+  public tryClaimProp(
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+    upwardOverhang: number,
+    owner: OccupancyOwner = 'prop',
+    allowedBase: ReadonlySet<OccupancyOwner> = WALKABLE_BUILDING_SURFACE
+  ): boolean {
+    if (!this.canClaimProp(x, y, w, h, upwardOverhang, allowedBase)) return false;
     this.claim(x, y, w, h, owner);
     for (let oy = 1; oy <= upwardOverhang; oy++) {
       for (let dx = 0; dx < w; dx++) {

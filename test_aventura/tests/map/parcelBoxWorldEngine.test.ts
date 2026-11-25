@@ -27,7 +27,6 @@ const BANNED_SPRITE_FILES = new Set([
   'poke_grass_single_flower_r0.png',
   'poke_sign_bulletin_small.png',
   'poke_bulletin_board_wood.png',
-  'poke_fence_wood_h.png',
   'poke_mailbox_post_white.png'
 ]);
 
@@ -116,7 +115,9 @@ function assertParcelWorldInvariants(
       }
     }
     for (const poi of pois) {
-      if (poi.type === 'pokemon_league' || !poi.urbanLayout) continue;
+      if (poi.type === 'pokemon_league' || !poi.urbanLayout) {
+        continue;
+      }
       for (const b of poi.urbanLayout.buildings) {
         if ((continent.heightmap[b.y]?.[b.x] ?? 0) === 0) {
           expect(
@@ -204,6 +205,10 @@ function assertParcelWorldInvariants(
     starterPoi?.urbanLayout?.buildings.some((b) => b.type === 'lab'),
     `[${label}] Starter Town Oak's Lab building must be placed cleanly`
   ).toBe(true);
+  expect(
+    starterPoi?.urbanLayout?.buildings.filter((b) => b.type === 'house').length ?? 0,
+    `[${label}] Starter Town must place >= 2 residential houses alongside Oak's Lab`
+  ).toBeGreaterThanOrEqual(2);
 
   // 6. Walkable BFS connectivity: Starter Town reaches ALL mainland cities & League,
   //    while ALL Badge 5+ Surf Islands remain strictly Surf-only (0 land/bridge path)
@@ -1505,10 +1510,12 @@ describe('Parcel-First ("Cajas") 256x256 Free-Form Procedural World Engine', () 
             for (let x = poi.gridX + 2; x < poi.gridX + poi.footprint.width - 2; x++) {
               if (terrainMatrix[y]?.[x] === 'water') {
                 interiorWater++;
-                expect(
-                  world.routeNetwork.pathGrid[y]?.[x],
-                  `Urban pond water at (${x},${y}) must not overlap pathGrid`
-                ).toBeFalsy();
+                if (!world.routeNetwork.bridgeGrid[y]?.[x]) {
+                  expect(
+                    world.routeNetwork.pathGrid[y]?.[x],
+                    `Urban pond water at (${x},${y}) must not overlap unbridged pathGrid`
+                  ).toBeFalsy();
+                }
               }
             }
           }
@@ -1790,7 +1797,13 @@ describe('Parcel-First ("Cajas") 256x256 Free-Form Procedural World Engine', () 
         for (const poi of world.pois) {
           if (poi.type !== 'city') continue;
           const layout = poi.urbanLayout;
-          if (!layout || layout.pavedPlazaCells.length < 40) continue;
+          if (
+            !layout ||
+            layout.pavedPlazaCells.length < 40 ||
+            poi.urbanGenome?.floorStyle === 'coastal_sand_plaza'
+          ) {
+            continue;
+          }
 
           const plazaSet = new Set(layout.pavedPlazaCells.map((p) => `${p.x}_${p.y}`));
           const minX = poi.gridX + 2;
@@ -1875,6 +1888,620 @@ describe('Parcel-First ("Cajas") 256x256 Free-Form Procedural World Engine', () 
               anchored,
               `${size}x${size} seed=${seed} city ${poi.id} has floating bench@(${prop.x},${prop.y}) in open grass`
             ).toBe(true);
+          }
+        }
+      }
+    });
+  });
+
+  describe('Block 4A.4: 8-10+ Game Freak Urban Typologies, Zero Dead-Ends, Civic Decoupling & Organic Forest Silhouette', () => {
+    const VISUAL_HOUSE_GROUPS: Record<string, string> = {
+      'house_cerulean_orange.png': 'orange_cottage',
+      'house_orange.png': 'orange_cottage',
+      'house_lavender_purple.png': 'purple_villa',
+      'house_purple.png': 'purple_villa',
+      'house_celadon_condo.png': 'green_condo',
+      'house_celadon_brick_2story.png': 'green_condo',
+      'house_pallet_red.png': 'red_twostory',
+      'house_twostory_red.png': 'red_twostory',
+      'house_vermilion_ranch.png': 'blue_ranch',
+      'house_blue.png': 'blue_ranch'
+    };
+
+    const getVisualHouseGroup = (prefabFile: string): string =>
+      VISUAL_HOUSE_GROUPS[prefabFile] ?? prefabFile;
+
+    it('rotates >= 5 distinct urban typologies on 256x256 and >= 8 on 400x400 without repeating before exhausting the deck', () => {
+      for (const { seed, size, minDistinct } of [
+        { seed: 42, size: 256 as const, minDistinct: 5 },
+        { seed: 777, size: 256 as const, minDistinct: 5 },
+        { seed: 100, size: 400 as const, minDistinct: 8 },
+        { seed: 2026, size: 400 as const, minDistinct: 8 }
+      ]) {
+        const world = generateParcelBoxWorld({ seed, size });
+        const eligibleCities = world.pois.filter(
+          (p) =>
+            (p.type === 'city' || p.type === 'town') &&
+            p.footprint.width >= 26 &&
+            !p.id.startsWith('town_surf_isle')
+        );
+        const themes = eligibleCities
+          .map((p) => p.urbanTheme)
+          .filter((t): t is string => Boolean(t));
+        expect(themes).toHaveLength(eligibleCities.length);
+
+        const uniqueThemes = new Set(themes);
+        expect(
+          uniqueThemes.size,
+          `${size}x${size} seed=${seed} must produce >= ${minDistinct} distinct urban typologies (got [${themes.join(', ')}])`
+        ).toBeGreaterThanOrEqual(minDistinct);
+
+        // No duplicate typology until at least 8 distinct typologies have been used (or all eligible)
+        const seen = new Set<string>();
+        let firstRepeatIdx = -1;
+        for (let i = 0; i < themes.length; i++) {
+          if (seen.has(themes[i]!)) {
+            firstRepeatIdx = i;
+            break;
+          }
+          seen.add(themes[i]!);
+        }
+        if (firstRepeatIdx !== -1) {
+          expect(
+            seen.size,
+            `${size}x${size} seed=${seed} repeated typology "${themes[firstRepeatIdx]}" early after only ${seen.size} unique typologies`
+          ).toBeGreaterThanOrEqual(Math.min(minDistinct, 8));
+        }
+      }
+    });
+
+    it('eliminates amputated dead-end street stubs in all cities (every terminal street cap anchors to a door, plaza, bridge, or gateway)', () => {
+      for (const { seed, size } of [
+        { seed: 42, size: 256 as const },
+        { seed: 777, size: 256 as const },
+        { seed: 100, size: 400 as const }
+      ]) {
+        const world = generateParcelBoxWorld({ seed, size });
+        for (const poi of world.pois) {
+          const layout = poi.urbanLayout;
+          if (!layout || (poi.type !== 'city' && poi.type !== 'town')) continue;
+
+          const streetSet = new Set(layout.internalStreets.map((s) => `${s.x}_${s.y}`));
+          const anchorSet = new Set<string>();
+          for (const b of layout.buildings) {
+            for (let dy = -1; dy <= 2; dy++) {
+              for (let dx = -1; dx <= 1; dx++) {
+                anchorSet.add(`${b.doorX + dx}_${b.doorY + dy}`);
+              }
+            }
+          }
+          for (const p of layout.props) {
+            if (p.type === 'fountain' || p.type === 'crates') {
+              for (let dy = -2; dy <= 2; dy++) {
+                for (let dx = -2; dx <= 2; dx++) {
+                  anchorSet.add(`${p.x + dx}_${p.y + dy}`);
+                }
+              }
+            }
+          }
+          for (const gw of poi.gateways ?? []) {
+            for (let dy = -2; dy <= 2; dy++) {
+              for (let dx = -2; dx <= 2; dx++) {
+                anchorSet.add(`${gw.x + dx}_${gw.y + dy}`);
+              }
+            }
+          }
+
+          const amputatedTips: string[] = [];
+          for (const s of layout.internalStreets) {
+            if (
+              s.x <= poi.gridX + 1 ||
+              s.x >= poi.gridX + poi.footprint.width - 2 ||
+              s.y <= poi.gridY + 1 ||
+              s.y >= poi.gridY + poi.footprint.height - 2
+            ) {
+              continue;
+            }
+            const hasN = streetSet.has(`${s.x}_${s.y - 1}`);
+            const hasS = streetSet.has(`${s.x}_${s.y + 1}`);
+            const hasW = streetSet.has(`${s.x - 1}_${s.y}`);
+            const hasE = streetSet.has(`${s.x + 1}_${s.y}`);
+
+            // Check 2-wide tip caps pointing strictly N, S, W, or E with no continuation ahead
+            const isHorizTip = hasW !== hasE && hasN !== hasS;
+            const isVertTip = hasN !== hasS && hasW !== hasE;
+            if (!isHorizTip && !isVertTip) continue;
+
+            // Check if this cell is an unanchored outer corner of a dead-end cap (not a loop corner)
+            const dirX = hasW && !hasE ? 1 : hasE && !hasW ? -1 : 0;
+            const dirY = hasN && !hasS ? 1 : hasS && !hasN ? -1 : 0;
+            // A true dead-end cap has its perpendicular partner ALSO lacking continuation in dirX or dirY
+            const partnerY = hasS ? s.y + 1 : s.y - 1;
+            const outerY = hasS ? s.y - 1 : s.y + 1;
+            const partnerOuterY = hasS ? s.y + 2 : s.y - 2;
+            const hCapBlocked =
+              dirX !== 0 &&
+              !streetSet.has(`${s.x + dirX}_${partnerY}`) &&
+              streetSet.has(`${s.x - dirX}_${partnerY}`) &&
+              !streetSet.has(`${s.x - dirX}_${outerY}`) &&
+              !streetSet.has(`${s.x - dirX}_${partnerOuterY}`);
+            const partnerX = hasE ? s.x + 1 : s.x - 1;
+            const outerX = hasE ? s.x - 1 : s.x + 1;
+            const partnerOuterX = hasE ? s.x + 2 : s.x - 2;
+            const vCapBlocked =
+              dirY !== 0 &&
+              !streetSet.has(`${partnerX}_${s.y + dirY}`) &&
+              streetSet.has(`${partnerX}_${s.y - dirY}`) &&
+              !streetSet.has(`${outerX}_${s.y - dirY}`) &&
+              !streetSet.has(`${partnerOuterX}_${s.y - dirY}`);
+
+            if (!hCapBlocked && !vCapBlocked) continue;
+
+            let nearAnchor = false;
+            for (let dy = -1; dy <= 1 && !nearAnchor; dy++) {
+              for (let dx = -1; dx <= 1; dx++) {
+                const k = `${s.x + dx}_${s.y + dy}`;
+                if (anchorSet.has(k) || world.routeNetwork.bridgeGrid[s.y + dy]?.[s.x + dx]) {
+                  nearAnchor = true;
+                  break;
+                }
+              }
+            }
+            if (!nearAnchor) {
+              amputatedTips.push(`(${s.x},${s.y})`);
+            }
+          }
+
+          expect(
+            amputatedTips,
+            `${size}x${size} seed=${seed} city ${poi.id} has amputated dead-end street tips: ${amputatedTips.slice(0, 6).join(', ')}`
+          ).toEqual([]);
+        }
+      }
+    });
+
+    it('decouples PokéCenter/Gym/PokéMart into distinct blocks and enforces house repetition cap per city', () => {
+      for (const { seed, size } of [
+        { seed: 42, size: 256 as const },
+        { seed: 777, size: 256 as const },
+        { seed: 100, size: 400 as const }
+      ]) {
+        const world = generateParcelBoxWorld({ seed, size });
+
+        for (const poi of world.pois) {
+          const layout = poi.urbanLayout;
+          if (!layout || (poi.type !== 'city' && poi.type !== 'town')) continue;
+
+          if (poi.footprint.width >= 30 && !poi.hasPort && !poi.id.startsWith('town_surf_isle')) {
+            const pc = layout.buildings.find((b) => b.type === 'pokecenter');
+            const gym = layout.buildings.find((b) => b.type === 'gym');
+            const mart = layout.buildings.find((b) => b.type === 'pokemart');
+            if (pc && gym && mart) {
+              const distinctRows = new Set([pc.doorY, gym.doorY, mart.doorY]);
+              expect(
+                distinctRows.size,
+                `${size}x${size} seed=${seed} city ${poi.id} must decouple PC/Gym/Mart across >= 2 distinct blocks/rows (all at y=${pc.doorY})`
+              ).toBeGreaterThanOrEqual(2);
+            }
+          }
+
+          const houses = layout.buildings.filter((b) => b.type === 'house' || b.type === 'condo');
+          const groupCounts = new Map<string, number>();
+          for (const h of houses) {
+            const g = getVisualHouseGroup(h.prefabFile);
+            groupCounts.set(g, (groupCounts.get(g) ?? 0) + 1);
+          }
+
+          const maxAllowed = houses.length <= 5 ? 1 : 2;
+          for (const [group, count] of groupCounts) {
+            expect(
+              count,
+              `${size}x${size} seed=${seed} city ${poi.id} repeated visual house "${group}" ${count}x (max ${maxAllowed})`
+            ).toBeLessThanOrEqual(maxAllowed);
+          }
+
+          // Zero identical adjacent houses on the same row
+          for (let i = 0; i < houses.length; i++) {
+            for (let j = i + 1; j < houses.length; j++) {
+              const a = houses[i]!;
+              const b = houses[j]!;
+              if (Math.abs(a.doorY - b.doorY) > 1) continue;
+              const gapX = Math.max(b.x - (a.x + a.width), a.x - (b.x + b.width));
+              if (gapX <= 2) {
+                expect(
+                  getVisualHouseGroup(a.prefabFile),
+                  `${size}x${size} seed=${seed} city ${poi.id} placed identical adjacent houses ${a.prefabFile} at (${a.x},${a.y}) and (${b.x},${b.y})`
+                ).not.toBe(getVisualHouseGroup(b.prefabFile));
+              }
+            }
+          }
+        }
+      }
+    });
+
+    it('varies urban pond shapes, eliminates sealed 4x3 fence cages in favor of open L/U yards, and hugs corners organically with forest', () => {
+      for (const { seed, size } of [
+        { seed: 42, size: 256 as const },
+        { seed: 777, size: 256 as const },
+        { seed: 100, size: 400 as const }
+      ]) {
+        const world = generateParcelBoxWorld({ seed, size });
+        const { terrainMatrix } = world.continent;
+        const pondSignatures = new Set<string>();
+        let largeCitiesCornerTrees = 0;
+        let largeCitiesChecked = 0;
+
+        for (const poi of world.pois) {
+          const layout = poi.urbanLayout;
+          if (!layout || (poi.type !== 'city' && poi.type !== 'town')) continue;
+
+          // 1. Collect pond bounding boxes & cell counts
+          let pondCells = 0;
+          let minPx = Infinity;
+          let maxPx = -Infinity;
+          let minPy = Infinity;
+          let maxPy = -Infinity;
+          for (let y = poi.gridY + 2; y < poi.gridY + poi.footprint.height - 2; y++) {
+            for (let x = poi.gridX + 2; x < poi.gridX + poi.footprint.width - 2; x++) {
+              if (terrainMatrix[y]?.[x] === 'water') {
+                pondCells++;
+                if (x < minPx) minPx = x;
+                if (x > maxPx) maxPx = x;
+                if (y < minPy) minPy = y;
+                if (y > maxPy) maxPy = y;
+              }
+            }
+          }
+          if (pondCells >= 12) {
+            pondSignatures.add(`${maxPx - minPx + 1}x${maxPy - minPy + 1}:${pondCells}`);
+          }
+
+          // 2. Zero sealed small fence cages (every fence component <= 6x5 must have an open side or gate)
+          const fenceMap = new Map<string, { x: number; y: number }>();
+          for (const p of layout.props) {
+            if (p.type === 'fence_h' || p.type === 'fence_v') {
+              fenceMap.set(`${p.x}_${p.y}`, { x: p.x, y: p.y });
+            }
+          }
+          const visited = new Set<string>();
+          for (const [k, start] of fenceMap) {
+            if (visited.has(k)) continue;
+            const q = [start];
+            visited.add(k);
+            const comp: { x: number; y: number }[] = [];
+            while (q.length > 0) {
+              const cur = q.pop()!;
+              comp.push(cur);
+              for (const [dx, dy] of [
+                [1, 0],
+                [-1, 0],
+                [0, 1],
+                [0, -1]
+              ] as const) {
+                const nk = `${cur.x + dx}_${cur.y + dy}`;
+                const nb = fenceMap.get(nk);
+                if (nb && !visited.has(nk)) {
+                  visited.add(nk);
+                  q.push(nb);
+                }
+              }
+            }
+            const xs = comp.map((c) => c.x);
+            const ys = comp.map((c) => c.y);
+            const cw = Math.max(...xs) - Math.min(...xs) + 1;
+            const ch = Math.max(...ys) - Math.min(...ys) + 1;
+            const isClosed4Sided = comp.every((c) => {
+              let deg = 0;
+              if (fenceMap.has(`${c.x + 1}_${c.y}`)) deg++;
+              if (fenceMap.has(`${c.x - 1}_${c.y}`)) deg++;
+              if (fenceMap.has(`${c.x}_${c.y + 1}`)) deg++;
+              if (fenceMap.has(`${c.x}_${c.y - 1}`)) deg++;
+              return deg >= 2;
+            });
+            expect(
+              isClosed4Sided && cw <= 6 && ch <= 5,
+              `${size}x${size} seed=${seed} city ${poi.id} has sealed ${cw}x${ch} fence cage`
+            ).toBe(false);
+          }
+
+          // 3. Organic perimeter forest hug in forest/open non-harbor large cities
+          if (
+            poi.footprint.width >= 32 &&
+            !poi.hasPort &&
+            !poi.id.startsWith('town_surf_isle') &&
+            poi.urbanGenome?.perimeterFrame !== 'walled_perimeter' &&
+            poi.urbanGenome?.perimeterFrame !== 'mountain_amphitheater'
+          ) {
+            largeCitiesChecked++;
+            const edgeTrees = world.wilderness.trees.filter((t) => {
+              const inBox =
+                t.x >= poi.gridX &&
+                t.x < poi.gridX + poi.footprint.width &&
+                t.y >= poi.gridY &&
+                t.y < poi.gridY + poi.footprint.height;
+              if (!inBox) return false;
+              const distEdge = Math.min(
+                t.x - poi.gridX,
+                poi.gridX + poi.footprint.width - (t.x + t.width),
+                t.y - poi.gridY,
+                poi.gridY + poi.footprint.height - (t.y + 2)
+              );
+              return distEdge <= 4;
+            });
+            if (edgeTrees.length >= 4) largeCitiesCornerTrees++;
+          }
+        }
+
+        if (size >= 400) {
+          expect(
+            pondSignatures.size,
+            `400x400 seed=${seed} must vary urban pond shapes/sizes (got [${[...pondSignatures].join(', ')}])`
+          ).toBeGreaterThanOrEqual(2);
+        }
+        expect(largeCitiesChecked).toBeGreaterThan(0);
+        expect(
+          largeCitiesCornerTrees,
+          `${size}x${size} seed=${seed} large cities must hug corners/edges organically with >= 4 perimeter trees`
+        ).toBeGreaterThanOrEqual(Math.ceil(largeCitiesChecked * 0.75));
+      }
+    });
+  });
+
+  describe('Block 4A.5: Composable Urban Genome, Full Floors, Varied Perimeters, Balanced Lamps & Living Pokemon', () => {
+    it('rotates composable floor styles and perimeter frames across 256x256 and 400x400 settlements', () => {
+      for (const { seed, size } of [
+        { seed: 42, size: 256 as const },
+        { seed: 42, size: 400 as const },
+        { seed: 100, size: 400 as const }
+      ]) {
+        const world = generateParcelBoxWorld({ seed, size });
+        const cities = world.pois.filter(
+          (p) =>
+            (p.type === 'city' || p.type === 'town') &&
+            !p.id.startsWith('town_surf_isle') &&
+            p.id !== 'town_starter'
+        );
+        const floorStyles = new Set<string>();
+        const perimeterFrames = new Set<string>();
+        const fenceStyles = new Set<string>();
+
+        for (const poi of cities) {
+          expect(
+            poi.urbanGenome,
+            `${size}x${size} seed=${seed} city ${poi.id} must declare urbanGenome`
+          ).toBeDefined();
+          floorStyles.add(poi.urbanGenome!.floorStyle);
+          perimeterFrames.add(poi.urbanGenome!.perimeterFrame);
+          fenceStyles.add(poi.urbanGenome!.fenceStyle);
+
+          if (poi.urbanGenome!.floorStyle === 'full_stone_metropolis') {
+            // Full-district metropolis floor must exceed sparse 2-wide streets substantially
+            expect(
+              poi.urbanLayout?.pavedPlazaCells.length ?? 0,
+              `${size}x${size} seed=${seed} full_stone_metropolis ${poi.id} must pave district plaza cells`
+            ).toBeGreaterThanOrEqual(160);
+          }
+
+          if (poi.urbanGenome!.perimeterFrame === 'walled_perimeter') {
+            const fenceCount =
+              poi.urbanLayout?.props.filter((p) => p.type === 'fence_h' || p.type === 'fence_v')
+                .length ?? 0;
+            expect(
+              fenceCount,
+              `${size}x${size} seed=${seed} walled_perimeter ${poi.id} must fence its perimeter`
+            ).toBeGreaterThanOrEqual(16);
+          }
+        }
+
+        expect(
+          floorStyles.size,
+          `${size}x${size} seed=${seed} must rotate >= 2 floor styles (got [${[...floorStyles].join(', ')}])`
+        ).toBeGreaterThanOrEqual(2);
+        expect(
+          perimeterFrames.size,
+          `${size}x${size} seed=${seed} must rotate >= 3 perimeter frames (got [${[...perimeterFrames].join(', ')}])`
+        ).toBeGreaterThanOrEqual(3);
+        expect(
+          fenceStyles.size,
+          `${size}x${size} seed=${seed} must rotate both white_picket and wood_rail fences`
+        ).toBeGreaterThanOrEqual(2);
+      }
+    });
+
+    it('distributes street lamps across city quadrants, eliminates bare 3x3 U-brackets, and removes stone/dirt gateway seams', () => {
+      for (const { seed, size } of [
+        { seed: 42, size: 256 as const },
+        { seed: 42, size: 400 as const }
+      ]) {
+        const world = generateParcelBoxWorld({ seed, size });
+        for (const poi of world.pois) {
+          const layout = poi.urbanLayout;
+          if (!layout || (poi.type !== 'city' && poi.type !== 'town')) continue;
+
+          // Zero 7-cell 3x3 floating open U-brackets in open grass away from buildings
+          const fenceProps = layout.props.filter(
+            (p) => p.type === 'fence_h' || p.type === 'fence_v'
+          );
+          const fenceMap = new Map(fenceProps.map((p) => [`${p.x}_${p.y}`, p]));
+          const visited = new Set<string>();
+          for (const [startKey, startCell] of fenceMap.entries()) {
+            if (visited.has(startKey)) continue;
+            const comp: (typeof fenceProps)[number][] = [];
+            const q = [startCell];
+            visited.add(startKey);
+            while (q.length > 0) {
+              const cur = q.pop()!;
+              comp.push(cur);
+              for (const [dx, dy] of [
+                [1, 0],
+                [-1, 0],
+                [0, 1],
+                [0, -1]
+              ] as const) {
+                const nk = `${cur.x + dx}_${cur.y + dy}`;
+                const nb = fenceMap.get(nk);
+                if (nb && !visited.has(nk)) {
+                  visited.add(nk);
+                  q.push(nb);
+                }
+              }
+            }
+            const touchesBuilding = comp.some((f) =>
+              layout.buildings.some(
+                (b) =>
+                  f.x >= b.x - 1 && f.x <= b.x + b.width && f.y >= b.y - 1 && f.y <= b.y + b.height
+              )
+            );
+            const hasGatePost = comp.some((f) => f.prefabFile.includes('gate_post'));
+            const xs = comp.map((c) => c.x);
+            const ys = comp.map((c) => c.y);
+            const cw = Math.max(...xs) - Math.min(...xs) + 1;
+            const ch = Math.max(...ys) - Math.min(...ys) + 1;
+            if (!touchesBuilding && !hasGatePost && comp.length === 7 && cw <= 3 && ch <= 3) {
+              expect.fail(
+                `${size}x${size} seed=${seed} ${poi.id} has floating incomplete 3x3 U-bracket fence at (${Math.min(...xs)},${Math.min(...ys)})`
+              );
+            }
+          }
+
+          // Quadrant balance when >= 4 lamps in a metropolis
+          const lamps = layout.props.filter((p) => p.type === 'lamp');
+          if (poi.footprint.width >= 32 && lamps.length >= 4) {
+            const midX = poi.gridX + poi.footprint.width / 2;
+            const midY = poi.gridY + poi.footprint.height / 2;
+            const quadCounts = [0, 0, 0, 0];
+            for (const l of lamps) {
+              const qIdx = (l.y < midY ? 0 : 2) + (l.x < midX ? 0 : 1);
+              quadCounts[qIdx]!++;
+            }
+            const occupiedQuads = quadCounts.filter((c) => c > 0).length;
+            expect(
+              occupiedQuads,
+              `${size}x${size} seed=${seed} ${poi.id} (${lamps.length} lamps) clustered into only ${occupiedQuads} quadrant(s): [${quadCounts.join(',')}]`
+            ).toBeGreaterThanOrEqual(2);
+          }
+        }
+      }
+    });
+
+    it('populates >= 6 Option 3 GBA overworld Pokemon in gardens, ponds, and cities with valid sprites and clearance', () => {
+      for (const { seed, size } of [
+        { seed: 42, size: 256 as const },
+        { seed: 42, size: 400 as const }
+      ]) {
+        const world = generateParcelBoxWorld({ seed, size });
+        const monEntries = (world.npcs ?? []).filter((n) => n.archetype === 'pokemon_companion');
+        expect(
+          monEntries.length,
+          `${size}x${size} seed=${seed} must populate >= 6 city overworld Pokemon`
+        ).toBeGreaterThanOrEqual(6);
+
+        for (const mon of monEntries) {
+          expect(
+            resolveAssetWebPath(mon.prefabFile),
+            `Pokemon sprite ${mon.prefabFile} must resolve cleanly in assetFilesIndex`
+          ).toBeDefined();
+          const terr = world.continent.terrainMatrix[mon.y]?.[mon.x];
+          expect(terr === 'grass' || terr === 'water').toBe(true);
+          expect(world.wilderness.tallGrassGrid[mon.y]?.[mon.x]).toBe(false);
+        }
+
+        const pondSwimmers = monEntries.filter((m) => m.contextTag === 'urban_pond_swim_pokemon');
+        const yardOrGardenMons = monEntries.filter((m) => m.contextTag === 'urban_yard_pokemon');
+        expect(
+          pondSwimmers.length + yardOrGardenMons.length,
+          `${size}x${size} seed=${seed} must populate >= 1 Pokemon in pond water or fenced yards`
+        ).toBeGreaterThanOrEqual(1);
+      }
+    });
+
+    it('enforces coastal sand proximity, urban vs rural fence coherence, flush stone perimeters, urn caps, and unique city Pokemon', () => {
+      for (const { seed, size } of [
+        { seed: 42, size: 256 as const },
+        { seed: 42, size: 400 as const },
+        { seed: 999, size: 400 as const }
+      ]) {
+        const world = generateParcelBoxWorld({ seed, size });
+        const mons = (world.npcs ?? []).filter((n) => n.archetype === 'pokemon_companion');
+        const coastalPortPois = new Set(
+          world.pois.filter((p) => p.hasPort || p.id.startsWith('town_surf_isle')).map((p) => p.id)
+        );
+        const H = world.continent.terrainMatrix.length;
+        const W = world.continent.terrainMatrix[0]?.length ?? 0;
+
+        for (const poi of world.pois) {
+          if (poi.type !== 'city' && poi.type !== 'town') continue;
+          const genome = poi.urbanGenome;
+          const layout = poi.urbanLayout;
+          if (!genome || !layout) continue;
+
+          if (genome.floorStyle === 'full_stone_metropolis') {
+            expect(genome.fenceStyle).toBe('white_picket');
+            if (genome.perimeterFrame === 'walled_perimeter') {
+              expect(
+                genome.perimeterWallStyle === 'urban_hedge' ||
+                  genome.perimeterWallStyle === 'urban_railing'
+              ).toBe(true);
+              const plazaSet = new Set(layout.pavedPlazaCells.map((p) => `${p.x}_${p.y}`));
+              const minX = poi.gridX;
+              const maxX = poi.gridX + poi.footprint.width - 1;
+              const minY = poi.gridY;
+              const maxY = poi.gridY + poi.footprint.height - 1;
+              for (const prop of layout.props) {
+                if (prop.type !== 'fence_h' && prop.type !== 'fence_v') continue;
+                const onOuterRim =
+                  prop.x === minX || prop.x === maxX || prop.y === minY || prop.y === maxY;
+                if (!onOuterRim) continue;
+                expect(
+                  plazaSet.has(`${prop.x}_${prop.y}`),
+                  `${size}x${size} seed=${seed} ${poi.id} walled_perimeter prop at (${prop.x},${prop.y}) must sit flush on cobblestone`
+                ).toBe(true);
+              }
+            }
+          }
+
+          if (genome.floorStyle === 'coastal_sand_plaza' && !coastalPortPois.has(poi.id)) {
+            const margin = 10;
+            let touchesCoastWater = false;
+            const minX = Math.max(0, poi.gridX - margin);
+            const maxX = Math.min(W - 1, poi.gridX + poi.footprint.width - 1 + margin);
+            const minY = Math.max(0, poi.gridY - margin);
+            const maxY = Math.min(H - 1, poi.gridY + poi.footprint.height - 1 + margin);
+            for (let y = minY; y <= maxY && !touchesCoastWater; y++) {
+              for (let x = minX; x <= maxX; x++) {
+                const t = world.continent.terrainMatrix[y]?.[x];
+                if (t === 'water' || t === 'water_deep') {
+                  touchesCoastWater = true;
+                  break;
+                }
+              }
+            }
+            expect(
+              touchesCoastWater,
+              `coastal_sand_plaza ${poi.id} must be port/island or within ${margin} tiles of ocean`
+            ).toBe(true);
+          }
+
+          const urnCount = layout.props.filter(
+            (p) => p.prefabFile === 'poke_pot_clay_urn.png'
+          ).length;
+          expect(urnCount).toBeLessThanOrEqual(2);
+
+          const citySpecies = new Set<string>();
+          for (const mon of mons) {
+            if (
+              mon.x >= poi.gridX &&
+              mon.x < poi.gridX + poi.footprint.width &&
+              mon.y >= poi.gridY &&
+              mon.y < poi.gridY + poi.footprint.height
+            ) {
+              const species = mon.prefabFile.replace(/^poke_mon_([a-z0-9]+)_.*/, '$1');
+              expect(
+                citySpecies.has(species),
+                `City ${poi.id} repeated Pokemon species ${species}`
+              ).toBe(false);
+              citySpecies.add(species);
+            }
           }
         }
       }

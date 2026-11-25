@@ -17,6 +17,11 @@ import type { CardinalDirection, POINode } from '../../types/map/poiTypes.ts';
 import type { ContinentMapResult } from './continentGenerator.ts';
 import type { MicroVignette } from './microVignetteEngine.ts';
 import type { OccupancyOwner, RectBox, WorldOccupancyBoard } from './parcelOccupancyBoard.ts';
+import {
+  placeUrbanHabitatPokemon,
+  placeUrbanRemainingPokemon,
+  type PokemonComposerInput
+} from './parcelPokemonComposer.ts';
 import type { ParcelRegionBlueprint, RoutePersonality } from './parcelRegionLayouts.ts';
 import { shuffleDeterministic } from './parcelRngUtils.ts';
 import type { ProgressionObstacle } from './progressionObstacleEngine.ts';
@@ -34,7 +39,8 @@ const WORLD_NPC_ARCHETYPES = [
   'ace_trainer',
   'youngster',
   'lass',
-  'scientist'
+  'scientist',
+  'pokemon_companion'
 ] as const;
 export type WorldNpcArchetype = (typeof WORLD_NPC_ARCHETYPES)[number];
 
@@ -120,7 +126,10 @@ const NPC_TUNING = {
   bugsCapSmall: 1,
   campersCapLarge: 4,
   campersCapMedium: 2,
-  campersCapSmall: 1
+  campersCapSmall: 1,
+  cityPokemonQuotaLarge: 18,
+  cityPokemonQuotaMedium: 12,
+  cityPokemonQuotaSmall: 4
 } as const;
 
 const CARDINAL_DIRS: readonly (readonly [CardinalDirection, number, number])[] = [
@@ -800,28 +809,53 @@ function placeUrbanCitizens(state: NpcPlacementState): void {
 }
 
 /**
- * Populates geographically authentic, properly oriented FireRed trainers and NPCs
- * across the finished Parcel-First world.
+ * Populates geographically authentic, properly oriented FireRed trainers, NPCs,
+ * aquatic pond companions, and enclosed yard Pokemon across the finished Parcel-First world.
  */
 export function composeParcelWorldNpcs(
   input: ComposeParcelNpcsInput
 ): readonly WorldNpcPlacement[] {
   const dim = Math.max(input.continent.width, input.continent.height);
   const quota = NPC_QUOTA_BY_TIER[resolveNpcScaleTier(dim)];
+  const pokemonQuota =
+    dim >= NPC_TUNING.largeSizeThreshold
+      ? NPC_TUNING.cityPokemonQuotaLarge
+      : dim >= NPC_TUNING.mediumSizeThreshold
+        ? NPC_TUNING.cityPokemonQuotaMedium
+        : NPC_TUNING.cityPokemonQuotaSmall;
 
+  const placed: WorldNpcPlacement[] = [];
   const state: NpcPlacementState = {
     input,
-    placed: [],
+    placed,
     blockedKeys: buildBlockedOverlaySet(input),
     maxTotal: quota.maxTotal
   };
 
-  placeWaterfrontFishermenAndSwimmers(state, quota.fishermen, quota.swimmers);
+  const pokemonInput: PokemonComposerInput = {
+    board: input.board,
+    continent: input.continent,
+    blueprint: input.blueprint,
+    pathGrid: input.pathGrid,
+    bridgeGrid: input.bridgeGrid,
+    tallGrassGrid: input.tallGrassGrid,
+    blockedKeys: state.blockedKeys,
+    nextSequenceId: () => placed.length + 1,
+    onCommitPokemon: (entry) => placed.push(entry),
+    rng: input.rng,
+    isFarEnough: (x, y) => isFarEnoughFromNpcs(placed, x, y),
+    computeRoadFacing: (x, y, fb = 'south') => computeRoadFacing(input.pathGrid, x, y, fb),
+    findWaterFacing: (x, y) => findWaterFacing(input.continent, x, y)
+  };
+
   placeMountainHikers(state, quota.hikers);
   placeSailorsAndBikers(state, quota.sailors, quota.bikers);
   placeScientistsAndElites(state, quota.scientists, quota.elites);
+  const habitatMons = placeUrbanHabitatPokemon(pokemonInput, pokemonQuota);
+  placeWaterfrontFishermenAndSwimmers(state, quota.fishermen, quota.swimmers);
   placeUrbanCitizens(state);
   placeForestCampersAndRouteTrainers(state, quota.bugs, quota.campers);
+  placeUrbanRemainingPokemon(pokemonInput, pokemonQuota - habitatMons);
 
   return state.placed;
 }

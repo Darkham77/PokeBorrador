@@ -80,6 +80,8 @@ const TALL_GRASS_WING_MAX_ROLL = 0.85 as const;
 const MOUNTAIN_PASS_ROCK_SKIP_PROB = 0.45 as const;
 const POCKET_TREE_ROAD_SCAN_MIN = -2 as const;
 const FLOWER_CLUSTER_SPAWN_PROB = 0.09 as const;
+const FLOWER_FENCE_URBAN_PAD = 3 as const;
+const FLOWER_FENCE_SCAN_MAX_OFFSET = 6 as const;
 
 function hasAnyOwnerInRect(
   board: WorldOccupancyBoard,
@@ -250,6 +252,23 @@ function buildOrganicRouteWaypoints(
       ];
       if (isOrganicDetourClear(board, candidate)) return candidate;
     }
+  }
+
+  // Step misaligned 2-waypoint city links at midpoint so trails exit/enter gateways orthogonally
+  if (spec.pathWaypoints.length === 2 && a.x !== b.x && a.y !== b.y) {
+    const midDogleg =
+      !isVertical && Math.abs(b.x - a.x) >= 4
+        ? (() => {
+            const midX = Math.round((a.x + b.x) / 2);
+            return [a, { x: midX, y: a.y }, { x: midX, y: b.y }, b];
+          })()
+        : isVertical && Math.abs(b.y - a.y) >= 4
+          ? (() => {
+              const midY = Math.round((a.y + b.y) / 2);
+              return [a, { x: a.x, y: midY }, { x: b.x, y: midY }, b];
+            })()
+          : null;
+    if (midDogleg && isOrganicDetourClear(board, midDogleg)) return midDogleg;
   }
 
   return spec.pathWaypoints;
@@ -697,6 +716,18 @@ function decorateSegmentByPersonality(
     for (let fy = innerMinY + 1; fy <= innerMaxY - 2 && placedFences < maxFences; fy += 5) {
       for (let fx = innerMinX; fx <= innerMaxX - 3 && placedFences < maxFences; fx += 5) {
         if (!board.canClaimOpenGrass(fx, fy, 4, 2)) continue;
+        if (
+          hasAnyOwnerInRect(
+            board,
+            fx - FLOWER_FENCE_URBAN_PAD,
+            fx + FLOWER_FENCE_SCAN_MAX_OFFSET,
+            fy - FLOWER_FENCE_URBAN_PAD,
+            fy + FLOWER_FENCE_URBAN_PAD,
+            'fence'
+          )
+        ) {
+          continue;
+        }
         stampFlowerGardenFence(board, fx, fy, wildernessProps);
         placedFences++;
       }

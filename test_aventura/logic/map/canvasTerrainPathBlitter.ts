@@ -27,6 +27,7 @@ import {
   CANONICAL_STONE_PLAZA_BRUSH
 } from './pathAutotileEngine.ts';
 import { getCanonicalUrbanRoadTile } from './urbanPavingEngine.ts';
+import { BASE_GRASS_TILE, CANONICAL_SAND_BEACH_BRUSH } from './waterAutotileEngine.ts';
 
 const DIRT_SETTLEMENT_TYPE_LIST = ['town', 'dungeon_forest', 'route_gate'] as const;
 type DirtSettlementType = (typeof DIRT_SETTLEMENT_TYPE_LIST)[number];
@@ -397,6 +398,262 @@ function markMetropolisCapitalPlazaRect(
   }
 }
 
+const COASTAL_BEACH_BRIDGE_PAD = 12;
+
+function isCoordInAnyParkBed(poi: POINode, x: number, y: number): boolean {
+  const rects = poi.urbanLayout?.parkBedRects;
+  if (!rects) return false;
+  for (const r of rects) {
+    if (x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h) return true;
+  }
+  return false;
+}
+
+function isCoordInPortDock(pois: readonly POINode[], x: number, y: number): boolean {
+  for (const p of pois) {
+    if (p.type !== 'port_dock') continue;
+    // Include adjacent port truck reserve aprons (reservePortDockBuilding) so waterfront sand fills flush up to the dock pier
+    if (
+      x >= p.gridX - 3 &&
+      x < p.gridX + p.footprint.width + 3 &&
+      y >= p.gridY &&
+      y < p.gridY + p.footprint.height
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function canExtendCoastalSandAt(
+  poi: POINode,
+  pois: readonly POINode[],
+  continent: ContinentMapResult,
+  buildingFootprintMask: readonly (readonly boolean[])[],
+  allocBounds: DirtyTileBounds,
+  x: number,
+  y: number
+): boolean {
+  if (!isCoordInsideBounds(x, y, allocBounds)) return false;
+  const terr = continent.terrainMatrix[y]?.[x];
+  if (terr !== 'grass') return false;
+  if ((continent.heightmap[y]?.[x] ?? 0) > 0) return false;
+  if (continent.resolvedMountain.occupiedFootCells[y]?.[x]) return false;
+  if (buildingFootprintMask[y]?.[x] && !isCoordInPortDock(pois, x, y)) return false;
+  return !isCoordInAnyParkBed(poi, x, y);
+}
+
+function hasNeighborMatch8(
+  width: number,
+  height: number,
+  x: number,
+  y: number,
+  predicate: (nx: number, ny: number) => boolean
+): boolean {
+  for (let dy = -1; dy <= 1; dy++) {
+    for (let dx = -1; dx <= 1; dx++) {
+      if (dx === 0 && dy === 0) continue;
+      const nx = x + dx;
+      const ny = y + dy;
+      if (nx < 0 || nx >= width || ny < 0 || ny >= height) continue;
+      if (predicate(nx, ny)) return true;
+    }
+  }
+  return false;
+}
+
+interface CoastalSideScanSpec {
+  readonly axis: 'x' | 'y';
+  readonly dir: 1 | -1;
+  readonly edge: number;
+  readonly uMin: number;
+  readonly uMax: number;
+}
+
+function extendCoastalSideToNaturalBeach(
+  poi: POINode,
+  pois: readonly POINode[],
+  continent: ContinentMapResult,
+  coastalSandPlazaGrid: boolean[][],
+  buildingFootprintMask: readonly (readonly boolean[])[],
+  allocBounds: DirtyTileBounds,
+  side: CoastalSideScanSpec
+): void {
+  let minHitU = Infinity;
+  let maxHitU = -Infinity;
+  let maxSandStep = 0;
+
+  for (let u = side.uMin; u <= side.uMax; u++) {
+    for (let step = 1; step <= COASTAL_BEACH_BRIDGE_PAD; step++) {
+      const cx = side.axis === 'x' ? side.edge + side.dir * step : u;
+      const cy = side.axis === 'y' ? side.edge + side.dir * step : u;
+      if (!isCoordInsideBounds(cx, cy, allocBounds)) break;
+      const t = continent.terrainMatrix[cy]?.[cx];
+      if (t === 'sand') {
+        minHitU = Math.min(minHitU, u);
+        maxHitU = Math.max(maxHitU, u);
+        maxSandStep = Math.max(maxSandStep, step);
+        break;
+      }
+      if ((continent.heightmap[cy]?.[cx] ?? 0) > 0) break;
+    }
+  }
+  if (maxSandStep === 0) return;
+
+  // Extend up to 2 rows past maxSandStep to fill lakeside/dockside edges down to water
+  const maxWaterfrontStep = Math.min(COASTAL_BEACH_BRIDGE_PAD + 2, maxSandStep + 2);
+  const bandMinU = Math.max(side.uMin, minHitU - 2);
+  const bandMaxU = Math.min(side.uMax, maxHitU + 2);
+  const queue: {
+    readonly x: number;
+    readonly y: number;
+    readonly u: number;
+    readonly step: number;
+  }[] = [];
+  const queued = new Set<string>();
+  const tryEnqueue = (cx: number, cy: number, u: number, step: number): void => {
+    if (u < bandMinU || u > bandMaxU || step < 0 || step > maxWaterfrontStep) return;
+    const key = `${cx}_${cy}`;
+    if (queued.has(key)) return;
+    if (!canExtendCoastalSandAt(poi, pois, continent, buildingFootprintMask, allocBounds, cx, cy)) {
+      return;
+    }
+    queued.add(key);
+    const sandRow = coastalSandPlazaGrid[cy];
+    if (sandRow) sandRow[cx] = true;
+    queue.push({ x: cx, y: cy, u, step });
+  };
+
+  for (let u = bandMinU; u <= bandMaxU; u++) {
+    const ex = side.axis === 'x' ? side.edge : u;
+    const ey = side.axis === 'y' ? side.edge : u;
+    if (coastalSandPlazaGrid[ey]?.[ex]) {
+      tryEnqueue(ex, ey, u, 0);
+      const nx = side.axis === 'x' ? ex + side.dir : u;
+      const ny = side.axis === 'y' ? ey + side.dir : u;
+      tryEnqueue(nx, ny, u, 1);
+    }
+    for (let step = 1; step <= maxWaterfrontStep; step++) {
+      const cx = side.axis === 'x' ? side.edge + side.dir * step : u;
+      const cy = side.axis === 'y' ? side.edge + side.dir * step : u;
+      if (continent.terrainMatrix[cy]?.[cx] === 'sand') {
+        const ix = side.axis === 'x' ? cx - side.dir : u;
+        const iy = side.axis === 'y' ? cy - side.dir : u;
+        tryEnqueue(ix, iy, u, step - 1);
+        break;
+      }
+    }
+  }
+
+  let head = 0;
+  while (head < queue.length) {
+    const cur = queue[head++]!;
+    for (const { dx, dy } of CARDINAL_DELTAS) {
+      const nx = cur.x + dx;
+      const ny = cur.y + dy;
+      const nu = side.axis === 'x' ? ny : nx;
+      const nstep = side.axis === 'x' ? (nx - side.edge) * side.dir : (ny - side.edge) * side.dir;
+      tryEnqueue(nx, ny, nu, nstep);
+    }
+  }
+}
+
+/**
+ * Extends coastal sand city plazas across nearby grass aprons into adjacent natural beaches
+ * along any coast-facing edge within `COASTAL_BEACH_BRIDGE_PAD` tiles, eliminating isolated
+ * rectangular city sand patches.
+ */
+function extendCoastalSandToNaturalBeach(
+  poi: POINode,
+  pois: readonly POINode[],
+  continent: ContinentMapResult,
+  coastalSandPlazaGrid: boolean[][],
+  buildingFootprintMask: readonly (readonly boolean[])[],
+  allocBounds: DirtyTileBounds
+): void {
+  const x0 = poi.gridX;
+  const y0 = poi.gridY;
+  const x1 = x0 + poi.footprint.width - 1;
+  const y1 = y0 + poi.footprint.height - 1;
+
+  const sides: readonly CoastalSideScanSpec[] = [
+    { axis: 'y', dir: 1, edge: y1 - 3, uMin: x0 + 1, uMax: x1 - 1 },
+    { axis: 'y', dir: -1, edge: y0 + 3, uMin: x0 + 1, uMax: x1 - 1 },
+    { axis: 'x', dir: 1, edge: x1 - 3, uMin: y0 + 1, uMax: y1 - 1 },
+    { axis: 'x', dir: -1, edge: x0 + 3, uMin: y0 + 1, uMax: y1 - 1 }
+  ];
+
+  for (const side of sides) {
+    extendCoastalSideToNaturalBeach(
+      poi,
+      pois,
+      continent,
+      coastalSandPlazaGrid,
+      buildingFootprintMask,
+      allocBounds,
+      side
+    );
+  }
+}
+
+function blitCoastalSandMergedGrid(
+  coastalSandPlazaGrid: readonly (readonly boolean[])[],
+  continent: ContinentMapResult,
+  allocBounds: DirtyTileBounds,
+  renderBounds: DirtyTileBounds,
+  W: number,
+  H: number,
+  addBlit: TerrainPathBlitContext['addBlit']
+): void {
+  const mergedBeachGrid: boolean[][] = Array.from({ length: H }, (_, r) => {
+    const row = Array<boolean>(W).fill(false);
+    if (r >= allocBounds.minY && r <= allocBounds.maxY) {
+      for (let c = allocBounds.minX; c <= allocBounds.maxX; c++) {
+        row[c] =
+          Boolean(coastalSandPlazaGrid[r]?.[c]) || continent.terrainMatrix[r]?.[c] === 'sand';
+      }
+    }
+    return row;
+  });
+
+  const autotile = resolvePathGrid(
+    mergedBeachGrid,
+    undefined,
+    CANONICAL_SAND_BEACH_BRUSH,
+    renderBounds
+  );
+  for (let r = renderBounds.minY; r <= renderBounds.maxY; r++) {
+    for (let c = renderBounds.minX; c <= renderBounds.maxX; c++) {
+      const curTerrain = continent.terrainMatrix[r]?.[c];
+      if (curTerrain === 'water' || curTerrain === 'water_deep') continue;
+      if ((continent.heightmap[r]?.[c] ?? 0) > 0) continue;
+
+      const isPlazaCell = Boolean(coastalSandPlazaGrid[r]?.[c]);
+      const touchesWater = hasNeighborMatch8(W, H, c, r, (nx, ny) => {
+        const nt = continent.terrainMatrix[ny]?.[nx];
+        return nt === 'water' || nt === 'water_deep';
+      });
+      const isMergedBeachSeam =
+        curTerrain === 'sand' &&
+        !touchesWater &&
+        hasNeighborMatch8(W, H, c, r, (nx, ny) => Boolean(coastalSandPlazaGrid[ny]?.[nx]));
+      if (!isPlazaCell && !isMergedBeachSeam) continue;
+
+      const plCell = autotile.pathDetails[r]?.[c];
+      if (!plCell) continue;
+      const px = c * CANVAS_TILE_SIZE;
+      const py = r * CANVAS_TILE_SIZE;
+      if (curTerrain === 'sand') {
+        addBlit(BASE_GRASS_TILE, px, py);
+      }
+      if (plCell.role.startsWith('corner_inner')) {
+        addBlit(CANONICAL_SAND_BEACH_BRUSH.center, px, py);
+      }
+      blitTileWithOverlays(plCell.primaryTile, plCell.overlayTiles, px, py, addBlit);
+    }
+  }
+}
+
 export function renderBaseTerrainAndCliffs(ctx: TerrainPathBlitContext): void {
   const { continent, pois, pathGrid, bridgeGrid, buildingFootprintMask, addBlit, options } = ctx;
 
@@ -547,6 +804,7 @@ export function renderBaseTerrainAndCliffs(ctx: TerrainPathBlitContext): void {
   const urbanRoadSet = new Set<string>();
   const unifiedPathGrid: boolean[][] = Array.from({ length: H }, (): boolean[] => []);
   const plazaGrid: boolean[][] = Array.from({ length: H }, (): boolean[] => []);
+  const coastalSandPlazaGrid: boolean[][] = Array.from({ length: H }, (): boolean[] => []);
   for (let r = allocBounds.minY; r <= allocBounds.maxY; r++) {
     const pRow = pathGrid[r];
     const bRow = buildingFootprintMask[r];
@@ -556,30 +814,33 @@ export function renderBaseTerrainAndCliffs(ctx: TerrainPathBlitContext): void {
     }
     unifiedPathGrid[r] = uRow;
     plazaGrid[r] = Array<boolean>(W).fill(false);
+    coastalSandPlazaGrid[r] = Array<boolean>(W).fill(false);
   }
 
-  for (const poi of pois) {
-    const isDirtSettlement =
-      poi.urbanLayout?.roadMaterial === 'dirt' ||
-      /island|canela|cinnabar|isla/i.test(poi.id) ||
-      /isla|island/i.test(poi.name) ||
-      poi.terrainPreference === 'coast_water';
-
-    if ((poi.type !== 'city' || isDirtSettlement) && poi.type !== 'metropolis') continue;
-
+  const suppressPoiInteriorDirt = (poi: POINode): void => {
+    const isCoastalSandFloor = poi.urbanGenome?.floorStyle === 'coastal_sand_plaza';
+    const isDirt =
+      !isCoastalSandFloor &&
+      (poi.urbanLayout?.roadMaterial === 'dirt' ||
+        /island|canela|cinnabar|isla/i.test(poi.id) ||
+        /isla|island/i.test(poi.name) ||
+        poi.terrainPreference === 'coast_water');
+    if ((poi.type !== 'city' || isDirt) && poi.type !== 'metropolis') return;
     const minX = Math.max(allocBounds.minX, poi.gridX);
     const maxX = Math.min(allocBounds.maxX + 1, poi.gridX + poi.footprint.width);
     const minY = Math.max(allocBounds.minY, poi.gridY);
     const maxY = Math.min(allocBounds.maxY + 1, poi.gridY + poi.footprint.height);
     for (let y = minY; y < maxY; y++) {
       for (let x = minX; x < maxX; x++) {
-        const isGateway = poi.gateways?.some((gw) => gw.x === x && gw.y === y);
-        if (!isGateway && unifiedPathGrid[y]) {
-          unifiedPathGrid[y]![x] = false;
-        }
+        if (poi.gateways?.some((gw) => gw.x === x && gw.y === y)) continue;
+        pavedCityInteriorSuppression.add(`${x}_${y}`);
+        if (unifiedPathGrid[y]) unifiedPathGrid[y]![x] = false;
       }
     }
-  }
+  };
+
+  const pavedCityInteriorSuppression = new Set<string>();
+  for (const poi of pois) suppressPoiInteriorDirt(poi);
 
   const renderUrbanCurbs = (poi: POINode): void => {
     if (!poi.urbanLayout || poi.type === 'pokemon_league') return;
@@ -615,28 +876,61 @@ export function renderBaseTerrainAndCliffs(ctx: TerrainPathBlitContext): void {
     }
   };
 
+  const MIN_PAVED_STONE_CELLS_FOR_APRON = 40;
+  const URBAN_STONE_APRON_INSET = 2;
+
+  const markGridStreets = (poi: POINode, targetGrid: boolean[][], useApronInset: boolean): void => {
+    const layout = poi.urbanLayout;
+    if (!layout) return;
+    const innerMinX = poi.gridX + URBAN_STONE_APRON_INSET;
+    const innerMaxX = poi.gridX + poi.footprint.width - 1 - URBAN_STONE_APRON_INSET;
+    const innerMinY = poi.gridY + URBAN_STONE_APRON_INSET;
+    const innerMaxY = poi.gridY + poi.footprint.height - 1 - URBAN_STONE_APRON_INSET;
+    for (const cell of layout.internalStreets) {
+      if (!isCoordInsideBounds(cell.x, cell.y, allocBounds)) continue;
+      const inApronBorder =
+        useApronInset &&
+        poi.type !== 'metropolis' &&
+        (cell.x < innerMinX || cell.x > innerMaxX || cell.y < innerMinY || cell.y > innerMaxY);
+      if (inApronBorder) {
+        if (!buildingFootprintMask[cell.y]?.[cell.x] && unifiedPathGrid[cell.y]) {
+          unifiedPathGrid[cell.y]![cell.x] = true;
+        }
+        continue;
+      }
+      if (targetGrid[cell.y]) targetGrid[cell.y]![cell.x] = true;
+      urbanRoadSet.add(`${cell.x}_${cell.y}`);
+    }
+  };
+
   for (const poi of pois) {
     if (!poi.urbanLayout) continue;
 
-    const isDirtSettlement =
+    const isCoastalSandFloor = poi.urbanGenome?.floorStyle === 'coastal_sand_plaza';
+    const isIslandBiome =
       DIRT_SETTLEMENT_TYPES.has(poi.type as DirtSettlementType) ||
-      poi.urbanLayout.roadMaterial === 'dirt' ||
       /island|canela|cinnabar|isla/i.test(poi.id) ||
       /isla|island/i.test(poi.name) ||
       poi.terrainPreference === 'coast_water';
+    const isPavedStoneSettlement =
+      !isCoastalSandFloor &&
+      !isIslandBiome &&
+      (poi.type === 'city' || poi.type === 'metropolis') &&
+      poi.urbanLayout.pavedPlazaCells.length >= MIN_PAVED_STONE_CELLS_FOR_APRON;
+    const isDirtSettlement =
+      !isCoastalSandFloor &&
+      (isIslandBiome || (poi.urbanLayout.roadMaterial === 'dirt' && !isPavedStoneSettlement));
 
-    if (isDirtSettlement) {
+    if (isCoastalSandFloor) {
+      markGridStreets(poi, coastalSandPlazaGrid, false);
+    } else if (isDirtSettlement) {
       for (const cell of poi.urbanLayout.internalStreets) {
         if (!isCoordInsideBounds(cell.x, cell.y, allocBounds)) continue;
         if (buildingFootprintMask[cell.y]?.[cell.x]) continue;
         if (unifiedPathGrid[cell.y]) unifiedPathGrid[cell.y]![cell.x] = true;
       }
-    } else if (poi.type === 'metropolis') {
-      for (const cell of poi.urbanLayout.internalStreets) {
-        if (!isCoordInsideBounds(cell.x, cell.y, allocBounds)) continue;
-        if (plazaGrid[cell.y]) plazaGrid[cell.y]![cell.x] = true;
-        urbanRoadSet.add(`${cell.x}_${cell.y}`);
-      }
+    } else if (poi.type === 'metropolis' || isPavedStoneSettlement) {
+      markGridStreets(poi, plazaGrid, isPavedStoneSettlement);
     } else {
       const roadTile = getCanonicalUrbanRoadTile(poi.type);
       for (const cell of poi.urbanLayout.internalStreets) {
@@ -650,10 +944,21 @@ export function renderBaseTerrainAndCliffs(ctx: TerrainPathBlitContext): void {
       renderUrbanCurbs(poi);
     }
 
+    const activePlazaTarget = isCoastalSandFloor ? coastalSandPlazaGrid : plazaGrid;
     for (const cell of poi.urbanLayout.pavedPlazaCells) {
       if (!isCoordInsideBounds(cell.x, cell.y, allocBounds)) continue;
-      if (plazaGrid[cell.y]) plazaGrid[cell.y]![cell.x] = true;
+      if (activePlazaTarget[cell.y]) activePlazaTarget[cell.y]![cell.x] = true;
       urbanRoadSet.add(`${cell.x}_${cell.y}`);
+    }
+    if (isCoastalSandFloor) {
+      extendCoastalSandToNaturalBeach(
+        poi,
+        pois,
+        continent,
+        coastalSandPlazaGrid,
+        buildingFootprintMask,
+        allocBounds
+      );
     }
 
     if (poi.type === 'metropolis' && poi.id === 'celadon_capital') {
@@ -661,8 +966,8 @@ export function renderBaseTerrainAndCliffs(ctx: TerrainPathBlitContext): void {
     }
   }
 
-  // 2b. Autotile Cobblestone Plazas using CANONICAL_STONE_PLAZA_BRUSH
-  const plazaAutotile = resolvePathGrid(
+  // 2b. Autotile Cobblestone Plazas & Merged Pale Coastal Beach Plazas
+  const stoneAutotile = resolvePathGrid(
     plazaGrid,
     undefined,
     CANONICAL_STONE_PLAZA_BRUSH,
@@ -670,7 +975,7 @@ export function renderBaseTerrainAndCliffs(ctx: TerrainPathBlitContext): void {
   );
   for (let r = renderBounds.minY; r <= renderBounds.maxY; r++) {
     for (let c = renderBounds.minX; c <= renderBounds.maxX; c++) {
-      const plCell = plazaAutotile.pathDetails[r]?.[c];
+      const plCell = stoneAutotile.pathDetails[r]?.[c];
       if (plCell) {
         blitTileWithOverlays(
           plCell.primaryTile,
@@ -682,6 +987,15 @@ export function renderBaseTerrainAndCliffs(ctx: TerrainPathBlitContext): void {
       }
     }
   }
+  blitCoastalSandMergedGrid(
+    coastalSandPlazaGrid,
+    continent,
+    allocBounds,
+    renderBounds,
+    W,
+    H,
+    addBlit
+  );
 
   // 2c. Directional Stone Curbs with Curb Clearance
   for (const poi of pois) {
@@ -788,7 +1102,7 @@ export function renderBaseTerrainAndCliffs(ctx: TerrainPathBlitContext): void {
       const px = c * CANVAS_TILE_SIZE;
       const py = r * CANVAS_TILE_SIZE;
 
-      if (!urbanRoadSet.has(`${c}_${r}`)) {
+      if (!urbanRoadSet.has(`${c}_${r}`) && !pavedCityInteriorSuppression.has(`${c}_${r}`)) {
         blitTileWithOverlays(pCell.primaryTile, pCell.overlayTiles, px, py, addBlit);
       }
     }

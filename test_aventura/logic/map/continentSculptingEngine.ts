@@ -102,6 +102,222 @@ export function reclaimInteriorSandToGrass(
   }
 }
 
+const BEACH_TUNING = {
+  seedOffset: 37,
+  noiseSeedOffset: 99,
+  profileMod: 100,
+  rockyCutoff: 20,
+  variedCutoff: 75,
+  minSafeTiles: 2,
+  rockyMaxCap: 3,
+  variedMaxCap: 6,
+  wideMaxCap: 8,
+  rockyBaseOffset: -1.1,
+  variedBaseOffset: -0.4,
+  wideBaseOffset: 0.4,
+  rockyMacroWeight: 0.8,
+  variedMacroWeight: 2.6,
+  wideMacroWeight: 3.8,
+  microWeight: 0.9,
+  macroFreq: 0.025,
+  microFreq: 0.078,
+  bayScanRadius: 4,
+  bayNeutralRatio: 0.34,
+  bayConcavityScale: 6,
+  maxBayBoost: 2.5,
+  variableScanPad: 6
+} as const;
+
+interface RegionalBeachProfile {
+  readonly baseOffset: number;
+  readonly macroWeight: number;
+  readonly maxCap: number;
+}
+
+function resolveRegionalBeachProfile(seed: number): RegionalBeachProfile {
+  const hashed = Math.imul((seed + BEACH_TUNING.seedOffset) >>> 0, LEAGUE_STYLE_KNUTH_HASH) >>> 0;
+  const roll = hashed % BEACH_TUNING.profileMod;
+  if (roll < BEACH_TUNING.rockyCutoff) {
+    return {
+      baseOffset: BEACH_TUNING.rockyBaseOffset,
+      macroWeight: BEACH_TUNING.rockyMacroWeight,
+      maxCap: BEACH_TUNING.rockyMaxCap
+    };
+  }
+  if (roll < BEACH_TUNING.variedCutoff) {
+    return {
+      baseOffset: BEACH_TUNING.variedBaseOffset,
+      macroWeight: BEACH_TUNING.variedMacroWeight,
+      maxCap: BEACH_TUNING.variedMaxCap
+    };
+  }
+  return {
+    baseOffset: BEACH_TUNING.wideBaseOffset,
+    macroWeight: BEACH_TUNING.wideMacroWeight,
+    maxCap: BEACH_TUNING.wideMaxCap
+  };
+}
+
+function countLocalOceanRatio(
+  matrix: readonly (readonly WaterTerrainKind[])[],
+  x: number,
+  y: number,
+  W: number,
+  H: number
+): number {
+  const r = BEACH_TUNING.bayScanRadius;
+  let waterCells = 0;
+  let totalCells = 0;
+  const minY = Math.max(0, y - r);
+  const maxY = Math.min(H - 1, y + r);
+  const minX = Math.max(0, x - r);
+  const maxX = Math.min(W - 1, x + r);
+  for (let cy = minY; cy <= maxY; cy++) {
+    for (let cx = minX; cx <= maxX; cx++) {
+      totalCells++;
+      if (matrix[cy]![cx] === 'water') waterCells++;
+    }
+  }
+  return totalCells > 0 ? waterCells / totalCells : 0;
+}
+
+function computeGeographicBeachWidth(
+  matrix: readonly (readonly WaterTerrainKind[])[],
+  prng: SimplexNoise,
+  profile: RegionalBeachProfile,
+  beachWidth: number,
+  x: number,
+  y: number,
+  W: number,
+  H: number
+): number {
+  const macroNoise = prng.noise2D(x * BEACH_TUNING.macroFreq, y * BEACH_TUNING.macroFreq);
+  const microNoise = prng.noise2D(x * BEACH_TUNING.microFreq, y * BEACH_TUNING.microFreq);
+  const oceanRatio = countLocalOceanRatio(matrix, x, y, W, H);
+  const concavity = Math.min(
+    BEACH_TUNING.maxBayBoost,
+    Math.max(-1, (oceanRatio - BEACH_TUNING.bayNeutralRatio) * BEACH_TUNING.bayConcavityScale)
+  );
+  const raw =
+    beachWidth +
+    profile.baseOffset +
+    macroNoise * profile.macroWeight +
+    concavity +
+    microNoise * BEACH_TUNING.microWeight;
+  return Math.max(BEACH_TUNING.minSafeTiles, Math.min(profile.maxCap, Math.round(raw)));
+}
+
+function hasNearbyWaterChebyshev(
+  matrix: readonly (readonly WaterTerrainKind[])[],
+  x: number,
+  y: number,
+  W: number,
+  H: number,
+  radius: number
+): boolean {
+  const minY = Math.max(0, y - radius);
+  const maxY = Math.min(H - 1, y + radius);
+  const minX = Math.max(0, x - radius);
+  const maxX = Math.min(W - 1, x + radius);
+  for (let ny = minY; ny <= maxY; ny++) {
+    for (let nx = minX; nx <= maxX; nx++) {
+      if (matrix[ny]![nx] === 'water') return true;
+    }
+  }
+  return false;
+}
+
+function belongsTo2x2Sand(
+  matrix: readonly (readonly WaterTerrainKind[])[],
+  x: number,
+  y: number,
+  W: number,
+  H: number
+): boolean {
+  for (let oy = Math.max(0, y - 1); oy <= Math.min(H - 2, y); oy++) {
+    for (let ox = Math.max(0, x - 1); ox <= Math.min(W - 2, x); ox++) {
+      if (
+        matrix[oy]![ox] === 'sand' &&
+        matrix[oy]![ox + 1] === 'sand' &&
+        matrix[oy + 1]![ox] === 'sand' &&
+        matrix[oy + 1]![ox + 1] === 'sand'
+      ) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+function tryFillBestSand2x2Square(
+  matrix: WaterTerrainKind[][],
+  x: number,
+  y: number,
+  W: number,
+  H: number
+): boolean {
+  for (let oy = Math.max(0, y - 1); oy <= Math.min(H - 2, y); oy++) {
+    for (let ox = Math.max(0, x - 1); ox <= Math.min(W - 2, x); ox++) {
+      const cells = [
+        [ox, oy],
+        [ox + 1, oy],
+        [ox, oy + 1],
+        [ox + 1, oy + 1]
+      ] as const;
+      const canFill = cells.every(([cx, cy]) => {
+        const t = matrix[cy]![cx]!;
+        return t === 'sand' || t === 'grass';
+      });
+      if (!canFill) continue;
+      for (const [cx, cy] of cells) {
+        matrix[cy]![cx] = 'sand';
+      }
+      return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * Guarantees a minimum 2-tile Chebyshev beach floor around water and repairs any
+ * diagonal sand corner lacking a solid 2x2 sand backing block.
+ */
+function ensureCoastalSand2x2Backing(matrix: WaterTerrainKind[][], W: number, H: number): void {
+  const minChebyshev = BEACH_TUNING.minSafeTiles;
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) {
+      if (matrix[y]![x] === 'grass' && hasNearbyWaterChebyshev(matrix, x, y, W, H, minChebyshev)) {
+        matrix[y]![x] = 'sand';
+      }
+    }
+  }
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) {
+      if (matrix[y]![x] !== 'sand') continue;
+      if (!hasNearbyWaterChebyshev(matrix, x, y, W, H, 1)) continue;
+      if (!belongsTo2x2Sand(matrix, x, y, W, H)) {
+        tryFillBestSand2x2Square(matrix, x, y, W, H);
+      }
+    }
+  }
+}
+
+function pruneBeachGrassSpecks(matrix: WaterTerrainKind[][], W: number, H: number): void {
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) {
+      if (matrix[y]![x] !== 'grass') continue;
+      const hasGrassNeighbor =
+        (y > 0 && matrix[y - 1]![x] === 'grass') ||
+        (y < H - 1 && matrix[y + 1]![x] === 'grass') ||
+        (x > 0 && matrix[y]![x - 1] === 'grass') ||
+        (x < W - 1 && matrix[y]![x + 1] === 'grass');
+      if (!hasGrassNeighbor) {
+        matrix[y]![x] = 'sand';
+      }
+    }
+  }
+}
+
 /**
  * Distributes a natural sand beach transition buffer of width `beachWidth`
  * along the perimeter separating ocean water from continental grass.
@@ -120,9 +336,8 @@ export function distributePerimeterBeach(
     typeof seedOrOptions === 'number'
       ? seedOrOptions
       : (seedOrOptions?.seed ?? CONTINENT_DEFAULT_SEED);
-  const prng = isVariable ? new SimplexNoise(seed + 99) : null;
+  const prng = isVariable ? new SimplexNoise(seed + BEACH_TUNING.noiseSeedOffset) : null;
 
-  // Precompute target beach width per cell
   const targetWidth: number[][] = Array.from({ length: H }, (_, y) =>
     Array.from({ length: W }, (_, x) => {
       if (!isVariable || !prng) return beachWidth;
@@ -132,15 +347,10 @@ export function distributePerimeterBeach(
     })
   );
 
-  // Multi-source BFS from ocean water cells
   const { dist, queue } = seedGridDistanceField(W, H, (x, y) => matrix[y]![x] === 'water');
-
   const maxPossibleWidth = beachWidth + 2;
   computeGridDistanceField(queue, dist, W, H, maxPossibleWidth);
 
-  // Turn land within targetWidth of ocean water into sand.
-  // Invariant: dist <= 1 is ALWAYS turned into sand (since targetWidth >= 1),
-  // ensuring no grass cell ever touches ocean water directly.
   for (let y = 0; y < H; y++) {
     for (let x = 0; x < W; x++) {
       if (matrix[y]![x] === 'grass' && dist[y]![x]! <= targetWidth[y]![x]!) {
@@ -149,21 +359,42 @@ export function distributePerimeterBeach(
     }
   }
 
-  // Prune isolated 1-cell grass specks stranded within the beach
+  pruneBeachGrassSpecks(matrix, W, H);
+}
+
+/**
+ * Distributes geographically varied coastal beaches governed by regional rocky/varied/wide
+ * coast character, multi-scale noise, and local bay concavity while preserving strict >= 2-tile
+ * Chebyshev sand backing with solid 2x2 sand corner completion.
+ */
+export function distributeGeographicVariableBeach(
+  matrix: WaterTerrainKind[][],
+  beachWidth = DEFAULT_BEACH_WIDTH,
+  seed = CONTINENT_DEFAULT_SEED
+): void {
+  const H = matrix.length;
+  const W = matrix[0]?.length ?? 0;
+  const prng = new SimplexNoise(seed + BEACH_TUNING.noiseSeedOffset);
+  const profile = resolveRegionalBeachProfile(seed);
+
+  const { dist, queue } = seedGridDistanceField(W, H, (x, y) => matrix[y]![x] === 'water');
+  const maxPossibleWidth = beachWidth + BEACH_TUNING.variableScanPad;
+  computeGridDistanceField(queue, dist, W, H, maxPossibleWidth);
+
   for (let y = 0; y < H; y++) {
     for (let x = 0; x < W; x++) {
-      if (matrix[y]![x] === 'grass') {
-        const hasGrassNeighbor =
-          (y > 0 && matrix[y - 1]![x] === 'grass') ||
-          (y < H - 1 && matrix[y + 1]![x] === 'grass') ||
-          (x > 0 && matrix[y]![x - 1] === 'grass') ||
-          (x < W - 1 && matrix[y]![x + 1] === 'grass');
-        if (!hasGrassNeighbor) {
-          matrix[y]![x] = 'sand';
-        }
+      if (matrix[y]![x] !== 'grass') continue;
+      const d = dist[y]![x]!;
+      if (d > maxPossibleWidth) continue;
+      const limit = computeGeographicBeachWidth(matrix, prng, profile, beachWidth, x, y, W, H);
+      if (d <= limit) {
+        matrix[y]![x] = 'sand';
       }
     }
   }
+
+  ensureCoastalSand2x2Backing(matrix, W, H);
+  pruneBeachGrassSpecks(matrix, W, H);
 }
 
 /**
