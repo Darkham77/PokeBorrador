@@ -15,17 +15,92 @@ import type { DisplayText } from '@francogp/auditor';
 import { ref, computed } from 'vue';
 
 import { CANVAS_TILE_SIZE, STUDIO_TILE_SIZE } from '../../config/studioConstants.ts';
+import {
+  compileOrthogonalPolygon,
+  getPoiMosaicRects,
+  type OrthogonalPolygonData
+} from '../../logic/map/parcelBoxMosaicEngine.ts';
 import { screenToSvgCoords as transformScreenToSvg } from '../../logic/utils/svgCoordinateUtils.ts';
 import { useRegionalContinentStudioStore } from '../../stores/continentStudioStore.ts';
 import type { AutotileDefectRecord } from '../../types/map/autotileHealingTypes.ts';
-import type { POINode, RouteEdge } from '../../types/map/poiTypes.ts';
+import {
+  MOSAIC_ROUTE_COLOR_SLOTS,
+  type MosaicRouteColorSlot,
+  type POINode,
+  type RouteEdge
+} from '../../types/map/poiTypes.ts';
 
 const SCHEMATIC_CURVE_BOW_FACTOR = 0.08;
 const DEFAULT_CONTINENT_GRID_DIMENSION = 128;
 const MAX_VISIBLE_DEFECT_MARKERS = 150 as const;
+const ROUTE_LABEL_HEIGHT = 30 as const;
+const ROUTE_LABEL_HALF_HEIGHT = 15 as const;
+const ROUTE_LABEL_CHAR_PX = 8.4;
+const ROUTE_LABEL_PAD_PX = 26 as const;
+const ROUTE_LABEL_MIN_W = 84 as const;
+const ROUTE_LABEL_RADIUS = 8 as const;
+const CITY_BOX_LABEL_HEIGHT = 32 as const;
+const CITY_BOX_LABEL_HALF_HEIGHT = 16 as const;
+const CITY_BOX_LABEL_MIN_W = 112 as const;
+const GATE_SEAM_PILL_HALF_W = 18 as const;
+const GATE_SEAM_PILL_HALF_H = 12 as const;
+const HALF_DIVISOR = 2 as const;
+
+const MOSAIC_NODE_KINDS = ['settlement', 'surf_island', 'league', 'cave_massif'] as const;
+type MosaicNodeKind = (typeof MOSAIC_NODE_KINDS)[number];
+
+interface MosaicRoutePolygonItem {
+  readonly edge: RouteEdge;
+  readonly polygon: OrthogonalPolygonData;
+  readonly colorSlot: MosaicRouteColorSlot;
+  readonly label: string;
+  readonly labelWidth: number;
+}
+
+interface MosaicNodePolygonItem {
+  readonly poi: POINode;
+  readonly polygon: OrthogonalPolygonData;
+  readonly nodeKind: MosaicNodeKind;
+  readonly labelWidth: number;
+}
+
+interface MosaicGateSeamMarker {
+  readonly id: DisplayText;
+  readonly x: number;
+  readonly y: number;
+  readonly isHorizontal: boolean;
+}
+
+const LARGE_MAP_PX_THRESHOLD = 10000 as const;
+const MEDIUM_MAP_PX_THRESHOLD = 6000 as const;
+const MOSAIC_LABEL_SCALE_LARGE = 2.6;
+const MOSAIC_LABEL_SCALE_MEDIUM = 1.9;
+const MOSAIC_LABEL_SCALE_SMALL = 1.3;
+const COMPACT_ROUTE_LABEL_MAX_CHARS = 10 as const;
 
 const store = useRegionalContinentStudioStore();
 const svgRef = ref<SVGSVGElement | null>(null);
+const visiblePois = computed(() => store.pois.filter((p) => p.type !== 'route_junction'));
+const isBoxesOnlyMode = computed<boolean>(() => store.displayMode === 'boxes_only');
+const showBoxesLayer = computed<boolean>(
+  () => store.displayMode === 'hybrid' || store.displayMode === 'boxes_only'
+);
+const showNetworkEdgesAndPins = computed<boolean>(
+  () =>
+    store.displayMode === 'hybrid' ||
+    store.displayMode === 'pokégear' ||
+    (store.displayMode === 'boxes_only' && store.showBoxModeNetworkOverlay)
+);
+const showMosaicCenterLabels = computed<boolean>(() => showBoxesLayer.value);
+const mosaicLabelScale = computed<number>(() => {
+  if (store.widthPx >= LARGE_MAP_PX_THRESHOLD) {
+    return isBoxesOnlyMode.value ? MOSAIC_LABEL_SCALE_LARGE : MOSAIC_LABEL_SCALE_MEDIUM;
+  }
+  if (store.widthPx >= MEDIUM_MAP_PX_THRESHOLD) {
+    return isBoxesOnlyMode.value ? MOSAIC_LABEL_SCALE_MEDIUM : MOSAIC_LABEL_SCALE_SMALL;
+  }
+  return MOSAIC_LABEL_SCALE_SMALL;
+});
 
 // Local dragging state
 const isDragging = ref<boolean>(false);
@@ -66,8 +141,12 @@ function getRoutePathD(edge: RouteEdge): string {
   const centerA = getNodeCenter(nodeA);
   const centerB = getNodeCenter(nodeB);
 
-  if (store.displayMode === 'pokégear' || edge.waypoints.length === 0) {
-    // Smooth schematic quadratic curve between node centers for Pokégear view
+  if (
+    store.displayMode === 'pokégear' ||
+    edge.isTransitCaveWarp ||
+    edge.waypoints.length < HALF_DIVISOR
+  ) {
+    // Schematic curve for Pokégear or direct cave-tunnel warp link between distant cave mouths
     const midX = (centerA.x + centerB.x) / 2;
     const midY = (centerA.y + centerB.y) / 2;
     const dx = centerB.x - centerA.x;
@@ -77,17 +156,151 @@ function getRoutePathD(edge: RouteEdge): string {
     return `M ${centerA.x.toFixed(1)} ${centerA.y.toFixed(1)} Q ${ctrlX.toFixed(1)} ${ctrlY.toFixed(1)} ${centerB.x.toFixed(1)} ${centerB.y.toFixed(1)}`;
   }
 
-  // Hybrid mode: Path follows A* waypoints in pixel coordinates
+  // Hybrid / Boxes mode: follow ONLY the real walked waypoints (zero fake diagonals to city centers)
   const pts: DisplayText[] = [];
-  pts.push(`M ${centerA.x.toFixed(1)} ${centerA.y.toFixed(1)}` as DisplayText);
-  for (const wp of edge.waypoints) {
+  for (let i = 0; i < edge.waypoints.length; i++) {
+    const wp = edge.waypoints[i]!;
+    const cmd = i === 0 ? 'M' : 'L';
     pts.push(
-      `L ${(wp.x * CANVAS_TILE_SIZE + STUDIO_TILE_SIZE).toFixed(1)} ${(wp.y * CANVAS_TILE_SIZE + STUDIO_TILE_SIZE).toFixed(1)}`
+      `${cmd} ${(wp.x * CANVAS_TILE_SIZE + STUDIO_TILE_SIZE).toFixed(1)} ${(wp.y * CANVAS_TILE_SIZE + STUDIO_TILE_SIZE).toFixed(1)}` as DisplayText
     );
   }
-  pts.push(`L ${centerB.x.toFixed(1)} ${centerB.y.toFixed(1)}`);
   return pts.join(' ');
 }
+
+function getRouteBranchPathD(edge: RouteEdge): string {
+  const wps = edge.branchWaypoints;
+  if (!wps || wps.length < HALF_DIVISOR || store.displayMode === 'pokégear') return '';
+  const pts: DisplayText[] = [];
+  for (let i = 0; i < wps.length; i++) {
+    const wp = wps[i]!;
+    const cmd = i === 0 ? 'M' : 'L';
+    pts.push(
+      `${cmd} ${(wp.x * CANVAS_TILE_SIZE + STUDIO_TILE_SIZE).toFixed(1)} ${(wp.y * CANVAS_TILE_SIZE + STUDIO_TILE_SIZE).toFixed(1)}` as DisplayText
+    );
+  }
+  return pts.join(' ');
+}
+
+function getRouteLabelPoint(edge: RouteEdge): { readonly x: number; readonly y: number } {
+  if (store.displayMode !== 'pokégear' && edge.waypoints.length > 0) {
+    const midWp = edge.waypoints[Math.floor(edge.waypoints.length / HALF_DIVISOR)]!;
+    return {
+      x: midWp.x * CANVAS_TILE_SIZE + STUDIO_TILE_SIZE,
+      y: midWp.y * CANVAS_TILE_SIZE + STUDIO_TILE_SIZE
+    };
+  }
+  if (edge.parcelBoxes && edge.parcelBoxes.length > 0) {
+    const mainBox = edge.parcelBoxes[Math.floor(edge.parcelBoxes.length / HALF_DIVISOR)]!;
+    return {
+      x: (mainBox.x + mainBox.w / HALF_DIVISOR) * CANVAS_TILE_SIZE,
+      y: (mainBox.y + mainBox.h / HALF_DIVISOR) * CANVAS_TILE_SIZE
+    };
+  }
+  const nodeA = store.pois.find((p) => p.id === edge.fromNodeId);
+  const nodeB = store.pois.find((p) => p.id === edge.toNodeId);
+  if (!nodeA || !nodeB) return { x: 0, y: 0 };
+  const cA = getNodeCenter(nodeA);
+  const cB = getNodeCenter(nodeB);
+  return { x: (cA.x + cB.x) / HALF_DIVISOR, y: (cA.y + cB.y) / HALF_DIVISOR };
+}
+
+function getRouteDisplayLabel(edge: RouteEdge): string {
+  if (edge.name) return edge.name;
+  if (edge.routeNumber !== undefined) {
+    return edge.isSeaRoute ? `Ruta Marítima ${edge.routeNumber}` : `Ruta ${edge.routeNumber}`;
+  }
+  return edge.id;
+}
+
+function getRouteLabelBoxWidth(edge: RouteEdge): number {
+  return Math.max(
+    ROUTE_LABEL_MIN_W,
+    Math.round(getRouteDisplayLabel(edge).length * ROUTE_LABEL_CHAR_PX + ROUTE_LABEL_PAD_PX)
+  );
+}
+
+function resolveMosaicNodeKind(poi: POINode): MosaicNodeKind {
+  if (poi.type === 'pokemon_league') return 'league';
+  if (poi.type === 'cave_entrance') return 'cave_massif';
+  if (poi.terrainPreference === 'coast_water' && poi.type !== 'port_dock') return 'surf_island';
+  return 'settlement';
+}
+
+function formatCompactMosaicRouteLabel(edge: RouteEdge): string {
+  if (edge.routeNumber !== undefined) {
+    return edge.isSeaRoute ? `Mar ${edge.routeNumber}` : `Ruta ${edge.routeNumber}`;
+  }
+  const full = getRouteDisplayLabel(edge);
+  return full.length > COMPACT_ROUTE_LABEL_MAX_CHARS
+    ? full.slice(0, COMPACT_ROUTE_LABEL_MAX_CHARS)
+    : full;
+}
+
+const mosaicRoutePolygons = computed<readonly MosaicRoutePolygonItem[]>(() => {
+  const items: MosaicRoutePolygonItem[] = [];
+  for (let i = 0; i < store.routes.length; i++) {
+    const edge = store.routes[i]!;
+    if (edge.isTransitCaveWarp || !edge.parcelBoxes || edge.parcelBoxes.length === 0) continue;
+    const polygon = compileOrthogonalPolygon(edge.parcelBoxes, CANVAS_TILE_SIZE);
+    if (!polygon.pathD) continue;
+    const label = isBoxesOnlyMode.value
+      ? formatCompactMosaicRouteLabel(edge)
+      : getRouteDisplayLabel(edge);
+    const colorSlot: MosaicRouteColorSlot =
+      edge.mosaicColorSlot ?? MOSAIC_ROUTE_COLOR_SLOTS[i % MOSAIC_ROUTE_COLOR_SLOTS.length]!;
+    items.push({
+      edge,
+      polygon,
+      colorSlot,
+      label,
+      labelWidth: Math.max(
+        ROUTE_LABEL_MIN_W,
+        Math.round(label.length * ROUTE_LABEL_CHAR_PX + ROUTE_LABEL_PAD_PX)
+      )
+    });
+  }
+  return items;
+});
+
+const mosaicNodePolygons = computed<readonly MosaicNodePolygonItem[]>(() => {
+  const items: MosaicNodePolygonItem[] = [];
+  const seenMassifKeys = new Set<string>();
+  for (const poi of visiblePois.value) {
+    if (poi.type === 'route_gate' || poi.type === 'port_dock') continue;
+    const rects = getPoiMosaicRects(poi);
+    if (rects.length === 0) continue;
+    if (poi.type === 'cave_entrance') {
+      const box = rects[0]!;
+      const key = poi.transitPairId ?? `${box.x}_${box.y}_${box.w}_${box.h}`;
+      if (seenMassifKeys.has(key)) continue;
+      seenMassifKeys.add(key);
+    }
+    const polygon = compileOrthogonalPolygon(rects, CANVAS_TILE_SIZE);
+    if (!polygon.pathD) continue;
+    items.push({
+      poi,
+      polygon,
+      nodeKind: resolveMosaicNodeKind(poi),
+      labelWidth: Math.max(
+        CITY_BOX_LABEL_MIN_W,
+        Math.round(poi.name.length * ROUTE_LABEL_CHAR_PX + ROUTE_LABEL_PAD_PX)
+      )
+    });
+  }
+  return items;
+});
+
+const mosaicGateSeamMarkers = computed<readonly MosaicGateSeamMarker[]>(() =>
+  visiblePois.value
+    .filter((p) => p.type === 'route_gate')
+    .map((gate) => ({
+      id: gate.id,
+      x: gate.gridX * CANVAS_TILE_SIZE + gate.footprint.width * STUDIO_TILE_SIZE,
+      y: gate.gridY * CANVAS_TILE_SIZE + gate.footprint.height * STUDIO_TILE_SIZE,
+      isHorizontal: gate.facing === 'east' || gate.facing === 'west'
+    }))
+);
 
 const POI_BADGE_RADII = {
   METROPOLIS: 26,
@@ -258,25 +471,86 @@ function handleDefectMarkerClick(filterIndex: number, e: Event): void {
       </filter>
     </defs>
 
-    <rect v-if="store.displayMode === 'pokégear'" width="100%" height="100%" fill="#0c1322" />
     <rect
-      v-if="store.displayMode === 'pokégear'"
+      v-if="store.displayMode === 'pokégear' || isBoxesOnlyMode"
+      width="100%"
+      height="100%"
+      fill="#0c1322"
+    />
+    <rect
+      v-if="store.displayMode === 'pokégear' || isBoxesOnlyMode"
       width="100%"
       height="100%"
       fill="url(#pokegear-grid)"
     />
 
+    <!-- Unified Orthogonal Box Mosaic Layer (Zero Interior Seams, Flush Edge-to-Edge) -->
+    <g
+      v-if="showBoxesLayer"
+      class="parcel-boxes-layer"
+      :class="{ 'is-boxes-only': isBoxesOnlyMode }"
+    >
+      <g
+        v-for="item in mosaicRoutePolygons"
+        :id="`mosaic-route-${item.edge.id}`"
+        :key="`mosaic_route_${item.edge.id}`"
+        class="parcel-route-box-group"
+        :class="[
+          `slot-${item.colorSlot}`,
+          {
+            'is-sea-route': Boolean(item.edge.isSeaRoute),
+            'is-selected': store.selectedRouteId === item.edge.id
+          }
+        ]"
+        @click="store.selectRoute(item.edge.id)"
+      >
+        <path class="parcel-route-path" :d="item.polygon.pathD" />
+      </g>
+
+      <g
+        v-for="item in mosaicNodePolygons"
+        :id="`mosaic-node-${item.poi.id}`"
+        :key="`mosaic_node_${item.poi.id}`"
+        class="parcel-city-box-group"
+        :class="[`kind-${item.nodeKind}`, { 'is-selected': store.selectedPOIId === item.poi.id }]"
+        @click="store.selectPOI(item.poi.id)"
+      >
+        <path class="parcel-city-path" :d="item.polygon.pathD" />
+      </g>
+
+      <!-- Route Gate Seam Markers (mounted cleanly on shared route boundary, zero tiny boxes) -->
+      <g
+        v-for="gate in mosaicGateSeamMarkers"
+        :key="`gate_seam_${gate.id}`"
+        class="parcel-gate-seam-marker"
+        :transform="`translate(${gate.x}, ${gate.y})`"
+      >
+        <rect
+          class="gate-seam-pill"
+          :x="-GATE_SEAM_PILL_HALF_W"
+          :y="-GATE_SEAM_PILL_HALF_H"
+          :width="GATE_SEAM_PILL_HALF_W * HALF_DIVISOR"
+          :height="GATE_SEAM_PILL_HALF_H * HALF_DIVISOR"
+          rx="6"
+        />
+        <text class="gate-seam-glyph" text-anchor="middle" dominant-baseline="central">
+          {{ gate.isHorizontal ? '⇔' : '⇕' }}
+        </text>
+      </g>
+    </g>
+
     <!-- Route Edges Group -->
-    <g v-if="store.displayMode !== 'tiles_only'" class="route-edges-layer">
+    <g v-if="showNetworkEdgesAndPins" class="route-edges-layer">
       <g
         v-for="edge in store.routes"
-        id="regional-network-svg-overlay-g-store-selectroute"
+        :id="`route-edge-${edge.id}`"
         :key="edge.id"
         class="route-edge-item"
         :class="{
           'is-active': store.selectedRouteId === edge.id,
           'is-incident':
-            store.selectedPOIId === edge.fromNodeId || store.selectedPOIId === edge.toNodeId
+            store.selectedPOIId === edge.fromNodeId || store.selectedPOIId === edge.toNodeId,
+          'is-sea-route': Boolean(edge.isSeaRoute)
         }"
         @click="store.selectRoute(edge.id)"
       >
@@ -295,18 +569,48 @@ function handleDefectMarkerClick(filterIndex: number, e: Event): void {
         <path
           :d="getRoutePathD(edge)"
           class="route-stroke"
-          :class="edge.routeType"
+          :class="[edge.routeType, { 'is-sea-route': Boolean(edge.isSeaRoute) }]"
           fill="none"
           stroke-linecap="round"
           stroke-linejoin="round"
         />
+
+        <!-- Optional Dual-Lane Branch Stroke -->
+        <path
+          v-if="getRouteBranchPathD(edge)"
+          :d="getRouteBranchPathD(edge)"
+          class="route-branch-stroke"
+          fill="none"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        />
+
+        <!-- Route Number & Name Pill (Pokégear mode only; hybrid & boxes_only render centered inside each box) -->
+        <g
+          v-if="store.displayMode === 'pokégear'"
+          class="route-label-group"
+          :transform="`translate(${getRouteLabelPoint(edge).x}, ${getRouteLabelPoint(edge).y})`"
+        >
+          <rect
+            class="route-label-bg"
+            :class="{ 'is-sea-route': Boolean(edge.isSeaRoute) }"
+            :x="-getRouteLabelBoxWidth(edge) / HALF_DIVISOR"
+            :y="-ROUTE_LABEL_HALF_HEIGHT"
+            :width="getRouteLabelBoxWidth(edge)"
+            :height="ROUTE_LABEL_HEIGHT"
+            :rx="ROUTE_LABEL_RADIUS"
+          />
+          <text class="route-label-text" text-anchor="middle" dominant-baseline="central">
+            {{ getRouteDisplayLabel(edge) }}
+          </text>
+        </g>
       </g>
     </g>
 
     <!-- POI Nodes Group -->
-    <g v-if="store.displayMode !== 'tiles_only'" class="poi-nodes-layer">
+    <g v-if="showNetworkEdgesAndPins" class="poi-nodes-layer">
       <g
-        v-for="poi in store.pois"
+        v-for="poi in visiblePois"
         :key="poi.id"
         class="poi-node-item"
         :class="{
@@ -357,8 +661,13 @@ function handleDefectMarkerClick(filterIndex: number, e: Event): void {
           {{ getPoiBadgeTheme(poi.type).label }}
         </text>
 
-        <!-- Settlement Name Pill -->
+        <!-- Settlement Name Pill (Pokégear or non-box landmarks only; boxed cities/routes center inside their box) -->
         <g
+          v-if="
+            store.displayMode === 'pokégear' ||
+            poi.type === 'route_gate' ||
+            poi.type === 'port_dock'
+          "
           class="poi-label-group"
           :transform="`translate(0, ${-getPoiBadgeTheme(poi.type).radius - 20})`"
         >
@@ -383,6 +692,49 @@ function handleDefectMarkerClick(filterIndex: number, e: Event): void {
             {{ poi.name }}
           </text>
         </g>
+      </g>
+    </g>
+
+    <!-- Centered Box Labels Layer (Always on top in Hybrid and Solo Cajas modes) -->
+    <g v-if="showMosaicCenterLabels" class="parcel-mosaic-labels-layer">
+      <g
+        v-for="item in mosaicRoutePolygons"
+        :key="`mosaic_route_lbl_${item.edge.id}`"
+        class="mosaic-route-label"
+        :class="[`slot-${item.colorSlot}`, { 'is-sea-route': Boolean(item.edge.isSeaRoute) }]"
+        :transform="`translate(${item.polygon.labelX}, ${item.polygon.labelY}) scale(${mosaicLabelScale})`"
+      >
+        <rect
+          class="mosaic-label-bg"
+          :x="-item.labelWidth / HALF_DIVISOR"
+          :y="-ROUTE_LABEL_HALF_HEIGHT"
+          :width="item.labelWidth"
+          :height="ROUTE_LABEL_HEIGHT"
+          :rx="ROUTE_LABEL_RADIUS"
+        />
+        <text class="mosaic-label-text" text-anchor="middle" dominant-baseline="central">
+          {{ item.label }}
+        </text>
+      </g>
+
+      <g
+        v-for="item in mosaicNodePolygons"
+        :key="`mosaic_node_lbl_${item.poi.id}`"
+        class="mosaic-node-label"
+        :class="`kind-${item.nodeKind}`"
+        :transform="`translate(${item.polygon.labelX}, ${item.polygon.labelY}) scale(${mosaicLabelScale})`"
+      >
+        <rect
+          class="mosaic-node-label-bg"
+          :x="-item.labelWidth / HALF_DIVISOR"
+          :y="-CITY_BOX_LABEL_HALF_HEIGHT"
+          :width="item.labelWidth"
+          :height="CITY_BOX_LABEL_HEIGHT"
+          :rx="ROUTE_LABEL_RADIUS"
+        />
+        <text class="mosaic-node-label-text" text-anchor="middle" dominant-baseline="central">
+          {{ item.poi.name }}
+        </text>
       </g>
     </g>
 
@@ -429,6 +781,202 @@ function handleDefectMarkerClick(filterIndex: number, e: Event): void {
   touch-action: none;
 }
 
+.parcel-boxes-layer {
+  --mosaic-route-fill-pct: 22%;
+  --mosaic-city-fill-pct: 24%;
+
+  pointer-events: none;
+
+  &.is-boxes-only {
+    --mosaic-route-fill-pct: 42%;
+    --mosaic-city-fill-pct: 52%;
+  }
+}
+
+.parcel-city-box-group {
+  pointer-events: auto;
+  cursor: pointer;
+
+  .parcel-city-path {
+    fill: color-mix(in sRGB, $amber var(--mosaic-city-fill-pct), transparent);
+    stroke: $amber;
+    stroke-width: 3.5;
+    stroke-linejoin: miter;
+    vector-effect: non-scaling-stroke;
+  }
+
+  &.kind-surf_island .parcel-city-path {
+    fill: color-mix(in sRGB, $cyan var(--mosaic-city-fill-pct), transparent);
+    stroke: $cyan;
+  }
+
+  &.kind-league .parcel-city-path {
+    fill: color-mix(in sRGB, var(--red) var(--mosaic-city-fill-pct), transparent);
+    stroke: var(--red);
+  }
+
+  &.kind-cave_massif .parcel-city-path {
+    fill: color-mix(in sRGB, var(--bronze) var(--mosaic-city-fill-pct), transparent);
+    stroke: $slate-50;
+  }
+
+  &.is-selected .parcel-city-path {
+    stroke: $slate-50;
+    stroke-width: 5;
+  }
+}
+
+.parcel-route-box-group {
+  pointer-events: auto;
+  cursor: pointer;
+
+  .parcel-route-path {
+    fill: color-mix(in sRGB, $purple-400 var(--mosaic-route-fill-pct), transparent);
+    stroke: $purple-400;
+    stroke-width: 3;
+    stroke-linejoin: miter;
+    vector-effect: non-scaling-stroke;
+  }
+
+  &.slot-0 .parcel-route-path {
+    fill: color-mix(in sRGB, $purple-400 var(--mosaic-route-fill-pct), transparent);
+    stroke: $purple-400;
+  }
+
+  &.slot-1 .parcel-route-path {
+    fill: color-mix(in sRGB, var(--emerald-400) var(--mosaic-route-fill-pct), transparent);
+    stroke: var(--emerald-400);
+  }
+
+  &.slot-2 .parcel-route-path {
+    fill: color-mix(in sRGB, $orange-400 var(--mosaic-route-fill-pct), transparent);
+    stroke: $orange-400;
+  }
+
+  &.slot-3 .parcel-route-path {
+    fill: color-mix(in sRGB, $type-psychic var(--mosaic-route-fill-pct), transparent);
+    stroke: $type-psychic;
+  }
+
+  &.slot-4 .parcel-route-path {
+    fill: color-mix(in sRGB, $type-electric var(--mosaic-route-fill-pct), transparent);
+    stroke: $type-electric;
+  }
+
+  &.slot-5 .parcel-route-path {
+    fill: color-mix(in sRGB, $blue-400 var(--mosaic-route-fill-pct), transparent);
+    stroke: $blue-400;
+  }
+
+  &.is-sea-route .parcel-route-path {
+    fill: color-mix(in sRGB, $sky var(--mosaic-route-fill-pct), transparent);
+    stroke: $sky;
+    stroke-dasharray: 14 6;
+  }
+
+  &.is-sea-route.slot-1 .parcel-route-path,
+  &.is-sea-route.slot-3 .parcel-route-path,
+  &.is-sea-route.slot-5 .parcel-route-path {
+    fill: color-mix(in sRGB, $cyan var(--mosaic-route-fill-pct), transparent);
+    stroke: $cyan;
+  }
+
+  &.is-selected .parcel-route-path {
+    stroke: $slate-50;
+    stroke-width: 4.5;
+  }
+}
+
+.parcel-gate-seam-marker {
+  pointer-events: none;
+
+  .gate-seam-pill {
+    fill: $slate-900;
+    stroke: $slate-50;
+    stroke-width: 2;
+    vector-effect: non-scaling-stroke;
+  }
+
+  .gate-seam-glyph {
+    font-size: $font-size-14;
+    font-weight: $font-weight-bold;
+    fill: $slate-50;
+  }
+}
+
+.parcel-mosaic-labels-layer {
+  pointer-events: none;
+}
+
+.mosaic-route-label {
+  .mosaic-label-bg {
+    fill: color-mix(in sRGB, $slate-900 94%, transparent);
+    stroke: $purple-400;
+    stroke-width: 2;
+  }
+
+  &.slot-1 .mosaic-label-bg {
+    stroke: var(--emerald-400);
+  }
+
+  &.slot-2 .mosaic-label-bg {
+    stroke: $orange-400;
+  }
+
+  &.slot-3 .mosaic-label-bg {
+    stroke: $type-psychic;
+  }
+
+  &.slot-4 .mosaic-label-bg {
+    stroke: $type-electric;
+  }
+
+  &.slot-5 .mosaic-label-bg {
+    stroke: $blue-400;
+  }
+
+  &.is-sea-route .mosaic-label-bg {
+    fill: color-mix(in sRGB, $sky-dark 84%, $slate-900);
+    stroke: $sky;
+  }
+
+  .mosaic-label-text {
+    font-family: inherit;
+    font-size: $font-size-14;
+    font-weight: $font-weight-bold;
+    fill: $slate-50;
+    letter-spacing: 0.4px;
+  }
+}
+
+.mosaic-node-label {
+  .mosaic-node-label-bg {
+    fill: color-mix(in sRGB, $slate-900 95%, transparent);
+    stroke: $amber;
+    stroke-width: 2;
+  }
+
+  &.kind-surf_island .mosaic-node-label-bg {
+    stroke: $cyan;
+  }
+
+  &.kind-league .mosaic-node-label-bg {
+    stroke: var(--red);
+  }
+
+  &.kind-cave_massif .mosaic-node-label-bg {
+    stroke: $slate-50;
+  }
+
+  .mosaic-node-label-text {
+    font-family: inherit;
+    font-size: $font-size-14;
+    font-weight: $font-weight-bold;
+    fill: $slate-50;
+    letter-spacing: 0.4px;
+  }
+}
+
 .route-edge-item {
   pointer-events: none;
 
@@ -457,9 +1005,39 @@ function handleDefectMarkerClick(filterIndex: number, e: Event): void {
     &.water_crossing {
       stroke: var(--cyan);
     }
+    &.is-sea-route {
+      stroke: $sky;
+      stroke-dasharray: 14 8;
+    }
     &.forest_path {
       stroke: var(--green);
     }
+  }
+
+  .route-branch-stroke {
+    stroke: color-mix(in sRGB, $amber-300 85%, transparent);
+    stroke-width: 4;
+    stroke-dasharray: 8 6;
+  }
+
+  .route-label-bg {
+    fill: color-mix(in sRGB, $slate-900 90%, transparent);
+    stroke: color-mix(in sRGB, $slate-50 32%, transparent);
+    stroke-width: 1.5;
+
+    &.is-sea-route {
+      fill: color-mix(in sRGB, $sky-dark 75%, $slate-900);
+      stroke: color-mix(in sRGB, $sky 75%, transparent);
+    }
+  }
+
+  .route-label-text {
+    font-family: inherit;
+    font-size: $font-size-14;
+    font-weight: $font-weight-bold;
+    fill: $slate-50;
+    letter-spacing: 0.4px;
+    pointer-events: none;
   }
 }
 

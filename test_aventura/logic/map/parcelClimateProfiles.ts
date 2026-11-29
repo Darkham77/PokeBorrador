@@ -89,18 +89,19 @@ const CLIMATE_TUNING = {
   alpineCoastBase: 0.24,
   alpineCoastRange: 0.1,
   alpineMountainFreq: 0.013,
-  woodlandMountainProb: 0.55,
-  woodlandMountainMinor: 0.06,
+  woodlandMountainBase: 0.24,
+  woodlandMountainRange: 0.1,
   woodlandCoastBase: 0.22,
   woodlandCoastRange: 0.1,
-  woodlandMountainFreq: 0.028,
-  archipelagoMountainHigh: 0.12,
-  archipelagoMountainLow: 0.04,
+  woodlandMountainFreq: 0.024,
+  archipelagoMountainBase: 0.3,
+  archipelagoMountainRange: 0.12,
+  archipelagoTier2Prob: 0.35,
   archipelagoMassifProb: 0.4,
   archipelagoCoastRange: 0.12,
-  archipelagoMountainFreq: 0.024,
-  lakelandsMountainBase: 0.14,
-  lakelandsMountainRange: 0.18,
+  archipelagoMountainFreq: 0.022,
+  lakelandsMountainBase: 0.28,
+  lakelandsMountainRange: 0.14,
   lakelandsTierProb: 0.4,
   lakelandsCoastBase: 0.36,
   lakelandsCoastRange: 0.12,
@@ -192,11 +193,11 @@ export function resolveRegionalClimateProfile(
     surfIslandCount = 1;
     mountainFrequency = CLIMATE_TUNING.alpineMountainFreq;
   } else if (archetype === 'emerald_woodland') {
-    // Pure Woodland / Forest Region: sprawling emerald or autumn woods, zero or minimal small hills!
+    // Woodland / Forest Region: sprawling emerald or autumn woods framed by compact 1-tier rocky foothills
     mountainCoverage =
-      rng() > CLIMATE_TUNING.woodlandMountainProb ? CLIMATE_TUNING.woodlandMountainMinor : 0;
-    maxMountainTier = mountainCoverage > 0 ? 1 : 0;
-    maxSectorMassifs = rng() > 0.5 ? 1 : 0;
+      CLIMATE_TUNING.woodlandMountainBase + rng() * CLIMATE_TUNING.woodlandMountainRange;
+    maxMountainTier = 1;
+    maxSectorMassifs = rng() > 0.5 ? 2 : 1;
     coastalWaterLevel =
       CLIMATE_TUNING.woodlandCoastBase + rng() * CLIMATE_TUNING.woodlandCoastRange;
     hydroStyle = pickOne<HydroDrainageStyle>(['dry_highland', 'lakes_only', 'rivers_only'], rng);
@@ -206,11 +207,11 @@ export function resolveRegionalClimateProfile(
     surfIslandCount = 1;
     mountainFrequency = CLIMATE_TUNING.woodlandMountainFreq;
   } else if (archetype === 'archipelago_coast') {
-    // Pure Water / Coastal Fjords & Peninsulas Region: deep ocean bays hugging routes, rivers & islands!
+    // Coastal Fjords & Peninsulas Region: deep ocean bays framed by coastal headlands, rivers & Surf islands
     mountainCoverage =
-      rng() > 0.5 ? CLIMATE_TUNING.archipelagoMountainHigh : CLIMATE_TUNING.archipelagoMountainLow;
-    maxMountainTier = rng() > 0.5 ? 2 : 1;
-    maxSectorMassifs = rng() > CLIMATE_TUNING.archipelagoMassifProb ? 1 : 0;
+      CLIMATE_TUNING.archipelagoMountainBase + rng() * CLIMATE_TUNING.archipelagoMountainRange;
+    maxMountainTier = rng() > CLIMATE_TUNING.archipelagoTier2Prob ? 2 : 1;
+    maxSectorMassifs = rng() > CLIMATE_TUNING.archipelagoMassifProb ? 2 : 1;
     coastalWaterLevel = 0.5 + rng() * CLIMATE_TUNING.archipelagoCoastRange;
     hydroStyle = pickOne<HydroDrainageStyle>(
       ['rivers_and_lakes', 'delta_floodplain', 'rivers_only'],

@@ -193,14 +193,22 @@ function isPoiNearBounds(poi: POINode, bounds: DirtyTileBounds | null, margin: n
   );
 }
 
+function isFourTileVignettePrefab(prefabFile: string): boolean {
+  return (
+    prefabFile === 'poke_ship_seagallop_east.png' ||
+    prefabFile === 'poke_ship_seagallop_west.png' ||
+    prefabFile === 'poke_port_lighthouse_beacon.png' ||
+    prefabFile === 'house_wood_brown.png' ||
+    prefabFile === 'house_wood_flowers.png' ||
+    prefabFile === 'house_purple_cottage.png'
+  );
+}
+
 function resolveVignettePropHeight(prefabFile: string): number {
   if (prefabFile === 'poke_fountain.png' || prefabFile === 'poke_street_lamp.png') {
     return CANVAS_RENDERER.HEIGHT_SPAN_FOUNTAIN;
   }
-  if (
-    prefabFile === 'poke_ship_seagallop_east.png' ||
-    prefabFile === 'poke_ship_seagallop_west.png'
-  ) {
+  if (isFourTileVignettePrefab(prefabFile)) {
     return CANVAS_RENDERER.HEIGHT_SPAN_SHIP;
   }
   if (prefabFile === 'poke_port_cargo_crates_stack.png') {
@@ -261,6 +269,7 @@ interface SummitRockEligibilityContext {
   readonly continent: ContinentMapResult;
   readonly buildingFootprintMask: readonly (readonly boolean[])[];
   readonly poiFootprintSet: ReadonlySet<string>;
+  readonly stairClearanceSet: ReadonlySet<string>;
   readonly unifiedPathGrid: readonly (readonly boolean[])[];
 }
 
@@ -270,10 +279,19 @@ function getEligibleSummitRockScore(
   r: number
 ): number | null {
   if (c < 2 || c > ctx.W - 3 || r < 2 || r > ctx.H - 3) return null;
-  if (ctx.buildingFootprintMask[r]?.[c] || ctx.poiFootprintSet.has(`${c}_${r}`)) return null;
+  const key = `${c}_${r}`;
+  if (
+    ctx.buildingFootprintMask[r]?.[c] ||
+    ctx.poiFootprintSet.has(key) ||
+    ctx.stairClearanceSet.has(key)
+  ) {
+    return null;
+  }
   if (ctx.unifiedPathGrid[r]?.[c]) return null;
+  if (ctx.continent.resolvedMountain.occupiedFootCells[r]?.[c]) return null;
   const mCell = ctx.continent.resolvedMountain.cellDetails[r]?.[c];
   if (!mCell || mCell.elevation <= 0 || mCell.role !== 'floor_center') return null;
+  if ((ctx.continent.heightmap[r - 1]?.[c] ?? 0) > mCell.elevation) return null;
 
   const val = computeSummitRockScore(c, r);
   return val > CANVAS_RENDERER.RUBBLE_THRESHOLD ? val : null;
@@ -478,12 +496,22 @@ export function collectStandingDepthEntities(
   const boulderMinC = scanBounds ? Math.max(2, scanBounds.minX - 1) : 2;
   const boulderMaxC = scanBounds ? Math.min(W - 3, scanBounds.maxX + 1) : W - 3;
 
+  const stairClearanceSet = new Set<string>();
+  for (const st of continent.placedStairs) {
+    for (let dy = -1; dy <= 2; dy++) {
+      for (let dx = -1; dx <= 2; dx++) {
+        stairClearanceSet.add(`${st.x + dx}_${st.y + dy}`);
+      }
+    }
+  }
+
   const summitRockCtx: SummitRockEligibilityContext = {
     W,
     H,
     continent,
     buildingFootprintMask,
     poiFootprintSet,
+    stairClearanceSet,
     unifiedPathGrid
   };
 

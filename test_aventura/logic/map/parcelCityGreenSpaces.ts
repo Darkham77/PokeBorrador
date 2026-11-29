@@ -86,7 +86,7 @@ const WHITE_PICKET_SPRITES: FenceSpriteSet = {
   vR: 'poke_fence_white_v_right.png'
 };
 
-const WOOD_RAIL_SPRITES: FenceSpriteSet = {
+const WOOD_POST_SPRITES: FenceSpriteSet = {
   tl: 'poke_fence_wood_corner_tl.png',
   tr: 'poke_fence_wood_corner_tr.png',
   bl: 'poke_fence_wood_corner_bl.png',
@@ -97,6 +97,19 @@ const WOOD_RAIL_SPRITES: FenceSpriteSet = {
   gateR: 'poke_fence_wood_gate_post_r.png',
   vL: 'poke_fence_wood_v_left.png',
   vR: 'poke_fence_wood_v_right.png'
+};
+
+const WOOD_RAIL_SPRITES: FenceSpriteSet = {
+  tl: 'poke_fence_wood_rail_corner_tl.png',
+  tr: 'poke_fence_wood_rail_corner_tr.png',
+  bl: 'poke_fence_wood_rail_corner_bl.png',
+  br: 'poke_fence_wood_rail_corner_br.png',
+  h: 'poke_fence_wood_rail_h.png',
+  hBot: 'poke_fence_wood_rail_h_bottom.png',
+  gateL: 'poke_fence_wood_rail_gate_post_l.png',
+  gateR: 'poke_fence_wood_rail_gate_post_r.png',
+  vL: 'poke_fence_wood_rail_v_left.png',
+  vR: 'poke_fence_wood_rail_v_right.png'
 };
 
 const URBAN_HEDGE_SPRITES: FenceSpriteSet = {
@@ -133,12 +146,14 @@ const URBAN_RAILING_SPRITES: FenceSpriteSet = {
 
 const FENCE_SPRITES_BY_STYLE: Readonly<Record<UrbanFenceStyle, FenceSpriteSet>> = {
   white_picket: WHITE_PICKET_SPRITES,
-  wood_rail: WOOD_RAIL_SPRITES
+  wood_rail: WOOD_RAIL_SPRITES,
+  wood_post: WOOD_POST_SPRITES
 };
 
 const WALL_SPRITES_BY_STYLE: Readonly<Record<UrbanPerimeterWallStyle, FenceSpriteSet>> = {
   white_picket: WHITE_PICKET_SPRITES,
   wood_rail: WOOD_RAIL_SPRITES,
+  wood_post: WOOD_POST_SPRITES,
   urban_hedge: URBAN_HEDGE_SPRITES,
   urban_railing: URBAN_RAILING_SPRITES
 };
@@ -288,15 +303,21 @@ function buildPondShapeRects(
   wantBridge: boolean
 ): UrbanPondPlan {
   if (shape === 'pocket_square_pond') {
-    const bounds: RectBox = { x: ox, y: oy, w: 4, h: 4 };
-    return { shape, bounds, rects: [bounds] };
+    const rA: RectBox = { x: ox, y: oy, w: 4, h: 3 };
+    const rB: RectBox = { x: ox + 1, y: oy + 1, w: 4, h: 3 };
+    return { shape, bounds: { x: ox, y: oy, w: 5, h: 4 }, rects: [rA, rB] };
   }
   if (shape === 'canal_strip_pond') {
     const w = wantBridge ? GREEN_TUNING.canalBridgeW : GREEN_TUNING.canalW;
+    if (!wantBridge) {
+      // Unbridged canal pond uses an organic stepped two-lobe silhouette instead of a rigid straight strip
+      const lobeW = Math.max(4, w - 2);
+      const rA: RectBox = { x: ox, y: oy, w: lobeW, h: 3 };
+      const rB: RectBox = { x: ox + 2, y: oy + 1, w: lobeW, h: 3 };
+      return { shape, bounds: { x: ox, y: oy, w: lobeW + 2, h: 4 }, rects: [rA, rB] };
+    }
     const bounds: RectBox = { x: ox, y: oy, w, h: 3 };
-    const bridgeRect = wantBridge
-      ? { x: ox + Math.floor(w / 2) - 1, y: oy, w: 2, h: 3 }
-      : undefined;
+    const bridgeRect = { x: ox + Math.floor(w / 2) - 1, y: oy, w: 2, h: 3 };
     return { shape, bounds, rects: [bounds], bridgeRect };
   }
   if (shape === 'crescent_l_pond') {
@@ -591,6 +612,44 @@ export function dressVariedUrbanPondPark(
   }
 }
 
+const WALKABLE_GATE_FRONT_OWNERS: ReadonlySet<OccupancyOwner> = new Set<OccupancyOwner>([
+  'grass_open',
+  'road',
+  'plaza',
+  'doorstep',
+  'mountain_floor'
+]);
+
+function hasOpenGateFrontClearance(
+  board: WorldOccupancyBoard,
+  gateMinX: number,
+  gateMaxX: number,
+  gateY: number
+): boolean {
+  for (let gx = gateMinX; gx <= gateMaxX; gx++) {
+    for (let dy = 1; dy <= 2; dy++) {
+      const cy = gateY + dy;
+      if (!board.inBounds(gx, cy)) return false;
+      if (board.hasPropOverhang(gx, cy)) return false;
+      if (!WALKABLE_GATE_FRONT_OWNERS.has(board.getOwner(gx, cy))) return false;
+    }
+  }
+  return true;
+}
+
+function reserveGateFrontClearance(
+  board: WorldOccupancyBoard,
+  gateMinX: number,
+  gateMaxX: number,
+  gateY: number
+): void {
+  for (let gx = gateMinX; gx <= gateMaxX; gx++) {
+    if (board.getOwner(gx, gateY + 1) === 'grass_open') {
+      board.setOwner(gx, gateY + 1, 'doorstep');
+    }
+  }
+}
+
 function hasBlockingNeighborAroundYard(
   board: WorldOccupancyBoard,
   rx: number,
@@ -601,6 +660,7 @@ function hasBlockingNeighborAroundYard(
   for (let cy = ry; cy < ry + rh; cy++) {
     for (let cx = rx; cx < rx + rw; cx++) {
       if (!board.inBounds(cx, cy) || board.getZone(cx, cy) !== 'city_box') return true;
+      if (board.hasPropOverhang(cx, cy)) return true;
       const owner = board.getOwner(cx, cy);
       if (owner !== 'grass_open') return true;
     }
@@ -684,6 +744,9 @@ function tryBuildBackyardVariant(
   if (hasBlockingNeighborAroundYard(board, cand.x, cand.y, BACKYARD_W, yardH)) return false;
   if (isNearAnyDoorstep(layout, cand.x, cand.y, BACKYARD_W, yardH)) return false;
   if (hasAdjacentFenceOverlap(board, cand.x, cand.y, BACKYARD_W, yardH)) return false;
+  const gateX = cand.x + Math.floor(BACKYARD_W / 2);
+  const gateY = cand.y + yardH - 1;
+  if (!hasOpenGateFrontClearance(board, gateX, gateX, gateY)) return false;
 
   const fenceCoords: {
     x: number;
@@ -709,6 +772,7 @@ function tryBuildBackyardVariant(
       layout.props.push({ type: f.propType, x: f.x, y: f.y, prefabFile: f.sprite });
     }
   }
+  reserveGateFrontClearance(board, gateX, gateX, gateY);
 
   const accentChoices: readonly AssetUri[] = [FLOWER_POT, CLAY_URN, TREE_SAPLING, FLOWER_RED];
   const picked = pickVariedCityAccent(layout.props, accentChoices, rng());
@@ -722,8 +786,8 @@ function tryBuildBackyardVariant(
 }
 
 /**
- * Composes a completely framed 4-sided gated residential backyard (preferring 5x4 so Pokemon can
- * roam beside garden accents, falling back to 5x3) behind or beside a placed house.
+ * Composes a completely framed 4-sided gated residential side yard (preferring 5x4 so Pokemon can
+ * roam beside garden accents, falling back to 5x3) with guaranteed >=2 walkable gate clearance.
  */
 export function composeHouseBackyard(
   board: WorldOccupancyBoard,
@@ -735,9 +799,10 @@ export function composeHouseBackyard(
   const sprites = FENCE_SPRITES_BY_STYLE[fenceStyle];
   for (const yardH of BACKYARD_HEIGHTS) {
     const candidates: readonly { readonly x: number; readonly y: number }[] = [
-      { x: building.x, y: building.y - yardH },
       { x: building.x + building.width, y: building.y + building.height - yardH },
-      { x: building.x - BACKYARD_W, y: building.y + building.height - yardH }
+      { x: building.x - BACKYARD_W, y: building.y + building.height - yardH },
+      { x: building.x + building.width + 1, y: building.y + building.height - yardH },
+      { x: building.x - BACKYARD_W - 1, y: building.y + building.height - yardH }
     ];
     for (const cand of candidates) {
       if (tryBuildBackyardVariant(board, layout, cand, yardH, sprites, rng)) return true;
@@ -747,8 +812,8 @@ export function composeHouseBackyard(
 }
 
 /**
- * Stamps an open, unfenced (or L-corner accented) botanical park featuring spaced oaks,
- * evergreen pines, flower pots, and street-anchored benches — zero prison cages.
+ * Stamps an open, unfenced botanical park featuring spaced oaks, evergreen pines,
+ * flower pots, and street-anchored benches — zero prison cages and zero orphan corner fences.
  */
 export function composeOpenBotanicalPark(
   board: WorldOccupancyBoard,
@@ -756,7 +821,7 @@ export function composeOpenBotanicalPark(
   rect: RectBox,
   placeTree: (tx: number, ty: number, species: 'pine' | 'oak') => boolean,
   rng: () => number,
-  fenceStyle: UrbanFenceStyle = 'white_picket'
+  _fenceStyle: UrbanFenceStyle = 'white_picket'
 ): boolean {
   if (rect.w < GREEN_TUNING.parkMinW || rect.h < GREEN_TUNING.parkMinH) return false;
   if (!board.canClaimOpenGrass(rect.x, rect.y, rect.w, rect.h)) return false;
@@ -767,24 +832,10 @@ export function composeOpenBotanicalPark(
     placeTree(rect.x + rect.w - 3, rect.y + 2, 'pine');
   }
 
-  const sprites = FENCE_SPRITES_BY_STYLE[fenceStyle];
-  const cornerFenceCoords: readonly (readonly [number, number, AssetUri, 'fence_h' | 'fence_v'])[] =
-    [
-      [rect.x, rect.y, sprites.tl, 'fence_h'],
-      [rect.x + 1, rect.y, sprites.h, 'fence_h'],
-      [rect.x + 2, rect.y, sprites.h, 'fence_h'],
-      [rect.x, rect.y + 1, sprites.vL, 'fence_v']
-    ];
-  for (const [fx, fy, sprite, propType] of cornerFenceCoords) {
-    if (board.tryClaimProp(fx, fy, 1, 1, 0, 'fence', GRASS_ONLY_ALLOWED)) {
-      layout.props.push({ type: propType, x: fx, y: fy, prefabFile: sprite });
-    }
-  }
-
   const accents: readonly AssetUri[] = [FLOWER_RED, FLOWER_POT, CLAY_URN, TREE_SAPLING];
   const baseY = rect.y + rect.h - 2;
   for (let fx = rect.x + 1; fx < rect.x + rect.w - 1; fx += 2) {
-    const file = accents[(fx + Math.floor(rng() * accents.length)) % accents.length]!;
+    const file = pickVariedCityAccent(layout.props, accents, rng());
     if (board.tryClaimProp(fx, baseY, 1, 1, 0, 'flower', GRASS_ONLY_ALLOWED)) {
       layout.props.push({ type: 'flower', x: fx, y: baseY, prefabFile: file });
     }
@@ -819,14 +870,16 @@ function hasParkBenchAnchor(
   bx: number,
   by: number
 ): boolean {
+  // Never place a bench against or facing the back of a fence, or with a blocked front row
+  for (let dx = 0; dx <= 1; dx++) {
+    if (board.getOwner(bx + dx, by - 1) === 'fence') return false;
+    if (board.getOwner(bx + dx, by + 1) === 'fence') return false;
+    if (!WALKABLE_GATE_FRONT_OWNERS.has(board.getOwner(bx + dx, by + 1))) return false;
+  }
   for (let dy = -1; dy <= 1; dy++) {
     for (let dx = -1; dx <= 2; dx++) {
       const k = `${bx + dx}_${by + dy}`;
-      if (
-        layout.plazaKeys.has(k) ||
-        layout.streetKeys.has(k) ||
-        board.getOwner(bx + dx, by + dy) === 'fence'
-      ) {
+      if (layout.plazaKeys.has(k) || layout.streetKeys.has(k)) {
         return true;
       }
     }
@@ -843,15 +896,19 @@ export function composeManicuredUrbanPark(
   layout: GreenSpaceLayoutTarget,
   rect: RectBox,
   placeTree: (tx: number, ty: number, species: 'pine' | 'oak') => boolean,
-  rng: () => number
+  rng: () => number,
+  floorStyle?: UrbanFloorStyle
 ): boolean {
   if (rect.w < GREEN_TUNING.minGatedGardenW || rect.h < GREEN_TUNING.minGatedGardenH) return false;
   if (!board.canClaimOpenGrass(rect.x, rect.y, rect.w, rect.h)) return false;
 
   const isWide = rect.w >= 6 && rect.h >= 5;
+  const allowPine = floorStyle !== 'coastal_sand_plaza';
   const treePlaced = isWide
     ? placeTree(rect.x + Math.floor((rect.w - 3) / 2), rect.y + 2, 'oak')
-    : placeTree(rect.x + 1, rect.y + 1, 'pine');
+    : allowPine
+      ? placeTree(rect.x + 1, rect.y + 1, 'pine')
+      : false;
   if (!treePlaced) return false;
 
   if (board.tryClaimProp(rect.x + rect.w - 2, rect.y + 1, 1, 1, 0, 'flower', GRASS_ONLY_ALLOWED)) {
@@ -978,6 +1035,7 @@ export function composeGatedPokemonGarden(
   const sprites = FENCE_SPRITES_BY_STYLE[fenceStyle];
   const gateLeft = Math.floor((rw - 2) / 2);
   const gateRight = gateLeft + 1;
+  if (!hasOpenGateFrontClearance(board, rx + gateLeft, rx + gateRight, ry + rh - 1)) return false;
   const fenceCoords: {
     readonly x: number;
     readonly y: number;
@@ -1025,6 +1083,7 @@ export function composeGatedPokemonGarden(
       layout.props.push({ type: f.propType, x: f.x, y: f.y, prefabFile: f.sprite });
     }
   }
+  reserveGateFrontClearance(board, rx + gateLeft, rx + gateRight, ry + rh - 1);
 
   const floral: readonly AssetUri[] = [FLOWER_RED, FLOWER_POT, CLAY_URN, TREE_SAPLING];
   if (board.tryClaimProp(rx + 1, ry + 1, 1, 1, 0, 'flower', GRASS_ONLY_ALLOWED)) {
@@ -1047,14 +1106,80 @@ export function composeGatedPokemonGarden(
   return true;
 }
 
+const WALL_ACCENT_PATTERNS = ['continuous_wall', 'symmetric_gate_hedges'] as const;
+export type WallAccentPattern = (typeof WALL_ACCENT_PATTERNS)[number];
+
 const WALLED_CITY_MIN_WIDTH = 16;
 const WALLED_CITY_MIN_HEIGHT = 14;
+const PERIMETER_HEDGE_H_FILE = 'poke_hedge_wall_h_single.png' as AssetUri;
+const PERIMETER_HEDGE_V_FILE = 'poke_hedge_wall_v_single.png' as AssetUri;
 
 const URBAN_WALL_ALLOWED: ReadonlySet<OccupancyOwner> = new Set<OccupancyOwner>([
   'grass_open',
   'mountain_floor',
   'plaza'
 ]);
+
+function collectSymmetricGateBushKeys(
+  bp: CityParcelBlueprint,
+  canUseCell: (cx: number, cy: number) => boolean
+): Set<string> {
+  const keys = new Set<string>();
+  const { x, y, w, h } = bp.box;
+  const g = bp.gateways;
+  const pairs: readonly (readonly [
+    number,
+    number,
+    number,
+    number,
+    number,
+    number,
+    number,
+    number
+  ])[] = [
+    ...(g.north !== undefined
+      ? [[x + g.north - 1, y, x + g.north + 2, y, x + g.north - 4, y, x + g.north + 5, y] as const]
+      : []),
+    ...(g.south !== undefined
+      ? [
+          [
+            x + g.south - 1,
+            y + h - 1,
+            x + g.south + 2,
+            y + h - 1,
+            x + g.south - 4,
+            y + h - 1,
+            x + g.south + 5,
+            y + h - 1
+          ] as const
+        ]
+      : []),
+    ...(g.west !== undefined
+      ? [[x, y + g.west - 1, x, y + g.west + 2, x, y + g.west - 4, x, y + g.west + 5] as const]
+      : []),
+    ...(g.east !== undefined
+      ? [
+          [
+            x + w - 1,
+            y + g.east - 1,
+            x + w - 1,
+            y + g.east + 2,
+            x + w - 1,
+            y + g.east - 4,
+            x + w - 1,
+            y + g.east + 5
+          ] as const
+        ]
+      : [])
+  ];
+  for (const [lx, ly, rx, ry, flx, fly, frx, fry] of pairs) {
+    if (canUseCell(lx, ly) && canUseCell(rx, ry) && canUseCell(flx, fly) && canUseCell(frx, fry)) {
+      keys.add(`${lx}_${ly}`);
+      keys.add(`${rx}_${ry}`);
+    }
+  }
+  return keys;
+}
 
 /**
  * Frames the entire perimeter rim of `walled_perimeter` cities with continuous perimeter
@@ -1066,7 +1191,8 @@ export function composeWalledCityPerimeter(
   bp: CityParcelBlueprint,
   layout: GreenSpaceLayoutTarget,
   wallStyle: UrbanPerimeterWallStyle = 'white_picket',
-  pathGrid?: readonly (readonly boolean[])[]
+  pathGrid?: readonly (readonly boolean[])[],
+  accentPattern: WallAccentPattern = 'continuous_wall'
 ): void {
   const sprites = WALL_SPRITES_BY_STYLE[wallStyle];
   const { x, y, w, h } = bp.box;
@@ -1099,6 +1225,10 @@ export function composeWalledCityPerimeter(
   const canUseCell = (cx: number, cy: number): boolean => {
     if (isPortalCell(cx, cy)) return false;
     if (!board.canClaimProp(cx, cy, 1, 1, 0, allowedOwners)) return false;
+    // Never place perimeter rails/fences directly on beach sand (Rule 5), but allow
+    // green grass/stone rim tiles INSIDE the city box to close corners cleanly even when
+    // coastal beach sand borders 1 tile OUTSIDE the city perimeter.
+    if (board.getOwner(cx, cy) === 'beach') return false;
     for (const [dx, dy] of [
       [0, 0],
       [1, 0],
@@ -1107,63 +1237,86 @@ export function composeWalledCityPerimeter(
       [0, -1]
     ] as const) {
       const own = board.getOwner(cx + dx, cy + dy);
-      if (own === 'ocean' || own === 'beach' || own === 'mountain_stair') {
+      if (own === 'ocean' || own === 'mountain_stair') {
         return false;
       }
     }
     return true;
   };
 
+  const symmetricBushKeys =
+    accentPattern === 'symmetric_gate_hedges' && !isUrbanFlushWall
+      ? collectSymmetricGateBushKeys(bp, canUseCell)
+      : new Set<string>();
+
   const rimCells: {
     readonly x: number;
     readonly y: number;
     readonly sprite: AssetUri;
-    readonly propType: 'fence_h' | 'fence_v';
+    readonly propType: 'fence_h' | 'fence_v' | 'bush';
   }[] = [];
 
   for (let cx = minX; cx <= maxX; cx++) {
     if (canUseCell(cx, minY)) {
-      let sprite = sprites.h;
-      if (cx === minX) sprite = sprites.tl;
-      else if (cx === maxX) sprite = sprites.tr;
-      else if (sprites.capL && !canUseCell(cx - 1, minY)) sprite = sprites.capL;
-      else if (sprites.capR && !canUseCell(cx + 1, minY)) sprite = sprites.capR;
-      rimCells.push({ x: cx, y: minY, sprite, propType: 'fence_h' });
+      if (symmetricBushKeys.has(`${cx}_${minY}`)) {
+        rimCells.push({ x: cx, y: minY, sprite: PERIMETER_HEDGE_H_FILE, propType: 'bush' });
+      } else {
+        let sprite = sprites.h;
+        if (cx === minX) sprite = sprites.tl;
+        else if (cx === maxX) sprite = sprites.tr;
+        else if (sprites.capL && !canUseCell(cx - 1, minY)) sprite = sprites.capL;
+        else if (sprites.capR && !canUseCell(cx + 1, minY)) sprite = sprites.capR;
+        rimCells.push({ x: cx, y: minY, sprite, propType: 'fence_h' });
+      }
     }
     if (canUseCell(cx, maxY)) {
-      let sprite = sprites.hBot;
-      if (cx === minX) sprite = sprites.bl;
-      else if (cx === maxX) sprite = sprites.br;
-      else if (sprites.capL && !canUseCell(cx - 1, maxY)) sprite = sprites.capL;
-      else if (sprites.capR && !canUseCell(cx + 1, maxY)) sprite = sprites.capR;
-      rimCells.push({ x: cx, y: maxY, sprite, propType: 'fence_h' });
+      if (symmetricBushKeys.has(`${cx}_${maxY}`)) {
+        rimCells.push({ x: cx, y: maxY, sprite: PERIMETER_HEDGE_H_FILE, propType: 'bush' });
+      } else {
+        let sprite = sprites.hBot;
+        if (cx === minX) sprite = sprites.bl;
+        else if (cx === maxX) sprite = sprites.br;
+        else if (sprites.capL && !canUseCell(cx - 1, maxY)) sprite = sprites.capL;
+        else if (sprites.capR && !canUseCell(cx + 1, maxY)) sprite = sprites.capR;
+        rimCells.push({ x: cx, y: maxY, sprite, propType: 'fence_h' });
+      }
     }
   }
   for (let cy = minY + 1; cy <= maxY - 1; cy++) {
     if (canUseCell(minX, cy)) {
-      const sprite =
-        sprites.vTop && isPortalCell(minX, cy - 1)
-          ? sprites.vTop
-          : sprites.vBot && isPortalCell(minX, cy + 1)
-            ? sprites.vBot
-            : sprites.vL;
-      rimCells.push({ x: minX, y: cy, sprite, propType: 'fence_v' });
+      if (symmetricBushKeys.has(`${minX}_${cy}`)) {
+        rimCells.push({ x: minX, y: cy, sprite: PERIMETER_HEDGE_V_FILE, propType: 'bush' });
+      } else {
+        const sprite =
+          sprites.vTop && isPortalCell(minX, cy - 1)
+            ? sprites.vTop
+            : sprites.vBot && isPortalCell(minX, cy + 1)
+              ? sprites.vBot
+              : sprites.vL;
+        rimCells.push({ x: minX, y: cy, sprite, propType: 'fence_v' });
+      }
     }
     if (canUseCell(maxX, cy)) {
-      const sprite =
-        sprites.vTop && isPortalCell(maxX, cy - 1)
-          ? sprites.vTop
-          : sprites.vBot && isPortalCell(maxX, cy + 1)
-            ? sprites.vBot
-            : sprites.vR;
-      rimCells.push({ x: maxX, y: cy, sprite, propType: 'fence_v' });
+      if (symmetricBushKeys.has(`${maxX}_${cy}`)) {
+        rimCells.push({ x: maxX, y: cy, sprite: PERIMETER_HEDGE_V_FILE, propType: 'bush' });
+      } else {
+        const sprite =
+          sprites.vTop && isPortalCell(maxX, cy - 1)
+            ? sprites.vTop
+            : sprites.vBot && isPortalCell(maxX, cy + 1)
+              ? sprites.vBot
+              : sprites.vR;
+        rimCells.push({ x: maxX, y: cy, sprite, propType: 'fence_v' });
+      }
     }
   }
 
-  // Filter out any isolated components < 4 cells so findOrphanShortFences passes cleanly
-  const cellByKey = new Map(rimCells.map((c) => [`${c.x}_${c.y}`, c]));
+  // Filter out any isolated fence components < 4 cells while keeping paired symmetric gate bushes
+  const fenceCells = rimCells.filter((c) => c.propType !== 'bush');
+  const bushCells = rimCells.filter((c) => c.propType === 'bush');
+  const cellByKey = new Map(fenceCells.map((c) => [`${c.x}_${c.y}`, c]));
   const seen = new Set<string>();
-  const kept: (typeof rimCells)[number][] = [];
+  const kept: (typeof rimCells)[number][] = [...bushCells];
   for (const [k, cell] of cellByKey.entries()) {
     if (seen.has(k)) continue;
     const comp: (typeof rimCells)[number][] = [];
@@ -1192,7 +1345,8 @@ export function composeWalledCityPerimeter(
   }
 
   for (const f of kept) {
-    if (board.tryClaimProp(f.x, f.y, 1, 1, 0, 'fence', allowedOwners)) {
+    const owner: OccupancyOwner = f.propType === 'bush' ? 'prop' : 'fence';
+    if (board.tryClaimProp(f.x, f.y, 1, 1, 0, owner, allowedOwners)) {
       layout.props.push({ type: f.propType, x: f.x, y: f.y, prefabFile: f.sprite });
     }
   }
@@ -1261,13 +1415,14 @@ export function sculptOrganicCityForestEdge(
     if (placed >= maxTrees) break;
     if (rng() > GREEN_TUNING.cornerKeepProb) continue;
 
-    const tryOak = !preferPines && cand.cornerWeight >= 2.5 && rng() > 0.45;
+    const tryOak = isCoastalSand || (!preferPines && cand.cornerWeight >= 2.5 && rng() > 0.45);
     const species: 'oak' | 'pine' = tryOak ? 'oak' : 'pine';
     const tw = species === 'oak' ? GREEN_TUNING.oakW : GREEN_TUNING.pineW;
     const th = species === 'oak' ? GREEN_TUNING.oakH : GREEN_TUNING.pineH;
 
     if (isUrbanizedFloor && isInsideUrbanizedApron(cand.tx, cand.ty, tw)) {
       if (
+        !isCoastalSand &&
         !isInsideUrbanizedApron(cand.tx, cand.ty, GREEN_TUNING.pineW) &&
         isClearOfCityFeaturesForPerimeterTree(
           board,
@@ -1286,6 +1441,7 @@ export function sculptOrganicCityForestEdge(
 
     if (!isClearOfCityFeaturesForPerimeterTree(board, bp, cand.tx, cand.ty, tw, th)) {
       if (
+        !isCoastalSand &&
         species === 'oak' &&
         isClearOfCityFeaturesForPerimeterTree(
           board,
@@ -1305,4 +1461,125 @@ export function sculptOrganicCityForestEdge(
       placed++;
     }
   }
+}
+
+const MIN_VALID_YARD_FENCE_TILES = 5 as const;
+const ORPHAN_FENCE_DIRS: readonly (readonly [number, number])[] = [
+  [1, 0],
+  [-1, 0],
+  [0, 1],
+  [0, -1]
+];
+
+/**
+ * Prunes any disconnected non-perimeter urban fence fragments (< 5 connected tiles or
+ * non-enclosing L/Γ stubs) so cities only display intentional, closed yard enclosures.
+ */
+export function pruneOrphanUrbanFences(
+  board: WorldOccupancyBoard,
+  layout: GreenSpaceLayoutTarget,
+  bp: CityParcelBlueprint,
+  isWalledPerimeter: boolean
+): void {
+  const minX = bp.box.x;
+  const maxX = bp.box.x + bp.box.w - 1;
+  const minY = bp.box.y;
+  const maxY = bp.box.y + bp.box.h - 1;
+
+  const isOuterWall = (px: number, py: number): boolean =>
+    isWalledPerimeter && (px === minX || px === maxX || py === minY || py === maxY);
+
+  const yardMap = new Map<string, number>();
+  for (let i = 0; i < layout.props.length; i++) {
+    const p = layout.props[i]!;
+    if ((p.type !== 'fence_h' && p.type !== 'fence_v') || isOuterWall(p.x, p.y)) continue;
+    yardMap.set(`${p.x}_${p.y}`, i);
+  }
+
+  const visited = new Set<string>();
+  const toRemove = new Set<number>();
+
+  for (const startKey of yardMap.keys()) {
+    if (visited.has(startKey)) continue;
+    const compKeys = [startKey];
+    visited.add(startKey);
+    for (let i = 0; i < compKeys.length; i++) {
+      const [xs, ys] = compKeys[i]!.split('_');
+      const cx = Number(xs);
+      const cy = Number(ys);
+      for (const [dx, dy] of ORPHAN_FENCE_DIRS) {
+        const nk = `${cx + dx}_${cy + dy}`;
+        if (yardMap.has(nk) && !visited.has(nk)) {
+          visited.add(nk);
+          compKeys.push(nk);
+        }
+      }
+    }
+    if (compKeys.length < MIN_VALID_YARD_FENCE_TILES) {
+      for (const k of compKeys) {
+        const idx = yardMap.get(k);
+        if (idx !== undefined) toRemove.add(idx);
+      }
+    }
+  }
+
+  if (toRemove.size === 0) return;
+  const kept: UrbanPropPlacement[] = [];
+  for (let i = 0; i < layout.props.length; i++) {
+    const p = layout.props[i]!;
+    if (toRemove.has(i)) {
+      if (board.getOwner(p.x, p.y) === 'fence') {
+        board.setOwner(p.x, p.y, 'grass_open');
+      }
+    } else {
+      kept.push(p);
+    }
+  }
+  layout.props.length = 0;
+  layout.props.push(...kept);
+}
+
+/**
+ * Removes any urban bench that ended up orthogonally adjacent north/south to a fence or
+ * perimeter wall (e.g., when a perimeter wall or yard fence was stamped after a park bench).
+ */
+export function stripBenchesTouchingFences(
+  board: WorldOccupancyBoard,
+  layout: GreenSpaceLayoutTarget
+): void {
+  const fenceKeys = new Set<string>();
+  for (const p of layout.props) {
+    if (p.type === 'fence_h' || p.type === 'fence_v') {
+      fenceKeys.add(`${p.x}_${p.y}`);
+    }
+  }
+  if (fenceKeys.size === 0) return;
+
+  const kept: UrbanPropPlacement[] = [];
+  for (const p of layout.props) {
+    if (p.type !== 'bench') {
+      kept.push(p);
+      continue;
+    }
+    const touchesFence =
+      fenceKeys.has(`${p.x}_${p.y - 1}`) ||
+      fenceKeys.has(`${p.x + 1}_${p.y - 1}`) ||
+      fenceKeys.has(`${p.x}_${p.y + 1}`) ||
+      fenceKeys.has(`${p.x + 1}_${p.y + 1}`);
+    if (!touchesFence) {
+      kept.push(p);
+      continue;
+    }
+    for (let dx = 0; dx <= 1; dx++) {
+      if (board.getOwner(p.x + dx, p.y) === 'prop') {
+        board.setOwner(
+          p.x + dx,
+          p.y,
+          layout.plazaKeys.has(`${p.x + dx}_${p.y}`) ? 'plaza' : 'grass_open'
+        );
+      }
+    }
+  }
+  layout.props.length = 0;
+  layout.props.push(...kept);
 }

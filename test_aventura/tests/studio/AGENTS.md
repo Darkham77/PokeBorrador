@@ -9,6 +9,7 @@ Frontend QA / Tooling Developers.
 ## Local Contracts
 
 - `assetAtlasGrid.spec.ts`: Component test verifying grid rendering, asset selection, and canvas coordinate translations.
+- `continentViewportZoom.spec.ts`: Unit and component tests verifying center-anchored `+/-` zoom, two-finger touch pinch anchoring, small-map auto-centering, and anti-black-screen pan clamping in `RegionalContinentStudioView.vue`.
 - `regionalBrushDock.spec.ts`: Component test validating brush mode switching, category tabs, eyedropper sync, parameter controls, and Defect Inspector domain navigation in `RegionalBrushDock.vue`.
 
 ## Work Guidance

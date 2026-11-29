@@ -14,10 +14,19 @@
  *   7. 'coastal_breeze'   — Breezy open coastal corridor with tall grass clearings & seaside flowers
  */
 
-import { isValidFishingBalcony } from './canonicalBridgeEngine.ts';
+import type { MacroBiome } from './macroBiomeSynthesizer.ts';
 import type { OccupancyOwner, RectBox, WorldOccupancyBoard } from './parcelOccupancyBoard.ts';
 import type { RouteParcelBlueprint } from './parcelRegionLayouts.ts';
 import { forEachOrthogonalWaypointStep, type GridWaypoint } from './parcelRngUtils.ts';
+import {
+  composeCoherentRouteFences,
+  composeForestLabyrinthSegment,
+  composeRouteLandscapeWoodlands,
+  composeVariedTallGrassBelts,
+  composeViridianForestTallGrassGlades,
+  ensureRouteHasVariedTallGrass,
+  fillRemainingRouteEmptyLawns
+} from './parcelRouteLandArchetypes.ts';
 import { composeParcelRouteSubzones } from './parcelRouteSubzones.ts';
 import type { LedgeRun, LedgeTilePlacement } from './routeLedgeEngine.ts';
 import type { WaterTerrainKind } from './waterAutotileEngine.ts';
@@ -26,6 +35,30 @@ import type {
   TreePlacement,
   WildernessPropPlacement
 } from './wildernessVegetationEngine.ts';
+
+const EXCLUDED_ROUTE_TALL_GRASS_BIOMES: ReadonlySet<MacroBiome> = new Set<MacroBiome>([
+  'arid_desert',
+  'volcanic_plateau'
+]);
+
+function isTallGrassRectAllowedByBiome(
+  biomeGrid: readonly (readonly MacroBiome[])[] | undefined,
+  rx: number,
+  ry: number,
+  rw: number,
+  rh: number
+): boolean {
+  if (!biomeGrid) return true;
+  for (let cy = ry; cy < ry + rh; cy++) {
+    for (let cx = rx; cx < rx + rw; cx++) {
+      const mb = biomeGrid[cy]?.[cx];
+      if (mb && EXCLUDED_ROUTE_TALL_GRASS_BIOMES.has(mb)) {
+        return false;
+      }
+    }
+  }
+  return true;
+}
 
 const ROUTE_DECOR_ALLOWED: ReadonlySet<OccupancyOwner> = new Set<OccupancyOwner>(['grass_open']);
 const MOSSY_ROCK_FILES = [
@@ -57,6 +90,13 @@ function paintRoadBrush(
     }
     return;
   }
+  if (terr === 'sand') {
+    const curSand = board.getOwner(cx, cy);
+    if (curSand === 'grass_open') {
+      board.setOwner(cx, cy, 'beach');
+    }
+    return;
+  }
   const cur = board.getOwner(cx, cy);
   if (
     cur === 'building' ||
@@ -80,8 +120,6 @@ const TALL_GRASS_WING_MAX_ROLL = 0.85 as const;
 const MOUNTAIN_PASS_ROCK_SKIP_PROB = 0.45 as const;
 const POCKET_TREE_ROAD_SCAN_MIN = -2 as const;
 const FLOWER_CLUSTER_SPAWN_PROB = 0.09 as const;
-const FLOWER_FENCE_URBAN_PAD = 3 as const;
-const FLOWER_FENCE_SCAN_MAX_OFFSET = 6 as const;
 
 function hasAnyOwnerInRect(
   board: WorldOccupancyBoard,
@@ -114,34 +152,6 @@ function classifyPocketTreeRoadProximity(
     }
   }
   return { onRoad, nearRoad };
-}
-
-function stampFlowerGardenFence(
-  board: WorldOccupancyBoard,
-  fx: number,
-  fy: number,
-  wildernessProps: WildernessPropPlacement[]
-): void {
-  for (let i = 0; i < 4; i++) {
-    if (board.tryClaimProp(fx + i, fy, 1, 1, 0, 'fence', ROUTE_DECOR_ALLOWED)) {
-      wildernessProps.push({
-        type: 'fence_h',
-        x: fx + i,
-        y: fy,
-        prefabFile: 'poke_fence_white_h_mid.png'
-      });
-    }
-  }
-  for (let i = 1; i <= 2; i++) {
-    if (board.tryClaimProp(fx + i, fy + 1, 1, 1, 0, 'flower', ROUTE_DECOR_ALLOWED)) {
-      wildernessProps.push({
-        type: 'flower',
-        x: fx + i,
-        y: fy + 1,
-        prefabFile: 'poke_flowers_red.png'
-      });
-    }
-  }
 }
 
 const ORGANIC_DETOUR_BLOCKED_OWNERS: ReadonlySet<OccupancyOwner> = new Set<OccupancyOwner>([
@@ -274,6 +284,51 @@ function buildOrganicRouteWaypoints(
   return spec.pathWaypoints;
 }
 
+function isDeckRectWaterOrBridge(
+  board: WorldOccupancyBoard,
+  terrainMatrix: readonly (readonly WaterTerrainKind[])[],
+  bridgeGrid: readonly (readonly boolean[])[],
+  deck: { readonly x: number; readonly y: number; readonly w: number; readonly h: number }
+): boolean {
+  for (let dy = 0; dy < deck.h; dy++) {
+    for (let dx = 0; dx < deck.w; dx++) {
+      const cx = deck.x + dx;
+      const cy = deck.y + dy;
+      if (!board.inBounds(cx, cy)) return false;
+      const terr = terrainMatrix[cy]?.[cx];
+      const isWater = terr === 'water' || terr === 'water_deep';
+      if (!isWater && !bridgeGrid[cy]?.[cx]) return false;
+    }
+  }
+  return true;
+}
+
+function stampBridgeRestingDecks(
+  board: WorldOccupancyBoard,
+  spec: RouteParcelBlueprint,
+  pathGrid: boolean[][],
+  bridgeGrid: boolean[][],
+  terrainMatrix: readonly (readonly WaterTerrainKind[])[],
+  trackSilence?: Set<string>
+): void {
+  const restingDecks = spec.coastalBridge?.restingDecks;
+  if (!restingDecks || restingDecks.length === 0) return;
+  for (const deck of restingDecks) {
+    if (deck.w < 3 || deck.h < 3) continue;
+    if (!isDeckRectWaterOrBridge(board, terrainMatrix, bridgeGrid, deck)) continue;
+    for (let dy = 0; dy < deck.h; dy++) {
+      for (let dx = 0; dx < deck.w; dx++) {
+        const cx = deck.x + dx;
+        const cy = deck.y + dy;
+        board.setOwner(cx, cy, 'bridge');
+        bridgeGrid[cy]![cx] = true;
+        pathGrid[cy]![cx] = true;
+        trackSilence?.add(`${cx}_${cy}`);
+      }
+    }
+  }
+}
+
 /**
  * Stamps a 2-tile-wide dirt path (and wooden bridge over water) along route waypoints.
  */
@@ -298,37 +353,40 @@ export function stampParcelRoutePath(
     paintRoadBrush(board, pathGrid, bridgeGrid, terrainMatrix, cx + 1, cy + 1, trackSilence);
   });
 
-  // Stamp verified 1-tile Silence-Bridge fishing balconies over open water
-  const balconies = spec.coastalBridge?.fishingBalconies;
-  if (balconies && balconies.length > 0) {
-    const W = board.width;
-    const H = board.height;
-    const isWater = (wx: number, wy: number): boolean => {
-      if (wx < 0 || wx >= W || wy < 0 || wy >= H) return true;
-      const t = terrainMatrix[wy]?.[wx];
-      return t === 'water' || t === 'water_deep';
-    };
-    const isBridge = (bx: number, by: number): boolean =>
-      bx >= 0 && bx < W && by >= 0 && by < H && Boolean(bridgeGrid[by]?.[bx]);
-
-    for (const balc of balconies) {
-      if (!board.inBounds(balc.x, balc.y) || !isWater(balc.x, balc.y)) continue;
-      if (bridgeGrid[balc.y]?.[balc.x]) continue;
-      bridgeGrid[balc.y]![balc.x] = true;
-      if (isValidFishingBalcony({ isBridge, isWater }, balc.x, balc.y)) {
-        board.setOwner(balc.x, balc.y, 'bridge');
-        pathGrid[balc.y]![balc.x] = true;
-        trackSilence?.add(`${balc.x}_${balc.y}`);
-      } else {
-        bridgeGrid[balc.y]![balc.x] = false;
-      }
-    }
+  const hasValidTerminalDeck = Boolean(
+    spec.coastalBridge?.restingDecks?.some(
+      (deck) =>
+        deck.w >= 3 &&
+        deck.h >= 3 &&
+        isDeckRectWaterOrBridge(board, terrainMatrix, bridgeGrid, deck)
+    )
+  );
+  const branchToStamp =
+    spec.coastalBridge?.branchBridgeWaypoints && hasValidTerminalDeck
+      ? spec.coastalBridge.branchBridgeWaypoints
+      : !spec.coastalBridge?.branchBridgeWaypoints &&
+          spec.branchWaypoints &&
+          spec.branchWaypoints.length >= 2 &&
+          isOrganicDetourClear(board, spec.branchWaypoints)
+        ? spec.branchWaypoints
+        : undefined;
+  if (branchToStamp && branchToStamp.length >= 2) {
+    forEachOrthogonalWaypointStep(branchToStamp, (cx, cy) => {
+      paintRoadBrush(board, pathGrid, bridgeGrid, terrainMatrix, cx, cy, trackSilence);
+      paintRoadBrush(board, pathGrid, bridgeGrid, terrainMatrix, cx + 1, cy, trackSilence);
+      paintRoadBrush(board, pathGrid, bridgeGrid, terrainMatrix, cx, cy + 1, trackSilence);
+      paintRoadBrush(board, pathGrid, bridgeGrid, terrainMatrix, cx + 1, cy + 1, trackSilence);
+    });
   }
+
+  // Stamp verified >= 3x3 Silence-Bridge resting decks over open water (zero 1-tile protrusions)
+  stampBridgeRestingDecks(board, spec, pathGrid, bridgeGrid, terrainMatrix, trackSilence);
 
   return waypoints;
 }
 
 function willPerimeterForestSealCell(board: WorldOccupancyBoard, x: number, y: number): boolean {
+  if (board.getZone(x, y) === 'city_box') return false;
   const owner = board.getOwner(x, y);
   if (
     owner === 'mountain_cliff' ||
@@ -371,7 +429,8 @@ function tryPlaceAnchoredLedgeBarrier(
   ledges: LedgeRun[],
   tallGrassGrid: boolean[][],
   tallGrassPatches: TallGrassPatch[],
-  wildernessProps: WildernessPropPlacement[]
+  wildernessProps: WildernessPropPlacement[],
+  biomeGrid?: readonly (readonly MacroBiome[])[]
 ): boolean {
   // Scan from the route boundary inward until hitting the main road or any non-grass obstacle
   let spanStart: number;
@@ -418,24 +477,42 @@ function tryPlaceAnchoredLedgeBarrier(
   if (!canPlaceTallGrassAnchor) return false;
   if (!hasNaturalOuterWall && !board.canClaimOpenGrass(outerX, ly, 1, 1)) return false;
 
+  const allowTallGrassInner = isTallGrassRectAllowedByBiome(
+    biomeGrid,
+    innerAnchorX,
+    ly - 1,
+    innerGrassW,
+    3
+  );
+  // Require BOTH ends to be anchorable before committing the ledge (Block 10D.4)
+  if (!allowTallGrassInner && !board.canClaimOpenGrass(innerAnchorX, ly, 1, 1)) return false;
+
   // 1. Stamp the 1-way southbound jumpable ledge spanning wall-to-anchor cleanly
   if (!tryPlaceJumpableLedge(board, specId, ledgeStartX, ly, ledgeLen, ledges)) {
     return false;
   }
 
-  // 2. Anchor the inner (road-facing) flank with a 3-row tall-grass strip (classic Route 1 bypass motif)
-  for (let dy = -1; dy <= 1; dy++) {
-    for (let dx = 0; dx < innerGrassW; dx++) {
-      const gx = innerAnchorX + dx;
-      const gy = ly + dy;
-      board.setOwner(gx, gy, 'tall_grass');
-      tallGrassGrid[gy]![gx] = true;
+  // 2. Anchor the inner (road-facing) flank with a 3-row tall-grass strip or mossy boulder fallback
+  if (allowTallGrassInner) {
+    for (let dy = -1; dy <= 1; dy++) {
+      for (let dx = 0; dx < innerGrassW; dx++) {
+        const gx = innerAnchorX + dx;
+        const gy = ly + dy;
+        board.setOwner(gx, gy, 'tall_grass');
+        tallGrassGrid[gy]![gx] = true;
+      }
     }
+    tallGrassPatches.push({ x: innerAnchorX, y: ly - 1, width: innerGrassW, height: 3 });
+  } else if (board.tryClaimProp(innerAnchorX, ly, 1, 1, 0, 'prop', ROUTE_DECOR_ALLOWED)) {
+    wildernessProps.push({
+      type: 'boulder',
+      x: innerAnchorX,
+      y: ly,
+      prefabFile: MOSSY_ROCK_FILES[0]
+    });
   }
-  tallGrassPatches.push({ x: innerAnchorX, y: ly - 1, width: innerGrassW, height: 3 });
 
   // 3. If the outer edge opens onto beach/open space rather than forest, anchor it with a natural mossy boulder
-  //    (never a 1-tile fence, which urban fence hygiene would flag/downgrade!)
   if (!hasNaturalOuterWall) {
     if (board.tryClaimProp(outerX, ly, 1, 1, 0, 'prop', ROUTE_DECOR_ALLOWED)) {
       wildernessProps.push({
@@ -505,9 +582,11 @@ function tryPlaceOrganicTallGrassCluster(
   baseH: number,
   tallGrassGrid: boolean[][],
   tallGrassPatches: TallGrassPatch[],
-  rng: () => number
+  rng: () => number,
+  biomeGrid?: readonly (readonly MacroBiome[])[]
 ): boolean {
   if (!board.canClaimOpenGrass(px, py, baseW, baseH)) return false;
+  if (!isTallGrassRectAllowedByBiome(biomeGrid, px, py, baseW, baseH)) return false;
   // Keep 1-tile clearance from ledges so landings stay clear
   for (let cy = py - 1; cy <= py + baseH; cy++) {
     for (let cx = px - 1; cx <= px + baseW; cx++) {
@@ -545,7 +624,8 @@ function tryPlaceOrganicTallGrassCluster(
       const fitsRoute =
         board.getZone(w.wx, w.wy) === 'route_box' &&
         board.getZone(w.wx + w.ww - 1, w.wy + w.wh - 1) === 'route_box' &&
-        board.canClaimOpenGrass(w.wx, w.wy, w.ww, w.wh);
+        board.canClaimOpenGrass(w.wx, w.wy, w.ww, w.wh) &&
+        isTallGrassRectAllowedByBiome(biomeGrid, w.wx, w.wy, w.ww, w.wh);
       if (!fitsRoute) continue;
       if (hasAnyOwnerInRect(board, w.wx - 1, w.wx + w.ww, w.wy - 1, w.wy + w.wh, 'ledge')) continue;
       board.claim(w.wx, w.wy, w.ww, w.wh, 'tall_grass');
@@ -573,7 +653,8 @@ function placeSecondaryAnchoredLedges(
   ledges: LedgeRun[],
   tallGrassGrid: boolean[][],
   tallGrassPatches: TallGrassPatch[],
-  wildernessProps: WildernessPropPlacement[]
+  wildernessProps: WildernessPropPlacement[],
+  biomeGrid?: readonly (readonly MacroBiome[])[]
 ): void {
   if (state.ledgeCount >= targetLedges || seg.w < 10 || seg.h < 10) return;
   const ledgeRowStep = 6 as const;
@@ -592,7 +673,8 @@ function placeSecondaryAnchoredLedges(
         ledges,
         tallGrassGrid,
         tallGrassPatches,
-        wildernessProps
+        wildernessProps,
+        biomeGrid
       ) ||
       tryPlaceAnchoredLedgeBarrier(
         board,
@@ -603,10 +685,50 @@ function placeSecondaryAnchoredLedges(
         ledges,
         tallGrassGrid,
         tallGrassPatches,
-        wildernessProps
+        wildernessProps,
+        biomeGrid
       )
     ) {
       state.ledgeCount++;
+    }
+  }
+}
+
+const WIDE_ROUTE_MIN_AREA = 340 as const;
+const WIDE_ROUTE_MOUNTAIN_ROCKS = 8 as const;
+const COMPACT_ROUTE_MOUNTAIN_ROCKS = 5 as const;
+
+function placeRouteBoulderOutcrops(
+  board: WorldOccupancyBoard,
+  innerMinX: number,
+  innerMaxX: number,
+  innerMinY: number,
+  innerMaxY: number,
+  maxRocks: number,
+  wildernessProps: WildernessPropPlacement[],
+  rng: () => number
+): void {
+  let placedRocks = 0;
+  for (let ry = innerMinY; ry <= innerMaxY && placedRocks < maxRocks; ry += 3) {
+    for (let rx = innerMinX; rx <= innerMaxX && placedRocks < maxRocks; rx += 4) {
+      if (rng() > MOUNTAIN_PASS_ROCK_SKIP_PROB) continue;
+      if (!board.canClaimOpenGrass(rx, ry, 1, 1)) continue;
+      if (hasAnyOwnerInRect(board, rx - 2, rx + 2, ry - 2, ry + 2, 'mountain_stair')) continue;
+      const touchesRoad =
+        board.getOwner(rx - 1, ry) === 'road' ||
+        board.getOwner(rx + 1, ry) === 'road' ||
+        board.getOwner(rx, ry - 1) === 'road' ||
+        board.getOwner(rx, ry + 1) === 'road';
+      if (touchesRoad) continue;
+      if (board.tryClaimProp(rx, ry, 1, 1, 0, 'prop', ROUTE_DECOR_ALLOWED)) {
+        wildernessProps.push({
+          type: 'boulder',
+          x: rx,
+          y: ry,
+          prefabFile: MOSSY_ROCK_FILES[placedRocks % MOSSY_ROCK_FILES.length]!
+        });
+        placedRocks++;
+      }
     }
   }
 }
@@ -621,19 +743,30 @@ function decorateSegmentByPersonality(
   ledges: LedgeRun[],
   internalTrees: TreePlacement[],
   rng: () => number,
-  state: { placedSign: boolean; ledgeCount: number }
+  state: { placedSign: boolean; ledgeCount: number; placedGarden: boolean },
+  biomeGrid?: readonly (readonly MacroBiome[])[]
 ): void {
   const innerMinX = seg.x + 1;
   const innerMaxX = seg.x + seg.w - 2;
   const innerMinY = seg.y + 1;
   const innerMaxY = seg.y + seg.h - 2;
-  const isWideRoute = seg.w >= 18 && seg.h >= 18;
+  const isWideRoute = (seg.w >= 18 && seg.h >= 18) || seg.w * seg.h >= WIDE_ROUTE_MIN_AREA;
+  const clusterPlacer = (
+    b: WorldOccupancyBoard,
+    px: number,
+    py: number,
+    bw: number,
+    bh: number,
+    tg: boolean[][],
+    tp: TallGrassPatch[],
+    rFn: () => number
+  ): boolean => tryPlaceOrganicTallGrassCluster(b, px, py, bw, bh, tg, tp, rFn, biomeGrid);
 
   // 1. Personality-Specific Feature Pass
   if (spec.personality === 'cascading_ledges') {
     // Authentic Route 1 / Route 3 wall-to-anchor 1-way ledges flanking the road with tall-grass bypass strips!
-    const maxLedges = isWideRoute ? 3 : 2;
-    const cascadeRowStep = 6 as const;
+    const maxLedges = isWideRoute ? 5 : 3;
+    const cascadeRowStep = 5 as const;
     let sideToggle = 0;
     for (
       let ly = innerMinY + 2;
@@ -652,7 +785,8 @@ function decorateSegmentByPersonality(
           ledges,
           tallGrassGrid,
           tallGrassPatches,
-          wildernessProps
+          wildernessProps,
+          biomeGrid
         ) ||
         tryPlaceAnchoredLedgeBarrier(
           board,
@@ -663,7 +797,8 @@ function decorateSegmentByPersonality(
           ledges,
           tallGrassGrid,
           tallGrassPatches,
-          wildernessProps
+          wildernessProps,
+          biomeGrid
         )
       ) {
         state.ledgeCount++;
@@ -671,7 +806,8 @@ function decorateSegmentByPersonality(
       }
     }
   } else if (spec.personality === 'classic_meadow' || spec.personality === 'coastal_breeze') {
-    const targetLedges = spec.personality === 'classic_meadow' && isWideRoute ? 2 : 1;
+    const targetLedges =
+      spec.personality === 'classic_meadow' ? (isWideRoute ? 3 : 1) : isWideRoute ? 2 : 1;
     placeSecondaryAnchoredLedges(
       board,
       spec.id,
@@ -683,80 +819,79 @@ function decorateSegmentByPersonality(
       ledges,
       tallGrassGrid,
       tallGrassPatches,
-      wildernessProps
+      wildernessProps,
+      biomeGrid
     );
-  } else if (spec.personality === 'forest_fork') {
-    // Place 2-5 clean evergreen pine islets inside wide corridors to split the trail & wild grass!
-    let placedIsletTrees = 0;
-    const maxIsletTrees = isWideRoute ? 5 : 3;
-    for (let ty = innerMinY + 2; ty <= innerMaxY - 2 && placedIsletTrees < maxIsletTrees; ty += 4) {
-      for (
-        let tx = innerMinX + 1;
-        tx <= innerMaxX - 2 && placedIsletTrees < maxIsletTrees;
-        tx += 4
-      ) {
-        // Keep 1 tile breathing space from road so player always has clean wide footing
-        if (hasAnyOwnerInRect(board, tx - 1, tx + 2, ty - 1, ty + 2, 'road')) continue;
-        if (board.tryClaimInternalTree(tx, ty, 2, 3)) {
-          internalTrees.push({
-            x: tx,
-            y: ty,
-            width: 2,
-            height: 3,
-            prefabFile: 'poke_tree_pine_small.png'
-          });
-          placedIsletTrees++;
-        }
-      }
+    if (isWideRoute) {
+      placeRouteBoulderOutcrops(
+        board,
+        innerMinX,
+        innerMaxX,
+        innerMinY,
+        innerMaxY,
+        spec.personality === 'coastal_breeze' ? 5 : 4,
+        wildernessProps,
+        rng
+      );
     }
+  } else if (spec.personality === 'forest_fork') {
+    composeViridianForestTallGrassGlades({
+      board,
+      seg,
+      tallGrassGrid,
+      tallGrassPatches,
+      rng,
+      tryPlaceCluster: clusterPlacer
+    });
+    composeForestLabyrinthSegment(board, spec, seg, internalTrees, rng);
   } else if (spec.personality === 'flower_gardens') {
-    // Crisp short white-picket fence trims (3-4 tiles) + neat 2x2 flower beds beside the path
-    let placedFences = 0;
-    const maxFences = isWideRoute ? 4 : 2;
-    for (let fy = innerMinY + 1; fy <= innerMaxY - 2 && placedFences < maxFences; fy += 5) {
-      for (let fx = innerMinX; fx <= innerMaxX - 3 && placedFences < maxFences; fx += 5) {
-        if (!board.canClaimOpenGrass(fx, fy, 4, 2)) continue;
-        if (
-          hasAnyOwnerInRect(
-            board,
-            fx - FLOWER_FENCE_URBAN_PAD,
-            fx + FLOWER_FENCE_SCAN_MAX_OFFSET,
-            fy - FLOWER_FENCE_URBAN_PAD,
-            fy + FLOWER_FENCE_URBAN_PAD,
-            'fence'
-          )
-        ) {
-          continue;
-        }
-        stampFlowerGardenFence(board, fx, fy, wildernessProps);
-        placedFences++;
-      }
+    const fenceTheme = spec.genome?.fenceTheme ?? 'white_picket';
+    if (
+      composeCoherentRouteFences(board, fenceTheme, seg, wildernessProps, rng, {
+        allowGarden: !state.placedGarden,
+        personality: spec.personality
+      })
+    ) {
+      state.placedGarden = true;
+    }
+    if (isWideRoute) {
+      placeSecondaryAnchoredLedges(
+        board,
+        spec.id,
+        seg,
+        innerMinY,
+        innerMaxY,
+        2,
+        state,
+        ledges,
+        tallGrassGrid,
+        tallGrassPatches,
+        wildernessProps,
+        biomeGrid
+      );
+      placeRouteBoulderOutcrops(
+        board,
+        innerMinX,
+        innerMaxX,
+        innerMinY,
+        innerMaxY,
+        4,
+        wildernessProps,
+        rng
+      );
     }
   } else if (spec.personality === 'mountain_pass' || spec.personality === 'river_crossing') {
-    // Place 2-5 authentic FireRed mossy boulders on scenic route corners (never blocking paths!)
-    let placedRocks = 0;
-    const maxRocks = isWideRoute ? 5 : 3;
-    for (let ry = innerMinY; ry <= innerMaxY && placedRocks < maxRocks; ry += 3) {
-      for (let rx = innerMinX; rx <= innerMaxX && placedRocks < maxRocks; rx += 4) {
-        if (rng() > MOUNTAIN_PASS_ROCK_SKIP_PROB) continue;
-        if (!board.canClaimOpenGrass(rx, ry, 1, 1)) continue;
-        const touchesRoad =
-          board.getOwner(rx - 1, ry) === 'road' ||
-          board.getOwner(rx + 1, ry) === 'road' ||
-          board.getOwner(rx, ry - 1) === 'road' ||
-          board.getOwner(rx, ry + 1) === 'road';
-        if (touchesRoad) continue;
-        if (board.tryClaimProp(rx, ry, 1, 1, 0, 'prop', ROUTE_DECOR_ALLOWED)) {
-          wildernessProps.push({
-            type: 'boulder',
-            x: rx,
-            y: ry,
-            prefabFile: MOSSY_ROCK_FILES[placedRocks % MOSSY_ROCK_FILES.length]!
-          });
-          placedRocks++;
-        }
-      }
-    }
+    // Place authentic FireRed mossy boulders along mountain/river edges (never blocking paths!)
+    placeRouteBoulderOutcrops(
+      board,
+      innerMinX,
+      innerMaxX,
+      innerMinY,
+      innerMaxY,
+      isWideRoute ? WIDE_ROUTE_MOUNTAIN_ROCKS : COMPACT_ROUTE_MOUNTAIN_ROCKS,
+      wildernessProps,
+      rng
+    );
     if (spec.personality === 'mountain_pass') {
       placeSecondaryAnchoredLedges(
         board,
@@ -764,22 +899,46 @@ function decorateSegmentByPersonality(
         seg,
         innerMinY,
         innerMaxY,
-        1,
+        isWideRoute ? 3 : 1,
         state,
         ledges,
         tallGrassGrid,
         tallGrassPatches,
-        wildernessProps
+        wildernessProps,
+        biomeGrid
       );
     }
   }
 
-  // 1b. On wide routes (isWideRoute), place 1-2 natural pine tree dividers in the curve pockets
-  //     so the winding trail visibly curves AROUND trees/obstacles instead of open empty lawn!
-  if (isWideRoute && spec.personality !== 'forest_fork' && spec.riverChannel === undefined) {
+  if (
+    spec.personality === 'classic_meadow' &&
+    spec.genome?.fenceTheme &&
+    spec.genome.fenceTheme !== 'none'
+  ) {
+    if (
+      composeCoherentRouteFences(board, spec.genome.fenceTheme, seg, wildernessProps, rng, {
+        allowGarden: !state.placedGarden,
+        personality: spec.personality
+      })
+    ) {
+      state.placedGarden = true;
+    }
+  }
+
+  // 1b. Organic woodland border encroachment & curve-pocket tree groves on wide non-forest routes
+  //     so wide corridors feel sculpted and intimate instead of barren empty grass lawns!
+  composeRouteLandscapeWoodlands(board, spec, seg, internalTrees, rng);
+
+  if (
+    isWideRoute &&
+    spec.personality !== 'forest_fork' &&
+    spec.personality !== 'coastal_breeze' &&
+    spec.riverChannel === undefined
+  ) {
     let pocketTrees = 0;
-    for (let ty = innerMinY + 3; ty <= innerMaxY - 3 && pocketTrees < 2; ty += 5) {
-      for (let tx = innerMinX + 2; tx <= innerMaxX - 3 && pocketTrees < 2; tx += 5) {
+    const maxPocketTrees = 4 as const;
+    for (let ty = innerMinY + 3; ty <= innerMaxY - 3 && pocketTrees < maxPocketTrees; ty += 5) {
+      for (let tx = innerMinX + 2; tx <= innerMaxX - 3 && pocketTrees < maxPocketTrees; tx += 5) {
         const { onRoad, nearRoad } = classifyPocketTreeRoadProximity(board, tx, ty);
         if (onRoad || !nearRoad) continue;
         if (board.tryClaimInternalTree(tx, ty, 2, 3)) {
@@ -796,34 +955,44 @@ function decorateSegmentByPersonality(
     }
   }
 
-  // 2. Organic Staggered Wild Tall Grass Encounter Clusters (non-grid offset + varied dimensions!)
-  const isHorizontal = seg.w >= seg.h;
-  const basePatchW = isHorizontal ? (spec.personality === 'coastal_breeze' ? 5 : 4) : 3;
-  const basePatchH = isHorizontal ? 3 : spec.personality === 'forest_fork' ? 5 : 4;
-  let rowIndex = 0;
-  for (let py = innerMinY; py <= innerMaxY - basePatchH + 1; py += basePatchH + 2) {
-    const staggerX = isWideRoute ? (rowIndex % 2 === 1 ? 2 : 0) + (rng() > 0.5 ? 1 : 0) : 0;
-    for (let px = innerMinX + staggerX; px <= innerMaxX - basePatchW + 1; px += basePatchW + 2) {
-      const pw = isWideRoute && rng() > 0.55 ? Math.min(5, basePatchW + 1) : basePatchW;
-      const ph = isWideRoute && rng() > 0.55 ? Math.min(5, basePatchH + 1) : basePatchH;
-      const jitterY = isWideRoute && rng() > 0.6 && py + 1 + ph <= innerMaxY + 1 ? py + 1 : py;
-      tryPlaceOrganicTallGrassCluster(
-        board,
-        px,
-        jitterY,
-        pw,
-        ph,
-        tallGrassGrid,
-        tallGrassPatches,
-        rng
-      );
-    }
-    rowIndex++;
-  }
+  // 2. Biome-authentic staggered tall grass belts & clearings
+  composeVariedTallGrassBelts({
+    board,
+    spec,
+    seg,
+    tallGrassGrid,
+    tallGrassPatches,
+    rng,
+    tryPlaceCluster: clusterPlacer
+  });
 
-  // 3. Clean Wooden Route Signpost + 1-2 Delicate Flower Accents
+  // 2a. Guarantee varied tall-grass pockets on every substantial land route & Viridian Forest
+  ensureRouteHasVariedTallGrass({
+    board,
+    spec,
+    seg,
+    tallGrassGrid,
+    tallGrassPatches,
+    rng,
+    tryPlaceCluster: clusterPlacer
+  });
+
+  // 2b. Final anti-barren-lawn pass: eliminates remaining >= 7x7 empty grass voids cleanly
+  fillRemainingRouteEmptyLawns({
+    board,
+    spec,
+    seg,
+    tallGrassGrid,
+    tallGrassPatches,
+    internalTrees,
+    wildernessProps,
+    rng,
+    tryPlaceCluster: clusterPlacer
+  });
+
+  // 3. Clean Wooden Route Signpost + Delicate Flower Accents
   let placedFlowers = 0;
-  const maxFlowers = spec.personality === 'flower_gardens' ? 3 : 2;
+  const maxFlowers = spec.personality === 'flower_gardens' ? 6 : 3;
   for (let cy = innerMinY; cy <= innerMaxY; cy++) {
     for (let cx = innerMinX; cx <= innerMaxX; cx++) {
       if (board.getOwner(cx, cy) !== 'grass_open') continue;
@@ -886,12 +1055,18 @@ export function composeParcelRoute(
   tallGrassPatches: TallGrassPatch[],
   wildernessProps: WildernessPropPlacement[],
   ledges: LedgeRun[],
-  rng: () => number
+  rng: () => number,
+  hasExistingSignpost = false,
+  biomeGrid?: readonly (readonly MacroBiome[])[]
 ): RouteCompositionOutput {
   const internalTrees: TreePlacement[] = [];
-  const state = { placedSign: spec.fromId === spec.toId, ledgeCount: 0 };
+  const state = {
+    placedSign: hasExistingSignpost || spec.fromId === spec.toId,
+    ledgeCount: 0,
+    placedGarden: false
+  };
 
-  composeParcelRouteSubzones(board, spec, wildernessProps, internalTrees, rng);
+  composeParcelRouteSubzones(board, spec, wildernessProps, rng, state);
 
   for (const seg of spec.segments) {
     decorateSegmentByPersonality(
@@ -904,7 +1079,8 @@ export function composeParcelRoute(
       ledges,
       internalTrees,
       rng,
-      state
+      state,
+      biomeGrid
     );
   }
 

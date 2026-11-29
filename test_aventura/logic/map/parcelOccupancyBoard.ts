@@ -42,6 +42,40 @@ export interface RectBox {
   readonly h: number;
 }
 
+export interface BuildingVisualOverhang {
+  readonly top: number;
+  readonly left: number;
+  readonly right: number;
+}
+
+const OVERHANG_BUILDING_FILES = [
+  'power_plant.png',
+  'poke_corp_tower.png',
+  'pokemon_league.png'
+] as const;
+type OverhangBuildingFile = (typeof OVERHANG_BUILDING_FILES)[number];
+
+/**
+ * Canonical visual overhang padding for tall or wide industrial/monumental prefabs
+ * whose chimneys, catwalks, or roof spires extend beyond their solid collision footprint.
+ */
+const BUILDING_VISUAL_OVERHANG: Readonly<Record<OverhangBuildingFile, BuildingVisualOverhang>> = {
+  'power_plant.png': { top: 2, left: 1, right: 1 },
+  'poke_corp_tower.png': { top: 1, left: 0, right: 0 },
+  'pokemon_league.png': { top: 1, left: 0, right: 0 }
+};
+
+export function getBuildingVisualOverhang(prefabFile: string): BuildingVisualOverhang | undefined {
+  if (
+    prefabFile === 'power_plant.png' ||
+    prefabFile === 'poke_corp_tower.png' ||
+    prefabFile === 'pokemon_league.png'
+  ) {
+    return BUILDING_VISUAL_OVERHANG[prefabFile];
+  }
+  return undefined;
+}
+
 const TREE_OVERHANG_BLOCKED_OWNERS: ReadonlySet<OccupancyOwner> = new Set<OccupancyOwner>([
   'ocean',
   'beach',
@@ -165,8 +199,9 @@ export class WorldOccupancyBoard {
   }
 
   /**
-   * Claims a building footprint plus verifies 1-tile non-building clearance laterally
-   * and unobstructed doorstep cells in front of the door.
+   * Claims a building footprint plus verifies 1-tile non-building clearance laterally,
+   * unobstructed doorstep cells in front of the door, and optional visual overhang padding
+   * (e.g., `power_plant.png` smokestacks and side steel catwalks).
    */
   public tryClaimBuilding(
     x: number,
@@ -174,7 +209,8 @@ export class WorldOccupancyBoard {
     w: number,
     h: number,
     doorX: number,
-    doorY: number
+    doorY: number,
+    overhang?: BuildingVisualOverhang
   ): boolean {
     if (!this.canClaim(x, y, w, h, WALKABLE_BUILDING_SURFACE)) {
       return false;
@@ -183,15 +219,34 @@ export class WorldOccupancyBoard {
     for (let cy = y; cy < y + h; cy++) {
       for (let cx = x; cx < x + w; cx++) {
         if (this.zones[cy]?.[cx] !== 'city_box') return false;
+        if (this.propOverhang[cy]?.[cx]) return false;
       }
     }
-    // Keep 1-tile clear halo around every building so no building touches another building or fence
-    for (let cy = y - 1; cy <= y + h; cy++) {
-      for (let cx = x - 1; cx <= x + w; cx++) {
+    const padTop = overhang?.top ?? 0;
+    const padLeft = overhang?.left ?? 0;
+    const padRight = overhang?.right ?? 0;
+    const haloMinX = x - Math.max(1, padLeft);
+    const haloMaxX = x + w - 1 + Math.max(1, padRight);
+    const haloMinY = y - Math.max(1, padTop);
+    const haloMaxY = y + h;
+    // Keep 1-tile clear halo + visual overhang clear of buildings, fences, props, or cliffs
+    for (let cy = haloMinY; cy <= haloMaxY; cy++) {
+      for (let cx = haloMinX; cx <= haloMaxX; cx++) {
         if (cx >= x && cx < x + w && cy >= y && cy < y + h) continue;
         if (!this.inBounds(cx, cy)) return false;
         const neighbor = this.owners[cy]![cx]!;
         if (neighbor === 'building' || neighbor === 'fence' || neighbor === 'prop') {
+          return false;
+        }
+        const inVisualOverhang =
+          cy >= y - padTop && cy < y + h && cx >= x - padLeft && cx < x + w + padRight;
+        if (
+          inVisualOverhang &&
+          (this.propOverhang[cy]![cx] ||
+            neighbor === 'flower' ||
+            neighbor === 'forest_tree' ||
+            neighbor === 'mountain_cliff')
+        ) {
           return false;
         }
       }
@@ -213,10 +268,25 @@ export class WorldOccupancyBoard {
     }
 
     this.claim(x, y, w, h, 'building');
+    if (padTop > 0 || padLeft > 0 || padRight > 0) {
+      for (let cy = y - padTop; cy < y + h; cy++) {
+        for (let cx = x - padLeft; cx < x + w + padRight; cx++) {
+          if (cx >= x && cx < x + w && cy >= y && cy < y + h) continue;
+          if (this.inBounds(cx, cy)) {
+            this.propOverhang[cy]![cx] = true;
+          }
+        }
+      }
+    }
     if (this.getOwner(doorX, doorY + 1) !== 'road') {
       this.setOwner(doorX, doorY + 1, 'doorstep');
     }
     return true;
+  }
+
+  public hasPropOverhang(x: number, y: number): boolean {
+    if (!this.inBounds(x, y)) return false;
+    return this.propOverhang[y]![x]!;
   }
 
   /**
@@ -321,6 +391,15 @@ export class WorldOccupancyBoard {
     }
   }
 
+  private markTreeCanopyOverhang(tx: number, ty: number, treeW: number, treeH: number): void {
+    const canopyOverhang = treeH - 2;
+    for (let dy = -canopyOverhang; dy < 0; dy++) {
+      for (let dx = 0; dx < treeW; dx++) {
+        this.propOverhang[ty + dy]![tx + dx] = true;
+      }
+    }
+  }
+
   /**
    * Checks whether a tree with trunk at (tx..tx+w-1, ty..ty+1) and canopy overhang
    * at (tx..tx+w-1, ty-overhang..ty-1) fits strictly outside playable parcel zones
@@ -333,6 +412,7 @@ export class WorldOccupancyBoard {
   public tryClaimTree(tx: number, ty: number, treeW: number, treeH: number): boolean {
     if (!this.canClaimTree(tx, ty, treeW, treeH)) return false;
     this.markTreeTrunk(tx, ty, treeW);
+    this.markTreeCanopyOverhang(tx, ty, treeW, treeH);
     return true;
   }
 
@@ -342,13 +422,8 @@ export class WorldOccupancyBoard {
    */
   public tryClaimInternalTree(tx: number, ty: number, treeW: number, treeH: number): boolean {
     if (!this.canClaimTreeFootprint(tx, ty, treeW, treeH, false)) return false;
-    const canopyOverhang = treeH - 2;
     this.markTreeTrunk(tx, ty, treeW);
-    for (let dy = -canopyOverhang; dy < 0; dy++) {
-      for (let dx = 0; dx < treeW; dx++) {
-        this.propOverhang[ty + dy]![tx + dx] = true;
-      }
-    }
+    this.markTreeCanopyOverhang(tx, ty, treeW, treeH);
     return true;
   }
 

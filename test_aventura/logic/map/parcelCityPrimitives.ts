@@ -11,6 +11,7 @@
 import type { DisplayText } from '@francogp/auditor';
 
 import type {
+  PortLayoutVariant,
   UrbanBuildingPlacement,
   UrbanBuildingType,
   UrbanPropPlacement
@@ -23,12 +24,18 @@ import {
 } from './parcelCityDistricts.ts';
 import { dressVariedUrbanPondPark, type UrbanPondPlan } from './parcelCityGreenSpaces.ts';
 import {
+  resolveAdjacentHouseRoofFamily,
   resolveVisualHouseGroup,
   type CityDesignAssignment,
   type HouseRosterTracker,
   type VisualHouseGroupId
 } from './parcelCityPalettes.ts';
-import type { OccupancyOwner, RectBox, WorldOccupancyBoard } from './parcelOccupancyBoard.ts';
+import {
+  getBuildingVisualOverhang,
+  type OccupancyOwner,
+  type RectBox,
+  type WorldOccupancyBoard
+} from './parcelOccupancyBoard.ts';
 import type { CityParcelBlueprint } from './parcelRegionLayouts.ts';
 import { shuffleDeterministic } from './parcelRngUtils.ts';
 import type { TreePlacement } from './wildernessVegetationEngine.ts';
@@ -61,6 +68,7 @@ export interface TypologyCompositionContext {
   readonly assignment: CityDesignAssignment;
   readonly regionalFlags?: RegionalUniqueLandmarkFlags;
   readonly urbanPond?: UrbanPondPlan;
+  readonly portVariant?: PortLayoutVariant;
 }
 
 const CITY_GRASS_ALLOWED: ReadonlySet<OccupancyOwner> = new Set<OccupancyOwner>([
@@ -204,7 +212,8 @@ export function placeCanonicalBuilding(
   const doorX = x + doorOffset.dx;
   const doorY = y + doorOffset.dy;
 
-  if (!board.tryClaimBuilding(x, y, meta.width, meta.height, doorX, doorY)) {
+  const overhang = getBuildingVisualOverhang(meta.prefabFile);
+  if (!board.tryClaimBuilding(x, y, meta.width, meta.height, doorX, doorY, overhang)) {
     return false;
   }
 
@@ -481,6 +490,18 @@ export function composeMetropolisFountainPlaza(
   plazaX: number,
   plazaY: number
 ): void {
+  const fountainPlaced = placeUrbanProp(
+    board,
+    layout,
+    'fountain',
+    'poke_fountain.png',
+    plazaX + 2,
+    plazaY + 1,
+    3,
+    3,
+    0
+  );
+  if (!fountainPlaced) return;
   paintPlazaRect(
     board,
     layout,
@@ -489,13 +510,24 @@ export function composeMetropolisFountainPlaza(
     PRIM_TUNING.fountainPlazaW,
     PRIM_TUNING.fountainPlazaH
   );
-  placeUrbanProp(board, layout, 'fountain', 'poke_fountain.png', plazaX + 2, plazaY + 1, 3, 3, 0);
+  // Ensure the 3x3 fountain footprint itself is also in pavedPlazaCells (never green lawn underneath)
+  for (let dy = 1; dy <= 3; dy++) {
+    for (let dx = 2; dx <= 4; dx++) {
+      const cx = plazaX + dx;
+      const cy = plazaY + dy;
+      const key = `${cx}_${cy}`;
+      if (!layout.plazaKeys.has(key)) {
+        layout.plazaKeys.add(key);
+        layout.plazas.push({ x: cx, y: cy });
+      }
+    }
+  }
   placeUrbanProp(
     board,
     layout,
     'flower',
     'poke_flower_pot_circular.png',
-    plazaX + 1,
+    plazaX + 2,
     plazaY,
     1,
     1,
@@ -506,7 +538,7 @@ export function composeMetropolisFountainPlaza(
     layout,
     'flower',
     'poke_flower_pot_circular.png',
-    plazaX + 5,
+    plazaX + 4,
     plazaY,
     1,
     1,
@@ -546,7 +578,9 @@ export function dressOptionalCityPond(ctx: TypologyCompositionContext): void {
   }
 }
 
-function hasAdjacentSameVisualHouse(
+const ADJACENT_CLONE_GAP_LIMIT = 3 as const;
+
+export function hasAdjacentSameVisualHouse(
   layout: MutableCityLayout,
   metaId: string,
   bx: number,
@@ -554,13 +588,13 @@ function hasAdjacentSameVisualHouse(
   width: number,
   height: number
 ): boolean {
-  const targetGroup = resolveVisualHouseGroup(metaId);
+  const targetFamily = resolveAdjacentHouseRoofFamily(metaId);
   for (const b of layout.buildings) {
     if (b.type !== 'house' && b.type !== 'condo') continue;
-    if (resolveVisualHouseGroup(b.prefabFile) !== targetGroup) continue;
+    if (resolveAdjacentHouseRoofFamily(b.prefabFile) !== targetFamily) continue;
     const overlapY = by <= b.y + b.height && by + height >= b.y;
     const horizGap = Math.max(b.x - (bx + width), bx - (b.x + b.width));
-    if (overlapY && horizGap <= 2) return true;
+    if (overlapY && horizGap <= ADJACENT_CLONE_GAP_LIMIT) return true;
   }
   return false;
 }
@@ -659,6 +693,12 @@ export function placeSingleBuildingOnStreet(
       if (offset > 0 && dir === 0) continue;
       const cx = clampedStart + offset * dir;
       if (cx < minX || cx + meta.width > maxX) continue;
+      if (
+        (type === 'house' || type === 'condo') &&
+        hasAdjacentSameVisualHouse(ctx.layout, metaId, cx, by, meta.width, meta.height)
+      ) {
+        continue;
+      }
       if (
         placeCanonicalBuilding(
           ctx.board,
@@ -760,6 +800,9 @@ export function paintInteriorMidBlockLane(opts: {
       const startCand = Math.min(cursorX - meta.width, maxBoundX - meta.width);
       const stopCand = Math.max(minBoundX, limitX);
       for (let bx = startCand; bx >= stopCand; bx--) {
+        if (hasAdjacentSameVisualHouse(ctx.layout, metaId, bx, by, meta.width, meta.height)) {
+          continue;
+        }
         if (!ctx.board.canClaim(bx, by, meta.width, meta.height, CITY_GRASS_ALLOWED)) continue;
         const laneW = anchorX - bx + 2;
         if (!canPaintCleanBranchSegment(ctx.board, bx, streetY, laneW, anchorX)) continue;
@@ -787,6 +830,9 @@ export function paintInteriorMidBlockLane(opts: {
       const startCand = Math.max(cursorX, minBoundX);
       const stopCand = Math.min(maxBoundX, limitX) - meta.width;
       for (let bx = startCand; bx <= stopCand; bx++) {
+        if (hasAdjacentSameVisualHouse(ctx.layout, metaId, bx, by, meta.width, meta.height)) {
+          continue;
+        }
         if (!ctx.board.canClaim(bx, by, meta.width, meta.height, CITY_GRASS_ALLOWED)) continue;
         const laneW = bx + meta.width - anchorX;
         if (!canPaintCleanBranchSegment(ctx.board, anchorX, streetY, laneW, anchorX)) continue;

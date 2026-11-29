@@ -194,6 +194,7 @@ export const useRegionalContinentStudioStore = defineStore('regionalContinentStu
 
   // 2. Interactive & Async Progress State
   const displayMode = ref<ContinentRenderMode>('hybrid');
+  const showBoxModeNetworkOverlay = ref<boolean>(false);
   const isGenerating = ref<boolean>(false);
   const isRenderingTiles = ref<boolean>(false);
   const isPendingDebounce = ref<boolean>(false);
@@ -225,6 +226,8 @@ export const useRegionalContinentStudioStore = defineStore('regionalContinentStu
   const pathGrid = shallowRef<readonly (readonly boolean[])[]>([]);
   const manualPathGrid = shallowRef<readonly (readonly boolean[])[]>([]);
   const bridgeGrid = shallowRef<readonly (readonly boolean[])[]>([]);
+  const silenceBridgeKeys = shallowRef<ReadonlySet<string> | undefined>(undefined);
+  const portDockBridgeKeys = shallowRef<ReadonlySet<string> | undefined>(undefined);
   const maritimeRockObstacles = shallowRef<readonly MaritimeRockObstacle[]>([]);
   const wilderness = shallowRef<WildernessLayerResult | null>(null);
   const ledges = shallowRef<readonly LedgeRun[]>([]);
@@ -484,6 +487,8 @@ export const useRegionalContinentStudioStore = defineStore('regionalContinentStu
     pathGrid.value = genOut.result.routeNetwork.pathGrid;
     manualPathGrid.value = createEmptyBooleanGrid(cont.width, cont.height);
     bridgeGrid.value = genOut.result.routeNetwork.bridgeGrid;
+    silenceBridgeKeys.value = genOut.result.routeNetwork.silenceBridgeKeys;
+    portDockBridgeKeys.value = genOut.result.routeNetwork.portDockBridgeKeys;
     maritimeRockObstacles.value = [...(genOut.result.routeNetwork.maritimeRockObstacles ?? [])];
     wilderness.value = genOut.result.wilderness;
     ledges.value = [...(genOut.result.ledges ?? [])];
@@ -979,6 +984,8 @@ export const useRegionalContinentStudioStore = defineStore('regionalContinentStu
       progressionObstacles: progressionObstacles.value,
       microVignettes: microVignettes.value,
       npcs: npcs.value,
+      silenceBridgeKeys: silenceBridgeKeys.value,
+      portDockBridgeKeys: portDockBridgeKeys.value,
       domain: 'auto' as const,
       mountainPolicy: mountainPolicy.value
     };
@@ -1318,6 +1325,7 @@ export const useRegionalContinentStudioStore = defineStore('regionalContinentStu
     allowBridges,
     climateArchetype,
     displayMode,
+    showBoxModeNetworkOverlay,
     isGenerating,
     isRenderingTiles,
     isBusy,
@@ -1369,6 +1377,8 @@ export const useRegionalContinentStudioStore = defineStore('regionalContinentStu
     pathGrid,
     manualPathGrid,
     bridgeGrid,
+    silenceBridgeKeys,
+    portDockBridgeKeys,
     maritimeRockObstacles,
     wilderness,
     ledges,

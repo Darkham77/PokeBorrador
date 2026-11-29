@@ -38,11 +38,7 @@ export interface BridgeGridLookup {
   readonly isWater: (x: number, y: number) => boolean;
 }
 
-/**
- * Validates that a 1-cell protrusion is an authentic single-sided fishing balcony
- * anchored to a >=2-cell trunk continuation and exposed to open water on all 3 free sides.
- */
-export function isValidFishingBalcony(lookup: BridgeGridLookup, x: number, y: number): boolean {
+function isDefaultBoardwalkSideBalcony(lookup: BridgeGridLookup, x: number, y: number): boolean {
   const { isBridge, isWater } = lookup;
   if (!isBridge(x, y) || !isWater(x, y)) return false;
 
@@ -52,12 +48,10 @@ export function isValidFishingBalcony(lookup: BridgeGridLookup, x: number, y: nu
   const hasE = isBridge(x + 1, y);
   const bridgeCount = (hasN ? 1 : 0) + (hasS ? 1 : 0) + (hasW ? 1 : 0) + (hasE ? 1 : 0);
   if (bridgeCount !== 1) return false;
-
   if (!hasN && !isWater(x, y - 1)) return false;
   if (!hasS && !isWater(x, y + 1)) return false;
   if (!hasW && !isWater(x - 1, y)) return false;
   if (!hasE && !isWater(x + 1, y)) return false;
-
   if (hasW) return isBridge(x - 1, y - 1) && isBridge(x - 1, y + 1) && isBridge(x - 2, y);
   if (hasE) return isBridge(x + 1, y - 1) && isBridge(x + 1, y + 1) && isBridge(x + 2, y);
   if (hasS) return isBridge(x - 1, y + 1) && isBridge(x + 1, y + 1) && isBridge(x, y + 2);
@@ -156,6 +150,117 @@ function getContinuousHorizontalBridgeRun(lookup: BridgeGridLookup, x: number, y
   return run;
 }
 
+function getContinuousVerticalBridgeRun(lookup: BridgeGridLookup, x: number, y: number): number {
+  if (!lookup.isBridge(x, y)) return 0;
+  let run = 1;
+  for (let uy = y - 1; lookup.isBridge(x, uy); uy--) run++;
+  for (let dy = y + 1; lookup.isBridge(x, dy); dy++) run++;
+  return run;
+}
+
+function isAllBridge3x3Box(lookup: BridgeGridLookup, rx: number, ry: number): boolean {
+  for (let dy = 0; dy < 3; dy++) {
+    for (let dx = 0; dx < 3; dx++) {
+      if (!lookup.isBridge(rx + dx, ry + dy)) return false;
+    }
+  }
+  return true;
+}
+
+function isIn3x3BridgeDeck(lookup: BridgeGridLookup, x: number, y: number): boolean {
+  for (let ry = y - 2; ry <= y; ry++) {
+    for (let rx = x - 2; rx <= x; rx++) {
+      if (isAllBridge3x3Box(lookup, rx, ry)) return true;
+    }
+  }
+  return false;
+}
+
+function resolveHorizontalSilenceCorridor(
+  lookup: BridgeGridLookup,
+  x: number,
+  y: number,
+  adj: PierNeighborAdjacencies,
+  palette: BridgeStyleTilePalette,
+  curH: number
+): string | null {
+  if (curH < 3) return null;
+  const northH = getContinuousHorizontalBridgeRun(lookup, x, y - 1);
+  const southH = getContinuousHorizontalBridgeRun(lookup, x, y + 1);
+  const north2H = getContinuousHorizontalBridgeRun(lookup, x, y - 2);
+  const south2H = getContinuousHorizontalBridgeRun(lookup, x, y + 2);
+  if (southH >= 3 && northH < curH && south2H < curH && (northH < 3 || south2H < 3)) {
+    return palette.hTop;
+  }
+  if (northH >= 3 && southH < curH && north2H < curH && (southH < 3 || north2H < 3)) {
+    return adj.hasS && palette.hBotOpen ? palette.hBotOpen : palette.hBot;
+  }
+  return null;
+}
+
+function resolveVerticalSilenceCorridor(
+  lookup: BridgeGridLookup,
+  x: number,
+  y: number,
+  palette: BridgeStyleTilePalette,
+  curV: number
+): string | null {
+  if (curV < 3) return null;
+  const westV = getContinuousVerticalBridgeRun(lookup, x - 1, y);
+  const eastV = getContinuousVerticalBridgeRun(lookup, x + 1, y);
+  const west2V = getContinuousVerticalBridgeRun(lookup, x - 2, y);
+  const east2V = getContinuousVerticalBridgeRun(lookup, x + 2, y);
+  if (eastV >= 3 && westV < curV && east2V < curV && (westV < 3 || east2V < 3)) {
+    return palette.vLeft;
+  }
+  if (westV >= 3 && eastV < curV && west2V < curV && (eastV < 3 || west2V < 3)) {
+    return palette.vRight;
+  }
+  return null;
+}
+
+/**
+ * Resolves unbroken 2-tile-wide corridors for Route 12 Silence Bridges so corridors stay continuous
+ * past side-attached resting decks, L-bends, and T-junctions without eating into 4x4 terminal pier decks.
+ */
+function resolveIntactSilenceCorridorTile(
+  lookup: BridgeGridLookup,
+  x: number,
+  y: number,
+  adj: PierNeighborAdjacencies,
+  palette: BridgeStyleTilePalette
+): string | null {
+  const curH = getContinuousHorizontalBridgeRun(lookup, x, y);
+  const curV = getContinuousVerticalBridgeRun(lookup, x, y);
+  const preferVerticalMainSpan = curV >= 3 && curH >= 3 && adj.hasN && adj.hasS && curV > curH;
+
+  if (preferVerticalMainSpan) {
+    return (
+      resolveVerticalSilenceCorridor(lookup, x, y, palette, curV) ??
+      resolveHorizontalSilenceCorridor(lookup, x, y, adj, palette, curH)
+    );
+  }
+  return (
+    resolveHorizontalSilenceCorridor(lookup, x, y, adj, palette, curH) ??
+    resolveVerticalSilenceCorridor(lookup, x, y, palette, curV)
+  );
+}
+
+function selectSilenceDeckBorderTile(
+  { hasN, hasS, hasW, hasE }: PierNeighborAdjacencies,
+  palette: BridgeStyleTilePalette
+): string {
+  if (!hasN && !hasW) return 'poke_bridge_silence_deck_tl_corner.png';
+  if (!hasN && !hasE) return 'poke_bridge_silence_deck_tr.png';
+  if (!hasS && !hasW) return 'poke_bridge_silence_deck_bl.png';
+  if (!hasS && !hasE) return 'poke_bridge_silence_deck_br_corner.png';
+  if (!hasN) return 'poke_bridge_silence_deck_tl.png';
+  if (!hasS) return 'poke_bridge_silence_deck_b.png';
+  if (!hasW) return 'poke_bridge_silence_deck_l.png';
+  if (!hasE) return 'poke_bridge_silence_deck_br.png';
+  return palette.deckPlatform;
+}
+
 function selectSymmetricJunctionTile(
   { hasN, hasS, hasW, hasE }: PierNeighborAdjacencies,
   palette: BridgeStyleTilePalette
@@ -176,31 +281,42 @@ function selectCanonicalBridgeTileFile(input: BridgeTileSelectionInput): string 
   const { hasN, hasS, hasW, hasE } = adj;
   const palette = BRIDGE_STYLE_TILE_PALETTES[paletteKey];
 
-  if (isValidFishingBalcony(lookup, x, y)) {
+  if (paletteKey === 'default_boardwalk' && isDefaultBoardwalkSideBalcony(lookup, x, y)) {
     if (hasW) return palette.deckE;
     if (hasE) return palette.deckW;
     return palette.deckPlatform;
   }
 
-  // Keep continuous 2-row horizontal bridge beams unbroken across L-turns and zig-zag junctions
+  if (paletteKey === 'silence_wood') {
+    const intactCorridor = resolveIntactSilenceCorridorTile(lookup, x, y, adj, palette);
+    if (intactCorridor) return intactCorridor;
+    if (isIn3x3BridgeDeck(lookup, x, y)) {
+      return selectSilenceDeckBorderTile(adj, palette);
+    }
+  }
+
+  // Keep continuous horizontal bridge beams unbroken on 2-row wide spans
   if (paletteKey !== 'default_boardwalk') {
     const curH = getContinuousHorizontalBridgeRun(lookup, x, y);
     if (curH >= 3) {
       const northH = getContinuousHorizontalBridgeRun(lookup, x, y - 1);
       const southH = getContinuousHorizontalBridgeRun(lookup, x, y + 1);
-      if (southH >= 3 && northH < 3) return palette.hTop;
+      if (southH >= 3 && northH < 3) {
+        return palette.hTop;
+      }
       if (northH >= 3 && southH < 3) {
         return hasS && palette.hBotOpen ? palette.hBotOpen : palette.hBot;
       }
+      return palette.hMid;
     }
   }
 
   if (!hasN && !hasS && hSpan > vSpan) return palette.hSingle;
-  if (!hasW && !hasE && vSpan > hSpan) return palette.deckPlatform;
+  if (!hasW && !hasE && vSpan > hSpan) return palette.vMid;
   if (hSpan === vSpan) return selectSymmetricJunctionTile(adj, palette);
 
   if (vSpan >= hSpan) {
-    if (!hasW && !hasE) return palette.deckPlatform;
+    if (!hasW && !hasE) return palette.vMid;
     if (!hasW) return palette.vLeft;
     if (!hasE) return palette.vRight;
     return palette.vMid;
@@ -232,15 +348,19 @@ function resolvePortDockPierTile(
   return 'poke_port_pier_v_mid.png';
 }
 
-function stampComponentStyleBfs(
+const BRIDGE_STYLE_PRECEDENCE: Readonly<Record<BridgeStyle, number>> = {
+  stone_pier: 3,
+  silence_wood: 2,
+  golden_wood: 1
+};
+
+function collectBridgeComponentKeys(
   sKey: number,
-  chosenStyle: BridgeStyle,
   bridgeGrid: readonly (readonly boolean[])[],
   W: number,
   H: number,
-  visited: Uint8Array,
-  componentStyle: Map<number, BridgeStyle>
-): void {
+  visited: Uint8Array
+): number[] {
   const CARDINAL_OFFSETS = [
     [0, 1],
     [0, -1],
@@ -251,7 +371,6 @@ function stampComponentStyleBfs(
   visited[sKey] = 1;
   for (let i = 0; i < queue.length; i++) {
     const k = queue[i]!;
-    componentStyle.set(k, chosenStyle);
     const cx = k % W;
     const cy = Math.floor(k / W);
     for (const [dx, dy] of CARDINAL_OFFSETS) {
@@ -265,6 +384,7 @@ function stampComponentStyleBfs(
       }
     }
   }
+  return queue;
 }
 
 function resolveBridgeComponentStyleMap(
@@ -280,12 +400,23 @@ function resolveBridgeComponentStyleMap(
     for (let sx = 0; sx < W; sx++) {
       const sKey = sy * W + sx;
       if (visited[sKey] || !bridgeGrid[sy]?.[sx]) continue;
-      const chosenStyle = getBridgeStyle(sx, sy);
-      if (chosenStyle === undefined) {
-        visited[sKey] = 1;
-        continue;
+      const componentKeys = collectBridgeComponentKeys(sKey, bridgeGrid, W, H, visited);
+      let winningStyle: BridgeStyle | undefined;
+      for (const k of componentKeys) {
+        const style = getBridgeStyle(k % W, Math.floor(k / W));
+        if (style === undefined) continue;
+        if (
+          winningStyle === undefined ||
+          BRIDGE_STYLE_PRECEDENCE[style] > BRIDGE_STYLE_PRECEDENCE[winningStyle]
+        ) {
+          winningStyle = style;
+        }
       }
-      stampComponentStyleBfs(sKey, chosenStyle, bridgeGrid, W, H, visited, componentStyle);
+      if (winningStyle !== undefined) {
+        for (const k of componentKeys) {
+          componentStyle.set(k, winningStyle);
+        }
+      }
     }
   }
   return componentStyle;

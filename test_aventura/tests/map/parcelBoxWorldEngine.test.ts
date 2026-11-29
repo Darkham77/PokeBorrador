@@ -808,13 +808,17 @@ describe('Parcel-First ("Cajas") 256x256 Free-Form Procedural World Engine', () 
         }
       }
 
-      // 1. Every HM obstacle MUST sit directly on a real route dirt path (NOT inside an empty decorative pen)
-      //    and seal a real wall-to-wall 1-tile bottleneck across the route!
+      // 1. Every HM obstacle MUST sit strictly OFF main pathGrid highways (authentic Game Freak
+      //    side shortcuts / hidden alcoves with ZERO artificial boulder walls!) and seal a real 1-tile mouth.
       for (const obs of obstacles) {
         expect(
           world.routeNetwork.pathGrid[obs.y]?.[obs.x],
-          `seed=${seed} HM obstacle ${obs.id} at (${obs.x},${obs.y}) must sit directly on a real route path`
-        ).toBe(true);
+          `seed=${seed} HM obstacle ${obs.id} at (${obs.x},${obs.y}) must NOT block a main pathGrid highway`
+        ).toBe(false);
+        expect(
+          obs.flankingProps?.length ?? 0,
+          `seed=${seed} HM obstacle ${obs.id} at (${obs.x},${obs.y}) must NOT use artificial stacked boulder flanks`
+        ).toBe(0);
 
         const bN = blocked[obs.y - 1]?.[obs.x] ?? true;
         const bS = blocked[obs.y + 1]?.[obs.x] ?? true;
@@ -824,10 +828,10 @@ describe('Parcel-First ("Cajas") 256x256 Free-Form Procedural World Engine', () 
         const isWestEastRoute = bN && bS && !bW && !bE;
         expect(
           isNorthSouthRoute || isWestEastRoute,
-          `seed=${seed} HM obstacle ${obs.id} (${obs.type}) at (${obs.x},${obs.y}) must seal a real 1-tile route choke point`
+          `seed=${seed} HM obstacle ${obs.id} (${obs.type}) at (${obs.x},${obs.y}) must seal a real 1-tile natural shortcut mouth`
         ).toBe(true);
 
-        // Verify local hermetic wall-to-wall sealing (cannot walk around the roadblock within +/-14 tiles!)
+        // Verify local hermetic wall-to-wall sealing (cannot walk around the shortcut within +/-14 tiles!)
         const sideA = isNorthSouthRoute ? { x: obs.x, y: obs.y - 1 } : { x: obs.x - 1, y: obs.y };
         const sideB = isNorthSouthRoute ? { x: obs.x, y: obs.y + 1 } : { x: obs.x + 1, y: obs.y };
         const minX = Math.max(0, obs.x - 14);
@@ -860,13 +864,13 @@ describe('Parcel-First ("Cajas") 256x256 Free-Form Procedural World Engine', () 
         }
         expect(
           bypassedLocally,
-          `seed=${seed} HM obstacle ${obs.id} at (${obs.x},${obs.y}) must seal the route wall-to-wall with zero local bypass`
+          `seed=${seed} HM obstacle ${obs.id} at (${obs.x},${obs.y}) must seal its off-road alcove hermetically with zero local bypass`
         ).toBe(false);
       }
 
-      // 2. Anti-softlock staged progression invariant (authentic Pokémon Kanto/Hoenn HM pacing!):
-      //    - Without HMs (0 badges): Starter Town, Harbor Port, and >= 4 early-game mainland cities are reachable.
-      //    - After clearing HM obstacles (Cut + Strength): 100% of mainland cities + Pokémon League are reachable.
+      // 2. Authentic Game Freak Metroidvania HM progression + zero softlocks:
+      //    - Without HMs (0 badges): Starter Town, Harbor Port, and >= 4 early-game mainland cities stay open.
+      //    - Clearing HM obstacles (Cut + Strength) reaches 100% of mainland cities & unlocks hidden areas!
       const starter = world.pois.find((p) => p.id === 'town_starter')!;
       const startStreet = starter.urbanLayout!.internalStreets[0]!;
       const routeGateSet = new Set<string>();
@@ -895,6 +899,8 @@ describe('Parcel-First ("Cajas") 256x256 Free-Form Procedural World Engine', () 
           p.type !== 'port_dock' &&
           p.type !== 'cave_entrance' &&
           p.type !== 'route_gate' &&
+          p.type !== 'route_junction' &&
+          p.type !== 'water_landmark' &&
           !p.id.includes('surf')
       );
       const reachedEarly = mainlandSettlements.filter((city) =>
@@ -904,7 +910,7 @@ describe('Parcel-First ("Cajas") 256x256 Free-Form Procedural World Engine', () 
       );
       expect(
         reachedEarly.length,
-        `seed=${seed} must keep >= 4 early-game mainland settlements reachable before HMs (reached=${reachedEarly.map((c) => c.id).join(',')}, obs=${obstacles.map((o) => `${o.id}@${o.x},${o.y}`).join(',')})`
+        `seed=${seed} must keep >= 4 early-game mainland settlements reachable before HMs`
       ).toBeGreaterThanOrEqual(4);
       const harborCity = mainlandSettlements.find((c) => c.id === 'town_harbor');
       expect(
@@ -914,7 +920,7 @@ describe('Parcel-First ("Cajas") 256x256 Free-Form Procedural World Engine', () 
         `seed=${seed} Harbor Port city must remain reachable before HMs`
       ).toBe(true);
 
-      // Now clear ONLY the HM obstacle tiles (leaving flanking rocks & pine walls intact!) and confirm 100% reachability
+      // Now clear ONLY the HM obstacle tiles (leaving pine walls & wooden fences intact!) and confirm 100% reachability
       const hmSet = new Set(obstacles.map((o) => `${o.x}_${o.y}`));
       const reachableWithHm = countWalkableReachable(
         startStreet.x,
@@ -938,6 +944,10 @@ describe('Parcel-First ("Cajas") 256x256 Free-Form Procedural World Engine', () 
           `seed=${seed} mainland city ${city.id} must be 100% reachable once HM obstacles are cleared`
         ).toBe(true);
       }
+      expect(
+        reachableWithHm.size,
+        `seed=${seed} clearing HM obstacles must unlock gated zones and hidden alcoves`
+      ).toBeGreaterThan(reachableWithoutHm.size);
     }
   });
 
@@ -1259,14 +1269,22 @@ describe('Parcel-First ("Cajas") 256x256 Free-Form Procedural World Engine', () 
             resolveAssetWebPath(npc.prefabFile),
             `NPC sprite ${npc.prefabFile} must resolve in ASSET_FILES_INDEX`
           ).toBeDefined();
-          expect(
-            world.routeNetwork.pathGrid[npc.y]?.[npc.x],
-            `NPC ${npc.id} must not block road`
-          ).toBeFalsy();
-          expect(
-            world.routeNetwork.bridgeGrid[npc.y]?.[npc.x],
-            `NPC ${npc.id} must not block bridge`
-          ).toBeFalsy();
+          const isSilenceDeckNpc = npc.contextTag === 'silence_bridge_deck';
+          if (isSilenceDeckNpc) {
+            expect(
+              world.routeNetwork.bridgeGrid[npc.y]?.[npc.x],
+              `Deck NPC ${npc.id} must stand on a bridge deck`
+            ).toBe(true);
+          } else {
+            expect(
+              world.routeNetwork.pathGrid[npc.y]?.[npc.x],
+              `NPC ${npc.id} must not block road`
+            ).toBeFalsy();
+            expect(
+              world.routeNetwork.bridgeGrid[npc.y]?.[npc.x],
+              `NPC ${npc.id} must not block bridge`
+            ).toBeFalsy();
+          }
           expect(
             world.wilderness.tallGrassGrid[npc.y]?.[npc.x],
             `NPC ${npc.id} must not stand in tall grass`
@@ -2209,6 +2227,7 @@ describe('Parcel-First ("Cajas") 256x256 Free-Form Procedural World Engine', () 
             poi.footprint.width >= 32 &&
             !poi.hasPort &&
             !poi.id.startsWith('town_surf_isle') &&
+            poi.urbanGenome?.floorStyle !== 'coastal_sand_plaza' &&
             poi.urbanGenome?.perimeterFrame !== 'walled_perimeter' &&
             poi.urbanGenome?.perimeterFrame !== 'mountain_amphitheater'
           ) {

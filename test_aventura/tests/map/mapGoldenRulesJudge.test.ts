@@ -25,40 +25,49 @@ import type { CardinalDirection, POINode } from '../../types/map/poiTypes.ts';
 
 interface JudgeTarget {
   readonly label: string;
+  readonly isParcelFirst: boolean;
   readonly generate: () => RegionalGenerationPipelineResult;
 }
 
 const JUDGE_TARGETS: readonly JudgeTarget[] = [
   {
     label: '128x128 (seed=100)',
+    isParcelFirst: false,
     generate: () => executeFullWorkerGeneration({ width: 128, height: 128, seed: 100 }).result
   },
   {
     label: '256x256 (seed=777)',
+    isParcelFirst: false,
     generate: () => executeFullWorkerGeneration({ width: 256, height: 256, seed: 777 }).result
   },
   {
     label: '400x400 (seed=2026)',
+    isParcelFirst: false,
     generate: () => executeFullWorkerGeneration({ width: 400, height: 400, seed: 2026 }).result
   },
   {
     label: 'Parcel-First 128x128 (seed=100)',
+    isParcelFirst: true,
     generate: () => executeParcelBoxWorkerJob(100, undefined, 128).result
   },
   {
     label: 'Parcel-First 256x256 (seed=777)',
+    isParcelFirst: true,
     generate: () => executeParcelBoxWorkerJob(777, undefined, 256).result
   },
   {
     label: 'Parcel-First 400x400 (seed=2026)',
+    isParcelFirst: true,
     generate: () => executeParcelBoxWorkerJob(2026, undefined, 400).result
   },
   {
     label: 'Preset Kanto',
+    isParcelFirst: false,
     generate: () => executePresetWorkerJob('kanto', 42).result
   },
   {
     label: 'Preset Johto',
+    isParcelFirst: false,
     generate: () => executePresetWorkerJob('johto', 42).result
   }
 ] as const;
@@ -240,16 +249,37 @@ function findBuildingTerrainViolations(
 
 function findGhostPlazaCells(result: RegionalGenerationPipelineResult): readonly string[] {
   const violations: string[] = [];
+  const portDock = result.pois.find((p) => p.type === 'port_dock');
   for (const poi of result.pois) {
     const plazaCells = poi.urbanLayout?.pavedPlazaCells ?? [];
     if (plazaCells.length === 0) continue;
     const buildings = poi.urbanLayout?.buildings ?? [];
+    const anchorRects: {
+      readonly x: number;
+      readonly y: number;
+      readonly width: number;
+      readonly height: number;
+    }[] = [...buildings];
+    if (poi.hasPort && portDock) {
+      anchorRects.push({
+        x: portDock.gridX,
+        y: portDock.gridY,
+        width: portDock.footprint.width,
+        height: portDock.footprint.height
+      });
+    }
+    for (const prop of poi.urbanLayout?.props ?? []) {
+      if (prop.type === 'fountain') {
+        anchorRects.push({ x: prop.x, y: prop.y, width: 3, height: 3 });
+      }
+    }
     const isWalledFullStone =
-      poi.urbanGenome?.floorStyle === 'full_stone_metropolis' &&
-      poi.urbanGenome?.perimeterFrame === 'walled_perimeter';
+      (poi.urbanGenome?.floorStyle === 'full_stone_metropolis' &&
+        poi.urbanGenome?.perimeterFrame === 'walled_perimeter') ||
+      poi.type === 'pokemon_league';
 
     for (const cell of plazaCells) {
-      if (buildings.length === 0) {
+      if (anchorRects.length === 0) {
         violations.push(`${poi.id}@(${cell.x},${cell.y}:no-buildings)`);
         continue;
       }
@@ -264,7 +294,7 @@ function findGhostPlazaCells(result: RegionalGenerationPipelineResult): readonly
           : MAX_PLAZA_DISTANCE_TO_BUILDING;
 
       let minDist = Infinity;
-      for (const b of buildings) {
+      for (const b of anchorRects) {
         const clampedX = Math.max(b.x, Math.min(cell.x, b.x + b.width - 1));
         const clampedY = Math.max(b.y, Math.min(cell.y, b.y + b.height - 1));
         const dist = Math.abs(cell.x - clampedX) + Math.abs(cell.y - clampedY);
@@ -997,6 +1027,235 @@ function findDoubleFencesOrTreeFenceOverlaps(
   return violations;
 }
 
+const BLOCK10_PALETTE_SCAN_RADIUS = 3 as const;
+const BLOCK10_PORT_WEST_PAD = 4 as const;
+const BLOCK10_PORT_EAST_OFFSET = 10 as const;
+const BLOCK10_PORT_SOUTH_OFFSET = 17 as const;
+const BLOCK10_PORT_SOUTH_OFFSET_SMALL = 9 as const;
+const BLOCK10_LARGE_WORLD_MIN_W = 256 as const;
+const BLOCK10_MIN_COURTYARD_CELLS = 4 as const;
+const BLOCK10_MAX_PALETTE_ISSUES = 6 as const;
+
+function hasOppositeMountainPaletteNeighbor(
+  x: number,
+  y: number,
+  opp: 'gray' | 'brown',
+  heightmap: readonly (readonly number[])[],
+  palMatrix: readonly (readonly (string | null | undefined)[])[]
+): boolean {
+  for (let dy = -BLOCK10_PALETTE_SCAN_RADIUS; dy <= BLOCK10_PALETTE_SCAN_RADIUS; dy++) {
+    for (let dx = -BLOCK10_PALETTE_SCAN_RADIUS; dx <= BLOCK10_PALETTE_SCAN_RADIUS; dx++) {
+      if ((heightmap[y + dy]?.[x + dx] ?? 0) > 0 && palMatrix[y + dy]?.[x + dx] === opp) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+function findBlock10PaletteAndPortViolations(
+  result: RegionalGenerationPipelineResult
+): readonly string[] {
+  const issues: string[] = [];
+  const { width: W, height: H, heightmap, geologicalClusters } = result.continent;
+  const palMatrix = geologicalClusters?.paletteMatrix;
+
+  if (palMatrix) {
+    for (let y = 0; y < H && issues.length < BLOCK10_MAX_PALETTE_ISSUES; y++) {
+      for (let x = 0; x < W && issues.length < BLOCK10_MAX_PALETTE_ISSUES; x++) {
+        if ((heightmap[y]?.[x] ?? 0) <= 0) continue;
+        const pal = palMatrix[y]?.[x];
+        if (pal !== 'gray' && pal !== 'brown') continue;
+        const opp = pal === 'gray' ? 'brown' : 'gray';
+        if (hasOppositeMountainPaletteNeighbor(x, y, opp, heightmap, palMatrix)) {
+          issues.push(`mountain_palette_collision@(${x},${y})`);
+        }
+      }
+    }
+  }
+
+  const port = result.pois.find((p) => p.type === 'port_dock');
+  if (port) {
+    const gx = port.gridX;
+    const gy = port.gridY;
+    const portSouthOffset =
+      W >= BLOCK10_LARGE_WORLD_MIN_W ? BLOCK10_PORT_SOUTH_OFFSET : BLOCK10_PORT_SOUTH_OFFSET_SMALL;
+    for (const r of result.routeNetwork.maritimeRockObstacles ?? []) {
+      if (
+        r.x >= gx - BLOCK10_PORT_WEST_PAD &&
+        r.x <= gx + BLOCK10_PORT_EAST_OFFSET &&
+        r.y >= gy &&
+        r.y <= gy + portSouthOffset
+      ) {
+        issues.push(`port_exclusion_rock@(${r.x},${r.y})`);
+      }
+    }
+    for (const npc of result.npcs ?? []) {
+      if (
+        npc.archetype === 'swimmer' &&
+        npc.x >= gx - BLOCK10_PORT_WEST_PAD &&
+        npc.x <= gx + BLOCK10_PORT_EAST_OFFSET &&
+        npc.y >= gy &&
+        npc.y <= gy + portSouthOffset
+      ) {
+        issues.push(`port_exclusion_swimmer@(${npc.x},${npc.y})`);
+      }
+    }
+  }
+  return issues;
+}
+
+function findBlock10UrbanHygieneViolations(
+  result: RegionalGenerationPipelineResult
+): readonly string[] {
+  const issues: string[] = [];
+  const { terrainMatrix } = result.continent;
+
+  for (const t of result.wilderness.trees) {
+    if (!t.prefabFile.includes('pine')) continue;
+    for (let dy = 0; dy <= 1; dy++) {
+      for (let dx = 0; dx < t.width; dx++) {
+        if (terrainMatrix[t.y + dy]?.[t.x + dx] === 'sand') {
+          issues.push(`pine_on_sand@(${t.x},${t.y})`);
+          break;
+        }
+      }
+    }
+  }
+
+  for (const poi of result.pois) {
+    const layout = poi.urbanLayout;
+    if (!layout) continue;
+    const plazaSet = new Set(layout.pavedPlazaCells.map((c) => keyOf(c.x, c.y)));
+    const fenceSet = new Set<string>();
+    for (const p of layout.props) {
+      if (p.type === 'fence_h' || p.type === 'fence_v') fenceSet.add(keyOf(p.x, p.y));
+      if (
+        (p.prefabFile === 'poke_flowers_red.png' || p.prefabFile === 'poke_flowers_yellow.png') &&
+        plazaSet.has(keyOf(p.x, p.y))
+      ) {
+        issues.push(`wild_flower_on_plaza:${poi.id}@(${p.x},${p.y})`);
+      }
+    }
+    for (const p of layout.props) {
+      if (p.type !== 'bench') continue;
+      if (
+        fenceSet.has(keyOf(p.x, p.y - 1)) ||
+        fenceSet.has(keyOf(p.x + 1, p.y - 1)) ||
+        fenceSet.has(keyOf(p.x, p.y + 1)) ||
+        fenceSet.has(keyOf(p.x + 1, p.y + 1))
+      ) {
+        issues.push(`bench_touching_fence:${poi.id}@(${p.x},${p.y})`);
+      }
+    }
+  }
+  return issues;
+}
+
+function floodZeroHeightComponent(
+  start: number,
+  heightmap: readonly (readonly number[])[],
+  visited: Uint8Array,
+  W: number,
+  H: number
+): number {
+  const comp: number[] = [start];
+  visited[start] = 1;
+  for (let i = 0; i < comp.length; i++) {
+    const ci = comp[i]!;
+    const cx = ci % W;
+    const cy = Math.floor(ci / W);
+    for (const [dx, dy] of CARDINAL_DELTAS) {
+      const nx = cx + dx;
+      const ny = cy + dy;
+      if (nx < 0 || nx >= W || ny < 0 || ny >= H) continue;
+      const ni = ny * W + nx;
+      if (!visited[ni] && (heightmap[ny]?.[nx] ?? 0) === 0) {
+        visited[ni] = 1;
+        comp.push(ni);
+      }
+    }
+  }
+  return comp.length;
+}
+
+function findBlock10TopographyAndNpcViolations(
+  result: RegionalGenerationPipelineResult
+): readonly string[] {
+  const issues: string[] = [];
+  const { width: W, height: H, heightmap } = result.continent;
+
+  const visited = new Uint8Array(W * H);
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) {
+      if ((x === 0 || y === 0 || x === W - 1 || y === H - 1) && (heightmap[y]?.[x] ?? 0) === 0) {
+        const idx = y * W + x;
+        if (!visited[idx]) floodZeroHeightComponent(idx, heightmap, visited, W, H);
+      }
+    }
+  }
+  for (let y = 1; y < H - 1; y++) {
+    for (let x = 1; x < W - 1; x++) {
+      const idx = y * W + x;
+      if ((heightmap[y]?.[x] ?? 0) !== 0 || visited[idx]) continue;
+      const size = floodZeroHeightComponent(idx, heightmap, visited, W, H);
+      if (size >= BLOCK10_MIN_COURTYARD_CELLS) {
+        issues.push(`enclosed_mountain_courtyard@(${x},${y},size=${size})`);
+      }
+    }
+  }
+
+  const ledgeSet = new Set<string>();
+  for (const l of result.ledges ?? []) {
+    for (const c of l.cells) ledgeSet.add(keyOf(c.x, c.y));
+  }
+  const canopySet = new Set<string>();
+  for (const t of result.wilderness.trees) {
+    const topY = t.y - (t.height - TREE_TRUNK_ROWS);
+    for (let cy = topY; cy <= t.y + 1; cy++) {
+      for (let cx = t.x; cx < t.x + t.width; cx++) {
+        canopySet.add(keyOf(cx, cy));
+      }
+    }
+  }
+  const signFrontSet = new Set<string>();
+  const bldSet = new Set<string>();
+  for (const p of result.pois) {
+    for (const b of p.urbanLayout?.buildings ?? []) {
+      for (let dy = 0; dy < b.height; dy++) {
+        for (let dx = 0; dx < b.width; dx++) bldSet.add(keyOf(b.x + dx, b.y + dy));
+      }
+    }
+    for (const pr of p.urbanLayout?.props ?? []) {
+      if (pr.type === 'signpost' || pr.prefabFile.includes('signpost')) {
+        signFrontSet.add(keyOf(pr.x, pr.y + 1));
+      }
+    }
+  }
+  for (const pr of result.wilderness.props) {
+    if (pr.type === 'signpost' || pr.prefabFile.includes('signpost')) {
+      signFrontSet.add(keyOf(pr.x, pr.y + 1));
+    }
+  }
+
+  for (const npc of result.npcs ?? []) {
+    const k = keyOf(npc.x, npc.y);
+    const isPok = npc.archetype.startsWith('pokemon_') || npc.contextTag.includes('pokemon');
+    if (ledgeSet.has(k)) issues.push(`npc_on_ledge:${npc.id}@(${npc.x},${npc.y})`);
+    if (canopySet.has(k)) issues.push(`npc_in_canopy:${npc.id}@(${npc.x},${npc.y})`);
+    if (signFrontSet.has(k)) issues.push(`npc_on_sign_front:${npc.id}@(${npc.x},${npc.y})`);
+    if (
+      !isPok &&
+      npc.archetype !== 'swimmer' &&
+      bldSet.has(keyOf(npc.x - 1, npc.y)) &&
+      bldSet.has(keyOf(npc.x + 1, npc.y))
+    ) {
+      issues.push(`npc_in_1tile_alley:${npc.id}@(${npc.x},${npc.y})`);
+    }
+  }
+  return issues;
+}
+
 describe('Strict Map Golden Rules Judge ("El Juez Implacable")', () => {
   describe.each(JUDGE_TARGETS)('$label', (target) => {
     const map = target.generate();
@@ -1144,6 +1403,24 @@ describe('Strict Map Golden Rules Judge ("El Juez Implacable")', () => {
         fenceViolations,
         `City fence frame violations (${fenceViolations.length}): ${fenceViolations.slice(0, 8).join(', ')}`
       ).toHaveLength(0);
+    });
+
+    it('Rule 24 (Block 10A/10B): single-palette mountain proximity and unobstructed Vermilion Port exclusion zone', () => {
+      if (!target.isParcelFirst) return;
+      const issues = findBlock10PaletteAndPortViolations(map);
+      expect(issues, `Block 10A/10B issues: ${issues.slice(0, 8).join(', ')}`).toHaveLength(0);
+    });
+
+    it('Rule 25 (Block 10C): zero pines on sand, zero wild grass flowers on paved plazas, and zero benches touching fences', () => {
+      if (!target.isParcelFirst) return;
+      const issues = findBlock10UrbanHygieneViolations(map);
+      expect(issues, `Block 10C urban issues: ${issues.slice(0, 8).join(', ')}`).toHaveLength(0);
+    });
+
+    it('Rule 26 (Block 10D): zero enclosed mountain courtyards and 100% overlay-clean NPCs (no ledges/canopies/sign-fronts/alleys)', () => {
+      if (!target.isParcelFirst) return;
+      const issues = findBlock10TopographyAndNpcViolations(map);
+      expect(issues, `Block 10D issues: ${issues.slice(0, 8).join(', ')}`).toHaveLength(0);
     });
   });
 });

@@ -21,6 +21,7 @@ export const POI_TYPES = [
   'cave_entrance',
   'port_dock',
   'route_gate',
+  'route_junction',
   'water_landmark',
   'pokemon_league'
 ] as const;
@@ -195,12 +196,13 @@ export const URBAN_GARDEN_FOCUSES = [
 ] as const;
 export type UrbanGardenFocus = (typeof URBAN_GARDEN_FOCUSES)[number];
 
-const URBAN_FENCE_STYLES = ['white_picket', 'wood_rail'] as const;
+const URBAN_FENCE_STYLES = ['white_picket', 'wood_rail', 'wood_post'] as const;
 export type UrbanFenceStyle = (typeof URBAN_FENCE_STYLES)[number];
 
 const URBAN_PERIMETER_WALL_STYLES = [
   'white_picket',
   'wood_rail',
+  'wood_post',
   'urban_hedge',
   'urban_railing'
 ] as const;
@@ -230,6 +232,39 @@ export interface SettlementLayoutResult {
   readonly roadMaterial?: UrbanRoadMaterial;
 }
 
+export interface ParcelBoxRect {
+  readonly x: number;
+  readonly y: number;
+  readonly w: number;
+  readonly h: number;
+}
+
+export const MOSAIC_ROUTE_COLOR_SLOTS = [0, 1, 2, 3, 4, 5] as const;
+export type MosaicRouteColorSlot = (typeof MOSAIC_ROUTE_COLOR_SLOTS)[number];
+
+const ROUTE_VISUAL_THEMES = [
+  'classic_meadow',
+  'cascading_ledges',
+  'forest_fork',
+  'river_crossing',
+  'flower_gardens',
+  'mountain_pass',
+  'coastal_breeze',
+  'rock_channel_slalom',
+  'stepping_stone_islets',
+  'sandbar_shoals',
+  'mixed_coast_bridge',
+  'mountain_tunnel'
+] as const;
+export type RouteVisualTheme = (typeof ROUTE_VISUAL_THEMES)[number];
+
+export const PORT_LAYOUT_VARIANTS = [
+  'classic_promenade',
+  'cargo_quay_east',
+  'lighthouse_harbor'
+] as const;
+export type PortLayoutVariant = (typeof PORT_LAYOUT_VARIANTS)[number];
+
 export interface POINode {
   readonly id: DisplayText;
   readonly name: DisplayText;
@@ -240,6 +275,7 @@ export interface POINode {
   gridY: number;
   readonly elevation: number;
   readonly facing?: CardinalDirection;
+  readonly portVariant?: PortLayoutVariant;
   readonly gateways?: readonly POIGateway[];
   readonly urbanLayout?: SettlementLayoutResult;
   readonly buildingFile?: AssetUri;
@@ -255,6 +291,8 @@ export interface POINode {
   readonly transitTargetId?: DisplayText;
   readonly urbanTheme?: DisplayText;
   readonly urbanGenome?: UrbanGenome;
+  readonly parcelBox?: ParcelBoxRect;
+  readonly parcelBoxes?: readonly ParcelBoxRect[];
 }
 
 export interface RouteWaypoint {
@@ -264,12 +302,18 @@ export interface RouteWaypoint {
 
 export interface RouteEdge {
   readonly id: DisplayText;
+  readonly name?: DisplayText;
   readonly fromNodeId: DisplayText;
   readonly toNodeId: DisplayText;
   readonly routeType: RouteType;
   readonly distance: number;
   readonly waypoints: readonly RouteWaypoint[];
+  readonly branchWaypoints?: readonly RouteWaypoint[];
+  readonly parcelBoxes?: readonly ParcelBoxRect[];
+  readonly routeTheme?: RouteVisualTheme;
+  readonly mosaicColorSlot?: MosaicRouteColorSlot;
   readonly isWaterCrossing?: boolean;
+  readonly isSeaRoute?: boolean;
   readonly routeNumber?: number; // Sequential numbering for primary chain edges (1, 2, 3...)
   readonly isTransitCaveWarp?: boolean;
 }

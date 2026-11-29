@@ -579,21 +579,22 @@ function measureCrossAxisSpan(
   anchorCross: number,
   elev: number,
   crossLimit: number,
-  isRowScan: boolean
+  isRowScan: boolean,
+  maxThickness: number
 ): { min: number; max: number } | null {
   if (readElevAlongAxis(heightmap, fixedCoord, anchorCross, isRowScan) < elev) return null;
   let min = anchorCross;
   let max = anchorCross;
   while (
     min > 0 &&
-    max - min < MAX_SLIVER_THICKNESS &&
+    max - min < maxThickness &&
     readElevAlongAxis(heightmap, fixedCoord, min - 1, isRowScan) >= elev
   ) {
     min--;
   }
   while (
     max < crossLimit - 1 &&
-    max - min < MAX_SLIVER_THICKNESS &&
+    max - min < maxThickness &&
     readElevAlongAxis(heightmap, fixedCoord, max + 1, isRowScan) >= elev
   ) {
     max++;
@@ -601,14 +602,16 @@ function measureCrossAxisSpan(
   return { min, max };
 }
 
-function isElongatedThinSliver(
+export function isElongatedThinSliver(
   heightmap: readonly (readonly number[])[],
   x: number,
   y: number,
   elev: number,
   width: number,
   height: number,
-  isRowScan: boolean
+  isRowScan: boolean,
+  minSliverLen: number = MIN_ELONGATED_SLIVER_LEN,
+  maxThickness: number = MAX_SLIVER_THICKNESS
 ): boolean {
   const primaryCoord = isRowScan ? y : x;
   const crossCoord = isRowScan ? x : y;
@@ -621,9 +624,10 @@ function isElongatedThinSliver(
     crossCoord,
     elev,
     crossLimit,
-    isRowScan
+    isRowScan,
+    maxThickness
   );
-  if (!centerSpan || centerSpan.max - centerSpan.min + 1 > MAX_SLIVER_THICKNESS) return false;
+  if (!centerSpan || centerSpan.max - centerSpan.min + 1 > maxThickness) return false;
 
   let runLength = 1;
   for (const dir of [-1, 1] as const) {
@@ -646,11 +650,12 @@ function isElongatedThinSliver(
         anchor,
         elev,
         crossLimit,
-        isRowScan
+        isRowScan,
+        maxThickness
       );
-      if (!nextSpan || nextSpan.max - nextSpan.min + 1 > MAX_SLIVER_THICKNESS) break;
+      if (!nextSpan || nextSpan.max - nextSpan.min + 1 > maxThickness) break;
       runLength++;
-      if (runLength >= MIN_ELONGATED_SLIVER_LEN) return true;
+      if (runLength >= minSliverLen) return true;
       curMin = nextSpan.min;
       curMax = nextSpan.max;
     }

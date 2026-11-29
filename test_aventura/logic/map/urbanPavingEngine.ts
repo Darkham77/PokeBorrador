@@ -121,17 +121,16 @@ function hasUrbanFenceGeologicalCollision(
   x: number,
   y: number,
   continent: ContinentMapResult,
-  boulderKeys: ReadonlySet<string>
+  boulderKeys: ReadonlySet<string>,
+  poiElevation = 0
 ): boolean {
+  if (boulderKeys.has(`${x}_${y}`)) return true;
+  if ((continent.heightmap[y]?.[x] ?? 0) !== poiElevation) return true;
+  if (continent.resolvedMountain.occupiedFootCells[y]?.[x]) return true;
   for (let dy = -1; dy <= 1; dy++) {
     for (let dx = -1; dx <= 1; dx++) {
-      const nx = x + dx;
-      const ny = y + dy;
-      const terr = continent.terrainMatrix[ny]?.[nx];
+      const terr = continent.terrainMatrix[y + dy]?.[x + dx];
       if (terr === 'water' || terr === 'water_deep') return true;
-      if ((continent.heightmap[ny]?.[nx] ?? 0) > 0) return true;
-      if (continent.resolvedMountain.occupiedFootCells[ny]?.[nx]) return true;
-      if (boulderKeys.has(`${nx}_${ny}`)) return true;
     }
   }
   return false;
@@ -319,7 +318,11 @@ export function sanitizeContinentalUrbanFences(
 
     const collisionFree: UrbanPropPlacement[] = layout.props.map((prop) => {
       if (!prop.prefabFile.includes('fence')) return prop;
-      if (!hasUrbanFenceGeologicalCollision(prop.x, prop.y, continent, boulderKeys)) return prop;
+      if (
+        !hasUrbanFenceGeologicalCollision(prop.x, prop.y, continent, boulderKeys, poi.elevation)
+      ) {
+        return prop;
+      }
       return {
         ...prop,
         type: 'bush' as const,

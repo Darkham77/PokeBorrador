@@ -17,14 +17,16 @@ import { FREE_LAYOUT_SCALE_CONFIGS, type FreeLayoutScaleConfig } from './parcelF
 import type { RectBox } from './parcelOccupancyBoard.ts';
 import type {
   BayCutoutSpec,
+  BridgeRestingDeckSpec,
   CityParcelBlueprint,
   CityPersonality,
   CityStreetPattern,
+  CoastalBridgeMorphology,
   CoastalBridgeSpec,
   MountainMassifSpec,
   RouteParcelBlueprint
 } from './parcelRegionLayouts.ts';
-import { pickFrom, sectorKey, snapEven } from './parcelRngUtils.ts';
+import { pickFrom, sectorKey, snapEven, type GridWaypoint } from './parcelRngUtils.ts';
 
 export const FREE_LAYOUT_SHAPES = [
   'organic_arc',
@@ -220,19 +222,40 @@ export function computeAsymmetricCityBox(opts: AsymmetricCityBoxOptions): RectBo
     }
     return true;
   };
+  const ROW_BAND_HALF_H = 18 as const;
+  const countRowBandPeers = (cand: RectBox): number => {
+    const cy = cand.y + cand.h / 2;
+    let peers = 0;
+    for (const other of existingBoxes) {
+      if (Math.abs(other.y + other.h / 2 - cy) <= ROW_BAND_HALF_H) peers++;
+    }
+    return peers;
+  };
 
+  const extendedMinY = Math.max(minWorldY, minBandY - 6);
+  const extendedMaxY = Math.min(maxWorldY, maxBandY + 6);
+  let bestFallback: RectBox | null = null;
+  let bestFallbackPeers = Number.POSITIVE_INFINITY;
   for (let attempt = 0; attempt < FEATURE_TUNING.cityPlacementAttempts; attempt++) {
-    const scale = attempt < 6 ? 1 : 0.45;
+    const scale = attempt < 8 ? 1 : 0.45;
     const rawJx =
       Math.round((rng() * 2 - 1) * 10 * scale) + Math.round(dirX * bands.staggerX * scale);
+    const verticalWave = Math.round(dirY * (bands.staggerY + 4) * scale);
     const rawJy = isHarbor
-      ? -4 + Math.round((rng() * 2 - 1) * 4 * scale)
-      : Math.round((rng() * 2 - 1) * 10 * scale) + Math.round(dirY * bands.staggerY * scale);
+      ? -4 + Math.round((rng() * 2 - 1) * 6 * scale)
+      : Math.round((rng() * 2 - 1) * 14 * scale) + verticalWave;
     const cx = snapEven(Math.max(minBandX, Math.min(maxBandX, baseCenterX + rawJx)));
-    const cy = snapEven(Math.max(minBandY, Math.min(maxBandY, baseCenterY + rawJy)));
+    const cy = snapEven(Math.max(extendedMinY, Math.min(extendedMaxY, baseCenterY + rawJy)));
     const cand: RectBox = { x: cx, y: cy, w, h };
-    if (isClear(cand)) return cand;
+    if (!isClear(cand)) continue;
+    const peers = countRowBandPeers(cand);
+    if (peers < 3) return cand;
+    if (peers < bestFallbackPeers) {
+      bestFallbackPeers = peers;
+      bestFallback = cand;
+    }
   }
+  if (bestFallback) return bestFallback;
 
   return {
     x: snapEven(Math.max(minWorldX, Math.min(maxWorldX, baseCenterX))),
@@ -470,6 +493,514 @@ function isBayCorridorClear(
   return true;
 }
 
+function computeRouteBoundingSeg(segments: readonly RectBox[]): RectBox {
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  for (const s of segments) {
+    if (s.x < minX) minX = s.x;
+    if (s.y < minY) minY = s.y;
+    if (s.x + s.w > maxX) maxX = s.x + s.w;
+    if (s.y + s.h > maxY) maxY = s.y + s.h;
+  }
+  return { x: minX, y: minY, w: maxX - minX, h: maxY - minY };
+}
+
+interface MultiShapeBridgePlan {
+  readonly morphology: CoastalBridgeMorphology;
+  readonly mainWaypoints: readonly GridWaypoint[];
+  readonly branchBridgeWaypoints?: readonly GridWaypoint[];
+  readonly restingDecks: readonly BridgeRestingDeckSpec[];
+  readonly waterBox: RectBox;
+}
+
+const DECK_WIDTH = 4 as const;
+const DECK_HEIGHT_ATTACHED = 3 as const;
+const DECK_HEIGHT_PIER = 4 as const;
+const BRIDGE_WATER_CLEAR_PAD = 3 as const;
+const MIN_L_BEND_WATER_SPAN = 12 as const;
+
+function assembleBuiltCoastalBridgeRoute(input: {
+  readonly route: RouteParcelBlueprint;
+  readonly orientation: 'horizontal' | 'vertical';
+  readonly seg: RectBox;
+  readonly bayRect: RectBox;
+  readonly flank: CardinalDirection;
+  readonly fallbackWaypoints: readonly GridWaypoint[];
+  readonly plan: MultiShapeBridgePlan;
+}): { readonly updatedRoute: RouteParcelBlueprint; readonly bayCutout: BayCutoutSpec } {
+  const { route, orientation, seg, bayRect, flank, fallbackWaypoints, plan } = input;
+  const updatedWaypoints =
+    fallbackWaypoints.length > 2 && plan.morphology !== 'l_bend'
+      ? [fallbackWaypoints[0]!, ...plan.mainWaypoints.slice(1)]
+      : plan.mainWaypoints;
+  const expandedSeg: RectBox =
+    orientation === 'horizontal'
+      ? {
+          x: seg.x,
+          y: Math.min(seg.y, plan.waterBox.y - 2),
+          w: seg.w,
+          h:
+            Math.max(seg.y + seg.h, plan.waterBox.y + plan.waterBox.h + 2) -
+            Math.min(seg.y, plan.waterBox.y - 2)
+        }
+      : {
+          x: Math.min(seg.x, plan.waterBox.x - 2),
+          y: seg.y,
+          w:
+            Math.max(seg.x + seg.w, plan.waterBox.x + plan.waterBox.w + 2) -
+            Math.min(seg.x, plan.waterBox.x - 2),
+          h: seg.h
+        };
+  const coastalBridge: CoastalBridgeSpec = {
+    orientation,
+    morphology: plan.morphology,
+    waterBox: plan.waterBox,
+    oceanFlank: flank,
+    bridgeStyle: 'silence_wood',
+    restingDecks: plan.restingDecks,
+    branchBridgeWaypoints: plan.branchBridgeWaypoints
+  };
+  const bayCutout: BayCutoutSpec = {
+    minX: bayRect.x,
+    maxX: bayRect.x + bayRect.w - 1,
+    minY: bayRect.y,
+    maxY: bayRect.y + bayRect.h - 1
+  };
+  return {
+    updatedRoute: {
+      ...route,
+      personality: 'coastal_breeze',
+      segments: [expandedSeg],
+      pathWaypoints: updatedWaypoints,
+      branchWaypoints: plan.branchBridgeWaypoints,
+      internalReliefs: undefined,
+      genome: route.genome
+        ? { ...route.genome, corridorShape: 'coastal_promenade', topoRole: 'coastal_corridor' }
+        : undefined,
+      coastalBridge
+    },
+    bayCutout
+  };
+}
+
+function planMultiShapeCoastalBridge(input: {
+  readonly routeNumber: number;
+  readonly orientation: 'horizontal' | 'vertical';
+  readonly a: GridWaypoint;
+  readonly b: GridWaypoint;
+  readonly baseWaterBox: RectBox;
+  readonly flank: CardinalDirection;
+  readonly mapW: number;
+  readonly mapH: number;
+}): MultiShapeBridgePlan {
+  const { routeNumber, orientation, a, b, baseWaterBox, flank, mapW, mapH } = input;
+  const minSafeX = 2;
+  const maxSafeX = mapW - 3;
+  const minSafeY = 2;
+  const maxSafeY = mapH - 3;
+
+  if (orientation === 'horizontal') {
+    const waterX = baseWaterBox.x;
+    const waterW = baseWaterBox.w;
+    const midX = snapEven(waterX + Math.floor(waterW / 2));
+    const flankSign = flank === 'south' ? 1 : -1;
+    const deckAnchor: CardinalDirection = flank === 'south' ? 'north' : 'south';
+
+    // When endpoints differ across Y by >= 4 tiles, place a clean 90-degree L-bend with a side-attached 4x3 deck on the longer straight leg
+    if (Math.abs(a.y - b.y) >= 4 && waterW >= MIN_L_BEND_WATER_SPAN) {
+      const minY = Math.min(a.y, b.y);
+      const maxY = Math.max(a.y, b.y);
+      const turnX = midX;
+      const westArmSpan = turnX - waterX;
+      const eastArmSpan = waterX + waterW - (turnX + 2);
+      const useWestArm = westArmSpan >= eastArmSpan;
+      const armY = useWestArm ? (a.x <= b.x ? a.y : b.y) : a.x <= b.x ? b.y : a.y;
+      const armStart = useWestArm ? waterX + 1 : turnX + 3;
+      const armEnd = useWestArm ? turnX - 2 : waterX + waterW - 2;
+      const canAttachArmDeck = armEnd - armStart + 1 >= DECK_WIDTH;
+      const deckX = Math.max(
+        armStart,
+        Math.min(armEnd - DECK_WIDTH + 1, Math.floor((armStart + armEnd - DECK_WIDTH) / 2))
+      );
+      const deckOnSouth = armY >= Math.max(a.y, b.y);
+      const deckY = deckOnSouth ? armY + 2 : armY - DECK_HEIGHT_ATTACHED;
+      const deckFitsBounds = deckY >= minSafeY + 1 && deckY + DECK_HEIGHT_ATTACHED <= maxSafeY - 1;
+      const restingDecks: BridgeRestingDeckSpec[] =
+        canAttachArmDeck && deckFitsBounds
+          ? [
+              {
+                x: deckX,
+                y: deckY,
+                w: DECK_WIDTH,
+                h: DECK_HEIGHT_ATTACHED,
+                kind: 'resting_deck',
+                anchorSide: deckOnSouth ? 'north' : 'south'
+              }
+            ]
+          : [];
+      const wbMinY = Math.max(
+        minSafeY,
+        Math.min(
+          baseWaterBox.y,
+          minY - 4,
+          restingDecks.length > 0 ? deckY - BRIDGE_WATER_CLEAR_PAD : minY - 4
+        )
+      );
+      const wbMaxY = Math.min(
+        maxSafeY,
+        Math.max(
+          baseWaterBox.y + baseWaterBox.h,
+          maxY + 5,
+          restingDecks.length > 0 ? deckY + DECK_HEIGHT_ATTACHED + BRIDGE_WATER_CLEAR_PAD : maxY + 5
+        )
+      );
+      return {
+        morphology: 'l_bend',
+        mainWaypoints: [a, { x: turnX, y: a.y }, { x: turnX, y: b.y }, b],
+        restingDecks,
+        waterBox: { x: waterX, y: wbMinY, w: waterW, h: wbMaxY - wbMinY }
+      };
+    }
+
+    const baseY = b.y;
+    const approachX =
+      a.x <= b.x
+        ? Math.max(minSafeX, Math.min(a.x, waterX - 2))
+        : Math.min(maxSafeX, Math.max(a.x, waterX + waterW + 1));
+    const levelMainWaypoints: readonly GridWaypoint[] =
+      a.y === baseY ? [a, b] : [a, { x: approachX, y: a.y }, { x: approachX, y: baseY }, b];
+    const canSteppedOrFork = waterW >= 16;
+    const shapeRoll = routeNumber % 3;
+
+    if (canSteppedOrFork && shapeRoll === 0) {
+      // Z-stepped Silence Bridge jog inside bay water: guaranteed >= 4 tile vertical separation from BOTH a.y and b.y
+      // so opposing horizontal legs NEVER stack into a 4-row overlap or leave a dangling stub at leg1X.
+      const shiftMag = 4;
+      const targetShiftY =
+        flank === 'south' ? Math.max(a.y, b.y) + shiftMag : Math.min(a.y, b.y) - shiftMag;
+      const shiftedY = Math.max(minSafeY + 3, Math.min(maxSafeY - 5, targetShiftY));
+      const leg1X = snapEven(waterX + Math.floor(waterW * 0.24));
+      const leg2X = snapEven(waterX + Math.floor(waterW * 0.76));
+      const validLegs = leg1X >= waterX + 2 && leg2X >= leg1X + 8 && leg2X <= waterX + waterW - 4;
+      const clearOfBothEnds = Math.abs(shiftedY - a.y) >= 4 && Math.abs(shiftedY - b.y) >= 4;
+      if (validLegs && clearOfBothEnds) {
+        const deckX = Math.max(
+          leg1X + 3,
+          Math.min(leg2X - DECK_WIDTH - 1, snapEven(Math.floor((leg1X + 2 + leg2X) / 2)) - 2)
+        );
+        const deckY = flank === 'south' ? shiftedY + 2 : shiftedY - DECK_HEIGHT_ATTACHED;
+        const deckFitsX = deckX >= leg1X + 3 && deckX + DECK_WIDTH <= leg2X - 1;
+        const deckFitsY = deckY >= minSafeY + 1 && deckY + DECK_HEIGHT_ATTACHED <= maxSafeY - 1;
+        const minSpanY = Math.min(a.y, b.y, shiftedY);
+        const maxSpanY = Math.max(a.y, b.y, shiftedY);
+        const wbMinY = Math.max(
+          minSafeY,
+          Math.min(
+            baseWaterBox.y,
+            minSpanY - 4,
+            deckFitsX && deckFitsY ? deckY - BRIDGE_WATER_CLEAR_PAD : minSpanY - 4
+          )
+        );
+        const wbMaxY = Math.min(
+          maxSafeY,
+          Math.max(
+            baseWaterBox.y + baseWaterBox.h,
+            maxSpanY + 5,
+            deckFitsX && deckFitsY
+              ? deckY + DECK_HEIGHT_ATTACHED + BRIDGE_WATER_CLEAR_PAD
+              : maxSpanY + 5
+          )
+        );
+        return {
+          morphology: 'zig_zag_stepped',
+          mainWaypoints: [
+            a,
+            { x: leg1X, y: a.y },
+            { x: leg1X, y: shiftedY },
+            { x: leg2X, y: shiftedY },
+            { x: leg2X, y: b.y },
+            b
+          ],
+          restingDecks:
+            deckFitsX && deckFitsY
+              ? [
+                  {
+                    x: deckX,
+                    y: deckY,
+                    w: DECK_WIDTH,
+                    h: DECK_HEIGHT_ATTACHED,
+                    kind: 'resting_deck',
+                    anchorSide: deckAnchor
+                  }
+                ]
+              : [],
+          waterBox: { x: waterX, y: wbMinY, w: waterW, h: wbMaxY - wbMinY }
+        };
+      }
+    }
+
+    if (canSteppedOrFork && shapeRoll === 1) {
+      // Route 12 south-of-Lavender motif: T-spur over bay leading to a 4x4 wide resting pier deck
+      const spurLen = 4;
+      const spurX = snapEven(midX);
+      const spurTipY = Math.max(
+        minSafeY + 4,
+        Math.min(maxSafeY - 6, baseY + flankSign * (2 + spurLen))
+      );
+      const deckX = Math.max(waterX + 2, Math.min(waterX + waterW - DECK_WIDTH - 2, spurX - 1));
+      const deckY = flank === 'south' ? spurTipY + 1 : spurTipY - DECK_HEIGHT_PIER;
+      const wbMinY = Math.max(minSafeY, Math.min(baseWaterBox.y, deckY - BRIDGE_WATER_CLEAR_PAD));
+      const wbMaxY = Math.min(
+        maxSafeY,
+        Math.max(baseWaterBox.y + baseWaterBox.h, deckY + DECK_HEIGHT_PIER + BRIDGE_WATER_CLEAR_PAD)
+      );
+      return {
+        morphology: 'lavender_fork_t',
+        mainWaypoints: levelMainWaypoints,
+        branchBridgeWaypoints: [
+          { x: spurX, y: baseY },
+          { x: spurX, y: flank === 'south' ? deckY - 1 : deckY + DECK_HEIGHT_PIER - 1 }
+        ],
+        restingDecks: [
+          {
+            x: deckX,
+            y: deckY,
+            w: DECK_WIDTH,
+            h: DECK_HEIGHT_PIER,
+            kind: 'islet_dock',
+            anchorSide: deckAnchor
+          }
+        ],
+        waterBox: { x: waterX, y: wbMinY, w: waterW, h: wbMaxY - wbMinY }
+      };
+    }
+
+    // Straight bridge with clean 4x3 attached resting deck
+    const deckX = Math.max(waterX + 2, Math.min(waterX + waterW - DECK_WIDTH - 2, midX - 1));
+    const deckY = flank === 'south' ? baseY + 2 : baseY - DECK_HEIGHT_ATTACHED;
+    const wbMinY = Math.max(minSafeY, Math.min(baseWaterBox.y, deckY - BRIDGE_WATER_CLEAR_PAD));
+    const wbMaxY = Math.min(
+      maxSafeY,
+      Math.max(
+        baseWaterBox.y + baseWaterBox.h,
+        deckY + DECK_HEIGHT_ATTACHED + BRIDGE_WATER_CLEAR_PAD
+      )
+    );
+    return {
+      morphology: 'straight_deck',
+      mainWaypoints: levelMainWaypoints,
+      restingDecks: [
+        {
+          x: deckX,
+          y: deckY,
+          w: DECK_WIDTH,
+          h: DECK_HEIGHT_ATTACHED,
+          kind: 'resting_deck',
+          anchorSide: deckAnchor
+        }
+      ],
+      waterBox: { x: waterX, y: wbMinY, w: waterW, h: wbMaxY - wbMinY }
+    };
+  }
+
+  // Vertical bridge branch (symmetric horizontal shifts & spurs)
+  const waterY = baseWaterBox.y;
+  const waterH = baseWaterBox.h;
+  const midY = snapEven(waterY + Math.floor(waterH / 2));
+  const flankSign = flank === 'east' ? 1 : -1;
+  const deckAnchor: CardinalDirection = flank === 'east' ? 'west' : 'east';
+
+  if (Math.abs(a.x - b.x) >= 4 && waterH >= MIN_L_BEND_WATER_SPAN) {
+    const minX = Math.min(a.x, b.x);
+    const maxX = Math.max(a.x, b.x);
+    const turnY = midY;
+    const northArmSpan = turnY - waterY;
+    const southArmSpan = waterY + waterH - (turnY + 2);
+    const useNorthArm = northArmSpan >= southArmSpan;
+    const armX = useNorthArm ? (a.y <= b.y ? a.x : b.x) : a.y <= b.y ? b.x : a.x;
+    const armStart = useNorthArm ? waterY + 1 : turnY + 3;
+    const armEnd = useNorthArm ? turnY - 2 : waterY + waterH - 2;
+    const canAttachArmDeck = armEnd - armStart + 1 >= DECK_WIDTH;
+    const deckY = Math.max(
+      armStart,
+      Math.min(armEnd - DECK_WIDTH + 1, Math.floor((armStart + armEnd - DECK_WIDTH) / 2))
+    );
+    const deckOnEast = armX >= Math.max(a.x, b.x);
+    const deckX = deckOnEast ? armX + 2 : armX - DECK_HEIGHT_ATTACHED;
+    const deckFitsBounds = deckX >= minSafeX + 1 && deckX + DECK_HEIGHT_ATTACHED <= maxSafeX - 1;
+    const restingDecks: BridgeRestingDeckSpec[] =
+      canAttachArmDeck && deckFitsBounds
+        ? [
+            {
+              x: deckX,
+              y: deckY,
+              w: DECK_HEIGHT_ATTACHED,
+              h: DECK_WIDTH,
+              kind: 'resting_deck',
+              anchorSide: deckOnEast ? 'west' : 'east'
+            }
+          ]
+        : [];
+    const wbMinX = Math.max(
+      minSafeX,
+      Math.min(
+        baseWaterBox.x,
+        minX - 4,
+        restingDecks.length > 0 ? deckX - BRIDGE_WATER_CLEAR_PAD : minX - 4
+      )
+    );
+    const wbMaxX = Math.min(
+      maxSafeX,
+      Math.max(
+        baseWaterBox.x + baseWaterBox.w,
+        maxX + 5,
+        restingDecks.length > 0 ? deckX + DECK_HEIGHT_ATTACHED + BRIDGE_WATER_CLEAR_PAD : maxX + 5
+      )
+    );
+    return {
+      morphology: 'l_bend',
+      mainWaypoints: [a, { x: a.x, y: turnY }, { x: b.x, y: turnY }, b],
+      restingDecks,
+      waterBox: { x: wbMinX, y: waterY, w: wbMaxX - wbMinX, h: waterH }
+    };
+  }
+
+  const baseX = b.x;
+  const approachY =
+    a.y <= b.y
+      ? Math.max(minSafeY, Math.min(a.y, waterY - 2))
+      : Math.min(maxSafeY, Math.max(a.y, waterY + waterH + 1));
+  const levelMainWaypoints: readonly GridWaypoint[] =
+    a.x === baseX ? [a, b] : [a, { x: a.x, y: approachY }, { x: baseX, y: approachY }, b];
+  const canSteppedOrFork = waterH >= 16;
+  const shapeRoll = routeNumber % 3;
+
+  if (canSteppedOrFork && shapeRoll === 0) {
+    const shiftMag = 4;
+    const targetShiftX =
+      flank === 'east' ? Math.max(a.x, b.x) + shiftMag : Math.min(a.x, b.x) - shiftMag;
+    const shiftedX = Math.max(minSafeX + 3, Math.min(maxSafeX - 5, targetShiftX));
+    const leg1Y = snapEven(waterY + Math.floor(waterH * 0.24));
+    const leg2Y = snapEven(waterY + Math.floor(waterH * 0.76));
+    const validLegs = leg1Y >= waterY + 2 && leg2Y >= leg1Y + 8 && leg2Y <= waterY + waterH - 4;
+    const clearOfBothEnds = Math.abs(shiftedX - a.x) >= 4 && Math.abs(shiftedX - b.x) >= 4;
+    if (validLegs && clearOfBothEnds) {
+      const deckY = Math.max(
+        leg1Y + 3,
+        Math.min(leg2Y - DECK_WIDTH - 1, snapEven(Math.floor((leg1Y + 2 + leg2Y) / 2)) - 2)
+      );
+      const deckX = flank === 'east' ? shiftedX + 2 : shiftedX - DECK_HEIGHT_ATTACHED;
+      const deckFitsY = deckY >= leg1Y + 3 && deckY + DECK_WIDTH <= leg2Y - 1;
+      const deckFitsX = deckX >= minSafeX + 1 && deckX + DECK_HEIGHT_ATTACHED <= maxSafeX - 1;
+      const minSpanX = Math.min(a.x, b.x, shiftedX);
+      const maxSpanX = Math.max(a.x, b.x, shiftedX);
+      const wbMinX = Math.max(
+        minSafeX,
+        Math.min(
+          baseWaterBox.x,
+          minSpanX - 4,
+          deckFitsX && deckFitsY ? deckX - BRIDGE_WATER_CLEAR_PAD : minSpanX - 4
+        )
+      );
+      const wbMaxX = Math.min(
+        maxSafeX,
+        Math.max(
+          baseWaterBox.x + baseWaterBox.w,
+          maxSpanX + 5,
+          deckFitsX && deckFitsY
+            ? deckX + DECK_HEIGHT_ATTACHED + BRIDGE_WATER_CLEAR_PAD
+            : maxSpanX + 5
+        )
+      );
+      return {
+        morphology: 'zig_zag_stepped',
+        mainWaypoints: [
+          a,
+          { x: a.x, y: leg1Y },
+          { x: shiftedX, y: leg1Y },
+          { x: shiftedX, y: leg2Y },
+          { x: b.x, y: leg2Y },
+          b
+        ],
+        restingDecks:
+          deckFitsX && deckFitsY
+            ? [
+                {
+                  x: deckX,
+                  y: deckY,
+                  w: DECK_HEIGHT_ATTACHED,
+                  h: DECK_WIDTH,
+                  kind: 'resting_deck',
+                  anchorSide: deckAnchor
+                }
+              ]
+            : [],
+        waterBox: { x: wbMinX, y: waterY, w: wbMaxX - wbMinX, h: waterH }
+      };
+    }
+  }
+
+  if (canSteppedOrFork && shapeRoll === 1) {
+    const spurLen = 4;
+    const spurY = snapEven(midY);
+    const spurTipX = Math.max(
+      minSafeX + 4,
+      Math.min(maxSafeX - 6, baseX + flankSign * (2 + spurLen))
+    );
+    const deckY = Math.max(waterY + 2, Math.min(waterY + waterH - DECK_WIDTH - 2, spurY - 1));
+    const deckX = flank === 'east' ? spurTipX + 1 : spurTipX - DECK_HEIGHT_PIER;
+    const wbMinX = Math.max(minSafeX, Math.min(baseWaterBox.x, deckX - BRIDGE_WATER_CLEAR_PAD));
+    const wbMaxX = Math.min(
+      maxSafeX,
+      Math.max(baseWaterBox.x + baseWaterBox.w, deckX + DECK_HEIGHT_PIER + BRIDGE_WATER_CLEAR_PAD)
+    );
+    return {
+      morphology: 'lavender_fork_t',
+      mainWaypoints: levelMainWaypoints,
+      branchBridgeWaypoints: [
+        { x: baseX, y: spurY },
+        { x: flank === 'east' ? deckX - 1 : deckX + DECK_HEIGHT_PIER - 1, y: spurY }
+      ],
+      restingDecks: [
+        {
+          x: deckX,
+          y: deckY,
+          w: DECK_HEIGHT_PIER,
+          h: DECK_WIDTH,
+          kind: 'islet_dock',
+          anchorSide: deckAnchor
+        }
+      ],
+      waterBox: { x: wbMinX, y: waterY, w: wbMaxX - wbMinX, h: waterH }
+    };
+  }
+
+  const deckY = Math.max(waterY + 2, Math.min(waterY + waterH - DECK_WIDTH - 2, midY - 1));
+  const deckX = flank === 'east' ? baseX + 2 : baseX - DECK_HEIGHT_ATTACHED;
+  const wbMinX = Math.max(minSafeX, Math.min(baseWaterBox.x, deckX - BRIDGE_WATER_CLEAR_PAD));
+  const wbMaxX = Math.min(
+    maxSafeX,
+    Math.max(baseWaterBox.x + baseWaterBox.w, deckX + DECK_HEIGHT_ATTACHED + BRIDGE_WATER_CLEAR_PAD)
+  );
+  return {
+    morphology: 'straight_deck',
+    mainWaypoints: levelMainWaypoints,
+    restingDecks: [
+      {
+        x: deckX,
+        y: deckY,
+        w: DECK_HEIGHT_ATTACHED,
+        h: DECK_WIDTH,
+        kind: 'resting_deck',
+        anchorSide: deckAnchor
+      }
+    ],
+    waterBox: { x: wbMinX, y: waterY, w: wbMaxX - wbMinX, h: waterH }
+  };
+}
+
 function buildCoastalBridgeForRoute(
   route: RouteParcelBlueprint,
   cityById: ReadonlyMap<DisplayText, PlacedSectorCity>,
@@ -477,7 +1008,7 @@ function buildCoastalBridgeForRoute(
 ): { readonly updatedRoute: RouteParcelBlueprint; readonly bayCutout: BayCutoutSpec } | null {
   if (route.fromId === route.toId || route.riverChannel !== undefined) return null;
   if (input.gatedRouteNumbers.has(route.routeNumber)) return null;
-  if (route.segments.length !== 1) return null;
+  if (route.segments.length === 0) return null;
 
   const fromCity = cityById.get(route.fromId);
   const toCity = cityById.get(route.toId);
@@ -488,7 +1019,8 @@ function buildCoastalBridgeForRoute(
 
   const a = route.pathWaypoints[0]!;
   const b = route.pathWaypoints[route.pathWaypoints.length - 1]!;
-  const seg = route.segments[0]!;
+  const seg =
+    route.segments.length === 1 ? route.segments[0]! : computeRouteBoundingSeg(route.segments);
   const isHoriz = Math.abs(b.x - a.x) >= Math.abs(b.y - a.y);
 
   const portSeaLane: RectBox = {
@@ -505,8 +1037,8 @@ function buildCoastalBridgeForRoute(
     const spanW = maxX - minX;
     if (spanW < FEATURE_TUNING.bridgeMinTotalSpan) return null;
 
-    // If endpoints have a Y offset, bend early on dry land near startX so the bridge itself is 100% straight
-    const bendOffset = a.y === b.y ? 0 : 4;
+    // If endpoints have a Y offset >= 4, prefer bending directly inside bay water rather than on land
+    const bendOffset = a.y === b.y || Math.abs(b.y - a.y) >= 4 ? 0 : 4;
     const bridgeY = b.y;
     const straightStart = minX + bendOffset;
     const straightSpan = maxX - straightStart;
@@ -520,8 +1052,13 @@ function buildCoastalBridgeForRoute(
     for (const flank of flanks) {
       const bayRect: RectBox =
         flank === 'north'
-          ? { x: waterX, y: 0, w: waterW, h: bridgeY + 6 }
-          : { x: waterX, y: bridgeY - 4, w: waterW, h: input.mapH - (bridgeY - 4) };
+          ? { x: waterX, y: 0, w: waterW, h: Math.max(a.y, b.y) + 6 }
+          : {
+              x: waterX,
+              y: Math.min(a.y, b.y) - 4,
+              w: waterW,
+              h: input.mapH - (Math.min(a.y, b.y) - 4)
+            };
       if (
         !isBayCorridorClear(
           bayRect,
@@ -536,53 +1073,46 @@ function buildCoastalBridgeForRoute(
         continue;
       }
 
-      const waterBox: RectBox = {
+      const baseWaterBox: RectBox = {
         x: waterX,
         y: Math.max(4, bridgeY - 4),
         w: waterW,
         h: 10
       };
-      const midX = snapEven(waterX + Math.floor(waterW / 2));
-      const balconies =
-        waterW >= 12 ? [{ x: midX, y: flank === 'south' ? bridgeY + 2 : bridgeY - 1 }] : [];
-      const coastalBridge: CoastalBridgeSpec = {
-        orientation: 'horizontal',
-        waterBox,
-        oceanFlank: flank,
-        bridgeStyle: 'silence_wood',
-        fishingBalconies: balconies
-      };
-      const bayCutout: BayCutoutSpec = {
-        minX: bayRect.x,
-        maxX: bayRect.x + bayRect.w - 1,
-        minY: bayRect.y,
-        maxY: bayRect.y + bayRect.h - 1
-      };
-      const updatedWaypoints =
-        a.y === b.y
+      const fallbackWaypoints =
+        a.y === b.y || bendOffset === 0
           ? [a, b]
           : [a, { x: snapEven(minX + 3), y: a.y }, { x: snapEven(minX + 3), y: b.y }, b];
-      return {
-        updatedRoute: {
-          ...route,
-          personality: 'coastal_breeze',
-          segments: [seg],
-          pathWaypoints: updatedWaypoints,
-          coastalBridge
-        },
-        bayCutout
-      };
+      const plan = planMultiShapeCoastalBridge({
+        routeNumber: route.routeNumber,
+        orientation: 'horizontal',
+        a: fallbackWaypoints[0]!,
+        b: fallbackWaypoints[fallbackWaypoints.length - 1]!,
+        baseWaterBox,
+        flank,
+        mapW: input.mapW,
+        mapH: input.mapH
+      });
+      return assembleBuiltCoastalBridgeRoute({
+        route,
+        orientation: 'horizontal',
+        seg,
+        bayRect,
+        flank,
+        fallbackWaypoints,
+        plan
+      });
     }
     return null;
   }
 
-  // Vertical straight coastal bay bridge
+  // Vertical multi-shape coastal bay bridge
   const minY = Math.min(a.y, b.y);
   const maxY = Math.max(a.y, b.y);
   const spanH = maxY - minY;
   if (spanH < FEATURE_TUNING.bridgeMinTotalSpan) return null;
 
-  const bendOffset = a.x === b.x ? 0 : 4;
+  const bendOffset = a.x === b.x || Math.abs(b.x - a.x) >= 4 ? 0 : 4;
   const bridgeX = b.x;
   const straightStart = minY + bendOffset;
   const straightSpan = maxY - straightStart;
@@ -596,8 +1126,13 @@ function buildCoastalBridgeForRoute(
   for (const flank of flanks) {
     const bayRect: RectBox =
       flank === 'west'
-        ? { x: 0, y: waterY, w: bridgeX + 6, h: waterH }
-        : { x: bridgeX - 4, y: waterY, w: input.mapW - (bridgeX - 4), h: waterH };
+        ? { x: 0, y: waterY, w: Math.max(a.x, b.x) + 6, h: waterH }
+        : {
+            x: Math.min(a.x, b.x) - 4,
+            y: waterY,
+            w: input.mapW - (Math.min(a.x, b.x) - 4),
+            h: waterH
+          };
     if (
       !isBayCorridorClear(
         bayRect,
@@ -612,42 +1147,35 @@ function buildCoastalBridgeForRoute(
       continue;
     }
 
-    const waterBox: RectBox = {
+    const baseWaterBox: RectBox = {
       x: Math.max(4, bridgeX - 4),
       y: waterY,
       w: 10,
       h: waterH
     };
-    const midY = snapEven(waterY + Math.floor(waterH / 2));
-    const balconies =
-      waterH >= 12 ? [{ x: flank === 'east' ? bridgeX + 2 : bridgeX - 1, y: midY }] : [];
-    const coastalBridge: CoastalBridgeSpec = {
-      orientation: 'vertical',
-      waterBox,
-      oceanFlank: flank,
-      bridgeStyle: 'silence_wood',
-      fishingBalconies: balconies
-    };
-    const bayCutout: BayCutoutSpec = {
-      minX: bayRect.x,
-      maxX: bayRect.x + bayRect.w - 1,
-      minY: bayRect.y,
-      maxY: bayRect.y + bayRect.h - 1
-    };
-    const updatedWaypoints =
-      a.x === b.x
+    const fallbackWaypoints =
+      a.x === b.x || bendOffset === 0
         ? [a, b]
         : [a, { x: a.x, y: snapEven(minY + 3) }, { x: b.x, y: snapEven(minY + 3) }, b];
-    return {
-      updatedRoute: {
-        ...route,
-        personality: 'coastal_breeze',
-        segments: [seg],
-        pathWaypoints: updatedWaypoints,
-        coastalBridge
-      },
-      bayCutout
-    };
+    const plan = planMultiShapeCoastalBridge({
+      routeNumber: route.routeNumber,
+      orientation: 'vertical',
+      a: fallbackWaypoints[0]!,
+      b: fallbackWaypoints[fallbackWaypoints.length - 1]!,
+      baseWaterBox,
+      flank,
+      mapW: input.mapW,
+      mapH: input.mapH
+    });
+    return assembleBuiltCoastalBridgeRoute({
+      route,
+      orientation: 'vertical',
+      seg,
+      bayRect,
+      flank,
+      fallbackWaypoints,
+      plan
+    });
   }
   return null;
 }
@@ -728,14 +1256,24 @@ function trySpanHorizontalBay(
 
   leftCity.gateways.east = bridgeY - leftCity.box.y;
   rightCity.gateways.west = bridgeY - rightCity.box.y;
-  const balcY = flank === 'south' ? bridgeY + 2 : bridgeY - 1;
-  const fishingBalconies =
-    waterW >= 20
-      ? [
-          { x: snapEven(waterX + Math.floor(waterW * 0.35)), y: balcY },
-          { x: snapEven(waterX + Math.floor(waterW * 0.65)), y: balcY }
-        ]
-      : [{ x: snapEven(waterX + Math.floor(waterW / 2)), y: balcY }];
+  const plan = planMultiShapeCoastalBridge({
+    routeNumber: input.routeNumber,
+    orientation: 'horizontal',
+    a: { x: startX - 1, y: bridgeY },
+    b: { x: endX, y: bridgeY },
+    baseWaterBox: { x: waterX, y: Math.max(4, bridgeY - 4), w: waterW, h: 10 },
+    flank,
+    mapW: input.mapW,
+    mapH: input.mapH
+  });
+  const expandedSeg: RectBox = {
+    x: corridorSeg.x,
+    y: Math.min(corridorSeg.y, plan.waterBox.y - 2),
+    w: corridorSeg.w,
+    h:
+      Math.max(corridorSeg.y + corridorSeg.h, plan.waterBox.y + plan.waterBox.h + 2) -
+      Math.min(corridorSeg.y, plan.waterBox.y - 2)
+  };
 
   return {
     route: {
@@ -744,17 +1282,17 @@ function trySpanHorizontalBay(
       toId: rightCity.id,
       routeNumber: input.routeNumber,
       personality: 'coastal_breeze',
-      segments: [corridorSeg],
-      pathWaypoints: [
-        { x: startX - 1, y: bridgeY },
-        { x: endX, y: bridgeY }
-      ],
+      segments: [expandedSeg],
+      pathWaypoints: plan.mainWaypoints,
+      branchWaypoints: plan.branchBridgeWaypoints,
       coastalBridge: {
         orientation: 'horizontal',
-        waterBox: { x: waterX, y: Math.max(4, bridgeY - 4), w: waterW, h: 10 },
+        morphology: plan.morphology,
+        waterBox: plan.waterBox,
         oceanFlank: flank,
         bridgeStyle: 'silence_wood',
-        fishingBalconies
+        restingDecks: plan.restingDecks,
+        branchBridgeWaypoints: plan.branchBridgeWaypoints
       }
     },
     bayCutout: {
@@ -828,14 +1366,24 @@ function trySpanVerticalBay(
 
   topCity.gateways.south = bridgeX - topCity.box.x;
   botCity.gateways.north = bridgeX - botCity.box.x;
-  const balcX = flank === 'east' ? bridgeX + 2 : bridgeX - 1;
-  const fishingBalconies =
-    waterH >= 20
-      ? [
-          { x: balcX, y: snapEven(waterY + Math.floor(waterH * 0.35)) },
-          { x: balcX, y: snapEven(waterY + Math.floor(waterH * 0.65)) }
-        ]
-      : [{ x: balcX, y: snapEven(waterY + Math.floor(waterH / 2)) }];
+  const plan = planMultiShapeCoastalBridge({
+    routeNumber: input.routeNumber,
+    orientation: 'vertical',
+    a: { x: bridgeX, y: startY - 1 },
+    b: { x: bridgeX, y: endY },
+    baseWaterBox: { x: Math.max(4, bridgeX - 4), y: waterY, w: 10, h: waterH },
+    flank,
+    mapW: input.mapW,
+    mapH: input.mapH
+  });
+  const expandedSeg: RectBox = {
+    x: Math.min(corridorSeg.x, plan.waterBox.x - 2),
+    y: corridorSeg.y,
+    w:
+      Math.max(corridorSeg.x + corridorSeg.w, plan.waterBox.x + plan.waterBox.w + 2) -
+      Math.min(corridorSeg.x, plan.waterBox.x - 2),
+    h: corridorSeg.h
+  };
 
   return {
     route: {
@@ -844,17 +1392,17 @@ function trySpanVerticalBay(
       toId: botCity.id,
       routeNumber: input.routeNumber,
       personality: 'coastal_breeze',
-      segments: [corridorSeg],
-      pathWaypoints: [
-        { x: bridgeX, y: startY - 1 },
-        { x: bridgeX, y: endY }
-      ],
+      segments: [expandedSeg],
+      pathWaypoints: plan.mainWaypoints,
+      branchWaypoints: plan.branchBridgeWaypoints,
       coastalBridge: {
         orientation: 'vertical',
-        waterBox: { x: Math.max(4, bridgeX - 4), y: waterY, w: 10, h: waterH },
+        morphology: plan.morphology,
+        waterBox: plan.waterBox,
         oceanFlank: flank,
         bridgeStyle: 'silence_wood',
-        fishingBalconies
+        restingDecks: plan.restingDecks,
+        branchBridgeWaypoints: plan.branchBridgeWaypoints
       }
     },
     bayCutout: {
@@ -1480,6 +2028,345 @@ export function tryBuildDualMouthMountainTunnel(
   }
 
   return null;
+}
+
+const SURF_REANCHOR_TUNING = {
+  minAcceptableStraitGap: 20,
+  maxAcceptableStraitGap: 48,
+  borderMargin: 10,
+  minObstacleClearance: 18,
+  directCorridorObstaclePad: 2,
+  minStraitHullWidth: 14,
+  portLanePad: 6,
+  portLaneWidth: 14,
+  portLaneClearH: 22,
+  straitGapOffsets: [22, 28, 34, 40, 46] as const
+} as const;
+
+function boxEdgeGap(a: RectBox, b: RectBox): number {
+  const dx = Math.max(0, a.x - (b.x + b.w), b.x - (a.x + a.w));
+  const dy = Math.max(0, a.y - (b.y + b.h), b.y - (a.y + a.h));
+  return Math.max(dx, dy);
+}
+
+function buildConnectingStraitHull(cityBox: RectBox, islandBox: RectBox): RectBox {
+  const minHullW = SURF_REANCHOR_TUNING.minStraitHullWidth;
+  const minX = Math.min(cityBox.x, islandBox.x);
+  const minY = Math.min(cityBox.y, islandBox.y);
+  const maxX = Math.max(cityBox.x + cityBox.w, islandBox.x + islandBox.w);
+  const maxY = Math.max(cityBox.y + cityBox.h, islandBox.y + islandBox.h);
+  const horizGap = Math.max(
+    0,
+    islandBox.x - (cityBox.x + cityBox.w),
+    cityBox.x - (islandBox.x + islandBox.w)
+  );
+  const vertGap = Math.max(
+    0,
+    islandBox.y - (cityBox.y + cityBox.h),
+    cityBox.y - (islandBox.y + islandBox.h)
+  );
+  if (vertGap >= horizGap) {
+    const y0 = Math.min(cityBox.y + cityBox.h, islandBox.y + islandBox.h);
+    const y1 = Math.max(cityBox.y, islandBox.y);
+    const x0 = Math.max(minX, Math.min(cityBox.x + cityBox.w - minHullW, islandBox.x));
+    const x1 = Math.min(maxX, Math.max(cityBox.x + minHullW, islandBox.x + islandBox.w));
+    return { x: x0, y: y0, w: Math.max(minHullW, x1 - x0), h: Math.max(1, y1 - y0) };
+  }
+  const x0 = Math.min(cityBox.x + cityBox.w, islandBox.x + islandBox.w);
+  const x1 = Math.max(cityBox.x, islandBox.x);
+  const y0 = Math.max(minY, Math.min(cityBox.y + cityBox.h - minHullW, islandBox.y));
+  const y1 = Math.min(maxY, Math.max(cityBox.y + minHullW, islandBox.y + islandBox.h));
+  return { x: x0, y: y0, w: Math.max(1, x1 - x0), h: Math.max(minHullW, y1 - y0) };
+}
+
+function hasClearDirectStraitToCity(
+  islandBox: RectBox,
+  cityBox: RectBox,
+  obstacles: readonly RectBox[],
+  portSeaLane: RectBox
+): boolean {
+  const hull = buildConnectingStraitHull(cityBox, islandBox);
+  if (rectsOverlapWithPad(hull, portSeaLane, SURF_REANCHOR_TUNING.directCorridorObstaclePad)) {
+    return false;
+  }
+  return obstacles.every((ob) => {
+    if (ob.x === cityBox.x && ob.y === cityBox.y && ob.w === cityBox.w && ob.h === cityBox.h) {
+      return true;
+    }
+    if (
+      ob.x === islandBox.x &&
+      ob.y === islandBox.y &&
+      ob.w === islandBox.w &&
+      ob.h === islandBox.h
+    ) {
+      return true;
+    }
+    return !rectsOverlapWithPad(hull, ob, SURF_REANCHOR_TUNING.directCorridorObstaclePad);
+  });
+}
+
+function isCityAlignedWithSurfCoast(
+  islandBox: RectBox,
+  cityBox: RectBox,
+  coast: CardinalDirection
+): boolean {
+  const overlapX =
+    Math.min(islandBox.x + islandBox.w, cityBox.x + cityBox.w) - Math.max(islandBox.x, cityBox.x);
+  const overlapY =
+    Math.min(islandBox.y + islandBox.h, cityBox.y + cityBox.h) - Math.max(islandBox.y, cityBox.y);
+  const minOverlap = 12 as const;
+  if (coast === 'north') return islandBox.y + islandBox.h <= cityBox.y && overlapX >= minOverlap;
+  if (coast === 'south') return cityBox.y + cityBox.h <= islandBox.y && overlapX >= minOverlap;
+  if (coast === 'west') return islandBox.x + islandBox.w <= cityBox.x && overlapY >= minOverlap;
+  return cityBox.x + cityBox.w <= islandBox.x && overlapY >= minOverlap;
+}
+
+function buildBayCutoutForSurfBox(
+  box: RectBox,
+  coast: CardinalDirection,
+  mapW: number,
+  mapH: number,
+  anchorCityBox?: RectBox
+): BayCutoutSpec {
+  const anchorPad = 3 as const;
+  if (coast === 'north') {
+    const maxY = anchorCityBox
+      ? Math.max(box.y + box.h + FEATURE_TUNING.surfBayDepthPad, anchorCityBox.y - anchorPad)
+      : box.y + box.h + FEATURE_TUNING.surfBayDepthPad;
+    return {
+      minX: Math.max(0, box.x - FEATURE_TUNING.surfBayLateralPad),
+      maxX: Math.min(mapW - 1, box.x + box.w + FEATURE_TUNING.surfBayLateralPad),
+      minY: 0,
+      maxY: Math.min(mapH - 1, maxY)
+    };
+  }
+  if (coast === 'south') {
+    const minY = anchorCityBox
+      ? Math.min(
+          box.y - FEATURE_TUNING.surfBayDepthPad,
+          anchorCityBox.y + anchorCityBox.h + anchorPad
+        )
+      : box.y - FEATURE_TUNING.surfBayDepthPad;
+    return {
+      minX: Math.max(0, box.x - FEATURE_TUNING.surfBayLateralPad),
+      maxX: Math.min(mapW - 1, box.x + box.w + FEATURE_TUNING.surfBayLateralPad),
+      minY: Math.max(0, minY),
+      maxY: mapH - 1
+    };
+  }
+  if (coast === 'west') {
+    const maxX = anchorCityBox
+      ? Math.max(box.x + box.w + FEATURE_TUNING.surfBayDepthPad, anchorCityBox.x - anchorPad)
+      : box.x + box.w + FEATURE_TUNING.surfBayDepthPad;
+    return {
+      minX: 0,
+      maxX: Math.min(mapW - 1, maxX),
+      minY: Math.max(0, box.y - FEATURE_TUNING.surfBayLateralPad),
+      maxY: Math.min(mapH - 1, box.y + box.h + FEATURE_TUNING.surfBayLateralPad)
+    };
+  }
+  const minX = anchorCityBox
+    ? Math.min(
+        box.x - FEATURE_TUNING.surfBayDepthPad,
+        anchorCityBox.x + anchorCityBox.w + anchorPad
+      )
+    : box.x - FEATURE_TUNING.surfBayDepthPad;
+  return {
+    minX: Math.max(0, minX),
+    maxX: mapW - 1,
+    minY: Math.max(0, box.y - FEATURE_TUNING.surfBayLateralPad),
+    maxY: Math.min(mapH - 1, box.y + box.h + FEATURE_TUNING.surfBayLateralPad)
+  };
+}
+
+function buildGatewaysForSurfCoast(coast: CardinalDirection): {
+  north?: number;
+  south?: number;
+  east?: number;
+  west?: number;
+} {
+  if (coast === 'north') return { south: 10 };
+  if (coast === 'south') return { north: 10 };
+  if (coast === 'west') return { east: FEATURE_TUNING.surfEastWestGateRel };
+  return { west: FEATURE_TUNING.surfEastWestGateRel };
+}
+
+function computeSurfCandidateBox(
+  anchor: RectBox,
+  coast: CardinalDirection,
+  gap: number,
+  sw: number,
+  sh: number
+): RectBox {
+  const cx = snapEven(anchor.x + Math.floor((anchor.w - sw) / 2));
+  const cy = snapEven(anchor.y + Math.floor((anchor.h - sh) / 2));
+  if (coast === 'north') return { x: cx, y: snapEven(anchor.y - gap - sh), w: sw, h: sh };
+  if (coast === 'south') return { x: cx, y: snapEven(anchor.y + anchor.h + gap), w: sw, h: sh };
+  if (coast === 'west') return { x: snapEven(anchor.x - gap - sw), y: cy, w: sw, h: sh };
+  return { x: snapEven(anchor.x + anchor.w + gap), y: cy, w: sw, h: sh };
+}
+
+function isSurfReanchorCandidateClear(
+  cand: RectBox,
+  obstacles: readonly RectBox[],
+  portSeaLane: RectBox,
+  mapW: number,
+  mapH: number
+): boolean {
+  const m = SURF_REANCHOR_TUNING.borderMargin;
+  if (cand.x < m || cand.y < m || cand.x + cand.w > mapW - m || cand.y + cand.h > mapH - m) {
+    return false;
+  }
+  if (rectsOverlapWithPad(cand, portSeaLane, SURF_REANCHOR_TUNING.portLanePad)) return false;
+  return obstacles.every(
+    (ob) => !rectsOverlapWithPad(cand, ob, SURF_REANCHOR_TUNING.minObstacleClearance)
+  );
+}
+
+export interface ReanchorSurfIslandsOptions {
+  readonly surfPlans: readonly SurfIslandPlacementPlan[];
+  readonly mainlandCities: readonly CityParcelBlueprint[];
+  readonly routes: readonly RouteParcelBlueprint[];
+  readonly massifs: readonly MountainMassifSpec[];
+  readonly forestLakes: readonly RectBox[];
+  readonly portEsplanadeBox: RectBox;
+  readonly portDockOrigin: { readonly x: number; readonly y: number };
+  readonly mapW: number;
+  readonly mapH: number;
+}
+
+const SURF_DIST_TIEBREAK_WEIGHT = 0.01 as const;
+
+function findBestReanchoredPlanOnCoast(opts: {
+  readonly plan: SurfIslandPlacementPlan;
+  readonly islandIndex: number;
+  readonly tryCoast: CardinalDirection;
+  readonly cities: readonly CityParcelBlueprint[];
+  readonly obstacles: readonly RectBox[];
+  readonly portSeaLane: RectBox;
+  readonly mapW: number;
+  readonly mapH: number;
+}): SurfIslandPlacementPlan | null {
+  const { plan, islandIndex, tryCoast, cities, obstacles, portSeaLane, mapW, mapH } = opts;
+  let bestPlan: SurfIslandPlacementPlan | null = null;
+  let bestScore = Number.POSITIVE_INFINITY;
+
+  const baseGaps = SURF_REANCHOR_TUNING.straitGapOffsets;
+  const startIdx = Math.abs(plan.box.x * 31 + plan.box.y * 17 + islandIndex * 13) % baseGaps.length;
+  const rotatedGaps = [...baseGaps.slice(startIdx), ...baseGaps.slice(0, startIdx)];
+
+  for (const gap of rotatedGaps) {
+    for (const city of cities) {
+      const cand = computeSurfCandidateBox(city.box, tryCoast, gap, plan.box.w, plan.box.h);
+      if (!isSurfReanchorCandidateClear(cand, obstacles, portSeaLane, mapW, mapH)) continue;
+      if (!hasClearDirectStraitToCity(cand, city.box, obstacles, portSeaLane)) continue;
+      const distToPlan = Math.hypot(cand.x - plan.box.x, cand.y - plan.box.y);
+      const score = gap + distToPlan * SURF_DIST_TIEBREAK_WEIGHT;
+      if (score < bestScore) {
+        bestScore = score;
+        bestPlan = {
+          coord: plan.coord,
+          coast: tryCoast,
+          box: cand,
+          gateways: buildGatewaysForSurfCoast(tryCoast),
+          bayCutout: buildBayCutoutForSurfBox(cand, tryCoast, mapW, mapH, city.box)
+        };
+      }
+    }
+    if (bestPlan) return bestPlan;
+  }
+
+  return null;
+}
+
+/**
+ * Pulls any Surf island stranded far from the mainland (> 42 tiles), jammed too tight (< 14 tiles),
+ * or lacking a clear obstacle-free strait to a nearby coastal mainland city inward so every
+ * Badge 5+ island sits across a natural Game Freak coastal strait (18–38 tiles) off
+ * a real coastal mainland city while preserving multi-coast N/S/E/W variety.
+ */
+export function reanchorSurfIslandsNearMainland(
+  opts: ReanchorSurfIslandsOptions
+): readonly SurfIslandPlacementPlan[] {
+  const {
+    surfPlans,
+    mainlandCities,
+    routes,
+    massifs,
+    forestLakes,
+    portEsplanadeBox,
+    portDockOrigin,
+    mapW,
+    mapH
+  } = opts;
+  const nonLeagueCities = mainlandCities.filter((c) => c.poiType !== 'pokemon_league');
+  if (nonLeagueCities.length === 0) return surfPlans;
+
+  const baseObstacles: readonly RectBox[] = [
+    ...mainlandCities.map((c) => c.box),
+    ...routes.flatMap((r) => r.segments),
+    ...massifs.map((m) => m.box),
+    ...forestLakes,
+    portEsplanadeBox
+  ];
+  const portSeaLane: RectBox = {
+    x: portDockOrigin.x - 3,
+    y: portDockOrigin.y + 4,
+    w: SURF_REANCHOR_TUNING.portLaneWidth,
+    h: SURF_REANCHOR_TUNING.portLaneClearH
+  };
+
+  const result: SurfIslandPlacementPlan[] = [];
+  for (let i = 0; i < surfPlans.length; i++) {
+    const plan = surfPlans[i]!;
+    const otherSurfBoxes = [
+      ...result.map((p) => p.box),
+      ...surfPlans.slice(i + 1).map((p) => p.box)
+    ];
+    const allObstacles: readonly RectBox[] = [...baseObstacles, ...otherSurfBoxes];
+    const alignedAnchor = nonLeagueCities.find((c) => {
+      const gap = boxEdgeGap(plan.box, c.box);
+      return (
+        gap >= SURF_REANCHOR_TUNING.minAcceptableStraitGap &&
+        gap <= SURF_REANCHOR_TUNING.maxAcceptableStraitGap &&
+        isCityAlignedWithSurfCoast(plan.box, c.box, plan.coast) &&
+        hasClearDirectStraitToCity(plan.box, c.box, allObstacles, portSeaLane)
+      );
+    });
+    if (alignedAnchor) {
+      result.push({
+        ...plan,
+        bayCutout: buildBayCutoutForSurfBox(plan.box, plan.coast, mapW, mapH, alignedAnchor.box)
+      });
+      continue;
+    }
+
+    const coastsToTry: readonly CardinalDirection[] = [
+      plan.coast,
+      ...GEO_CARDINAL_DIRECTIONS.filter((d) => d !== plan.coast)
+    ];
+
+    let chosen: SurfIslandPlacementPlan = plan;
+    for (const tryCoast of coastsToTry) {
+      const candidate = findBestReanchoredPlanOnCoast({
+        plan,
+        islandIndex: i,
+        tryCoast,
+        cities: nonLeagueCities,
+        obstacles: allObstacles,
+        portSeaLane,
+        mapW,
+        mapH
+      });
+      if (candidate) {
+        chosen = candidate;
+        break;
+      }
+    }
+    result.push(chosen);
+  }
+
+  return result;
 }
 
 export function buildSurfCityBlueprints(

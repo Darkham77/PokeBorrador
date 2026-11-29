@@ -83,6 +83,8 @@ export interface HealAllWorkerJobInput {
   readonly progressionObstacles?: readonly ProgressionObstacle[];
   readonly microVignettes?: readonly MicroVignette[];
   readonly npcs?: readonly WorldNpcPlacement[];
+  readonly silenceBridgeKeys?: ReadonlySet<string>;
+  readonly portDockBridgeKeys?: ReadonlySet<string>;
   readonly domain?: HealingDomain;
   readonly mountainPolicy?: MountainHealPolicy;
 }
@@ -481,7 +483,19 @@ export function executeHealAllWorkerJob(input: HealAllWorkerJobInput): HealAllWo
       ledges: input.ledges,
       progressionObstacles: input.progressionObstacles,
       microVignettes: input.microVignettes,
-      npcs: input.npcs
+      npcs: input.npcs,
+      portDockBridgeKeys: input.portDockBridgeKeys,
+      routeNetwork:
+        input.silenceBridgeKeys || input.portDockBridgeKeys
+          ? {
+              nodes: input.pois ?? [],
+              edges: [],
+              pathGrid: mutation.pathGrid,
+              bridgeGrid: nextBridgeGrid ?? [],
+              silenceBridgeKeys: input.silenceBridgeKeys,
+              portDockBridgeKeys: input.portDockBridgeKeys
+            }
+          : undefined
     }
   );
   const defectRecords =

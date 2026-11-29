@@ -26,7 +26,7 @@ export type ContinentAmenity = (typeof CONTINENT_AMENITIES)[number];
 export const URBAN_SCALES = ['hamlet', 'village', 'town', 'city', 'metropolis'] as const;
 export type UrbanScale = (typeof URBAN_SCALES)[number];
 
-export const CONTINENT_RENDER_MODES = ['tiles_only', 'hybrid', 'pokégear'] as const;
+export const CONTINENT_RENDER_MODES = ['tiles_only', 'hybrid', 'boxes_only', 'pokégear'] as const;
 export type ContinentRenderMode = (typeof CONTINENT_RENDER_MODES)[number];
 
 export const SPRITE_CATEGORIES = [

@@ -18,7 +18,6 @@ import type { WaterTerrainKind } from './waterAutotileEngine.ts';
 
 const CANONICAL_WATER_ROCK_OBSTACLE = 'poke_water_rocks_calm.png' as const;
 const CANONICAL_WATER_ROCK_FOAM = 'poke_water_rock_foam.png' as const;
-const MIN_FISHING_BALCONY_WATER_SPAN = 6 as const;
 const SURF_ROCK_STEP_INTERVAL = 3 as const;
 const SURF_ROCK_FLANK_OFFSET = 3 as const;
 const SURF_ROCK_FLANK_SPREAD = 4 as const;
@@ -488,67 +487,6 @@ function placeSurfRockObstacles(
   });
 }
 
-function stampFishingBalconies(
-  path: readonly RouteWaypoint[],
-  continentMap: ContinentMapResult,
-  bridgeGrid: boolean[][],
-  W: number,
-  H: number
-): void {
-  const stampPlatformOnRun = (startIdx: number, endIdx: number): void => {
-    const runLen = endIdx - startIdx + 1;
-    if (runLen < MIN_FISHING_BALCONY_WATER_SPAN) return;
-
-    const midIdx = Math.floor((startIdx + endIdx) / 2);
-    const p = path[midIdx]!;
-    const pPrev = path[midIdx - 1]!;
-    const isRunHorizontal = Math.abs(p.x - pPrev.x) >= Math.abs(p.y - pPrev.y);
-
-    if (isRunHorizontal) {
-      const stemY1 = p.y;
-      const stemY2 =
-        stemY1 + 1 < H && bridgeGrid[stemY1 + 1]![p.x]
-          ? stemY1 + 1
-          : stemY1 - 1 >= 0 && bridgeGrid[stemY1 - 1]![p.x]
-            ? stemY1 - 1
-            : stemY1;
-      const maxY = Math.max(stemY1, stemY2);
-      if (maxY + 1 < H && continentMap.cells[maxY + 1]?.[p.x]?.terrain === 'water') {
-        bridgeGrid[maxY + 1]![p.x] = true;
-      }
-    } else {
-      const stemX1 = p.x;
-      const stemX2 =
-        stemX1 + 1 < W && bridgeGrid[p.y]![stemX1 + 1]
-          ? stemX1 + 1
-          : stemX1 - 1 >= 0 && bridgeGrid[p.y]![stemX1 - 1]
-            ? stemX1 - 1
-            : stemX1;
-      const maxX = Math.max(stemX1, stemX2);
-      const minX = Math.min(stemX1, stemX2);
-      if (maxX + 1 < W && continentMap.cells[p.y]?.[maxX + 1]?.terrain === 'water') {
-        bridgeGrid[p.y]![maxX + 1] = true;
-      } else if (minX - 1 >= 0 && continentMap.cells[p.y]?.[minX - 1]?.terrain === 'water') {
-        bridgeGrid[p.y]![minX - 1] = true;
-      }
-    }
-  };
-
-  let runStart = -1;
-  for (let i = 0; i < path.length; i++) {
-    const isW = continentMap.cells[path[i]!.y]![path[i]!.x]!.terrain === 'water';
-    if (isW && runStart === -1) {
-      runStart = i;
-    } else if (!isW && runStart !== -1) {
-      stampPlatformOnRun(runStart, i - 1);
-      runStart = -1;
-    }
-  }
-  if (runStart !== -1) {
-    stampPlatformOnRun(runStart, path.length - 1);
-  }
-}
-
 function partitionOrthoSegments(
   waterPts: readonly RouteWaypoint[],
   waterRunStart: number,
@@ -628,7 +566,6 @@ export function traceWaterSpansAndBridges(ctx: BridgeWaterSpanContext): void {
     maritimeRockObstacles,
     isSurfRoute,
     maxBridgeSpan,
-    connectsMaritimePOI,
     W,
     H
   } = ctx;
@@ -670,9 +607,5 @@ export function traceWaterSpansAndBridges(ctx: BridgeWaterSpanContext): void {
       placeSurfRockObstacles(waterPts, continentMap, bridgeGrid, maritimeRockObstacles, W, H);
     }
     waterRunStart = -1;
-  }
-
-  if (!isSurfRoute && !connectsMaritimePOI) {
-    stampFishingBalconies(path, continentMap, bridgeGrid, W, H);
   }
 }

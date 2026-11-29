@@ -333,7 +333,12 @@ function getPropIconY(p: UrbanPropPlacement): number {
 
 <template>
   <svg
-    v-if="currentPoi && poiPerimeterBounds && store.displayMode !== 'pokégear'"
+    v-if="
+      currentPoi &&
+      poiPerimeterBounds &&
+      store.displayMode !== 'pokégear' &&
+      store.displayMode !== 'boxes_only'
+    "
     ref="svgRef"
     class="regional-urban-svg-overlay"
     :viewBox="`0 0 ${store.widthPx} ${store.heightPx}`"

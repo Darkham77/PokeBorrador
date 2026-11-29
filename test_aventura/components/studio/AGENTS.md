@@ -10,19 +10,21 @@ Frontend Engineers / Tooling Developers.
 
 - `AssetGalleryPanel.vue`: Paginated catalog panel displaying pre-cropped canonical tiles and prefabs.
 - `MasterSheetCanvas.vue`: Interactive canvas renderer overlaying grid coordinates and asset bounds over raw tileset sheets.
+- `RegionalNetworkSvgOverlay.vue`: Renders every settlement, island, cave massif, land route, and maritime route as a single closed orthogonal mosaic polygon (`compileOrthogonalPolygon`) with centered interior labels (`labelPos`) in both `hybrid` and `boxes_only` (`Solo Cajas`) display modes, distinct adjacent route colors (`mosaicColorSlot`), and strictly orthogonal `fromNode -> toNode` route polylines following real walkable paths (allowing straight cross-map lines exclusively for underground transit cave warps `isTransitCaveWarp`).
+- `ContinentStudioControls.vue`: Hosts Continent Studio sliders, regional climate presets, and display mode toggles (`tiles`, `hybrid`, `pokégear`, `boxes_only`).
 
 ## Key Files
 
 - [`AssetGalleryPanel.vue`](./AssetGalleryPanel.vue): Module implementation.
 - [`AutotilePatchCard.vue`](./AutotilePatchCard.vue): Module implementation.
 - [`AutotileReportModal.vue`](./AutotileReportModal.vue): Module implementation.
-- [`ContinentStudioControls.vue`](./ContinentStudioControls.vue): Module implementation.
+- [`ContinentStudioControls.vue`](./ContinentStudioControls.vue): Reactive Continent Studio parameter sidebar, seed/size controls, and display mode selector (including `Solo Cajas` / `boxes_only`).
 - [`MasterSheetCanvas.vue`](./MasterSheetCanvas.vue): Module implementation.
 - [`POIDetailDrawer.vue`](./POIDetailDrawer.vue): Module implementation.
 - [`ProceduralMapViewer.vue`](./ProceduralMapViewer.vue): Module implementation.
 - [`RegionalBrushDock.vue`](./RegionalBrushDock.vue): Contextual floating dock and mobile bottom drawer hosting Continent Map heal/creative brush tools, parameter pills, and the Defect Inspector.
 - [`RegionalLocalMapModal.vue`](./RegionalLocalMapModal.vue): Module implementation.
-- [`RegionalNetworkSvgOverlay.vue`](./RegionalNetworkSvgOverlay.vue): Module implementation.
+- [`RegionalNetworkSvgOverlay.vue`](./RegionalNetworkSvgOverlay.vue): Interactive SVG overlay rendering seamless orthogonal mosaic polygons, centered box labels, orthogonal walkable route paths, and cave warp connectors.
 - [`RegionalStudioToolbar.vue`](./RegionalStudioToolbar.vue): Module implementation.
 - [`RegionalUrbanSvgOverlay.vue`](./RegionalUrbanSvgOverlay.vue): Module implementation.
 - [`StudioAdventureGraphInspector.styles.scss`](./StudioAdventureGraphInspector.styles.scss): Module implementation.

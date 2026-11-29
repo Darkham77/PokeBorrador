@@ -47,7 +47,7 @@ import {
   scanContinentAutotileDefects,
   toCoastalGroup
 } from './autotileDefectScanner.ts';
-import { isValidFishingBalcony, type BridgeGridLookup } from './canonicalBridgeEngine.ts';
+import type { BridgeGridLookup } from './canonicalBridgeEngine.ts';
 import type { ContinentMapResult } from './continentGenerator.ts';
 import { pruneWildernessInBounds } from './continentWildernessSync.ts';
 import type { ContinentCellDetails } from './geologicalAutotilingEngine.ts';
@@ -1987,12 +1987,7 @@ function resolveBridgeDiagonalPinchesInBounds(
   return resolve2x2DiagonalPinchesInBounds(grids, bounds, resolve2x2BridgePinchAt, allowedMask);
 }
 
-function shouldPruneSingleBridgeCell(
-  grids: MutableContinentGrids,
-  lookup: BridgeGridLookup,
-  x: number,
-  y: number
-): boolean {
+function shouldPruneSingleBridgeCell(grids: MutableContinentGrids, x: number, y: number): boolean {
   const bridgeGrid = grids.bridgeGrid;
   if (!bridgeGrid?.[y]?.[x] || grids.buildingMask[y]?.[x]) return false;
 
@@ -2010,16 +2005,13 @@ function shouldPruneSingleBridgeCell(
     return !hasWaterBridgeNeighbor;
   }
 
-  if ((!bN && !bS) || (!bW && !bE)) {
-    return !isValidFishingBalcony(lookup, x, y);
-  }
-  return false;
+  return (!bN && !bS) || (!bW && !bE);
 }
 
 function pruneInvalidBridgeCellsPass(
   grids: MutableContinentGrids,
   activeBounds: DirtyTileBounds,
-  lookup: BridgeGridLookup,
+  _lookup: BridgeGridLookup,
   allowedMask?: ReadonlySet<string>
 ): { changed: boolean; touchedEdge: boolean } {
   const toPrune: { x: number; y: number }[] = [];
@@ -2028,7 +2020,7 @@ function pruneInvalidBridgeCellsPass(
   for (let y = activeBounds.minY; y <= activeBounds.maxY; y++) {
     for (let x = activeBounds.minX; x <= activeBounds.maxX; x++) {
       if (allowedMask && !allowedMask.has(`${x}_${y}`)) continue;
-      if (shouldPruneSingleBridgeCell(grids, lookup, x, y)) {
+      if (shouldPruneSingleBridgeCell(grids, x, y)) {
         toPrune.push({ x, y });
         touchedEdge = touchedEdge || isOnBoundsBorder(x, y, activeBounds);
       }

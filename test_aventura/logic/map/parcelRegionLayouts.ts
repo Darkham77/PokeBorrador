@@ -18,9 +18,17 @@
 import type { DisplayText } from '@francogp/auditor';
 
 import type { BridgeStyle, CardinalDirection } from '../../types/map/poiTypes.ts';
+import type {
+  CaveMassifArchetype,
+  OceanicIsletSpec,
+  RouteGenome,
+  RouteInternalReliefSpec,
+  RoutePersonality
+} from '../../types/map/routeDesignTypes.ts';
 import type { RegionClimateArchetype } from './parcelClimateProfiles.ts';
 import type { RectBox } from './parcelOccupancyBoard.ts';
-import { pickFrom, snapEven } from './parcelRngUtils.ts';
+import { type GridWaypoint, pickFrom, snapEven } from './parcelRngUtils.ts';
+import { buildRouteGenome } from './parcelRoutePlanning.ts';
 
 export const REGION_MACRO_ARCHETYPES = [
   'classic_ring',
@@ -56,17 +64,6 @@ const CITY_PERSONALITIES = [
 ] as const;
 export type CityPersonality = (typeof CITY_PERSONALITIES)[number];
 
-const ROUTE_PERSONALITIES = [
-  'classic_meadow',
-  'cascading_ledges',
-  'forest_fork',
-  'river_crossing',
-  'flower_gardens',
-  'mountain_pass',
-  'coastal_breeze'
-] as const;
-export type RoutePersonality = (typeof ROUTE_PERSONALITIES)[number];
-
 export interface CityParcelBlueprint {
   readonly id: DisplayText;
   readonly name: DisplayText;
@@ -90,14 +87,36 @@ export interface CityParcelBlueprint {
   };
 }
 
+const COASTAL_BRIDGE_MORPHOLOGIES = [
+  'straight_deck',
+  'l_bend',
+  'zig_zag_stepped',
+  'lavender_fork_t'
+] as const;
+export type CoastalBridgeMorphology = (typeof COASTAL_BRIDGE_MORPHOLOGIES)[number];
+
+const BRIDGE_DECK_KINDS = ['resting_deck', 'islet_dock'] as const;
+export type BridgeDeckKind = (typeof BRIDGE_DECK_KINDS)[number];
+
+export interface BridgeRestingDeckSpec {
+  readonly x: number;
+  readonly y: number;
+  readonly w: number;
+  readonly h: number;
+  readonly kind: BridgeDeckKind;
+  readonly anchorSide: CardinalDirection;
+}
+
 export interface CoastalBridgeSpec {
   readonly orientation: 'horizontal' | 'vertical';
-  /** Open coastal strait / bay rectangle carved to ocean water beneath the straight bridge span. */
+  readonly morphology: CoastalBridgeMorphology;
+  /** Open coastal strait / bay rectangle carved to ocean water beneath the bridge span & turns. */
   readonly waterBox: RectBox;
   /** Direction toward open outer ocean connecting the bay to the perimeter sea. */
   readonly oceanFlank: CardinalDirection;
   readonly bridgeStyle: BridgeStyle;
-  readonly fishingBalconies?: readonly { readonly x: number; readonly y: number }[];
+  readonly restingDecks?: readonly BridgeRestingDeckSpec[];
+  readonly branchBridgeWaypoints?: readonly GridWaypoint[];
 }
 
 export interface RouteParcelBlueprint {
@@ -107,7 +126,10 @@ export interface RouteParcelBlueprint {
   readonly routeNumber: number;
   readonly personality: RoutePersonality;
   readonly segments: readonly RectBox[];
-  readonly pathWaypoints: readonly { readonly x: number; readonly y: number }[];
+  readonly pathWaypoints: readonly GridWaypoint[];
+  readonly branchWaypoints?: readonly GridWaypoint[];
+  readonly genome?: RouteGenome;
+  readonly internalReliefs?: readonly RouteInternalReliefSpec[];
   readonly riverChannel?: {
     readonly axis: 'vertical' | 'horizontal';
     readonly coord: number;
@@ -139,6 +161,7 @@ export interface MountainMassifSpec {
   readonly stairX: number;
   readonly isLeaguePlateau: boolean;
   readonly tunnel?: MountainTunnelSpec;
+  readonly massifArchetype?: CaveMassifArchetype;
 }
 
 export interface BayCutoutSpec {
@@ -156,6 +179,14 @@ export interface RouteGateSpec {
   readonly width: number;
   readonly height: number;
   readonly facing: 'south' | 'east';
+  readonly flankBox?: RectBox;
+}
+
+export interface RouteJunctionSpec {
+  readonly id: DisplayText;
+  readonly name: DisplayText;
+  readonly x: number;
+  readonly y: number;
 }
 
 export interface ParcelRegionBlueprint {
@@ -172,7 +203,9 @@ export interface ParcelRegionBlueprint {
   readonly massifs: readonly MountainMassifSpec[];
   readonly bayCutouts: readonly BayCutoutSpec[];
   readonly routeGates?: readonly RouteGateSpec[];
+  readonly routeJunctions?: readonly RouteJunctionSpec[];
   readonly forestLakes?: readonly RectBox[];
+  readonly oceanicIslets?: readonly OceanicIsletSpec[];
 }
 
 const MULBERRY_ADD = 0x6d2b79f5 as const;
@@ -230,6 +263,15 @@ function mirrorBlueprintX(bp: ParcelRegionBlueprint): ParcelRegionBlueprint {
       x: mirrorXPoint(pt.x),
       y: pt.y
     }));
+    const branchWaypoints = r.branchWaypoints?.map((pt) => ({
+      x: mirrorXPoint(pt.x),
+      y: pt.y
+    }));
+    const internalReliefs = r.internalReliefs?.map((rel) => ({
+      ...rel,
+      box: mirrorRectX(rel.box, W),
+      stairX: rel.stairX !== undefined ? mirrorXPoint(rel.stairX) : undefined
+    }));
     const riverChannel = r.riverChannel
       ? r.riverChannel.axis === 'vertical'
         ? {
@@ -247,6 +289,8 @@ function mirrorBlueprintX(bp: ParcelRegionBlueprint): ParcelRegionBlueprint {
       ...r,
       segments,
       pathWaypoints,
+      branchWaypoints,
+      internalReliefs,
       riverChannel
     };
   });
@@ -477,9 +521,9 @@ function buildClassicRingBlueprint(
           { x: northBox.x + northBox.w + 8, y: northBox.y + 12, w: 10, h: 16 },
           {
             x: northBox.x + northBox.w + 18,
-            y: northBox.y + 20,
-            w: Math.max(4, r5Box.x - (northBox.x + northBox.w + 18)),
-            h: 8
+            y: leagueBox.y + leagueBox.h,
+            w: Math.max(10, r5Box.x - (northBox.x + northBox.w + 18)),
+            h: 12
           }
         ]
       : [
@@ -1047,31 +1091,48 @@ function buildTwinValleysBlueprint(
     w: 12,
     h: harborBox.y - (westTownBox.y + westTownBox.h)
   };
-  // Northern High Pass linking West City -> League South Stairs <- East Town (above Central Cordillera!)
-  const rNorthPass: RectBox = {
+  // Northern High Pass linking West City -> League South Stairs <- East Town (flush L-shaped routes, zero tiny caps)
+  const leagueMidX = snapEven(leagueBox.x + Math.floor(leagueBox.w / 2));
+  const rNorthPassY = leagueBox.y + leagueBox.h;
+  const rNorthPassH = 10;
+  const westGapH = westTownBox.y - (rNorthPassY + rNorthPassH);
+  const eastGapH = eastTownBox.y - (rNorthPassY + rNorthPassH);
+  const rNorthPassWest: RectBox = {
     x: westTownBox.x + 4,
-    y: leagueBox.y + leagueBox.h + 2,
-    w: eastTownBox.x + 14 - (westTownBox.x + 4),
-    h: 8
+    y: rNorthPassY,
+    w: leagueMidX - (westTownBox.x + 4),
+    h: westGapH >= 8 ? rNorthPassH : Math.max(rNorthPassH, westTownBox.y - rNorthPassY)
   };
-  const rNorthWestLeg: RectBox = {
-    x: westTownBox.x + 4,
-    y: rNorthPass.y + rNorthPass.h,
-    w: 10,
-    h: westTownBox.y - (rNorthPass.y + rNorthPass.h)
+  const rNorthPassEast: RectBox = {
+    x: leagueMidX,
+    y: rNorthPassY,
+    w: eastTownBox.x + 14 - leagueMidX,
+    h: eastGapH >= 8 ? rNorthPassH : Math.max(rNorthPassH, eastTownBox.y - rNorthPassY)
   };
-  const rNorthEastLeg: RectBox = {
-    x: eastTownBox.x + 4,
-    y: rNorthPass.y + rNorthPass.h,
-    w: 10,
-    h: eastTownBox.y - (rNorthPass.y + rNorthPass.h)
-  };
-  const rLeagueStairApproach: RectBox = {
-    x: leagueBox.x + 6,
-    y: leagueBox.y + leagueBox.h,
-    w: 10,
-    h: 4
-  };
+  const rNorthWestSegs: RectBox[] =
+    westGapH >= 8
+      ? [
+          {
+            x: westTownBox.x + 4,
+            y: rNorthPassY + rNorthPassH,
+            w: 10,
+            h: westGapH
+          },
+          rNorthPassWest
+        ]
+      : [rNorthPassWest];
+  const rNorthEastSegs: RectBox[] =
+    eastGapH >= 8
+      ? [
+          {
+            x: eastTownBox.x + 4,
+            y: rNorthPassY + rNorthPassH,
+            w: 10,
+            h: eastGapH
+          },
+          rNorthPassEast
+        ]
+      : [rNorthPassEast];
 
   const routes: RouteParcelBlueprint[] = [
     {
@@ -1125,11 +1186,11 @@ function buildTwinValleysBlueprint(
       toId: 'pokemon_league',
       routeNumber: 4,
       personality: styles[3]!,
-      segments: [rNorthWestLeg, rNorthPass, rNorthEastLeg, rLeagueStairApproach],
+      segments: rNorthWestSegs,
       pathWaypoints: [
         { x: westTownBox.x + 8, y: westTownBox.y },
-        { x: westTownBox.x + 8, y: rNorthPass.y + 3 },
-        { x: leagueBox.x + 10, y: rNorthPass.y + 3 },
+        { x: westTownBox.x + 8, y: rNorthPassY + 5 },
+        { x: leagueBox.x + 10, y: rNorthPassY + 5 },
         { x: leagueBox.x + 10, y: leagueBox.y + leagueBox.h - 1 }
       ]
     },
@@ -1139,11 +1200,11 @@ function buildTwinValleysBlueprint(
       toId: 'pokemon_league',
       routeNumber: 5,
       personality: styles[4]!,
-      segments: [],
+      segments: rNorthEastSegs,
       pathWaypoints: [
         { x: eastTownBox.x + 10, y: eastTownBox.y },
-        { x: eastTownBox.x + 10, y: rNorthPass.y + 3 },
-        { x: leagueBox.x + 10, y: rNorthPass.y + 3 }
+        { x: eastTownBox.x + 10, y: rNorthPassY + 5 },
+        { x: leagueBox.x + 10, y: rNorthPassY + 5 }
       ]
     }
   ];
@@ -1352,23 +1413,23 @@ function buildPeninsulaArchipelagoBlueprint(
     w: harborBox.x - (centralBox.x + centralBox.w),
     h: 12
   };
-  const r4SegA: RectBox = {
-    x: centralBox.x + 8,
-    y: leagueBox.y + leagueBox.h + 2,
-    w: 12,
-    h: centralBox.y - (leagueBox.y + leagueBox.h + 2)
-  };
-  const r4SegB: RectBox = {
-    x: centralBox.x + 20,
-    y: leagueBox.y + leagueBox.h + 2,
-    w: harborBox.x + 14 - (centralBox.x + 20),
-    h: 8
-  };
   const r5Box: RectBox = {
     x: leagueBox.x + 6,
     y: leagueBox.y + leagueBox.h,
     w: 12,
     h: harborBox.y - (leagueBox.y + leagueBox.h)
+  };
+  const r4SegA: RectBox = {
+    x: centralBox.x + 8,
+    y: leagueBox.y + leagueBox.h,
+    w: 12,
+    h: centralBox.y - (leagueBox.y + leagueBox.h)
+  };
+  const r4SegB: RectBox = {
+    x: centralBox.x + 20,
+    y: leagueBox.y + leagueBox.h,
+    w: Math.max(10, r5Box.x - (centralBox.x + 20)),
+    h: 10
   };
 
   const routes: RouteParcelBlueprint[] = [
@@ -1547,5 +1608,28 @@ export function buildParcelRegionBlueprint(
     };
   }
 
-  return resolved;
+  return {
+    ...resolved,
+    routes: resolved.routes.map((route) => {
+      if (route.genome) return route;
+      const firstWp = route.pathWaypoints[0];
+      const lastWp = route.pathWaypoints[route.pathWaypoints.length - 1];
+      const spanLength =
+        firstWp && lastWp ? Math.abs(lastWp.x - firstWp.x) + Math.abs(lastWp.y - firstWp.y) : 16;
+      const genome = buildRouteGenome({
+        mapWidth: W,
+        personality: route.personality,
+        isStarterAdj: route.fromId === 'town_starter' || route.toId === 'town_starter',
+        isLeagueAdj: route.fromId === 'pokemon_league' || route.toId === 'pokemon_league',
+        isCycleShortcut: route.routeNumber >= 4,
+        isCaveRoute: route.fromId === route.toId,
+        spanLength,
+        isGated: false,
+        hasRiver: route.riverChannel !== undefined,
+        hasCoastalBridge: route.coastalBridge !== undefined,
+        rng
+      });
+      return { ...route, genome };
+    })
+  };
 }

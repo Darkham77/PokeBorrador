@@ -72,3 +72,91 @@ export function computeViewportWheelZoom(params: ViewportWheelZoomParams): {
 
   return { nextZoom, newPanX, newPanY };
 }
+
+const DEFAULT_PAN_EDGE_MARGIN_PX = 80;
+const MAX_EDGE_MARGIN_VIEWPORT_RATIO = 0.15;
+
+export interface ViewportCameraBounds {
+  readonly viewportWidth: number;
+  readonly viewportHeight: number;
+  readonly worldWidth: number;
+  readonly worldHeight: number;
+  readonly edgeMarginPx?: number;
+}
+
+export interface ViewportCameraState {
+  readonly zoom: number;
+  readonly panX: number;
+  readonly panY: number;
+}
+
+export interface AnchoredViewportZoomParams extends ViewportCameraBounds {
+  readonly currentZoom: number;
+  readonly targetZoom: number;
+  readonly currentPanX: number;
+  readonly currentPanY: number;
+  readonly anchorX: number;
+  readonly anchorY: number;
+  readonly minZoom: number;
+  readonly maxZoom: number;
+}
+
+function clampAxisPan(
+  rawPan: number,
+  viewportSpan: number,
+  scaledWorldSpan: number,
+  maxEdgeMarginPx: number
+): number {
+  if (viewportSpan <= 0 || scaledWorldSpan <= 0) {
+    return rawPan;
+  }
+  if (scaledWorldSpan <= viewportSpan) {
+    return (viewportSpan - scaledWorldSpan) / 2;
+  }
+  const margin = Math.min(
+    maxEdgeMarginPx,
+    Math.floor(viewportSpan * MAX_EDGE_MARGIN_VIEWPORT_RATIO)
+  );
+  const minPan = viewportSpan - scaledWorldSpan - margin;
+  const maxPan = margin;
+  return Math.max(minPan, Math.min(maxPan, rawPan));
+}
+
+/**
+ * Clamps viewport pan offsets so the scaled world map stays visible in frame
+ * (centering automatically along any axis where the full map fits inside the viewport).
+ */
+export function clampViewportPan(
+  panX: number,
+  panY: number,
+  zoom: number,
+  bounds: ViewportCameraBounds
+): { readonly panX: number; readonly panY: number } {
+  const edgeMargin = bounds.edgeMarginPx ?? DEFAULT_PAN_EDGE_MARGIN_PX;
+  return {
+    panX: clampAxisPan(panX, bounds.viewportWidth, bounds.worldWidth * zoom, edgeMargin),
+    panY: clampAxisPan(panY, bounds.viewportHeight, bounds.worldHeight * zoom, edgeMargin)
+  };
+}
+
+/**
+ * Computes an anchored zoom transition keeping the world coordinate currently under
+ * `(anchorX, anchorY)` stationary on screen while clamping pan inside map bounds.
+ */
+export function computeAnchoredViewportZoom(
+  params: AnchoredViewportZoomParams
+): ViewportCameraState {
+  const nextZoom = Math.max(params.minZoom, Math.min(params.maxZoom, params.targetZoom));
+  const safeCurrentZoom = params.currentZoom > 0 ? params.currentZoom : nextZoom;
+  const scaleRatio = nextZoom / safeCurrentZoom;
+
+  const rawPanX = params.anchorX - (params.anchorX - params.currentPanX) * scaleRatio;
+  const rawPanY = params.anchorY - (params.anchorY - params.currentPanY) * scaleRatio;
+  const clamped = clampViewportPan(rawPanX, rawPanY, nextZoom, params);
+
+  return {
+    zoom: nextZoom,
+    panX: clamped.panX,
+    panY: clamped.panY
+  };
+}

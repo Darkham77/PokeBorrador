@@ -20,18 +20,32 @@
 
 import type { DisplayText } from '@francogp/auditor';
 
-import type { POINode, RouteEdge } from '../../types/map/poiTypes.ts';
+import {
+  PORT_LAYOUT_VARIANTS,
+  type ParcelBoxRect,
+  type POINode,
+  type PortLayoutVariant,
+  type RouteEdge,
+  type RouteType,
+  type RouteWaypoint
+} from '../../types/map/poiTypes.ts';
+import type {
+  GroundItemPlacement,
+  RouteInternalReliefSpec,
+  RoutePersonality,
+  SurfRoutePlan
+} from '../../types/map/routeDesignTypes.ts';
 import {
   buildBuildingProtectionMask,
   isBlockedPathElevationCell
 } from './autotileDefectScanner.ts';
-import { isValidFishingBalcony } from './canonicalBridgeEngine.ts';
 import {
   buildZeroCopyPreviewBuffer,
   type RegionalGenerationPipelineResult
 } from './canvasTileRenderer.ts';
 import { carveOrganicLake, carveRiverSystem } from './continent/riverHydrographyEngine.ts';
 import type { ContinentMapResult, MountainStairLocation } from './continentGenerator.ts';
+import { isElongatedThinSliver } from './continentMountainEngine.ts';
 import {
   distributeGeographicVariableBeach,
   reclaimInteriorSandToGrass
@@ -41,12 +55,27 @@ import { clusterMountainMassifs } from './geologicalClusterEngine.ts';
 import type { MacroBiome, MacroBiomeResult } from './macroBiomeSynthesizer.ts';
 import {
   applyDeepWaterCellsToContinent,
-  sealCoastalSeaWithMaritimeRocks
+  sealCoastalSeaWithMaritimeRocks,
+  type SurfChannelProfile
 } from './maritimeBarrierEngine.ts';
 import type { MicroVignette, VignetteProp } from './microVignetteEngine.ts';
 import { resolveMountainMapGrid } from './mountainAutotileEngine.ts';
 import { SimplexNoise } from './noise/simplexNoise.ts';
 import { findStairCandidates } from './organicMountainGenerator.ts';
+import {
+  assignMosaicRouteColorSlots,
+  eliminateMosaicBoxOverlaps,
+  getPoiMosaicRects,
+  normalizeCaveRouteBoxes,
+  orientAndOrthogonalizeWaypoints,
+  resolveObstacleFreeSeaRoutePlan,
+  snapRouteBoxesToGateSeam,
+  splitWaypointsAcrossSeaLegs
+} from './parcelBoxMosaicEngine.ts';
+import {
+  eliminateEnclosedMountainCourtyards,
+  stampAsymmetricCaveMassif
+} from './parcelCaveMassifShapes.ts';
 import { composeParcelCity, type RegionalUniqueLandmarkFlags } from './parcelCityComposer.ts';
 import { carveVariedUrbanCityPonds, type UrbanPondPlan } from './parcelCityGreenSpaces.ts';
 import {
@@ -70,6 +99,12 @@ import {
 import { composeParcelWorldNpcs } from './parcelNpcComposer.ts';
 import { type OccupancyOwner, type RectBox, WorldOccupancyBoard } from './parcelOccupancyBoard.ts';
 import {
+  buildOceanicIsletLandmarkPois,
+  dressSecondaryOceanicIslets,
+  raiseVolcanicCragIsletRelief,
+  sculptSecondaryOceanicIslets
+} from './parcelOceanicIslets.ts';
+import {
   buildParcelRegionBlueprint,
   createParcelRng,
   PARCEL_LEAGUE_STYLES,
@@ -79,12 +114,34 @@ import {
   type ParcelRegionBlueprint,
   type RegionMacroArchetype
 } from './parcelRegionLayouts.ts';
-import { forEachOrthogonalWaypointStep } from './parcelRngUtils.ts';
 import { composeParcelRoute, stampParcelRoutePath } from './parcelRouteComposer.ts';
-import type { ProgressionObstacle, ProgressionObstacleFlank } from './progressionObstacleEngine.ts';
+import { placeRouteGroundItems } from './parcelRouteEncounters.ts';
+import {
+  enforcePostForestLedgeAnchorsAndHmSeals,
+  evaluateMetroidvaniaHmGateRoute,
+  findMetroidvaniaHmGateRoutePlans,
+  tryStampNaturalRouteHmGate,
+  tryStampOffRoadHmShortcut
+} from './parcelRouteHygiene.ts';
+import {
+  buildMaritimeRouteBoxes,
+  composeSeaRouteInterior,
+  dressSurfRestingIslets,
+  formatSeaRouteName,
+  getMaritimeSplitThreshold,
+  planAndSculptSurfFeatures,
+  resolveLocalSurfDepartureAnchor,
+  stampMixedBridgeIsletPier,
+  stampSurfSandbarShoals
+} from './parcelRouteMarineEngine.ts';
+import type { ProgressionObstacle } from './progressionObstacleEngine.ts';
 import type { LedgeRun } from './routeLedgeEngine.ts';
 import type { MaritimeRockObstacle, ResolvedRouteNetworkResult } from './routeNetworkEngine.ts';
-import { sanitizeWaterTerrainMatrix, type WaterTerrainKind } from './waterAutotileEngine.ts';
+import {
+  resolveWaterCoastInBounds,
+  sanitizeWaterTerrainMatrix,
+  type WaterTerrainKind
+} from './waterAutotileEngine.ts';
 import type {
   TallGrassPatch,
   TreePlacement,
@@ -186,9 +243,20 @@ const PARCEL_ENGINE_TUNING = {
   hmMinShortSpan: 6,
   vignetteMinSegW: 12,
   vignetteScanRightPad: 6,
-  oceanSeedSearchMaxR: 12,
+  oceanSeedSearchMaxR: 26,
+  minSeaSplitWaypoints: 6,
   portDockW: 7,
   portDockH: 6,
+  portGateLandH: 8,
+  portMaritimeZoneH: 15,
+  portBeachApronWestPad: 3,
+  portBeachApronEastOffset: 9,
+  portBeachApronStartDy: 4,
+  portBeachApronEndDy: 5,
+  silenceShoreDirectSteps: 5,
+  silenceShoreMaxGrassScan: 8,
+  silenceShoreRoadSearchRadius: 16,
+  caveTrailSearchRadius: 14,
   xlargeMapSize: 400,
   largeMapSize: 256,
   largeVignetteMax: 6,
@@ -237,30 +305,6 @@ interface SculptedCaveSite {
   readonly isTransitCaveEntry?: boolean;
   readonly isTransitCaveExit?: boolean;
   readonly transitTargetId?: DisplayText;
-}
-
-function clearCoastalBridgeAbutmentSand(
-  terrain: WaterTerrainKind[][],
-  routes: readonly ParcelRegionBlueprint['routes'][number][],
-  W: number,
-  H: number
-): void {
-  const clearGrassIfSand = (x: number, y: number): void => {
-    if (x >= 1 && x < W - 1 && y >= 1 && y < H - 1 && terrain[y]?.[x] === 'sand') {
-      terrain[y][x] = 'grass';
-    }
-  };
-  for (const r of routes) {
-    const cb = r.coastalBridge;
-    if (!cb) continue;
-    // Clear sand strictly along the 2-tile-wide road trail approaching both ends of the Silence Bridge
-    forEachOrthogonalWaypointStep(r.pathWaypoints, (cx, cy) => {
-      clearGrassIfSand(cx, cy);
-      clearGrassIfSand(cx + 1, cy);
-      clearGrassIfSand(cx, cy + 1);
-      clearGrassIfSand(cx + 1, cy + 1);
-    });
-  }
 }
 
 function isCellProtectedFromBayCarve(
@@ -387,6 +431,7 @@ function carveCoastalBridgeBays(
     };
     for (let y = core.minY; y <= core.maxY; y++) {
       for (let x = core.minX; x <= core.maxX; x++) {
+        if (isCellProtectedFromBayCarve(x, y, baseProtectedBoxes, 1)) continue;
         terrainMatrix[y]![x] = 'water';
       }
     }
@@ -471,6 +516,118 @@ function openSurfIslandBeachExits(
         board.setOwner(gx, py, 'road');
         board.setOwner(gx + 1, py, 'road');
       }
+    }
+  }
+}
+
+const COASTAL_SAND_PATCH_MIN_DIM = 4 as const;
+const COASTAL_SAND_WATER_CLEAR_R = 3 as const;
+const COASTAL_SAND_OCEAN_PROXIMITY_R = 8 as const;
+const COASTAL_SAND_PATCH_STEP = 6 as const;
+const COASTAL_SAND_EDGE_INSET = 3 as const;
+
+function isNearWaterWithinRadius(
+  matrix: readonly (readonly WaterTerrainKind[])[],
+  x: number,
+  y: number,
+  radius: number
+): boolean {
+  for (let dy = -radius; dy <= radius; dy++) {
+    for (let dx = -radius; dx <= radius; dx++) {
+      const nt = matrix[y + dy]?.[x + dx];
+      if (nt === 'water' || nt === 'water_deep') return true;
+    }
+  }
+  return false;
+}
+
+function isCleanCoastalRouteSandCell(
+  matrix: readonly (readonly WaterTerrainKind[])[],
+  sandBlockedBoxes: readonly RectBox[],
+  x: number,
+  y: number,
+  W: number,
+  H: number
+): boolean {
+  if (x < COASTAL_SAND_PATCH_MIN_DIM || x >= W - COASTAL_SAND_PATCH_MIN_DIM) return false;
+  if (y < COASTAL_SAND_PATCH_MIN_DIM || y >= H - COASTAL_SAND_PATCH_MIN_DIM) return false;
+  if (matrix[y]?.[x] !== 'grass') return false;
+  for (const b of sandBlockedBoxes) {
+    if (x >= b.x - 1 && x <= b.x + b.w && y >= b.y - 1 && y <= b.y + b.h) return false;
+  }
+  if (isNearWaterWithinRadius(matrix, x, y, COASTAL_SAND_WATER_CLEAR_R)) return false;
+  return isNearWaterWithinRadius(matrix, x, y, COASTAL_SAND_OCEAN_PROXIMITY_R);
+}
+
+function canStampCoastalSandRect(
+  matrix: readonly (readonly WaterTerrainKind[])[],
+  sandBlockedBoxes: readonly RectBox[],
+  px: number,
+  py: number,
+  size: number,
+  W: number,
+  H: number
+): boolean {
+  // Keep 1-tile grass gap around the 4x4 patch so separate dunes never merge into large inland sand blobs
+  for (let dy = -1; dy <= size; dy++) {
+    for (let dx = -1; dx <= size; dx++) {
+      const cx = px + dx;
+      const cy = py + dy;
+      if (dx >= 0 && dx < size && dy >= 0 && dy < size) {
+        if (!isCleanCoastalRouteSandCell(matrix, sandBlockedBoxes, cx, cy, W, H)) return false;
+      } else if (matrix[cy]?.[cx] === 'sand') {
+        return false;
+      }
+    }
+  }
+  return true;
+}
+
+function stampCoastalSandSquare(
+  matrix: WaterTerrainKind[][],
+  px: number,
+  py: number,
+  size: number
+): void {
+  for (let dy = 0; dy < size; dy++) {
+    for (let dx = 0; dx < size; dx++) {
+      matrix[py + dy]![px + dx] = 'sand';
+    }
+  }
+}
+
+function paintCoastalSegmentSandDunes(
+  matrix: WaterTerrainKind[][],
+  sandBlockedBoxes: readonly RectBox[],
+  seg: RectBox,
+  W: number,
+  H: number
+): void {
+  const size = COASTAL_SAND_PATCH_MIN_DIM;
+  const maxX = seg.x + seg.w - COASTAL_SAND_EDGE_INSET - size;
+  const maxY = seg.y + seg.h - COASTAL_SAND_EDGE_INSET - size;
+  for (let py = seg.y + COASTAL_SAND_EDGE_INSET; py <= maxY; py += COASTAL_SAND_PATCH_STEP) {
+    for (let px = seg.x + COASTAL_SAND_EDGE_INSET; px <= maxX; px += COASTAL_SAND_PATCH_STEP) {
+      if (canStampCoastalSandRect(matrix, sandBlockedBoxes, px, py, size, W, H)) {
+        stampCoastalSandSquare(matrix, px, py, size);
+      }
+    }
+  }
+}
+
+function paintCoastalRouteSandPatches(
+  matrix: WaterTerrainKind[][],
+  routes: readonly ParcelRegionBlueprint['routes'][number][],
+  sandBlockedBoxes: readonly RectBox[],
+  W: number,
+  H: number
+): void {
+  for (const r of routes) {
+    if (r.personality !== 'coastal_breeze' || r.coastalBridge !== undefined || r.riverChannel) {
+      continue;
+    }
+    for (const seg of r.segments) {
+      paintCoastalSegmentSandDunes(matrix, sandBlockedBoxes, seg, W, H);
     }
   }
 }
@@ -685,16 +842,315 @@ function sanitizeCoastalSandAndGrass(
   }
 }
 
+const PARCEL_SLIVER_MIN_LEN = 2 as const;
+const PARCEL_SLIVER_MAX_THICKNESS = 4 as const;
+
+const COASTAL_SPIT_PRUNE_TUNING = {
+  protectedBoxPad: 2,
+  maxSpitWidth: 6,
+  minSpitRunPreBeach: 10,
+  minSpitRunPostBeach: 11,
+  minDetachedLandCells: 30,
+  maxDetachedAspect: 2.4,
+  maxSkinnyShortDim: 8,
+  mainlandSkipCells: 3000,
+  borderMargin: 2
+} as const;
+
+const COASTAL_CARDINAL_DELTAS: readonly (readonly [number, number])[] = [
+  [1, 0],
+  [-1, 0],
+  [0, 1],
+  [0, -1]
+] as const;
+
+function buildProtectedLandMask(
+  boxes: readonly RectBox[],
+  W: number,
+  H: number,
+  pad: number
+): Uint8Array {
+  const mask = new Uint8Array(W * H);
+  for (const b of boxes) {
+    const x0 = Math.max(0, b.x - pad);
+    const y0 = Math.max(0, b.y - pad);
+    const x1 = Math.min(W - 1, b.x + b.w - 1 + pad);
+    const y1 = Math.min(H - 1, b.y + b.h - 1 + pad);
+    for (let y = y0; y <= y1; y++) {
+      const rowOff = y * W;
+      for (let x = x0; x <= x1; x++) {
+        mask[rowOff + x] = 1;
+      }
+    }
+  }
+  return mask;
+}
+
+function isDryTerrainCell(t: WaterTerrainKind | undefined): boolean {
+  return t === 'grass' || t === 'sand';
+}
+
+function clearDrySpanRow(
+  matrix: WaterTerrainKind[][],
+  ry: number,
+  leftX: number,
+  rightX: number
+): boolean {
+  let changed = false;
+  for (let cx = leftX; cx <= rightX; cx++) {
+    if (isDryTerrainCell(matrix[ry]?.[cx])) {
+      matrix[ry]![cx] = 'water';
+      changed = true;
+    }
+  }
+  return changed;
+}
+
+function clearDrySpanCol(
+  matrix: WaterTerrainKind[][],
+  rx: number,
+  topY: number,
+  botY: number
+): boolean {
+  let changed = false;
+  for (let cy = topY; cy <= botY; cy++) {
+    if (isDryTerrainCell(matrix[cy]?.[rx])) {
+      matrix[cy]![rx] = 'water';
+      changed = true;
+    }
+  }
+  return changed;
+}
+
+function erodeSkinnyVerticalSpits(
+  matrix: WaterTerrainKind[][],
+  protectedMask: Uint8Array,
+  W: number,
+  H: number,
+  minRun: number
+): boolean {
+  const maxW = COASTAL_SPIT_PRUNE_TUNING.maxSpitWidth;
+  const thinMask = new Uint8Array(W * H);
+  const spanLeft = new Int16Array(W * H);
+  const spanRight = new Int16Array(W * H);
+
+  for (
+    let y = COASTAL_SPIT_PRUNE_TUNING.borderMargin;
+    y < H - COASTAL_SPIT_PRUNE_TUNING.borderMargin;
+    y++
+  ) {
+    let x = COASTAL_SPIT_PRUNE_TUNING.borderMargin;
+    while (x < W - COASTAL_SPIT_PRUNE_TUNING.borderMargin) {
+      if (!isDryTerrainCell(matrix[y]?.[x])) {
+        x++;
+        continue;
+      }
+      const lx = x;
+      let hasProtected = false;
+      while (x < W - 1 && isDryTerrainCell(matrix[y]?.[x])) {
+        if (protectedMask[y * W + x]) hasProtected = true;
+        x++;
+      }
+      const rx = x - 1;
+      if (!hasProtected && rx - lx + 1 <= maxW) {
+        const rowOff = y * W;
+        for (let cx = lx; cx <= rx; cx++) {
+          thinMask[rowOff + cx] = 1;
+          spanLeft[rowOff + cx] = lx;
+          spanRight[rowOff + cx] = rx;
+        }
+      }
+    }
+  }
+
+  let changed = false;
+  for (
+    let x = COASTAL_SPIT_PRUNE_TUNING.borderMargin;
+    x < W - COASTAL_SPIT_PRUNE_TUNING.borderMargin;
+    x++
+  ) {
+    let y = COASTAL_SPIT_PRUNE_TUNING.borderMargin;
+    while (y < H - COASTAL_SPIT_PRUNE_TUNING.borderMargin) {
+      if (!thinMask[y * W + x]) {
+        y++;
+        continue;
+      }
+      const startY = y;
+      while (y < H - 1 && thinMask[y * W + x]) y++;
+      if (y - startY < minRun) continue;
+      for (let ry = startY; ry < y; ry++) {
+        const idx = ry * W + x;
+        if (clearDrySpanRow(matrix, ry, spanLeft[idx]!, spanRight[idx]!)) {
+          changed = true;
+        }
+      }
+    }
+  }
+  return changed;
+}
+
+function erodeSkinnyHorizontalSpits(
+  matrix: WaterTerrainKind[][],
+  protectedMask: Uint8Array,
+  W: number,
+  H: number,
+  minRun: number
+): boolean {
+  const maxH = COASTAL_SPIT_PRUNE_TUNING.maxSpitWidth;
+  const thinMask = new Uint8Array(W * H);
+  const spanTop = new Int16Array(W * H);
+  const spanBot = new Int16Array(W * H);
+
+  for (
+    let x = COASTAL_SPIT_PRUNE_TUNING.borderMargin;
+    x < W - COASTAL_SPIT_PRUNE_TUNING.borderMargin;
+    x++
+  ) {
+    let y = COASTAL_SPIT_PRUNE_TUNING.borderMargin;
+    while (y < H - COASTAL_SPIT_PRUNE_TUNING.borderMargin) {
+      if (!isDryTerrainCell(matrix[y]?.[x])) {
+        y++;
+        continue;
+      }
+      const ty = y;
+      let hasProtected = false;
+      while (y < H - 1 && isDryTerrainCell(matrix[y]?.[x])) {
+        if (protectedMask[y * W + x]) hasProtected = true;
+        y++;
+      }
+      const by = y - 1;
+      if (!hasProtected && by - ty + 1 <= maxH) {
+        for (let cy = ty; cy <= by; cy++) {
+          const idx = cy * W + x;
+          thinMask[idx] = 1;
+          spanTop[idx] = ty;
+          spanBot[idx] = by;
+        }
+      }
+    }
+  }
+
+  let changed = false;
+  for (
+    let y = COASTAL_SPIT_PRUNE_TUNING.borderMargin;
+    y < H - COASTAL_SPIT_PRUNE_TUNING.borderMargin;
+    y++
+  ) {
+    let x = COASTAL_SPIT_PRUNE_TUNING.borderMargin;
+    while (x < W - COASTAL_SPIT_PRUNE_TUNING.borderMargin) {
+      if (!thinMask[y * W + x]) {
+        x++;
+        continue;
+      }
+      const startX = x;
+      while (x < W - 1 && thinMask[y * W + x]) x++;
+      if (x - startX < minRun) continue;
+      for (let rx = startX; rx < x; rx++) {
+        const idx = y * W + rx;
+        if (clearDrySpanCol(matrix, rx, spanTop[idx]!, spanBot[idx]!)) {
+          changed = true;
+        }
+      }
+    }
+  }
+  return changed;
+}
+
+interface DryLandComponentStats {
+  readonly cells: readonly number[];
+  readonly touchesProtected: boolean;
+  readonly bw: number;
+  readonly bh: number;
+}
+
+function collectDryLandComponent(
+  matrix: WaterTerrainKind[][],
+  protectedMask: Uint8Array,
+  vis: Uint8Array,
+  W: number,
+  H: number,
+  sx: number,
+  sy: number
+): DryLandComponentStats {
+  const startIdx = sy * W + sx;
+  const q: number[] = [startIdx];
+  vis[startIdx] = 1;
+  let touchesProtected = Boolean(protectedMask[startIdx]);
+  let minX = sx;
+  let maxX = sx;
+  let minY = sy;
+  let maxY = sy;
+
+  for (let head = 0; head < q.length; head++) {
+    const cur = q[head]!;
+    const cx = cur % W;
+    const cy = Math.floor(cur / W);
+    if (cx < minX) minX = cx;
+    if (cx > maxX) maxX = cx;
+    if (cy < minY) minY = cy;
+    if (cy > maxY) maxY = cy;
+    for (const [dx, dy] of COASTAL_CARDINAL_DELTAS) {
+      const nx = cx + dx;
+      const ny = cy + dy;
+      if (nx < 0 || nx >= W || ny < 0 || ny >= H) continue;
+      const ni = ny * W + nx;
+      if (vis[ni] || !isDryTerrainCell(matrix[ny]?.[nx])) continue;
+      vis[ni] = 1;
+      if (protectedMask[ni]) touchesProtected = true;
+      q.push(ni);
+    }
+  }
+  return { cells: q, touchesProtected, bw: maxX - minX + 1, bh: maxY - minY + 1 };
+}
+
+function pruneUnprotectedOrphanAndPencilIslands(
+  matrix: WaterTerrainKind[][],
+  protectedMask: Uint8Array,
+  W: number,
+  H: number,
+  pruneAllUnprotected: boolean
+): boolean {
+  const vis = new Uint8Array(W * H);
+  let changed = false;
+
+  for (let sy = 0; sy < H; sy++) {
+    for (let sx = 0; sx < W; sx++) {
+      if (vis[sy * W + sx] || !isDryTerrainCell(matrix[sy]?.[sx])) continue;
+      const comp = collectDryLandComponent(matrix, protectedMask, vis, W, H, sx, sy);
+      if (comp.cells.length >= COASTAL_SPIT_PRUNE_TUNING.mainlandSkipCells) continue;
+      if (comp.touchesProtected) continue;
+
+      const shortDim = Math.min(comp.bw, comp.bh);
+      const longDim = Math.max(comp.bw, comp.bh);
+      const aspect = longDim / Math.max(1, shortDim);
+      const isTinySpeck = comp.cells.length < COASTAL_SPIT_PRUNE_TUNING.minDetachedLandCells;
+      const isPencil =
+        aspect >= COASTAL_SPIT_PRUNE_TUNING.maxDetachedAspect &&
+        shortDim <= COASTAL_SPIT_PRUNE_TUNING.maxSkinnyShortDim;
+
+      if (pruneAllUnprotected || isTinySpeck || isPencil) {
+        for (const idx of comp.cells) {
+          matrix[Math.floor(idx / W)]![idx % W] = 'water';
+        }
+        changed = true;
+      }
+    }
+  }
+  return changed;
+}
+
 function sculptOrganicRegionTerrain(
   bp: ParcelRegionBlueprint,
   profile: RegionalClimateProfile,
-  cityAssignments: ReadonlyMap<DisplayText, CityDesignAssignment>
+  cityAssignments: ReadonlyMap<DisplayText, CityDesignAssignment>,
+  allowBridges: boolean
 ): {
   readonly terrainMatrix: WaterTerrainKind[][];
   readonly heightmap: number[][];
   readonly placedStairs: MountainStairLocation[];
   readonly caveSites: readonly SculptedCaveSite[];
   readonly urbanPondsByCity: ReadonlyMap<DisplayText, UrbanPondPlan>;
+  readonly surfRoutePlans: readonly SurfRoutePlan[];
 } {
   const { width: W, height: H, seed, cities, routes, portDockOrigin, massifs, bayCutouts } = bp;
   const oceanPct = profile.coastalWaterLevel;
@@ -898,40 +1354,22 @@ function sculptOrganicRegionTerrain(
     paintBoxLandShield(terrainMatrix, sBox, 3, 3, W, H);
   }
 
-  // 4b. Prune tiny accidental ocean sand specks (< 48 tiles) left by bay cutout noise jitter
-  const visitedLand = Array.from({ length: H }, () => Array<boolean>(W).fill(false));
-  const collectGrassComp = (startX: number, startY: number): [number, number][] => {
-    const comp: [number, number][] = [[startX, startY]];
-    visitedLand[startY]![startX] = true;
-    for (let head = 0; head < comp.length; head++) {
-      const [cx, cy] = comp[head]!;
-      for (const [dx, dy] of [
-        [1, 0],
-        [-1, 0],
-        [0, 1],
-        [0, -1]
-      ] as const) {
-        const nx = cx + dx;
-        const ny = cy + dy;
-        if (nx < 0 || nx >= W || ny < 0 || ny >= H) continue;
-        if (visitedLand[ny]![nx] || terrainMatrix[ny]![nx] !== 'grass') continue;
-        visitedLand[ny]![nx] = true;
-        comp.push([nx, ny]);
-      }
+  // 4b. Prune ALL unintentional detached land fragments/pencil strips left by bay cutout noise jitter
+  //     before intentional Surf islets & secondary oceanic islands are sculpted!
+  const preIsletProtectedBoxes: readonly RectBox[] = [
+    ...mainlandCities.map((c) => c.box),
+    ...surfCities.map((s) => s.box),
+    ...routes.filter((r) => !r.coastalBridge).flatMap((r) => r.segments),
+    ...massifs.map((m) => m.box),
+    {
+      x: portDockOrigin.x,
+      y: portDockOrigin.y - 4,
+      w: PARCEL_ENGINE_TUNING.portDockW,
+      h: PARCEL_ENGINE_TUNING.portGateLandH
     }
-    return comp;
-  };
-  for (let sy = 0; sy < H; sy++) {
-    for (let sx = 0; sx < W; sx++) {
-      if (visitedLand[sy]![sx] || terrainMatrix[sy]![sx] !== 'grass') continue;
-      const comp = collectGrassComp(sx, sy);
-      if (comp.length < PARCEL_ENGINE_TUNING.minLandSpeckCells) {
-        for (const [cx, cy] of comp) {
-          terrainMatrix[cy]![cx] = 'water';
-        }
-      }
-    }
-  }
+  ];
+  const preIsletMask = buildProtectedLandMask(preIsletProtectedBoxes, W, H, 0);
+  pruneUnprotectedOrphanAndPencilIslands(terrainMatrix, preIsletMask, W, H, true);
 
   // 4c. Seal any enclosed interior water pockets not connected to outer ocean (0,0) before beach distribution
   const outerOcean = Array.from({ length: H }, () => Array<boolean>(W).fill(false));
@@ -962,40 +1400,67 @@ function sculptOrganicRegionTerrain(
     }
   }
 
+  // 4d. Sculpt distinct Surf-route resting islets & varied secondary oceanic islands before beaches
+  const surfRoutePlans = planAndSculptSurfFeatures({
+    terrainMatrix,
+    bp,
+    seed,
+    allowBridges
+  });
+  sculptSecondaryOceanicIslets({
+    islets: bp.oceanicIslets ?? [],
+    terrainMatrix,
+    width: W,
+    height: H
+  });
+
+  // 4e. Erode skinny unprotected vertical/horizontal coastal spits before beach generation
+  const allIslandAndMainlandProtectedBoxes: readonly RectBox[] = [
+    ...preIsletProtectedBoxes,
+    ...(bp.oceanicIslets ?? []).map((isl) => isl.box),
+    ...surfRoutePlans.flatMap((plan) => plan.islets.map((f) => f.box))
+  ];
+  const spitProtectedMask = buildProtectedLandMask(
+    allIslandAndMainlandProtectedBoxes,
+    W,
+    H,
+    COASTAL_SPIT_PRUNE_TUNING.protectedBoxPad
+  );
+  erodeSkinnyVerticalSpits(
+    terrainMatrix,
+    spitProtectedMask,
+    W,
+    H,
+    COASTAL_SPIT_PRUNE_TUNING.minSpitRunPreBeach
+  );
+  erodeSkinnyHorizontalSpits(
+    terrainMatrix,
+    spitProtectedMask,
+    W,
+    H,
+    COASTAL_SPIT_PRUNE_TUNING.minSpitRunPreBeach
+  );
+  pruneUnprotectedOrphanAndPencilIslands(terrainMatrix, spitProtectedMask, W, H, false);
+
   // 5. Sanitize ocean coastlines & paint variable geographic beaches BEFORE freshwater rivers
   const sanitizedOcean = sanitizeWaterTerrainMatrix(terrainMatrix);
   const mutableTerrain = sanitizedOcean.map((row) => [...row]);
   distributeGeographicVariableBeach(mutableTerrain, 3, seed);
+  stampSurfSandbarShoals(mutableTerrain, surfRoutePlans);
 
   const portGateBox: RectBox = {
     x: portDockOrigin.x,
     y: portDockOrigin.y - 4,
-    w: 7,
-    h: 10
+    w: PARCEL_ENGINE_TUNING.portDockW,
+    h: PARCEL_ENGINE_TUNING.portGateLandH
   };
-  const bridgeAbutmentBoxes: RectBox[] = routes.flatMap((r) => {
-    if (!r.coastalBridge) return [];
-    const boxes: RectBox[] = [];
-    for (let i = 0; i < r.pathWaypoints.length - 1; i++) {
-      const a = r.pathWaypoints[i]!;
-      const b = r.pathWaypoints[i + 1]!;
-      const minX = Math.min(a.x, b.x);
-      const minY = Math.min(a.y, b.y);
-      boxes.push({
-        x: minX,
-        y: minY,
-        w: Math.abs(b.x - a.x) + 2,
-        h: Math.abs(b.y - a.y) + 2
-      });
-    }
-    return boxes;
-  });
   const nonBridgeMainlandBoxes: readonly RectBox[] = [
     ...mainlandCities.map((c) => c.box),
     ...routes.filter((r) => !r.coastalBridge).flatMap((r) => r.segments),
     ...massifs.map((m) => m.box)
   ];
   const allRouteRoadBoxes: RectBox[] = routes.flatMap((r) => {
+    if (r.coastalBridge) return [];
     const boxes: RectBox[] = [];
     for (let i = 0; i < r.pathWaypoints.length - 1; i++) {
       const a = r.pathWaypoints[i]!;
@@ -1009,27 +1474,31 @@ function sculptOrganicRegionTerrain(
     }
     return boxes;
   });
+  const volcanicCragIsletBoxes: readonly RectBox[] = (bp.oceanicIslets ?? [])
+    .filter((isl) => isl.archetype === 'volcanic_crag')
+    .map((isl) => isl.box);
   const hardLandBoxes: readonly RectBox[] = [
     ...mainlandCities.map((c) => c.box),
     ...surfCities.map((s) => s.box),
     ...massifs.map((m) => m.box),
+    ...volcanicCragIsletBoxes,
     portGateBox
   ];
-  const sandBlockedBoxes: readonly RectBox[] = [
-    ...hardLandBoxes,
-    ...bridgeAbutmentBoxes,
-    ...allRouteRoadBoxes
-  ];
+  const sandBlockedBoxes: readonly RectBox[] = [...hardLandBoxes, ...allRouteRoadBoxes];
   const coastalProtectedBoxes: readonly RectBox[] = [
     ...nonBridgeMainlandBoxes,
     ...surfCities.map((s) => s.box),
-    portGateBox,
-    ...bridgeAbutmentBoxes
+    ...volcanicCragIsletBoxes,
+    portGateBox
   ];
 
-  // Keep all City Boxes, land Route Boxes, Massifs & Port Gate structure strictly pure grass
-  // (Coastal Silence-Bridge routes keep beach sand flanking their 2-tile bridge abutments!)
-  for (const box of [...nonBridgeMainlandBoxes, ...surfCities.map((s) => s.box), portGateBox]) {
+  // Keep all City Boxes, land Route Boxes, Massifs, Volcanic Crag Islets & Port Gate strictly pure grass
+  for (const box of [
+    ...nonBridgeMainlandBoxes,
+    ...surfCities.map((s) => s.box),
+    ...volcanicCragIsletBoxes,
+    portGateBox
+  ]) {
     for (let y = box.y; y < box.y + box.h; y++) {
       for (let x = box.x; x < box.x + box.w; x++) {
         if (mutableTerrain[y]?.[x] === 'sand') {
@@ -1046,8 +1515,22 @@ function sculptOrganicRegionTerrain(
       }
     }
   }
-  // Keep both dry-land shore abutments of every Long Coastal Silence Bridge pure grass (0 pinched sand!)
-  clearCoastalBridgeAbutmentSand(mutableTerrain, routes, W, H);
+  // Guarantee continuous clean beach sand directly beneath the Vermilion Port Gate's south pier shoulders (gy+4..gy+5)
+  for (
+    let y = portDockOrigin.y + PARCEL_ENGINE_TUNING.portBeachApronStartDy;
+    y <= portDockOrigin.y + PARCEL_ENGINE_TUNING.portBeachApronEndDy;
+    y++
+  ) {
+    for (
+      let x = portDockOrigin.x - PARCEL_ENGINE_TUNING.portBeachApronWestPad;
+      x <= portDockOrigin.x + PARCEL_ENGINE_TUNING.portBeachApronEastOffset;
+      x++
+    ) {
+      if (mutableTerrain[y]?.[x] === 'grass') {
+        mutableTerrain[y]![x] = 'sand';
+      }
+    }
+  }
   reclaimInteriorSandToGrass(mutableTerrain, PARCEL_ENGINE_TUNING.maxVariableBeachReclaim);
   sanitizeCoastalSandAndGrass(
     mutableTerrain,
@@ -1057,6 +1540,46 @@ function sculptOrganicRegionTerrain(
     hardLandBoxes,
     sandBlockedBoxes
   );
+  paintCoastalRouteSandPatches(mutableTerrain, routes, sandBlockedBoxes, W, H);
+
+  // 5b. Post-beach cleanup: eliminate any remaining narrow sandbar spits or detached coastal specks
+  const postBeachChangedV = erodeSkinnyVerticalSpits(
+    mutableTerrain,
+    spitProtectedMask,
+    W,
+    H,
+    COASTAL_SPIT_PRUNE_TUNING.minSpitRunPostBeach
+  );
+  const postBeachChangedH = erodeSkinnyHorizontalSpits(
+    mutableTerrain,
+    spitProtectedMask,
+    W,
+    H,
+    COASTAL_SPIT_PRUNE_TUNING.minSpitRunPostBeach
+  );
+  const postBeachPruned = pruneUnprotectedOrphanAndPencilIslands(
+    mutableTerrain,
+    spitProtectedMask,
+    W,
+    H,
+    false
+  );
+  if (postBeachChangedV || postBeachChangedH || postBeachPruned) {
+    const resanitized = sanitizeWaterTerrainMatrix(mutableTerrain);
+    for (let y = 0; y < H; y++) {
+      for (let x = 0; x < W; x++) {
+        mutableTerrain[y]![x] = resanitized[y]![x]!;
+      }
+    }
+    sanitizeCoastalSandAndGrass(
+      mutableTerrain,
+      coastalProtectedBoxes,
+      W,
+      H,
+      hardLandBoxes,
+      sandBlockedBoxes
+    );
+  }
 
   // 6. Carve meandering freshwater river channels & organic lakes using riverHydrographyEngine!
   const isProtectedFromFreshwater = (x: number, y: number, allowRouteId?: string): boolean => {
@@ -1095,6 +1618,16 @@ function sculptOrganicRegionTerrain(
     }
     for (const g of bp.routeGates ?? []) {
       if (x >= g.x - 2 && x < g.x + g.width + 2 && y >= g.y - 2 && y < g.y + g.height + 2) {
+        return true;
+      }
+    }
+    for (const isl of bp.oceanicIslets ?? []) {
+      if (
+        x >= isl.box.x - 4 &&
+        x < isl.box.x + isl.box.w + 4 &&
+        y >= isl.box.y - 4 &&
+        y < isl.box.y + isl.box.h + 4
+      ) {
         return true;
       }
     }
@@ -1233,10 +1766,21 @@ function sculptOrganicRegionTerrain(
         );
       }
 
+      const riverCollarMaxDrift = 6 as const;
+      const crossingYs = route.pathWaypoints
+        .filter(
+          (wp) =>
+            Math.abs(wp.x - rc.coord) <= 4 && Math.abs(wp.y - rc.bridgeCoord) <= riverCollarMaxDrift
+        )
+        .map((wp) => wp.y);
+      const minBridgeY = Math.min(rc.bridgeCoord, ...crossingYs);
+      const maxBridgeY = Math.max(rc.bridgeCoord, ...crossingYs);
+      const flatStartY = Math.max(4, minBridgeY - 3);
+      const flatEndY = Math.min(H - 5, maxBridgeY + 4);
       const applyVerticalRiverScratch = (): void => {
         const band = PARCEL_ENGINE_TUNING.riverScratchBand;
         for (let y = Math.max(4, minReachY - 5); y <= Math.min(H - 5, maxReachY + 5); y++) {
-          if (y >= rc.bridgeCoord - 2 && y <= rc.bridgeCoord + 3) continue;
+          if (y >= flatStartY + 1 && y <= flatEndY - 1) continue;
           for (let x = Math.max(4, rc.coord - band); x <= Math.min(W - 5, rc.coord + band); x++) {
             if (riverScratch[y]?.[x] !== 'water' || isProtectedFromFreshwater(x, y, route.id))
               continue;
@@ -1248,10 +1792,18 @@ function sculptOrganicRegionTerrain(
       };
       applyVerticalRiverScratch();
 
-      // Rectilinear 2-tile bridge crossing + smooth transition collar
-      for (let y = rc.bridgeCoord - 3; y <= rc.bridgeCoord + 4; y++) {
-        if (mutableTerrain[y]?.[rc.coord] !== undefined) mutableTerrain[y]![rc.coord] = 'water';
-        if (mutableTerrain[y]?.[rc.coord + 1] !== undefined) {
+      // Rectilinear 2-tile bridge crossing + smooth transition collar across crossing span
+      for (let y = flatStartY; y <= flatEndY; y++) {
+        if (
+          mutableTerrain[y]?.[rc.coord] !== undefined &&
+          !isProtectedFromFreshwater(rc.coord, y, route.id)
+        ) {
+          mutableTerrain[y]![rc.coord] = 'water';
+        }
+        if (
+          mutableTerrain[y]?.[rc.coord + 1] !== undefined &&
+          !isProtectedFromFreshwater(rc.coord + 1, y, route.id)
+        ) {
           mutableTerrain[y]![rc.coord + 1] = 'water';
         }
       }
@@ -1357,11 +1909,23 @@ function sculptOrganicRegionTerrain(
         );
       }
 
+      const riverCollarMaxDriftH = 6 as const;
+      const crossingXs = route.pathWaypoints
+        .filter(
+          (wp) =>
+            Math.abs(wp.y - rc.coord) <= 4 &&
+            Math.abs(wp.x - rc.bridgeCoord) <= riverCollarMaxDriftH
+        )
+        .map((wp) => wp.x);
+      const minBridgeX = Math.min(rc.bridgeCoord, ...crossingXs);
+      const maxBridgeX = Math.max(rc.bridgeCoord, ...crossingXs);
+      const flatStartX = Math.max(4, minBridgeX - 3);
+      const flatEndX = Math.min(W - 5, maxBridgeX + 4);
       const applyHorizontalRiverScratch = (): void => {
         const band = PARCEL_ENGINE_TUNING.riverScratchBand;
         for (let y = Math.max(4, rc.coord - band); y <= Math.min(H - 5, rc.coord + band); y++) {
           for (let x = Math.max(4, minReachX - 5); x <= Math.min(W - 5, maxReachX + 5); x++) {
-            if (x >= rc.bridgeCoord - 2 && x <= rc.bridgeCoord + 3) continue;
+            if (x >= flatStartX + 1 && x <= flatEndX - 1) continue;
             if (riverScratch[y]?.[x] !== 'water' || isProtectedFromFreshwater(x, y, route.id))
               continue;
             if (mutableTerrain[y]?.[x] === 'grass') {
@@ -1372,10 +1936,18 @@ function sculptOrganicRegionTerrain(
       };
       applyHorizontalRiverScratch();
 
-      // Rectilinear 2-tile horizontal channel for clean vertical bridge crossing!
-      for (let x = rc.bridgeCoord - 3; x <= rc.bridgeCoord + 4; x++) {
-        if (mutableTerrain[rc.coord]?.[x] !== undefined) mutableTerrain[rc.coord]![x] = 'water';
-        if (mutableTerrain[rc.coord + 1]?.[x] !== undefined) {
+      // Rectilinear 2-tile horizontal channel across crossing span for clean vertical bridge crossing!
+      for (let x = flatStartX; x <= flatEndX; x++) {
+        if (
+          mutableTerrain[rc.coord]?.[x] !== undefined &&
+          !isProtectedFromFreshwater(x, rc.coord, route.id)
+        ) {
+          mutableTerrain[rc.coord]![x] = 'water';
+        }
+        if (
+          mutableTerrain[rc.coord + 1]?.[x] !== undefined &&
+          !isProtectedFromFreshwater(x, rc.coord + 1, route.id)
+        ) {
           mutableTerrain[rc.coord + 1]![x] = 'water';
         }
       }
@@ -1579,46 +2151,116 @@ function sculptOrganicRegionTerrain(
     }
   }
 
-  // 6c. Carve flanking waterfront_moat perimeter canals for eligible Block 4A.5 cities (clear of gateways & sand)
-  const isDryGrassMoatPad = (
+  // 6c. Carve flanking organic waterfront_moat lagoons for eligible Block 4A.5 cities (never straight 1-2 tile ditches)
+  const isDryGrassMoatCell = (
     cx: number,
     cy: number,
-    minX: number,
-    maxX: number,
-    minY: number,
-    maxY: number
+    scratch: readonly (readonly WaterTerrainKind[])[]
   ): boolean => {
+    if (cx < 6 || cx >= W - 6 || cy < 6 || cy >= H - 6) return false;
+    if (isProtectedFromFreshwater(cx, cy)) return false;
     for (let dy = -1; dy <= 1; dy++) {
       for (let dx = -1; dx <= 1; dx++) {
         const ny = cy + dy;
         const nx = cx + dx;
-        const insideSpan = ny >= minY && ny <= maxY && nx >= minX && nx <= maxX;
-        if (mutableTerrain[ny]?.[nx] !== 'grass' && !insideSpan) return false;
+        if (mutableTerrain[ny]?.[nx] !== 'grass' && scratch[ny]?.[nx] !== 'water') return false;
       }
     }
     return true;
   };
+  const isSideFacingSurfIsland = (cityBox: RectBox, side: 'west' | 'east'): boolean =>
+    surfCities.some((sc) => {
+      const overlapY =
+        Math.min(cityBox.y + cityBox.h, sc.box.y + sc.box.h) - Math.max(cityBox.y, sc.box.y);
+      if (overlapY < 6) return false;
+      if (side === 'west') {
+        const gap = cityBox.x - (sc.box.x + sc.box.w);
+        return gap >= 0 && gap <= 48;
+      }
+      const gap = sc.box.x - (cityBox.x + cityBox.w);
+      return gap >= 0 && gap <= 48;
+    });
+
+  let moatIdx = 0;
   for (const city of cities) {
     if (city.elevation > 0 || city.hasPort || city.isSurfOnly) continue;
     if (cityAssignments.get(city.id)?.genome.perimeterFrame !== 'waterfront_moat') continue;
     const { x, y, w, h } = city.box;
     const westGate = city.gateways.west !== undefined ? y + city.gateways.west : undefined;
     const eastGate = city.gateways.east !== undefined ? y + city.gateways.east : undefined;
-    const tryPaintMoatSpan = (minX: number, maxX: number, minY: number, maxY: number): void => {
-      if (maxX - minX + 1 < 3 || maxY - minY + 1 < 3) return;
-      for (let cy = minY; cy <= maxY; cy++) {
-        for (let cx = minX; cx <= maxX; cx++) {
-          if (isProtectedFromFreshwater(cx, cy)) continue;
-          if (isDryGrassMoatPad(cx, cy, minX, maxX, minY, maxY)) {
-            mutableTerrain[cy]![cx] = 'water';
+    const skipWestMoatForSurf = isSideFacingSurfIsland(city.box, 'west');
+    const skipEastMoatForSurf = isSideFacingSurfIsland(city.box, 'east');
+    const tryPaintOrganicMoatLagoon = (
+      centerX: number,
+      minY: number,
+      maxY: number,
+      seedOffset: number
+    ): void => {
+      const spanY = maxY - minY + 1;
+      if (spanY < 6) return;
+      const moatScratch: WaterTerrainKind[][] = Array.from({ length: H }, () =>
+        Array<WaterTerrainKind>(W).fill('grass')
+      );
+      const midY = Math.floor((minY + maxY) / 2);
+      const radius = Math.min(4.2, Math.max(3.1, spanY * 0.28));
+      carveOrganicLake(
+        moatScratch,
+        centerX,
+        midY - (spanY >= 12 ? 2 : 0),
+        radius,
+        PARCEL_ENGINE_TUNING.riverRoughnessB,
+        seed + 911 + seedOffset * 53
+      );
+      if (spanY >= 12) {
+        carveOrganicLake(
+          moatScratch,
+          centerX + (seedOffset % 2 === 0 ? 1.2 : -1.2),
+          midY + 2.5,
+          radius * 0.9,
+          PARCEL_ENGINE_TUNING.riverRoughnessB,
+          seed + 977 + seedOffset * 67
+        );
+      }
+      const candidates: [number, number][] = [];
+      for (let cy = Math.max(6, minY); cy <= Math.min(H - 7, maxY); cy++) {
+        for (
+          let cx = Math.max(6, Math.floor(centerX) - 5);
+          cx <= Math.min(W - 7, Math.ceil(centerX) + 5);
+          cx++
+        ) {
+          if (moatScratch[cy]?.[cx] !== 'water') continue;
+          if (isDryGrassMoatCell(cx, cy, moatScratch)) {
+            candidates.push([cx, cy]);
           }
         }
       }
+      if (candidates.length < 16) return;
+      // Validate candidate bbox is not a thin straight ditch before committing
+      let cMinX = W;
+      let cMaxX = 0;
+      let cMinY = H;
+      let cMaxY = 0;
+      for (const [cx, cy] of candidates) {
+        if (cx < cMinX) cMinX = cx;
+        if (cx > cMaxX) cMaxX = cx;
+        if (cy < cMinY) cMinY = cy;
+        if (cy > cMaxY) cMaxY = cy;
+      }
+      const bw = cMaxX - cMinX + 1;
+      const bh = cMaxY - cMinY + 1;
+      if (bw < 4 || bh < 4) return;
+      for (const [cx, cy] of candidates) {
+        mutableTerrain[cy]![cx] = 'water';
+      }
     };
     const wTopEnd = westGate !== undefined ? westGate - 3 : y + h - 3;
-    if (wTopEnd >= y + 2) tryPaintMoatSpan(x - 4, x - 2, y + 1, wTopEnd);
+    if (!skipWestMoatForSurf && wTopEnd >= y + 2) {
+      tryPaintOrganicMoatLagoon(x - 5, y + 1, wTopEnd, moatIdx++);
+    }
     const eTopEnd = eastGate !== undefined ? eastGate - 3 : y + h - 3;
-    if (eTopEnd >= y + 2) tryPaintMoatSpan(x + w + 1, x + w + 3, y + 1, eTopEnd);
+    if (!skipEastMoatForSurf && eTopEnd >= y + 2) {
+      tryPaintOrganicMoatLagoon(x + w + 4, y + 1, eTopEnd, moatIdx++);
+    }
   }
 
   const cityTypologies = new Map<DisplayText, UrbanTypologyId>();
@@ -1671,21 +2313,6 @@ function sculptOrganicRegionTerrain(
       }
     }
   };
-  const raiseElevatedMassifSpan = (
-    minX: number,
-    maxX: number,
-    minY: number,
-    maxY: number,
-    reqElev: number,
-    newElev: number,
-    hasSupport: (cx: number, cy: number, req: number) => boolean
-  ): void => {
-    for (let y = minY; y <= maxY; y++) {
-      for (let x = minX; x <= maxX; x++) {
-        if (hasSupport(x, y, reqElev)) heightmap[y]![x] = newElev;
-      }
-    }
-  };
 
   let caveIndex = 0;
   for (const m of massifs) {
@@ -1702,77 +2329,21 @@ function sculptOrganicRegionTerrain(
     }
 
     if (m.tunnel) {
-      // Dual-mouth mountain tunnel piercing a shared massif with a southward central rock divider spur!
+      // Dual-mouth mountain tunnel piercing an asymmetric massif (5 archetypes) with central divider spur!
       const t = m.tunnel;
-      const mtnNoise = new SimplexNoise(seed + 613 + caveIndex * 151);
-      const stampTunnelBase = (): void => {
-        for (let y = minY; y <= maxY; y++) {
-          const rowChunk = Math.floor((y - minY) / 4);
-          const isSouthBand = y >= maxY - 3;
-          const leftInset = isSouthBand
-            ? 0
-            : Math.max(
-                0,
-                Math.min(2, Math.round((mtnNoise.noise2D(0.2, rowChunk * 0.75) + 0.3) * 1.5))
-              );
-          const rightInset = isSouthBand
-            ? 0
-            : Math.max(
-                0,
-                Math.min(2, Math.round((mtnNoise.noise2D(2.7, rowChunk * 0.75) + 0.3) * 1.5))
-              );
-          for (let x = minX + leftInset; x <= maxX - rightInset; x++) {
-            const colChunk = Math.floor((x - minX) / 4);
-            const topInset = Math.max(
-              0,
-              Math.min(2, Math.round((mtnNoise.noise2D(colChunk * 0.75, 0.5) + 0.3) * 1.5))
-            );
-            if (y < minY + topInset) continue;
-            finalWaterSanitized[y]![x] = 'grass';
-            heightmap[y]![x] = 1;
-          }
-        }
-      };
-      stampTunnelBase();
-      // Project a solid >=6-tile-wide southward rock divider spur between entry & exit valleys!
-      const spurMaxY = Math.min(H - 6, maxY + 6);
-      const stampTunnelSpur = (): void => {
-        for (let y = maxY + 1; y <= spurMaxY; y++) {
-          for (let x = t.dividerMinX; x <= t.dividerMaxX; x++) {
-            if (finalWaterSanitized[y]?.[x] === undefined) continue;
-            finalWaterSanitized[y]![x] = 'grass';
-            heightmap[y]![x] = 1;
-          }
-        }
-      };
-      stampTunnelSpur();
-      // Raise organic Tier 2 / Tier 3 ridge along the upper massif spine
-      const hasTunnelSupport = (cx: number, cy: number, reqElev: number): boolean => {
-        for (let dy = -2; dy <= 3; dy++) {
-          for (let dx = -3; dx <= 3; dx++) {
-            if ((heightmap[cy + dy]?.[cx + dx] ?? 0) < reqElev) return false;
-          }
-        }
-        return true;
-      };
-      if (profile.maxMountainTier >= 2) {
-        raiseElevatedMassifSpan(minX + 3, maxX - 3, minY + 2, maxY - 3, 1, 2, hasTunnelSupport);
-      }
-      if (profile.maxMountainTier >= 3) {
-        const t3Pad = PARCEL_ENGINE_TUNING.tunnelTier3PadX;
-        raiseElevatedMassifSpan(
-          minX + t3Pad,
-          maxX - t3Pad,
-          minY + 4,
-          maxY - 5,
-          2,
-          3,
-          hasTunnelSupport
-        );
-      }
+      stampAsymmetricCaveMassif({
+        massif: m,
+        massifIndex: caveIndex,
+        seed,
+        maxMountainTier: profile.maxMountainTier,
+        terrainMatrix: finalWaterSanitized,
+        heightmap,
+        width: W,
+        height: H
+      });
 
-      const clampedSpurStairX = Math.max(t.dividerMinX + 2, Math.min(t.dividerMaxX - 3, m.stairX));
-      placedStairs.push({ x: clampedSpurStairX, y: spurMaxY, tier: 1 });
+      // Dual-mouth mountain tunnels deliberately omit climbable stairs on their divider massif
+      // so the player must genuinely traverse the cave tunnel rather than climbing over the roof.
       const entryId = `${t.pairId}_entry` as DisplayText;
       const exitId = `${t.pairId}_exit` as DisplayText;
       caveSites.push(
@@ -1799,8 +2370,7 @@ function sculptOrganicRegionTerrain(
       continue;
     }
 
-    // Non-League scenic mountains: organic 4-tile stepped FBM contour + 1, 2, or 3 elevation tiers!
-    const mtnNoise = new SimplexNoise(seed + 613 + caveIndex * 151);
+    // Non-League scenic mountains: 5 asymmetric CaveMassifArchetype silhouettes + 1-3 elevation tiers!
     const stairX = Math.max(minX + 5, Math.min(maxX - 4, maxX - 5));
     const caveX = Math.max(minX + 4, stairX - 4);
     const gateMinX = Math.max(minX, caveX - 2);
@@ -1810,68 +2380,19 @@ function sculptOrganicRegionTerrain(
     const westBotInset = westWingW >= 4 ? 2 + (caveIndex % 2) : 0;
     const eastBotInset = eastWingW >= 4 ? 2 + ((caveIndex + 1) % 2) : 0;
 
-    for (let y = minY; y <= maxY; y++) {
-      const rowChunk = Math.floor((y - minY) / 4);
-      const isSouthBand = y >= maxY - 3;
-      const leftInset = isSouthBand
-        ? 0
-        : Math.max(0, Math.min(3, Math.round((mtnNoise.noise2D(0.2, rowChunk * 0.75) + 0.35) * 2)));
-      const rightInset = isSouthBand
-        ? 0
-        : Math.max(0, Math.min(3, Math.round((mtnNoise.noise2D(2.7, rowChunk * 0.75) + 0.35) * 2)));
-
-      for (let x = minX + leftInset; x <= maxX - rightInset; x++) {
-        const colChunk = Math.floor((x - minX) / 4);
-        const topInset = Math.max(
-          0,
-          Math.min(3, Math.round((mtnNoise.noise2D(colChunk * 0.75, 0.5) + 0.35) * 2))
-        );
-        const botInset = x < gateMinX ? westBotInset : x > gateMaxX ? eastBotInset : 0;
-        if (y < minY + topInset || y > maxY - botInset) continue;
-        finalWaterSanitized[y]![x] = 'grass';
-        heightmap[y]![x] = 1;
-      }
-    }
-
-    const hasFullLowerSupport = (cx: number, cy: number, reqElev: number): boolean => {
-      for (let dy = -2; dy <= 3; dy++) {
-        for (let dx = -3; dx <= 3; dx++) {
-          if ((heightmap[cy + dy]?.[cx + dx] ?? 0) < reqElev) return false;
-        }
-      }
-      return true;
-    };
-
-    // Medium (w >= 20, h >= 14) & Grand (w >= 26, h >= 17) mountains get an organic Tier 2 plateau
-    // (while compact 16x12 crags or maxMountainTier <= 1 seeds remain 1-tier rocky outcrops!)
-    if (
-      profile.maxMountainTier >= 2 &&
-      m.box.w >= PARCEL_ENGINE_TUNING.tier2MinW &&
-      m.box.h >= PARCEL_ENGINE_TUNING.tier2MinH
-    ) {
-      const shiftDir = caveIndex % 3; // 0 = west-heavy, 1 = east-heavy, 2 = full ridge
-      const t2MinX = minX + 3 + (shiftDir === 1 ? 2 : 0);
-      const t2MaxX = maxX - 3 - (shiftDir === 0 ? 2 : 0);
-      raiseElevatedMassifSpan(t2MinX, t2MaxX, minY + 2, maxY - 3, 1, 2, hasFullLowerSupport);
-    }
-
-    // Grand Cordillera (w >= 26, h >= 17) rises to a 3rd high-alpine summit peak (height = 3)!
-    if (
-      profile.maxMountainTier >= 3 &&
-      m.box.w >= PARCEL_ENGINE_TUNING.tier3MinW &&
-      m.box.h >= PARCEL_ENGINE_TUNING.tier3MinH
-    ) {
-      const t3Pad = PARCEL_ENGINE_TUNING.tier3Pad;
-      raiseElevatedMassifSpan(
-        minX + t3Pad,
-        maxX - t3Pad,
-        minY + 4,
-        maxY - t3Pad,
-        2,
-        3,
-        hasFullLowerSupport
-      );
-    }
+    stampAsymmetricCaveMassif({
+      massif: m,
+      massifIndex: caveIndex,
+      seed,
+      maxMountainTier: profile.maxMountainTier,
+      terrainMatrix: finalWaterSanitized,
+      heightmap,
+      width: W,
+      height: H,
+      protectSouthBandX: { minX: gateMinX, maxX: gateMaxX },
+      westBotInset,
+      eastBotInset
+    });
 
     placedStairs.push({ x: stairX, y: maxY, tier: 1 });
     caveIndex++;
@@ -1883,17 +2404,110 @@ function sculptOrganicRegionTerrain(
     });
   }
 
+  // 7a-1. Prune any 1-tile-wide freshwater slivers accidentally created by coastal or mountain land stamps
+  for (let pass = 0; pass < 4; pass++) {
+    let pruned = false;
+    for (let y = 1; y < H - 1; y++) {
+      for (let x = 1; x < W - 1; x++) {
+        if (outerOcean[y]?.[x]) continue;
+        const t = finalWaterSanitized[y]?.[x];
+        if (t !== 'water' && t !== 'water_deep') continue;
+        const leftW =
+          finalWaterSanitized[y]?.[x - 1] === 'water' ||
+          finalWaterSanitized[y]?.[x - 1] === 'water_deep';
+        const rightW =
+          finalWaterSanitized[y]?.[x + 1] === 'water' ||
+          finalWaterSanitized[y]?.[x + 1] === 'water_deep';
+        const upW =
+          finalWaterSanitized[y - 1]?.[x] === 'water' ||
+          finalWaterSanitized[y - 1]?.[x] === 'water_deep';
+        const downW =
+          finalWaterSanitized[y + 1]?.[x] === 'water' ||
+          finalWaterSanitized[y + 1]?.[x] === 'water_deep';
+        if ((!leftW && !rightW) || (!upW && !downW)) {
+          finalWaterSanitized[y]![x] = 'grass';
+          pruned = true;
+        }
+      }
+    }
+    if (!pruned) break;
+  }
+
+  // 7a-2. Raise internal mountain cliff reliefs inside wide mountain_pass / league_approach routes
+  const stampInternalRelief = (rel: RouteInternalReliefSpec): void => {
+    if (rel.box.w < 5 || rel.box.h < 5) return;
+    const rMinX = rel.box.x;
+    const rMaxX = rel.box.x + rel.box.w - 1;
+    const rMinY = rel.box.y;
+    const rMaxY = rel.box.y + rel.box.h - 1;
+    for (let ry = rMinY; ry <= rMaxY; ry++) {
+      for (let rx = rMinX; rx <= rMaxX; rx++) {
+        if (finalWaterSanitized[ry]?.[rx] === 'grass') {
+          heightmap[ry]![rx] = rel.tier;
+        }
+      }
+    }
+    if (rel.stairX !== undefined) {
+      placedStairs.push({ x: rel.stairX, y: rMaxY, tier: rel.tier });
+    }
+  };
+
+  for (const r of routes) {
+    for (const rel of r.internalReliefs ?? []) {
+      stampInternalRelief(rel);
+    }
+  }
+
   // 7b. On 256x256, Continuous Quantile Field-Driven Mountain Fill across ALL safe exterior wilderness!
   //     Replaces fixed small blocks with true sweeping mountain ranges & rock canyons that can wall
   //     BOTH sides of entire routes (when mountainCoverage is high) or vanish completely (pure woodland)!
+  const maxSurfLaunchApronSpan = 86 as const;
+  const groundLeagueCliffClearance = 4 as const;
+  const surfLaunchAprons: RectBox[] = [];
+  for (const surf of surfCities) {
+    const nearestMainland = mainlandCities
+      .filter((c) => c.poiType !== 'pokemon_league')
+      .sort((a, b) => {
+        const da = Math.hypot(
+          a.box.x + a.box.w / 2 - (surf.box.x + surf.box.w / 2),
+          a.box.y + a.box.h / 2 - (surf.box.y + surf.box.h / 2)
+        );
+        const db = Math.hypot(
+          b.box.x + b.box.w / 2 - (surf.box.x + surf.box.w / 2),
+          b.box.y + b.box.h / 2 - (surf.box.y + surf.box.h / 2)
+        );
+        return da - db;
+      })[0];
+    if (!nearestMainland) continue;
+    const cBox = nearestMainland.box;
+    const sBox = surf.box;
+    const minX = Math.max(0, Math.min(cBox.x, sBox.x) - 2);
+    const minY = Math.max(0, Math.min(cBox.y, sBox.y) - 2);
+    const maxX = Math.min(W, Math.max(cBox.x + cBox.w, sBox.x + sBox.w) + 2);
+    const maxY = Math.min(H, Math.max(cBox.y + cBox.h, sBox.y + sBox.h) + 2);
+    if (maxX - minX <= maxSurfLaunchApronSpan && maxY - minY <= maxSurfLaunchApronSpan) {
+      surfLaunchAprons.push({ x: minX, y: minY, w: maxX - minX, h: maxY - minY });
+    }
+  }
+
   if (
     isLarge256 &&
     profile.mountainCoverage >= PARCEL_ENGINE_TUNING.mountainMinCoverage &&
     profile.maxMountainTier >= 1
   ) {
     const blockedBoxes: RectBox[] = [
-      ...mainlandCities.map((c) => c.box),
+      ...mainlandCities.map((c) =>
+        c.poiType === 'pokemon_league' && c.elevation === 0
+          ? {
+              x: c.box.x - groundLeagueCliffClearance,
+              y: c.box.y - groundLeagueCliffClearance,
+              w: c.box.w + groundLeagueCliffClearance * 2,
+              h: c.box.h + groundLeagueCliffClearance * 2
+            }
+          : c.box
+      ),
       ...surfCities.map((c) => c.box),
+      ...surfLaunchAprons,
       ...routes.flatMap((r) =>
         r.segments.map((s) => ({ x: s.x - 1, y: s.y - 1, w: s.w + 2, h: s.h + 2 }))
       ),
@@ -1909,6 +2523,12 @@ function sculptOrganicRegionTerrain(
         y: g.y - 2,
         w: g.width + 4,
         h: g.height + 4
+      })),
+      ...(bp.oceanicIslets ?? []).map((isl) => ({
+        x: isl.box.x - 2,
+        y: isl.box.y - 2,
+        w: isl.box.w + 4,
+        h: isl.box.h + 4
       }))
     ];
 
@@ -2081,7 +2701,14 @@ function sculptOrganicRegionTerrain(
   // 7d. Carve U-shaped Tier-1 Mountain Amphitheater rims hugging cities with perimeterFrame === 'mountain_amphitheater'
   if (isLarge256) {
     for (const city of cities) {
-      if (city.elevation > 0 || city.hasPort || city.isSurfOnly) continue;
+      if (
+        city.elevation > 0 ||
+        city.hasPort ||
+        city.isSurfOnly ||
+        city.personality === 'league_sanctuary'
+      ) {
+        continue;
+      }
       if (cityAssignments.get(city.id)?.genome.perimeterFrame !== 'mountain_amphitheater') continue;
       const { x, y, w, h } = city.box;
       const gNorth = city.gateways.north !== undefined ? x + city.gateways.north : undefined;
@@ -2132,14 +2759,80 @@ function sculptOrganicRegionTerrain(
         }
       };
 
-      // North crown behind the city + flanking west/east cliff walls
-      raiseAmphSpan(x - 3, x + w + 2, y - 4, y - 2);
-      raiseAmphSpan(x - 4, x - 2, y - 2, y + h - 4);
-      raiseAmphSpan(x + w + 1, x + w + 3, y - 2, y + h - 4);
+      // North crown behind the city + flanking west/east cliff walls (>= 5-tile thick massifs)
+      const amphOuterSpan = 6 as const;
+      const amphSideSpan = 5 as const;
+      raiseAmphSpan(x - amphSideSpan, x + w + 4, y - amphOuterSpan, y - 2);
+      raiseAmphSpan(x - amphOuterSpan, x - 2, y - 2, y + h - 4);
+      raiseAmphSpan(x + w + 1, x + w + amphSideSpan, y - 2, y + h - 4);
     }
   }
 
-  // Sanitize all elevation tiers (L = 3, 2, 1) against thin ridges, south jags, steep drops & 2x2 diagonal pinches!
+  // 7e. Raise volcanic_crag secondary island cliffs & eliminate enclosed inaccessible mountain courtyards (Block 10D)
+  raiseVolcanicCragIsletRelief({
+    islets: bp.oceanicIslets ?? [],
+    terrainMatrix: finalWaterSanitized,
+    heightmap,
+    width: W,
+    height: H
+  });
+  eliminateEnclosedMountainCourtyards(
+    heightmap,
+    finalWaterSanitized,
+    [
+      ...mainlandCities.map((c) => c.box),
+      ...surfCities.map((c) => c.box),
+      ...routes.flatMap((r) => r.segments),
+      bp.portEsplanadeBox,
+      ...caveSites.map((cs) => ({ x: cs.x - 2, y: cs.y, w: 5, h: 4 }))
+    ],
+    W,
+    H
+  );
+
+  const leagueMassifRect = massifs.find((m) => m.isLeaguePlateau)?.box;
+  const isInsideLeagueMassif = (px: number, py: number): boolean =>
+    Boolean(
+      leagueMassifRect &&
+      px >= leagueMassifRect.x &&
+      px < leagueMassifRect.x + leagueMassifRect.w &&
+      py >= leagueMassifRect.y &&
+      py < leagueMassifRect.y + leagueMassifRect.h
+    );
+
+  const MIN_MOUNTAIN_SPAN_TILES = 4 as const;
+  const hasThinCrossSpanAtTier = (cx: number, cy: number, tier: number): boolean => {
+    let hRun = 1;
+    for (
+      let lx = cx - 1;
+      lx >= 0 && (heightmap[cy]?.[lx] ?? 0) >= tier && hRun < MIN_MOUNTAIN_SPAN_TILES;
+      lx--
+    )
+      hRun++;
+    for (
+      let rx = cx + 1;
+      rx < W && (heightmap[cy]?.[rx] ?? 0) >= tier && hRun < MIN_MOUNTAIN_SPAN_TILES;
+      rx++
+    )
+      hRun++;
+    if (hRun < MIN_MOUNTAIN_SPAN_TILES) return true;
+    let vRun = 1;
+    for (
+      let uy = cy - 1;
+      uy >= 0 && (heightmap[uy]?.[cx] ?? 0) >= tier && vRun < MIN_MOUNTAIN_SPAN_TILES;
+      uy--
+    )
+      vRun++;
+    for (
+      let dy = cy + 1;
+      dy < H && (heightmap[dy]?.[cx] ?? 0) >= tier && vRun < MIN_MOUNTAIN_SPAN_TILES;
+      dy++
+    )
+      vRun++;
+    return vRun < MIN_MOUNTAIN_SPAN_TILES;
+  };
+
+  // Sanitize all elevation tiers (L = 3, 2, 1) against thin ridges (<=4), south jags, steep drops & 2x2 diagonal pinches!
   const sanitizeMountainTierPass = (tier: 1 | 2 | 3): boolean => {
     let changed = false;
     for (let y = 1; y < H - 1; y++) {
@@ -2170,13 +2863,39 @@ function sculptOrganicRegionTerrain(
           (!hasN && !hasE && hasNE) ||
           (!hasS && !hasW && hasSW) ||
           (!hasS && !hasE && hasSE);
+        const isThinWallSliver =
+          !isInsideLeagueMassif(x, y) &&
+          (hasThinCrossSpanAtTier(x, y, tier) ||
+            isElongatedThinSliver(
+              heightmap,
+              x,
+              y,
+              tier,
+              W,
+              H,
+              true,
+              PARCEL_SLIVER_MIN_LEN,
+              PARCEL_SLIVER_MAX_THICKNESS
+            ) ||
+            isElongatedThinSliver(
+              heightmap,
+              x,
+              y,
+              tier,
+              W,
+              H,
+              false,
+              PARCEL_SLIVER_MIN_LEN,
+              PARCEL_SLIVER_MAX_THICKNESS
+            ));
 
         if (
           isOneTileRidgeOrPeak ||
           isSingleColSouthJag ||
           isSingleRowSouthJag ||
           isSteepDrop ||
-          isDiagPinch
+          isDiagPinch ||
+          isThinWallSliver
         ) {
           heightmap[y]![x] = tier - 1;
           changed = true;
@@ -2219,13 +2938,74 @@ function sculptOrganicRegionTerrain(
 
   // Validate Tier-1 stairs against final sanitized mountain geometry & embed upper-tier (elevation 2 & 3) stairs!
   const initialMtnResolved = resolveMountainMapGrid(heightmap);
+  const tunnelMassifBoxes: readonly RectBox[] = massifs
+    .filter((m) => Boolean(m.tunnel))
+    .map((m) => m.box);
+  const isInsideTunnelMassif = (sx: number, sy: number): boolean =>
+    tunnelMassifBoxes.some(
+      (box) =>
+        sx >= box.x - 2 && sx <= box.x + box.w + 2 && sy >= box.y - 2 && sy <= box.y + box.h + 8
+    );
+  const hasClearGrassLanding = (sx: number, sy: number): boolean => {
+    for (let dy = 1; dy <= 2; dy++) {
+      for (let dx = 0; dx <= 1; dx++) {
+        if (
+          finalWaterSanitized[sy + dy]?.[sx + dx] !== 'grass' ||
+          (heightmap[sy + dy]?.[sx + dx] ?? 0) !== 0
+        ) {
+          return false;
+        }
+      }
+    }
+    return true;
+  };
   const validStairs: MountainStairLocation[] = placedStairs.filter((st) => {
+    if (isInsideTunnelMassif(st.x, st.y)) return false;
     const cL = initialMtnResolved.cellDetails[st.y]?.[st.x];
     const cR = initialMtnResolved.cellDetails[st.y]?.[st.x + 1];
-    return cL?.role === 'edge_south_top' && cR?.role === 'edge_south_top';
+    if (cL?.role !== 'edge_south_top' || cR?.role !== 'edge_south_top') return false;
+    return (st.tier ?? 1) > 1 || hasClearGrassLanding(st.x, st.y);
   });
   placedStairs.length = 0;
   placedStairs.push(...validStairs);
+
+  // Re-anchor every cave entrance onto a solid south-facing cliff wall (prevents 1-tile detached caves after mountain pruning)
+  const CAVE_WALL_SNAP_MAX_NORTH_DY = 10 as const;
+  const CAVE_WALL_SNAP_DX_OFFSETS = [0, -1, 1, -2, 2] as const;
+  const isSolidSouthCaveWall = (cx: number, cy: number): boolean => {
+    if (cx < 2 || cx >= W - 2 || cy < 2 || cy >= H - 2) return false;
+    return (
+      (heightmap[cy]?.[cx] ?? 0) >= 1 &&
+      (heightmap[cy - 1]?.[cx] ?? 0) >= 1 &&
+      (heightmap[cy]?.[cx - 1] ?? 0) >= 1 &&
+      (heightmap[cy]?.[cx + 1] ?? 0) >= 1 &&
+      (heightmap[cy + 1]?.[cx] ?? 0) === 0 &&
+      initialMtnResolved.cellDetails[cy]?.[cx]?.role === 'edge_south_top'
+    );
+  };
+  const anchoredCaveSites: SculptedCaveSite[] = [];
+  for (const site of caveSites) {
+    if (isSolidSouthCaveWall(site.x, site.y)) {
+      anchoredCaveSites.push(site);
+      continue;
+    }
+    let snapped: { readonly x: number; readonly y: number } | null = null;
+    for (let stepY = 1; stepY <= CAVE_WALL_SNAP_MAX_NORTH_DY && !snapped; stepY++) {
+      for (const dx of CAVE_WALL_SNAP_DX_OFFSETS) {
+        const tx = site.x + dx;
+        const ty = site.y - stepY;
+        if (isSolidSouthCaveWall(tx, ty)) {
+          snapped = { x: tx, y: ty };
+          break;
+        }
+      }
+    }
+    if (snapped) {
+      anchoredCaveSites.push({ ...site, x: snapped.x, y: snapped.y });
+    }
+  }
+  caveSites.length = 0;
+  caveSites.push(...anchoredCaveSites);
 
   for (const tier of [2, 3] as const) {
     const upperStairs = findStairCandidates(
@@ -2237,6 +3017,7 @@ function sculptOrganicRegionTerrain(
       placedStairs
     );
     for (const st of upperStairs) {
+      if (isInsideTunnelMassif(st.x, st.y)) continue;
       placedStairs.push({ x: st.x, y: st.y, tier });
     }
   }
@@ -2246,7 +3027,8 @@ function sculptOrganicRegionTerrain(
     heightmap,
     placedStairs,
     caveSites,
-    urbanPondsByCity
+    urbanPondsByCity,
+    surfRoutePlans
   };
 }
 
@@ -2371,7 +3153,6 @@ function buildMacroBiomeResult(
 ): MacroBiomeResult {
   const isLarge256 = W >= 256;
   const noiseA = new SimplexNoise(seed + 303);
-  const leagueCity = bp.cities.find((c) => c.personality === 'league_sanctuary');
   const cityBoxes = bp.cities.map((c) => c.box);
 
   const isInsideAnyCity = (x: number, y: number): boolean => {
@@ -2382,25 +3163,14 @@ function buildMacroBiomeResult(
   };
 
   // Authentic FireRed Ground Discipline (Option A):
-  //   - Uniform classic 'temperate_meadow' (poke_grass_plain.png) across standard towns & routes
-  //   - 'volcanic_plateau' gravel at Indigo Plateau & post-compose Highland Gravel courtyards
+  //   - Uniform classic 'temperate_meadow' (poke_grass_plain.png) across standard towns, routes & Pokemon League
+  //     (so stone plaza borders sit cleanly on grass without a clashing gravel rectangle underneath)
   //   - 'viridian_forest' (poke_grass_meadow_* soft light meadow) ONLY in open route/forest clearings
   const biomeGrid: MacroBiome[][] = Array.from({ length: H }, (_, y) =>
     Array.from({ length: W }, (_, x): MacroBiome => {
       if ((heightmap[y]?.[x] ?? 0) > 0) return 'temperate_meadow';
       if (terrainMatrix[y]?.[x] !== 'grass') return 'temperate_meadow';
       if (!isLarge256) return 'temperate_meadow';
-
-      if (
-        leagueCity &&
-        x >= leagueCity.box.x + 2 &&
-        x < leagueCity.box.x + leagueCity.box.w - 2 &&
-        y >= leagueCity.box.y + 2 &&
-        y < leagueCity.box.y + leagueCity.box.h - 2 &&
-        !isNearElevatedCell(heightmap, x, y, 1)
-      ) {
-        return 'volcanic_plateau';
-      }
 
       if (
         isInsideAnyCity(x, y) ||
@@ -2613,7 +3383,9 @@ function fillWildernessWithEcologicalForest(
   for (let ty = 4; ty < H - 4; ty += 2) {
     const rowStagger = (ty / 2) % 2 === 0 ? 0 : 1;
     for (let tx = 4 + rowStagger; tx < W - 5; tx += 3) {
-      if (isNearPlayableBox(tx + 1, ty, 3)) continue;
+      // Block 10D.4: allow mixed 3x4 Emerald/Autumn Oaks up to 1 tile outside playable boxes
+      // (breaking up robotic military | | | | pine walls around Leagues and routes while keeping zero intrusion!)
+      if (isNearPlayableBox(tx + 1, ty, 1)) continue;
       if (
         skipOaksForTaiga &&
         alpineNoise.noise2D(
@@ -2658,12 +3430,18 @@ function fillWildernessWithEcologicalForest(
     }
   }
 
-  // Pass 2b: Organic brick-staggered 2x3 Pines across exterior wilderness (prevents robotic vertical columns — Rule 11)
+  // Pass 2b: Organic noise-staggered 2x3 Pines across exterior wilderness (prevents robotic military stripes — 10D.4)
+  const pineStaggerFreq = 0.14 as const;
   for (let ty = 2; ty < H - 3; ty += 2) {
-    const rowShift = (ty / 2) % 2 === 0 ? 0 : 1;
-    for (let tx = 2 + rowShift; tx < W - 3; tx += 2) {
-      if (!board.tryClaimTree(tx, ty, PINE_W, PINE_H)) continue;
-      trees.push({ x: tx, y: ty, width: PINE_W, height: PINE_H, prefabFile: PINE_FILE });
+    for (let tx = 2; tx < W - 3; tx += 2) {
+      const microShift =
+        (Math.floor(ty / 2) +
+          (edgeNoise.noise2D(tx * pineStaggerFreq, ty * pineStaggerFreq) > 0 ? 1 : 0)) %
+        2;
+      const sx = tx + microShift;
+      if (sx >= W - 3) continue;
+      if (!board.tryClaimTree(sx, ty, PINE_W, PINE_H)) continue;
+      trees.push({ x: sx, y: ty, width: PINE_W, height: PINE_H, prefabFile: PINE_FILE });
     }
   }
 
@@ -2679,450 +3457,77 @@ function fillWildernessWithEcologicalForest(
   return trees;
 }
 
-function buildTransitableGrid(board: WorldOccupancyBoard): boolean[][] {
-  return Array.from({ length: board.height }, (_, y) =>
-    Array.from({ length: board.width }, (_, x) => {
-      const owner = board.getOwner(x, y);
-      if (
-        owner === 'beach' ||
-        owner === 'road' ||
-        owner === 'plaza' ||
-        owner === 'bridge' ||
-        owner === 'doorstep' ||
-        owner === 'tall_grass' ||
-        owner === 'ledge' ||
-        owner === 'flower' ||
-        owner === 'mountain_stair'
-      ) {
-        return true;
+const WALKABLE_PARCEL_OWNERS: ReadonlySet<OccupancyOwner> = new Set<OccupancyOwner>([
+  'beach',
+  'road',
+  'plaza',
+  'bridge',
+  'doorstep',
+  'tall_grass',
+  'ledge',
+  'flower',
+  'mountain_stair',
+  'grass_open',
+  'mountain_floor'
+]);
+
+function buildTransitableGrid(
+  board: WorldOccupancyBoard,
+  playableBoxes: readonly ParcelBoxRect[]
+): boolean[][] {
+  const W = board.width;
+  const H = board.height;
+  const inPlayableBox = new Uint8Array(W * H);
+
+  for (const b of playableBoxes) {
+    const x0 = Math.max(0, b.x);
+    const y0 = Math.max(0, b.y);
+    const x1 = Math.min(W, b.x + b.w);
+    const y1 = Math.min(H, b.y + b.h);
+    for (let y = y0; y < y1; y++) {
+      const rowOff = y * W;
+      for (let x = x0; x < x1; x++) {
+        inPlayableBox[rowOff + x] = 1;
       }
-      return (
-        (owner === 'grass_open' || owner === 'mountain_floor') && board.getZone(x, y) !== 'none'
-      );
-    })
-  );
+    }
+  }
+
+  return Array.from({ length: H }, (_, y) => {
+    const rowOff = y * W;
+    return Array.from({ length: W }, (_, x) => {
+      if (inPlayableBox[rowOff + x] !== 1) return false;
+      return WALKABLE_PARCEL_OWNERS.has(board.getOwner(x, y));
+    });
+  });
 }
 
 const PARCEL_OPEN_GRASS: ReadonlySet<OccupancyOwner> = new Set<OccupancyOwner>(['grass_open']);
-const HM_FLANK_ROCK_FILE = 'poke_rock_boulder_mossy_1.png' as const;
-
-function isSafeHmRoadblockRoute(
-  bp: ParcelRegionBlueprint,
-  alreadyBlockedRouteIds: ReadonlySet<string>,
-  candidate: ParcelRegionBlueprint['routes'][number],
-  requiredBadge: 2 | 4
-): boolean {
-  // Cave / tunnel approach trails (fromId === toId) are natural HM Strength / Cut chokepoints (never softlock cities!)
-  if (candidate.fromId === candidate.toId) return true;
-
-  const mainlandCities = bp.cities.filter((c) => !c.isSurfOnly);
-  if (mainlandCities.length < 2) return false;
-
-  const adj = new Map<string, string[]>();
-  for (const c of mainlandCities) adj.set(c.id, []);
-  for (const r of bp.routes) {
-    if (r.fromId === r.toId) continue;
-    if (r.id === candidate.id || alreadyBlockedRouteIds.has(r.id)) continue;
-    adj.get(r.fromId)?.push(r.toId);
-    adj.get(r.toId)?.push(r.fromId);
-  }
-
-  const starterId =
-    mainlandCities.find((c) => c.id === 'town_starter')?.id ?? mainlandCities[0]!.id;
-  const visited = new Set<string>([starterId]);
-  const queue = [starterId];
-  while (queue.length > 0) {
-    const cur = queue.shift()!;
-    for (const next of adj.get(cur) ?? []) {
-      if (!visited.has(next)) {
-        visited.add(next);
-        queue.push(next);
-      }
-    }
-  }
-
-  // Case 1: Pure cycle shortcut — ALL mainland cities stay reachable without HMs!
-  if (visited.size === mainlandCities.length) return true;
-
-  // Case 2: Authentic mid/late-game progression gate (e.g. Route 9 Cut or Victory Road / League Strength):
-  // Never block Starter Town, Harbor Port, or early-game towns (progressionIndex <= 3), and keep >= 4 cities open!
-  const minEarlyOpen = Math.min(4, Math.max(2, Math.floor(mainlandCities.length / 2)));
-  if (visited.size < minEarlyOpen) return false;
-  const minGatedProgression = requiredBadge === 4 ? 4 : 3;
-  for (const city of mainlandCities) {
-    if (visited.has(city.id)) continue;
-    if (city.id === 'town_starter' || city.id === 'town_harbor') return false;
-    if (city.id !== 'pokemon_league' && city.progressionIndex < minGatedProgression) return false;
-  }
-  return true;
-}
-
-function isPinePocketOpenOutsideZones(board: WorldOccupancyBoard, tx: number, ty: number): boolean {
-  if (tx < 2 || ty < 2 || tx + 2 > board.width - 2 || ty + 3 > board.height - 2) return false;
-  for (let dy = -1; dy <= 1; dy++) {
-    for (let dx = 0; dx < 2; dx++) {
-      if (
-        board.getZone(tx + dx, ty + dy) !== 'none' ||
-        board.getOwner(tx + dx, ty + dy) !== 'grass_open'
-      ) {
-        return false;
-      }
-    }
-  }
-  return true;
-}
-
-function isOuterWallHermeticAt(board: WorldOccupancyBoard, x: number, y: number): boolean {
-  const owner = board.getOwner(x, y);
-  if (owner === 'mountain_cliff' || owner === 'ocean' || owner === 'forest_tree') return true;
-  if (board.getZone(x, y) !== 'none' || owner !== 'grass_open') return false;
-  // Pass 2 & Pass 3 of fillWildernessWithEcologicalForest seal any 2x3 grass pocket in zone === 'none'
-  for (const tx of [x, x - 1]) {
-    for (const ty of [y, y - 1]) {
-      if (isPinePocketOpenOutsideZones(board, tx, ty)) return true;
-    }
-  }
-  return false;
-}
-
-function isCellInsideOtherRouteSegment(
-  routes: readonly ParcelRegionBlueprint['routes'][number][],
-  currentRouteId: string,
-  x: number,
-  y: number
-): boolean {
-  for (const r of routes) {
-    if (r.id === currentRouteId) continue;
-    for (const seg of r.segments) {
-      if (x >= seg.x - 1 && x < seg.x + seg.w + 1 && y >= seg.y - 1 && y < seg.y + seg.h + 1) {
-        return true;
-      }
-    }
-  }
-  return false;
-}
-
-interface RouteHmRoadblockInput {
-  readonly board: WorldOccupancyBoard;
-  readonly continent: ContinentMapResult;
-  readonly bp: ParcelRegionBlueprint;
-  readonly routeId: string;
-  readonly seg: RectBox;
-  readonly pathGrid: readonly (readonly boolean[])[];
-  readonly wantStrength: boolean;
-  readonly obstacleId: string;
-  readonly rng: () => number;
-  readonly internalTrees: TreePlacement[];
-  readonly progressionObstacles: ProgressionObstacle[];
-}
-
-function buildHmObstacleRecord(
-  continent: ContinentMapResult,
-  x: number,
-  y: number,
-  wantStrength: boolean,
-  obstacleId: string,
-  rng: () => number,
-  flankingProps: readonly ProgressionObstacleFlank[]
-): ProgressionObstacle {
-  if (wantStrength) {
-    const isGrayZone = continent.cells[y]?.[x]?.mountainPalette === 'gray' || rng() > 0.65;
-    return {
-      id: obstacleId,
-      type: 'strength_boulder',
-      x,
-      y,
-      width: 1,
-      height: 1,
-      prefabFile: isGrayZone ? 'poke_cave_boulder_rock.png' : 'poke_rock_boulder_brown_large.png',
-      requiredGymBadge: 4,
-      flankingProps
-    };
-  }
-  return {
-    id: obstacleId,
-    type: 'cut_tree',
-    x,
-    y,
-    width: 1,
-    height: 1,
-    prefabFile: 'poke_tree_cuttable.png',
-    requiredGymBadge: 2,
-    flankingProps
-  };
-}
-
-function tryStampVerticalHmRoadblock(input: RouteHmRoadblockInput): boolean {
-  const {
-    board,
-    continent,
-    bp,
-    routeId,
-    seg,
-    pathGrid,
-    wantStrength,
-    obstacleId,
-    rng,
-    internalTrees,
-    progressionObstacles
-  } = input;
-  if (seg.h < PARCEL_ENGINE_TUNING.hmMinLongSpan || seg.w < PARCEL_ENGINE_TUNING.hmMinShortSpan) {
-    return false;
-  }
-
-  const midY = Math.floor(seg.y + seg.h / 2);
-  const candidateRows: number[] = [];
-  for (let offset = 0; offset <= Math.floor(seg.h / 2) - 2; offset++) {
-    candidateRows.push(midY + offset);
-    if (offset > 0) candidateRows.push(midY - offset);
-  }
-
-  for (const ly of candidateRows) {
-    if (ly < seg.y + 2 || ly > seg.y + seg.h - 3) continue;
-    if (
-      !isOuterWallHermeticAt(board, seg.x - 1, ly) ||
-      !isOuterWallHermeticAt(board, seg.x + seg.w, ly)
-    ) {
-      continue;
-    }
-
-    // Locate the single 2-tile-wide road span crossing row ly cleanly (straight north & south!)
-    const roadXs: number[] = [];
-    let rowValid = true;
-    for (let x = seg.x; x < seg.x + seg.w; x++) {
-      if (pathGrid[ly]?.[x]) {
-        if (board.getOwner(x, ly) !== 'road') {
-          rowValid = false;
-          break;
-        }
-        roadXs.push(x);
-      } else if (board.getOwner(x, ly) !== 'grass_open') {
-        rowValid = false;
-        break;
-      }
-    }
-    if (!rowValid || roadXs.length !== 2 || roadXs[1]! !== roadXs[0]! + 1) continue;
-    const roadX = roadXs[0]!;
-    if (
-      isCellInsideOtherRouteSegment(bp.routes, routeId, roadX, ly) ||
-      isCellInsideOtherRouteSegment(bp.routes, routeId, roadX + 1, ly)
-    ) {
-      continue;
-    }
-    // Ensure straight walkable approach above (ly-1) and below (ly+1) AND clear canopy clearance in flanks
-    // (avoids road bends in ly-2 that would block pine placement and cause long flat boulder rows!)
-    if (
-      !pathGrid[ly - 1]?.[roadX] ||
-      !pathGrid[ly + 1]?.[roadX] ||
-      board.getOwner(roadX, ly - 1) !== 'road' ||
-      board.getOwner(roadX, ly + 1) !== 'road'
-    ) {
-      continue;
-    }
-    let flanksClearForPines = true;
-    for (let fx = seg.x; fx < seg.x + seg.w && flanksClearForPines; fx++) {
-      if (fx === roadX || fx === roadX + 1) continue;
-      if (
-        board.getOwner(fx, ly - 2) !== 'grass_open' ||
-        board.getOwner(fx, ly - 1) !== 'grass_open'
-      ) {
-        flanksClearForPines = false;
-      }
-    }
-    if (!flanksClearForPines) continue;
-
-    const flankingProps: ProgressionObstacleFlank[] = [];
-    // Seal left flank (seg.x .. roadX - 1) with flush 2x3 pines first, then <= 1 rock on any odd 1-tile gap
-    let x = seg.x;
-    while (x + 1 < roadX) {
-      if (board.tryClaimInternalTree(x, ly - 1, PINE_W, PINE_H)) {
-        internalTrees.push({ x, y: ly - 1, width: PINE_W, height: PINE_H, prefabFile: PINE_FILE });
-        x += 2;
-      } else {
-        break;
-      }
-    }
-    while (x < roadX) {
-      board.setOwner(x, ly, 'prop');
-      flankingProps.push({ x, y: ly, prefabFile: HM_FLANK_ROCK_FILE });
-      x += 1;
-    }
-    // Seal right flank (roadX + 2 .. seg.x + seg.w - 1) from outer edge inward with 2x3 pines, then <= 1 rock gap
-    let rx = seg.x + seg.w - 2;
-    while (rx >= roadX + 2) {
-      if (board.tryClaimInternalTree(rx, ly - 1, PINE_W, PINE_H)) {
-        internalTrees.push({
-          x: rx,
-          y: ly - 1,
-          width: PINE_W,
-          height: PINE_H,
-          prefabFile: PINE_FILE
-        });
-        rx -= 2;
-      } else {
-        break;
-      }
-    }
-    for (let gx = roadX + 2; gx <= rx + 1; gx++) {
-      if (board.getOwner(gx, ly) === 'grass_open') {
-        board.setOwner(gx, ly, 'prop');
-        flankingProps.push({ x: gx, y: ly, prefabFile: HM_FLANK_ROCK_FILE });
-      }
-    }
-
-    // Narrow the 2-tile road to a 1-tile HM choke point: rock on roadX+1, Cut Tree / Strength Boulder on roadX!
-    board.setOwner(roadX + 1, ly, 'prop');
-    flankingProps.push({ x: roadX + 1, y: ly, prefabFile: HM_FLANK_ROCK_FILE });
-    board.setOwner(roadX, ly, 'prop');
-    progressionObstacles.push(
-      buildHmObstacleRecord(continent, roadX, ly, wantStrength, obstacleId, rng, flankingProps)
-    );
-    return true;
-  }
-  return false;
-}
-
-function tryStampHorizontalHmRoadblock(input: RouteHmRoadblockInput): boolean {
-  const {
-    board,
-    continent,
-    bp,
-    routeId,
-    seg,
-    pathGrid,
-    wantStrength,
-    obstacleId,
-    rng,
-    internalTrees,
-    progressionObstacles
-  } = input;
-  if (seg.w < PARCEL_ENGINE_TUNING.hmMinLongSpan || seg.h < PARCEL_ENGINE_TUNING.hmMinShortSpan) {
-    return false;
-  }
-
-  const midX = Math.floor(seg.x + seg.w / 2);
-  const candidateCols: number[] = [];
-  for (let offset = 0; offset <= Math.floor(seg.w / 2) - 2; offset++) {
-    candidateCols.push(midX + offset);
-    if (offset > 0) candidateCols.push(midX - offset);
-  }
-
-  for (const lx of candidateCols) {
-    if (lx < seg.x + 2 || lx > seg.x + seg.w - 3) continue;
-    const southOuterDirect = isOuterWallHermeticAt(board, lx, seg.y + seg.h);
-    const southOuterOneStep =
-      !southOuterDirect &&
-      board.getOwner(lx, seg.y + seg.h) === 'grass_open' &&
-      isOuterWallHermeticAt(board, lx, seg.y + seg.h + 1);
-    if (!isOuterWallHermeticAt(board, lx, seg.y - 1) || (!southOuterDirect && !southOuterOneStep)) {
-      continue;
-    }
-
-    const roadYs: number[] = [];
-    let colValid = true;
-    for (let y = seg.y; y < seg.y + seg.h; y++) {
-      if (pathGrid[y]?.[lx]) {
-        if (board.getOwner(lx, y) !== 'road') {
-          colValid = false;
-          break;
-        }
-        roadYs.push(y);
-      } else if (board.getOwner(lx, y) !== 'grass_open') {
-        colValid = false;
-        break;
-      }
-    }
-    if (!colValid || roadYs.length !== 2 || roadYs[1]! !== roadYs[0]! + 1) continue;
-    const roadY = roadYs[0]!;
-    if (
-      isCellInsideOtherRouteSegment(bp.routes, routeId, lx, roadY) ||
-      isCellInsideOtherRouteSegment(bp.routes, routeId, lx, roadY + 1)
-    ) {
-      continue;
-    }
-    if (
-      !pathGrid[roadY]?.[lx - 1] ||
-      !pathGrid[roadY]?.[lx + 1] ||
-      board.getOwner(lx - 1, roadY) !== 'road' ||
-      board.getOwner(lx + 1, roadY) !== 'road'
-    ) {
-      continue;
-    }
-
-    const flankingProps: ProgressionObstacleFlank[] = [];
-    // Seal north flank (seg.y .. roadY - 1) with 2x3 pines first, then <= 1 rock on any 1-tile gap
-    let ny = seg.y;
-    while (ny + 1 < roadY) {
-      if (board.tryClaimInternalTree(lx, ny, PINE_W, PINE_H)) {
-        internalTrees.push({ x: lx, y: ny, width: PINE_W, height: PINE_H, prefabFile: PINE_FILE });
-        ny += 2;
-      } else {
-        break;
-      }
-    }
-    while (ny < roadY) {
-      if (board.getOwner(lx, ny) === 'grass_open') {
-        board.setOwner(lx, ny, 'prop');
-        flankingProps.push({ x: lx, y: ny, prefabFile: HM_FLANK_ROCK_FILE });
-      }
-      ny += 1;
-    }
-    // Seal south flank (roadY + 2 .. seg.y + seg.h - 1) from OUTER south edge UPWARD with 2x3 pines FIRST
-    // so canopy overhang (dy=-1) never gets blocked by a premature boulder at roadY+2!
-    let sy = seg.y + seg.h - 2;
-    while (sy >= roadY + 3) {
-      if (board.tryClaimInternalTree(lx, sy, PINE_W, PINE_H)) {
-        internalTrees.push({ x: lx, y: sy, width: PINE_W, height: PINE_H, prefabFile: PINE_FILE });
-        sy -= 2;
-      } else {
-        break;
-      }
-    }
-    for (let gy = roadY + 2; gy <= sy + 1; gy++) {
-      if (gy < seg.y + seg.h && board.getOwner(lx, gy) === 'grass_open') {
-        board.setOwner(lx, gy, 'prop');
-        flankingProps.push({ x: lx, y: gy, prefabFile: HM_FLANK_ROCK_FILE });
-      }
-    }
-    if (southOuterOneStep) {
-      board.setOwner(lx, seg.y + seg.h, 'prop');
-      flankingProps.push({ x: lx, y: seg.y + seg.h, prefabFile: HM_FLANK_ROCK_FILE });
-    }
-
-    board.setOwner(lx, roadY + 1, 'prop');
-    flankingProps.push({ x: lx, y: roadY + 1, prefabFile: HM_FLANK_ROCK_FILE });
-    board.setOwner(lx, roadY, 'prop');
-    progressionObstacles.push(
-      buildHmObstacleRecord(continent, lx, roadY, wantStrength, obstacleId, rng, flankingProps)
-    );
-    return true;
-  }
-  return false;
-}
 
 /**
- * Step 3b: Stamps real wall-to-wall HM Progression Roadblocks on regional cycle shortcut routes
- * (MO01 Cut trees & MO04 Strength boulders physically blocking real route corridors — 0 softlocks, 0 empty pens!)
+ * Step 3b: Stamps authentic Game Freak off-road HM Cut/Strength shortcut alcoves (framed organically
+ * by interlocking Viridian pines or connected wooden fences — ZERO main-road blocks, ZERO boulder walls!)
  * and clean Route Micro-Vignettes (Berry Seedling Gardens & Explorer Camps — 0 broken sprites!).
  */
 function placeParcelObstaclesAndVignettes(
   board: WorldOccupancyBoard,
   continent: ContinentMapResult,
   bp: ParcelRegionBlueprint,
-  pathGrid: readonly (readonly boolean[])[],
+  pathGrid: boolean[][],
   gatedRouteNumbers: ReadonlySet<number>,
   internalTrees: TreePlacement[],
+  wildernessProps: WildernessPropPlacement[],
   rng: () => number
 ): {
   readonly progressionObstacles: readonly ProgressionObstacle[];
   readonly microVignettes: readonly MicroVignette[];
+  readonly hmBlockedRouteIds: ReadonlySet<string>;
 } {
   const progressionObstacles: ProgressionObstacle[] = [];
   const microVignettes: MicroVignette[] = [];
   const isXLarge400 = bp.width >= PARCEL_ENGINE_TUNING.xlargeMapSize;
   const isLarge256 = bp.width >= PARCEL_ENGINE_TUNING.largeMapSize;
-  const maxCut = isXLarge400 ? 3 : isLarge256 ? 2 : 1;
-  const maxStrength = isXLarge400 ? 3 : isLarge256 ? 2 : 1;
+  const maxRouteGates = isXLarge400 ? 2 : 1;
+  const maxSecretAlcoves = isXLarge400 ? 2 : isLarge256 ? 2 : 1;
   const maxVignettes = isXLarge400
     ? PARCEL_ENGINE_TUNING.xlargeVignetteMax
     : isLarge256
@@ -3159,63 +3564,148 @@ function placeParcelObstaclesAndVignettes(
 
   let cutCount = 0;
   let strengthCount = 0;
+  let routeGateCount = 0;
   const hmBlockedRouteIds = new Set<string>();
 
-  // Sort candidate routes: cycle shortcuts & late-game / League routes first, cave foothills last
-  const orderedHmCandidates = [...bp.routes].sort((a, b) => {
-    const aCave = a.fromId === a.toId ? 1 : 0;
-    const bCave = b.fromId === b.toId ? 1 : 0;
-    if (aCave !== bCave) return aCave - bCave;
-    const aLeague = a.fromId === 'pokemon_league' || a.toId === 'pokemon_league' ? 0 : 1;
-    const bLeague = b.fromId === 'pokemon_league' || b.toId === 'pokemon_league' ? 0 : 1;
-    return aLeague - bLeague;
-  });
+  // Pass 1: Authentic Game Freak Metroidvania Region-Gating Branch Routes (MO01 Cut + MO04 Strength)
+  // framed naturally by interlocking pines + connected wooden fence wings — ZERO gray boulder walls!
+  const cityProgById = new Map<string, number>(bp.cities.map((c) => [c.id, c.progressionIndex]));
+  const gateCandidates = [...bp.routes]
+    .filter((r) => r.fromId !== r.toId && r.coastalBridge === undefined)
+    .sort((a, b) => {
+      const aLeague = a.fromId === 'pokemon_league' || a.toId === 'pokemon_league' ? 0 : 1;
+      const bLeague = b.fromId === 'pokemon_league' || b.toId === 'pokemon_league' ? 0 : 1;
+      if (aLeague !== bLeague) return aLeague - bLeague;
+      const aNoGate = gatedRouteNumbers.has(a.routeNumber) ? 1 : 0;
+      const bNoGate = gatedRouteNumbers.has(b.routeNumber) ? 1 : 0;
+      if (aNoGate !== bNoGate) return aNoGate - bNoGate;
+      const aProg = Math.max(cityProgById.get(a.fromId) ?? 0, cityProgById.get(a.toId) ?? 0);
+      const bProg = Math.max(cityProgById.get(b.fromId) ?? 0, cityProgById.get(b.toId) ?? 0);
+      return bProg - aProg;
+    });
 
-  // Pass 1: Place REAL wall-to-wall HM Roadblocks (Cut Tree / Strength Boulder) on progression & shortcut routes!
-  for (const rSpec of orderedHmCandidates) {
-    if (cutCount >= maxCut && strengthCount >= maxStrength) break;
-    if (gatedRouteNumbers.has(rSpec.routeNumber) || rSpec.coastalBridge !== undefined) continue;
-
-    const isLeagueRoute = rSpec.fromId === 'pokemon_league' || rSpec.toId === 'pokemon_league';
-    const isLeagueOrMountain =
-      isLeagueRoute ||
-      rSpec.fromId === rSpec.toId ||
-      rSpec.personality === 'mountain_pass' ||
-      rSpec.personality === 'cascading_ledges';
-    const needFirstCut = cutCount === 0 && strengthCount >= 1 && !isLeagueRoute;
-    const wantStrength =
-      !needFirstCut &&
-      strengthCount < maxStrength &&
-      (isLeagueOrMountain || cutCount > strengthCount);
-    const wantCut = !wantStrength && cutCount < maxCut;
-    if (!wantCut && !wantStrength) continue;
-
-    const reqBadge: 2 | 4 = wantStrength ? 4 : 2;
-    if (!isSafeHmRoadblockRoute(bp, hmBlockedRouteIds, rSpec, reqBadge)) continue;
-
-    const obstacleId = wantStrength ? `hm_strength_${strengthCount + 1}` : `hm_cut_${cutCount + 1}`;
-    for (const candSeg of rSpec.segments) {
-      const roadblockInput: RouteHmRoadblockInput = {
+  const tryStampGateOnRoute = (
+    rSpec: ParcelRegionBlueprint['routes'][number],
+    wantStrength: boolean,
+    obstacleId: string
+  ): boolean =>
+    rSpec.segments.some((candSeg) =>
+      tryStampNaturalRouteHmGate({
         board,
         continent,
         bp,
-        routeId: rSpec.id,
+        route: rSpec,
         seg: candSeg,
         pathGrid,
         wantStrength,
         obstacleId,
         rng,
         internalTrees,
+        wildernessProps,
         progressionObstacles
-      };
-      const isHorizontalSeg = candSeg.w >= candSeg.h;
-      const placed = isHorizontalSeg
-        ? tryStampHorizontalHmRoadblock(roadblockInput) ||
-          tryStampVerticalHmRoadblock(roadblockInput)
-        : tryStampVerticalHmRoadblock(roadblockInput) ||
-          tryStampHorizontalHmRoadblock(roadblockInput);
-      if (placed) {
+      })
+    );
+
+  // Try ranked Metroidvania plans (single cut-edge routes first, then 2-route late-game wing pairs)
+  // until one real mainland zone/wing is cleanly sealed by natural pine + wooden-fence HM gates!
+  const metroidvaniaPlans = findMetroidvaniaHmGateRoutePlans({
+    bp,
+    eligibleRoutes: gateCandidates
+  });
+  let gatedWingComplete = false;
+  for (const plan of metroidvaniaPlans) {
+    if (gatedWingComplete || routeGateCount >= maxRouteGates) break;
+    if (plan.length > maxRouteGates - routeGateCount) continue;
+    let planHits = 0;
+    for (const step of plan) {
+      if (hmBlockedRouteIds.has(step.route.id)) {
+        planHits++;
+        continue;
+      }
+      const wantStrength = step.requiredBadge === 4;
+      const obstacleId = wantStrength
+        ? `hm_strength_${strengthCount + 1}`
+        : `hm_cut_${cutCount + 1}`;
+      if (tryStampGateOnRoute(step.route, wantStrength, obstacleId)) {
+        hmBlockedRouteIds.add(step.route.id);
+        routeGateCount++;
+        planHits++;
+        if (wantStrength) strengthCount++;
+        else cutCount++;
+      } else {
+        break;
+      }
+    }
+    if (planHits === plan.length) gatedWingComplete = true;
+  }
+
+  for (const requireCityGating of [true, false] as const) {
+    if (!requireCityGating && gatedWingComplete) break;
+    if (routeGateCount >= maxRouteGates) break;
+    for (const rSpec of gateCandidates) {
+      if (routeGateCount >= maxRouteGates) break;
+      if (hmBlockedRouteIds.has(rSpec.id)) continue;
+      const isLeagueRoute = rSpec.fromId === 'pokemon_league' || rSpec.toId === 'pokemon_league';
+      const wantStrength = isLeagueRoute || (cutCount > 0 && strengthCount === 0);
+      const reqBadge: 2 | 4 = wantStrength ? 4 : 2;
+      const verdict = evaluateMetroidvaniaHmGateRoute({
+        bp,
+        alreadyBlockedRouteIds: hmBlockedRouteIds,
+        candidate: rSpec,
+        requiredBadge: reqBadge,
+        requireCityGating
+      });
+      if (!verdict.safe) continue;
+
+      const obstacleId = wantStrength
+        ? `hm_strength_${strengthCount + 1}`
+        : `hm_cut_${cutCount + 1}`;
+      if (tryStampGateOnRoute(rSpec, wantStrength, obstacleId)) {
         hmBlockedRouteIds.add(rSpec.id);
+        routeGateCount++;
+        if (wantStrength) strengthCount++;
+        else cutCount++;
+      }
+    }
+  }
+
+  // Pass 2: Secret off-road HM treasure alcoves (fenced meadows & forest-edge pine hideouts) for hidden Poké Balls!
+  let secretCount = 0;
+  const alcoveCandidates = [...bp.routes]
+    .filter(
+      (r) =>
+        !hmBlockedRouteIds.has(r.id) &&
+        !gatedRouteNumbers.has(r.routeNumber) &&
+        r.coastalBridge === undefined
+    )
+    .sort((a, b) => {
+      const aArea = a.segments.reduce((acc, s) => acc + s.w * s.h, 0);
+      const bArea = b.segments.reduce((acc, s) => acc + s.w * s.h, 0);
+      return bArea - aArea;
+    });
+
+  for (const rSpec of alcoveCandidates) {
+    if (secretCount >= maxSecretAlcoves) break;
+    const wantStrength = cutCount > strengthCount && strengthCount < 2;
+    const obstacleId = wantStrength ? `hm_strength_${strengthCount + 1}` : `hm_cut_${cutCount + 1}`;
+    const preferFencedStyle = !wantStrength;
+    for (const candSeg of rSpec.segments) {
+      const placed = tryStampOffRoadHmShortcut({
+        board,
+        continent,
+        seg: candSeg,
+        pathGrid,
+        personality: rSpec.personality,
+        wantStrength,
+        preferFencedStyle,
+        obstacleId,
+        rng,
+        internalTrees,
+        wildernessProps,
+        progressionObstacles
+      });
+      if (placed) {
+        secretCount++;
         if (wantStrength) strengthCount++;
         else cutCount++;
         break;
@@ -3345,7 +3835,7 @@ function placeParcelObstaclesAndVignettes(
     }
   }
 
-  return { progressionObstacles, microVignettes };
+  return { progressionObstacles, microVignettes, hmBlockedRouteIds };
 }
 
 function findNearestNavigableOceanSeed(
@@ -3365,24 +3855,165 @@ function findNearestNavigableOceanSeed(
   return null;
 }
 
-/**
- * Traces a continuous navigable shallow-ocean Surf channel via BFS over open ocean water
- * from the Harbor Port exit to any Badge 5+ Surf Island coast (North, South, East, or West).
- */
-function traceOceanSurfWaypoints(
+const SEA_BOX_LAUNCH_PAD = 2 as const;
+const SEA_BOX_WALK_BFS_PAD = 4 as const;
+const PORT_PIER_LAUNCH_X_OFFSET = 3 as const;
+const PORT_PIER_LAUNCH_Y_OFFSET = 10 as const;
+
+function pointInsideParcelRects(
+  x: number,
+  y: number,
+  rects: readonly ParcelBoxRect[],
+  pad: number
+): boolean {
+  for (const r of rects) {
+    if (x >= r.x - pad && x < r.x + r.w + pad && y >= r.y - pad && y < r.y + r.h + pad) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function isOceanWaterTile(
   terrainMatrix: readonly (readonly WaterTerrainKind[])[],
   bridgeGrid: readonly (readonly boolean[])[],
-  start: { readonly x: number; readonly y: number },
-  islandBox: RectBox,
+  x: number,
+  y: number,
   W: number,
   H: number
+): boolean {
+  const margin = 4;
+  if (x < margin || x >= W - margin || y < margin || y >= H - margin) return false;
+  if (bridgeGrid[y]?.[x]) return false;
+  const t = terrainMatrix[y]?.[x];
+  return t === 'water' || t === 'water_deep';
+}
+
+interface CoastalLaunchSearchOptions {
+  readonly poi: POINode;
+  readonly seaBoxes: readonly ParcelBoxRect[];
+  readonly terrainMatrix: readonly (readonly WaterTerrainKind[])[];
+  readonly heightmap: readonly (readonly number[])[];
+  readonly bridgeGrid: readonly (readonly boolean[])[];
+  readonly buildingMask: Uint8Array;
+  readonly portDockOrigin: { readonly x: number; readonly y: number };
+  readonly width: number;
+  readonly height: number;
+}
+
+function findCoastalLaunchPointForPoi(
+  opts: CoastalLaunchSearchOptions
+): { readonly x: number; readonly y: number } | null {
+  const {
+    poi,
+    seaBoxes,
+    terrainMatrix,
+    heightmap,
+    bridgeGrid,
+    buildingMask,
+    portDockOrigin,
+    width: W,
+    height: H
+  } = opts;
+
+  if (poi.hasPort) {
+    const pierX = portDockOrigin.x + PORT_PIER_LAUNCH_X_OFFSET;
+    const pierY = portDockOrigin.y + PORT_PIER_LAUNCH_Y_OFFSET;
+    if (
+      pointInsideParcelRects(pierX, pierY, seaBoxes, SEA_BOX_LAUNCH_PAD) &&
+      isOceanWaterTile(terrainMatrix, bridgeGrid, pierX, pierY, W, H)
+    ) {
+      return { x: pierX, y: pierY };
+    }
+  }
+
+  const poiRects = getPoiMosaicRects(poi);
+  const walkZones: readonly ParcelBoxRect[] = [...poiRects, ...seaBoxes];
+  const visited = new Uint8Array(W * H);
+  const queue: number[] = [];
+
+  const x0 = Math.max(0, poi.gridX);
+  const x1 = Math.min(W - 1, poi.gridX + poi.footprint.width - 1);
+  const y0 = Math.max(0, poi.gridY);
+  const y1 = Math.min(H - 1, poi.gridY + poi.footprint.height - 1);
+
+  for (let y = y0; y <= y1; y++) {
+    for (let x = x0; x <= x1; x++) {
+      const idx = y * W + x;
+      if (buildingMask[idx] || (heightmap[y]?.[x] ?? 0) > 0) continue;
+      const t = terrainMatrix[y]?.[x];
+      if (t === 'water' || t === 'water_deep') continue;
+      visited[idx] = 1;
+      queue.push(idx);
+    }
+  }
+
+  const deltas = [
+    [1, 0],
+    [-1, 0],
+    [0, 1],
+    [0, -1]
+  ] as const;
+
+  for (let head = 0; head < queue.length; head++) {
+    const cur = queue[head]!;
+    const cx = cur % W;
+    const cy = Math.floor(cur / W);
+
+    for (const [dx, dy] of deltas) {
+      const nx = cx + dx;
+      const ny = cy + dy;
+      if (nx < 0 || nx >= W || ny < 0 || ny >= H) continue;
+      if (
+        isOceanWaterTile(terrainMatrix, bridgeGrid, nx, ny, W, H) &&
+        pointInsideParcelRects(nx, ny, seaBoxes, SEA_BOX_LAUNCH_PAD)
+      ) {
+        return { x: nx, y: ny };
+      }
+      const nIdx = ny * W + nx;
+      if (visited[nIdx] || buildingMask[nIdx]) continue;
+      if ((heightmap[ny]?.[nx] ?? 0) > 0) continue;
+      const terr = terrainMatrix[ny]?.[nx];
+      const isBridge = Boolean(bridgeGrid[ny]?.[nx]);
+      if ((terr === 'water' || terr === 'water_deep') && !isBridge) continue;
+      if (!pointInsideParcelRects(nx, ny, walkZones, SEA_BOX_WALK_BFS_PAD)) continue;
+      visited[nIdx] = 1;
+      queue.push(nIdx);
+    }
+  }
+
+  return null;
+}
+
+interface TraceOceanSurfOptions {
+  readonly terrainMatrix: readonly (readonly WaterTerrainKind[])[];
+  readonly bridgeGrid: readonly (readonly boolean[])[];
+  readonly start: { readonly x: number; readonly y: number };
+  readonly islandBox: RectBox;
+  readonly width: number;
+  readonly height: number;
+  readonly allowedBoxes?: readonly ParcelBoxRect[];
+}
+
+/**
+ * Traces a continuous navigable shallow-ocean Surf channel via BFS over open ocean water
+ * from the departure launch point to any Badge 5+ Surf Island coast (North, South, East, or West).
+ * When `allowedBoxes` is provided, keeps the BFS path strictly inside the maritime boxes.
+ */
+function traceOceanSurfWaypoints(
+  opts: TraceOceanSurfOptions
 ): readonly { readonly x: number; readonly y: number }[] {
-  const margin = 5;
+  const { terrainMatrix, bridgeGrid, start, islandBox, width: W, height: H, allowedBoxes } = opts;
+  const margin = 4;
   const isNavigableOcean = (x: number, y: number): boolean => {
     if (x < margin || x >= W - margin || y < margin || y >= H - margin) return false;
     if (bridgeGrid[y]?.[x]) return false;
     const t = terrainMatrix[y]?.[x];
-    return t === 'water' || t === 'water_deep';
+    if (t !== 'water' && t !== 'water_deep') return false;
+    if (allowedBoxes && allowedBoxes.length > 0) {
+      return pointInsideParcelRects(x, y, allowedBoxes, 1);
+    }
+    return true;
   };
 
   const oceanSeed = findNearestNavigableOceanSeed(start, isNavigableOcean);
@@ -3467,10 +4098,6 @@ function sanitizeBridgeSliversOnce(
     const t = terrainMatrix[y]?.[x];
     return t === 'water' || t === 'water_deep';
   };
-  const bridgeLookup = {
-    isBridge: (x: number, y: number): boolean => Boolean(bridgeGrid[y]?.[x]),
-    isWater: (x: number, y: number): boolean => x < 0 || x >= W || y < 0 || y >= H || isWater(x, y)
-  };
   const tryExtendBridge = (x: number, y: number, isSilence: boolean): boolean => {
     if (x <= 1 || x >= W - 2 || y <= 1 || y >= H - 2) return false;
     if (bridgeGrid[y]?.[x] || !isWater(x, y)) return false;
@@ -3491,15 +4118,20 @@ function sanitizeBridgeSliversOnce(
       const bW = Boolean(bridgeGrid[y]?.[x - 1]);
       const bE = Boolean(bridgeGrid[y]?.[x + 1]);
       if ((bN || bS) && (bW || bE)) continue;
-      if (isValidFishingBalcony(bridgeLookup, x, y)) continue;
       const isSilence = silenceBridgeKeys.has(`${x}_${y}`);
+      const hSliverGrazesShore =
+        !isSilence && !bN && !bS && (!isWater(x, y - 1) || !isWater(x, y + 1));
+      const vSliverGrazesShore =
+        !isSilence && !bW && !bE && (!isWater(x - 1, y) || !isWater(x + 1, y));
       const extended =
-        (!bN &&
+        !hSliverGrazesShore &&
+        !vSliverGrazesShore &&
+        ((!bN &&
           !bS &&
           (tryExtendBridge(x, y - 1, isSilence) || tryExtendBridge(x, y + 1, isSilence))) ||
-        (!bW &&
-          !bE &&
-          (tryExtendBridge(x - 1, y, isSilence) || tryExtendBridge(x + 1, y, isSilence)));
+          (!bW &&
+            !bE &&
+            (tryExtendBridge(x - 1, y, isSilence) || tryExtendBridge(x + 1, y, isSilence))));
       if (extended) {
         changed = true;
         continue;
@@ -3512,6 +4144,324 @@ function sanitizeBridgeSliversOnce(
     }
   }
   return changed;
+}
+
+function isAllBridge3x3BoxAt(
+  bridgeGrid: readonly (readonly boolean[])[],
+  rx: number,
+  ry: number
+): boolean {
+  for (let dy = 0; dy < 3; dy++) {
+    for (let dx = 0; dx < 3; dx++) {
+      if (!bridgeGrid[ry + dy]?.[rx + dx]) return false;
+    }
+  }
+  return true;
+}
+
+function isBridgeCellIn3x3Deck(
+  bridgeGrid: readonly (readonly boolean[])[],
+  cx: number,
+  cy: number
+): boolean {
+  for (let ry = cy - 2; ry <= cy; ry++) {
+    for (let rx = cx - 2; rx <= cx; rx++) {
+      if (isAllBridge3x3BoxAt(bridgeGrid, rx, ry)) return true;
+    }
+  }
+  return false;
+}
+
+function findDeadEndSilenceCapPair(
+  bridgeGrid: readonly (readonly boolean[])[],
+  terrainMatrix: readonly (readonly WaterTerrainKind[])[],
+  x: number,
+  y: number
+): readonly [number, number] | null {
+  const isWater = (cx: number, cy: number): boolean => {
+    const t = terrainMatrix[cy]?.[cx];
+    return t === 'water' || t === 'water_deep';
+  };
+  const isFreeWater = (cx: number, cy: number): boolean => !bridgeGrid[cy]?.[cx] && isWater(cx, cy);
+
+  if (bridgeGrid[y]?.[x + 1] && !isBridgeCellIn3x3Deck(bridgeGrid, x + 1, y)) {
+    const flanksOpen = isFreeWater(x - 1, y) && isFreeWater(x + 2, y);
+    if (
+      flanksOpen &&
+      isFreeWater(x, y + 1) &&
+      isFreeWater(x + 1, y + 1) &&
+      bridgeGrid[y - 1]?.[x] &&
+      bridgeGrid[y - 1]?.[x + 1]
+    ) {
+      return [x + 1, y];
+    }
+    if (
+      flanksOpen &&
+      isFreeWater(x, y - 1) &&
+      isFreeWater(x + 1, y - 1) &&
+      bridgeGrid[y + 1]?.[x] &&
+      bridgeGrid[y + 1]?.[x + 1]
+    ) {
+      return [x + 1, y];
+    }
+  }
+
+  if (bridgeGrid[y + 1]?.[x] && !isBridgeCellIn3x3Deck(bridgeGrid, x, y + 1)) {
+    const flanksOpen = isFreeWater(x, y - 1) && isFreeWater(x, y + 2);
+    if (
+      flanksOpen &&
+      isFreeWater(x + 1, y) &&
+      isFreeWater(x + 1, y + 1) &&
+      bridgeGrid[y]?.[x - 1] &&
+      bridgeGrid[y + 1]?.[x - 1]
+    ) {
+      return [x, y + 1];
+    }
+    if (
+      flanksOpen &&
+      isFreeWater(x - 1, y) &&
+      isFreeWater(x - 1, y + 1) &&
+      bridgeGrid[y]?.[x + 1] &&
+      bridgeGrid[y + 1]?.[x + 1]
+    ) {
+      return [x, y + 1];
+    }
+  }
+  return null;
+}
+
+function pruneDeadEndSilenceBridgeCapsOnce(
+  board: WorldOccupancyBoard,
+  pathGrid: boolean[][],
+  bridgeGrid: boolean[][],
+  continent: ContinentMapResult,
+  portDockBridgeKeys: ReadonlySet<string>,
+  silenceBridgeKeys: Set<string>
+): boolean {
+  const { width: W, height: H, terrainMatrix } = continent;
+  let changed = false;
+  for (let y = 2; y < H - 2; y++) {
+    for (let x = 2; x < W - 2; x++) {
+      const key = `${x}_${y}`;
+      if (!bridgeGrid[y]?.[x] || !silenceBridgeKeys.has(key) || portDockBridgeKeys.has(key)) {
+        continue;
+      }
+      if (isBridgeCellIn3x3Deck(bridgeGrid, x, y)) continue;
+      const partner = findDeadEndSilenceCapPair(bridgeGrid, terrainMatrix, x, y);
+      if (!partner) continue;
+      const [px, py] = partner;
+      const pKey = `${px}_${py}`;
+      if (portDockBridgeKeys.has(pKey)) continue;
+      bridgeGrid[y]![x] = false;
+      pathGrid[y]![x] = false;
+      silenceBridgeKeys.delete(key);
+      board.setOwner(x, y, 'ocean');
+      bridgeGrid[py]![px] = false;
+      pathGrid[py]![px] = false;
+      silenceBridgeKeys.delete(pKey);
+      board.setOwner(px, py, 'ocean');
+      changed = true;
+    }
+  }
+  return changed;
+}
+
+interface InlandBridgeComponentInfo {
+  readonly cells: readonly number[];
+  readonly minX: number;
+  readonly maxX: number;
+  readonly minY: number;
+  readonly maxY: number;
+  readonly landN: number;
+  readonly landS: number;
+  readonly landW: number;
+  readonly landE: number;
+  readonly isSpecial: boolean;
+}
+
+function collectInlandBridgeComponent(
+  start: number,
+  bridgeGrid: readonly (readonly boolean[])[],
+  terrainMatrix: readonly (readonly WaterTerrainKind[])[],
+  portDockBridgeKeys: ReadonlySet<string>,
+  silenceBridgeKeys: ReadonlySet<string>,
+  W: number,
+  H: number,
+  seen: Uint8Array
+): InlandBridgeComponentInfo {
+  const isWater = (cx: number, cy: number): boolean => {
+    const t = terrainMatrix[cy]?.[cx];
+    return t === 'water' || t === 'water_deep';
+  };
+  const isDryLand = (cx: number, cy: number): boolean =>
+    cx >= 0 && cx < W && cy >= 0 && cy < H && !bridgeGrid[cy]?.[cx] && !isWater(cx, cy);
+
+  const cells: number[] = [start];
+  seen[start] = 1;
+  let isSpecial = false;
+  let minX = start % W;
+  let maxX = minX;
+  let minY = Math.floor(start / W);
+  let maxY = minY;
+
+  for (let i = 0; i < cells.length; i++) {
+    const cur = cells[i]!;
+    const cx = cur % W;
+    const cy = Math.floor(cur / W);
+    const key = `${cx}_${cy}`;
+    if (portDockBridgeKeys.has(key) || silenceBridgeKeys.has(key)) isSpecial = true;
+    if (cx < minX) minX = cx;
+    if (cx > maxX) maxX = cx;
+    if (cy < minY) minY = cy;
+    if (cy > maxY) maxY = cy;
+    for (const [dx, dy] of [
+      [1, 0],
+      [-1, 0],
+      [0, 1],
+      [0, -1]
+    ] as const) {
+      const nx = cx + dx;
+      const ny = cy + dy;
+      if (nx >= 0 && nx < W && ny >= 0 && ny < H && bridgeGrid[ny]?.[nx] && !seen[ny * W + nx]) {
+        seen[ny * W + nx] = 1;
+        cells.push(ny * W + nx);
+      }
+    }
+  }
+
+  let landN = 0;
+  let landS = 0;
+  let landW = 0;
+  let landE = 0;
+  for (const cur of cells) {
+    const cx = cur % W;
+    const cy = Math.floor(cur / W);
+    if (isDryLand(cx, cy - 1)) landN++;
+    if (isDryLand(cx, cy + 1)) landS++;
+    if (isDryLand(cx - 1, cy)) landW++;
+    if (isDryLand(cx + 1, cy)) landE++;
+  }
+
+  return { cells, minX, maxX, minY, maxY, landN, landS, landW, landE, isSpecial };
+}
+
+function resolveShoreGrazingInlandDir(
+  info: InlandBridgeComponentInfo
+): readonly [number, number] | null {
+  if (info.isSpecial) return null;
+  const bw = info.maxX - info.minX + 1;
+  const bh = info.maxY - info.minY + 1;
+  const horizBroadside =
+    bw >= bh &&
+    bw >= 3 &&
+    ((info.landN >= Math.ceil(bw * 0.5) && info.landS === 0) ||
+      (info.landS >= Math.ceil(bw * 0.5) && info.landN === 0));
+  if (horizBroadside) {
+    return info.landS > info.landN ? [0, 1] : [0, -1];
+  }
+  const vertBroadside =
+    bh > bw &&
+    bh >= 3 &&
+    ((info.landW >= Math.ceil(bh * 0.5) && info.landE === 0) ||
+      (info.landE >= Math.ceil(bh * 0.5) && info.landW === 0));
+  if (vertBroadside) {
+    return info.landE > info.landW ? [1, 0] : [-1, 0];
+  }
+  const cornerNibble =
+    bw <= 2 &&
+    bh <= 2 &&
+    !(info.landN > 0 && info.landS > 0) &&
+    !(info.landW > 0 && info.landE > 0) &&
+    (info.landN > 0 || info.landS > 0) &&
+    (info.landW > 0 || info.landE > 0);
+  if (cornerNibble) {
+    return info.landS > info.landN ? [0, 1] : [0, -1];
+  }
+  return null;
+}
+
+function stampInlandDryBypassForGrazedBridge(
+  info: InlandBridgeComponentInfo,
+  inlandDir: readonly [number, number],
+  board: WorldOccupancyBoard,
+  pathGrid: boolean[][],
+  bridgeGrid: readonly (readonly boolean[])[],
+  continent: ContinentMapResult,
+  buildingMask: readonly (readonly boolean[])[],
+  stairBottomSet: ReadonlySet<string>
+): void {
+  const { width: W, height: H, terrainMatrix, heightmap } = continent;
+  const [dx, dy] = inlandDir;
+  const tryMarkDryRoad = (rx: number, ry: number): void => {
+    if (rx <= 1 || rx >= W - 2 || ry <= 1 || ry >= H - 2) return;
+    if (terrainMatrix[ry]?.[rx] !== 'grass' || bridgeGrid[ry]?.[rx] || buildingMask[ry]?.[rx]) {
+      return;
+    }
+    if (isBlockedPathElevationCell(heightmap, stairBottomSet, rx, ry)) return;
+    const owner = board.getOwner(rx, ry);
+    if (owner === 'building' || owner === 'mountain_cliff' || owner === 'mountain_stair') return;
+    pathGrid[ry]![rx] = true;
+    board.setOwner(rx, ry, 'road');
+  };
+
+  for (const cur of info.cells) {
+    const cx = cur % W;
+    const cy = Math.floor(cur / W);
+    const nx = cx + dx;
+    const ny = cy + dy;
+    if (terrainMatrix[ny]?.[nx] !== 'grass') continue;
+    tryMarkDryRoad(nx, ny);
+    tryMarkDryRoad(nx + dx, ny + dy);
+  }
+}
+
+function pruneShoreGrazingInlandBridges(
+  board: WorldOccupancyBoard,
+  pathGrid: boolean[][],
+  bridgeGrid: boolean[][],
+  continent: ContinentMapResult,
+  portDockBridgeKeys: ReadonlySet<string>,
+  silenceBridgeKeys: ReadonlySet<string>,
+  buildingMask: readonly (readonly boolean[])[],
+  stairBottomSet: ReadonlySet<string>
+): void {
+  const { width: W, height: H, terrainMatrix } = continent;
+  const seen = new Uint8Array(W * H);
+  for (let y = 1; y < H - 1; y++) {
+    for (let x = 1; x < W - 1; x++) {
+      const start = y * W + x;
+      if (!bridgeGrid[y]?.[x] || seen[start]) continue;
+      const info = collectInlandBridgeComponent(
+        start,
+        bridgeGrid,
+        terrainMatrix,
+        portDockBridgeKeys,
+        silenceBridgeKeys,
+        W,
+        H,
+        seen
+      );
+      const inlandDir = resolveShoreGrazingInlandDir(info);
+      if (!inlandDir) continue;
+      for (const cur of info.cells) {
+        const cx = cur % W;
+        const cy = Math.floor(cur / W);
+        bridgeGrid[cy]![cx] = false;
+        pathGrid[cy]![cx] = false;
+        board.setOwner(cx, cy, 'ocean');
+      }
+      stampInlandDryBypassForGrazedBridge(
+        info,
+        inlandDir,
+        board,
+        pathGrid,
+        bridgeGrid,
+        continent,
+        buildingMask,
+        stairBottomSet
+      );
+    }
+  }
 }
 
 function sanitizeDirtPathSliversOnce(
@@ -3561,6 +4511,9 @@ function sanitizeDirtPathSliversOnce(
   };
 
   let changed = false;
+  // Sub-pass A: Resolve invalid non-grass cells & 1-tile slivers FIRST across the whole grid so a
+  // single protruding cell against diagonal sand (e.g. a bridge landing) never triggers a reverse
+  // `droppedInner` cascade on its healthy 2-wide neighbor before the sliver is trimmed.
   for (let y = 1; y < H - 1; y++) {
     for (let x = 1; x < W - 1; x++) {
       if (!pathGrid[y]?.[x] || bridgeGrid[y]?.[x] || buildingMask[y]?.[x]) continue;
@@ -3575,13 +4528,32 @@ function sanitizeDirtPathSliversOnce(
       const e = isNeighborConnectedPath(x + 1, y);
       const isVertSliver = !w && !e;
       const isHorizSliver = !n && !s;
+      if (!isVertSliver && !isHorizSliver) continue;
+      const touchesLateralSandVert =
+        terrainMatrix[y]?.[x - 1] === 'sand' || terrainMatrix[y]?.[x + 1] === 'sand';
+      const touchesLateralSandHoriz =
+        terrainMatrix[y - 1]?.[x] === 'sand' || terrainMatrix[y + 1]?.[x] === 'sand';
       const widenedSliver =
-        (isVertSliver && (tryWiden(x - 1, y) || tryWiden(x + 1, y))) ||
-        (isHorizSliver && (tryWiden(x, y - 1) || tryWiden(x, y + 1)));
+        (isVertSliver && !touchesLateralSandVert && (tryWiden(x - 1, y) || tryWiden(x + 1, y))) ||
+        (isHorizSliver && !touchesLateralSandHoriz && (tryWiden(x, y - 1) || tryWiden(x, y + 1)));
       if (widenedSliver) {
         changed = true;
         continue;
       }
+      clearCell(x, y);
+      changed = true;
+    }
+  }
+  if (changed) return true;
+
+  // Sub-pass B: Resolve diagonal pinches & dropped inner corners only once all 1-tile slivers are gone.
+  for (let y = 1; y < H - 1; y++) {
+    for (let x = 1; x < W - 1; x++) {
+      if (!pathGrid[y]?.[x] || bridgeGrid[y]?.[x] || buildingMask[y]?.[x]) continue;
+      const n = isNeighborConnectedPath(x, y - 1);
+      const s = isNeighborConnectedPath(x, y + 1);
+      const w = isNeighborConnectedPath(x - 1, y);
+      const e = isNeighborConnectedPath(x + 1, y);
       const nw = isNeighborConnectedPath(x - 1, y - 1);
       const ne = isNeighborConnectedPath(x + 1, y - 1);
       const sw = isNeighborConnectedPath(x - 1, y + 1);
@@ -3604,13 +4576,336 @@ function sanitizeDirtPathSliversOnce(
         continue;
       }
       const pinch = (se && !e && !s) || (sw && !w && !s) || (nw && !w && !n) || (ne && !e && !n);
-      if (isVertSliver || isHorizSliver || pinch || droppedInner) {
+      const filledPinch =
+        pinch &&
+        ((se && !e && !s && (tryWiden(x + 1, y) || tryWiden(x, y + 1))) ||
+          (sw && !w && !s && (tryWiden(x - 1, y) || tryWiden(x, y + 1))) ||
+          (nw && !w && !n && (tryWiden(x - 1, y) || tryWiden(x, y - 1))) ||
+          (ne && !e && !n && (tryWiden(x + 1, y) || tryWiden(x, y - 1))));
+      if (filledPinch) {
+        changed = true;
+        continue;
+      }
+      if (pinch || droppedInner) {
         clearCell(x, y);
         changed = true;
       }
     }
   }
   return changed;
+}
+
+const MIN_CONNECTED_DIRT_PATH_CELLS = 8 as const;
+
+function collectDirtPathComponent(
+  startX: number,
+  startY: number,
+  pathGrid: readonly (readonly boolean[])[],
+  bridgeGrid: readonly (readonly boolean[])[],
+  visited: Uint8Array,
+  width: number,
+  height: number
+): { readonly comp: readonly number[]; readonly touchesBridge: boolean } {
+  const start = startY * width + startX;
+  const comp: number[] = [start];
+  visited[start] = 1;
+  let touchesBridge = false;
+  for (let i = 0; i < comp.length; i++) {
+    const ci = comp[i]!;
+    const cx = ci % width;
+    const cy = Math.floor(ci / width);
+    for (const [dx, dy] of [
+      [1, 0],
+      [-1, 0],
+      [0, 1],
+      [0, -1]
+    ] as const) {
+      const nx = cx + dx;
+      const ny = cy + dy;
+      if (nx < 0 || nx >= width || ny < 0 || ny >= height) continue;
+      if (bridgeGrid[ny]?.[nx]) {
+        touchesBridge = true;
+        continue;
+      }
+      const ni = ny * width + nx;
+      if (!visited[ni] && pathGrid[ny]?.[nx]) {
+        visited[ni] = 1;
+        comp.push(ni);
+      }
+    }
+  }
+  return { comp, touchesBridge };
+}
+
+function pruneOrphanDirtPathBlotches(
+  board: WorldOccupancyBoard,
+  pathGrid: boolean[][],
+  bridgeGrid: readonly (readonly boolean[])[],
+  width: number,
+  height: number
+): void {
+  const visited = new Uint8Array(width * height);
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      if (visited[y * width + x] || !pathGrid[y]?.[x] || bridgeGrid[y]?.[x]) continue;
+      const { comp, touchesBridge } = collectDirtPathComponent(
+        x,
+        y,
+        pathGrid,
+        bridgeGrid,
+        visited,
+        width,
+        height
+      );
+      if (touchesBridge || comp.length >= MIN_CONNECTED_DIRT_PATH_CELLS) continue;
+      for (const ci of comp) {
+        const cx = ci % width;
+        const cy = Math.floor(ci / width);
+        pathGrid[cy]![cx] = false;
+        if (board.getOwner(cx, cy) === 'road') {
+          board.setOwner(cx, cy, 'grass_open');
+        }
+      }
+    }
+  }
+}
+
+const ABUTMENT_SMOOTH_RADIUS = 4 as const;
+const ABUTMENT_MAX_RECLAIM_PASSES = 6 as const;
+
+function isWaterCellCleanAfterReclaim(
+  isWaterAfter: (x: number, y: number) => boolean,
+  cx: number,
+  cy: number
+): boolean {
+  const n = isWaterAfter(cx, cy - 1);
+  const s = isWaterAfter(cx, cy + 1);
+  const w = isWaterAfter(cx - 1, cy);
+  const e = isWaterAfter(cx + 1, cy);
+  if ((!n && !s) || (!w && !e)) return false;
+  const nw = isWaterAfter(cx - 1, cy - 1);
+  const ne = isWaterAfter(cx + 1, cy - 1);
+  const sw = isWaterAfter(cx - 1, cy + 1);
+  const se = isWaterAfter(cx + 1, cy + 1);
+  if ((se && !e && !s) || (sw && !w && !s) || (nw && !w && !n) || (ne && !e && !n)) return false;
+  const isEdge = !n || !s || !w || !e;
+  const missingDiags =
+    (n && w && !nw ? 1 : 0) +
+    (n && e && !ne ? 1 : 0) +
+    (s && w && !sw ? 1 : 0) +
+    (s && e && !se ? 1 : 0);
+  return !(isEdge && missingDiags >= 1) && missingDiags < 2;
+}
+
+function tryReclaimBridgeAbutmentBank(opts: {
+  readonly continent: ContinentMapResult;
+  readonly board: WorldOccupancyBoard;
+  readonly pathGrid: boolean[][];
+  readonly bridgeGrid: readonly (readonly boolean[])[];
+  readonly wx: number;
+  readonly wy: number;
+  readonly partnerX: number;
+  readonly partnerY: number;
+}): {
+  readonly minX: number;
+  readonly minY: number;
+  readonly maxX: number;
+  readonly maxY: number;
+} | null {
+  const { continent, board, pathGrid, bridgeGrid, wx, wy, partnerX, partnerY } = opts;
+  const { width: W, height: H, terrainMatrix, heightmap } = continent;
+  if (wx < 3 || wx >= W - 3 || wy < 3 || wy >= H - 3) return null;
+  if (
+    terrainMatrix[wy]?.[wx] !== 'water' ||
+    bridgeGrid[wy]?.[wx] ||
+    (heightmap[wy]?.[wx] ?? 0) > 0
+  ) {
+    return null;
+  }
+
+  const reclaim = new Map<string, readonly [number, number]>([[`${wx}_${wy}`, [wx, wy]]]);
+  const isWaterAfter = (cx: number, cy: number): boolean => {
+    if (cx < 0 || cx >= W || cy < 0 || cy >= H) return false;
+    if (reclaim.has(`${cx}_${cy}`)) return false;
+    const t = terrainMatrix[cy]?.[cx];
+    return t === 'water' || t === 'water_deep';
+  };
+
+  for (let pass = 0; pass < ABUTMENT_MAX_RECLAIM_PASSES; pass++) {
+    let added = false;
+    for (
+      let cy = Math.max(2, wy - ABUTMENT_SMOOTH_RADIUS);
+      cy <= Math.min(H - 3, wy + ABUTMENT_SMOOTH_RADIUS);
+      cy++
+    ) {
+      for (
+        let cx = Math.max(2, wx - ABUTMENT_SMOOTH_RADIUS);
+        cx <= Math.min(W - 3, wx + ABUTMENT_SMOOTH_RADIUS);
+        cx++
+      ) {
+        if (!isWaterAfter(cx, cy)) continue;
+        if (isWaterCellCleanAfterReclaim(isWaterAfter, cx, cy)) continue;
+        if (
+          terrainMatrix[cy]?.[cx] !== 'water' ||
+          bridgeGrid[cy]?.[cx] ||
+          (heightmap[cy]?.[cx] ?? 0) > 0
+        ) {
+          return null;
+        }
+        reclaim.set(`${cx}_${cy}`, [cx, cy]);
+        added = true;
+      }
+    }
+    if (!added) break;
+  }
+
+  for (
+    let cy = Math.max(2, wy - ABUTMENT_SMOOTH_RADIUS);
+    cy <= Math.min(H - 3, wy + ABUTMENT_SMOOTH_RADIUS);
+    cy++
+  ) {
+    for (
+      let cx = Math.max(2, wx - ABUTMENT_SMOOTH_RADIUS);
+      cx <= Math.min(W - 3, wx + ABUTMENT_SMOOTH_RADIUS);
+      cx++
+    ) {
+      if (isWaterAfter(cx, cy) && !isWaterCellCleanAfterReclaim(isWaterAfter, cx, cy)) {
+        return null;
+      }
+    }
+  }
+
+  const targetTerrain: WaterTerrainKind =
+    terrainMatrix[partnerY]?.[partnerX] === 'sand' && !pathGrid[partnerY]?.[partnerX]
+      ? 'sand'
+      : 'grass';
+  let minX = wx;
+  let maxX = wx;
+  let minY = wy;
+  let maxY = wy;
+  const nextMatrix: WaterTerrainKind[][] = terrainMatrix.map((row) => [...row]);
+
+  for (const [cx, cy] of reclaim.values()) {
+    nextMatrix[cy]![cx] = targetTerrain;
+    board.setOwner(cx, cy, targetTerrain === 'sand' ? 'beach' : 'grass_open');
+    if (cx < minX) minX = cx;
+    if (cx > maxX) maxX = cx;
+    if (cy < minY) minY = cy;
+    if (cy > maxY) maxY = cy;
+  }
+
+  const nextCells = continent.cells.map((row, y) => {
+    if (y < minY || y > maxY) return row;
+    return row.map((cell, x) => {
+      if (!reclaim.has(`${x}_${y}`)) return cell;
+      return {
+        ...cell,
+        terrain: targetTerrain,
+        isWalkable: true,
+        waterRole: undefined
+      };
+    });
+  });
+
+  const mutableContinent = continent as {
+    terrainMatrix: ContinentMapResult['terrainMatrix'];
+    cells: ContinentMapResult['cells'];
+  };
+  mutableContinent.terrainMatrix = nextMatrix;
+  mutableContinent.cells = nextCells;
+
+  if (targetTerrain === 'grass' && pathGrid[partnerY]?.[partnerX]) {
+    pathGrid[wy]![wx] = true;
+    board.setOwner(wx, wy, 'road');
+  }
+
+  return { minX, minY, maxX, maxY };
+}
+
+function alignBridgeAbutmentsWithBank(
+  board: WorldOccupancyBoard,
+  pathGrid: boolean[][],
+  bridgeGrid: boolean[][],
+  continent: ContinentMapResult,
+  portDockBridgeKeys: ReadonlySet<string>
+): void {
+  const { width: W, height: H, terrainMatrix } = continent;
+  const isWater = (x: number, y: number): boolean => {
+    const t = terrainMatrix[y]?.[x];
+    return t === 'water' || t === 'water_deep';
+  };
+  let dirtyMinX = W;
+  let dirtyMinY = H;
+  let dirtyMaxX = -1;
+  let dirtyMaxY = -1;
+
+  const tryAlignEnd = (ax: number, ay: number, bx: number, by: number): void => {
+    const wA = isWater(ax, ay);
+    const wB = isWater(bx, by);
+    if (wA === wB) return;
+    const wx = wA ? ax : bx;
+    const wy = wA ? ay : by;
+    const px = wA ? bx : ax;
+    const py = wA ? by : ay;
+    const bounds = tryReclaimBridgeAbutmentBank({
+      continent,
+      board,
+      pathGrid,
+      bridgeGrid,
+      wx,
+      wy,
+      partnerX: px,
+      partnerY: py
+    });
+    if (!bounds) return;
+    if (bounds.minX < dirtyMinX) dirtyMinX = bounds.minX;
+    if (bounds.minY < dirtyMinY) dirtyMinY = bounds.minY;
+    if (bounds.maxX > dirtyMaxX) dirtyMaxX = bounds.maxX;
+    if (bounds.maxY > dirtyMaxY) dirtyMaxY = bounds.maxY;
+  };
+
+  for (let y = 2; y < H - 2; y++) {
+    for (let x = 2; x < W - 2; x++) {
+      if (!bridgeGrid[y]?.[x] || portDockBridgeKeys.has(`${x}_${y}`)) continue;
+      const bN = Boolean(bridgeGrid[y - 1]?.[x]);
+      const bS = Boolean(bridgeGrid[y + 1]?.[x]);
+      const bW = Boolean(bridgeGrid[y]?.[x - 1]);
+      const bE = Boolean(bridgeGrid[y]?.[x + 1]);
+
+      if (bE && !bW && !bridgeGrid[y]?.[x + 2]) {
+        if (!bN && !bridgeGrid[y - 1]?.[x + 1] && bS && bridgeGrid[y + 1]?.[x + 1]) {
+          tryAlignEnd(x, y - 1, x + 1, y - 1);
+        }
+        if (!bS && !bridgeGrid[y + 1]?.[x + 1] && bN && bridgeGrid[y - 1]?.[x + 1]) {
+          tryAlignEnd(x, y + 1, x + 1, y + 1);
+        }
+      }
+      if (bS && !bN && !bridgeGrid[y + 2]?.[x]) {
+        if (!bW && !bridgeGrid[y + 1]?.[x - 1] && bE && bridgeGrid[y + 1]?.[x + 1]) {
+          tryAlignEnd(x - 1, y, x - 1, y + 1);
+        }
+        if (!bE && !bridgeGrid[y + 1]?.[x + 1] && bW && bridgeGrid[y + 1]?.[x - 1]) {
+          tryAlignEnd(x + 1, y, x + 1, y + 1);
+        }
+      }
+    }
+  }
+
+  if (dirtyMaxX >= dirtyMinX && dirtyMaxY >= dirtyMinY) {
+    const nextResolvedWater = resolveWaterCoastInBounds(
+      continent.resolvedWater,
+      continent.terrainMatrix,
+      {
+        minX: Math.max(0, dirtyMinX - 1),
+        minY: Math.max(0, dirtyMinY - 1),
+        maxX: Math.min(W - 1, dirtyMaxX + 1),
+        maxY: Math.min(H - 1, dirtyMaxY + 1)
+      },
+      bridgeGrid
+    );
+    (continent as { resolvedWater: ContinentMapResult['resolvedWater'] }).resolvedWater =
+      nextResolvedWater;
+  }
 }
 
 /**
@@ -3632,19 +4927,37 @@ function sanitizePathGridSlivers(
     stairBottomSet.add(`${st.x + 1}_${st.y + 1}`);
   }
   for (let pass = 0; pass < PARCEL_ENGINE_TUNING.sanitizerMaxPasses; pass++) {
-    if (
-      !sanitizeBridgeSliversOnce(
-        board,
-        pathGrid,
-        bridgeGrid,
-        continent,
-        portDockBridgeKeys,
-        silenceBridgeKeys
-      )
-    ) {
+    const fixedSliver = sanitizeBridgeSliversOnce(
+      board,
+      pathGrid,
+      bridgeGrid,
+      continent,
+      portDockBridgeKeys,
+      silenceBridgeKeys
+    );
+    const prunedCap = pruneDeadEndSilenceBridgeCapsOnce(
+      board,
+      pathGrid,
+      bridgeGrid,
+      continent,
+      portDockBridgeKeys,
+      silenceBridgeKeys
+    );
+    if (!fixedSliver && !prunedCap) {
       break;
     }
   }
+  pruneShoreGrazingInlandBridges(
+    board,
+    pathGrid,
+    bridgeGrid,
+    continent,
+    portDockBridgeKeys,
+    silenceBridgeKeys,
+    buildingMask,
+    stairBottomSet
+  );
+  alignBridgeAbutmentsWithBank(board, pathGrid, bridgeGrid, continent, portDockBridgeKeys);
   const clearedCells = new Set<string>();
   for (let pass = 0; pass < PARCEL_ENGINE_TUNING.sanitizerMaxPasses; pass++) {
     if (
@@ -3661,69 +4974,140 @@ function sanitizePathGridSlivers(
       break;
     }
   }
+  pruneOrphanDirtPathBlotches(board, pathGrid, bridgeGrid, continent.width, continent.height);
 }
 
 const SEAGALLOP_SHIP_W = 5 as const;
 const SEAGALLOP_SHIP_H = 3 as const;
+const SEAGALLOP_HALO_PAD = 2 as const;
+const SEAGALLOP_TERMINAL_RIGHT_DX = 7 as const;
+const SEAGALLOP_TERMINAL_WEST_DX = -5 as const;
+const SEAGALLOP_TERMINAL_BASE_DY = 10 as const;
+const SEAGALLOP_TERMINAL_ALT_DY_N = 9 as const;
+const SEAGALLOP_TERMINAL_ALT_DY_S = 11 as const;
+const SEAGALLOP_SMALL_WORLD_DY = 7 as const;
+const SEAGALLOP_SMALL_WORLD_EAST_DX = 8 as const;
+const SEAGALLOP_SMALL_WORLD_WEST_DX = -6 as const;
+
+interface SeagallopCandidate {
+  readonly x: number;
+  readonly y: number;
+  readonly side: 'east' | 'west';
+  readonly file: string;
+}
+
+function canAnchorSeagallopAt(
+  terrainMatrix: readonly (readonly WaterTerrainKind[])[],
+  bridgeGrid: readonly (readonly boolean[])[],
+  cand: SeagallopCandidate,
+  W: number,
+  H: number
+): boolean {
+  if (
+    cand.x < 4 ||
+    cand.x + SEAGALLOP_SHIP_W >= W - 4 ||
+    cand.y < 4 ||
+    cand.y + SEAGALLOP_SHIP_H >= H - 4
+  ) {
+    return false;
+  }
+  // Check hull + 1-tile open-sea margin strictly on outward sides (never inward into Ferry Terminal!)
+  const minDx = cand.side === 'east' ? 0 : -1;
+  const maxDx = cand.side === 'east' ? SEAGALLOP_SHIP_W : SEAGALLOP_SHIP_W - 1;
+  for (let dy = 0; dy <= SEAGALLOP_SHIP_H; dy++) {
+    for (let dx = minDx; dx <= maxDx; dx++) {
+      const cx = cand.x + dx;
+      const cy = cand.y + dy;
+      const t = terrainMatrix[cy]?.[cx];
+      if ((t !== 'water' && t !== 'water_deep') || bridgeGrid[cy]?.[cx]) {
+        return false;
+      }
+    }
+  }
+  return true;
+}
 
 function tryAnchorHarborSeagallopShip(
   terrainMatrix: readonly (readonly WaterTerrainKind[])[],
   bridgeGrid: readonly (readonly boolean[])[],
   portDockOrigin: { readonly x: number; readonly y: number },
+  portVariant: PortLayoutVariant,
   W: number,
   H: number,
   shipOccupiedKeys: Set<string>,
   surfWaypoints: { readonly x: number; readonly y: number }[],
-  microVignettes: MicroVignette[]
+  microVignettes: MicroVignette[],
+  isLargeWorld: boolean
 ): void {
-  const candidates: readonly { readonly x: number; readonly y: number; readonly file: string }[] = [
-    {
-      x: portDockOrigin.x + 8,
-      y: portDockOrigin.y + 7,
-      file: 'poke_ship_seagallop_east.png'
-    },
-    {
-      x: portDockOrigin.x - 6,
-      y: portDockOrigin.y + 7,
-      file: 'poke_ship_seagallop_west.png'
-    },
-    {
-      x: portDockOrigin.x + 9,
-      y: portDockOrigin.y + 9,
-      file: 'poke_ship_seagallop_east.png'
-    },
-    {
-      x: portDockOrigin.x - 7,
-      y: portDockOrigin.y + 9,
-      file: 'poke_ship_seagallop_west.png'
-    }
-  ];
-
-  for (const cand of candidates) {
-    if (
-      cand.x < 4 ||
-      cand.x + SEAGALLOP_SHIP_W >= W - 4 ||
-      cand.y < 4 ||
-      cand.y + SEAGALLOP_SHIP_H >= H - 4
-    ) {
-      continue;
-    }
-    let allOpenWater = true;
-    for (let dy = -1; dy <= SEAGALLOP_SHIP_H && allOpenWater; dy++) {
-      for (let dx = -1; dx <= SEAGALLOP_SHIP_W; dx++) {
-        const cx = cand.x + dx;
-        const cy = cand.y + dy;
-        const t = terrainMatrix[cy]?.[cx];
-        if ((t !== 'water' && t !== 'water_deep') || bridgeGrid[cy]?.[cx]) {
-          allOpenWater = false;
-          break;
+  const eastCandidates: readonly SeagallopCandidate[] = isLargeWorld
+    ? [
+        {
+          x: portDockOrigin.x + SEAGALLOP_TERMINAL_RIGHT_DX,
+          y: portDockOrigin.y + SEAGALLOP_TERMINAL_BASE_DY,
+          side: 'east',
+          file: 'poke_ship_seagallop_east.png'
+        },
+        {
+          x: portDockOrigin.x + SEAGALLOP_TERMINAL_RIGHT_DX,
+          y: portDockOrigin.y + SEAGALLOP_TERMINAL_ALT_DY_N,
+          side: 'east',
+          file: 'poke_ship_seagallop_east.png'
+        },
+        {
+          x: portDockOrigin.x + SEAGALLOP_TERMINAL_RIGHT_DX,
+          y: portDockOrigin.y + SEAGALLOP_TERMINAL_ALT_DY_S,
+          side: 'east',
+          file: 'poke_ship_seagallop_east.png'
         }
-      }
-    }
-    if (!allOpenWater) continue;
+      ]
+    : [
+        {
+          x: portDockOrigin.x + SEAGALLOP_SMALL_WORLD_EAST_DX,
+          y: portDockOrigin.y + SEAGALLOP_SMALL_WORLD_DY,
+          side: 'east',
+          file: 'poke_ship_seagallop_east.png'
+        }
+      ];
+  const westCandidates: readonly SeagallopCandidate[] = isLargeWorld
+    ? [
+        {
+          x: portDockOrigin.x + SEAGALLOP_TERMINAL_WEST_DX,
+          y: portDockOrigin.y + SEAGALLOP_TERMINAL_BASE_DY,
+          side: 'west',
+          file: 'poke_ship_seagallop_west.png'
+        },
+        {
+          x: portDockOrigin.x + SEAGALLOP_TERMINAL_WEST_DX,
+          y: portDockOrigin.y + SEAGALLOP_TERMINAL_ALT_DY_N,
+          side: 'west',
+          file: 'poke_ship_seagallop_west.png'
+        },
+        {
+          x: portDockOrigin.x + SEAGALLOP_TERMINAL_WEST_DX,
+          y: portDockOrigin.y + SEAGALLOP_TERMINAL_ALT_DY_S,
+          side: 'west',
+          file: 'poke_ship_seagallop_west.png'
+        }
+      ]
+    : [
+        {
+          x: portDockOrigin.x + SEAGALLOP_SMALL_WORLD_WEST_DX,
+          y: portDockOrigin.y + SEAGALLOP_SMALL_WORLD_DY,
+          side: 'west',
+          file: 'poke_ship_seagallop_west.png'
+        }
+      ];
+  const candidates =
+    portVariant === 'lighthouse_harbor'
+      ? [...westCandidates, ...eastCandidates]
+      : [...eastCandidates, ...westCandidates];
 
-    for (let dy = -1; dy <= SEAGALLOP_SHIP_H; dy++) {
-      for (let dx = -1; dx <= SEAGALLOP_SHIP_W; dx++) {
+  const haloPad = isLargeWorld ? SEAGALLOP_HALO_PAD : 1;
+  for (const cand of candidates) {
+    if (!canAnchorSeagallopAt(terrainMatrix, bridgeGrid, cand, W, H)) continue;
+
+    for (let dy = -haloPad; dy < SEAGALLOP_SHIP_H + haloPad; dy++) {
+      for (let dx = -haloPad; dx < SEAGALLOP_SHIP_W + haloPad; dx++) {
         shipOccupiedKeys.add(`${cand.x + dx}_${cand.y + dy}`);
       }
     }
@@ -3736,6 +5120,419 @@ function tryAnchorHarborSeagallopShip(
     });
     return;
   }
+}
+
+function canPaintTrailCell(
+  board: WorldOccupancyBoard,
+  terrainMatrix: readonly (readonly WaterTerrainKind[])[],
+  x: number,
+  y: number
+): boolean {
+  if (!board.inBounds(x, y)) return false;
+  const terr = terrainMatrix[y]?.[x];
+  if (terr !== 'grass') return false;
+  const own = board.getOwner(x, y);
+  return (
+    own === 'grass_open' ||
+    own === 'road' ||
+    own === 'doorstep' ||
+    own === 'plaza' ||
+    own === 'tall_grass' ||
+    own === 'flower'
+  );
+}
+
+function markEmptyRouteHalo(board: WorldOccupancyBoard, px: number, py: number): void {
+  for (let zy = py - 1; zy <= py + 1; zy++) {
+    for (let zx = px - 1; zx <= px + 1; zx++) {
+      if (board.inBounds(zx, zy) && board.getZone(zx, zy) === 'none') {
+        board.markZone({ x: zx, y: zy, w: 1, h: 1 }, 'route_box');
+      }
+    }
+  }
+}
+
+function stampTwoWideGrassConnector(
+  board: WorldOccupancyBoard,
+  pathGrid: boolean[][],
+  terrainMatrix: readonly (readonly WaterTerrainKind[])[],
+  fromX: number,
+  fromY: number,
+  toX: number,
+  toY: number
+): void {
+  const stamp2x2 = (cx: number, cy: number): void => {
+    for (let dy = 0; dy <= 1; dy++) {
+      for (let dx = 0; dx <= 1; dx++) {
+        const px = cx + dx;
+        const py = cy + dy;
+        if (!canPaintTrailCell(board, terrainMatrix, px, py)) continue;
+        pathGrid[py]![px] = true;
+        if (board.getOwner(px, py) !== 'plaza' && board.getOwner(px, py) !== 'doorstep') {
+          board.setOwner(px, py, 'road');
+        }
+        markEmptyRouteHalo(board, px, py);
+      }
+    }
+  };
+  let cx = fromX;
+  let cy = fromY;
+  stamp2x2(cx, cy);
+  while (cx !== toX) {
+    cx += cx < toX ? 1 : -1;
+    stamp2x2(cx, cy);
+  }
+  while (cy !== toY) {
+    cy += cy < toY ? 1 : -1;
+    stamp2x2(cx, cy);
+  }
+}
+
+function findNearestRoadTarget(
+  board: WorldOccupancyBoard,
+  pathGrid: readonly (readonly boolean[])[],
+  bridgeGrid: readonly (readonly boolean[])[],
+  originX: number,
+  originY: number,
+  maxRadius: number
+): { readonly x: number; readonly y: number } | null {
+  let best: { x: number; y: number; dist: number } | null = null;
+  for (let dy = -maxRadius; dy <= maxRadius; dy++) {
+    for (let dx = -maxRadius; dx <= maxRadius; dx++) {
+      const tx = originX + dx;
+      const ty = originY + dy;
+      if (!board.inBounds(tx, ty)) continue;
+      if (!pathGrid[ty]?.[tx] || bridgeGrid[ty]?.[tx]) continue;
+      const dist = Math.abs(dx) + Math.abs(dy);
+      if (dist === 0) continue;
+      if (!best || dist < best.dist) {
+        best = { x: tx, y: ty, dist };
+      }
+    }
+  }
+  return best;
+}
+
+function connectSilenceBridgeShoreHeads(
+  board: WorldOccupancyBoard,
+  pathGrid: boolean[][],
+  bridgeGrid: readonly (readonly boolean[])[],
+  terrainMatrix: readonly (readonly WaterTerrainKind[])[],
+  silenceBridgeKeys: ReadonlySet<string>
+): boolean {
+  let stampedAny = false;
+  const cardinals: readonly (readonly [number, number])[] = [
+    [1, 0],
+    [-1, 0],
+    [0, 1],
+    [0, -1]
+  ];
+  for (const key of silenceBridgeKeys) {
+    const [xs, ys] = key.split('_');
+    const bx = Number(xs);
+    const by = Number(ys);
+    for (const [dx, dy] of cardinals) {
+      const nx = bx + dx;
+      const ny = by + dy;
+      const terr = terrainMatrix[ny]?.[nx];
+      if (!terr || terr === 'water' || terr === 'water_deep' || bridgeGrid[ny]?.[nx]) continue;
+
+      let alreadyLinked = false;
+      for (let step = 1; step <= PARCEL_ENGINE_TUNING.silenceShoreDirectSteps; step++) {
+        if (pathGrid[by + dy * step]?.[bx + dx * step]) {
+          alreadyLinked = true;
+          break;
+        }
+      }
+      if (alreadyLinked) continue;
+
+      let grassLanding: { x: number; y: number } | null = null;
+      const perpDx = dy !== 0 ? (silenceBridgeKeys.has(`${bx + 1}_${by}`) ? 1 : -1) : 0;
+      const perpDy = dx !== 0 ? (silenceBridgeKeys.has(`${bx}_${by + 1}`) ? 1 : -1) : 0;
+      for (let step = 1; step <= PARCEL_ENGINE_TUNING.silenceShoreMaxGrassScan; step++) {
+        const sx = bx + dx * step;
+        const sy = by + dy * step;
+        if (!board.inBounds(sx, sy)) break;
+        const ax = dx < 0 ? sx - 1 : Math.min(sx, sx + perpDx);
+        const ay = dy < 0 ? sy - 1 : Math.min(sy, sy + perpDy);
+        if (
+          canPaintTrailCell(board, terrainMatrix, ax, ay) &&
+          canPaintTrailCell(board, terrainMatrix, ax + 1, ay) &&
+          canPaintTrailCell(board, terrainMatrix, ax, ay + 1) &&
+          canPaintTrailCell(board, terrainMatrix, ax + 1, ay + 1)
+        ) {
+          grassLanding = { x: ax, y: ay };
+          break;
+        }
+      }
+      if (!grassLanding) {
+        if (board.inBounds(nx, ny)) {
+          pathGrid[ny]![nx] = true;
+          stampedAny = true;
+        }
+        continue;
+      }
+
+      const target = findNearestRoadTarget(
+        board,
+        pathGrid,
+        bridgeGrid,
+        grassLanding.x,
+        grassLanding.y,
+        PARCEL_ENGINE_TUNING.silenceShoreRoadSearchRadius
+      );
+      if (target) {
+        stampTwoWideGrassConnector(
+          board,
+          pathGrid,
+          terrainMatrix,
+          grassLanding.x,
+          grassLanding.y,
+          target.x,
+          target.y
+        );
+      } else {
+        stampTwoWideGrassConnector(
+          board,
+          pathGrid,
+          terrainMatrix,
+          grassLanding.x,
+          grassLanding.y,
+          grassLanding.x,
+          grassLanding.y
+        );
+      }
+      stampedAny = true;
+    }
+  }
+  return stampedAny;
+}
+
+function ensureCaveMouthRoadAlignment(
+  board: WorldOccupancyBoard,
+  pathGrid: boolean[][],
+  bridgeGrid: readonly (readonly boolean[])[],
+  terrainMatrix: readonly (readonly WaterTerrainKind[])[],
+  caveSites: readonly SculptedCaveSite[]
+): void {
+  for (const site of caveSites) {
+    const landingX = site.x;
+    const landingY = site.y + 2;
+    if (!canPaintTrailCell(board, terrainMatrix, landingX, landingY)) continue;
+    const target = findNearestRoadTarget(
+      board,
+      pathGrid,
+      bridgeGrid,
+      landingX,
+      landingY,
+      PARCEL_ENGINE_TUNING.caveTrailSearchRadius
+    );
+    if (target) {
+      stampTwoWideGrassConnector(
+        board,
+        pathGrid,
+        terrainMatrix,
+        landingX,
+        landingY,
+        target.x,
+        target.y
+      );
+    }
+  }
+}
+
+const HARBOR_PIER_WING_EXTRA_H_SMALL = 2 as const;
+const HARBOR_PIER_WING_EXTRA_H_LARGE = 4 as const;
+const MOSAIC_OVERLAP_MIN_DIM_SMALL = 8 as const;
+const MOSAIC_OVERLAP_MIN_DIM_LARGE = 10 as const;
+
+function buildHarborPortWingBox(
+  cityBox: RectBox,
+  portDockOrigin: { readonly x: number; readonly y: number },
+  size: ParcelBoxWorldSize
+): ParcelBoxRect {
+  const extraH = isFreeLayoutWorldSize(size)
+    ? HARBOR_PIER_WING_EXTRA_H_LARGE
+    : HARBOR_PIER_WING_EXTRA_H_SMALL;
+  return {
+    x: portDockOrigin.x - 2,
+    y: cityBox.y + cityBox.h,
+    w: PARCEL_ENGINE_TUNING.portDockW + 4,
+    h: portDockOrigin.y + PARCEL_ENGINE_TUNING.portDockH + extraH - (cityBox.y + cityBox.h)
+  };
+}
+
+function buildCaveEntrancePoi(
+  site: SculptedCaveSite,
+  index: number,
+  massifs: ParcelRegionBlueprint['massifs']
+): POINode {
+  const caveId = site.id ?? (`cave_mountain_${index + 1}` as DisplayText);
+  const matchedMassif = massifs.find(
+    (m) =>
+      !m.isLeaguePlateau &&
+      site.x >= m.box.x - 2 &&
+      site.x <= m.box.x + m.box.w + 2 &&
+      site.y >= m.box.y - 2 &&
+      site.y <= m.box.y + m.box.h + 2
+  );
+  return {
+    id: caveId,
+    name: site.name,
+    type: 'cave_entrance',
+    footprint: { width: 1, height: 2 },
+    terrainPreference: 'mountain_wall',
+    gridX: site.x,
+    gridY: site.y,
+    elevation: 0,
+    facing: 'south',
+    parcelBox: matchedMassif?.box,
+    transitPairId: site.transitPairId,
+    isTransitCaveEntry: site.isTransitCaveEntry,
+    isTransitCaveExit: site.isTransitCaveExit,
+    transitTargetId: site.transitTargetId
+  };
+}
+
+function resolveCaveRouteTargetNodeId(
+  rSpec: ParcelRegionBlueprint['routes'][number],
+  cavePois: readonly POINode[]
+): DisplayText {
+  if (rSpec.fromId !== rSpec.toId || cavePois.length === 0 || rSpec.pathWaypoints.length === 0) {
+    return rSpec.toId;
+  }
+  const firstWp = rSpec.pathWaypoints[0]!;
+  const lastWp = rSpec.pathWaypoints[rSpec.pathWaypoints.length - 1]!;
+  let bestCave: POINode | null = null;
+  let bestDist = Number.POSITIVE_INFINITY;
+  for (const cp of cavePois) {
+    const d = Math.min(
+      Math.hypot(cp.gridX - firstWp.x, cp.gridY - firstWp.y),
+      Math.hypot(cp.gridX - lastWp.x, cp.gridY - lastWp.y)
+    );
+    if (d < bestDist) {
+      bestDist = d;
+      bestCave = cp;
+    }
+  }
+  return bestCave ? bestCave.id : rSpec.toId;
+}
+
+function preNormalizeBlueprintLandRoutes(
+  bp: ParcelRegionBlueprint,
+  caveSites: readonly SculptedCaveSite[],
+  size: ParcelBoxWorldSize
+): readonly ParcelRegionBlueprint['routes'][number][] {
+  const W = bp.width;
+  const H = bp.height;
+  const minDim = isFreeLayoutWorldSize(size)
+    ? MOSAIC_OVERLAP_MIN_DIM_LARGE
+    : MOSAIC_OVERLAP_MIN_DIM_SMALL;
+
+  const stubPois: POINode[] = [];
+  for (const c of bp.cities) {
+    const wing = c.hasPort ? buildHarborPortWingBox(c.box, bp.portDockOrigin, size) : undefined;
+    stubPois.push({
+      id: c.id,
+      name: c.name,
+      type: c.poiType,
+      footprint: { width: c.box.w, height: c.box.h },
+      terrainPreference: 'flat_grass',
+      gridX: c.box.x,
+      gridY: c.box.y,
+      elevation: 0,
+      hasPort: c.hasPort,
+      parcelBox: c.box,
+      parcelBoxes: wing ? [c.box, wing] : undefined
+    });
+  }
+  for (const g of bp.routeGates ?? []) {
+    stubPois.push({
+      id: g.id,
+      name: g.name,
+      type: 'route_gate',
+      footprint: { width: g.width, height: g.height },
+      terrainPreference: 'flat_grass',
+      gridX: g.x,
+      gridY: g.y,
+      elevation: 0
+    });
+  }
+  for (const j of bp.routeJunctions ?? []) {
+    stubPois.push({
+      id: j.id,
+      name: j.name,
+      type: 'route_junction',
+      footprint: { width: 2, height: 2 },
+      terrainPreference: 'flat_grass',
+      gridX: j.x,
+      gridY: j.y,
+      elevation: 0
+    });
+  }
+
+  const stubCavePois: POINode[] = caveSites.map((site, i) =>
+    buildCaveEntrancePoi(site, i, bp.massifs)
+  );
+  stubPois.push(...stubCavePois);
+
+  const stubEdges: RouteEdge[] = bp.routes.map((rSpec) => {
+    const resolvedToNodeId = resolveCaveRouteTargetNodeId(rSpec, stubCavePois);
+    let boxes: readonly ParcelBoxRect[] = rSpec.segments;
+    for (const gate of bp.routeGates ?? []) {
+      if (rSpec.fromId === gate.id || resolvedToNodeId === gate.id) {
+        boxes = snapRouteBoxesToGateSeam(boxes, gate);
+      }
+    }
+    const targetCavePoi = stubCavePois.find((cp) => cp.id === resolvedToNodeId);
+    if (targetCavePoi?.parcelBox) {
+      boxes = normalizeCaveRouteBoxes(boxes, targetCavePoi.parcelBox, minDim, W, H);
+    }
+    return {
+      id: rSpec.id,
+      name: rSpec.id,
+      fromNodeId: rSpec.fromId,
+      toNodeId: resolvedToNodeId,
+      routeType: 'road',
+      distance: 1,
+      waypoints: rSpec.pathWaypoints,
+      parcelBoxes: boxes,
+      routeNumber: rSpec.routeNumber
+    };
+  });
+
+  const disjointStubs = eliminateMosaicBoxOverlaps(stubEdges, stubPois, minDim);
+  const byId = new Map<string, readonly ParcelBoxRect[]>(
+    disjointStubs.map((e) => [e.id, e.parcelBoxes ?? []])
+  );
+  return bp.routes.map((rSpec) => {
+    const nextSegs = byId.get(rSpec.id);
+    if (!nextSegs || nextSegs.length === 0) return rSpec;
+    return { ...rSpec, segments: nextSegs };
+  });
+}
+
+function buildUrbanBuildingObstacleMask(
+  pois: readonly POINode[],
+  width: number,
+  height: number
+): Uint8Array {
+  const mask = new Uint8Array(width * height);
+  for (const p of pois) {
+    for (const b of p.urbanLayout?.buildings ?? []) {
+      const x0 = Math.max(0, b.x);
+      const y0 = Math.max(0, b.y);
+      const x1 = Math.min(width, b.x + b.width);
+      const y1 = Math.min(height, b.y + b.height);
+      for (let y = y0; y < y1; y++) {
+        const rowOff = y * width;
+        for (let x = x0; x < x1; x++) {
+          mask[rowOff + x] = 1;
+        }
+      }
+    }
+  }
+  return mask;
 }
 
 /**
@@ -3787,12 +5584,22 @@ export function generateParcelBoxWorld(
       }
     }
   }
-  const cityAssignments = assignRegionalCityTypologies(
+  const rawCityAssignments = assignRegionalCityTypologies(
     bp.cities,
     createParcelRng(seed * 4129 + 17),
     coastalCityIds
   );
-  const sculpted = sculptOrganicRegionTerrain(bp, profile, cityAssignments);
+  const sculpted = sculptOrganicRegionTerrain(
+    bp,
+    profile,
+    rawCityAssignments,
+    options.allowBridges !== false
+  );
+  const cityAssignments = reconcileCoastalSandAssignments(
+    bp.cities,
+    sculpted.terrainMatrix,
+    rawCityAssignments
+  );
   const macroBiomes = buildMacroBiomeResult(
     sculpted.terrainMatrix,
     sculpted.heightmap,
@@ -3813,7 +5620,8 @@ export function generateParcelBoxWorld(
   const geologicalClusters = clusterMountainMassifs({
     elevationMatrix: sculpted.heightmap,
     macroBiomeGrid: clusterBiomeHint,
-    seed
+    seed,
+    mergeProximityRadius: 4
   });
   const geo = compileGeologicalAutotiling(sculpted.terrainMatrix, sculpted.heightmap, macroBiomes, {
     seed,
@@ -3838,19 +5646,44 @@ export function generateParcelBoxWorld(
     geologicalClusters
   };
 
+  // Pre-normalize land route boxes BEFORE board registration & route composition so every
+  // tall-grass patch, ledge, trainer, prop, and exterior forest border matches the final mosaic 1:1.
+  const canonicalLandRoutes = preNormalizeBlueprintLandRoutes(bp, sculpted.caveSites, size);
+  const canonicalBp: ParcelRegionBlueprint = { ...bp, routes: canonicalLandRoutes };
+
   // Initialize Single Master Occupancy Board & register all City, Route & Port Zones
   const board = new WorldOccupancyBoard(W, H);
   hydrateBoardFromContinent(board, baseContinent);
 
-  for (const city of bp.cities) {
+  // Reserve a clean 2x2 flat doorstep landing below every Tier-1 mountain stair so forest trees never block it
+  for (const st of sculpted.placedStairs) {
+    if (st.tier !== 1) continue;
+    board.markZone({ x: st.x, y: st.y + 1, w: 2, h: 2 }, 'port_box');
+    for (let dy = 1; dy <= 2; dy++) {
+      for (let dx = 0; dx <= 1; dx++) {
+        const lx = st.x + dx;
+        const ly = st.y + dy;
+        if (board.inBounds(lx, ly) && board.getOwner(lx, ly) === 'grass_open') {
+          board.setOwner(lx, ly, 'doorstep');
+        }
+      }
+    }
+  }
+
+  for (const city of canonicalBp.cities) {
     board.markZone(city.box, 'city_box');
   }
-  for (const route of bp.routes) {
+  for (const route of canonicalBp.routes) {
     for (const seg of route.segments) {
       board.markZone(seg, 'route_box');
     }
   }
-  board.markZone(bp.portEsplanadeBox, 'port_box');
+  for (const gate of canonicalBp.routeGates ?? []) {
+    if (gate.flankBox) {
+      board.markZone(gate.flankBox, 'route_box');
+    }
+  }
+  board.markZone(canonicalBp.portEsplanadeBox, 'port_box');
 
   const pathGrid: boolean[][] = Array.from({ length: H }, () => Array(W).fill(false));
   const bridgeGrid: boolean[][] = Array.from({ length: H }, () => Array(W).fill(false));
@@ -3861,6 +5694,8 @@ export function generateParcelBoxWorld(
   const internalTrees: TreePlacement[] = [];
 
   // Step 2: Procedurally compose every City Parcel Box
+  const portVariant: PortLayoutVariant =
+    PORT_LAYOUT_VARIANTS[Math.abs(seed) % PORT_LAYOUT_VARIANTS.length]!;
   const pois: POINode[] = [];
   const regionalFlags: RegionalUniqueLandmarkFlags = {
     powerPlantPlaced: false,
@@ -3879,14 +5714,22 @@ export function generateParcelBoxWorld(
       assignment,
       regionalFlags,
       urbanPond: sculpted.urbanPondsByCity.get(cityBp.id),
-      profile
+      profile,
+      portVariant: cityBp.hasPort ? portVariant : undefined
     });
-    pois.push(composed.poi);
+    const harborPortWingBox: ParcelBoxRect | undefined = cityBp.hasPort
+      ? buildHarborPortWingBox(cityBp.box, bp.portDockOrigin, size)
+      : undefined;
+    pois.push({
+      ...composed.poi,
+      parcelBox: cityBp.box,
+      parcelBoxes: harborPortWingBox ? [cityBp.box, harborPortWingBox] : undefined
+    });
     internalTrees.push(...composed.internalTrees);
   }
   openSurfIslandBeachExits(board, bp.cities, baseContinent, pathGrid);
 
-  // Harbor Port Dock landmark (canonical 7x6 Vermilion Gate) + seamless 3-cell wide south stone pier into open water
+  // Harbor Port Dock landmark (canonical 7x6 Vermilion Gate) merged into harbor_city orthogonal polygon
   const portDockPoi: POINode = {
     id: 'port_harbor_dock',
     name: 'Muelle del Puerto',
@@ -3896,31 +5739,21 @@ export function generateParcelBoxWorld(
     gridX: bp.portDockOrigin.x,
     gridY: bp.portDockOrigin.y,
     elevation: 0,
-    facing: 'south'
+    facing: 'south',
+    portVariant
   };
   pois.push(portDockPoi);
 
   // Real FireRed Mountain Cave Entrances (single scenic caves + paired Dual-Mouth Tunnel Caves!)
   const tunnelEdges: RouteEdge[] = [];
   const tunnelEntryByPair = new Map<DisplayText, SculptedCaveSite>();
+  const cavePois: POINode[] = [];
   for (let i = 0; i < sculpted.caveSites.length; i++) {
     const site = sculpted.caveSites[i]!;
-    const caveId = site.id ?? (`cave_mountain_${i + 1}` as DisplayText);
-    pois.push({
-      id: caveId,
-      name: site.name,
-      type: 'cave_entrance',
-      footprint: { width: 1, height: 2 },
-      terrainPreference: 'mountain_wall',
-      gridX: site.x,
-      gridY: site.y,
-      elevation: 0,
-      facing: 'south',
-      transitPairId: site.transitPairId,
-      isTransitCaveEntry: site.isTransitCaveEntry,
-      isTransitCaveExit: site.isTransitCaveExit,
-      transitTargetId: site.transitTargetId
-    });
+    const cavePoi = buildCaveEntrancePoi(site, i, bp.massifs);
+    const caveId = cavePoi.id;
+    pois.push(cavePoi);
+    cavePois.push(cavePoi);
     if (site.transitPairId && site.isTransitCaveEntry) {
       tunnelEntryByPair.set(site.transitPairId, { ...site, id: caveId });
     } else if (site.transitPairId && site.isTransitCaveExit) {
@@ -3928,9 +5761,11 @@ export function generateParcelBoxWorld(
       if (entry?.id) {
         tunnelEdges.push({
           id: `edge_${site.transitPairId}` as DisplayText,
+          name: site.name,
           fromNodeId: entry.id,
           toNodeId: caveId,
           routeType: 'mountain_pass',
+          routeTheme: 'mountain_tunnel',
           distance: Math.abs(site.x - entry.x) + Math.abs(site.y - entry.y),
           waypoints: [
             { x: entry.x, y: entry.y + 2 },
@@ -3956,6 +5791,29 @@ export function generateParcelBoxWorld(
       board.setOwner(cx, cy, 'building');
     }
   }
+  // Keep small 3x3 dry shoreline flanks open for variant port props (Dock Truck, Cargo Stack, Lighthouse Beacon)
+  const PORT_FLANK_WEST_PAD = 3 as const;
+  const PORT_FLANK_EAST_OFFSET = 8 as const;
+  const PORT_FLANK_W = 3 as const;
+  const PORT_FLANK_H = 3 as const;
+  for (const flankX of [
+    bp.portDockOrigin.x - PORT_FLANK_WEST_PAD,
+    bp.portDockOrigin.x + PORT_FLANK_EAST_OFFSET
+  ]) {
+    board.markZone(
+      { x: flankX, y: bp.portDockOrigin.y - 1, w: PORT_FLANK_W, h: PORT_FLANK_H },
+      'port_box'
+    );
+    for (let dy = -1; dy <= 1; dy++) {
+      for (let dx = 0; dx < PORT_FLANK_W; dx++) {
+        const fx = flankX + dx;
+        const fy = bp.portDockOrigin.y + dy;
+        if (board.inBounds(fx, fy) && board.getOwner(fx, fy) === 'grass_open') {
+          board.setOwner(fx, fy, 'doorstep');
+        }
+      }
+    }
+  }
 
   const portDockBridgeKeys = new Set<string>();
   for (
@@ -3975,9 +5833,33 @@ export function generateParcelBoxWorld(
   const gatedRouteNumbers = new Set<number>(
     (bp.routeGates ?? []).map((g) => Number(g.id.replace('gate_route_', '')))
   );
+  for (const rSpec of bp.routes) {
+    if (rSpec.fromId.startsWith('gate_route_') || rSpec.toId.startsWith('gate_route_')) {
+      gatedRouteNumbers.add(rSpec.routeNumber);
+    }
+  }
+  const ROUTE_PERSONALITY_LABELS: Readonly<Record<RoutePersonality, string>> = {
+    classic_meadow: 'Pradera',
+    cascading_ledges: 'Terrazas',
+    forest_fork: 'Bosque',
+    river_crossing: 'Valle Fluvial',
+    flower_gardens: 'Jardines',
+    mountain_pass: 'Montaña',
+    coastal_breeze: 'Costa'
+  };
+  const ROUTE_PERSONALITY_TYPES: Readonly<Record<RoutePersonality, RouteType>> = {
+    classic_meadow: 'road',
+    cascading_ledges: 'road',
+    forest_fork: 'forest_path',
+    river_crossing: 'road',
+    flower_gardens: 'road',
+    mountain_pass: 'mountain_pass',
+    coastal_breeze: 'road'
+  };
   const silenceBridgeKeys = new Set<string>();
   const edges: RouteEdge[] = [...tunnelEdges];
-  for (const rSpec of bp.routes) {
+  let maxLandRouteNumber = 0;
+  for (const rSpec of canonicalBp.routes) {
     const actualWaypoints = stampParcelRoutePath(
       board,
       rSpec,
@@ -3985,22 +5867,79 @@ export function generateParcelBoxWorld(
       bridgeGrid,
       baseContinent.terrainMatrix,
       rng,
-      gatedRouteNumbers.has(rSpec.routeNumber) || rSpec.coastalBridge !== undefined,
+      gatedRouteNumbers.has(rSpec.routeNumber) ||
+        rSpec.coastalBridge !== undefined ||
+        (rSpec.internalReliefs?.length ?? 0) > 0,
       silenceBridgeKeys
     );
+    if (rSpec.routeNumber > maxLandRouteNumber) {
+      maxLandRouteNumber = rSpec.routeNumber;
+    }
+    const resolvedToNodeId = resolveCaveRouteTargetNodeId(rSpec, cavePois);
+    const routeName = rSpec.coastalBridge
+      ? (`Ruta ${rSpec.routeNumber} · Puente Costero` as DisplayText)
+      : (`Ruta ${rSpec.routeNumber} · ${ROUTE_PERSONALITY_LABELS[rSpec.personality]}` as DisplayText);
+    let edgeParcelBoxes: readonly ParcelBoxRect[] =
+      rSpec.segments.length > 0
+        ? rSpec.segments
+        : buildMaritimeRouteBoxes({
+            waypoints: actualWaypoints,
+            islets: [],
+            mapWidth: W,
+            mapHeight: H
+          });
+    for (const gate of bp.routeGates ?? []) {
+      if (rSpec.fromId === gate.id || resolvedToNodeId === gate.id) {
+        edgeParcelBoxes = snapRouteBoxesToGateSeam(edgeParcelBoxes, gate);
+      }
+    }
+    const targetCavePoi = cavePois.find((cp) => cp.id === resolvedToNodeId);
+    if (targetCavePoi?.parcelBox) {
+      const caveRouteMinDimSmall = 8 as const;
+      const caveRouteMinDimLarge = 10 as const;
+      edgeParcelBoxes = normalizeCaveRouteBoxes(
+        edgeParcelBoxes,
+        targetCavePoi.parcelBox,
+        isFreeLayoutWorldSize(size) ? caveRouteMinDimLarge : caveRouteMinDimSmall,
+        W,
+        H
+      );
+    }
     edges.push({
       id: rSpec.id,
+      name: routeName,
       fromNodeId: rSpec.fromId,
-      toNodeId: rSpec.toId,
-      routeType: rSpec.coastalBridge ? 'water_crossing' : 'road',
+      toNodeId: resolvedToNodeId,
+      routeType: rSpec.coastalBridge
+        ? 'water_crossing'
+        : ROUTE_PERSONALITY_TYPES[rSpec.personality],
       distance: isFreeLayoutWorldSize(size)
         ? FREE_LAYOUT_SCALE_CONFIGS[size].routeDistanceEstimate
         : PARCEL_ENGINE_TUNING.smallRouteDist,
       waypoints: actualWaypoints,
+      branchWaypoints: rSpec.branchWaypoints,
+      parcelBoxes: edgeParcelBoxes,
+      routeTheme: rSpec.personality,
       isWaterCrossing: Boolean(rSpec.coastalBridge),
       routeNumber: rSpec.routeNumber
     });
   }
+
+  stampMixedBridgeIsletPier({
+    board,
+    plans: sculpted.surfRoutePlans,
+    terrainMatrix: baseContinent.terrainMatrix,
+    pathGrid,
+    bridgeGrid
+  });
+
+  ensureCaveMouthRoadAlignment(
+    board,
+    pathGrid,
+    bridgeGrid,
+    baseContinent.terrainMatrix,
+    sculpted.caveSites
+  );
 
   sanitizePathGridSlivers(
     board,
@@ -4010,6 +5949,33 @@ export function generateParcelBoxWorld(
     portDockBridgeKeys,
     silenceBridgeKeys,
     pois
+  );
+
+  if (
+    connectSilenceBridgeShoreHeads(
+      board,
+      pathGrid,
+      bridgeGrid,
+      baseContinent.terrainMatrix,
+      silenceBridgeKeys
+    )
+  ) {
+    sanitizePathGridSlivers(
+      board,
+      pathGrid,
+      bridgeGrid,
+      baseContinent,
+      portDockBridgeKeys,
+      silenceBridgeKeys,
+      pois
+    );
+  }
+
+  const activeBaseContinent = enforceBridgeMountainClearance(
+    baseContinent,
+    sculpted.heightmap,
+    bridgeGrid,
+    board
   );
 
   // Claim canonical cave scenery props AFTER route path stamping so cave trails never bite into signposts/boulders
@@ -4043,7 +6009,20 @@ export function generateParcelBoxWorld(
     }
   };
 
-  // Authentic FireRed Route Gatehouses (claiming footprint + clearing road inside building so zero props clip!)
+  for (const junction of bp.routeJunctions ?? []) {
+    pois.push({
+      id: junction.id,
+      name: junction.name,
+      type: 'route_junction',
+      footprint: { width: 2, height: 2 },
+      terrainPreference: 'flat_grass',
+      gridX: junction.x,
+      gridY: junction.y,
+      elevation: 0
+    });
+  }
+
+  // Authentic FireRed Route Gatehouses (boundary seam landmark without detached tiny parcelBox)
   for (const gate of bp.routeGates ?? []) {
     pois.push({
       id: gate.id,
@@ -4116,20 +6095,34 @@ export function generateParcelBoxWorld(
     }
   }
 
-  // Step 3b: Place Verified HM Obstacles & Clean Route Micro-Vignettes BEFORE tall grass scatter
-  //          so Berry Seedling Gardens & Explorer Camps always claim clean off-road clearings!
-  const { progressionObstacles, microVignettes: baseVignettes } = placeParcelObstaclesAndVignettes(
+  // Step 3b: Place Verified Off-Road HM Shortcuts & Clean Route Micro-Vignettes BEFORE tall grass scatter
+  //          so Berry Seedling Gardens, Explorer Camps & HM Alcoves claim clean off-road clearings!
+  const {
+    progressionObstacles,
+    microVignettes: baseVignettes,
+    hmBlockedRouteIds
+  } = placeParcelObstaclesAndVignettes(
     board,
-    baseContinent,
-    bp,
+    activeBaseContinent,
+    canonicalBp,
     pathGrid,
     gatedRouteNumbers,
     internalTrees,
+    wildernessProps,
     rng
   );
   const microVignettes: MicroVignette[] = [...baseVignettes];
 
-  for (const rSpec of bp.routes) {
+  const vignetteSignCoords = baseVignettes.flatMap((v) =>
+    v.props.filter((vp) => vp.type === 'signpost' || vp.prefabFile.includes('signpost'))
+  );
+
+  for (const rSpec of canonicalBp.routes) {
+    const hasVignetteSign = vignetteSignCoords.some((vp) =>
+      rSpec.segments.some(
+        (seg) => vp.x >= seg.x && vp.x < seg.x + seg.w && vp.y >= seg.y && vp.y < seg.y + seg.h
+      )
+    );
     const routeOut = composeParcelRoute(
       board,
       rSpec,
@@ -4137,75 +6130,446 @@ export function generateParcelBoxWorld(
       tallGrassPatches,
       wildernessProps,
       ledges,
-      rng
+      rng,
+      hasVignetteSign,
+      baseContinent.macroBiomes?.biomeGrid
     );
     internalTrees.push(...routeOut.internalTrees);
   }
 
+  // Protect secondary oceanic islands from bulk exterior pine fill so each archetype dresses cleanly
+  for (const isl of bp.oceanicIslets ?? []) {
+    board.markZone(isl.box, 'port_box');
+  }
+
   // Step 4: Ecological Interlocking FireRed Forest Fill outside boxes (ZERO round-bush spam!)
-  const trees = fillWildernessWithEcologicalForest(
+  const baseTrees = fillWildernessWithEcologicalForest(
     board,
-    baseContinent,
+    activeBaseContinent,
     seed,
     internalTrees,
     profile,
     pathGrid
   );
+  const trees: TreePlacement[] = [...baseTrees];
 
-  // Step 5: Authentic GBA Maritime Rock Frontier + Navigable Surf Channels to EVERY Surf Island (Any Coast!)
-  const transitableGrid = buildTransitableGrid(board);
+  // Step 5: Authentic GBA Maritime Rock Frontier + Box-First Navigable Surf Channels to EVERY Surf Island
   const finalContinent: ContinentMapResult = {
-    ...baseContinent,
-    transitableGrid
+    ...activeBaseContinent
   };
 
   const maritimeRockObstacles: MaritimeRockObstacle[] = [];
   const surfWaypoints: { readonly x: number; readonly y: number }[] = [];
+  const surfChannelProfiles: SurfChannelProfile[] = [];
+  const seaRouteBoxes: ParcelBoxRect[] = [];
+  const existingMosaicBoxes: RectBox[] = [
+    ...pois.flatMap((p) => getPoiMosaicRects(p)),
+    ...edges.filter((e) => !e.isTransitCaveWarp).flatMap((e) => e.parcelBoxes ?? [])
+  ];
+  pois.push(...buildOceanicIsletLandmarkPois(bp.oceanicIslets ?? [], existingMosaicBoxes));
+
   const surfCities = bp.cities.filter((c) => c.isSurfOnly);
-  const portSeaStart = { x: bp.portDockOrigin.x + 2, y: bp.portDockOrigin.y + 10 };
-  for (const surf of surfCities) {
-    const traced = traceOceanSurfWaypoints(
-      finalContinent.terrainMatrix,
-      bridgeGrid,
-      portSeaStart,
-      surf.box,
-      W,
-      H
+  const splitThreshold = getMaritimeSplitThreshold();
+  const urbanBuildingMask = buildUrbanBuildingObstacleMask(pois, W, H);
+  const isOceanWaterAt = (x: number, y: number): boolean =>
+    isOceanWaterTile(finalContinent.terrainMatrix, bridgeGrid, x, y, W, H);
+  let seaNumber = maxLandRouteNumber + 1;
+
+  for (let i = 0; i < surfCities.length; i++) {
+    const surf = surfCities[i]!;
+    const plan = sculpted.surfRoutePlans.find((p) => p.targetCityId === surf.id);
+    const anchor = resolveLocalSurfDepartureAnchor(bp, surf, {
+      terrainMatrix: finalContinent.terrainMatrix,
+      heightmap: finalContinent.heightmap,
+      bridgeGrid
+    });
+    const seaArchetype = plan?.archetype ?? 'rock_channel_slalom';
+    const islets = plan?.islets ?? [];
+
+    const mainlandCandidatePois = pois.filter(
+      (p) =>
+        p.type !== 'pokemon_league' &&
+        p.type !== 'cave_entrance' &&
+        p.type !== 'route_gate' &&
+        p.type !== 'route_junction' &&
+        p.type !== 'port_dock' &&
+        p.type !== 'water_landmark' &&
+        !surfCities.some((sc) => sc.id === p.id) &&
+        getPoiMosaicRects(p).length > 0
     );
-    if (traced.length > 0) {
-      surfWaypoints.push(...traced);
+    const defaultAnchorPoi =
+      anchor.fromNodeId === 'port_harbor_dock'
+        ? (mainlandCandidatePois.find((p) => p.hasPort) ?? mainlandCandidatePois[0]!)
+        : (mainlandCandidatePois.find((p) => p.id === anchor.fromNodeId) ??
+          mainlandCandidatePois[0]!);
+    const allStaticBoxes: ParcelBoxRect[] = [
+      ...pois.flatMap((p) => getPoiMosaicRects(p)),
+      ...edges.filter((e) => !e.isTransitCaveWarp).flatMap((e) => e.parcelBoxes ?? []),
+      ...seaRouteBoxes
+    ];
+    const approxSpan = Math.hypot(
+      surf.box.x + surf.box.w / 2 - anchor.startX,
+      surf.box.y + surf.box.h / 2 - anchor.startY
+    );
+    const smallSeaMinWidth = 14 as const;
+    const largeSeaMinWidth = 14 as const;
+    const resolvedSea = resolveObstacleFreeSeaRoutePlan({
+      defaultAnchorId: defaultAnchorPoi.id,
+      defaultFromNodeId: anchor.fromNodeId,
+      candidatePois: mainlandCandidatePois,
+      toBox: surf.box,
+      waypoints: [],
+      islets,
+      allStaticBoxes,
+      mapWidth: W,
+      mapHeight: H,
+      splitIntoTwoLegs: approxSpan >= splitThreshold,
+      minWidth: !isFreeLayoutWorldSize(size) ? smallSeaMinWidth : largeSeaMinWidth,
+      isWaterCell: isOceanWaterAt,
+      canDepartFromPoi: (cand, boxes) => {
+        const launch = findCoastalLaunchPointForPoi({
+          poi: cand,
+          seaBoxes: boxes,
+          terrainMatrix: finalContinent.terrainMatrix,
+          heightmap: finalContinent.heightmap,
+          bridgeGrid,
+          buildingMask: urbanBuildingMask,
+          portDockOrigin: bp.portDockOrigin,
+          width: W,
+          height: H
+        });
+        if (!launch) return false;
+        return (
+          traceOceanSurfWaypoints({
+            terrainMatrix: finalContinent.terrainMatrix,
+            bridgeGrid,
+            start: launch,
+            islandBox: surf.box,
+            width: W,
+            height: H,
+            allowedBoxes: boxes
+          }).length > 0
+        );
+      }
+    });
+    const resolvedSeaFromNodeId = resolvedSea.fromNodeId;
+    const flushSea = resolvedSea.boxes;
+    const resolvedAllSeaBoxes: readonly ParcelBoxRect[] = flushSea.leg2Boxes
+      ? [...flushSea.leg1Boxes, ...flushSea.leg2Boxes]
+      : flushSea.leg1Boxes;
+    const resolvedAnchorPoi =
+      mainlandCandidatePois.find((p) => p.id === resolvedSea.anchorPoiId) ?? defaultAnchorPoi;
+    const verifiedLaunch = findCoastalLaunchPointForPoi({
+      poi: resolvedAnchorPoi,
+      seaBoxes: resolvedAllSeaBoxes,
+      terrainMatrix: finalContinent.terrainMatrix,
+      heightmap: finalContinent.heightmap,
+      bridgeGrid,
+      buildingMask: urbanBuildingMask,
+      portDockOrigin: bp.portDockOrigin,
+      width: W,
+      height: H
+    });
+    const launchPoint = verifiedLaunch ?? { x: anchor.startX, y: anchor.startY };
+
+    const tracedInBox = traceOceanSurfWaypoints({
+      terrainMatrix: finalContinent.terrainMatrix,
+      bridgeGrid,
+      start: launchPoint,
+      islandBox: surf.box,
+      width: W,
+      height: H,
+      allowedBoxes: resolvedAllSeaBoxes
+    });
+    const traced =
+      tracedInBox.length > 0
+        ? tracedInBox
+        : traceOceanSurfWaypoints({
+            terrainMatrix: finalContinent.terrainMatrix,
+            bridgeGrid,
+            start: launchPoint,
+            islandBox: surf.box,
+            width: W,
+            height: H
+          });
+    const channelWps =
+      traced.length > 0
+        ? traced
+        : [
+            launchPoint,
+            {
+              x: surf.box.x + Math.floor(surf.box.w / 2),
+              y: surf.box.y + Math.floor(surf.box.h / 2)
+            }
+          ];
+    const boxSafeChannelWps = channelWps.filter((wp) =>
+      pointInsideParcelRects(wp.x, wp.y, resolvedAllSeaBoxes, SEA_BOX_LAUNCH_PAD)
+    );
+    if (plan) {
+      surfChannelProfiles.push({ archetype: plan.archetype, waypoints: boxSafeChannelWps });
     } else {
-      surfWaypoints.push(portSeaStart, {
-        x: surf.box.x + Math.floor(surf.box.w / 2),
-        y: surf.box.y - 2
+      surfWaypoints.push(...boxSafeChannelWps);
+    }
+
+    const firstWp = channelWps[0]!;
+    const lastWp = channelWps[channelWps.length - 1]!;
+    const crossingSpan = Math.hypot(lastWp.x - firstWp.x, lastWp.y - firstWp.y);
+    const wantsSeaSplit =
+      crossingSpan >= splitThreshold &&
+      channelWps.length >= PARCEL_ENGINE_TUNING.minSeaSplitWaypoints;
+
+    // If an oceanic strait spans >= threshold and transitions cleanly across the seam,
+    // chain 2 wide flush maritime routes (Route 19 -> Route 20 style)
+    const splitResult =
+      wantsSeaSplit && flushSea.leg2Boxes && flushSea.leg2Boxes.length > 0
+        ? splitWaypointsAcrossSeaLegs(channelWps, flushSea.leg1Boxes, flushSea.leg2Boxes)
+        : null;
+    if (splitResult?.isCleanSplit && flushSea.leg2Boxes && flushSea.leg2Boxes.length > 0) {
+      const midWp = splitResult.splitPoint;
+      const seaJunctionId = `junction_sea_${surf.id}` as DisplayText;
+      pois.push({
+        id: seaJunctionId,
+        name: `Estrecho ${seaNumber}-${seaNumber + 1}` as DisplayText,
+        type: 'route_junction',
+        footprint: { width: 2, height: 2 },
+        terrainPreference: 'coast_water',
+        gridX: midWp.x,
+        gridY: midWp.y,
+        elevation: 0
       });
+
+      const leg1Wps = splitResult.leg1Waypoints;
+      const leg2Wps = splitResult.leg2Waypoints;
+      seaRouteBoxes.push(...flushSea.leg1Boxes, ...flushSea.leg2Boxes);
+
+      const firstNum = seaNumber++;
+      const secondNum = seaNumber++;
+      edges.push(
+        {
+          id: `${plan?.id ?? `surf_route_${i + 1}`}_a` as DisplayText,
+          name: formatSeaRouteName(firstNum, seaArchetype),
+          fromNodeId: resolvedSeaFromNodeId,
+          toNodeId: seaJunctionId,
+          routeType: 'water_crossing',
+          distance: isFreeLayoutWorldSize(size)
+            ? FREE_LAYOUT_SCALE_CONFIGS[size].routeDistanceEstimate
+            : PARCEL_ENGINE_TUNING.smallRouteDist,
+          waypoints: leg1Wps,
+          parcelBoxes: flushSea.leg1Boxes,
+          routeTheme: seaArchetype,
+          isWaterCrossing: true,
+          isSeaRoute: true,
+          routeNumber: firstNum
+        },
+        {
+          id: `${plan?.id ?? `surf_route_${i + 1}`}_b` as DisplayText,
+          name: formatSeaRouteName(secondNum, seaArchetype),
+          fromNodeId: seaJunctionId,
+          toNodeId: surf.id,
+          routeType: 'water_crossing',
+          distance: isFreeLayoutWorldSize(size)
+            ? FREE_LAYOUT_SCALE_CONFIGS[size].routeDistanceEstimate
+            : PARCEL_ENGINE_TUNING.smallRouteDist,
+          waypoints: leg2Wps,
+          parcelBoxes: flushSea.leg2Boxes,
+          routeTheme: seaArchetype,
+          isWaterCrossing: true,
+          isSeaRoute: true,
+          routeNumber: secondNum
+        }
+      );
+      continue;
+    }
+
+    const currentSeaNum = seaNumber++;
+    const combinedSeaBoxes: readonly ParcelBoxRect[] = flushSea.leg2Boxes
+      ? [...flushSea.leg1Boxes, ...flushSea.leg2Boxes]
+      : flushSea.leg1Boxes;
+    seaRouteBoxes.push(...combinedSeaBoxes);
+    edges.push({
+      id: plan?.id ?? (`surf_route_${i + 1}` as DisplayText),
+      name: formatSeaRouteName(currentSeaNum, seaArchetype),
+      fromNodeId: resolvedSeaFromNodeId,
+      toNodeId: surf.id,
+      routeType: 'water_crossing',
+      distance: isFreeLayoutWorldSize(size)
+        ? FREE_LAYOUT_SCALE_CONFIGS[size].routeDistanceEstimate
+        : PARCEL_ENGINE_TUNING.smallRouteDist,
+      waypoints: channelWps,
+      parcelBoxes: combinedSeaBoxes,
+      routeTheme: seaArchetype,
+      isWaterCrossing: true,
+      isSeaRoute: true,
+      routeNumber: currentSeaNum
+    });
+  }
+
+  const isletTrees: TreePlacement[] = [];
+  const oceanicGroundItems: GroundItemPlacement[] = [];
+  dressSurfRestingIslets({
+    board,
+    plans: sculpted.surfRoutePlans,
+    wildernessProps,
+    internalTrees: isletTrees,
+    microVignettes,
+    tallGrassGrid,
+    allowedSeaBoxes: seaRouteBoxes
+  });
+  dressSecondaryOceanicIslets({
+    islets: bp.oceanicIslets ?? [],
+    board,
+    terrainMatrix: finalContinent.terrainMatrix,
+    heightmap: finalContinent.heightmap,
+    pathGrid,
+    tallGrassGrid,
+    tallGrassPatches,
+    pois,
+    wildernessProps,
+    trees: isletTrees,
+    microVignettes,
+    groundItems: oceanicGroundItems,
+    seed
+  });
+  if (isletTrees.length > 0) {
+    trees.push(...isletTrees);
+    trees.sort((a, b) => a.y - b.y || a.x - b.x);
+  }
+
+  // Open a WIDE, natural coastal bay box bridging every surf_treasure_isle to its adjacent mainland coast
+  // (ZERO skinny 2-tile shallow-water laser pipes across deep ocean!)
+  const surfCityBoxes = surfCities.map((sc) => sc.box);
+  const allIsletBoxes = (bp.oceanicIslets ?? []).map((o) => o.box);
+  const isExcludedIslandLand = (tx: number, ty: number): boolean =>
+    allIsletBoxes.some(
+      (b) => tx >= b.x - 2 && tx < b.x + b.w + 2 && ty >= b.y - 2 && ty < b.y + b.h + 2
+    ) ||
+    surfCityBoxes.some(
+      (b) => tx >= b.x - 2 && tx < b.x + b.w + 2 && ty >= b.y - 2 && ty < b.y + b.h + 2
+    );
+
+  for (const isl of bp.oceanicIslets ?? []) {
+    if (!isl.requiresSurfChannel) continue;
+    const islCx = Math.floor(isl.box.x + isl.box.w / 2);
+    const islCy = Math.floor(isl.box.y + isl.box.h / 2);
+    const scanMax = 52 as const;
+    const coastScanMarginMin = 6 as const;
+    const coastScanMarginMax = 7 as const;
+    let bestCoastX = -1;
+    let bestCoastY = -1;
+    let bestDistSq = Number.POSITIVE_INFINITY;
+    for (
+      let y = Math.max(coastScanMarginMin, islCy - scanMax);
+      y <= Math.min(H - coastScanMarginMax, islCy + scanMax);
+      y += 2
+    ) {
+      for (
+        let x = Math.max(coastScanMarginMin, islCx - scanMax);
+        x <= Math.min(W - coastScanMarginMax, islCx + scanMax);
+        x += 2
+      ) {
+        const terr = finalContinent.terrainMatrix[y]?.[x];
+        if (terr !== 'grass' && terr !== 'sand') continue;
+        if (isExcludedIslandLand(x, y)) continue;
+        const dSq = (x - islCx) * (x - islCx) + (y - islCy) * (y - islCy);
+        if (dSq < bestDistSq) {
+          bestDistSq = dSq;
+          bestCoastX = x;
+          bestCoastY = y;
+        }
+      }
+    }
+    if (bestCoastX >= 0) {
+      const bayPad = 4 as const;
+      const minBaySpan = 16 as const;
+      let x0 = Math.min(isl.box.x - bayPad, bestCoastX - bayPad);
+      let x1 = Math.max(isl.box.x + isl.box.w + bayPad, bestCoastX + bayPad);
+      let y0 = Math.min(isl.box.y - bayPad, bestCoastY - bayPad);
+      let y1 = Math.max(isl.box.y + isl.box.h + bayPad, bestCoastY + bayPad);
+      if (x1 - x0 < minBaySpan) {
+        const extra = Math.ceil((minBaySpan - (x1 - x0)) / 2);
+        x0 -= extra;
+        x1 += extra;
+      }
+      if (y1 - y0 < minBaySpan) {
+        const extra = Math.ceil((minBaySpan - (y1 - y0)) / 2);
+        y0 -= extra;
+        y1 += extra;
+      }
+      x0 = Math.max(4, x0);
+      y0 = Math.max(4, y0);
+      x1 = Math.min(W - 4, x1);
+      y1 = Math.min(H - 4, y1);
+      seaRouteBoxes.push({ x: x0, y: y0, w: x1 - x0, h: y1 - y0 });
     }
   }
 
+  // Sanitize pines on sand & enforce post-forest ledge anchor + HM roadblock BFS seals BEFORE NPC placement
+  const sanitizedTrees: TreePlacement[] = [
+    ...filterPinesOnSand(trees, finalContinent.terrainMatrix, pois)
+  ];
+  const mutableProgressionObstacles = [...progressionObstacles];
+  enforcePostForestLedgeAnchorsAndHmSeals({
+    board,
+    continent: finalContinent,
+    bp: canonicalBp,
+    hmBlockedRouteIds,
+    pois,
+    pathGrid,
+    bridgeGrid,
+    tallGrassGrid,
+    trees: sanitizedTrees,
+    ledges,
+    progressionObstacles: mutableProgressionObstacles,
+    wildernessProps
+  });
+
   const shipOccupiedKeys = new Set<string>();
+  const isLargeWorld = isFreeLayoutWorldSize(size);
   tryAnchorHarborSeagallopShip(
     finalContinent.terrainMatrix,
     bridgeGrid,
     bp.portDockOrigin,
+    portVariant,
     W,
     H,
     shipOccupiedKeys,
     surfWaypoints,
-    microVignettes
+    microVignettes,
+    isLargeWorld
   );
+
+  const allSeaChannelWaypoints: RouteWaypoint[] = [
+    ...surfWaypoints,
+    ...surfChannelProfiles.flatMap((p) => p.waypoints)
+  ];
+  composeSeaRouteInterior({
+    seaRouteBoxes,
+    waypoints: allSeaChannelWaypoints,
+    terrainMatrix: finalContinent.terrainMatrix,
+    bridgeGrid,
+    maritimeRockObstacles,
+    occupiedKeys: shipOccupiedKeys,
+    seed,
+    width: W,
+    height: H
+  });
 
   const maritimeSealing = sealCoastalSeaWithMaritimeRocks({
     terrainMatrix: finalContinent.terrainMatrix,
     bridgeGrid,
     maritimeRockObstacles,
     surfWaypoints,
+    surfChannelProfiles,
+    seaRouteBoxes,
     occupiedKeys: shipOccupiedKeys,
     portZones: [
       {
         x: bp.portDockOrigin.x,
         y: bp.portDockOrigin.y,
         width: PARCEL_ENGINE_TUNING.portDockW,
-        height: PARCEL_ENGINE_TUNING.portDockH
+        height: isLargeWorld
+          ? PARCEL_ENGINE_TUNING.portMaritimeZoneH
+          : PARCEL_ENGINE_TUNING.portDockH
       }
     ],
     seed,
@@ -4214,7 +6578,28 @@ export function generateParcelBoxWorld(
   });
   applyDeepWaterCellsToContinent(finalContinent, maritimeSealing.deepWaterCells, bridgeGrid);
 
-  // Step 6: Context-Aware Oriented Overworld Trainers & NPCs
+  const poiLookup = new Map<string, POINode>(pois.map((p) => [p.id, p]));
+  const orientedEdges = edges.map((edge) => {
+    if (edge.isTransitCaveWarp) return edge;
+    const orientedWps = orientAndOrthogonalizeWaypoints(
+      edge.waypoints,
+      poiLookup.get(edge.fromNodeId),
+      poiLookup.get(edge.toNodeId),
+      !edge.isSeaRoute
+    );
+    return orientedWps === edge.waypoints ? edge : { ...edge, waypoints: orientedWps };
+  });
+  const overlapMinDim = isFreeLayoutWorldSize(size)
+    ? MOSAIC_OVERLAP_MIN_DIM_LARGE
+    : MOSAIC_OVERLAP_MIN_DIM_SMALL;
+  const disjointEdges = eliminateMosaicBoxOverlaps(orientedEdges, pois, overlapMinDim);
+  const coloredEdges = assignMosaicRouteColorSlots(disjointEdges);
+  const allPlayableMosaicBoxes: ParcelBoxRect[] = [
+    ...pois.flatMap((p) => getPoiMosaicRects(p)),
+    ...coloredEdges.filter((e) => !e.isTransitCaveWarp).flatMap((e) => e.parcelBoxes ?? [])
+  ];
+
+  // Step 6: Context-Aware Oriented Overworld Trainers & NPCs (100% reachable + canopy/ledge/alley-safe)
   const npcs = composeParcelWorldNpcs({
     board,
     continent: finalContinent,
@@ -4224,14 +6609,42 @@ export function generateParcelBoxWorld(
     bridgeGrid,
     silenceBridgeKeys,
     tallGrassGrid,
+    ledges,
+    surfRoutePlans: sculpted.surfRoutePlans,
+    seaRouteBoxes,
+    maritimeRockObstacles,
     microVignettes,
-    progressionObstacles,
+    progressionObstacles: mutableProgressionObstacles,
+    trees: sanitizedTrees,
+    wildernessProps,
+    playableBoxes: allPlayableMosaicBoxes,
     rng
   });
 
+  ensureNonEmptySeaRouteLegs(coloredEdges, finalContinent, bridgeGrid, maritimeRockObstacles, npcs);
+
+  // Step 6b: BFS-Verified Off-Road & Surf Exploration Ground Item Rewards (Block 4C)
+  const routeGroundItems = placeRouteGroundItems({
+    board,
+    continent: finalContinent,
+    blueprint: bp,
+    pois,
+    pathGrid,
+    bridgeGrid,
+    ledges,
+    progressionObstacles: mutableProgressionObstacles,
+    surfRoutePlans: sculpted.surfRoutePlans,
+    npcs,
+    rng
+  });
+  const groundItems: readonly GroundItemPlacement[] = [...routeGroundItems, ...oceanicGroundItems];
+  const finalizedContinent: ContinentMapResult = {
+    ...finalContinent,
+    transitableGrid: buildTransitableGrid(board, allPlayableMosaicBoxes)
+  };
   const routeNetwork: ResolvedRouteNetworkResult = {
     nodes: pois,
-    edges,
+    edges: coloredEdges,
     pathGrid,
     bridgeGrid,
     portDockBridgeKeys,
@@ -4242,21 +6655,365 @@ export function generateParcelBoxWorld(
   const wilderness: WildernessLayerResult = {
     tallGrassGrid,
     tallGrassPatches,
-    trees,
+    trees: sanitizedTrees,
     props: wildernessProps
   };
 
-  const rawBuffer = buildZeroCopyPreviewBuffer(finalContinent, pathGrid);
+  const rawBuffer = buildZeroCopyPreviewBuffer(finalizedContinent, pathGrid);
 
   return {
-    continent: finalContinent,
+    continent: finalizedContinent,
     pois,
     routeNetwork,
     wilderness,
     ledges,
-    progressionObstacles,
+    progressionObstacles: mutableProgressionObstacles,
     microVignettes,
     npcs,
+    groundItems,
     rawBuffer
   };
+}
+
+const COASTAL_SAND_OCEAN_SCAN_DIST = 4 as const;
+
+function cityBoxBordersOpenWater(
+  box: RectBox,
+  terrainMatrix: ContinentMapResult['terrainMatrix']
+): boolean {
+  const H = terrainMatrix.length;
+  const W = terrainMatrix[0]?.length ?? 0;
+  const minX = Math.max(0, box.x - COASTAL_SAND_OCEAN_SCAN_DIST);
+  const maxX = Math.min(W - 1, box.x + box.w - 1 + COASTAL_SAND_OCEAN_SCAN_DIST);
+  const minY = Math.max(0, box.y - COASTAL_SAND_OCEAN_SCAN_DIST);
+  const maxY = Math.min(H - 1, box.y + box.h - 1 + COASTAL_SAND_OCEAN_SCAN_DIST);
+
+  for (let x = minX; x <= maxX; x++) {
+    const north = terrainMatrix[minY]?.[x];
+    const south = terrainMatrix[maxY]?.[x];
+    if (
+      north === 'water' ||
+      north === 'water_deep' ||
+      south === 'water' ||
+      south === 'water_deep'
+    ) {
+      return true;
+    }
+  }
+  for (let y = minY; y <= maxY; y++) {
+    const west = terrainMatrix[y]?.[minX];
+    const east = terrainMatrix[y]?.[maxX];
+    if (west === 'water' || west === 'water_deep' || east === 'water' || east === 'water_deep') {
+      return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * Post-terrain guard (Phase 10C.4): ensures `coastal_sand_plaza` is strictly retained only on
+ * cities whose parcel box genuinely borders open ocean water (downgrading inland forest cities).
+ */
+function reconcileCoastalSandAssignments(
+  cities: readonly CityParcelBlueprint[],
+  terrainMatrix: ContinentMapResult['terrainMatrix'],
+  assignments: ReadonlyMap<DisplayText, CityDesignAssignment>
+): ReadonlyMap<DisplayText, CityDesignAssignment> {
+  const reconciled = new Map<DisplayText, CityDesignAssignment>(assignments);
+  let activeCoastalSandCount = 0;
+
+  for (const city of cities) {
+    const cur = reconciled.get(city.id);
+    if (!cur || cur.genome.floorStyle !== 'coastal_sand_plaza') continue;
+    if (city.hasPort) continue;
+    if (city.isSurfOnly || !cityBoxBordersOpenWater(city.box, terrainMatrix)) {
+      reconciled.set(city.id, {
+        ...cur,
+        genome: {
+          ...cur.genome,
+          floorStyle: 'classic_lawn'
+        }
+      });
+    } else {
+      activeCoastalSandCount++;
+    }
+  }
+
+  // If no genuinely coastal sand town exists yet, promote 1 real ocean-fronting non-port city
+  // (e.g., Cianwood / Dewford style) so genuine beachfront settlements retain coastal sand variety.
+  if (activeCoastalSandCount === 0) {
+    for (const city of cities) {
+      if (
+        city.hasPort ||
+        city.isSurfOnly ||
+        city.elevation > 0 ||
+        city.personality === 'starter' ||
+        city.personality === 'league_sanctuary'
+      ) {
+        continue;
+      }
+      const cur = reconciled.get(city.id);
+      if (
+        !cur ||
+        cur.typology === 'pewter_elevated_terrace' ||
+        cur.terrace !== undefined ||
+        cur.genome.floorStyle !== 'classic_lawn'
+      ) {
+        continue;
+      }
+      if (cityBoxBordersOpenWater(city.box, terrainMatrix)) {
+        reconciled.set(city.id, {
+          ...cur,
+          genome: {
+            ...cur.genome,
+            floorStyle: 'coastal_sand_plaza',
+            perimeterFrame: 'open_natural'
+          }
+        });
+        break;
+      }
+    }
+  }
+
+  return reconciled;
+}
+
+/**
+ * Post-vegetation guard (Phase 10C.4): strips any pine tree planted on sand terrain or inside a
+ * `coastal_sand_plaza` district so evergreens grow strictly on grass.
+ */
+function filterPinesOnSand(
+  trees: readonly TreePlacement[],
+  terrainMatrix: ContinentMapResult['terrainMatrix'],
+  pois: readonly POINode[]
+): readonly TreePlacement[] {
+  const sandPlazaSet = new Set<string>();
+  for (const poi of pois) {
+    if (poi.urbanGenome?.floorStyle !== 'coastal_sand_plaza') continue;
+    for (const c of poi.urbanLayout?.pavedPlazaCells ?? []) {
+      sandPlazaSet.add(`${c.x}_${c.y}`);
+    }
+  }
+  return trees.filter((t) => {
+    if (!t.prefabFile.includes('pine')) return true;
+    for (let dy = 0; dy <= 1; dy++) {
+      for (let dx = 0; dx < t.width; dx++) {
+        const cx = t.x + dx;
+        const cy = t.y + dy;
+        if (terrainMatrix[cy]?.[cx] === 'sand' || sandPlazaSet.has(`${cx}_${cy}`)) {
+          return false;
+        }
+      }
+    }
+    return true;
+  });
+}
+
+const BRIDGE_CLEAR_CARDINAL_DIRS = [
+  [1, 0],
+  [-1, 0],
+  [0, 1],
+  [0, -1]
+] as const;
+const BRIDGE_CLEAR_PRUNE_MAX_PASSES = 12 as const;
+
+function demoteMountainCellToGrass(
+  hm: number[][],
+  board: WorldOccupancyBoard,
+  cx: number,
+  cy: number,
+  targetElev: number,
+  nextOwner: OccupancyOwner
+): void {
+  hm[cy]![cx] = targetElev;
+  if (
+    targetElev === 0 &&
+    (board.getOwner(cx, cy) === 'mountain_cliff' || board.getOwner(cx, cy) === 'mountain_floor')
+  ) {
+    board.setOwner(cx, cy, nextOwner);
+  }
+}
+
+function clearSingleWaterBridgeCardinals(
+  hm: number[][],
+  bridgeX: number,
+  bridgeY: number,
+  board: WorldOccupancyBoard
+): boolean {
+  let cleared = false;
+  for (const [dx, dy] of BRIDGE_CLEAR_CARDINAL_DIRS) {
+    const nx = bridgeX + dx;
+    const ny = bridgeY + dy;
+    if ((hm[ny]?.[nx] ?? 0) > 0) {
+      demoteMountainCellToGrass(hm, board, nx, ny, 0, 'grass_open');
+      cleared = true;
+    }
+  }
+  return cleared;
+}
+
+function pruneBridgeSideSliverPass(
+  hm: number[][],
+  W: number,
+  H: number,
+  board: WorldOccupancyBoard
+): boolean {
+  let changed = false;
+  for (let y = 1; y < H - 1; y++) {
+    for (let x = 1; x < W - 1; x++) {
+      const cur = hm[y]?.[x] ?? 0;
+      if (cur <= 0) continue;
+      const hasN = (hm[y - 1]?.[x] ?? 0) >= cur;
+      const hasS = (hm[y + 1]?.[x] ?? 0) >= cur;
+      const hasW = (hm[y]?.[x - 1] ?? 0) >= cur;
+      const hasE = (hm[y]?.[x + 1] ?? 0) >= cur;
+      const isSliver =
+        (!hasN && !hasS) ||
+        (!hasW && !hasE) ||
+        isElongatedThinSliver(
+          hm,
+          x,
+          y,
+          cur,
+          W,
+          H,
+          true,
+          PARCEL_SLIVER_MIN_LEN,
+          PARCEL_SLIVER_MAX_THICKNESS
+        ) ||
+        isElongatedThinSliver(
+          hm,
+          x,
+          y,
+          cur,
+          W,
+          H,
+          false,
+          PARCEL_SLIVER_MIN_LEN,
+          PARCEL_SLIVER_MAX_THICKNESS
+        );
+      if (isSliver) {
+        demoteMountainCellToGrass(hm, board, x, y, cur - 1, 'grass_open');
+        changed = true;
+      }
+    }
+  }
+  return changed;
+}
+
+function enforceBridgeMountainClearance(
+  baseContinent: ContinentMapResult,
+  hm: number[][],
+  bridgeGrid: readonly (readonly boolean[])[],
+  board: WorldOccupancyBoard
+): ContinentMapResult {
+  const { width: W, height: H, terrainMatrix: tm } = baseContinent;
+  let mtnChanged = false;
+
+  for (let y = 1; y < H - 1; y++) {
+    for (let x = 1; x < W - 1; x++) {
+      if (!bridgeGrid[y]?.[x]) continue;
+      if ((hm[y]?.[x] ?? 0) > 0) {
+        demoteMountainCellToGrass(hm, board, x, y, 0, 'bridge');
+        mtnChanged = true;
+      }
+      const terr = tm[y]?.[x];
+      if (
+        (terr === 'water' || terr === 'water_deep') &&
+        clearSingleWaterBridgeCardinals(hm, x, y, board)
+      ) {
+        mtnChanged = true;
+      }
+    }
+  }
+
+  if (!mtnChanged) return baseContinent;
+
+  for (let pass = 0; pass < BRIDGE_CLEAR_PRUNE_MAX_PASSES; pass++) {
+    if (!pruneBridgeSideSliverPass(hm, W, H, board)) break;
+  }
+
+  return {
+    ...baseContinent,
+    resolvedMountain: resolveMountainMapGrid(hm, {
+      paletteMatrix: baseContinent.geologicalClusters?.paletteMatrix,
+      stairs: baseContinent.placedStairs
+    })
+  };
+}
+
+function boxContainsAnySeaFeature(
+  box: ParcelBoxRect,
+  rocks: readonly MaritimeRockObstacle[],
+  npcs: readonly { readonly x: number; readonly y: number }[]
+): boolean {
+  const inBox = (pt: { readonly x: number; readonly y: number }): boolean =>
+    pt.x >= box.x && pt.x < box.x + box.w && pt.y >= box.y && pt.y < box.y + box.h;
+  return rocks.some(inBox) || npcs.some(inBox);
+}
+
+function populateEmptySeaLegRocks(
+  edge: RouteEdge,
+  box: ParcelBoxRect,
+  continent: ContinentMapResult,
+  bridgeGrid: readonly (readonly boolean[])[],
+  existingRockKeys: Set<string>,
+  maritimeRockObstacles: MaritimeRockObstacle[]
+): void {
+  const maxFallbackRocksPerEmptyLeg = 3 as const;
+  const rockClearanceFromRoute = 3.5 as const;
+  let added = 0;
+  for (let y = box.y + 3; y < box.y + box.h - 3 && added < maxFallbackRocksPerEmptyLeg; y += 3) {
+    for (let x = box.x + 3; x < box.x + box.w - 3 && added < maxFallbackRocksPerEmptyLeg; x += 4) {
+      const key = `${x}_${y}`;
+      if (
+        existingRockKeys.has(key) ||
+        existingRockKeys.has(`${x - 1}_${y}`) ||
+        existingRockKeys.has(`${x + 1}_${y}`) ||
+        existingRockKeys.has(`${x}_${y - 1}`) ||
+        existingRockKeys.has(`${x}_${y + 1}`) ||
+        bridgeGrid[y]?.[x]
+      ) {
+        continue;
+      }
+      const terr = continent.terrainMatrix[y]?.[x];
+      if (terr !== 'water' && terr !== 'water_deep') continue;
+      if (edge.waypoints.some((w) => Math.hypot(w.x - x, w.y - y) < rockClearanceFromRoute)) {
+        continue;
+      }
+      existingRockKeys.add(key);
+      maritimeRockObstacles.push({
+        x,
+        y,
+        prefabFile: 'poke_water_rocks_calm.png'
+      });
+      added++;
+    }
+  }
+}
+
+function ensureNonEmptySeaRouteLegs(
+  edges: readonly RouteEdge[],
+  continent: ContinentMapResult,
+  bridgeGrid: readonly (readonly boolean[])[],
+  maritimeRockObstacles: MaritimeRockObstacle[],
+  npcs: readonly { readonly x: number; readonly y: number }[]
+): void {
+  const existingRockKeys = new Set<string>(maritimeRockObstacles.map((r) => `${r.x}_${r.y}`));
+  for (const edge of edges) {
+    if (!edge.isSeaRoute || !edge.parcelBoxes || edge.parcelBoxes.length === 0) continue;
+    const hasFeature = edge.parcelBoxes.some((box) =>
+      boxContainsAnySeaFeature(box, maritimeRockObstacles, npcs)
+    );
+    if (!hasFeature) {
+      populateEmptySeaLegRocks(
+        edge,
+        edge.parcelBoxes[0]!,
+        continent,
+        bridgeGrid,
+        existingRockKeys,
+        maritimeRockObstacles
+      );
+    }
+  }
 }

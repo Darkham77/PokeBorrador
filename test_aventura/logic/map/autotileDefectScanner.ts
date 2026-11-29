@@ -21,7 +21,6 @@ import {
   type HealingDomain
 } from '../../types/map/autotileHealingTypes.ts';
 import type { POINode } from '../../types/map/poiTypes.ts';
-import { isValidFishingBalcony, type BridgeGridLookup } from './canonicalBridgeEngine.ts';
 import type { ContinentMapResult } from './continentGenerator.ts';
 import type { MacroBiome } from './macroBiomeSynthesizer.ts';
 import type { WaterTerrainKind } from './waterAutotileEngine.ts';
@@ -724,20 +723,6 @@ function scanPathCell(ctx: ScanCellContext, x: number, y: number): void {
   }
 }
 
-function createBridgeLookup(ctx: ScanCellContext): BridgeGridLookup {
-  const { bridgeGrid, continent, width, height } = ctx;
-  return {
-    isBridge: (bx, by) =>
-      bx >= 0 && bx < width && by >= 0 && by < height && Boolean(bridgeGrid?.[by]?.[bx]),
-    isWater: (wx, wy) =>
-      wx < 0 ||
-      wx >= width ||
-      wy < 0 ||
-      wy >= height ||
-      isWaterTerrain(continent.terrainMatrix[wy]?.[wx])
-  };
-}
-
 function scanBridgeCell(ctx: ScanCellContext, x: number, y: number): void {
   const { bridgeGrid, continent, buildingMask, width, height, pushDefect } = ctx;
   if (!bridgeGrid) return;
@@ -791,15 +776,13 @@ function scanBridgeCell(ctx: ScanCellContext, x: number, y: number): void {
   }
 
   if ((!bN && !bS) || (!bW && !bE)) {
-    if (!isValidFishingBalcony(createBridgeLookup(ctx), x, y)) {
-      pushDefect(
-        x,
-        y,
-        'water',
-        'bridge_invalid_span',
-        '1-cell wide bridge sliver or disconnected stub over water'
-      );
-    }
+    pushDefect(
+      x,
+      y,
+      'water',
+      'bridge_invalid_span',
+      '1-cell wide bridge sliver or disconnected stub over water'
+    );
   }
 }
 

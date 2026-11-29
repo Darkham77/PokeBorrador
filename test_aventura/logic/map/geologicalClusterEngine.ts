@@ -34,6 +34,8 @@ export interface GeologicalClusterOptions {
   readonly macroBiomeGrid?: readonly (readonly MacroBiome[])[];
   readonly seed?: number;
   readonly defaultPalette?: MountainPalette;
+  /** Optional Chebyshev radius (>= 1) within which nearby mountain massifs unify to a single palette. */
+  readonly mergeProximityRadius?: number;
 }
 
 export interface GeologicalClusterResult {
@@ -226,11 +228,105 @@ export function clusterMountainMassifs(options: GeologicalClusterOptions): Geolo
     }
   }
 
+  const mergeRadius = options.mergeProximityRadius ?? 1;
+  if (mergeRadius > 1 && massifs.length > 1) {
+    unifyCloseMassifPalettes(massifs, massifIdMatrix, paletteMatrix, W, H, mergeRadius);
+  }
+
   return {
     massifs,
     paletteMatrix,
     massifIdMatrix
   };
+}
+
+function unionNearbyMassifsForCell(
+  cell: { readonly x: number; readonly y: number },
+  massifId: string,
+  idxA: number,
+  massifIdMatrix: readonly (readonly (string | null)[])[],
+  indexById: ReadonlyMap<string, number>,
+  width: number,
+  height: number,
+  radius: number,
+  union: (a: number, b: number) => void
+): void {
+  const minY = Math.max(0, cell.y - radius);
+  const maxY = Math.min(height - 1, cell.y + radius);
+  const minX = Math.max(0, cell.x - radius);
+  const maxX = Math.min(width - 1, cell.x + radius);
+  for (let ny = minY; ny <= maxY; ny++) {
+    const row = massifIdMatrix[ny];
+    if (!row) continue;
+    for (let nx = minX; nx <= maxX; nx++) {
+      const otherId = row[nx];
+      if (!otherId || otherId === massifId) continue;
+      const idxB = indexById.get(otherId);
+      if (idxB !== undefined) union(idxA, idxB);
+    }
+  }
+}
+
+function unifyCloseMassifPalettes(
+  massifs: MountainMassif[],
+  massifIdMatrix: readonly (readonly (string | null)[])[],
+  paletteMatrix: MountainPalette[][],
+  width: number,
+  height: number,
+  radius: number
+): void {
+  const indexById = new Map<string, number>();
+  for (let i = 0; i < massifs.length; i++) {
+    indexById.set(massifs[i]!.id, i);
+  }
+  const parent = Array.from({ length: massifs.length }, (_, i) => i);
+  const findRoot = (idx: number): number => {
+    let cur = idx;
+    while (parent[cur]! !== cur) {
+      parent[cur] = parent[parent[cur]!]!;
+      cur = parent[cur]!;
+    }
+    return cur;
+  };
+  const union = (a: number, b: number): void => {
+    const ra = findRoot(a);
+    const rb = findRoot(b);
+    if (ra === rb) return;
+    if (massifs[ra]!.cellCount >= massifs[rb]!.cellCount) {
+      parent[rb] = ra;
+    } else {
+      parent[ra] = rb;
+    }
+  };
+
+  for (const massif of massifs) {
+    const idxA = indexById.get(massif.id)!;
+    for (const cell of massif.cells) {
+      unionNearbyMassifsForCell(
+        cell,
+        massif.id,
+        idxA,
+        massifIdMatrix,
+        indexById,
+        width,
+        height,
+        radius,
+        union
+      );
+    }
+  }
+
+  for (let i = 0; i < massifs.length; i++) {
+    const rootIdx = findRoot(i);
+    if (rootIdx === i) continue;
+    const dominantPalette = massifs[rootIdx]!.palette;
+    const target = massifs[i]!;
+    if (target.palette === dominantPalette) continue;
+    massifs[i] = { ...target, palette: dominantPalette };
+    for (const cell of target.cells) {
+      paletteMatrix[cell.y]![cell.x] = dominantPalette;
+    }
+  }
 }
 
 /**

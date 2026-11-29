@@ -10,6 +10,37 @@ import { CANVAS_TILE_SIZE } from '../../config/studioConstants.ts';
 import type { POINode, CardinalDirection } from '../../types/map/poiTypes.ts';
 import type { ContinentMapResult } from './continentGenerator.ts';
 
+const CAVE_SNAP_MAX_NORTH_OFFSET = 4 as const;
+
+function isSolidSouthCliffWall(
+  heightmap: readonly (readonly number[])[],
+  cx: number,
+  cy: number
+): boolean {
+  return (
+    cy > 0 &&
+    (heightmap[cy]?.[cx] ?? 0) >= 1 &&
+    (heightmap[cy - 1]?.[cx] ?? 0) >= 1 &&
+    (heightmap[cy]?.[cx - 1] ?? 0) >= 1 &&
+    (heightmap[cy]?.[cx + 1] ?? 0) >= 1 &&
+    (heightmap[cy + 1]?.[cx] ?? 0) === 0
+  );
+}
+
+function resolveSolidCaveAnchorY(
+  heightmap: readonly (readonly number[])[],
+  anchorX: number,
+  anchorY: number
+): number | null {
+  if (isSolidSouthCliffWall(heightmap, anchorX, anchorY)) return anchorY;
+  for (let dy = 1; dy <= CAVE_SNAP_MAX_NORTH_OFFSET; dy++) {
+    if (isSolidSouthCliffWall(heightmap, anchorX, anchorY - dy)) {
+      return anchorY - dy;
+    }
+  }
+  return null;
+}
+
 /**
  * Resolves the orientation-specific canonical Vermilion Port Gate asset.
  */
@@ -80,6 +111,9 @@ const PORT_TRUCK_OFFSET_Y = 1 as const;
 const PORT_TRUCK_ALT_OFFSET_Y = 2 as const;
 const PORT_BOLLARD_OFFSET_Y = 6 as const;
 const PORT_BOLLARD_SORT_Y = 7 as const;
+const PORT_LIGHTHOUSE_WIDTH = 2 as const;
+const PORT_LIGHTHOUSE_HEIGHT = 4 as const;
+const PORT_LIGHTHOUSE_WEST_OFFSET = 3 as const;
 
 function tryStampLighthouseBeacons(
   buildingsToStamp: StampedBuilding[],
@@ -171,17 +205,9 @@ export function resolvePoiLandmarksAndBuildings(
       const anchorX = poi.gridX;
       let anchorY = poi.gridY;
       if (poi.type === 'cave_entrance') {
-        const isAtSouthCliff =
-          (continent.heightmap[anchorY]?.[anchorX] ?? 0) >= 1 &&
-          (continent.heightmap[anchorY + 1]?.[anchorX] ?? 0) === 0;
-        if (
-          !isAtSouthCliff &&
-          anchorY > 0 &&
-          (continent.heightmap[anchorY - 1]?.[anchorX] ?? 0) >= 1 &&
-          (continent.heightmap[anchorY]?.[anchorX] ?? 0) === 0
-        ) {
-          anchorY -= 1;
-        }
+        const snappedY = resolveSolidCaveAnchorY(continent.heightmap, anchorX, anchorY);
+        if (snappedY === null) continue;
+        anchorY = snappedY;
       }
       const px = anchorX * tileSize;
       const py = anchorY * tileSize;
@@ -365,72 +391,145 @@ export function resolvePoiLandmarksAndBuildings(
               ySort: py + poi.footprint.height * tileSize
             });
 
-            // 2. Famous Vermilion Dock Truck (3x2 tiles) parked on dry beach next to the gate
-            const truckCandidates = [
-              {
-                x: gx + PORT_GATE_SIDE_OFFSET + PORT_TRUCK_OFFSET_X,
-                y: gy + PORT_TRUCK_OFFSET_Y
-              },
-              { x: gx + PORT_GATE_SIDE_OFFSET, y: gy + PORT_TRUCK_OFFSET_Y },
-              {
-                x: gx + PORT_GATE_SIDE_OFFSET + PORT_TRUCK_OFFSET_X,
-                y: gy + PORT_TRUCK_ALT_OFFSET_Y
-              }
-            ];
-            for (const cand of truckCandidates) {
-              if (
-                cand.x + PORT_TRUCK_WIDTH <= W &&
-                cand.y + PORT_TRUCK_HEIGHT < H &&
-                canStampPortProp(cand.x, cand.y, PORT_TRUCK_WIDTH, PORT_TRUCK_HEIGHT, 1)
-              ) {
-                stampPortProp(
-                  'poke_port_dock_truck.png',
-                  cand.x,
-                  cand.y,
-                  PORT_TRUCK_WIDTH,
-                  PORT_TRUCK_HEIGHT,
-                  (cand.y + PORT_TRUCK_HEIGHT) * tileSize
-                );
-                break;
-              }
-            }
+            const portVariant = poi.portVariant ?? 'classic_promenade';
 
-            // 3. Double Cargo Crates Stack (2x1 tiles) on left side of gate
-            if (
-              gx >= 3 &&
-              gy + 2 < H &&
-              canStampPortProp(
-                gx - PORT_CARGO_DOUBLE_WIDTH - 1,
-                gy + 2,
-                PORT_CARGO_DOUBLE_WIDTH,
-                1,
-                1
-              )
-            ) {
-              stampPortProp(
-                'poke_port_cargo_crates_double.png',
-                gx - PORT_CARGO_DOUBLE_WIDTH - 1,
-                gy + 2,
-                PORT_CARGO_DOUBLE_WIDTH,
-                1,
-                (gy + 4) * tileSize
-              );
-            }
+            // 2. Variant-specific shoreline dressing:
+            //    - lighthouse_harbor: upright coastal beacon on West headland + East cargo crates
+            //    - cargo_quay_east: Dock Truck + East stacked cargo + West double crates
+            //    - classic_promenade: Dock Truck + West double crates (clean open waterfront esplanade)
+            if (portVariant === 'lighthouse_harbor') {
+              const beaconCandidates = [
+                { x: gx - PORT_LIGHTHOUSE_WEST_OFFSET, y: gy - 2 },
+                { x: gx - PORT_LIGHTHOUSE_WEST_OFFSET, y: gy - 1 },
+                { x: gx + PORT_GATE_SIDE_OFFSET + 1, y: gy - 2 },
+                { x: gx + PORT_GATE_SIDE_OFFSET + 1, y: gy - 1 }
+              ];
+              for (const bc of beaconCandidates) {
+                if (
+                  bc.x >= 0 &&
+                  bc.x + PORT_LIGHTHOUSE_WIDTH <= W &&
+                  bc.y >= 0 &&
+                  bc.y + PORT_LIGHTHOUSE_HEIGHT <= H &&
+                  canStampPortProp(bc.x, bc.y, PORT_LIGHTHOUSE_WIDTH, PORT_LIGHTHOUSE_HEIGHT, 1)
+                ) {
+                  stampPortProp(
+                    'poke_port_lighthouse_beacon.png',
+                    bc.x,
+                    bc.y,
+                    PORT_LIGHTHOUSE_WIDTH,
+                    PORT_LIGHTHOUSE_HEIGHT,
+                    (bc.y + PORT_LIGHTHOUSE_HEIGHT) * tileSize
+                  );
+                  break;
+                }
+              }
+              const eastCrateCandidates = [
+                { x: gx + PORT_GATE_SIDE_OFFSET + 1, y: gy + 1 },
+                { x: gx + PORT_GATE_SIDE_OFFSET + 1, y: gy }
+              ];
+              for (const cc of eastCrateCandidates) {
+                if (
+                  cc.x + PORT_CARGO_DOUBLE_WIDTH <= W &&
+                  cc.y + 1 < H &&
+                  canStampPortProp(cc.x, cc.y, PORT_CARGO_DOUBLE_WIDTH, 1, 1)
+                ) {
+                  stampPortProp(
+                    'poke_port_cargo_crates_double.png',
+                    cc.x,
+                    cc.y,
+                    PORT_CARGO_DOUBLE_WIDTH,
+                    1,
+                    (cc.y + 2) * tileSize
+                  );
+                  break;
+                }
+              }
+            } else {
+              // Famous Vermilion Dock Truck (3x2 tiles) parked on dry ground next to the gate
+              const truckCandidates = [
+                { x: gx + PORT_GATE_SIDE_OFFSET + 1, y: gy },
+                { x: gx + PORT_GATE_SIDE_OFFSET + 1, y: gy - 1 },
+                {
+                  x: gx + PORT_GATE_SIDE_OFFSET + PORT_TRUCK_OFFSET_X,
+                  y: gy + PORT_TRUCK_OFFSET_Y
+                },
+                {
+                  x: gx + PORT_GATE_SIDE_OFFSET + PORT_TRUCK_OFFSET_X,
+                  y: gy + PORT_TRUCK_ALT_OFFSET_Y
+                }
+              ];
+              for (const cand of truckCandidates) {
+                if (
+                  cand.x + PORT_TRUCK_WIDTH <= W &&
+                  cand.y >= 0 &&
+                  cand.y + PORT_TRUCK_HEIGHT < H &&
+                  canStampPortProp(cand.x, cand.y, PORT_TRUCK_WIDTH, PORT_TRUCK_HEIGHT, 1)
+                ) {
+                  stampPortProp(
+                    'poke_port_dock_truck.png',
+                    cand.x,
+                    cand.y,
+                    PORT_TRUCK_WIDTH,
+                    PORT_TRUCK_HEIGHT,
+                    (cand.y + PORT_TRUCK_HEIGHT) * tileSize
+                  );
+                  break;
+                }
+              }
 
-            // 4. Single Cargo Crates Stack (3x2 tiles) on right esplanade
-            if (
-              gx + PORT_GATE_SIDE_OFFSET + PORT_CARGO_STACK_WIDTH <= W &&
-              gy >= 2 &&
-              canStampPortProp(gx + PORT_GATE_SIDE_OFFSET + 1, gy - 2, PORT_CARGO_STACK_WIDTH, 2, 1)
-            ) {
-              stampPortProp(
-                'poke_port_cargo_crates_stack.png',
-                gx + PORT_GATE_SIDE_OFFSET + 1,
-                gy - 2,
-                PORT_CARGO_STACK_WIDTH,
-                2,
-                gy * tileSize
-              );
+              // Double Cargo Crates Stack (2x1 tiles) on left side of gate
+              const westCrateCandidates = [
+                { x: gx - PORT_CARGO_DOUBLE_WIDTH - 1, y: gy + 1 },
+                { x: gx - PORT_CARGO_DOUBLE_WIDTH - 1, y: gy + 2 },
+                { x: gx - PORT_CARGO_DOUBLE_WIDTH - 1, y: gy }
+              ];
+              for (const cc of westCrateCandidates) {
+                if (
+                  cc.x >= 0 &&
+                  cc.y >= 0 &&
+                  cc.y + 1 < H &&
+                  canStampPortProp(cc.x, cc.y, PORT_CARGO_DOUBLE_WIDTH, 1, 1)
+                ) {
+                  stampPortProp(
+                    'poke_port_cargo_crates_double.png',
+                    cc.x,
+                    cc.y,
+                    PORT_CARGO_DOUBLE_WIDTH,
+                    1,
+                    (cc.y + 2) * tileSize
+                  );
+                  break;
+                }
+              }
+
+              // Extra Stacked Cargo Crates (3x2 tiles) strictly on cargo_quay_east variant
+              const stackCandidates =
+                portVariant === 'cargo_quay_east'
+                  ? [
+                      { x: gx - PORT_CARGO_STACK_WIDTH - 1, y: gy - 1 },
+                      { x: gx + PORT_GATE_SIDE_OFFSET + 1, y: gy - 2 },
+                      { x: gx - PORT_CARGO_STACK_WIDTH - 1, y: gy - 2 }
+                    ]
+                  : [];
+              for (const sc of stackCandidates) {
+                if (
+                  sc.x >= 0 &&
+                  sc.x + PORT_CARGO_STACK_WIDTH <= W &&
+                  sc.y >= 0 &&
+                  sc.y + 2 < H &&
+                  canStampPortProp(sc.x, sc.y, PORT_CARGO_STACK_WIDTH, 2, 1)
+                ) {
+                  stampPortProp(
+                    'poke_port_cargo_crates_stack.png',
+                    sc.x,
+                    sc.y,
+                    PORT_CARGO_STACK_WIDTH,
+                    2,
+                    (sc.y + 2) * tileSize
+                  );
+                  break;
+                }
+              }
             }
 
             // 5. Pier bollard chains flanking gate entrance strictly on dry ground (at least 1 tile clear from water)
@@ -767,7 +866,7 @@ export function resolvePoiLandmarksAndBuildings(
           py: gateGy * tileSize,
           ySort: (gateGy + gh) * tileSize
         });
-      } else if (poi.type === 'water_landmark') {
+      } else if (poi.type === 'water_landmark' && !poi.urbanLayout) {
         // Canonical maritime building: rustic fisherman cottage or harbor beacon light tower
         const file = poi.buildingFile ?? 'house_wood_brown.png';
         const bldW = file === 'poke_port_lighthouse_beacon.png' ? 2 : 4;

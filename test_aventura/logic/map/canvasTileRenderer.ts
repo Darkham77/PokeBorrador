@@ -44,6 +44,7 @@ import type { DirtyTileBounds } from '../../types/map/autotileHealingTypes.ts';
 import type { TileBlitInstruction } from '../../types/map/autotileStudioTypes.ts';
 import { PACKED_BLIT_STRIDE, type PackedMapBlitPayload } from '../../types/map/continentTypes.ts';
 import type { POINode, SettlementBuilding } from '../../types/map/poiTypes.ts';
+import type { GroundItemPlacement } from '../../types/map/routeDesignTypes.ts';
 import { clampDirtyBounds, expandDirtyBounds } from '../utils/gridGeometryUtils.ts';
 import { collectStandingDepthEntities } from './canvasDepthEntityCollector.ts';
 import { renderBaseTerrainAndCliffs } from './canvasTerrainPathBlitter.ts';
@@ -66,6 +67,7 @@ export interface RegionalGenerationPipelineResult {
   readonly progressionObstacles?: readonly ProgressionObstacle[];
   readonly microVignettes?: readonly MicroVignette[];
   readonly npcs?: readonly WorldNpcPlacement[];
+  readonly groundItems?: readonly GroundItemPlacement[];
   readonly rawBuffer?: ArrayBuffer;
 }
 
@@ -334,7 +336,7 @@ function buildBuildingReservationMask(
   };
 
   for (const poi of pois) {
-    if (poi.urbanLayout && poi.urbanLayout.buildings.length > 0) {
+    if (poi.urbanLayout) {
       for (const b of poi.urbanLayout.buildings) {
         if (b.type === 'checkpoint_gate') {
           reserveGatehouseBuilding(b, poi, reserveArea);
@@ -349,7 +351,8 @@ function buildBuildingReservationMask(
     } else if (
       poi.type !== 'dungeon_forest' &&
       poi.type !== 'route_gate' &&
-      poi.type !== 'cave_entrance'
+      poi.type !== 'cave_entrance' &&
+      poi.type !== 'route_junction'
     ) {
       reserveArea(poi.gridX, poi.gridY, poi.footprint.width, poi.footprint.height);
     }

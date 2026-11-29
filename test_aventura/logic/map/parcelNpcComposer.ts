@@ -13,7 +13,18 @@
 
 import type { AssetUri, DisplayText } from '@francogp/auditor';
 
-import type { CardinalDirection, POINode } from '../../types/map/poiTypes.ts';
+import {
+  GEO_CARDINAL_DIRECTIONS,
+  type CardinalDirection,
+  type ParcelBoxRect,
+  type POINode
+} from '../../types/map/poiTypes.ts';
+import type {
+  OceanicIsletArchetype,
+  OceanicIsletSubvariant,
+  RoutePersonality,
+  SurfRoutePlan
+} from '../../types/map/routeDesignTypes.ts';
 import type { ContinentMapResult } from './continentGenerator.ts';
 import type { MicroVignette } from './microVignetteEngine.ts';
 import type { OccupancyOwner, RectBox, WorldOccupancyBoard } from './parcelOccupancyBoard.ts';
@@ -22,9 +33,12 @@ import {
   placeUrbanRemainingPokemon,
   type PokemonComposerInput
 } from './parcelPokemonComposer.ts';
-import type { ParcelRegionBlueprint, RoutePersonality } from './parcelRegionLayouts.ts';
+import type { ParcelRegionBlueprint } from './parcelRegionLayouts.ts';
 import { shuffleDeterministic } from './parcelRngUtils.ts';
+import { composeTacticalRouteTrainers } from './parcelRouteEncounters.ts';
 import type { ProgressionObstacle } from './progressionObstacleEngine.ts';
+import type { LedgeRun } from './routeLedgeEngine.ts';
+import type { TreePlacement, WildernessPropPlacement } from './wildernessVegetationEngine.ts';
 
 const WORLD_NPC_ARCHETYPES = [
   'fisherman',
@@ -63,8 +77,15 @@ export interface ComposeParcelNpcsInput {
   readonly bridgeGrid: readonly (readonly boolean[])[];
   readonly silenceBridgeKeys?: ReadonlySet<string>;
   readonly tallGrassGrid: readonly (readonly boolean[])[];
+  readonly ledges?: readonly LedgeRun[];
+  readonly surfRoutePlans?: readonly SurfRoutePlan[];
+  readonly seaRouteBoxes?: readonly ParcelBoxRect[];
+  readonly maritimeRockObstacles?: readonly { readonly x: number; readonly y: number }[];
   readonly microVignettes: readonly MicroVignette[];
   readonly progressionObstacles: readonly ProgressionObstacle[];
+  readonly trees?: readonly TreePlacement[];
+  readonly wildernessProps?: readonly WildernessPropPlacement[];
+  readonly playableBoxes?: readonly ParcelBoxRect[];
   readonly rng: () => number;
 }
 
@@ -94,6 +115,9 @@ const NPC_TUNING = {
   bridgeScanRadius: 4,
   portMinDist: 4,
   portMaxDist: 11,
+  portExclusionWestPad: 4,
+  portExclusionEastOffset: 10,
+  portExclusionSouthOffset: 18,
   landmarkPadX: 3,
   landmarkPadYTop: 2,
   landmarkPadYBottom: 3,
@@ -174,6 +198,8 @@ interface NpcPlacementState {
   readonly input: ComposeParcelNpcsInput;
   readonly placed: WorldNpcPlacement[];
   readonly blockedKeys: ReadonlySet<string>;
+  readonly buildingKeys: ReadonlySet<string>;
+  readonly playableMask: Uint8Array | null;
   readonly maxTotal: number;
 }
 
@@ -206,12 +232,44 @@ function addRectToKeySet(
   }
 }
 
-function buildBlockedOverlaySet(input: ComposeParcelNpcsInput): ReadonlySet<string> {
+function buildPlayableZoneMask(
+  boxes: readonly ParcelBoxRect[] | undefined,
+  width: number,
+  height: number
+): Uint8Array | null {
+  if (!boxes || boxes.length === 0) return null;
+  const mask = new Uint8Array(width * height);
+  for (const b of boxes) {
+    const x0 = Math.max(0, b.x);
+    const y0 = Math.max(0, b.y);
+    const x1 = Math.min(width, b.x + b.w);
+    const y1 = Math.min(height, b.y + b.h);
+    for (let y = y0; y < y1; y++) {
+      const off = y * width;
+      for (let x = x0; x < x1; x++) {
+        mask[off + x] = 1;
+      }
+    }
+  }
+  return mask;
+}
+
+function buildBlockedOverlaySet(input: ComposeParcelNpcsInput): {
+  readonly blockedKeys: ReadonlySet<string>;
+  readonly buildingKeys: ReadonlySet<string>;
+} {
   const blocked = new Set<string>();
+  const buildingKeys = new Set<string>();
   for (const poi of input.pois) {
     for (const b of poi.urbanLayout?.buildings ?? []) {
       addRectToKeySet(blocked, b.x, b.x + b.width - 1, b.y, b.y + b.height - 1);
+      addRectToKeySet(buildingKeys, b.x, b.x + b.width - 1, b.y, b.y + b.height - 1);
       blocked.add(`${b.doorX}_${b.doorY + 1}`);
+    }
+    for (const pr of poi.urbanLayout?.props ?? []) {
+      if (pr.type === 'signpost' || pr.prefabFile.includes('signpost')) {
+        blocked.add(`${pr.x}_${pr.y + 1}`);
+      }
     }
     if (poi.type === 'port_dock' || poi.type === 'route_gate' || poi.type === 'cave_entrance') {
       addRectToKeySet(
@@ -223,7 +281,31 @@ function buildBlockedOverlaySet(input: ComposeParcelNpcsInput): ReadonlySet<stri
       );
     }
   }
-  return blocked;
+  for (const pr of input.wildernessProps ?? []) {
+    if (pr.type === 'signpost' || pr.prefabFile.includes('signpost')) {
+      blocked.add(`${pr.x}_${pr.y + 1}`);
+    }
+  }
+  for (const vig of input.microVignettes) {
+    for (const pr of vig.props) {
+      if (pr.type === 'signpost' || pr.prefabFile.includes('signpost')) {
+        blocked.add(`${pr.x}_${pr.y + 1}`);
+      }
+    }
+  }
+  // Block every ledge tile and its immediate landing row so trainers/bikers never stand on ledges
+  for (const run of input.ledges ?? []) {
+    for (const c of run.cells) {
+      blocked.add(`${c.x}_${c.y}`);
+      if (run.facing === 'south') blocked.add(`${c.x}_${c.y + 1}`);
+    }
+  }
+  // Block full visual canopy + trunk bounding box of all pines and oaks (Block 10D.3)
+  for (const t of input.trees ?? []) {
+    const topY = t.y - (t.height - 2);
+    addRectToKeySet(blocked, t.x, t.x + t.width - 1, topY, t.y + 1);
+  }
+  return { blockedKeys: blocked, buildingKeys };
 }
 
 function isFarEnoughFromNpcs(placed: readonly WorldNpcPlacement[], x: number, y: number): boolean {
@@ -244,6 +326,16 @@ function countWalkableNeighbors(board: WorldOccupancyBoard, x: number, y: number
   return count;
 }
 
+function isPlayableReachableCell(
+  mask: Uint8Array | null,
+  x: number,
+  y: number,
+  width: number
+): boolean {
+  if (!mask) return true;
+  return mask[y * width + x] === 1;
+}
+
 function canStandAt(state: NpcPlacementState, x: number, y: number): boolean {
   const { board, continent, pathGrid, bridgeGrid, tallGrassGrid } = state.input;
   const W = continent.width;
@@ -258,6 +350,14 @@ function canStandAt(state: NpcPlacementState, x: number, y: number): boolean {
   }
   if (pathGrid[y]?.[x] || bridgeGrid[y]?.[x] || tallGrassGrid[y]?.[x]) return false;
   if (state.blockedKeys.has(`${x}_${y}`)) return false;
+  // Forbid squeezing NPCs inside 1-tile alleys flanked by building walls on both sides (Block 10D.3)
+  if (
+    (state.buildingKeys.has(`${x - 1}_${y}`) && state.buildingKeys.has(`${x + 1}_${y}`)) ||
+    (state.buildingKeys.has(`${x}_${y - 1}`) && state.buildingKeys.has(`${x}_${y + 1}`))
+  ) {
+    return false;
+  }
+  if (!isPlayableReachableCell(state.playableMask, x, y, W)) return false;
   if (!LAND_NPC_ALLOWED_OWNERS.has(board.getOwner(x, y))) return false;
   const terr = continent.terrainMatrix[y]?.[x];
   if (terr !== 'grass' && terr !== 'sand') return false;
@@ -297,9 +397,10 @@ function tryCommitNpc(
   x: number,
   y: number,
   facing: CardinalDirection,
-  contextTag: DisplayText
+  contextTag: DisplayText,
+  ignoreGlobalCap = false
 ): boolean {
-  if (state.placed.length >= state.maxTotal) return false;
+  if (!ignoreGlobalCap && state.placed.length >= state.maxTotal) return false;
   if (!canStandAt(state, x, y)) return false;
 
   state.input.board.setOwner(x, y, 'prop');
@@ -331,12 +432,25 @@ function hasElevatedNearby(continent: ContinentMapResult, cx: number, cy: number
   return false;
 }
 
+function isInsidePortMaritimeExclusion(
+  portOrigin: { readonly x: number; readonly y: number },
+  x: number,
+  y: number
+): boolean {
+  return (
+    x >= portOrigin.x - NPC_TUNING.portExclusionWestPad &&
+    x <= portOrigin.x + NPC_TUNING.portExclusionEastOffset &&
+    y >= portOrigin.y &&
+    y <= portOrigin.y + NPC_TUNING.portExclusionSouthOffset
+  );
+}
+
 function placeWaterfrontFishermenAndSwimmers(
   state: NpcPlacementState,
   maxFishermen: number,
   maxSwimmers: number
 ): void {
-  const { continent, rng } = state.input;
+  const { continent, blueprint, rng } = state.input;
   const W = continent.width;
   const H = continent.height;
   const fishCandidates: { x: number; y: number; facing: CardinalDirection }[] = [];
@@ -349,7 +463,9 @@ function placeWaterfrontFishermenAndSwimmers(
       const waterDir = findWaterFacing(continent, x, y);
       if (!waterDir) continue;
       if (terr === 'sand') {
-        swimCandidates.push({ x, y, facing: waterDir });
+        if (!isInsidePortMaritimeExclusion(blueprint.portDockOrigin, x, y)) {
+          swimCandidates.push({ x, y, facing: waterDir });
+        }
       } else {
         fishCandidates.push({ x, y, facing: waterDir });
       }
@@ -369,6 +485,74 @@ function placeWaterfrontFishermenAndSwimmers(
     if (swimCount >= maxSwimmers) break;
     if (tryCommitNpc(state, 'swimmer', c.x, c.y, c.facing, 'ocean_beach')) {
       swimCount++;
+    }
+  }
+}
+
+function findOpenWaterFacingFromBridge(
+  continent: ContinentMapResult,
+  bridgeGrid: readonly (readonly boolean[])[],
+  x: number,
+  y: number
+): CardinalDirection | null {
+  for (const [dir, dx, dy] of CARDINAL_DIRS) {
+    const nx = x + dx;
+    const ny = y + dy;
+    if (bridgeGrid[ny]?.[nx]) continue;
+    const t = continent.terrainMatrix[ny]?.[nx];
+    if (t === 'water' || t === 'water_deep') return dir;
+  }
+  return null;
+}
+
+function countBridgeNeighbors(
+  bridgeGrid: readonly (readonly boolean[])[],
+  x: number,
+  y: number
+): number {
+  let count = 0;
+  for (const [, dx, dy] of CARDINAL_DIRS) {
+    if (bridgeGrid[y + dy]?.[x + dx]) count++;
+  }
+  return count;
+}
+
+function tryPlaceFishermanOnRestingDeck(
+  state: NpcPlacementState,
+  deck: { readonly x: number; readonly y: number; readonly w: number; readonly h: number }
+): void {
+  const { bridgeGrid, continent, board } = state.input;
+  for (let dy = 0; dy < deck.h; dy++) {
+    for (let dx = 0; dx < deck.w; dx++) {
+      const isOuter = dx === 0 || dx === deck.w - 1 || dy === 0 || dy === deck.h - 1;
+      if (!isOuter) continue;
+      const cx = deck.x + dx;
+      const cy = deck.y + dy;
+      if (!bridgeGrid[cy]?.[cx] || board.getOwner(cx, cy) !== 'bridge') continue;
+      const waterDir = findOpenWaterFacingFromBridge(continent, bridgeGrid, cx, cy);
+      if (!waterDir) continue;
+      if (countBridgeNeighbors(bridgeGrid, cx, cy) < 2) continue;
+      if (!isFarEnoughFromNpcs(state.placed, cx, cy)) continue;
+      state.placed.push({
+        id: `npc_fisherman_${state.placed.length + 1}`,
+        archetype: 'fisherman',
+        x: cx,
+        y: cy,
+        facing: waterDir,
+        prefabFile: resolveNpcPrefabFile('fisherman', waterDir),
+        contextTag: 'silence_bridge_deck'
+      });
+      return;
+    }
+  }
+}
+
+function placeBridgeDeckFishermen(state: NpcPlacementState): void {
+  for (const r of state.input.blueprint.routes) {
+    for (const deck of r.coastalBridge?.restingDecks ?? []) {
+      if (deck.w >= 3 && deck.h >= 3) {
+        tryPlaceFishermanOnRestingDeck(state, deck);
+      }
     }
   }
 }
@@ -825,10 +1009,18 @@ export function composeParcelWorldNpcs(
         : NPC_TUNING.cityPokemonQuotaSmall;
 
   const placed: WorldNpcPlacement[] = [];
+  const { blockedKeys, buildingKeys } = buildBlockedOverlaySet(input);
+  const playableMask = buildPlayableZoneMask(
+    input.playableBoxes,
+    input.continent.width,
+    input.continent.height
+  );
   const state: NpcPlacementState = {
     input,
     placed,
-    blockedKeys: buildBlockedOverlaySet(input),
+    blockedKeys,
+    buildingKeys,
+    playableMask,
     maxTotal: quota.maxTotal
   };
 
@@ -853,9 +1045,304 @@ export function composeParcelWorldNpcs(
   placeScientistsAndElites(state, quota.scientists, quota.elites);
   const habitatMons = placeUrbanHabitatPokemon(pokemonInput, pokemonQuota);
   placeWaterfrontFishermenAndSwimmers(state, quota.fishermen, quota.swimmers);
+  placeBridgeDeckFishermen(state);
   placeUrbanCitizens(state);
+  composeTacticalRouteTrainers({
+    board: input.board,
+    continent: input.continent,
+    blueprint: input.blueprint,
+    pathGrid: input.pathGrid,
+    bridgeGrid: input.bridgeGrid,
+    tallGrassGrid: input.tallGrassGrid,
+    ledges: input.ledges,
+    surfRoutePlans: input.surfRoutePlans,
+    placed: state.placed,
+    rng: input.rng,
+    tryPlaceTrainer: (spec) =>
+      tryCommitNpc(state, spec.archetype, spec.x, spec.y, spec.facing, spec.contextTag, true)
+  });
+  placeOceanicIsletNpcs(state);
+  placeSeaRouteSwimmers(state);
   placeForestCampersAndRouteTrainers(state, quota.bugs, quota.campers);
   placeUrbanRemainingPokemon(pokemonInput, pokemonQuota - habitatMons);
 
   return state.placed;
+}
+
+const SEA_SWIMMER_TUNING = {
+  borderMargin: 4,
+  minWaterNeighbors: 2,
+  maxSwimmersPerCorridorBox: 3,
+  maxDynamicSwimmersPerBox: 16,
+  tilesPerSwimmer: 9,
+  swimmerBandSpan: 10,
+  maxShoreNpcsPerCorridorBox: 4,
+  femaleRollThreshold: 0.5
+} as const;
+
+const SEA_ISLET_VARIETY_ARCHETYPES: readonly WorldNpcArchetype[] = [
+  'fisherman',
+  'sailor',
+  'picnicker',
+  'camper',
+  'youngster',
+  'lass'
+] as const;
+
+function countOpenWaterNeighbors(continent: ContinentMapResult, x: number, y: number): number {
+  let count = 0;
+  for (const dir of GEO_CARDINAL_DIRECTIONS) {
+    const dx = dir === 'east' ? 1 : dir === 'west' ? -1 : 0;
+    const dy = dir === 'south' ? 1 : dir === 'north' ? -1 : 0;
+    if (continent.terrainMatrix[y + dy]?.[x + dx] === 'water') count++;
+  }
+  return count;
+}
+
+function scanSeaBoxCandidates(
+  state: NpcPlacementState,
+  box: ParcelBoxRect,
+  pickFacing: (x: number, y: number) => CardinalDirection | null
+): readonly { readonly x: number; readonly y: number; readonly facing: CardinalDirection }[] {
+  const W = state.input.continent.width;
+  const H = state.input.continent.height;
+  const minX = Math.max(SEA_SWIMMER_TUNING.borderMargin, box.x + 1);
+  const maxX = Math.min(W - SEA_SWIMMER_TUNING.borderMargin, box.x + box.w - 1);
+  const minY = Math.max(SEA_SWIMMER_TUNING.borderMargin, box.y + 1);
+  const maxY = Math.min(H - SEA_SWIMMER_TUNING.borderMargin, box.y + box.h - 1);
+  const out: { x: number; y: number; facing: CardinalDirection }[] = [];
+
+  for (let y = minY; y < maxY; y++) {
+    for (let x = minX; x < maxX; x++) {
+      const facing = pickFacing(x, y);
+      if (facing) out.push({ x, y, facing });
+    }
+  }
+  return out;
+}
+
+function collectSeaIsletDryCandidates(
+  state: NpcPlacementState,
+  box: ParcelBoxRect
+): readonly { readonly x: number; readonly y: number; readonly facing: CardinalDirection }[] {
+  const { continent, board, pathGrid, bridgeGrid } = state.input;
+  return scanSeaBoxCandidates(state, box, (x, y) => {
+    const t = continent.terrainMatrix[y]?.[x];
+    if (t !== 'sand' && t !== 'grass') return null;
+    if ((continent.heightmap[y]?.[x] ?? 0) !== 0) return null;
+    const owner = board.getOwner(x, y);
+    if (owner !== 'beach' && owner !== 'grass_open') return null;
+    if (pathGrid[y]?.[x] || bridgeGrid[y]?.[x]) return null;
+    const key = `${x}_${y}`;
+    if (state.blockedKeys.has(key) || board.hasTreeTrunk(x, y)) return null;
+    return findWaterFacing(continent, x, y) ?? 'south';
+  });
+}
+
+function collectBoxSeaSwimmerCandidates(
+  state: NpcPlacementState,
+  box: ParcelBoxRect,
+  rockKeys: ReadonlySet<string>
+): readonly { readonly x: number; readonly y: number; readonly facing: CardinalDirection }[] {
+  const { continent, bridgeGrid, pathGrid, blueprint } = state.input;
+  return scanSeaBoxCandidates(state, box, (x, y) => {
+    if (continent.terrainMatrix[y]?.[x] !== 'water') return null;
+    if (bridgeGrid[y]?.[x] || pathGrid[y]?.[x]) return null;
+    if (isInsidePortMaritimeExclusion(blueprint.portDockOrigin, x, y)) return null;
+    const key = `${x}_${y}`;
+    if (rockKeys.has(key) || state.blockedKeys.has(key)) return null;
+    if (countOpenWaterNeighbors(continent, x, y) < SEA_SWIMMER_TUNING.minWaterNeighbors)
+      return null;
+    return findWaterFacing(continent, x, y);
+  });
+}
+
+function commitSeaSwimmerAt(
+  state: NpcPlacementState,
+  cand: { readonly x: number; readonly y: number; readonly facing: CardinalDirection }
+): boolean {
+  if (!isFarEnoughFromNpcs(state.placed, cand.x, cand.y)) return false;
+  const isFemale = state.input.rng() > SEA_SWIMMER_TUNING.femaleRollThreshold;
+  const prefab = (
+    isFemale ? `npc_swimmer_f_water_${cand.facing}.png` : `npc_swimmer_water_${cand.facing}.png`
+  ) as AssetUri;
+  state.placed.push({
+    id: `npc_swimmer_${state.placed.length + 1}`,
+    archetype: 'swimmer',
+    x: cand.x,
+    y: cand.y,
+    facing: cand.facing,
+    prefabFile: prefab,
+    contextTag: 'sea_route_swimmer'
+  });
+  return true;
+}
+
+/**
+ * Populates swimming FireRed trainers evenly across stratified bands along every navigable
+ * open-sea Surf corridor using genuine half-submerged sprites (`npc_swimmer_water_*`).
+ */
+function placeSeaRouteSwimmers(state: NpcPlacementState): void {
+  const seaBoxes = state.input.seaRouteBoxes ?? [];
+  if (seaBoxes.length === 0) return;
+
+  const rockKeys = new Set<string>(
+    (state.input.maritimeRockObstacles ?? []).map((r) => `${r.x}_${r.y}`)
+  );
+
+  for (const box of seaBoxes) {
+    const rawCandidates = collectBoxSeaSwimmerCandidates(state, box, rockKeys);
+    const isVertical = box.h >= box.w;
+    const longStart = isVertical ? box.y : box.x;
+    const longSpan = Math.max(box.w, box.h);
+    const dynamicSwimmerCap = Math.max(
+      SEA_SWIMMER_TUNING.maxSwimmersPerCorridorBox,
+      Math.min(
+        SEA_SWIMMER_TUNING.maxDynamicSwimmersPerBox,
+        Math.ceil(longSpan / SEA_SWIMMER_TUNING.tilesPerSwimmer)
+      )
+    );
+    const bandCount = Math.max(1, Math.floor(longSpan / SEA_SWIMMER_TUNING.swimmerBandSpan));
+    const bands: { x: number; y: number; facing: CardinalDirection }[][] = Array.from(
+      { length: bandCount },
+      () => []
+    );
+    for (const c of rawCandidates) {
+      const axisPos = (isVertical ? c.y : c.x) - longStart;
+      const bandIdx = Math.max(
+        0,
+        Math.min(bandCount - 1, Math.floor((axisPos / longSpan) * bandCount))
+      );
+      bands[bandIdx]!.push(c);
+    }
+
+    let placedInBox = 0;
+    // Pass 1: Stratified 1 swimmer per longitudinal band (prevents empty 30-tile stretches)
+    for (const band of bands) {
+      if (placedInBox >= dynamicSwimmerCap) break;
+      for (const c of shuffleDeterministic(band, state.input.rng)) {
+        if (commitSeaSwimmerAt(state, c)) {
+          placedInBox++;
+          break;
+        }
+      }
+    }
+    // Pass 2: Top-up any remaining swimmer slots cleanly across the corridor
+    if (placedInBox < dynamicSwimmerCap) {
+      for (const c of shuffleDeterministic(rawCandidates, state.input.rng)) {
+        if (placedInBox >= dynamicSwimmerCap) break;
+        if (commitSeaSwimmerAt(state, c)) placedInBox++;
+      }
+    }
+
+    let shorePlacedInBox = 0;
+    const shoreCandidates = shuffleDeterministic(
+      collectSeaIsletDryCandidates(state, box),
+      state.input.rng
+    );
+    for (const sc of shoreCandidates) {
+      if (shorePlacedInBox >= SEA_SWIMMER_TUNING.maxShoreNpcsPerCorridorBox) break;
+      const arch =
+        SEA_ISLET_VARIETY_ARCHETYPES[
+          (state.placed.length + shorePlacedInBox) % SEA_ISLET_VARIETY_ARCHETYPES.length
+        ]!;
+      if (tryCommitNpc(state, arch, sc.x, sc.y, sc.facing, 'sea_islet_shore')) {
+        shorePlacedInBox++;
+      }
+    }
+  }
+}
+
+function resolveOceanicIsletNpcArchetype(
+  archetype: OceanicIsletArchetype,
+  subvariant: OceanicIsletSubvariant
+): WorldNpcArchetype {
+  if (archetype === 'volcanic_crag') return subvariant === 'gamma' ? 'scientist' : 'hiker';
+  if (archetype === 'lighthouse_atoll') return 'sailor';
+  if (archetype === 'lagoon_cay') return 'fisherman';
+  if (archetype === 'emerald_sanctuary') return subvariant === 'alpha' ? 'picnicker' : 'camper';
+  if (archetype === 'surf_treasure_isle') return subvariant === 'beta' ? 'sailor' : 'camper';
+  return subvariant === 'gamma' ? 'youngster' : 'fisherman';
+}
+
+const ISLET_NPC_SCORING = {
+  grassBonus: 2,
+  pathBonus: 5,
+  fishermanWaterBonus: 8
+} as const;
+
+function scoreOceanicIsletSpot(
+  state: NpcPlacementState,
+  x: number,
+  y: number,
+  preferredArchetype: WorldNpcArchetype
+): {
+  readonly score: number;
+  readonly facing: CardinalDirection;
+  readonly archetype: WorldNpcArchetype;
+} {
+  const { continent, pathGrid } = state.input;
+  const waterFacing = findWaterFacing(continent, x, y);
+  const touchesPath =
+    Boolean(pathGrid[y - 1]?.[x]) ||
+    Boolean(pathGrid[y + 1]?.[x]) ||
+    Boolean(pathGrid[y]?.[x - 1]) ||
+    Boolean(pathGrid[y]?.[x + 1]);
+  const isGrass = continent.terrainMatrix[y]?.[x] === 'grass';
+  let score = isGrass ? ISLET_NPC_SCORING.grassBonus : 0;
+  if (touchesPath) score += ISLET_NPC_SCORING.pathBonus;
+  if (preferredArchetype === 'fisherman' && waterFacing) {
+    score += ISLET_NPC_SCORING.fishermanWaterBonus;
+  }
+  // Every Fisherman MUST face water directly; fall back to Sailor if no water-adjacent dry tile is free
+  const resolvedArchetype: WorldNpcArchetype =
+    preferredArchetype === 'fisherman' && !waterFacing ? 'sailor' : preferredArchetype;
+  const facing =
+    resolvedArchetype === 'fisherman' && waterFacing
+      ? waterFacing
+      : computeRoadFacing(pathGrid, x, y, waterFacing ?? 'south');
+  return { score, facing, archetype: resolvedArchetype };
+}
+
+/**
+ * Places 1 geographically authentic Overworld NPC (Hiker/Scientist on volcanic crags, Sailor at
+ * lighthouse atolls, Fisherman at lagoon cays, Camper/Picnicker at sanctuaries & treasure isles)
+ * on every secondary oceanic island so each island feels like a living explorable destination.
+ */
+function placeOceanicIsletNpcs(state: NpcPlacementState): void {
+  const islets = state.input.blueprint.oceanicIslets ?? [];
+  if (islets.length === 0) return;
+
+  for (const isl of islets) {
+    const { x: bx, y: by, w: bw, h: bh } = isl.box;
+    const preferredArchetype = resolveOceanicIsletNpcArchetype(isl.archetype, isl.subvariant);
+    const candidates: {
+      readonly x: number;
+      readonly y: number;
+      readonly facing: CardinalDirection;
+      readonly archetype: WorldNpcArchetype;
+      readonly score: number;
+    }[] = [];
+
+    for (let y = by; y < by + bh; y++) {
+      for (let x = bx; x < bx + bw; x++) {
+        if (!canStandAt(state, x, y)) continue;
+        const ranked = scoreOceanicIsletSpot(state, x, y, preferredArchetype);
+        candidates.push({
+          x,
+          y,
+          facing: ranked.facing,
+          archetype: ranked.archetype,
+          score: ranked.score
+        });
+      }
+    }
+
+    candidates.sort((a, b) => b.score - a.score);
+    for (const c of candidates) {
+      if (tryCommitNpc(state, c.archetype, c.x, c.y, c.facing, 'oceanic_islet_resident', true)) {
+        break;
+      }
+    }
+  }
 }

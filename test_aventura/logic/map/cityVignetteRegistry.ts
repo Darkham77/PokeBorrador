@@ -484,11 +484,11 @@ const BLUEPRINTS: readonly VignetteBlueprint[] = [
         // Dual Guardian Statues flanking the portico
         { type: 'statue', x: ox + 1, y: oy + 1, prefabFile: getAssetFilename('poke_statue_gym') },
         { type: 'statue', x: ox + 4, y: oy + 1, prefabFile: getAssetFilename('poke_statue_gym') },
-        // Formal round hedges framing the plaza
-        { type: 'flower', x: ox, y: oy, prefabFile: getAssetFilename('poke_bush_round') },
-        { type: 'flower', x: ox + 5, y: oy, prefabFile: getAssetFilename('poke_bush_round') },
-        { type: 'flower', x: ox, y: oy + 3, prefabFile: getAssetFilename('poke_bush_round') },
-        { type: 'flower', x: ox + 5, y: oy + 3, prefabFile: getAssetFilename('poke_bush_round') },
+        // Formal floral corners framing the plaza
+        { type: 'flower', x: ox, y: oy, prefabFile: getAssetFilename('poke_flowers_red') },
+        { type: 'flower', x: ox + 5, y: oy, prefabFile: getAssetFilename('poke_flowers_red') },
+        { type: 'flower', x: ox, y: oy + 3, prefabFile: getAssetFilename('poke_flowers_red') },
+        { type: 'flower', x: ox + 5, y: oy + 3, prefabFile: getAssetFilename('poke_flowers_red') },
         // Central signpost
         { type: 'signpost', x: ox + 2, y: oy + 2, prefabFile: getAssetFilename('poke_signpost') }
       ];
@@ -547,8 +547,8 @@ const BLUEPRINTS: readonly VignetteBlueprint[] = [
         { type: 'flower', x: ox + 2, y: oy + 1, prefabFile: getAssetFilename('poke_flowers_red') },
         { type: 'flower', x: ox + 4, y: oy + 1, prefabFile: getAssetFilename('poke_flowers_red') },
         { type: 'flower', x: ox + 5, y: oy + 1, prefabFile: getAssetFilename('poke_flowers_red') },
-        { type: 'flower', x: ox + 1, y: oy + 2, prefabFile: getAssetFilename('poke_bush_round') },
-        { type: 'flower', x: ox + 5, y: oy + 2, prefabFile: getAssetFilename('poke_bush_round') },
+        { type: 'flower', x: ox + 1, y: oy + 2, prefabFile: getAssetFilename('poke_flowers_red') },
+        { type: 'flower', x: ox + 5, y: oy + 2, prefabFile: getAssetFilename('poke_flowers_red') },
         { type: 'bench', x: ox + 3, y: oy + 1, prefabFile: getAssetFilename('poke_bench') },
         { type: 'signpost', x: ox + 3, y: oy + 3, prefabFile: getAssetFilename('poke_signpost') }
       ];

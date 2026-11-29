@@ -3,34 +3,21 @@
  *
  * ICONIC KANTO ROUTE SUB-ZONE COMPOSER
  *
- * Enriches specific Parcel Route personalities with recognizable FireRed landmarks
- * strictly via WorldOccupancyBoard non-overlap claims:
- *   1. Viridian-style Forest Labyrinth ribs (`forest_fork` wide segments)
- *   2. Cycling Road / Silence-Bridge approach signposts (`coastalBridge` routes)
- *   3. Alpine Mountain Pass cliff lookout accents (`mountain_pass` segments)
+ * Enriches Parcel Routes with bridgehead markers and alpine lookouts strictly
+ * via WorldOccupancyBoard while respecting a single-signpost-per-route budget.
  */
 
 import type { OccupancyOwner, RectBox, WorldOccupancyBoard } from './parcelOccupancyBoard.ts';
 import type { RouteParcelBlueprint } from './parcelRegionLayouts.ts';
-import type { TreePlacement, WildernessPropPlacement } from './wildernessVegetationEngine.ts';
+import type { WildernessPropPlacement } from './wildernessVegetationEngine.ts';
 
 const SUBZONE_TUNING = {
-  forestMinW: 14,
-  forestMinH: 12,
-  forestMargin: 3,
-  forestMaxRibTrees: 4,
-  forestRibStepX: 5,
-  forestRibStepY: 4,
-  forestRibSkipProb: 0.25,
-  pineW: 2,
-  pineH: 3,
   bridgeSignScanRadius: 4,
   alpineMinW: 10,
   alpineMinH: 10,
   alpineMargin: 2
 } as const;
 
-const PINE_TREE_FILE = 'poke_tree_pine_small.png' as const;
 const WOOD_SIGN_SMALL_FILE = 'poke_signpost_wood_small.png' as const;
 const MOSSY_LOOKOUT_ROCK_FILES = [
   'poke_rock_boulder_mossy_1.png',
@@ -57,78 +44,15 @@ function touchesOwnerCardinal(
   return false;
 }
 
-function isClearOfRoadAroundPine(board: WorldOccupancyBoard, tx: number, ty: number): boolean {
-  for (let dy = -1; dy <= SUBZONE_TUNING.pineH; dy++) {
-    for (let dx = -1; dx <= SUBZONE_TUNING.pineW; dx++) {
-      const owner = board.getOwner(tx + dx, ty + dy);
-      if (owner === 'road' || owner === 'doorstep' || owner === 'bridge') return false;
+const STAIR_CLEAR_RADIUS = 2;
+
+function isNearMountainStair(board: WorldOccupancyBoard, x: number, y: number): boolean {
+  for (let dy = -STAIR_CLEAR_RADIUS; dy <= STAIR_CLEAR_RADIUS; dy++) {
+    for (let dx = -STAIR_CLEAR_RADIUS; dx <= STAIR_CLEAR_RADIUS; dx++) {
+      if (board.getOwner(x + dx, y + dy) === 'mountain_stair') return true;
     }
   }
-  return true;
-}
-
-/**
- * Adds staggered Viridian-style internal pine ribs and a wooden trail marker
- * inside wide `forest_fork` segments without ever blocking the stamped main road.
- */
-function composeViridianForestLabyrinth(
-  board: WorldOccupancyBoard,
-  seg: RectBox,
-  wildernessProps: WildernessPropPlacement[],
-  internalTrees: TreePlacement[],
-  rng: () => number
-): void {
-  if (seg.w < SUBZONE_TUNING.forestMinW || seg.h < SUBZONE_TUNING.forestMinH) return;
-
-  const minX = seg.x + SUBZONE_TUNING.forestMargin;
-  const maxX = seg.x + seg.w - SUBZONE_TUNING.forestMargin - SUBZONE_TUNING.pineW;
-  const minY = seg.y + SUBZONE_TUNING.forestMargin;
-  const maxY = seg.y + seg.h - SUBZONE_TUNING.forestMargin - SUBZONE_TUNING.pineH;
-
-  let placedRibs = 0;
-  let rowIndex = 0;
-  for (
-    let ty = minY;
-    ty <= maxY && placedRibs < SUBZONE_TUNING.forestMaxRibTrees;
-    ty += SUBZONE_TUNING.forestRibStepY
-  ) {
-    const staggerX = rowIndex % 2 === 1 ? 2 : 0;
-    for (
-      let tx = minX + staggerX;
-      tx <= maxX && placedRibs < SUBZONE_TUNING.forestMaxRibTrees;
-      tx += SUBZONE_TUNING.forestRibStepX
-    ) {
-      if (!isClearOfRoadAroundPine(board, tx, ty)) continue;
-      if (rng() < SUBZONE_TUNING.forestRibSkipProb) continue;
-      if (board.tryClaimInternalTree(tx, ty, SUBZONE_TUNING.pineW, SUBZONE_TUNING.pineH)) {
-        internalTrees.push({
-          x: tx,
-          y: ty,
-          width: SUBZONE_TUNING.pineW,
-          height: SUBZONE_TUNING.pineH,
-          prefabFile: PINE_TREE_FILE
-        });
-        placedRibs++;
-      }
-    }
-    rowIndex++;
-  }
-
-  for (let cy = seg.y + 2; cy < seg.y + seg.h - 2; cy++) {
-    for (let cx = seg.x + 2; cx < seg.x + seg.w - 2; cx++) {
-      if (board.getOwner(cx, cy) !== 'grass_open') continue;
-      if (!touchesOwnerCardinal(board, cx, cy, 'road')) continue;
-      if (board.tryClaimProp(cx, cy, 1, 1, 0, 'prop', SUBZONE_PROP_ALLOWED)) {
-        wildernessProps.push({
-          type: 'signpost',
-          x: cx,
-          y: cy,
-          prefabFile: WOOD_SIGN_SMALL_FILE
-        });
-        return;
-      }
-    }
-  }
+  return false;
 }
 
 /**
@@ -137,9 +61,10 @@ function composeViridianForestLabyrinth(
 function dressCyclingRoadBridgeheads(
   board: WorldOccupancyBoard,
   spec: RouteParcelBlueprint,
-  wildernessProps: WildernessPropPlacement[]
+  wildernessProps: WildernessPropPlacement[],
+  state: { placedSign: boolean }
 ): void {
-  if (!spec.coastalBridge) return;
+  if (!spec.coastalBridge || state.placedSign) return;
   const radius = SUBZONE_TUNING.bridgeSignScanRadius;
 
   for (const wp of spec.pathWaypoints) {
@@ -157,6 +82,7 @@ function dressCyclingRoadBridgeheads(
             y: cy,
             prefabFile: WOOD_SIGN_SMALL_FILE
           });
+          state.placedSign = true;
           return;
         }
       }
@@ -165,13 +91,14 @@ function dressCyclingRoadBridgeheads(
 }
 
 /**
- * Dresses wide `mountain_pass` segments with a scenic boulder + wooden trail signpost overlook.
+ * Dresses wide `mountain_pass` segments with a scenic boulder (+ optional single route signpost) overlook.
  */
 function dressAlpineCliffLookout(
   board: WorldOccupancyBoard,
   seg: RectBox,
   wildernessProps: WildernessPropPlacement[],
-  rng: () => number
+  rng: () => number,
+  state: { placedSign: boolean }
 ): void {
   if (seg.w < SUBZONE_TUNING.alpineMinW || seg.h < SUBZONE_TUNING.alpineMinH) return;
 
@@ -185,22 +112,37 @@ function dressAlpineCliffLookout(
       if (board.getOwner(cx, cy) !== 'grass_open') continue;
       if (board.getOwner(cx + 1, cy) !== 'grass_open') continue;
       if (!touchesOwnerCardinal(board, cx, cy, 'road')) continue;
-      if (!board.tryClaimProp(cx, cy, 2, 1, 0, 'prop', SUBZONE_PROP_ALLOWED)) continue;
+      if (isNearMountainStair(board, cx, cy)) continue;
 
-      const rockFile = MOSSY_LOOKOUT_ROCK_FILES[rng() > 0.5 ? 1 : 0];
-      wildernessProps.push({
-        type: 'signpost',
-        x: cx,
-        y: cy,
-        prefabFile: WOOD_SIGN_SMALL_FILE
-      });
-      wildernessProps.push({
-        type: 'boulder',
-        x: cx + 1,
-        y: cy,
-        prefabFile: rockFile
-      });
-      return;
+      if (!state.placedSign) {
+        if (!board.tryClaimProp(cx, cy, 2, 1, 0, 'prop', SUBZONE_PROP_ALLOWED)) continue;
+        const rockFile = MOSSY_LOOKOUT_ROCK_FILES[rng() > 0.5 ? 1 : 0];
+        wildernessProps.push({
+          type: 'signpost',
+          x: cx,
+          y: cy,
+          prefabFile: WOOD_SIGN_SMALL_FILE
+        });
+        wildernessProps.push({
+          type: 'boulder',
+          x: cx + 1,
+          y: cy,
+          prefabFile: rockFile
+        });
+        state.placedSign = true;
+        return;
+      }
+
+      if (board.tryClaimProp(cx + 1, cy, 1, 1, 0, 'prop', SUBZONE_PROP_ALLOWED)) {
+        const rockFile = MOSSY_LOOKOUT_ROCK_FILES[rng() > 0.5 ? 1 : 0];
+        wildernessProps.push({
+          type: 'boulder',
+          x: cx + 1,
+          y: cy,
+          prefabFile: rockFile
+        });
+        return;
+      }
     }
   }
 }
@@ -212,18 +154,16 @@ export function composeParcelRouteSubzones(
   board: WorldOccupancyBoard,
   spec: RouteParcelBlueprint,
   wildernessProps: WildernessPropPlacement[],
-  internalTrees: TreePlacement[],
-  rng: () => number
+  rng: () => number,
+  state: { placedSign: boolean }
 ): void {
   if (spec.coastalBridge) {
-    dressCyclingRoadBridgeheads(board, spec, wildernessProps);
+    dressCyclingRoadBridgeheads(board, spec, wildernessProps, state);
   }
 
   for (const seg of spec.segments) {
-    if (spec.personality === 'forest_fork') {
-      composeViridianForestLabyrinth(board, seg, wildernessProps, internalTrees, rng);
-    } else if (spec.personality === 'mountain_pass') {
-      dressAlpineCliffLookout(board, seg, wildernessProps, rng);
+    if (spec.personality === 'mountain_pass') {
+      dressAlpineCliffLookout(board, seg, wildernessProps, rng, state);
     }
   }
 }

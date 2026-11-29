@@ -41,11 +41,16 @@ import {
   brushSizeToRadius,
   mergeDirtyBounds
 } from '../logic/utils/gridGeometryUtils.ts';
+import {
+  clampViewportPan,
+  computeAnchoredViewportZoom
+} from '../logic/utils/svgCoordinateUtils.ts';
 import { useRegionalContinentStudioStore } from '../stores/continentStudioStore.ts';
 import type { DirtyTileBounds } from '../types/map/autotileHealingTypes.ts';
 import type { GridPoint2D } from '../types/map/continentBrushTypes.ts';
 
 const MIN_CONTINENT_STUDIO_ZOOM = 0.15;
+const MAX_CONTINENT_STUDIO_ZOOM = 4.0;
 const MOBILE_INITIAL_VIEWPORT_ZOOM = 0.35;
 const DOCK_ENTER_OFFSET_Y_PX = 14;
 const DOCK_ENTER_INITIAL_SCALE = 0.96;
@@ -104,6 +109,8 @@ const panStart = ref<{ x: number; y: number }>({ x: 0, y: 0 });
 const activePointers = new Map<number, { x: number; y: number }>();
 let initialPinchDistance = 0;
 let initialPinchZoom = 1.0;
+let initialPinchWorldX = 0;
+let initialPinchWorldY = 0;
 let activeRenderAbort: AbortController | null = null;
 let activeCameraTween: gsap.core.Tween | null = null;
 let activeDockTween: gsap.core.Tween | null = null;
@@ -115,12 +122,43 @@ const transformStyle = computed(() => ({
 
 const VIEWPORT_BUTTON_ZOOM_STEP = 1.25;
 
+function applyAnchoredZoom(targetZoom: number, anchorX?: number, anchorY?: number): void {
+  activeCameraTween?.kill();
+  activeCameraTween = null;
+
+  const rect = viewportContainerRef.value?.getBoundingClientRect();
+  const viewportWidth = rect && rect.width > 0 ? rect.width : 0;
+  const viewportHeight = rect && rect.height > 0 ? rect.height : 0;
+  const resolvedAnchorX = anchorX ?? viewportWidth / 2;
+  const resolvedAnchorY = anchorY ?? viewportHeight / 2;
+
+  const next = computeAnchoredViewportZoom({
+    currentZoom: zoom.value,
+    targetZoom,
+    currentPanX: panX.value,
+    currentPanY: panY.value,
+    anchorX: resolvedAnchorX,
+    anchorY: resolvedAnchorY,
+    viewportWidth,
+    viewportHeight,
+    worldWidth: store.widthPx,
+    worldHeight: store.heightPx,
+    minZoom: MIN_CONTINENT_STUDIO_ZOOM,
+    maxZoom: MAX_CONTINENT_STUDIO_ZOOM
+  });
+
+  zoom.value = next.zoom;
+  panX.value = next.panX;
+  panY.value = next.panY;
+  refreshHoverBrushFromLastPointer();
+}
+
 function zoomIn(): void {
-  zoom.value = Math.min(4.0, zoom.value * VIEWPORT_BUTTON_ZOOM_STEP);
+  applyAnchoredZoom(zoom.value * VIEWPORT_BUTTON_ZOOM_STEP);
 }
 
 function zoomOut(): void {
-  zoom.value = Math.max(MIN_CONTINENT_STUDIO_ZOOM, zoom.value / VIEWPORT_BUTTON_ZOOM_STEP);
+  applyAnchoredZoom(zoom.value / VIEWPORT_BUTTON_ZOOM_STEP);
 }
 
 let queuedDirtyBounds: DirtyTileBounds | null = null;
@@ -151,6 +189,8 @@ async function flushDirtyRectQueue(): Promise<void> {
         edges: store.routes,
         pathGrid: store.pathGrid,
         bridgeGrid: store.bridgeGrid,
+        silenceBridgeKeys: store.silenceBridgeKeys,
+        portDockBridgeKeys: store.portDockBridgeKeys,
         maritimeRockObstacles: store.maritimeRockObstacles
       };
       await renderRegionalContinentDirtyRect(canvas, continent, nextBounds, {
@@ -210,6 +250,8 @@ async function renderFullTilemap(): Promise<void> {
       edges: store.routes,
       pathGrid: store.pathGrid,
       bridgeGrid: store.bridgeGrid,
+      silenceBridgeKeys: store.silenceBridgeKeys,
+      portDockBridgeKeys: store.portDockBridgeKeys,
       maritimeRockObstacles: store.maritimeRockObstacles
     };
     const activePackedBlit =
@@ -503,17 +545,26 @@ onMounted(() => {
 // Viewport Mouse Wheel Zooming
 function handleWheel(e: WheelEvent): void {
   e.preventDefault();
-  const zoomFactor = e.deltaY < 0 ? VIEWPORT_ZOOM_IN_STEP : VIEWPORT_ZOOM_OUT_STEP;
-  const nextZoom = Math.max(MIN_CONTINENT_STUDIO_ZOOM, Math.min(4.0, zoom.value * zoomFactor));
-
   if (!viewportContainerRef.value) return;
   const rect = viewportContainerRef.value.getBoundingClientRect();
-  const mouseX = e.clientX - rect.left;
-  const mouseY = e.clientY - rect.top;
+  const zoomFactor = e.deltaY < 0 ? VIEWPORT_ZOOM_IN_STEP : VIEWPORT_ZOOM_OUT_STEP;
+  applyAnchoredZoom(zoom.value * zoomFactor, e.clientX - rect.left, e.clientY - rect.top);
+}
 
-  panX.value = mouseX - (mouseX - panX.value) * (nextZoom / zoom.value);
-  panY.value = mouseY - (mouseY - panY.value) * (nextZoom / zoom.value);
-  zoom.value = nextZoom;
+function initPinchGesture(
+  p1: { readonly x: number; readonly y: number },
+  p2: { readonly x: number; readonly y: number }
+): void {
+  activeCameraTween?.kill();
+  activeCameraTween = null;
+  initialPinchDistance = Math.hypot(p1.x - p2.x, p1.y - p2.y);
+  initialPinchZoom = zoom.value;
+  const rect = viewportContainerRef.value?.getBoundingClientRect();
+  const midX = (p1.x + p2.x) / 2 - (rect?.left ?? 0);
+  const midY = (p1.y + p2.y) / 2 - (rect?.top ?? 0);
+  const safeZoom = zoom.value > 0 ? zoom.value : 1;
+  initialPinchWorldX = (midX - panX.value) / safeZoom;
+  initialPinchWorldY = (midY - panY.value) / safeZoom;
 }
 
 // Viewport Pan, Pinch & Drag Controller
@@ -529,7 +580,24 @@ function onWindowPointerMove(e: PointerEvent): void {
     if (p1 && p2) {
       const currentDistance = Math.hypot(p1.x - p2.x, p1.y - p2.y);
       const factor = currentDistance / initialPinchDistance;
-      zoom.value = Math.max(MIN_CONTINENT_STUDIO_ZOOM, Math.min(4.0, initialPinchZoom * factor));
+      const nextZoom = Math.max(
+        MIN_CONTINENT_STUDIO_ZOOM,
+        Math.min(MAX_CONTINENT_STUDIO_ZOOM, initialPinchZoom * factor)
+      );
+      const rect = viewportContainerRef.value?.getBoundingClientRect();
+      const midX = (p1.x + p2.x) / 2 - (rect?.left ?? 0);
+      const midY = (p1.y + p2.y) / 2 - (rect?.top ?? 0);
+      const rawPanX = midX - initialPinchWorldX * nextZoom;
+      const rawPanY = midY - initialPinchWorldY * nextZoom;
+      const clamped = clampViewportPan(rawPanX, rawPanY, nextZoom, {
+        viewportWidth: rect && rect.width > 0 ? rect.width : 0,
+        viewportHeight: rect && rect.height > 0 ? rect.height : 0,
+        worldWidth: store.widthPx,
+        worldHeight: store.heightPx
+      });
+      zoom.value = nextZoom;
+      panX.value = clamped.panX;
+      panY.value = clamped.panY;
     }
   } else if (isPanning.value && activePointers.size === 1) {
     panX.value = e.clientX - panStart.value.x;
@@ -698,14 +766,12 @@ function cancelBrushDragAndStartPinch(secondEvent: PointerEvent): void {
 
   if (!firstPointer) return;
   activePointers.clear();
-  activePointers.set(firstPointer.pointerId, { x: firstPointer.x, y: firstPointer.y });
-  activePointers.set(secondEvent.pointerId, { x: secondEvent.clientX, y: secondEvent.clientY });
+  const p1 = { x: firstPointer.x, y: firstPointer.y };
+  const p2 = { x: secondEvent.clientX, y: secondEvent.clientY };
+  activePointers.set(firstPointer.pointerId, p1);
+  activePointers.set(secondEvent.pointerId, p2);
   isPanning.value = false;
-  initialPinchDistance = Math.hypot(
-    secondEvent.clientX - firstPointer.x,
-    secondEvent.clientY - firstPointer.y
-  );
-  initialPinchZoom = zoom.value;
+  initPinchGesture(p1, p2);
   globalThis.addEventListener('pointermove', onWindowPointerMove);
   globalThis.addEventListener('pointerup', onWindowPointerUp);
   globalThis.addEventListener('pointercancel', onWindowPointerUp);
@@ -776,6 +842,8 @@ function startViewportPanOrPinch(e: PointerEvent): void {
   activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
 
   if (activePointers.size === 1) {
+    activeCameraTween?.kill();
+    activeCameraTween = null;
     isPanning.value = true;
     panStart.value = { x: e.clientX - panX.value, y: e.clientY - panY.value };
   } else if (activePointers.size === 2) {
@@ -784,8 +852,7 @@ function startViewportPanOrPinch(e: PointerEvent): void {
     const p1 = pts[0];
     const p2 = pts[1];
     if (p1 && p2) {
-      initialPinchDistance = Math.hypot(p1.x - p2.x, p1.y - p2.y);
-      initialPinchZoom = zoom.value;
+      initPinchGesture(p1, p2);
     }
   }
 
@@ -899,6 +966,8 @@ const RESET_VIEWPORT_PAN_X = 80;
 const RESET_VIEWPORT_PAN_Y = 40;
 
 function resetView(): void {
+  activeCameraTween?.kill();
+  activeCameraTween = null;
   const z = RESET_VIEWPORT_ZOOM;
   zoom.value = z;
   const container = viewportContainerRef.value;
@@ -970,7 +1039,7 @@ function exportPng(): void {
         <div class="transformed-world-layer" :style="transformStyle">
           <!-- Layer 1: Pixelated Raster Terrain Canvas -->
           <canvas
-            v-show="store.displayMode !== 'pokégear'"
+            v-show="store.displayMode !== 'pokégear' && store.displayMode !== 'boxes_only'"
             id="canvas-continent-terrain"
             ref="canvasRef"
             class="world-terrain-canvas"

@@ -15,6 +15,7 @@
 import type {
   POIGateway,
   POINode,
+  PortLayoutVariant,
   SettlementLayoutResult,
   UrbanBuildingType
 } from '../../types/map/poiTypes.ts';
@@ -30,7 +31,9 @@ import {
   composeHouseBackyard,
   composeWalledCityPerimeter,
   pickVariedCityAccent,
+  pruneOrphanUrbanFences,
   sculptOrganicCityForestEdge,
+  stripBenchesTouchingFences,
   type UrbanPondPlan
 } from './parcelCityGreenSpaces.ts';
 import {
@@ -50,6 +53,7 @@ import {
 import { HouseRosterTracker, type CityDesignAssignment } from './parcelCityPalettes.ts';
 import {
   createEmptyCityLayout,
+  hasAdjacentSameVisualHouse,
   paintInteriorMidBlockLane,
   paintPlazaRect,
   paintStreetRect,
@@ -80,6 +84,7 @@ export interface ComposeParcelCityOptions {
   readonly regionalFlags?: RegionalUniqueLandmarkFlags;
   readonly urbanPond?: UrbanPondPlan;
   readonly profile?: RegionalClimateProfile;
+  readonly portVariant?: PortLayoutVariant;
 }
 
 export interface ComposedCityResult {
@@ -437,6 +442,8 @@ function composeStarterTown(ctx: TypologyCompositionContext): void {
     1,
     0
   );
+  closeOrPruneDeadEndStreets(board, bp, layout, pathGrid);
+  let starterYards = 0;
   for (const b of layout.buildings) {
     if (b.type !== 'house') continue;
     if (
@@ -464,9 +471,13 @@ function composeStarterTown(ctx: TypologyCompositionContext): void {
         1
       );
     }
-    composeHouseBackyard(board, layout, b, rng, ctx.assignment.genome.fenceStyle);
+    if (
+      starterYards < 2 &&
+      composeHouseBackyard(board, layout, b, rng, ctx.assignment.genome.fenceStyle)
+    ) {
+      starterYards++;
+    }
   }
-  closeOrPruneDeadEndStreets(board, bp, layout, pathGrid);
 }
 
 function composeLeagueSanctuary(ctx: TypologyCompositionContext): void {
@@ -475,7 +486,7 @@ function composeLeagueSanctuary(ctx: TypologyCompositionContext): void {
 
   const promoteCourtyard = (): void => {
     for (const s of layout.streets) {
-      if (s.x >= x + 2 && s.x < x + w - 2 && s.y >= y + 2 && s.y < y + h - 2) {
+      if (s.x >= x && s.x < x + w && s.y >= y && s.y < y + h) {
         const key = `${s.x}_${s.y}`;
         if (!layout.plazaKeys.has(key)) {
           layout.plazaKeys.add(key);
@@ -532,12 +543,20 @@ function composeLeagueSanctuary(ctx: TypologyCompositionContext): void {
       }
     }
 
+    const courtyardStartX = Math.min(flankX, palaceX - 1);
+    const courtyardEndX = Math.min(
+      x + w - 2,
+      Math.max(
+        palaceX - 1 + COMPOSER_TUNING.leagueCourtyardPlazaW,
+        palaceX + COMPOSER_TUNING.leagueCourtyardEastOffset + 1
+      )
+    );
     paintPlazaRect(
       board,
       layout,
-      palaceX - 1,
+      courtyardStartX,
       frontY,
-      COMPOSER_TUNING.leagueCourtyardPlazaW,
+      Math.max(COMPOSER_TUNING.leagueCourtyardPlazaW, courtyardEndX - courtyardStartX),
       Math.min(5, y + h - frontY)
     );
     placeCanonicalBuilding(
@@ -563,39 +582,6 @@ function composeLeagueSanctuary(ctx: TypologyCompositionContext): void {
       1,
       2
     );
-    if (
-      board.canClaim(palaceX - 2, palaceY + 5, 1, 2, PLAZA_OR_GRASS_ALLOWED) &&
-      board.canClaim(
-        palaceX + COMPOSER_TUNING.leagueStatueOffsetX,
-        palaceY + 5,
-        1,
-        2,
-        PLAZA_OR_GRASS_ALLOWED
-      )
-    ) {
-      placeUrbanProp(
-        board,
-        layout,
-        'statue',
-        'poke_statue_gym.png',
-        palaceX - 2,
-        palaceY + COMPOSER_TUNING.leagueStatueYOffset,
-        1,
-        1,
-        1
-      );
-      placeUrbanProp(
-        board,
-        layout,
-        'statue',
-        'poke_statue_gym.png',
-        palaceX + COMPOSER_TUNING.leagueStatueOffsetX,
-        palaceY + COMPOSER_TUNING.leagueStatueYOffset,
-        1,
-        1,
-        1
-      );
-    }
     placeUrbanProp(
       board,
       layout,
@@ -638,6 +624,7 @@ function composeLeagueSanctuary(ctx: TypologyCompositionContext): void {
     5
   );
   wireCityGateways(board, layout, pathGrid, bp, spineX, spineY);
+  promoteCourtyard();
   placeCanonicalBuilding(
     board,
     layout,
@@ -671,45 +658,6 @@ function composeLeagueSanctuary(ctx: TypologyCompositionContext): void {
     1,
     2
   );
-  if (
-    board.canClaim(
-      palaceX - 2,
-      y + COMPOSER_TUNING.leagueFallbackStatueSlotY,
-      1,
-      2,
-      PLAZA_OR_GRASS_ALLOWED
-    ) &&
-    board.canClaim(
-      palaceX + COMPOSER_TUNING.leagueStatueOffsetX,
-      y + COMPOSER_TUNING.leagueFallbackStatueSlotY,
-      1,
-      2,
-      PLAZA_OR_GRASS_ALLOWED
-    )
-  ) {
-    placeUrbanProp(
-      board,
-      layout,
-      'statue',
-      'poke_statue_gym.png',
-      palaceX - 2,
-      y + COMPOSER_TUNING.leagueFallbackStatueY,
-      1,
-      1,
-      1
-    );
-    placeUrbanProp(
-      board,
-      layout,
-      'statue',
-      'poke_statue_gym.png',
-      palaceX + COMPOSER_TUNING.leagueStatueOffsetX,
-      y + COMPOSER_TUNING.leagueFallbackStatueY,
-      1,
-      1,
-      1
-    );
-  }
   placeUrbanProp(
     board,
     layout,
@@ -737,7 +685,7 @@ function composeLeagueSanctuary(ctx: TypologyCompositionContext): void {
       board,
       layout,
       'flower',
-      'poke_flowers_red.png',
+      'poke_flower_pot_circular.png',
       fx,
       y + COMPOSER_TUNING.leagueFallbackFlowerY,
       1,
@@ -754,7 +702,7 @@ function composeLeagueSanctuary(ctx: TypologyCompositionContext): void {
       board,
       layout,
       'flower',
-      'poke_flowers_red.png',
+      'poke_flower_pot_circular.png',
       fx,
       y + COMPOSER_TUNING.leagueFallbackFlowerY,
       1,
@@ -772,6 +720,8 @@ function composeSurfIslandTown(ctx: TypologyCompositionContext): void {
   const spineX = x + southGateRel;
   const spineY = y + COMPOSER_TUNING.surfSpineY;
 
+  // Cinnabar / Sevii island town layout: lush green-lawn interior + crisp island dirt promenade
+  // linking PokéCenter, Gym, and distinct cottages, surrounded by natural golden beach outside the box.
   paintStreetRect(board, layout, pathGrid, x + 2, spineY, w - 4, 2);
   wireCityGateways(board, layout, pathGrid, bp, spineX, spineY);
   if (
@@ -823,7 +773,11 @@ function composeSurfIslandTown(ctx: TypologyCompositionContext): void {
   }
   if (w >= COMPOSER_TUNING.starterEastMinW) {
     const cottage = roster.pickHouse({ maxWidth: COMPOSER_TUNING.maxPlazaBuildingDist });
+    const cMeta = getBuildingPrefabMeta(cottage);
+    const cx = x + COMPOSER_TUNING.surfCottageX;
+    const cy = Math.max(bp.box.y + 1, spineY - cMeta.height);
     if (
+      !hasAdjacentSameVisualHouse(layout, cottage, cx, cy, cMeta.width, cMeta.height) &&
       placeCanonicalBuildingFlush(
         board,
         layout,
@@ -832,7 +786,7 @@ function composeSurfIslandTown(ctx: TypologyCompositionContext): void {
         `${bp.id}_cottage_e`,
         'house',
         cottage,
-        x + COMPOSER_TUNING.surfCottageX,
+        cx,
         spineY
       )
     ) {
@@ -840,33 +794,43 @@ function composeSurfIslandTown(ctx: TypologyCompositionContext): void {
     }
   }
 
-  placeUrbanProp(
-    board,
-    layout,
-    'bench',
-    'poke_bench.png',
-    x + southGateRel + 3,
-    y + COMPOSER_TUNING.surfPropY,
-    2,
-    1,
-    0
-  );
+  // Welcoming landing signpost, promenade bench & potted coastal accents on the central terrace
+  const propY = y + COMPOSER_TUNING.surfPropY;
   placeUrbanProp(
     board,
     layout,
     'signpost',
     'poke_signpost_wood.png',
-    x + southGateRel + 2,
-    y + COMPOSER_TUNING.surfPropY,
+    x + southGateRel - 1,
+    propY,
     1,
     1,
     0
   );
+  // Anchor bench directly next to the south road spine or guaranteed PokéCenter promenade
+  if (
+    !placeUrbanProp(board, layout, 'bench', 'poke_bench.png', x + southGateRel + 2, propY, 2, 1, 0)
+  ) {
+    placeUrbanProp(board, layout, 'bench', 'poke_bench.png', x + 3, propY, 2, 1, 0);
+  }
+  placeUrbanProp(board, layout, 'flower', 'poke_flower_pot_circular.png', x + 2, propY, 1, 1, 0);
+  placeUrbanProp(board, layout, 'flower', 'poke_pot_clay_urn.png', x + w - 3, propY, 1, 1, 0);
+
+  // At most 1 accessible horizontal-rail residential side yard on interior grass
+  let surfYards = 0;
   for (const b of layout.buildings) {
-    if (b.type === 'house') {
-      composeHouseBackyard(board, layout, b, rng, ctx.assignment.genome.fenceStyle);
+    if (surfYards >= 1) break;
+    if (
+      b.type === 'house' &&
+      composeHouseBackyard(board, layout, b, rng, ctx.assignment.genome.fenceStyle)
+    ) {
+      surfYards++;
     }
   }
+
+  // Lush interior oak/pine shade strictly inside the green island core (never on beach sand)
+  tryPlaceUrbanTree(board, layout, x + 2, y + h - 4, 'oak');
+  tryPlaceUrbanTree(board, layout, x + w - 5, y + h - 4, 'oak');
 }
 
 function minManhattanDistToBuildings(
@@ -923,6 +887,7 @@ function tryPlaceFlushAnchorCottage(
         continue;
       }
       if (!layout.streetKeys.has(`${bx + doorDx}_${sy}`)) continue;
+      if (hasAdjacentSameVisualHouse(layout, metaId, bx, by, meta.width, meta.height)) continue;
       if (!board.canClaim(bx, by, meta.width, meta.height, GRASS_OR_FLOOR_ALLOWED)) continue;
       if (placeCanonicalBuilding(board, layout, pathGrid, cottageId, 'house', metaId, bx, by, sy)) {
         roster.recordPlaced(metaId);
@@ -1051,6 +1016,8 @@ function dispatchCityTypology(
   }
   if (bp.personality === 'harbor_city') {
     composeSlateportSplitMarket(ctx, portDockOrigin);
+    closeOrPruneDeadEndStreets(ctx.board, bp, ctx.layout, ctx.pathGrid, ctx.bridgeGrid);
+    promoteUrbanStoneAvenues(bp, ctx.layout, ctx.assignment.genome.floorStyle);
     return;
   }
 
@@ -1092,7 +1059,8 @@ function dispatchCityTypology(
 }
 
 function placePostBuildingAccents(ctx: TypologyCompositionContext): void {
-  const { board, layout, rng } = ctx;
+  const { board, bp, layout, rng } = ctx;
+  if (bp.personality === 'league_sanctuary') return;
   for (const b of layout.buildings) {
     if (b.type === 'gym') {
       const okLeft = placeUrbanProp(
@@ -1247,6 +1215,24 @@ function isInsideFencedGreenBed(layout: MutableCityLayout, x: number, y: number)
   return false;
 }
 
+const FOUNTAIN_PLAZA_KEEP_RADIUS = 4 as const;
+
+function isNearAnyFountain(
+  props: readonly MutableCityLayout['props'][number][],
+  px: number,
+  py: number
+): boolean {
+  for (const p of props) {
+    if (p.type !== 'fountain') continue;
+    const fx = p.x + 1;
+    const fy = p.y + 1;
+    if (Math.abs(px - fx) + Math.abs(py - fy) <= FOUNTAIN_PLAZA_KEEP_RADIUS) {
+      return true;
+    }
+  }
+  return false;
+}
+
 function paveFullDistrictFloor(
   board: WorldOccupancyBoard,
   bp: CityParcelBlueprint,
@@ -1277,7 +1263,9 @@ function paveFullDistrictFloor(
       }
       if (
         !includePerimeterRim &&
-        minManhattanDistToBuildings(layout.buildings, cx, cy) > COMPOSER_TUNING.maxPlazaBuildingDist
+        minManhattanDistToBuildings(layout.buildings, cx, cy) >
+          COMPOSER_TUNING.maxPlazaBuildingDist &&
+        !isNearAnyFountain(layout.props, cx, cy)
       ) {
         continue;
       }
@@ -1330,7 +1318,8 @@ export function composeParcelCity(opts: ComposeParcelCityOptions): ComposedCityR
     assignment,
     regionalFlags,
     urbanPond,
-    profile
+    profile,
+    portVariant
   } = opts;
 
   const layout: MutableCityLayout = createEmptyCityLayout();
@@ -1345,11 +1334,14 @@ export function composeParcelCity(opts: ComposeParcelCityOptions): ComposedCityR
     roster,
     assignment,
     regionalFlags,
-    urbanPond
+    urbanPond,
+    portVariant
   };
 
   dispatchCityTypology(ctx, portDockOrigin);
-  anchorUnservedStoneAvenueSegments(ctx);
+  if (bp.personality !== 'league_sanctuary' && bp.personality !== 'surf_island') {
+    anchorUnservedStoneAvenueSegments(ctx);
+  }
   closeOrPruneDeadEndStreets(board, bp, layout, pathGrid, bridgeGrid);
   placePostBuildingAccents(ctx);
 
@@ -1359,9 +1351,6 @@ export function composeParcelCity(opts: ComposeParcelCityOptions): ComposedCityR
     bp.personality === 'harbor_city' ||
     bp.personality === 'starter'
   ) {
-    if (bp.personality !== 'starter') {
-      dressBoulevardFurniture(board, bp, layout, rng);
-    }
     dressEmptyUrbanLots(
       board,
       bp,
@@ -1371,16 +1360,31 @@ export function composeParcelCity(opts: ComposeParcelCityOptions): ComposedCityR
       assignment.genome.fenceStyle,
       assignment.genome.floorStyle
     );
+    if (bp.personality !== 'starter') {
+      dressBoulevardFurniture(board, bp, layout, rng);
+    }
   }
   if (assignment.genome.perimeterFrame === 'walled_perimeter') {
+    const wallAccent =
+      bp.progressionIndex % 2 === 1 && assignment.genome.floorStyle !== 'full_stone_metropolis'
+        ? 'symmetric_gate_hedges'
+        : 'continuous_wall';
     composeWalledCityPerimeter(
       board,
       bp,
       layout,
       assignment.genome.perimeterWallStyle ?? assignment.genome.fenceStyle,
-      pathGrid
+      pathGrid,
+      wallAccent
     );
   }
+  pruneOrphanUrbanFences(
+    board,
+    layout,
+    bp,
+    assignment.genome.perimeterFrame === 'walled_perimeter'
+  );
+  stripBenchesTouchingFences(board, layout);
   if (bp.personality !== 'league_sanctuary' && bp.personality !== 'surf_island') {
     sculptOrganicCityForestEdge(
       board,
@@ -1414,14 +1418,39 @@ export function composeParcelCity(opts: ComposeParcelCityOptions): ComposedCityR
     reservedClearance.add(`${b.doorX}_${b.doorY + 1}`);
     reservedClearance.add(`${b.doorX}_${b.doorY + 2}`);
   }
+  const PORT_DOCK_W = 7 as const;
+  const PORT_DOCK_H = 6 as const;
+  const distToPortDock = (px: number, py: number): number => {
+    const cx = Math.max(portDockOrigin.x, Math.min(px, portDockOrigin.x + PORT_DOCK_W - 1));
+    const cy = Math.max(portDockOrigin.y, Math.min(py, portDockOrigin.y + PORT_DOCK_H - 1));
+    return Math.abs(px - cx) + Math.abs(py - cy);
+  };
+  const streetKeySet = new Set(layout.streets.map((c) => `${c.x}_${c.y}`));
   const validPlazas =
-    layout.buildings.length === 0 || includePerimeterRim
+    layout.buildings.length === 0 || includePerimeterRim || bp.personality === 'league_sanctuary'
       ? layout.plazas
       : layout.plazas.filter(
           (cell) =>
             minManhattanDistToBuildings(layout.buildings, cell.x, cell.y) <=
-            COMPOSER_TUNING.maxPlazaBuildingDist
+              COMPOSER_TUNING.maxPlazaBuildingDist ||
+            isNearAnyFountain(layout.props, cell.x, cell.y) ||
+            ((hasFullStoneFloor || bp.roadMaterial === 'stone') &&
+              streetKeySet.has(`${cell.x}_${cell.y}`)) ||
+            (bp.hasPort && distToPortDock(cell.x, cell.y) <= COMPOSER_TUNING.maxPlazaBuildingDist)
         );
+
+  // Hygiene Pass (10C.3): Wild grass flowers never grow through stone cobblestone or beach sand plazas
+  const validPlazaSet = new Set(validPlazas.map((cell) => `${cell.x}_${cell.y}`));
+  const sanitizedProps = layout.props.map((prop) => {
+    if (
+      (prop.prefabFile === 'poke_flowers_red.png' ||
+        prop.prefabFile === 'poke_flowers_yellow.png') &&
+      validPlazaSet.has(`${prop.x}_${prop.y}`)
+    ) {
+      return { ...prop, prefabFile: 'poke_flower_pot_circular.png' };
+    }
+    return prop;
+  });
 
   const curbs =
     bp.roadMaterial === 'dirt'
@@ -1436,7 +1465,7 @@ export function composeParcelCity(opts: ComposeParcelCityOptions): ComposedCityR
   const urbanLayout: SettlementLayoutResult = {
     nodeId: bp.id,
     buildings: layout.buildings,
-    props: layout.props,
+    props: sanitizedProps,
     internalStreets: layout.streets,
     pavedPlazaCells: validPlazas,
     parkBedRects: layout.parkBedRects,

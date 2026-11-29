@@ -100,6 +100,26 @@ export function reclaimInteriorSandToGrass(
       }
     }
   }
+
+  // Prune any inland 1-tile sand slivers exposed along the maxCoastDist boundary
+  const maxSliverPasses = 6;
+  for (let pass = 0; pass < maxSliverPasses; pass++) {
+    let changed = false;
+    for (let y = 1; y < H - 1; y++) {
+      for (let x = 1; x < W - 1; x++) {
+        if (matrix[y]![x] !== 'sand' || (dist[y]![x] ?? 0) <= 1) continue;
+        const nSand = matrix[y - 1]![x] === 'sand';
+        const sSand = matrix[y + 1]![x] === 'sand';
+        const wSand = matrix[y]![x - 1] === 'sand';
+        const eSand = matrix[y]![x + 1] === 'sand';
+        if ((!nSand && !sSand) || (!wSand && !eSand)) {
+          matrix[y]![x] = 'grass';
+          changed = true;
+        }
+      }
+    }
+    if (!changed) break;
+  }
 }
 
 const BEACH_TUNING = {

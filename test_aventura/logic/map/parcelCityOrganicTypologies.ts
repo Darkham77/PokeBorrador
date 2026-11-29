@@ -475,6 +475,29 @@ export function composeSlateportSplitMarket(
         count: 1
       });
     }
+    const HARBOR_QUAY_WEST_PAD = 2 as const;
+    const HARBOR_QUAY_MAX_W = 11 as const;
+    const HARBOR_QUAY_DEPTH = 3 as const;
+    const quayX = Math.max(westX, portDockOrigin.x - HARBOR_QUAY_WEST_PAD);
+    const quayTopY = Math.max(southY + 2, portDockOrigin.y - HARBOR_QUAY_DEPTH);
+    const quayW = Math.min(eastX + 2 - quayX, HARBOR_QUAY_MAX_W);
+    const quayH = Math.max(2, portDockOrigin.y - quayTopY);
+    if (quayW >= 4 && quayH >= 2) {
+      paintPlazaRect(board, layout, quayX, quayTopY, quayW, quayH);
+    }
+    // Pave the central harbor approach & Vermilion Gate walkway into continuous cobblestone (zero yellow dirt tongue)
+    for (let cy = quayTopY; cy <= portDockOrigin.y + 3; cy++) {
+      for (let cx = spineX; cx <= spineX + 2; cx++) {
+        if (!board.inBounds(cx, cy)) continue;
+        const key = `${cx}_${cy}`;
+        if (!layout.plazaKeys.has(key)) {
+          layout.plazaKeys.add(key);
+          layout.plazas.push({ x: cx, y: cy });
+        }
+      }
+    }
+
+    const variant = ctx.portVariant ?? 'classic_promenade';
     placeUrbanProp(
       board,
       layout,
@@ -497,6 +520,98 @@ export function composeSlateportSplitMarket(
       1,
       2
     );
+    if (variant === 'cargo_quay_east') {
+      placeUrbanProp(
+        board,
+        layout,
+        'crates',
+        'poke_crate_wood_single.png',
+        spineX + 4,
+        portDockOrigin.y - 2,
+        1,
+        1,
+        0
+      );
+      placeUrbanProp(
+        board,
+        layout,
+        'crates',
+        'poke_crate_wood_lidded.png',
+        spineX + 5,
+        portDockOrigin.y - 2,
+        1,
+        1,
+        0
+      );
+      placeUrbanProp(
+        board,
+        layout,
+        'signpost',
+        'poke_signpost_wood.png',
+        spineX - 2,
+        portDockOrigin.y - 2,
+        1,
+        1,
+        0
+      );
+    } else if (variant === 'lighthouse_harbor') {
+      placeUrbanProp(
+        board,
+        layout,
+        'flower',
+        'poke_flower_pot_circular.png',
+        spineX - 2,
+        portDockOrigin.y - 1,
+        1,
+        1,
+        0
+      );
+      placeUrbanProp(
+        board,
+        layout,
+        'flower',
+        'poke_flower_pot_circular.png',
+        spineX + 4,
+        portDockOrigin.y - 1,
+        1,
+        1,
+        0
+      );
+      placeUrbanProp(
+        board,
+        layout,
+        'bench',
+        'poke_bench.png',
+        spineX + 4,
+        portDockOrigin.y - 2,
+        2,
+        1,
+        0
+      );
+    } else {
+      placeUrbanProp(
+        board,
+        layout,
+        'bench',
+        'poke_bench.png',
+        spineX - 3,
+        portDockOrigin.y - 2,
+        2,
+        1,
+        0
+      );
+      placeUrbanProp(
+        board,
+        layout,
+        'flower',
+        'poke_flower_pot_circular.png',
+        spineX + 4,
+        portDockOrigin.y - 2,
+        1,
+        1,
+        0
+      );
+    }
   } else {
     dressOptionalCityPond(ctx);
   }

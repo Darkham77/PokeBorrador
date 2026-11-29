@@ -16,13 +16,9 @@
  */
 
 import type { DirtyTileBounds } from '../../types/map/autotileHealingTypes.ts';
-import type { RouteWaypoint } from '../../types/map/poiTypes.ts';
-import {
-  computeGridDistanceField,
-  floodFillGrid,
-  wouldExceedStraightCardinalRun,
-  type GridPoint
-} from '../utils/gridBfsUtils.ts';
+import type { ParcelBoxRect, RouteWaypoint } from '../../types/map/poiTypes.ts';
+import type { SurfRouteArchetype } from '../../types/map/routeDesignTypes.ts';
+import { computeGridDistanceField, floodFillGrid, type GridPoint } from '../utils/gridBfsUtils.ts';
 import type { ContinentMapResult } from './continentGenerator.ts';
 import { fbm2DNormalized, SimplexNoise } from './noise/simplexNoise.ts';
 import type { MaritimeRockObstacle } from './routeNetworkEngine.ts';
@@ -34,9 +30,7 @@ import {
 } from './waterAutotileEngine.ts';
 
 const CANONICAL_WATER_ROCK_OBSTACLE = 'poke_water_rocks_calm.png' as const;
-const CANONICAL_WATER_ROCK_FOAM = 'poke_water_rock_foam.png' as const;
 const DEEP_WATER_TILE_NAME = 'poke_water_deep.png' as const;
-type MaritimeRockPrefab = typeof CANONICAL_WATER_ROCK_OBSTACLE | typeof CANONICAL_WATER_ROCK_FOAM;
 
 const OCEAN_OUTER_BORDER_CLEARANCE = 3 as const;
 const STRICT_ESCAPE_RING_CLEARANCE = 2 as const;
@@ -64,32 +58,15 @@ const DEEP_SHELF_NOISE_SEED_OFFSET = 109 as const;
 const REEF_CLUSTER_NOISE_SEED_OFFSET = 271 as const;
 const DEEP_SHELF_NOISE_SCALE = 0.045 as const;
 const DEEP_SHELF_NOISE_OCTAVES = 3 as const;
-const REEF_NOISE_SCALE = 0.065 as const;
 const REEF_NOISE_OCTAVES = 2 as const;
 
 const DEEP_SHELF_TRENCH_THRESHOLD = 0.74 as const;
 const DEEP_SHELF_NOISE_MIDPOINT = 0.4 as const;
 const DEEP_SHELF_MIN_ORTHO_NEIGHBORS = 2 as const;
 
-const FRONTIER_ROCK_NOISE_THRESHOLD = 0.24 as const;
-const FRONTIER_STAGGER_HASH_THRESHOLD = 0.05 as const;
-const SURF_CHANNEL_FLANK_GAP_THRESHOLD = 0.12 as const;
-const MAX_STRAIGHT_FRONTIER_ROCK_RUN = 5 as const;
 const MIN_CONTIGUOUS_REEF_CLUSTER_SIZE = 5 as const;
 const REEF_PRUNE_NEIGHBOR_RADIUS = 2 as const;
-const REEF_DEEP_HALO_HASH_THRESHOLD = 0.22 as const;
-const CALM_ROCK_HASH_THRESHOLD = 0.5 as const;
-const OUTER_REEF_HASH_SEED_OFFSET = 17 as const;
-const HALO_HASH_SEED_OFFSET = 53 as const;
 const SURF_WAYPOINT_CURVE_JITTER_GAIN = 5 as const;
-
-const HASH_PRIME_X = 374761393 as const;
-const HASH_PRIME_Y = 668265263 as const;
-const HASH_PRIME_SEED = 1442695041 as const;
-const HASH_MIX_SHIFT_LOW = 13 as const;
-const HASH_MIX_MULT = 1274126177 as const;
-const HASH_MIX_SHIFT_HIGH = 16 as const;
-const HASH_NORMALIZE_MASK = 0x7fffffff as const;
 
 const CARDINAL_OFFSETS: readonly (readonly [number, number])[] = [
   [0, -1],
@@ -116,11 +93,18 @@ export interface PortZoneRect {
   readonly height: number;
 }
 
+export interface SurfChannelProfile {
+  readonly archetype: SurfRouteArchetype;
+  readonly waypoints: readonly RouteWaypoint[];
+}
+
 export interface CoastalMaritimeSealingOptions {
   readonly terrainMatrix: WaterTerrainMatrix;
   readonly bridgeGrid: readonly (readonly boolean[])[];
   readonly maritimeRockObstacles: MaritimeRockObstacle[];
   readonly surfWaypoints?: readonly RouteWaypoint[];
+  readonly surfChannelProfiles?: readonly SurfChannelProfile[];
+  readonly seaRouteBoxes?: readonly ParcelBoxRect[];
   readonly portZones?: readonly PortZoneRect[];
   readonly occupiedKeys?: Set<string>;
   readonly seed: number;
@@ -130,13 +114,6 @@ export interface CoastalMaritimeSealingOptions {
 
 export interface MaritimeSealingResult {
   readonly deepWaterCells: readonly GridPoint[];
-}
-
-function deterministicHash(x: number, y: number, seed: number): number {
-  let h = Math.trunc(x * HASH_PRIME_X + y * HASH_PRIME_Y + seed * HASH_PRIME_SEED);
-  h = (h ^ (h >> HASH_MIX_SHIFT_LOW)) * HASH_MIX_MULT;
-  h = h ^ (h >> HASH_MIX_SHIFT_HIGH);
-  return (h & HASH_NORMALIZE_MASK) / HASH_NORMALIZE_MASK;
 }
 
 function isWaterTerrain(t: WaterTerrainKind | undefined): boolean {
@@ -319,10 +296,56 @@ function computeSurfProtectedGrid(
     }
   }
 
-  if (surfWaypoints) {
+  const hasExplicitSeaBoxes = Boolean(
+    opts.seaRouteBoxes &&
+    opts.seaRouteBoxes.length > 0 &&
+    Math.min(width, height) >= MEDIUM_MAP_SURF_BAND_THRESHOLD
+  );
+  const stampProfileWaypoint = (
+    wp: RouteWaypoint,
+    channelNoiseVal: number,
+    bloomNoiseVal: number,
+    archetype?: SurfRouteArchetype
+  ): void => {
+    if (hasExplicitSeaBoxes) {
+      stampSurfProtectedDisk(protectedGrid, wp.x, wp.y, SURF_CORRIDOR_MIN_RADIUS, width, height);
+      stampSurfProtectedDisk(coreGrid, wp.x, wp.y, 1, width, height);
+      return;
+    }
+    const radiusSpan = SURF_CORRIDOR_MAX_RADIUS - SURF_CORRIDOR_MIN_RADIUS;
+    const rawRadius =
+      archetype === 'rock_channel_slalom'
+        ? SURF_CORRIDOR_MIN_RADIUS + 1
+        : archetype === 'stepping_stone_islets' || archetype === 'sandbar_shoals'
+          ? Math.max(4, Math.round(SURF_CORRIDOR_MIN_RADIUS + 1 + channelNoiseVal * radiusSpan))
+          : Math.max(
+              SURF_CORRIDOR_MIN_RADIUS + 1,
+              Math.round(SURF_CORRIDOR_MIN_RADIUS + channelNoiseVal * radiusSpan)
+            );
+    const jitterGain = archetype === 'rock_channel_slalom' ? 2 : SURF_WAYPOINT_CURVE_JITTER_GAIN;
+    const jitterX = Math.round((bloomNoiseVal - 0.5) * jitterGain);
+    const jitterY = Math.round((channelNoiseVal - 0.5) * jitterGain);
+    stampSurfProtectedDisk(
+      protectedGrid,
+      Math.max(
+        STRICT_ESCAPE_RING_CLEARANCE,
+        Math.min(width - 1 - STRICT_ESCAPE_RING_CLEARANCE, wp.x + jitterX)
+      ),
+      Math.max(
+        STRICT_ESCAPE_RING_CLEARANCE,
+        Math.min(height - 1 - STRICT_ESCAPE_RING_CLEARANCE, wp.y + jitterY)
+      ),
+      rawRadius,
+      width,
+      height
+    );
+    stampSurfProtectedDisk(protectedGrid, wp.x, wp.y, SURF_CORRIDOR_MIN_RADIUS + 1, width, height);
+    stampSurfProtectedDisk(coreGrid, wp.x, wp.y, SURF_CORRIDOR_MIN_RADIUS, width, height);
+  };
+
+  if (surfWaypoints || opts.surfChannelProfiles) {
     const bloomNoise = new SimplexNoise(seed + REEF_CLUSTER_NOISE_SEED_OFFSET);
-    for (let idx = 0; idx < surfWaypoints.length; idx++) {
-      const wp = surfWaypoints[idx]!;
+    for (const wp of surfWaypoints ?? []) {
       const nVal = fbm2DNormalized(channelNoise, wp.x, wp.y, {
         scale: SURF_CHANNEL_NOISE_SCALE,
         octaves: REEF_NOISE_OCTAVES
@@ -331,42 +354,162 @@ function computeSurfProtectedGrid(
         scale: SURF_SHOAL_BLOOM_SCALE,
         octaves: REEF_NOISE_OCTAVES
       });
-      const radiusSpan = SURF_CORRIDOR_MAX_RADIUS - SURF_CORRIDOR_MIN_RADIUS;
-      const radius = Math.max(
-        SURF_CORRIDOR_MIN_RADIUS + 1,
-        Math.round(SURF_CORRIDOR_MIN_RADIUS + nVal * radiusSpan)
-      );
-      const jitterX = Math.round((bVal - 0.5) * SURF_WAYPOINT_CURVE_JITTER_GAIN);
-      const jitterY = Math.round((nVal - 0.5) * SURF_WAYPOINT_CURVE_JITTER_GAIN);
-      stampSurfProtectedDisk(
-        protectedGrid,
-        Math.max(
-          STRICT_ESCAPE_RING_CLEARANCE,
-          Math.min(width - 1 - STRICT_ESCAPE_RING_CLEARANCE, wp.x + jitterX)
-        ),
-        Math.max(
-          STRICT_ESCAPE_RING_CLEARANCE,
-          Math.min(height - 1 - STRICT_ESCAPE_RING_CLEARANCE, wp.y + jitterY)
-        ),
-        radius,
-        width,
-        height
-      );
-      // Guarantee outer flank rim around the exact waypoint corridor so both sides frame smoothly
-      stampSurfProtectedDisk(
-        protectedGrid,
-        wp.x,
-        wp.y,
-        SURF_CORRIDOR_MIN_RADIUS + 1,
-        width,
-        height
-      );
-      // Keep the waypoint's exact 2-tile navigable core 100% clear of sea rocks
-      stampSurfProtectedDisk(coreGrid, wp.x, wp.y, SURF_CORRIDOR_MIN_RADIUS, width, height);
+      stampProfileWaypoint(wp, nVal, bVal);
+    }
+    for (const profile of opts.surfChannelProfiles ?? []) {
+      for (const wp of profile.waypoints) {
+        const nVal = fbm2DNormalized(channelNoise, wp.x, wp.y, {
+          scale: SURF_CHANNEL_NOISE_SCALE,
+          octaves: REEF_NOISE_OCTAVES
+        });
+        const bVal = fbm2DNormalized(bloomNoise, wp.x, wp.y, {
+          scale: SURF_SHOAL_BLOOM_SCALE,
+          octaves: REEF_NOISE_OCTAVES
+        });
+        stampProfileWaypoint(wp, nVal, bVal, profile.archetype);
+      }
     }
   }
 
+  if (opts.seaRouteBoxes && opts.seaRouteBoxes.length > 0) {
+    stampSeaRouteBoxesProtection({
+      seaRouteBoxes: opts.seaRouteBoxes,
+      protectedGrid,
+      coreGrid,
+      landDist,
+      seed,
+      width,
+      height
+    });
+  }
+
   return { protectedGrid, coreGrid };
+}
+
+const SEA_BOX_BITE_SEED_OFFSET = 619 as const;
+const SEA_BOX_BITE_NOISE_SCALE = 0.085 as const;
+const SEA_BOX_BITE_MAX_DEPTH = 4 as const;
+const SEA_BOX_BITE_LAND_CLEARANCE = 3 as const;
+
+interface SeaBoxProtectionOptions {
+  readonly seaRouteBoxes: readonly ParcelBoxRect[];
+  readonly protectedGrid: boolean[][];
+  readonly coreGrid: boolean[][];
+  readonly landDist: readonly (readonly number[])[];
+  readonly seed: number;
+  readonly width: number;
+  readonly height: number;
+}
+
+function computeSeaBoxOuterEdgeDistance(
+  boxMask: Uint8Array,
+  width: number,
+  height: number
+): Uint8Array {
+  const maxDist = SEA_BOX_BITE_MAX_DEPTH + 2;
+  const dist = new Uint8Array(width * height).fill(maxDist);
+  const queue: number[] = [];
+
+  for (let y = STRICT_ESCAPE_RING_CLEARANCE; y < height - STRICT_ESCAPE_RING_CLEARANCE; y++) {
+    const rowOff = y * width;
+    for (let x = STRICT_ESCAPE_RING_CLEARANCE; x < width - STRICT_ESCAPE_RING_CLEARANCE; x++) {
+      const idx = rowOff + x;
+      if (boxMask[idx] !== 1) continue;
+      const touchesOut =
+        boxMask[idx - 1] !== 1 ||
+        boxMask[idx + 1] !== 1 ||
+        boxMask[idx - width] !== 1 ||
+        boxMask[idx + width] !== 1;
+      if (touchesOut) {
+        dist[idx] = 0;
+        queue.push(idx);
+      }
+    }
+  }
+
+  const stepOffsets = [-1, 1, -width, width] as const;
+  for (let head = 0; head < queue.length; head++) {
+    const cur = queue[head]!;
+    const nextD = dist[cur]! + 1;
+    if (nextD > SEA_BOX_BITE_MAX_DEPTH) continue;
+    for (const off of stepOffsets) {
+      const nIdx = cur + off;
+      if (boxMask[nIdx] === 1 && dist[nIdx]! > nextD) {
+        dist[nIdx] = nextD;
+        queue.push(nIdx);
+      }
+    }
+  }
+
+  return dist;
+}
+
+function stampSeaRouteBoxesProtection(opts: SeaBoxProtectionOptions): void {
+  const { seaRouteBoxes, protectedGrid, coreGrid, landDist, seed, width, height } = opts;
+  if (seaRouteBoxes.length === 0) return;
+
+  const boxMask = new Uint8Array(width * height);
+  for (const box of seaRouteBoxes) {
+    const x0 = Math.max(STRICT_ESCAPE_RING_CLEARANCE, box.x);
+    const y0 = Math.max(STRICT_ESCAPE_RING_CLEARANCE, box.y);
+    const x1 = Math.min(width - STRICT_ESCAPE_RING_CLEARANCE, box.x + box.w);
+    const y1 = Math.min(height - STRICT_ESCAPE_RING_CLEARANCE, box.y + box.h);
+    for (let y = y0; y < y1; y++) {
+      const rowOff = y * width;
+      for (let x = x0; x < x1; x++) {
+        boxMask[rowOff + x] = 1;
+      }
+    }
+  }
+
+  const edgeDist = computeSeaBoxOuterEdgeDistance(boxMask, width, height);
+  const biteNoise = new SimplexNoise(seed + SEA_BOX_BITE_SEED_OFFSET);
+  const carvedMask = new Uint8Array(width * height);
+
+  const maxBite =
+    Math.min(width, height) >= MEDIUM_MAP_SURF_BAND_THRESHOLD ? SEA_BOX_BITE_MAX_DEPTH : 0;
+  // Carve organic coves & reef indentations along exposed outer box rims
+  // while strictly protecting the navigable waypoint spine (coreGrid) and immediate land coasts.
+  for (let y = STRICT_ESCAPE_RING_CLEARANCE; y < height - STRICT_ESCAPE_RING_CLEARANCE; y++) {
+    const rowOff = y * width;
+    for (let x = STRICT_ESCAPE_RING_CLEARANCE; x < width - STRICT_ESCAPE_RING_CLEARANCE; x++) {
+      const idx = rowOff + x;
+      if (boxMask[idx] !== 1) continue;
+      const nVal = fbm2DNormalized(biteNoise, x, y, {
+        scale: SEA_BOX_BITE_NOISE_SCALE,
+        octaves: REEF_NOISE_OCTAVES
+      });
+      const biteDepth = Math.round(nVal * maxBite);
+      const isProtectedSpine = Boolean(coreGrid[y]?.[x]);
+      const nearLand = (landDist[y]?.[x] ?? Infinity) <= SEA_BOX_BITE_LAND_CLEARANCE;
+      if (!isProtectedSpine && !nearLand && edgeDist[idx]! < biteDepth) {
+        protectedGrid[y]![x] = false;
+        continue;
+      }
+      carvedMask[idx] = 1;
+      protectedGrid[y]![x] = true;
+    }
+  }
+
+  // Interior cells inside the organic carved channel stay 100% navigable shallow water;
+  // only the undulating 1-tile rim stays outside coreGrid so staggered sea-rock chains frame it naturally.
+  for (let y = STRICT_ESCAPE_RING_CLEARANCE; y < height - STRICT_ESCAPE_RING_CLEARANCE; y++) {
+    const rowOff = y * width;
+    for (let x = STRICT_ESCAPE_RING_CLEARANCE; x < width - STRICT_ESCAPE_RING_CLEARANCE; x++) {
+      const idx = rowOff + x;
+      if (carvedMask[idx] !== 1) continue;
+      const allInside =
+        carvedMask[idx - 1] === 1 &&
+        carvedMask[idx + 1] === 1 &&
+        carvedMask[idx - width] === 1 &&
+        carvedMask[idx + width] === 1;
+      if (allInside) {
+        coreGrid[y]![x] = true;
+      } else if ((landDist[y]?.[x] ?? Infinity) > SEA_BOX_BITE_LAND_CLEARANCE) {
+        coreGrid[y]![x] = false;
+      }
+    }
+  }
 }
 
 function resolveShelfRange(width: number, height: number): { base: number; extra: number } {
@@ -462,27 +605,12 @@ function smoothDeepOceanMask(deepMask: boolean[][], width: number, height: numbe
   }
 }
 
-function pickRockPrefab(opts: {
-  readonly x: number;
-  readonly y: number;
-  readonly seed: number;
-  readonly isFirstRock: boolean;
-  readonly inDeepWater: boolean;
-}): MaritimeRockPrefab {
-  const { x, y, seed, isFirstRock, inDeepWater } = opts;
-  if (isFirstRock || inDeepWater) return CANONICAL_WATER_ROCK_OBSTACLE;
-  return deterministicHash(x, y, seed) < CALM_ROCK_HASH_THRESHOLD
-    ? CANONICAL_WATER_ROCK_OBSTACLE
-    : CANONICAL_WATER_ROCK_FOAM;
-}
-
-function wouldForm2x2RockBlock(rockKeys: ReadonlySet<string>, x: number, y: number): boolean {
-  const has = (gx: number, gy: number): boolean => rockKeys.has(`${gx}_${gy}`);
+function touchesRockCardinal(rockKeys: ReadonlySet<string>, x: number, y: number): boolean {
   return (
-    (has(x - 1, y) && has(x, y - 1) && has(x - 1, y - 1)) ||
-    (has(x + 1, y) && has(x, y - 1) && has(x + 1, y - 1)) ||
-    (has(x - 1, y) && has(x, y + 1) && has(x - 1, y + 1)) ||
-    (has(x + 1, y) && has(x, y + 1) && has(x + 1, y + 1))
+    rockKeys.has(`${x - 1}_${y}`) ||
+    rockKeys.has(`${x + 1}_${y}`) ||
+    rockKeys.has(`${x}_${y - 1}`) ||
+    rockKeys.has(`${x}_${y + 1}`)
   );
 }
 
@@ -508,131 +636,65 @@ function addDeepHalosUnderExistingChannelRocks(
   deepMask: boolean[][],
   landDist: readonly (readonly number[])[]
 ): void {
-  const { terrainMatrix, maritimeRockObstacles, seed, width, height } = opts;
+  const { terrainMatrix, bridgeGrid, maritimeRockObstacles, width, height } = opts;
   for (const rock of maritimeRockObstacles) {
     const { x, y } = rock;
-    if (!oceanMask[y]?.[x] || deepMask[y]?.[x]) continue;
+    if (!oceanMask[y]?.[x] || deepMask[y]?.[x] || bridgeGrid[y]?.[x]) continue;
     if ((landDist[y]?.[x] ?? 0) < MIN_DEEP_WATER_LAND_DISTANCE) continue;
     if (touchesGrass8(terrainMatrix, x, y, width, height)) continue;
-    if (deterministicHash(x, y, seed + HALO_HASH_SEED_OFFSET) >= REEF_DEEP_HALO_HASH_THRESHOLD) {
+    deepMask[y]![x] = true;
+  }
+}
+
+interface VermilionFrontierOptions {
+  readonly opts: CoastalMaritimeSealingOptions;
+  readonly oceanMask: readonly (readonly boolean[])[];
+  readonly baseDeepMask: readonly (readonly boolean[])[];
+  readonly deepMask: boolean[][];
+  readonly landDist: readonly (readonly number[])[];
+  readonly surfProtectedGrid: readonly (readonly boolean[])[];
+  readonly surfCoreGrid: readonly (readonly boolean[])[];
+  readonly rockKeys: Set<string>;
+}
+
+/**
+ * Places the iconic Vermilion City (Ciudad Carmín) stepping-stone sea-rock cordon continuously
+ * around the ENTIRE oceanic continent coastline and both flanks of every Surf corridor:
+ * - Strictly 1 tile inside the real deep-ocean frontier (`baseDeepMask`)
+ * - Strictly spaced without 4-connected orthogonal rock clumps (`!touchesRockCardinal`)
+ * - Rounded `'water_deep'` tile directly underneath each clean `poke_water_rocks_calm.png` boulder
+ * - Zero rocks in inland freshwater lakes or rivers (`oceanMask === false`)
+ */
+function lineOceanFrontierWithVermilionCordon(ctx: VermilionFrontierOptions): void {
+  const {
+    opts,
+    oceanMask,
+    baseDeepMask,
+    deepMask,
+    landDist,
+    surfProtectedGrid,
+    surfCoreGrid,
+    rockKeys
+  } = ctx;
+  const { terrainMatrix, bridgeGrid, maritimeRockObstacles, width, height } = opts;
+
+  for (let y = STRICT_ESCAPE_RING_CLEARANCE; y < height - STRICT_ESCAPE_RING_CLEARANCE; y++) {
+    for (let x = STRICT_ESCAPE_RING_CLEARANCE; x < width - STRICT_ESCAPE_RING_CLEARANCE; x++) {
+      if (!oceanMask[y]?.[x] || baseDeepMask[y]?.[x] || bridgeGrid[y]?.[x]) continue;
+      if (surfProtectedGrid[y]?.[x] && surfCoreGrid[y]?.[x]) continue;
+      if ((landDist[y]?.[x] ?? 0) < MIN_DEEP_WATER_LAND_DISTANCE) continue;
+      if (touchesGrass8(terrainMatrix, x, y, width, height)) continue;
+      if (!touchesDeepMaskCardinal(baseDeepMask, x, y, width, height)) continue;
+
+      const key = `${x}_${y}`;
+      if (rockKeys.has(key) || touchesRockCardinal(rockKeys, x, y)) continue;
+
       deepMask[y]![x] = true;
-    }
-  }
-}
-
-/**
- * Lines selected stretches of the `'water' <-> 'water_deep'` boundary with thin
- * non-blocky rock chains while leaving open deep-ocean banks clearly visible as limits.
- */
-function lineDeepFrontierWithOrganicReefChains(
-  opts: CoastalMaritimeSealingOptions,
-  oceanMask: readonly (readonly boolean[])[],
-  deepMask: boolean[][],
-  landDist: readonly (readonly number[])[],
-  surfProtectedGrid: readonly (readonly boolean[])[],
-  rockKeys: Set<string>
-): void {
-  const { terrainMatrix, bridgeGrid, maritimeRockObstacles, seed, width, height } = opts;
-  const reefNoise = new SimplexNoise(seed + REEF_CLUSTER_NOISE_SEED_OFFSET);
-
-  for (let y = STRICT_ESCAPE_RING_CLEARANCE; y < height - STRICT_ESCAPE_RING_CLEARANCE; y++) {
-    for (let x = STRICT_ESCAPE_RING_CLEARANCE; x < width - STRICT_ESCAPE_RING_CLEARANCE; x++) {
-      if (!oceanMask[y]?.[x] || deepMask[y]?.[x] || bridgeGrid[y]?.[x]) continue;
-      if (surfProtectedGrid[y]?.[x]) continue;
-      if ((landDist[y]?.[x] ?? 0) < MIN_DEEP_WATER_LAND_DISTANCE) continue;
-      if (touchesGrass8(terrainMatrix, x, y, width, height)) continue;
-      if (!touchesDeepMaskCardinal(deepMask, x, y, width, height)) continue;
-
-      const key = `${x}_${y}`;
-      if (rockKeys.has(key)) continue;
-
-      const nVal = fbm2DNormalized(reefNoise, x, y, {
-        scale: REEF_NOISE_SCALE,
-        octaves: REEF_NOISE_OCTAVES
-      });
-      if (nVal < FRONTIER_ROCK_NOISE_THRESHOLD) continue;
-      if (
-        deterministicHash(x, y, seed + OUTER_REEF_HASH_SEED_OFFSET) <
-        FRONTIER_STAGGER_HASH_THRESHOLD
-      ) {
-        continue;
-      }
-      if (wouldForm2x2RockBlock(rockKeys, x, y)) continue;
-      if (wouldExceedStraightCardinalRun(rockKeys, x, y, MAX_STRAIGHT_FRONTIER_ROCK_RUN)) continue;
-
-      const giveDeepHalo =
-        deterministicHash(x, y, seed + HALO_HASH_SEED_OFFSET) >= REEF_DEEP_HALO_HASH_THRESHOLD;
-      if (giveDeepHalo) {
-        deepMask[y]![x] = true;
-      }
-
       rockKeys.add(key);
       maritimeRockObstacles.push({
         x,
         y,
-        prefabFile: pickRockPrefab({
-          x,
-          y,
-          seed,
-          isFirstRock: maritimeRockObstacles.length === 0,
-          inDeepWater: giveDeepHalo
-        })
-      });
-    }
-  }
-}
-
-/**
- * Lines BOTH flanks of every open-sea Surf channel (outer rim outside the navigable core)
- * with thin staggered FireRed sea-rock chains bordering `'water_deep'`.
- */
-function frameSurfChannelFlanksWithMaritimeRocks(
-  opts: CoastalMaritimeSealingOptions,
-  oceanMask: readonly (readonly boolean[])[],
-  deepMask: boolean[][],
-  landDist: readonly (readonly number[])[],
-  surfProtectedGrid: readonly (readonly boolean[])[],
-  surfCoreGrid: readonly (readonly boolean[])[],
-  rockKeys: Set<string>
-): void {
-  const { terrainMatrix, bridgeGrid, maritimeRockObstacles, seed, width, height } = opts;
-
-  for (let y = STRICT_ESCAPE_RING_CLEARANCE; y < height - STRICT_ESCAPE_RING_CLEARANCE; y++) {
-    for (let x = STRICT_ESCAPE_RING_CLEARANCE; x < width - STRICT_ESCAPE_RING_CLEARANCE; x++) {
-      if (!oceanMask[y]?.[x] || deepMask[y]?.[x] || bridgeGrid[y]?.[x]) continue;
-      if (!surfProtectedGrid[y]?.[x] || surfCoreGrid[y]?.[x]) continue;
-      if ((landDist[y]?.[x] ?? 0) < MIN_DEEP_WATER_LAND_DISTANCE) continue;
-      if (touchesGrass8(terrainMatrix, x, y, width, height)) continue;
-      if (!touchesDeepMaskCardinal(deepMask, x, y, width, height)) continue;
-
-      const key = `${x}_${y}`;
-      if (rockKeys.has(key)) continue;
-      if (
-        deterministicHash(x, y, seed + OUTER_REEF_HASH_SEED_OFFSET) <
-        SURF_CHANNEL_FLANK_GAP_THRESHOLD
-      ) {
-        continue;
-      }
-      if (wouldForm2x2RockBlock(rockKeys, x, y)) continue;
-      if (wouldExceedStraightCardinalRun(rockKeys, x, y, MAX_STRAIGHT_FRONTIER_ROCK_RUN)) continue;
-
-      const giveDeepHalo =
-        deterministicHash(x, y, seed + HALO_HASH_SEED_OFFSET) >= REEF_DEEP_HALO_HASH_THRESHOLD;
-      if (giveDeepHalo) {
-        deepMask[y]![x] = true;
-      }
-
-      rockKeys.add(key);
-      maritimeRockObstacles.push({
-        x,
-        y,
-        prefabFile: pickRockPrefab({
-          x,
-          y,
-          seed,
-          isFirstRock: maritimeRockObstacles.length === 0,
-          inDeepWater: giveDeepHalo
-        })
+        prefabFile: CANONICAL_WATER_ROCK_OBSTACLE
       });
     }
   }
@@ -649,7 +711,7 @@ function enforceZeroBorderEscapeBFS(
   landDist: readonly (readonly number[])[],
   rockKeys: Set<string>
 ): void {
-  const { terrainMatrix, bridgeGrid, maritimeRockObstacles, seed, width, height } = opts;
+  const { terrainMatrix, bridgeGrid, maritimeRockObstacles, width, height } = opts;
 
   const isPassableShallow = (x: number, y: number): boolean =>
     Boolean(oceanMask[y]?.[x]) &&
@@ -674,13 +736,7 @@ function enforceZeroBorderEscapeBFS(
         maritimeRockObstacles.push({
           x,
           y,
-          prefabFile: pickRockPrefab({
-            x,
-            y,
-            seed,
-            isFirstRock: maritimeRockObstacles.length === 0,
-            inDeepWater: false
-          })
+          prefabFile: CANONICAL_WATER_ROCK_OBSTACLE
         });
       }
     }
@@ -733,7 +789,8 @@ function enforceZeroBorderEscapeBFS(
 function pruneDetachedMaritimeSpecks(
   maritimeRockObstacles: MaritimeRockObstacle[],
   rockKeys: Set<string>,
-  deepMask: readonly (readonly boolean[])[]
+  deepMask: boolean[][],
+  baseDeepMask: readonly (readonly boolean[])[]
 ): void {
   if (maritimeRockObstacles.length === 0) return;
 
@@ -771,15 +828,11 @@ function pruneDetachedMaritimeSpecks(
     }
   }
 
-  // Keep rocks that belong to continuous reef chains (or sit directly on shallow critical boundaries)
+  // Keep rocks that belong to continuous reef chains; restore baseDeepMask if a stray speck is pruned
   const filtered = maritimeRockObstacles.filter((r) => {
     const k = `${r.x}_${r.y}`;
     if (keptKeys.has(k)) return true;
-    // If rock sits in deep water halo or isolated speck, prune it so only cohesive chains remain
-    if (deepMask[r.y]?.[r.x]) {
-      rockKeys.delete(k);
-      return false;
-    }
+    deepMask[r.y]![r.x] = Boolean(baseDeepMask[r.y]?.[r.x]);
     rockKeys.delete(k);
     return false;
   });
@@ -790,15 +843,122 @@ function pruneDetachedMaritimeSpecks(
   }
 }
 
+const MIN_ISOLATED_DEEP_WATER_POCKET = 20 as const;
+const DEEP_HOLE_FILL_PASSES = 2 as const;
+
+function fillSingleCellShallowHolesInDeepMask(
+  deepMask: boolean[][],
+  opts: CoastalMaritimeSealingOptions,
+  oceanMask: readonly (readonly boolean[])[],
+  landDist: readonly (readonly number[])[]
+): void {
+  const { terrainMatrix, bridgeGrid, width, height } = opts;
+  for (let pass = 0; pass < DEEP_HOLE_FILL_PASSES; pass++) {
+    const toFill: GridPoint[] = [];
+    for (let y = OCEAN_OUTER_BORDER_CLEARANCE; y < height - OCEAN_OUTER_BORDER_CLEARANCE; y++) {
+      for (let x = OCEAN_OUTER_BORDER_CLEARANCE; x < width - OCEAN_OUTER_BORDER_CLEARANCE; x++) {
+        if (!oceanMask[y]?.[x] || deepMask[y]?.[x] || bridgeGrid[y]?.[x]) continue;
+        if ((landDist[y]?.[x] ?? 0) < MIN_DEEP_WATER_LAND_DISTANCE) continue;
+        if (touchesGrass8(terrainMatrix, x, y, width, height)) continue;
+        if (
+          deepMask[y - 1]?.[x] &&
+          deepMask[y + 1]?.[x] &&
+          deepMask[y]?.[x - 1] &&
+          deepMask[y]?.[x + 1]
+        ) {
+          toFill.push({ x, y });
+        }
+      }
+    }
+    if (toFill.length === 0) break;
+    for (const pt of toFill) {
+      deepMask[pt.y]![pt.x] = true;
+    }
+  }
+}
+
+function collectDeepWaterComponent(
+  startIdx: number,
+  deepMask: readonly (readonly boolean[])[],
+  rockKeys: ReadonlySet<string>,
+  visited: Uint8Array,
+  width: number,
+  height: number
+): {
+  readonly cells: readonly number[];
+  readonly touchesBorder: boolean;
+  readonly hasRock: boolean;
+} {
+  const queue = [startIdx];
+  visited[startIdx] = 1;
+  let touchesBorder = false;
+  let hasRock = false;
+
+  for (let head = 0; head < queue.length; head++) {
+    const cur = queue[head]!;
+    const cx = cur % width;
+    const cy = Math.floor(cur / width);
+    if (isWithinMarginRing(cx, cy, width, height, OCEAN_OUTER_BORDER_CLEARANCE)) {
+      touchesBorder = true;
+    }
+    if (rockKeys.has(`${cx}_${cy}`)) {
+      hasRock = true;
+    }
+    for (const [dx, dy] of CARDINAL_OFFSETS) {
+      const nx = cx + dx;
+      const ny = cy + dy;
+      if (nx < 0 || nx >= width || ny < 0 || ny >= height) continue;
+      const nk = ny * width + nx;
+      if (!visited[nk] && deepMask[ny]?.[nx]) {
+        visited[nk] = 1;
+        queue.push(nk);
+      }
+    }
+  }
+  return { cells: queue, touchesBorder, hasRock };
+}
+
+function cleanDeepWaterMorphology(
+  deepMask: boolean[][],
+  opts: CoastalMaritimeSealingOptions,
+  oceanMask: readonly (readonly boolean[])[],
+  landDist: readonly (readonly number[])[],
+  rockKeys: ReadonlySet<string>
+): void {
+  const { width, height } = opts;
+  fillSingleCellShallowHolesInDeepMask(deepMask, opts, oceanMask, landDist);
+
+  const visited = new Uint8Array(width * height);
+  for (let y = 1; y < height - 1; y++) {
+    for (let x = 1; x < width - 1; x++) {
+      const startIdx = y * width + x;
+      if (!deepMask[y]?.[x] || visited[startIdx]) continue;
+      const comp = collectDeepWaterComponent(startIdx, deepMask, rockKeys, visited, width, height);
+      if (
+        !comp.touchesBorder &&
+        !comp.hasRock &&
+        comp.cells.length < MIN_ISOLATED_DEEP_WATER_POCKET
+      ) {
+        for (const idx of comp.cells) {
+          deepMask[Math.floor(idx / width)]![idx % width] = false;
+        }
+      }
+    }
+  }
+}
+
 /**
  * Seals all navigable coastal waters and Surf routes using impassable `'water_deep'` ocean basins
- * and staggered 8-connected sea-rock limits. Returns newly designated `'water_deep'` grid points.
+ * and Vermilion City diagonal stepping-stone sea-rock cordons. Returns newly designated `'water_deep'` grid points.
  */
 export function sealCoastalSeaWithMaritimeRocks(
   opts: CoastalMaritimeSealingOptions
 ): MaritimeSealingResult {
   const { terrainMatrix, width, height } = opts;
-  const rockKeys: Set<string> = opts.occupiedKeys ?? new Set<string>();
+  const rockKeys: Set<string> = new Set<string>(opts.occupiedKeys);
+  for (const r of opts.maritimeRockObstacles) {
+    rockKeys.add(`${r.x}_${r.y}`);
+  }
   const oceanMask = computeOceanMask(terrainMatrix, width, height);
   const landDist = computeLandDistanceField(terrainMatrix, width, height);
   const { protectedGrid: surfProtectedGrid, coreGrid: surfCoreGrid } = computeSurfProtectedGrid(
@@ -807,27 +967,23 @@ export function sealCoastalSeaWithMaritimeRocks(
   );
 
   const deepMask = buildOrganicDeepOceanMask(opts, oceanMask, landDist, surfProtectedGrid);
+  const baseDeepMask = deepMask.map((row) => [...row]);
 
   addDeepHalosUnderExistingChannelRocks(opts, oceanMask, deepMask, landDist);
-  lineDeepFrontierWithOrganicReefChains(
+  lineOceanFrontierWithVermilionCordon({
     opts,
     oceanMask,
-    deepMask,
-    landDist,
-    surfProtectedGrid,
-    rockKeys
-  );
-  frameSurfChannelFlanksWithMaritimeRocks(
-    opts,
-    oceanMask,
+    baseDeepMask,
     deepMask,
     landDist,
     surfProtectedGrid,
     surfCoreGrid,
     rockKeys
-  );
-  pruneDetachedMaritimeSpecks(opts.maritimeRockObstacles, rockKeys, deepMask);
+  });
+  pruneDetachedMaritimeSpecks(opts.maritimeRockObstacles, rockKeys, deepMask, baseDeepMask);
   enforceZeroBorderEscapeBFS(opts, oceanMask, deepMask, landDist, rockKeys);
+  addDeepHalosUnderExistingChannelRocks(opts, oceanMask, deepMask, landDist);
+  cleanDeepWaterMorphology(deepMask, opts, oceanMask, landDist, rockKeys);
 
   const deepWaterCells: GridPoint[] = [];
   for (let y = 0; y < height; y++) {
@@ -867,6 +1023,25 @@ export function applyDeepWaterCellsToContinent(
     if (pt.y < minY) minY = pt.y;
     if (pt.x > maxX) maxX = pt.x;
     if (pt.y > maxY) maxY = pt.y;
+  }
+
+  // Eliminate 1x1 shallow checkerboard speckles inside both ocean trenches and inland deep lakes
+  for (let y = 1; y < height - 1; y++) {
+    for (let x = 1; x < width - 1; x++) {
+      if (nextMatrix[y]?.[x] !== 'water' || bridgeGrid?.[y]?.[x]) continue;
+      if (
+        nextMatrix[y - 1]?.[x] === 'water_deep' &&
+        nextMatrix[y + 1]?.[x] === 'water_deep' &&
+        nextMatrix[y]?.[x - 1] === 'water_deep' &&
+        nextMatrix[y]?.[x + 1] === 'water_deep'
+      ) {
+        nextMatrix[y]![x] = 'water_deep';
+        if (x < minX) minX = x;
+        if (y < minY) minY = y;
+        if (x > maxX) maxX = x;
+        if (y > maxY) maxY = y;
+      }
+    }
   }
 
   const expandedBounds: DirtyTileBounds = {

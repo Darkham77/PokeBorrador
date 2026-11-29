@@ -178,6 +178,21 @@ export function resolveVisualHouseGroup(key: string): VisualHouseGroupId {
   return VISUAL_HOUSE_GROUP_MAP.get(key) ?? 'wood_cottage';
 }
 
+/**
+ * Unifies visually twin roof families (`wood_flowers`+`green_plain` green chimneys,
+ * `wood_cottage`+`orange_cottage`+`gray_small` ribbed orange roofs, `pallet_blue`+`pewter_slate`
+ * dark slate) so they never spawn side-by-side in the same city block while keeping all 11 sprites.
+ */
+export function resolveAdjacentHouseRoofFamily(key: string): string {
+  const group = resolveVisualHouseGroup(key);
+  if (group === 'wood_flowers' || group === 'green_plain') return 'green_chimney_roof';
+  if (group === 'wood_cottage' || group === 'orange_cottage' || group === 'gray_small') {
+    return 'orange_ribbed_roof';
+  }
+  if (group === 'pallet_blue' || group === 'pewter_slate') return 'slate_red_door_roof';
+  return group;
+}
+
 const PALETTE_HOUSE_POOLS: Readonly<Record<UrbanPaletteId, readonly DistinctHouseMetaId[]>> = {
   slate_granite: [
     'house_pewter_slate',
@@ -466,7 +481,9 @@ function isFloorStyleEligible(
     return (
       typology !== 'pewter_elevated_terrace' &&
       computePewterCityTerrace(city) === null &&
-      (city.hasPort || city.personality === 'surf_island' || Boolean(coastalCityIds?.has(city.id)))
+      !city.hasPort &&
+      city.personality !== 'surf_island' &&
+      Boolean(coastalCityIds?.has(city.id))
     );
   }
   return true;
@@ -534,12 +551,20 @@ function resolveFenceStyle(
 }
 
 function resolvePerimeterWallStyle(
+  typology: UrbanTypologyId,
   floorStyle: UrbanFloorStyle,
+  perimeterFrame: UrbanPerimeterFrame,
   fenceStyle: UrbanFenceStyle,
   wallIndex: number
 ): UrbanPerimeterWallStyle {
   if (floorStyle === 'full_stone_metropolis') {
     return wallIndex % 2 === 0 ? 'urban_hedge' : 'urban_railing';
+  }
+  if (
+    fenceStyle === 'wood_rail' &&
+    (typology === 'pewter_elevated_terrace' || perimeterFrame === 'deep_forest_enclave')
+  ) {
+    return 'wood_post';
   }
   return fenceStyle;
 }
@@ -561,16 +586,15 @@ export function assignRegionalCityTypologies(
   const floorDeck = shuffleDeterministic(URBAN_FLOOR_STYLES, rng);
   const frameDeck = shuffleDeterministic(URBAN_PERIMETER_FRAMES, rng);
 
-  // Prioritize special settlements and full-stone/terrace-constrained hubs first
-  const ordered = [...cities].sort((a, b) => {
-    const aSpecial = a.personality === 'starter' ? 0 : a.personality === 'harbor_city' ? 1 : 2;
-    const bSpecial = b.personality === 'starter' ? 0 : b.personality === 'harbor_city' ? 1 : 2;
-    if (aSpecial !== bSpecial) return aSpecial - bSpecial;
-    const aTerrace = computePewterCityTerrace(a) !== null ? 0 : 1;
-    const bTerrace = computePewterCityTerrace(b) !== null ? 0 : 1;
-    if (aTerrace !== bTerrace) return aTerrace - bTerrace;
-    return a.progressionIndex - b.progressionIndex;
-  });
+  // Preserve natural bp.cities progression order so early cities exhaust the 10-typology deck
+  // without premature repeats, while reserving starter/harbor typologies up front.
+  if (cities.some((c) => c.personality === 'starter')) {
+    usedInCycle.add('verdanturf_fork_hamlet');
+  }
+  if (cities.some((c) => c.personality === 'harbor_city')) {
+    usedInCycle.add('slateport_split_market');
+  }
+  const ordered = [...cities];
 
   let cityCounter = 0;
   let stoneWallCounter = 0;
@@ -601,15 +625,15 @@ export function assignRegionalCityTypologies(
           : city.personality === 'league_sanctuary'
             ? {
                 floorStyle: 'classic_lawn',
-                perimeterFrame: 'mountain_amphitheater',
+                perimeterFrame: 'open_natural',
                 gardenFocus: 'fountain_plaza',
                 fenceStyle: 'white_picket',
                 perimeterWallStyle: 'white_picket'
               }
             : {
-                floorStyle: 'coastal_sand_plaza',
+                floorStyle: 'classic_lawn',
                 perimeterFrame: 'open_natural',
-                gardenFocus: 'pond_sanctuary',
+                gardenFocus: 'fountain_plaza',
                 fenceStyle: surfFence,
                 perimeterWallStyle: surfFence
               };
@@ -617,17 +641,25 @@ export function assignRegionalCityTypologies(
       continue;
     }
 
-    let freshEligible = deckBase.filter((t) => !usedInCycle.has(t) && isTypologyEligible(city, t));
-    if (freshEligible.length === 0) {
-      usedInCycle.clear();
-      freshEligible = deckBase.filter((t) => isTypologyEligible(city, t));
-    }
+    let chosen: UrbanTypologyId;
+    if (city.personality === 'harbor_city') {
+      chosen = 'slateport_split_market';
+      usedInCycle.add(chosen);
+    } else {
+      let freshEligible = deckBase.filter(
+        (t) => !usedInCycle.has(t) && isTypologyEligible(city, t)
+      );
+      if (freshEligible.length === 0) {
+        usedInCycle.clear();
+        freshEligible = deckBase.filter((t) => isTypologyEligible(city, t));
+      }
 
-    const bestPool = [...freshEligible].sort(
-      (a, b) => scoreTypologyAffinity(city, b) - scoreTypologyAffinity(city, a)
-    );
-    const chosen = bestPool[0] ?? 'cerulean_stepped_circuit';
-    usedInCycle.add(chosen);
+      const bestPool = [...freshEligible].sort(
+        (a, b) => scoreTypologyAffinity(city, b) - scoreTypologyAffinity(city, a)
+      );
+      chosen = bestPool[0] ?? 'cerulean_stepped_circuit';
+      usedInCycle.add(chosen);
+    }
 
     let eligibleFloors = floorDeck.filter(
       (f) => !usedFloors.has(f) && isFloorStyleEligible(city, chosen, f, coastalCityIds)
@@ -662,7 +694,9 @@ export function assignRegionalCityTypologies(
     const gardenFocus = resolveGardenFocus(chosen, cityCounter);
     const fenceStyle = resolveFenceStyle(chosen, floorStyle, perimeterFrame, cityCounter);
     const perimeterWallStyle = resolvePerimeterWallStyle(
+      chosen,
       floorStyle,
+      perimeterFrame,
       fenceStyle,
       floorStyle === 'full_stone_metropolis' && perimeterFrame === 'walled_perimeter'
         ? stoneWallCounter++

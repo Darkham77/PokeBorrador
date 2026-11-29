@@ -80,7 +80,7 @@ function handleSliderChange(): void {
       </div>
     </header>
 
-    <!-- Visual Display Modes (Directive: Tiles GBA / Híbrido / Pokégear) -->
+    <!-- Visual Display Modes (Directive: Tiles GBA / Híbrido / Solo Cajas / Pokégear) -->
     <section class="control-section">
       <label class="section-label">Modo de Visualización</label>
       <div class="mode-toggle-group">
@@ -103,6 +103,15 @@ function handleSliderChange(): void {
           Híbrido
         </button>
         <button
+          id="btn-display-boxes"
+          type="button"
+          class="mode-btn"
+          :class="{ active: store.displayMode === 'boxes_only' }"
+          @click="store.setDisplayMode('boxes_only')"
+        >
+          Solo Cajas
+        </button>
+        <button
           id="btn-display-pokegear"
           type="button"
           class="mode-btn"
@@ -111,6 +120,14 @@ function handleSliderChange(): void {
         >
           Pokégear
         </button>
+      </div>
+      <div v-if="store.displayMode === 'boxes_only'" class="boxes-overlay-toggle">
+        <input
+          id="chk-boxes-network-overlay"
+          v-model="store.showBoxModeNetworkOverlay"
+          type="checkbox"
+        />
+        <label for="chk-boxes-network-overlay">Mostrar líneas y pines de red</label>
       </div>
     </section>
 
@@ -440,7 +457,7 @@ function handleSliderChange(): void {
 .mode-toggle-group {
   display: grid;
   gap: $spacing-xs;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(2, 1fr);
   padding: 3px;
   border-radius: $radius-lg;
   background: Rgb(0 0 0 / 30%);
@@ -465,6 +482,15 @@ function handleSliderChange(): void {
       box-shadow: var(--shadow-sm);
     }
   }
+}
+
+.boxes-overlay-toggle {
+  display: flex;
+  align-items: center;
+  gap: $spacing-sm;
+  color: var(--slate-300);
+  font-size: var(--font-12);
+  cursor: pointer;
 }
 
 .field-row {

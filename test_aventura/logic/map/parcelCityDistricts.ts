@@ -103,7 +103,7 @@ const DISTRICT_TUNING = {
   lotScanH: 4,
   lotStride: 1,
   maxLotInfillPerCity: 36,
-  maxBackyardsPerCity: 5,
+  maxBackyardsPerCity: 2,
   propHaloRadius: 2,
   backyardKeepProb: 0.65
 } as const;
@@ -382,7 +382,7 @@ function buildStreetKeepSet(
         if (bridgeGrid?.[s.y + dy]?.[s.x + dx]) {
           keep.add(`${s.x}_${s.y}`);
         }
-        if (board.getOwner(s.x + dx, s.y + dy) === 'mountain_stair') {
+        if ((dx === 0 || dy === 0) && board.getOwner(s.x + dx, s.y + dy) === 'mountain_stair') {
           keep.add(`${s.x}_${s.y}`);
         }
       }
@@ -560,6 +560,33 @@ interface QuadrantFurnitureState {
   readonly placedBenches: { readonly x: number; readonly y: number }[];
 }
 
+const BENCH_FRONT_WALKABLE: ReadonlySet<OccupancyOwner> = new Set<OccupancyOwner>([
+  'grass_open',
+  'mountain_floor',
+  'plaza',
+  'road',
+  'doorstep'
+]);
+
+function isBenchNearAnchorStructure(
+  layout: MutableUrbanLayoutTarget,
+  sx: number,
+  sy: number
+): boolean {
+  const maxAnchorDist = 3 as const;
+  for (const b of layout.buildings) {
+    const dx = sx < b.x ? b.x - sx : sx >= b.x + b.width ? sx - (b.x + b.width - 1) : 0;
+    const dy = sy < b.y ? b.y - sy : sy >= b.y + b.height ? sy - (b.y + b.height - 1) : 0;
+    if (dx + dy <= maxAnchorDist) return true;
+  }
+  for (const r of layout.parkBedRects ?? []) {
+    const dx = sx < r.x ? r.x - sx : sx >= r.x + r.w ? sx - (r.x + r.w - 1) : 0;
+    const dy = sy < r.y ? r.y - sy : sy >= r.y + r.h ? sy - (r.y + r.h - 1) : 0;
+    if (dx + dy <= 2) return true;
+  }
+  return false;
+}
+
 function tryPlaceBoulevardSlot(
   state: QuadrantFurnitureState,
   slot: { readonly sx: number; readonly sy: number },
@@ -575,7 +602,18 @@ function tryPlaceBoulevardSlot(
 
   const wantBench = added % 2 === 1 && rng() > 0.3;
   if (wantBench) {
+    const touchesFence =
+      board.getOwner(sx, sy - 1) === 'fence' ||
+      board.getOwner(sx + 1, sy - 1) === 'fence' ||
+      board.getOwner(sx, sy + 1) === 'fence' ||
+      board.getOwner(sx + 1, sy + 1) === 'fence';
+    const frontOpen =
+      BENCH_FRONT_WALKABLE.has(board.getOwner(sx, sy + 1)) &&
+      BENCH_FRONT_WALKABLE.has(board.getOwner(sx + 1, sy + 1));
     if (
+      !touchesFence &&
+      frontOpen &&
+      isBenchNearAnchorStructure(layout, sx, sy) &&
       layout.streetKeys.has(`${sx + 1}_${sy - 1}`) &&
       !layout.streetKeys.has(`${sx + 1}_${sy}`) &&
       board.tryClaimProp(sx, sy, 2, 1, 0, 'prop', PLAZA_OR_GRASS_ALLOWED)
@@ -584,7 +622,6 @@ function tryPlaceBoulevardSlot(
       placedBenches.push({ x: sx, y: sy });
       return true;
     }
-    return false;
   }
 
   if (isNearAnyPoint(placedLamps, sx, sy, DISTRICT_TUNING.lampMinSpacing)) return false;
@@ -725,7 +762,8 @@ function dressUrbanizedPlazaLots(
   board: WorldOccupancyBoard,
   bp: CityParcelBlueprint,
   layout: MutableUrbanLayoutTarget,
-  rng: () => number
+  rng: () => number,
+  floorStyle?: UrbanFloorStyle
 ): number {
   const { x, y, w, h } = bp.box;
   let parksPlaced = 0;
@@ -744,7 +782,8 @@ function dressUrbanizedPlazaLots(
           layout,
           { x: lx, y: ly, w: pw, h: ph },
           (tx, ty, sp) => tryPlaceUrbanTree(board, layout, tx, ty, sp),
-          rng
+          rng,
+          floorStyle
         );
         if (ok) {
           parksPlaced++;
@@ -754,8 +793,8 @@ function dressUrbanizedPlazaLots(
     }
   }
 
-  // Remaining tight pockets on stone/gravel receive tidy pots/urns/flowers only (never bare trees)
-  const urbanAccents: readonly AssetUri[] = [FLOWER_POT, CLAY_URN, FLOWER_RED];
+  // Remaining tight pockets on stone/sand receive tidy potted plants/urns only (zero wild flowers or bare trees)
+  const urbanAccents: readonly AssetUri[] = [FLOWER_POT, CLAY_URN];
   for (
     let ly = y + 2;
     ly + 3 <= y + h - 2 && filled < DISTRICT_TUNING.maxLotInfillPerCity;
@@ -780,8 +819,8 @@ function dressUrbanizedPlazaLots(
 
 /**
  * Eliminates barren interior flat-grass lots inside settlements by attaching house-anchored
- * enclosed rear backyards, complete gated gardens (`composeGatedPokemonGarden`), and either
- * manicured grassy tree parks + flower pots (urbanized floors) or natural tree clusters.
+ * enclosed side yards (capped at <=2 total fenced enclosures per city), complete gated gardens,
+ * and either manicured grassy tree parks + flower pots (urbanized floors) or natural tree clusters.
  */
 export function dressEmptyUrbanLots(
   board: WorldOccupancyBoard,
@@ -792,13 +831,19 @@ export function dressEmptyUrbanLots(
   fenceStyle: UrbanFenceStyle = 'white_picket',
   floorStyle?: UrbanFloorStyle
 ): void {
+  const existingYards = layout.props.filter((p) => p.prefabFile.includes('gate_post_l')).length;
   const yardProb =
     gardenFocus === 'enclosed_house_yards'
       ? DISTRICT_TUNING.enclosedBackyardKeepProb
       : DISTRICT_TUNING.backyardKeepProb;
-  let yardsPlaced = 0;
+  const reservedForGardens = gardenFocus === 'gated_pokemon_park' ? 1 : 0;
+  const maxHouseYards = Math.max(
+    existingYards,
+    DISTRICT_TUNING.maxBackyardsPerCity - reservedForGardens
+  );
+  let yardsPlaced = existingYards;
   for (const b of layout.buildings) {
-    if (yardsPlaced >= DISTRICT_TUNING.maxBackyardsPerCity) break;
+    if (yardsPlaced >= maxHouseYards) break;
     if (b.type !== 'house' && b.type !== 'condo') continue;
     if (rng() > yardProb) continue;
     if (composeHouseBackyard(board, layout, b, rng, fenceStyle)) {
@@ -806,12 +851,16 @@ export function dressEmptyUrbanLots(
     }
   }
 
-  const maxGardens =
+  const remainingFencedSlots = Math.max(0, DISTRICT_TUNING.maxBackyardsPerCity - yardsPlaced);
+  const desiredGardens =
     gardenFocus === 'gated_pokemon_park' ? DISTRICT_TUNING.gatedGardenMaxPerCity : 1;
-  tryPlaceGatedUrbanGardens(board, bp, layout, rng, maxGardens, fenceStyle);
+  const maxGardens = Math.min(desiredGardens, remainingFencedSlots);
+  if (maxGardens > 0) {
+    tryPlaceGatedUrbanGardens(board, bp, layout, rng, maxGardens, fenceStyle);
+  }
 
   if (floorStyle === 'full_stone_metropolis' || floorStyle === 'coastal_sand_plaza') {
-    dressUrbanizedPlazaLots(board, bp, layout, rng);
+    dressUrbanizedPlazaLots(board, bp, layout, rng, floorStyle);
     return;
   }
 
