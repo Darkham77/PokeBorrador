@@ -392,17 +392,30 @@ export function composePewterElevatedTerrace(ctx: TypologyCompositionContext): v
     paintStreetRect(board, layout, pathGrid, x + w - 4, minGy, 2, maxGy - minGy + 2);
   }
 
-  // Upper terrace: Gym + Slate Cottage / Dojo overlooking the cliff
+  // Upper terrace: Iconic Museum (when pinned, e.g. canonical Pewter) or Gym + Slate Cottage
+  const wantsMuseum = ctx.pinnedLandmarks?.includes('museum') === true;
+  if (wantsMuseum) {
+    placeSingleBuildingOnStreet(
+      ctx,
+      `${bp.id}_museum`,
+      'museum',
+      'poke_museum',
+      tb.x + 2,
+      tb.x + 1,
+      tb.x + tb.w - 1,
+      upperY
+    );
+  }
   const gymMeta = rng() > 0.5 ? 'gym_gold' : 'gym';
   placeSingleBuildingOnStreet(
     ctx,
     `${bp.id}_gym`,
     'gym',
     gymMeta,
-    tb.x + 2,
-    tb.x + 1,
-    tb.x + tb.w - 1,
-    upperY
+    wantsMuseum ? x + 4 : tb.x + 2,
+    wantsMuseum ? x + 4 : tb.x + 1,
+    wantsMuseum ? x + w - 4 : tb.x + tb.w - 1,
+    wantsMuseum ? southY : upperY
   );
   placeSingleBuildingOnStreet(
     ctx,
@@ -618,7 +631,19 @@ export function composeGoldenrodCommercialBoulevard(ctx: TypologyCompositionCont
   paintStreetRect(board, layout, pathGrid, eastX, northY, 2, southY - northY + 2);
   wirePerimeterRingGateways(board, layout, pathGrid, bp, { westX, eastX, northY, southY });
 
-  // Commercial center (midY): Game Corner / Fan Club + PokéMart + compact shops fitting 6-row mid block
+  // Commercial center (midY): Pinned Radio/Corp Tower (canonical Goldenrod) or Game Corner + PokéMart
+  if (ctx.pinnedLandmarks?.includes('corp_tower')) {
+    placeSingleBuildingOnStreet(
+      ctx,
+      `${bp.id}_corp_tower`,
+      'corp_tower',
+      'poke_corp_tower',
+      westX + 3,
+      westX + 2,
+      eastX,
+      southY
+    );
+  }
   placeSingleBuildingOnStreet(
     ctx,
     `${bp.id}_g_corner`,

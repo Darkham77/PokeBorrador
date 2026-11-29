@@ -22,6 +22,7 @@ Frontend Engineers / Map Systems Architects.
 - [`adventureWorldTypes.ts`](./adventureWorldTypes.ts): Module implementation.
 - [`autotileHealingTypes.ts`](./autotileHealingTypes.ts): Strict domain contracts and data models for autotile healing brush engine.
 - [`autotileStudioTypes.ts`](./autotileStudioTypes.ts): Module implementation.
+- [`canonicalPresetTypes.ts`](./canonicalPresetTypes.ts): Domain-Type-First contracts (`CANONICAL_PRESET_IDS`, `CANONICAL_PRESET_METADATA`, `CanonicalRegionSpec`, `CanonicalCityOverride`, `CanonicalSeaRouteSpec`, `CanonicalTerrainOverrides`) governing 400x400 Parcel-First Kanto and Johto presets.
 - [`continentBrushTypes.ts`](./continentBrushTypes.ts): Strict domain contracts for creative brush modes/targets, `DirtyRectHistoryDelta` snapshots, eyedropper samples, and sparse manual edit patches.
 - [`continentTypes.ts`](./continentTypes.ts): Continental render modes (`tiles_only`, `hybrid`, `boxes_only`, `pokégear`), biome tuples, and regional dimension contracts.
 - [`kantoGridModel.ts`](./kantoGridModel.ts): Grid coordinates and spatial model contracts for Kanto regional map.

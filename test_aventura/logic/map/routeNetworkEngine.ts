@@ -52,6 +52,7 @@ export interface ResolvedRouteNetworkResult {
   readonly bridgeGrid: readonly (readonly boolean[])[];
   readonly portDockBridgeKeys?: ReadonlySet<string>;
   readonly silenceBridgeKeys?: ReadonlySet<string>;
+  readonly goldenBridgeKeys?: ReadonlySet<string>;
   readonly bridgeShoreLandings?: ReadonlySet<string>;
   readonly maritimeRockObstacles?: readonly MaritimeRockObstacle[];
 }

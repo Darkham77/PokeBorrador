@@ -34,7 +34,10 @@ import {
   type ContinentHealingMutationResult
 } from '../logic/map/autotileHealingEngine.ts';
 import { updatePreviewBufferInBounds } from '../logic/map/canvasTileRenderer.ts';
-import type { CanonicalPresetId } from '../logic/map/continent/canonicalRegionPresets.ts';
+import {
+  CANONICAL_PRESET_METADATA,
+  type CanonicalPresetId
+} from '../logic/map/continent/canonicalRegionPresets.ts';
 import {
   DEFECT_RESCAN_MARGIN_TILES,
   applyDirtyRectHistoryDelta,
@@ -1280,9 +1283,13 @@ export const useRegionalContinentStudioStore = defineStore('regionalContinentStu
   }
 
   function loadCanonicalPreset(presetId: CanonicalPresetId = 'kanto'): void {
+    const meta = CANONICAL_PRESET_METADATA[presetId];
     pendingManualMapEdits = null;
     clearPendingDebounce();
     resetBusyWorkerIfNeeded();
+
+    mapDimension.value = meta.size;
+    projectName.value = meta.displayName;
 
     const nextJobId = ++currentJobId.value;
     isGenerating.value = true;
@@ -1296,14 +1303,14 @@ export const useRegionalContinentStudioStore = defineStore('regionalContinentStu
         type: 'LOAD_CANONICAL_PRESET',
         jobId: nextJobId,
         presetId,
-        seed: seed.value
+        seed: meta.seed
       };
       worker.postMessage(request);
       return;
     }
 
     try {
-      const genOut = executePresetWorkerJob(presetId, seed.value);
+      const genOut = executePresetWorkerJob(presetId, meta.seed);
       if (currentJobId.value === nextJobId) {
         applyGenerationOutput(genOut, false);
       }

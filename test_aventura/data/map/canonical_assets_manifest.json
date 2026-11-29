@@ -771,6 +771,75 @@
     "alphaKey": "transparent"
   },
   {
+    "id": "poke_cinnabar_mansion",
+    "category": "buildings",
+    "name": "Cinnabar Island Pokémon Mansion",
+    "sourceImage": "firered_cinnabar_island.png",
+    "sourceRect": {
+      "x": 88,
+      "y": 24,
+      "w": 112,
+      "h": 80
+    },
+    "tileDimensions": {
+      "w": 7,
+      "h": 5
+    },
+    "pixelDimensions": {
+      "w": 224,
+      "h": 160
+    },
+    "doorOffsets": [
+      {
+        "dx": 3,
+        "dy": 4
+      }
+    ],
+    "collisionMask": [
+      [1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 0, 1, 1, 1]
+    ],
+    "runtimePath": "canon/buildings/poke_cinnabar_mansion.png",
+    "alphaKey": "transparent"
+  },
+  {
+    "id": "poke_cinnabar_lab",
+    "category": "buildings",
+    "name": "Cinnabar Island Pokémon Fossil Lab",
+    "sourceImage": "firered_cinnabar_island.png",
+    "sourceRect": {
+      "x": 88,
+      "y": 120,
+      "w": 112,
+      "h": 64
+    },
+    "tileDimensions": {
+      "w": 7,
+      "h": 4
+    },
+    "pixelDimensions": {
+      "w": 224,
+      "h": 128
+    },
+    "doorOffsets": [
+      {
+        "dx": 3,
+        "dy": 3
+      }
+    ],
+    "collisionMask": [
+      [1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 0, 1, 1, 1]
+    ],
+    "runtimePath": "canon/buildings/poke_cinnabar_lab.png",
+    "alphaKey": "transparent"
+  },
+  {
     "id": "poke_fountain",
     "category": "props",
     "name": "Celadon Stone Water Fountain with Geyser",

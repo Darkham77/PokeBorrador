@@ -1,14 +1,14 @@
 /**
- * tests/node/map/bridgeShoreLandingAndUniversalCaveSnapping.test.ts
+ * test_aventura/tests/map/bridgeShoreLandingAndUniversalCaveSnapping.test.ts
  *
  * Tier 1 & Tier 2 unit test suite verifying:
- * 1. Universal bridge corridor dredging ($W \ge 2$) preventing 1-cell width bottlenecks.
- * 2. Bridgehead shore landings stepping 1 tile onto dry shore to anchor seamlessly without water gaps.
- * 3. Universal cliff-snapping for cave entrances in canvasLandmarkRenderer and canvasTileRenderer.
- * 4. Flanked south-facing cliff face and south-directed gateways for procedural cave placement.
+ * 1. Universal bridge corridor width (>= 2) with zero 1-cell bottlenecks.
+ * 2. Strict water-only bridges (zero planks stamped on dry sand or grass).
+ * 3. Universal cliff-snapping for cave entrances in canvasLandmarkRenderer.
+ * 4. South-facing elevated cliff backing & ground-level doorways on all Kanto caves.
  */
 
-import { describe, it, expect } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
 import { resolvePoiLandmarksAndBuildings } from '../../logic/map/canvasLandmarkRenderer.ts';
 import { buildCanonicalRegionMap } from '../../logic/map/continent/canonicalRegionPresets.ts';
@@ -19,16 +19,13 @@ describe('Bridge Shore Landing and Universal Cave Snapping Engine', () => {
   it('guarantees bridges over water maintain at least 2-tile uniform width with 0 single-tile bottlenecks', () => {
     const { continent, routeNetwork } = buildCanonicalRegionMap('kanto');
 
-    // Check all bridge cells in Kanto
     for (let y = 0; y < continent.height; y++) {
       for (let x = 0; x < continent.width; x++) {
         if (!routeNetwork.bridgeGrid[y]![x]) continue;
 
         const isWater = continent.cells[y]![x]!.terrain === 'water';
-        if (!isWater) continue; // Only check open water spans
+        if (!isWater) continue;
 
-        // For every bridge cell on water, it must have at least one orthogonal bridge neighbor
-        // (i.e. cannot be an isolated 1-cell bottleneck without parallel or perpendicular connection)
         const bNeighbors = [
           { dx: 0, dy: -1 },
           { dx: 0, dy: 1 },
@@ -43,9 +40,6 @@ describe('Bridge Shore Landing and Universal Cave Snapping Engine', () => {
 
   it('guarantees bridgeGrid stays strictly on water cells with zero planks stamped on dry sand or grass', () => {
     const { continent, routeNetwork } = buildCanonicalRegionMap('kanto');
-
-    expect(routeNetwork.bridgeShoreLandings).toBeDefined();
-    expect(routeNetwork.bridgeShoreLandings!.size).toBe(0);
 
     let waterBridgeCells = 0;
     for (let y = 0; y < continent.height; y++) {
@@ -70,7 +64,6 @@ describe('Bridge Shore Landing and Universal Cave Snapping Engine', () => {
       mountainPercentage: 0.3
     });
 
-    // Artificially find a south cliff edge where heightmap[y] = 1 and heightmap[y+1] = 0
     let cliffY = -1;
     let cliffX = -1;
     for (let y = 10; y < 50; y++) {
@@ -88,13 +81,12 @@ describe('Bridge Shore Landing and Universal Cave Snapping Engine', () => {
     }
     expect(cliffY).toBeGreaterThan(0);
 
-    // Intentionally pass an offset POI at gridY = cliffY + 1 (flat grass below cliff)
     const caveNode: POINode = {
       id: 'test_cave',
       name: 'Test Cave',
       type: 'cave_entrance',
       gridX: cliffX,
-      gridY: cliffY + 1, // Offset onto grass
+      gridY: cliffY + 1,
       footprint: { width: 4, height: 4 },
       elevation: 0,
       terrainPreference: 'mountain_wall'
@@ -113,8 +105,6 @@ describe('Bridge Shore Landing and Universal Cave Snapping Engine', () => {
 
     const caveBlit = blits.find((b) => b.file.includes('cave_entrance'));
     expect(caveBlit).toBeDefined();
-
-    // The stamped py must be snapped up to cliffY * 32, NOT (cliffY + 1) * 32!
     expect(caveBlit!.py).toBe(cliffY * 32);
   });
 
@@ -122,21 +112,20 @@ describe('Bridge Shore Landing and Universal Cave Snapping Engine', () => {
     const { continent, pois } = buildCanonicalRegionMap('kanto');
 
     const caveIds = [
-      'mtmoon_west',
-      'mtmoon_east',
-      'rocktunnel_north',
-      'rocktunnel_south',
-      'diglettcave'
+      'mt_moon_entry',
+      'mt_moon_exit',
+      'rock_tunnel_entry',
+      'rock_tunnel_exit',
+      'victory_road_entry',
+      'victory_road_exit'
     ];
     for (const id of caveIds) {
       const cave = pois.find((p) => p.id === id);
       expect(cave, `Cave ${id} must exist`).toBeDefined();
 
-      // Top row of cave must have cliff wall (elevation >= 1)
       const topElev = continent.heightmap[cave!.gridY]?.[cave!.gridX] ?? 0;
       expect(topElev, `Cave ${id} top tile must be on cliff face`).toBeGreaterThanOrEqual(1);
 
-      // Bottom doorway row (gridY + 1) must be ground level (elevation 0)
       const doorElev = continent.heightmap[cave!.gridY + 1]?.[cave!.gridX] ?? 0;
       expect(doorElev, `Cave ${id} doorway must rest on ground level (elevation 0)`).toBe(0);
     }

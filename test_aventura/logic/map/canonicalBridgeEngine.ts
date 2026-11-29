@@ -119,9 +119,9 @@ const BRIDGE_STYLE_TILE_PALETTES: Readonly<
     hMid: 'poke_bridge_golden_h_mid.png',
     hBot: 'poke_bridge_golden_h_bot.png',
     hSingle: 'poke_bridge_golden_h_top.png',
-    vLeft: 'poke_bridge_v_left.png',
-    vMid: 'poke_bridge_v_mid.png',
-    vRight: 'poke_bridge_v_right.png',
+    vLeft: 'poke_bridge_golden_v_left.png',
+    vMid: 'poke_bridge_golden_v_mid.png',
+    vRight: 'poke_bridge_golden_v_right.png',
     deckPlatform: 'poke_bridge_deck_platform.png',
     deckE: 'poke_bridge_deck_e.png',
     deckW: 'poke_bridge_deck_w.png',
@@ -295,10 +295,11 @@ function selectCanonicalBridgeTileFile(input: BridgeTileSelectionInput): string 
     }
   }
 
-  // Keep continuous horizontal bridge beams unbroken on 2-row wide spans
+  // Keep continuous horizontal bridge beams unbroken on 2-row wide spans (never override taller vertical bridges!)
   if (paletteKey !== 'default_boardwalk') {
     const curH = getContinuousHorizontalBridgeRun(lookup, x, y);
-    if (curH >= 3) {
+    const curV = getContinuousVerticalBridgeRun(lookup, x, y);
+    if (curH >= 3 && curH > curV) {
       const northH = getContinuousHorizontalBridgeRun(lookup, x, y - 1);
       const southH = getContinuousHorizontalBridgeRun(lookup, x, y + 1);
       if (southH >= 3 && northH < 3) {

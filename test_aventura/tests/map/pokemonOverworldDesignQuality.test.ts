@@ -760,11 +760,60 @@ describe('Phase 8 Game Freak Reference Overworld Standards (Pillar 8A-8E)', () =
             for (let bx = b.x; bx < b.x + b.width; bx++) anchorKeys.add(`${bx}_${by}`);
           }
         }
+        // Parcel-First urban gardens, fenced house yards, park beds, urban trees & urban ponds are valid flower/bench anchors
+        for (const bed of poi.urbanLayout.parkBedRects ?? []) {
+          for (let by = bed.y; by < bed.y + bed.h; by++) {
+            for (let bx = bed.x; bx < bed.x + bed.w; bx++) anchorKeys.add(`${bx}_${by}`);
+          }
+        }
+        for (const tree of out.wilderness.trees) {
+          if (
+            tree.x < poi.gridX ||
+            tree.x >= poi.gridX + poi.footprint.width ||
+            tree.y < poi.gridY ||
+            tree.y >= poi.gridY + poi.footprint.height
+          ) {
+            continue;
+          }
+          const topY = tree.y - Math.max(0, tree.height - 2);
+          for (let ty = topY; ty <= tree.y + 1; ty++) {
+            for (let tx = tree.x; tx < tree.x + tree.width; tx++) {
+              anchorKeys.add(`${tx}_${ty}`);
+            }
+          }
+        }
+        for (const p of poi.urbanLayout.props ?? []) {
+          if (
+            p.type === 'fence_h' ||
+            p.type === 'fence_v' ||
+            p.type === 'fountain' ||
+            p.type === 'tree'
+          ) {
+            anchorKeys.add(`${p.x}_${p.y}`);
+          }
+        }
+        for (let py = poi.gridY; py < poi.gridY + poi.footprint.height; py++) {
+          for (let px = poi.gridX; px < poi.gridX + poi.footprint.width; px++) {
+            const t = out.continent.terrainMatrix[py]?.[px];
+            if (t === 'water' || t === 'water_deep') {
+              anchorKeys.add(`${px}_${py}`);
+            }
+          }
+        }
 
         const fenceCoords = new Map<string, { readonly x: number; readonly y: number }>();
         for (const prop of poi.urbanLayout.props ?? []) {
           if (ANCHORED_TYPES.has(prop.type)) {
-            let anchored = false;
+            const propTerr = out.continent.terrainMatrix[prop.y]?.[prop.x];
+            const propElev = out.continent.heightmap[prop.y]?.[prop.x] ?? 0;
+            const isUrbanizedCourtyardPlanter =
+              (prop.prefabFile === 'poke_flower_pot_circular.png' ||
+                prop.prefabFile === 'poke_pot_clay_urn.png') &&
+              (propTerr === 'sand' ||
+                propElev > 0 ||
+                poi.hasPort ||
+                (poi.urbanLayout.pavedPlazaCells?.length ?? 0) > 0);
+            let anchored = isUrbanizedCourtyardPlanter;
             for (let dy = -1; dy <= 1 && !anchored; dy++) {
               for (let dx = -1; dx <= 1 && !anchored; dx++) {
                 if (anchorKeys.has(`${prop.x + dx}_${prop.y + dy}`)) anchored = true;

@@ -116,10 +116,10 @@ describe('Non-Blocking Multi-Threaded Continent Pipeline', () => {
     expect(healedOut.repairedCount).toBeGreaterThan(0);
     expect(healedOut.packedBlit.count).toBeGreaterThan(64 * 64);
 
-    // Off-main-thread canonical preset job ('johto', 128x128)
+    // Off-main-thread canonical preset job ('johto', 400x400 Parcel-First)
     const presetOut = executePresetWorkerJob('johto', 251);
-    expect(presetOut.result.continent.width).toBe(128);
-    expect(presetOut.packedBlit.count).toBeGreaterThan(128 * 128);
+    expect(presetOut.result.continent.width).toBe(400);
+    expect(presetOut.packedBlit.count).toBeGreaterThan(400 * 400);
     expect(presetOut.detectedDefectCount).toBe(0);
   });
 

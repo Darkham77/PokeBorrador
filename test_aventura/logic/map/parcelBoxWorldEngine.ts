@@ -20,6 +20,10 @@
 
 import type { DisplayText } from '@francogp/auditor';
 
+import type {
+  CanonicalCityOverride,
+  CanonicalRegionSpec
+} from '../../types/map/canonicalPresetTypes.ts';
 import {
   PORT_LAYOUT_VARIANTS,
   type ParcelBoxRect,
@@ -43,6 +47,16 @@ import {
   buildZeroCopyPreviewBuffer,
   type RegionalGenerationPipelineResult
 } from './canvasTileRenderer.ts';
+import {
+  applyCanonicalCityOverrides,
+  buildCanonicalSeaRouteEdges,
+  carveCanonicalHydrography,
+  sculptCanonicalSeaRoutePlans
+} from './continent/canonicalCompilerHelpers.ts';
+import {
+  applyKantoTerrainAndPropFeatures,
+  populateKantoIconicNpcs
+} from './continent/canonicalKantoFeatures.ts';
 import { carveOrganicLake, carveRiverSystem } from './continent/riverHydrographyEngine.ts';
 import type { ContinentMapResult, MountainStairLocation } from './continentGenerator.ts';
 import { isElongatedThinSliver } from './continentMountainEngine.ts';
@@ -1143,7 +1157,8 @@ function sculptOrganicRegionTerrain(
   bp: ParcelRegionBlueprint,
   profile: RegionalClimateProfile,
   cityAssignments: ReadonlyMap<DisplayText, CityDesignAssignment>,
-  allowBridges: boolean
+  allowBridges: boolean,
+  canonicalSpec?: CanonicalRegionSpec
 ): {
   readonly terrainMatrix: WaterTerrainKind[][];
   readonly heightmap: number[][];
@@ -1202,7 +1217,8 @@ function sculptOrganicRegionTerrain(
     ...mainlandCities.map((c) => c.box),
     ...routes.flatMap((r) => r.segments),
     ...massifs.map((m) => m.box),
-    ...(bp.forestLakes ?? [])
+    ...(bp.forestLakes ?? []),
+    ...(canonicalSpec?.terrainOverrides.explicitLandFillRects ?? [])
   ];
 
   // 1. Sculpt organic mainland silhouette:
@@ -1401,12 +1417,15 @@ function sculptOrganicRegionTerrain(
   }
 
   // 4d. Sculpt distinct Surf-route resting islets & varied secondary oceanic islands before beaches
-  const surfRoutePlans = planAndSculptSurfFeatures({
-    terrainMatrix,
-    bp,
-    seed,
-    allowBridges
-  });
+  const surfRoutePlans =
+    canonicalSpec && canonicalSpec.seaRoutes.length > 0
+      ? sculptCanonicalSeaRoutePlans(terrainMatrix, canonicalSpec.seaRoutes, W, H)
+      : planAndSculptSurfFeatures({
+          terrainMatrix,
+          bp,
+          seed,
+          allowBridges
+        });
   sculptSecondaryOceanicIslets({
     islets: bp.oceanicIslets ?? [],
     terrainMatrix,
@@ -2043,7 +2062,9 @@ function sculptOrganicRegionTerrain(
     return cells;
   };
 
-  if (isLarge256 && carvedLakes < targetLakeCount) {
+  const isStrictCanonical = canonicalSpec?.terrainOverrides.strictCanonicalGeography === true;
+
+  if (isLarge256 && !isStrictCanonical && carvedLakes < targetLakeCount) {
     const flankLakeCandidates: {
       readonly cx: number;
       readonly cy: number;
@@ -2122,7 +2143,7 @@ function sculptOrganicRegionTerrain(
   };
 
   let pondsCarved = 0;
-  const maxRandomPonds = isLarge256 ? 0 : 2;
+  const maxRandomPonds = isLarge256 || isStrictCanonical ? 0 : 2;
   const pondStart = PARCEL_ENGINE_TUNING.pondStartCoord;
   const pondEnd = PARCEL_ENGINE_TUNING.pondEndMargin;
   for (
@@ -2263,13 +2284,27 @@ function sculptOrganicRegionTerrain(
     }
   }
 
+  if (canonicalSpec) {
+    carveCanonicalHydrography(
+      mutableTerrain,
+      canonicalSpec.terrainOverrides,
+      (x, y) => isProtectedFromFreshwater(x, y),
+      W,
+      H,
+      seed
+    );
+  }
+
   const cityTypologies = new Map<DisplayText, UrbanTypologyId>();
   for (const [id, assign] of cityAssignments) {
     cityTypologies.set(id, assign.typology);
   }
+  const eligiblePondCities = canonicalSpec
+    ? cities.filter((c) => canonicalSpec.cityOverrides.get(c.id)?.urbanPondOverride !== 'none')
+    : cities;
   const urbanPondsByCity = carveVariedUrbanCityPonds(
     mutableTerrain,
-    cities,
+    eligiblePondCities,
     cityTypologies,
     W,
     H,
@@ -2314,6 +2349,19 @@ function sculptOrganicRegionTerrain(
     }
   };
 
+  const stampSplitTunnelExitRidge = (exitX: number, exitY: number): void => {
+    const exitRidgePad = 4 as const;
+    const minCy = Math.max(exitRidgePad, exitY - exitRidgePad);
+    const minCx = Math.max(exitRidgePad, exitX - exitRidgePad);
+    const maxCx = Math.min(W - exitRidgePad - 1, exitX + exitRidgePad);
+    for (let cy = minCy; cy <= exitY; cy++) {
+      for (let cx = minCx; cx <= maxCx; cx++) {
+        finalWaterSanitized[cy]![cx] = 'grass';
+        heightmap[cy]![cx] = 1;
+      }
+    }
+  };
+
   let caveIndex = 0;
   for (const m of massifs) {
     const minX = m.box.x;
@@ -2341,6 +2389,11 @@ function sculptOrganicRegionTerrain(
         width: W,
         height: H
       });
+
+      // Support split north-to-south tunnel cliffs (e.g. Kanto Rock Tunnel across Route 10)
+      if (t.exit.y > maxY) {
+        stampSplitTunnelExitRidge(t.exit.x, t.exit.y);
+      }
 
       // Dual-mouth mountain tunnels deliberately omit climbable stairs on their divider massif
       // so the player must genuinely traverse the cave tunnel rather than climbing over the roof.
@@ -2492,6 +2545,7 @@ function sculptOrganicRegionTerrain(
 
   if (
     isLarge256 &&
+    !isStrictCanonical &&
     profile.mountainCoverage >= PARCEL_ENGINE_TUNING.mountainMinCoverage &&
     profile.maxMountainTier >= 1
   ) {
@@ -5549,7 +5603,6 @@ export function generateParcelBoxWorld(
   const W = size;
   const H = size;
   const seed = options.seed ?? 100;
-  const rng = createParcelRng(seed * 3571 + 909);
 
   // Step 1: Resolve Seed-Driven Regional Climate Profile & Build Free-Form Blueprint
   const profile = resolveRegionalClimateProfile(seed, options);
@@ -5565,6 +5618,25 @@ export function generateParcelBoxWorld(
         allowBridges: options.allowBridges,
         climateArchetype: options.climateArchetype
       });
+
+  return compileParcelBoxWorld(bp, profile, size, seed, options.allowBridges !== false);
+}
+
+/**
+ * Unified Parcel-First ("Cajas") world compiler shared by procedural seeds and canonical
+ * Kanto & Johto presets. When `canonicalSpec` is omitted, behavior is bit-for-bit procedural.
+ */
+export function compileParcelBoxWorld(
+  bp: ParcelRegionBlueprint,
+  profile: RegionalClimateProfile,
+  size: ParcelBoxWorldSize,
+  seed: number,
+  allowBridges: boolean,
+  canonicalSpec?: CanonicalRegionSpec
+): RegionalGenerationPipelineResult {
+  const W = size;
+  const H = size;
+  const rng = createParcelRng(seed * 3571 + 909);
   const coastalCityIds = new Set<DisplayText>();
   const cityById = new Map(bp.cities.map((c) => [c.id, c]));
   const maxCoastalBridgeBoxDist = 14;
@@ -5584,21 +5656,22 @@ export function generateParcelBoxWorld(
       }
     }
   }
-  const rawCityAssignments = assignRegionalCityTypologies(
-    bp.cities,
-    createParcelRng(seed * 4129 + 17),
-    coastalCityIds
+  const rawCityAssignments = applyCanonicalCityOverrides(
+    assignRegionalCityTypologies(bp.cities, createParcelRng(seed * 4129 + 17), coastalCityIds),
+    canonicalSpec?.cityOverrides
   );
   const sculpted = sculptOrganicRegionTerrain(
     bp,
     profile,
     rawCityAssignments,
-    options.allowBridges !== false
+    allowBridges,
+    canonicalSpec
   );
   const cityAssignments = reconcileCoastalSandAssignments(
     bp.cities,
     sculpted.terrainMatrix,
-    rawCityAssignments
+    rawCityAssignments,
+    canonicalSpec?.cityOverrides
   );
   const macroBiomes = buildMacroBiomeResult(
     sculpted.terrainMatrix,
@@ -5694,7 +5767,12 @@ export function generateParcelBoxWorld(
   const internalTrees: TreePlacement[] = [];
 
   // Step 2: Procedurally compose every City Parcel Box
+  const harborCity = bp.cities.find((c) => c.hasPort);
+  const harborCityOverride = harborCity
+    ? canonicalSpec?.cityOverrides.get(harborCity.id)
+    : undefined;
   const portVariant: PortLayoutVariant =
+    harborCityOverride?.portVariant ??
     PORT_LAYOUT_VARIANTS[Math.abs(seed) % PORT_LAYOUT_VARIANTS.length]!;
   const pois: POINode[] = [];
   const regionalFlags: RegionalUniqueLandmarkFlags = {
@@ -5704,6 +5782,7 @@ export function generateParcelBoxWorld(
   };
   for (const cityBp of bp.cities) {
     const assignment = cityAssignments.get(cityBp.id)!;
+    const cityOverride = canonicalSpec?.cityOverrides.get(cityBp.id);
     const composed = composeParcelCity({
       board,
       bp: cityBp,
@@ -5715,7 +5794,8 @@ export function generateParcelBoxWorld(
       regionalFlags,
       urbanPond: sculpted.urbanPondsByCity.get(cityBp.id),
       profile,
-      portVariant: cityBp.hasPort ? portVariant : undefined
+      portVariant: cityBp.hasPort ? portVariant : undefined,
+      pinnedLandmarks: cityOverride?.pinnedLandmarks
     });
     const harborPortWingBox: ParcelBoxRect | undefined = cityBp.hasPort
       ? buildHarborPortWingBox(cityBp.box, bp.portDockOrigin, size)
@@ -5876,9 +5956,11 @@ export function generateParcelBoxWorld(
       maxLandRouteNumber = rSpec.routeNumber;
     }
     const resolvedToNodeId = resolveCaveRouteTargetNodeId(rSpec, cavePois);
-    const routeName = rSpec.coastalBridge
-      ? (`Ruta ${rSpec.routeNumber} · Puente Costero` as DisplayText)
-      : (`Ruta ${rSpec.routeNumber} · ${ROUTE_PERSONALITY_LABELS[rSpec.personality]}` as DisplayText);
+    const routeName =
+      canonicalSpec?.routeDisplayNames.get(rSpec.id) ??
+      (rSpec.coastalBridge
+        ? (`Ruta ${rSpec.routeNumber} · Puente Costero` as DisplayText)
+        : (`Ruta ${rSpec.routeNumber} · ${ROUTE_PERSONALITY_LABELS[rSpec.personality]}` as DisplayText));
     let edgeParcelBoxes: readonly ParcelBoxRect[] =
       rSpec.segments.length > 0
         ? rSpec.segments
@@ -6158,6 +6240,23 @@ export function generateParcelBoxWorld(
     ...activeBaseContinent
   };
 
+  const goldenBridgeKeys = new Set<string>();
+  if (canonicalSpec?.meta.id === 'kanto') {
+    applyKantoTerrainAndPropFeatures({
+      bp: canonicalBp,
+      continent: finalContinent,
+      pois,
+      ledges,
+      pathGrid,
+      bridgeGrid,
+      goldenBridgeKeys,
+      tallGrassGrid,
+      trees,
+      wildernessProps,
+      microVignettes
+    });
+  }
+
   const maritimeRockObstacles: MaritimeRockObstacle[] = [];
   const surfWaypoints: { readonly x: number; readonly y: number }[] = [];
   const surfChannelProfiles: SurfChannelProfile[] = [];
@@ -6175,233 +6274,245 @@ export function generateParcelBoxWorld(
     isOceanWaterTile(finalContinent.terrainMatrix, bridgeGrid, x, y, W, H);
   let seaNumber = maxLandRouteNumber + 1;
 
-  for (let i = 0; i < surfCities.length; i++) {
-    const surf = surfCities[i]!;
-    const plan = sculpted.surfRoutePlans.find((p) => p.targetCityId === surf.id);
-    const anchor = resolveLocalSurfDepartureAnchor(bp, surf, {
-      terrainMatrix: finalContinent.terrainMatrix,
-      heightmap: finalContinent.heightmap,
-      bridgeGrid
-    });
-    const seaArchetype = plan?.archetype ?? 'rock_channel_slalom';
-    const islets = plan?.islets ?? [];
-
-    const mainlandCandidatePois = pois.filter(
-      (p) =>
-        p.type !== 'pokemon_league' &&
-        p.type !== 'cave_entrance' &&
-        p.type !== 'route_gate' &&
-        p.type !== 'route_junction' &&
-        p.type !== 'port_dock' &&
-        p.type !== 'water_landmark' &&
-        !surfCities.some((sc) => sc.id === p.id) &&
-        getPoiMosaicRects(p).length > 0
-    );
-    const defaultAnchorPoi =
-      anchor.fromNodeId === 'port_harbor_dock'
-        ? (mainlandCandidatePois.find((p) => p.hasPort) ?? mainlandCandidatePois[0]!)
-        : (mainlandCandidatePois.find((p) => p.id === anchor.fromNodeId) ??
-          mainlandCandidatePois[0]!);
-    const allStaticBoxes: ParcelBoxRect[] = [
-      ...pois.flatMap((p) => getPoiMosaicRects(p)),
-      ...edges.filter((e) => !e.isTransitCaveWarp).flatMap((e) => e.parcelBoxes ?? []),
-      ...seaRouteBoxes
-    ];
-    const approxSpan = Math.hypot(
-      surf.box.x + surf.box.w / 2 - anchor.startX,
-      surf.box.y + surf.box.h / 2 - anchor.startY
-    );
-    const smallSeaMinWidth = 14 as const;
-    const largeSeaMinWidth = 14 as const;
-    const resolvedSea = resolveObstacleFreeSeaRoutePlan({
-      defaultAnchorId: defaultAnchorPoi.id,
-      defaultFromNodeId: anchor.fromNodeId,
-      candidatePois: mainlandCandidatePois,
-      toBox: surf.box,
-      waypoints: [],
-      islets,
-      allStaticBoxes,
-      mapWidth: W,
-      mapHeight: H,
-      splitIntoTwoLegs: approxSpan >= splitThreshold,
-      minWidth: !isFreeLayoutWorldSize(size) ? smallSeaMinWidth : largeSeaMinWidth,
-      isWaterCell: isOceanWaterAt,
-      canDepartFromPoi: (cand, boxes) => {
-        const launch = findCoastalLaunchPointForPoi({
-          poi: cand,
-          seaBoxes: boxes,
-          terrainMatrix: finalContinent.terrainMatrix,
-          heightmap: finalContinent.heightmap,
-          bridgeGrid,
-          buildingMask: urbanBuildingMask,
-          portDockOrigin: bp.portDockOrigin,
-          width: W,
-          height: H
-        });
-        if (!launch) return false;
-        return (
-          traceOceanSurfWaypoints({
-            terrainMatrix: finalContinent.terrainMatrix,
-            bridgeGrid,
-            start: launch,
-            islandBox: surf.box,
-            width: W,
-            height: H,
-            allowedBoxes: boxes
-          }).length > 0
-        );
-      }
-    });
-    const resolvedSeaFromNodeId = resolvedSea.fromNodeId;
-    const flushSea = resolvedSea.boxes;
-    const resolvedAllSeaBoxes: readonly ParcelBoxRect[] = flushSea.leg2Boxes
-      ? [...flushSea.leg1Boxes, ...flushSea.leg2Boxes]
-      : flushSea.leg1Boxes;
-    const resolvedAnchorPoi =
-      mainlandCandidatePois.find((p) => p.id === resolvedSea.anchorPoiId) ?? defaultAnchorPoi;
-    const verifiedLaunch = findCoastalLaunchPointForPoi({
-      poi: resolvedAnchorPoi,
-      seaBoxes: resolvedAllSeaBoxes,
-      terrainMatrix: finalContinent.terrainMatrix,
-      heightmap: finalContinent.heightmap,
-      bridgeGrid,
-      buildingMask: urbanBuildingMask,
-      portDockOrigin: bp.portDockOrigin,
-      width: W,
-      height: H
-    });
-    const launchPoint = verifiedLaunch ?? { x: anchor.startX, y: anchor.startY };
-
-    const tracedInBox = traceOceanSurfWaypoints({
+  if (canonicalSpec && canonicalSpec.seaRoutes.length > 0) {
+    buildCanonicalSeaRouteEdges({
+      seaRoutes: canonicalSpec.seaRoutes,
       terrainMatrix: finalContinent.terrainMatrix,
       bridgeGrid,
-      start: launchPoint,
-      islandBox: surf.box,
-      width: W,
-      height: H,
-      allowedBoxes: resolvedAllSeaBoxes
+      surfChannelProfiles,
+      seaRouteBoxes,
+      edges,
+      distanceEstimate: FREE_LAYOUT_SCALE_CONFIGS[400].routeDistanceEstimate
     });
-    const traced =
-      tracedInBox.length > 0
-        ? tracedInBox
-        : traceOceanSurfWaypoints({
+  } else {
+    for (let i = 0; i < surfCities.length; i++) {
+      const surf = surfCities[i]!;
+      const plan = sculpted.surfRoutePlans.find((p) => p.targetCityId === surf.id);
+      const anchor = resolveLocalSurfDepartureAnchor(bp, surf, {
+        terrainMatrix: finalContinent.terrainMatrix,
+        heightmap: finalContinent.heightmap,
+        bridgeGrid
+      });
+      const seaArchetype = plan?.archetype ?? 'rock_channel_slalom';
+      const islets = plan?.islets ?? [];
+
+      const mainlandCandidatePois = pois.filter(
+        (p) =>
+          p.type !== 'pokemon_league' &&
+          p.type !== 'cave_entrance' &&
+          p.type !== 'route_gate' &&
+          p.type !== 'route_junction' &&
+          p.type !== 'port_dock' &&
+          p.type !== 'water_landmark' &&
+          !surfCities.some((sc) => sc.id === p.id) &&
+          getPoiMosaicRects(p).length > 0
+      );
+      const defaultAnchorPoi =
+        anchor.fromNodeId === 'port_harbor_dock'
+          ? (mainlandCandidatePois.find((p) => p.hasPort) ?? mainlandCandidatePois[0]!)
+          : (mainlandCandidatePois.find((p) => p.id === anchor.fromNodeId) ??
+            mainlandCandidatePois[0]!);
+      const allStaticBoxes: ParcelBoxRect[] = [
+        ...pois.flatMap((p) => getPoiMosaicRects(p)),
+        ...edges.filter((e) => !e.isTransitCaveWarp).flatMap((e) => e.parcelBoxes ?? []),
+        ...seaRouteBoxes
+      ];
+      const approxSpan = Math.hypot(
+        surf.box.x + surf.box.w / 2 - anchor.startX,
+        surf.box.y + surf.box.h / 2 - anchor.startY
+      );
+      const smallSeaMinWidth = 14 as const;
+      const largeSeaMinWidth = 14 as const;
+      const resolvedSea = resolveObstacleFreeSeaRoutePlan({
+        defaultAnchorId: defaultAnchorPoi.id,
+        defaultFromNodeId: anchor.fromNodeId,
+        candidatePois: mainlandCandidatePois,
+        toBox: surf.box,
+        waypoints: [],
+        islets,
+        allStaticBoxes,
+        mapWidth: W,
+        mapHeight: H,
+        splitIntoTwoLegs: approxSpan >= splitThreshold,
+        minWidth: !isFreeLayoutWorldSize(size) ? smallSeaMinWidth : largeSeaMinWidth,
+        isWaterCell: isOceanWaterAt,
+        canDepartFromPoi: (cand, boxes) => {
+          const launch = findCoastalLaunchPointForPoi({
+            poi: cand,
+            seaBoxes: boxes,
             terrainMatrix: finalContinent.terrainMatrix,
+            heightmap: finalContinent.heightmap,
             bridgeGrid,
-            start: launchPoint,
-            islandBox: surf.box,
+            buildingMask: urbanBuildingMask,
+            portDockOrigin: bp.portDockOrigin,
             width: W,
             height: H
           });
-    const channelWps =
-      traced.length > 0
-        ? traced
-        : [
-            launchPoint,
-            {
-              x: surf.box.x + Math.floor(surf.box.w / 2),
-              y: surf.box.y + Math.floor(surf.box.h / 2)
-            }
-          ];
-    const boxSafeChannelWps = channelWps.filter((wp) =>
-      pointInsideParcelRects(wp.x, wp.y, resolvedAllSeaBoxes, SEA_BOX_LAUNCH_PAD)
-    );
-    if (plan) {
-      surfChannelProfiles.push({ archetype: plan.archetype, waypoints: boxSafeChannelWps });
-    } else {
-      surfWaypoints.push(...boxSafeChannelWps);
-    }
-
-    const firstWp = channelWps[0]!;
-    const lastWp = channelWps[channelWps.length - 1]!;
-    const crossingSpan = Math.hypot(lastWp.x - firstWp.x, lastWp.y - firstWp.y);
-    const wantsSeaSplit =
-      crossingSpan >= splitThreshold &&
-      channelWps.length >= PARCEL_ENGINE_TUNING.minSeaSplitWaypoints;
-
-    // If an oceanic strait spans >= threshold and transitions cleanly across the seam,
-    // chain 2 wide flush maritime routes (Route 19 -> Route 20 style)
-    const splitResult =
-      wantsSeaSplit && flushSea.leg2Boxes && flushSea.leg2Boxes.length > 0
-        ? splitWaypointsAcrossSeaLegs(channelWps, flushSea.leg1Boxes, flushSea.leg2Boxes)
-        : null;
-    if (splitResult?.isCleanSplit && flushSea.leg2Boxes && flushSea.leg2Boxes.length > 0) {
-      const midWp = splitResult.splitPoint;
-      const seaJunctionId = `junction_sea_${surf.id}` as DisplayText;
-      pois.push({
-        id: seaJunctionId,
-        name: `Estrecho ${seaNumber}-${seaNumber + 1}` as DisplayText,
-        type: 'route_junction',
-        footprint: { width: 2, height: 2 },
-        terrainPreference: 'coast_water',
-        gridX: midWp.x,
-        gridY: midWp.y,
-        elevation: 0
-      });
-
-      const leg1Wps = splitResult.leg1Waypoints;
-      const leg2Wps = splitResult.leg2Waypoints;
-      seaRouteBoxes.push(...flushSea.leg1Boxes, ...flushSea.leg2Boxes);
-
-      const firstNum = seaNumber++;
-      const secondNum = seaNumber++;
-      edges.push(
-        {
-          id: `${plan?.id ?? `surf_route_${i + 1}`}_a` as DisplayText,
-          name: formatSeaRouteName(firstNum, seaArchetype),
-          fromNodeId: resolvedSeaFromNodeId,
-          toNodeId: seaJunctionId,
-          routeType: 'water_crossing',
-          distance: isFreeLayoutWorldSize(size)
-            ? FREE_LAYOUT_SCALE_CONFIGS[size].routeDistanceEstimate
-            : PARCEL_ENGINE_TUNING.smallRouteDist,
-          waypoints: leg1Wps,
-          parcelBoxes: flushSea.leg1Boxes,
-          routeTheme: seaArchetype,
-          isWaterCrossing: true,
-          isSeaRoute: true,
-          routeNumber: firstNum
-        },
-        {
-          id: `${plan?.id ?? `surf_route_${i + 1}`}_b` as DisplayText,
-          name: formatSeaRouteName(secondNum, seaArchetype),
-          fromNodeId: seaJunctionId,
-          toNodeId: surf.id,
-          routeType: 'water_crossing',
-          distance: isFreeLayoutWorldSize(size)
-            ? FREE_LAYOUT_SCALE_CONFIGS[size].routeDistanceEstimate
-            : PARCEL_ENGINE_TUNING.smallRouteDist,
-          waypoints: leg2Wps,
-          parcelBoxes: flushSea.leg2Boxes,
-          routeTheme: seaArchetype,
-          isWaterCrossing: true,
-          isSeaRoute: true,
-          routeNumber: secondNum
+          if (!launch) return false;
+          return (
+            traceOceanSurfWaypoints({
+              terrainMatrix: finalContinent.terrainMatrix,
+              bridgeGrid,
+              start: launch,
+              islandBox: surf.box,
+              width: W,
+              height: H,
+              allowedBoxes: boxes
+            }).length > 0
+          );
         }
-      );
-      continue;
-    }
+      });
+      const resolvedSeaFromNodeId = resolvedSea.fromNodeId;
+      const flushSea = resolvedSea.boxes;
+      const resolvedAllSeaBoxes: readonly ParcelBoxRect[] = flushSea.leg2Boxes
+        ? [...flushSea.leg1Boxes, ...flushSea.leg2Boxes]
+        : flushSea.leg1Boxes;
+      const resolvedAnchorPoi =
+        mainlandCandidatePois.find((p) => p.id === resolvedSea.anchorPoiId) ?? defaultAnchorPoi;
+      const verifiedLaunch = findCoastalLaunchPointForPoi({
+        poi: resolvedAnchorPoi,
+        seaBoxes: resolvedAllSeaBoxes,
+        terrainMatrix: finalContinent.terrainMatrix,
+        heightmap: finalContinent.heightmap,
+        bridgeGrid,
+        buildingMask: urbanBuildingMask,
+        portDockOrigin: bp.portDockOrigin,
+        width: W,
+        height: H
+      });
+      const launchPoint = verifiedLaunch ?? { x: anchor.startX, y: anchor.startY };
 
-    const currentSeaNum = seaNumber++;
-    const combinedSeaBoxes: readonly ParcelBoxRect[] = flushSea.leg2Boxes
-      ? [...flushSea.leg1Boxes, ...flushSea.leg2Boxes]
-      : flushSea.leg1Boxes;
-    seaRouteBoxes.push(...combinedSeaBoxes);
-    edges.push({
-      id: plan?.id ?? (`surf_route_${i + 1}` as DisplayText),
-      name: formatSeaRouteName(currentSeaNum, seaArchetype),
-      fromNodeId: resolvedSeaFromNodeId,
-      toNodeId: surf.id,
-      routeType: 'water_crossing',
-      distance: isFreeLayoutWorldSize(size)
-        ? FREE_LAYOUT_SCALE_CONFIGS[size].routeDistanceEstimate
-        : PARCEL_ENGINE_TUNING.smallRouteDist,
-      waypoints: channelWps,
-      parcelBoxes: combinedSeaBoxes,
-      routeTheme: seaArchetype,
-      isWaterCrossing: true,
-      isSeaRoute: true,
-      routeNumber: currentSeaNum
-    });
+      const tracedInBox = traceOceanSurfWaypoints({
+        terrainMatrix: finalContinent.terrainMatrix,
+        bridgeGrid,
+        start: launchPoint,
+        islandBox: surf.box,
+        width: W,
+        height: H,
+        allowedBoxes: resolvedAllSeaBoxes
+      });
+      const traced =
+        tracedInBox.length > 0
+          ? tracedInBox
+          : traceOceanSurfWaypoints({
+              terrainMatrix: finalContinent.terrainMatrix,
+              bridgeGrid,
+              start: launchPoint,
+              islandBox: surf.box,
+              width: W,
+              height: H
+            });
+      const channelWps =
+        traced.length > 0
+          ? traced
+          : [
+              launchPoint,
+              {
+                x: surf.box.x + Math.floor(surf.box.w / 2),
+                y: surf.box.y + Math.floor(surf.box.h / 2)
+              }
+            ];
+      const boxSafeChannelWps = channelWps.filter((wp) =>
+        pointInsideParcelRects(wp.x, wp.y, resolvedAllSeaBoxes, SEA_BOX_LAUNCH_PAD)
+      );
+      if (plan) {
+        surfChannelProfiles.push({ archetype: plan.archetype, waypoints: boxSafeChannelWps });
+      } else {
+        surfWaypoints.push(...boxSafeChannelWps);
+      }
+
+      const firstWp = channelWps[0]!;
+      const lastWp = channelWps[channelWps.length - 1]!;
+      const crossingSpan = Math.hypot(lastWp.x - firstWp.x, lastWp.y - firstWp.y);
+      const wantsSeaSplit =
+        crossingSpan >= splitThreshold &&
+        channelWps.length >= PARCEL_ENGINE_TUNING.minSeaSplitWaypoints;
+
+      // If an oceanic strait spans >= threshold and transitions cleanly across the seam,
+      // chain 2 wide flush maritime routes (Route 19 -> Route 20 style)
+      const splitResult =
+        wantsSeaSplit && flushSea.leg2Boxes && flushSea.leg2Boxes.length > 0
+          ? splitWaypointsAcrossSeaLegs(channelWps, flushSea.leg1Boxes, flushSea.leg2Boxes)
+          : null;
+      if (splitResult?.isCleanSplit && flushSea.leg2Boxes && flushSea.leg2Boxes.length > 0) {
+        const midWp = splitResult.splitPoint;
+        const seaJunctionId = `junction_sea_${surf.id}` as DisplayText;
+        pois.push({
+          id: seaJunctionId,
+          name: `Estrecho ${seaNumber}-${seaNumber + 1}` as DisplayText,
+          type: 'route_junction',
+          footprint: { width: 2, height: 2 },
+          terrainPreference: 'coast_water',
+          gridX: midWp.x,
+          gridY: midWp.y,
+          elevation: 0
+        });
+
+        const leg1Wps = splitResult.leg1Waypoints;
+        const leg2Wps = splitResult.leg2Waypoints;
+        seaRouteBoxes.push(...flushSea.leg1Boxes, ...flushSea.leg2Boxes);
+
+        const firstNum = seaNumber++;
+        const secondNum = seaNumber++;
+        edges.push(
+          {
+            id: `${plan?.id ?? `surf_route_${i + 1}`}_a` as DisplayText,
+            name: formatSeaRouteName(firstNum, seaArchetype),
+            fromNodeId: resolvedSeaFromNodeId,
+            toNodeId: seaJunctionId,
+            routeType: 'water_crossing',
+            distance: isFreeLayoutWorldSize(size)
+              ? FREE_LAYOUT_SCALE_CONFIGS[size].routeDistanceEstimate
+              : PARCEL_ENGINE_TUNING.smallRouteDist,
+            waypoints: leg1Wps,
+            parcelBoxes: flushSea.leg1Boxes,
+            routeTheme: seaArchetype,
+            isWaterCrossing: true,
+            isSeaRoute: true,
+            routeNumber: firstNum
+          },
+          {
+            id: `${plan?.id ?? `surf_route_${i + 1}`}_b` as DisplayText,
+            name: formatSeaRouteName(secondNum, seaArchetype),
+            fromNodeId: seaJunctionId,
+            toNodeId: surf.id,
+            routeType: 'water_crossing',
+            distance: isFreeLayoutWorldSize(size)
+              ? FREE_LAYOUT_SCALE_CONFIGS[size].routeDistanceEstimate
+              : PARCEL_ENGINE_TUNING.smallRouteDist,
+            waypoints: leg2Wps,
+            parcelBoxes: flushSea.leg2Boxes,
+            routeTheme: seaArchetype,
+            isWaterCrossing: true,
+            isSeaRoute: true,
+            routeNumber: secondNum
+          }
+        );
+        continue;
+      }
+
+      const currentSeaNum = seaNumber++;
+      const combinedSeaBoxes: readonly ParcelBoxRect[] = flushSea.leg2Boxes
+        ? [...flushSea.leg1Boxes, ...flushSea.leg2Boxes]
+        : flushSea.leg1Boxes;
+      seaRouteBoxes.push(...combinedSeaBoxes);
+      edges.push({
+        id: plan?.id ?? (`surf_route_${i + 1}` as DisplayText),
+        name: formatSeaRouteName(currentSeaNum, seaArchetype),
+        fromNodeId: resolvedSeaFromNodeId,
+        toNodeId: surf.id,
+        routeType: 'water_crossing',
+        distance: isFreeLayoutWorldSize(size)
+          ? FREE_LAYOUT_SCALE_CONFIGS[size].routeDistanceEstimate
+          : PARCEL_ENGINE_TUNING.smallRouteDist,
+        waypoints: channelWps,
+        parcelBoxes: combinedSeaBoxes,
+        routeTheme: seaArchetype,
+        isWaterCrossing: true,
+        isSeaRoute: true,
+        routeNumber: currentSeaNum
+      });
+    }
   }
 
   const isletTrees: TreePlacement[] = [];
@@ -6622,6 +6733,17 @@ export function generateParcelBoxWorld(
   });
 
   ensureNonEmptySeaRouteLegs(coloredEdges, finalContinent, bridgeGrid, maritimeRockObstacles, npcs);
+  const finalNpcs = [...npcs];
+  if (canonicalSpec?.meta.id === 'kanto') {
+    populateKantoIconicNpcs({
+      bp: canonicalBp,
+      continent: finalContinent,
+      pois,
+      pathGrid,
+      bridgeGrid,
+      npcs: finalNpcs
+    });
+  }
 
   // Step 6b: BFS-Verified Off-Road & Surf Exploration Ground Item Rewards (Block 4C)
   const routeGroundItems = placeRouteGroundItems({
@@ -6634,7 +6756,7 @@ export function generateParcelBoxWorld(
     ledges,
     progressionObstacles: mutableProgressionObstacles,
     surfRoutePlans: sculpted.surfRoutePlans,
-    npcs,
+    npcs: finalNpcs,
     rng
   });
   const groundItems: readonly GroundItemPlacement[] = [...routeGroundItems, ...oceanicGroundItems];
@@ -6649,6 +6771,7 @@ export function generateParcelBoxWorld(
     bridgeGrid,
     portDockBridgeKeys,
     silenceBridgeKeys: silenceBridgeKeys.size > 0 ? silenceBridgeKeys : undefined,
+    goldenBridgeKeys: goldenBridgeKeys.size > 0 ? goldenBridgeKeys : undefined,
     maritimeRockObstacles
   };
 
@@ -6669,7 +6792,7 @@ export function generateParcelBoxWorld(
     ledges,
     progressionObstacles: mutableProgressionObstacles,
     microVignettes,
-    npcs,
+    npcs: finalNpcs,
     groundItems,
     rawBuffer
   };
@@ -6717,8 +6840,12 @@ function cityBoxBordersOpenWater(
 function reconcileCoastalSandAssignments(
   cities: readonly CityParcelBlueprint[],
   terrainMatrix: ContinentMapResult['terrainMatrix'],
-  assignments: ReadonlyMap<DisplayText, CityDesignAssignment>
+  assignments: ReadonlyMap<DisplayText, CityDesignAssignment>,
+  canonicalOverrides?: ReadonlyMap<DisplayText, CanonicalCityOverride>
 ): ReadonlyMap<DisplayText, CityDesignAssignment> {
+  if (canonicalOverrides && canonicalOverrides.size > 0) {
+    return assignments;
+  }
   const reconciled = new Map<DisplayText, CityDesignAssignment>(assignments);
   let activeCoastalSandCount = 0;
 

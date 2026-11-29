@@ -361,6 +361,30 @@ function buildBuildingReservationMask(
   return buildingFootprintMask;
 }
 
+function renderGroundDecalProps(
+  continent: ContinentMapResult,
+  buildingFootprintMask: readonly (readonly boolean[])[],
+  wilderness: WildernessLayerResult | null | undefined,
+  addBlit: (filename: string, px: number, py: number) => void,
+  bounds: DirtyTileBounds
+): void {
+  if (!wilderness?.props) return;
+  for (const prop of wilderness.props) {
+    if (!prop.prefabFile.startsWith('poke_cycling_lane_')) continue;
+    if (
+      prop.x < bounds.minX ||
+      prop.x > bounds.maxX ||
+      prop.y < bounds.minY ||
+      prop.y > bounds.maxY
+    ) {
+      continue;
+    }
+    if (buildingFootprintMask[prop.y]?.[prop.x]) continue;
+    if ((continent.heightmap[prop.y]?.[prop.x] ?? 0) !== 0) continue;
+    addBlit(prop.prefabFile, prop.x * CANVAS_TILE_SIZE, prop.y * CANVAS_TILE_SIZE);
+  }
+}
+
 function renderTallGrassLayer(
   continent: ContinentMapResult,
   buildingFootprintMask: readonly (readonly boolean[])[],
@@ -426,6 +450,9 @@ function emitAllMapBlitLayers(ctx: EmitMapLayersContext): void {
     addBlit,
     options
   });
+
+  // 4.5 Ground Decal Overlays (Cycling Road asphalt lanes beneath entities)
+  renderGroundDecalProps(continent, buildingFootprintMask, wilderness, addBlit, emitBounds);
 
   // 5. Tall Grass Encounter Fields
   renderTallGrassLayer(continent, buildingFootprintMask, wilderness, addBlit, emitBounds);

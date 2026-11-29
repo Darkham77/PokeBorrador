@@ -1,139 +1,211 @@
 /**
- * tests/node/map/canonicalRegionPresets.test.ts
+ * test_aventura/tests/map/canonicalRegionPresets.test.ts
  *
- * TIER 1 TESTS FOR CANONICAL REGIONAL PRESETS (KANTO & JOHTO)
+ * TIER 1 & TIER 2 CONFORMANCE TESTS FOR CANONICAL REGIONAL PRESETS (KANTO & JOHTO)
  *
  * Validates:
- *   1. Authentic Kanto geography: southern sea, Cinnabar island, northern mountains.
- *   2. 15 Canonical Kanto POI nodes in authentic geographic coordinates.
- *   3. Authentic Kanto routes including sea crossings (Routes 19, 20, 21).
- *   4. Authentic Johto geography and 12 canonical settlements.
- *   5. Proper urban layouts, transitable grid, and zero-copy preview buffer.
+ *   1. Unified 400x400 Parcel-First compilation for Kanto (seed 151) and Johto (seed 251).
+ *   2. Zero autotile defects, zero box overlaps, Web Worker structuredClone parity, and 100% idempotency.
+ *   3. Official FireRed/HGSS cardinal geography, iconic pinned landmarks, bridges, tunnels, and sea routes.
+ *   4. Fail-loud boundary validation (`assertCanonicalPresetId`, `validateCanonicalRegionSpec`).
  */
 
-import { describe, it, expect } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
-import { buildCanonicalRegionMap } from '../../logic/map/continent/canonicalRegionPresets.ts';
+import { scanContinentAutotileDefects } from '../../logic/map/autotileDefectScanner.ts';
+import {
+  buildCanonicalRegionMap,
+  getCanonicalRegionSpec
+} from '../../logic/map/continent/canonicalRegionPresets.ts';
+import {
+  assertCanonicalPresetId,
+  validateCanonicalRegionSpec
+} from '../../logic/map/continent/canonicalSpecValidator.ts';
+import { executePresetWorkerJob } from '../../logic/map/continentGenerator.worker.ts';
 
-describe('canonicalRegionPresets', () => {
-  it('generates authentic Kanto region with 15 canonical POIs and official routes', () => {
-    const result = buildCanonicalRegionMap('kanto');
+describe('canonicalRegionPresets (400x400 Parcel-First Unified Engine)', () => {
+  it('generates canonical 400x400 Kanto with 0 autotile defects, official geography, iconic landmarks, and sea routes', () => {
+    const workerOut = executePresetWorkerJob('kanto');
+    const result = workerOut.result;
 
-    expect(result.continent.width).toBe(256);
-    expect(result.continent.height).toBe(256);
+    expect(result.continent.width).toBe(400);
+    expect(result.continent.height).toBe(400);
     expect(result.continent.seed).toBe(151);
+    expect(workerOut.detectedDefectCount).toBe(0);
+    expect(
+      scanContinentAutotileDefects({
+        continent: result.continent,
+        pathGrid: result.routeNetwork.pathGrid,
+        bridgeGrid: result.routeNetwork.bridgeGrid,
+        pois: result.pois
+      }).totalDefects
+    ).toBe(0);
 
-    // Verify structured clone (Web Worker compatibility)
+    // Web Worker Transferable & structuredClone compatibility
     expect(() => structuredClone(result.continent)).not.toThrow();
     expect(() => structuredClone(result.pois)).not.toThrow();
     expect(() => structuredClone(result.routeNetwork.edges)).not.toThrow();
-
-    // 23 Canonical & Landmark Kanto POIs (settlements, landmarks, dual cave portals + Victory Road lower/upper cave portals + 1 coastal port dock)
-    expect(result.pois).toHaveLength(23);
-
-    const port = result.pois.find((p) => p.id === 'vermilion_port');
-    expect(port).toBeDefined();
-    expect(port?.name).toBe('Puerto Carmín');
-    expect(port?.type).toBe('port_dock');
-    expect(port?.facing).toBe('south');
-    expect(port?.buildingFile).toBe('poke_port_vermilion_gate.png');
-
-    const pallet = result.pois.find((p) => p.id === 'pallet');
-    expect(pallet).toBeDefined();
-    expect(pallet?.name).toBe('Pueblo Paleta');
-    expect(pallet?.gridX).toBe(67);
-    expect(pallet?.gridY).toBe(166);
-    expect(pallet?.urbanLayout?.buildings.length).toBeGreaterThan(0);
-
-    const viridian = result.pois.find((p) => p.id === 'viridian');
-    expect(viridian).toBeDefined();
-    expect(viridian?.name).toBe('Ciudad Verde');
-    expect(viridian?.hasGym).toBe(true);
-
-    const cerulean = result.pois.find((p) => p.id === 'cerulean');
-    expect(cerulean).toBeDefined();
-    expect(cerulean?.name).toBe('Ciudad Celeste');
-    expect(cerulean?.gridX).toBe(156);
-    expect(cerulean?.gridY).toBe(46);
-
-    const cinnabar = result.pois.find((p) => p.id === 'cinnabar');
-    expect(cinnabar).toBeDefined();
-    expect(cinnabar?.name).toBe('Isla Canela');
-    expect(cinnabar?.gridY).toBe(216);
-    expect(cinnabar?.roadMaterial).toBe('dirt');
-
-    const indigo = result.pois.find((p) => p.id === 'indigo');
-    expect(indigo).toBeDefined();
-    expect(indigo?.name).toContain('Meseta Añil');
-    expect(indigo?.elevation).toBe(1);
-
-    // Kanto Route Network (24 canonical route edges including Victory Road subterranean link and Indigo avenue)
-    const edges = result.routeNetwork.edges;
-    expect(edges).toHaveLength(24);
-
-    // Route 1 connects Pallet to Viridian
-    const r1 = edges.find((e) => e.fromNodeId === 'pallet' && e.toNodeId === 'viridian');
-    expect(r1).toBeDefined();
-    expect(r1?.routeType).toBe('road');
-
-    // Water routes 19, 20, 21
-    const r19 = edges.find((e) => e.id === 'kanto_r19');
-    expect(r19?.isWaterCrossing).toBe(true);
-    expect(r19?.routeType).toBe('water_crossing');
-
-    const r20 = edges.find((e) => e.id === 'kanto_r20');
-    expect(r20?.isWaterCrossing).toBe(true);
-
-    const r21 = edges.find((e) => e.id === 'kanto_r21');
-    expect(r21?.isWaterCrossing).toBe(true);
-
-    // Terrain checks: South sea (water or water_deep) and Cinnabar Island (grass)
-    expect(['water', 'water_deep']).toContain(result.continent.terrainMatrix[250]![50]);
-    expect(result.continent.terrainMatrix[220]![55]).toBe('grass');
-
-    // Preview buffer exists and is valid (256 x 256 x 4 bytes)
     expect(result.rawBuffer).toBeInstanceOf(ArrayBuffer);
-    expect(result.rawBuffer?.byteLength).toBe(256 * 256 * 4);
+    expect(result.rawBuffer?.byteLength).toBe(400 * 400 * 4);
+
+    const byId = new Map(result.pois.map((p) => [p.id, p]));
+    const pallet = byId.get('pallet')!;
+    const viridian = byId.get('viridian')!;
+    const pewter = byId.get('pewter')!;
+    const cerulean = byId.get('cerulean')!;
+    const celadon = byId.get('celadon')!;
+    const saffron = byId.get('saffron')!;
+    const lavender = byId.get('lavender')!;
+    const vermilion = byId.get('vermilion')!;
+    const fuchsia = byId.get('fuchsia')!;
+    const cinnabar = byId.get('cinnabar')!;
+    const indigo = byId.get('indigo')!;
+    const port = byId.get('port_harbor_dock')!;
+
+    for (const node of [
+      pallet,
+      viridian,
+      pewter,
+      cerulean,
+      celadon,
+      saffron,
+      lavender,
+      vermilion,
+      fuchsia,
+      cinnabar,
+      indigo,
+      port
+    ]) {
+      expect(node).toBeDefined();
+    }
+
+    // Official Kanto relative cardinal geography
+    expect(pewter.gridY).toBeLessThan(viridian.gridY);
+    expect(viridian.gridY).toBeLessThan(pallet.gridY);
+    expect(indigo.gridX).toBeLessThan(pewter.gridX);
+    expect(indigo.elevation).toBe(1);
+    expect(celadon.gridX).toBeLessThan(saffron.gridX);
+    expect(saffron.gridX).toBeLessThan(lavender.gridX);
+    expect(cerulean.gridY).toBeLessThan(saffron.gridY);
+    expect(saffron.gridY).toBeLessThan(vermilion.gridY);
+    expect(vermilion.gridY).toBeLessThan(fuchsia.gridY);
+    expect(cinnabar.gridY).toBeGreaterThan(pallet.gridY);
+    expect(cinnabar.gridX).toBeLessThan(fuchsia.gridX);
+
+    // Iconic pinned landmarks via Parcel-First city composer
+    expect(pallet.urbanLayout?.buildings.some((b) => b.type === 'lab')).toBe(true);
+    expect(pewter.urbanLayout?.buildings.some((b) => b.type === 'museum')).toBe(true);
+    expect(lavender.urbanLayout?.buildings.some((b) => b.type === 'tower')).toBe(true);
+    expect(saffron.urbanLayout?.buildings.some((b) => b.type === 'corp_tower')).toBe(true);
+    expect(saffron.urbanLayout?.buildings.some((b) => b.type === 'dojo')).toBe(true);
+    expect(celadon.urbanLayout?.buildings.some((b) => b.type === 'game_corner')).toBe(true);
+
+    // Authentic routes: Route 1, Viridian Forest, Silence Bridge R12, Cycling Road R17, Sea Routes R19-21
+    const edgeIds = new Set(result.routeNetwork.edges.map((e) => e.id));
+    expect(edgeIds.has('kanto_r1')).toBe(true);
+    expect(edgeIds.has('kanto_viridian_forest')).toBe(true);
+    expect(edgeIds.has('kanto_r12_15')).toBe(true);
+    expect(edgeIds.has('kanto_r17_cycling')).toBe(true);
+    expect(edgeIds.has('kanto_r19_20_sea')).toBe(true);
+    expect(edgeIds.has('kanto_r21_sea')).toBe(true);
+    expect(result.routeNetwork.silenceBridgeKeys?.size ?? 0).toBeGreaterThan(0);
+    expect(result.npcs?.length ?? 0).toBeGreaterThan(0);
   });
 
-  it('generates authentic Johto region with 12 canonical POIs and official routes', () => {
-    const result = buildCanonicalRegionMap('johto');
+  it('generates canonical 400x400 Johto with 0 autotile defects, official geography, Lake of Rage, Whirl Islands, and Mt. Silver', () => {
+    const workerOut = executePresetWorkerJob('johto');
+    const result = workerOut.result;
 
-    expect(result.continent.width).toBe(128);
-    expect(result.continent.height).toBe(128);
+    expect(result.continent.width).toBe(400);
+    expect(result.continent.height).toBe(400);
     expect(result.continent.seed).toBe(251);
+    expect(workerOut.detectedDefectCount).toBe(0);
 
-    // 12 Canonical Johto POIs
-    expect(result.pois).toHaveLength(12);
+    const byId = new Map(result.pois.map((p) => [p.id, p]));
+    const newbark = byId.get('newbark')!;
+    const cherrygrove = byId.get('cherrygrove')!;
+    const violet = byId.get('violet')!;
+    const ruins = byId.get('ruins_of_alph')!;
+    const azalea = byId.get('azalea')!;
+    const goldenrod = byId.get('goldenrod')!;
+    const ecruteak = byId.get('ecruteak')!;
+    const olivine = byId.get('olivine')!;
+    const cianwood = byId.get('cianwood')!;
+    const mahogany = byId.get('mahogany')!;
+    const blackthorn = byId.get('blackthorn')!;
+    const mtSilver = byId.get('mt_silver')!;
 
-    const newbark = result.pois.find((p) => p.id === 'newbark');
-    expect(newbark).toBeDefined();
-    expect(newbark?.name).toBe('Pueblo Primavera');
-    expect(newbark?.gridX).toBe(106);
+    for (const node of [
+      newbark,
+      cherrygrove,
+      violet,
+      ruins,
+      azalea,
+      goldenrod,
+      ecruteak,
+      olivine,
+      cianwood,
+      mahogany,
+      blackthorn,
+      mtSilver
+    ]) {
+      expect(node).toBeDefined();
+    }
 
-    const goldenrod = result.pois.find((p) => p.id === 'goldenrod');
-    expect(goldenrod).toBeDefined();
-    expect(goldenrod?.name).toBe('Ciudad Trigal');
-    expect(goldenrod?.type).toBe('metropolis');
+    // Official Johto relative cardinal geography
+    expect(cianwood.gridX).toBeLessThan(olivine.gridX);
+    expect(olivine.gridX).toBeLessThan(ecruteak.gridX);
+    expect(ecruteak.gridX).toBeLessThan(mahogany.gridX);
+    expect(mahogany.gridX).toBeLessThan(blackthorn.gridX);
+    expect(cherrygrove.gridX).toBeLessThan(newbark.gridX);
+    expect(goldenrod.gridY).toBeGreaterThan(olivine.gridY);
+    expect(azalea.gridY).toBeGreaterThan(violet.gridY);
+    expect(mtSilver.gridX).toBeGreaterThan(newbark.gridX);
+    expect(mtSilver.elevation).toBe(1);
 
-    const cianwood = result.pois.find((p) => p.id === 'cianwood');
-    expect(cianwood).toBeDefined();
-    expect(cianwood?.name).toBe('Ciudad Orquídea');
-    expect(cianwood?.gridX).toBe(14);
+    // Iconic landmarks & integrated exterior routes
+    expect(newbark.urbanLayout?.buildings.some((b) => b.type === 'lab')).toBe(true);
+    expect(goldenrod.urbanLayout?.buildings.some((b) => b.type === 'corp_tower')).toBe(true);
+    expect(ecruteak.urbanLayout?.buildings.some((b) => b.type === 'tower')).toBe(true);
+    expect(byId.get('port_harbor_dock')?.portVariant).toBe('lighthouse_harbor');
 
-    // Johto Water Crossing Route 40 & 41 (Olivine to Cianwood)
-    const r40 = result.routeNetwork.edges.find((e) => e.id === 'johto_r40_41');
-    expect(r40?.isWaterCrossing).toBe(true);
-    expect(r40?.routeType).toBe('water_crossing');
+    const edgeIds = new Set(result.routeNetwork.edges.map((e) => e.id));
+    expect(edgeIds.has('johto_r29')).toBe(true);
+    expect(edgeIds.has('johto_ilex_forest')).toBe(true);
+    expect(edgeIds.has('johto_national_park')).toBe(true);
+    expect(edgeIds.has('johto_r40_41_sea')).toBe(true);
+    expect(result.npcs?.length ?? 0).toBeGreaterThan(0);
+  });
 
-    // Lake of Rage
-    const lake = result.pois.find((p) => p.id === 'lakeofrage');
-    expect(lake).toBeDefined();
-    expect(lake?.name).toBe('Lago de la Furia');
+  it('is 100% deterministic across repeated invocations', () => {
+    const first = buildCanonicalRegionMap('kanto');
+    const second = buildCanonicalRegionMap('kanto');
 
-    // Mt. Silver
-    const silver = result.pois.find((p) => p.id === 'mtsilver');
-    expect(silver).toBeDefined();
-    expect(silver?.name).toBe('Monte Plateado');
+    expect(first.pois.map((p) => `${p.id}:${p.gridX},${p.gridY}`)).toEqual(
+      second.pois.map((p) => `${p.id}:${p.gridX},${p.gridY}`)
+    );
+    expect(first.routeNetwork.edges.map((e) => e.id)).toEqual(
+      second.routeNetwork.edges.map((e) => e.id)
+    );
+  });
+
+  it('fails loudly on unknown preset IDs and malformed canonical specifications', () => {
+    expect(() => assertCanonicalPresetId('hoenn')).toThrow(/Unknown canonical preset/);
+
+    const kantoSpec = getCanonicalRegionSpec('kanto');
+    const brokenOverlap = {
+      ...kantoSpec,
+      blueprint: {
+        ...kantoSpec.blueprint,
+        cities: [
+          kantoSpec.blueprint.cities[0]!,
+          {
+            ...kantoSpec.blueprint.cities[1]!,
+            box: { ...kantoSpec.blueprint.cities[0]!.box }
+          }
+        ]
+      }
+    };
+    expect(() => validateCanonicalRegionSpec(brokenOverlap)).toThrow(/overlapping parcel boxes/);
   });
 });

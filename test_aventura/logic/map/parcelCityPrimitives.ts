@@ -69,6 +69,7 @@ export interface TypologyCompositionContext {
   readonly regionalFlags?: RegionalUniqueLandmarkFlags;
   readonly urbanPond?: UrbanPondPlan;
   readonly portVariant?: PortLayoutVariant;
+  readonly pinnedLandmarks?: readonly UrbanBuildingType[];
 }
 
 const CITY_GRASS_ALLOWED: ReadonlySet<OccupancyOwner> = new Set<OccupancyOwner>([

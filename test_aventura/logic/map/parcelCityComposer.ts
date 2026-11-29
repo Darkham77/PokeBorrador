@@ -85,6 +85,74 @@ export interface ComposeParcelCityOptions {
   readonly urbanPond?: UrbanPondPlan;
   readonly profile?: RegionalClimateProfile;
   readonly portVariant?: PortLayoutVariant;
+  readonly pinnedLandmarks?: readonly UrbanBuildingType[];
+}
+
+const PINNED_LANDMARK_META_IDS: Readonly<Partial<Record<UrbanBuildingType, string>>> = {
+  museum: 'poke_museum',
+  tower: 'poke_pokemon_tower',
+  corp_tower: 'poke_corp_tower',
+  dojo: 'poke_dojo',
+  dept_store: 'poke_dept_store',
+  game_corner: 'poke_game_corner',
+  bike_shop: 'poke_bike_shop',
+  fan_club: 'poke_fan_club',
+  condo: 'poke_condo_block',
+  lab: 'lab_oak',
+  daycare: 'poke_daycare',
+  power_plant: 'power_plant',
+  cinnabar_mansion: 'poke_cinnabar_mansion',
+  cinnabar_lab: 'poke_cinnabar_lab'
+};
+
+function placeMissingPinnedLandmark(
+  ctx: TypologyCompositionContext,
+  type: UrbanBuildingType,
+  metaId: string,
+  candidateRows: readonly number[]
+): boolean {
+  const { board, bp, layout, pathGrid } = ctx;
+  const meta = getBuildingPrefabMeta(metaId);
+  const minX = bp.box.x + 2;
+  const maxX = bp.box.x + bp.box.w - meta.width - 2;
+  const id = `${bp.id}_pinned_${type}`;
+
+  for (const streetY of candidateRows) {
+    if (streetY - meta.height < bp.box.y + 1) continue;
+    for (let tx = minX; tx <= maxX; tx++) {
+      if (
+        placeCanonicalBuildingFlush(board, layout, pathGrid, bp.box, id, type, metaId, tx, streetY)
+      ) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+function ensurePinnedLandmarksPlaced(
+  ctx: TypologyCompositionContext,
+  pinnedLandmarks: readonly UrbanBuildingType[] | undefined
+): void {
+  if (!pinnedLandmarks || pinnedLandmarks.length === 0) return;
+  const existingTypes = new Set<UrbanBuildingType>(ctx.layout.buildings.map((b) => b.type));
+  const rowCounts = new Map<number, number>();
+  for (const cell of ctx.layout.streets) {
+    rowCounts.set(cell.y, (rowCounts.get(cell.y) ?? 0) + 1);
+  }
+  const candidateRows = [...rowCounts.entries()]
+    .filter(([, count]) => count >= 4)
+    .toSorted((a, b) => b[1] - a[1])
+    .map(([y]) => y);
+
+  for (const landmarkType of pinnedLandmarks) {
+    if (existingTypes.has(landmarkType)) continue;
+    const metaId = PINNED_LANDMARK_META_IDS[landmarkType];
+    if (!metaId) continue;
+    if (placeMissingPinnedLandmark(ctx, landmarkType, metaId, candidateRows)) {
+      existingTypes.add(landmarkType);
+    }
+  }
 }
 
 export interface ComposedCityResult {
@@ -134,7 +202,20 @@ const COMPOSER_TUNING = {
   surfRightX: 9,
   surfSouthCutoffY: 9,
   surfCottageX: 16,
-  surfPropY: 9
+  surfPropY: 9,
+  cinnabarNorthStreetY: 7,
+  cinnabarSouthStreetPad: 5,
+  cinnabarGymRightPad: 10,
+  cinnabarPcOffsetX: 12,
+  cinnabarMartOffsetX: 19,
+  cinnabarSpineRightPad: 6,
+  cinnabarSignOffsetX: 13,
+  cinnabarFlowerOffsetX: 8,
+  cinnabarUrnRightPad: 6,
+  powerPlantHallOffsetX: 4,
+  powerPlantStreetOffsetY: 12,
+  powerPlantStreetMarginX: 4,
+  powerPlantSignOffsetX: 7
 } as const;
 
 const GRASS_OR_FLOOR_ALLOWED: ReadonlySet<OccupancyOwner> = new Set<OccupancyOwner>([
@@ -713,7 +794,159 @@ function composeLeagueSanctuary(ctx: TypologyCompositionContext): void {
   promoteCourtyard();
 }
 
+function composeCanonicalCinnabarIsland(ctx: TypologyCompositionContext): void {
+  const { board, bp, layout, pathGrid } = ctx;
+  const { x, y, w, h } = bp.box;
+  const northY = y + COMPOSER_TUNING.cinnabarNorthStreetY;
+  const southY = y + h - COMPOSER_TUNING.cinnabarSouthStreetPad;
+  const spineX = x + (bp.gateways.north ?? Math.floor(w / 2));
+
+  paintStreetRect(board, layout, pathGrid, x + 2, northY, w - 4, 2);
+  paintStreetRect(board, layout, pathGrid, x + 2, southY, w - 4, 2);
+  paintStreetRect(board, layout, pathGrid, spineX, northY, 2, southY - northY + 2);
+  wireCityGateways(board, layout, pathGrid, bp, spineX, southY);
+
+  // NW: Pokémon Mansion (7x5) | NE: Blaine's Gym (7x5)
+  placeCanonicalBuildingFlush(
+    board,
+    layout,
+    pathGrid,
+    bp.box,
+    `${bp.id}_mansion`,
+    'cinnabar_mansion',
+    'poke_cinnabar_mansion',
+    x + 2,
+    northY
+  );
+  placeCanonicalBuildingFlush(
+    board,
+    layout,
+    pathGrid,
+    bp.box,
+    `${bp.id}_gym`,
+    'gym',
+    'gym_gold',
+    x + w - COMPOSER_TUNING.cinnabarGymRightPad,
+    northY
+  );
+
+  // SW: Fossil Lab (7x4) | Center-SE: PokéCenter (5x5) | Far-SE: PokéMart (4x4)
+  placeCanonicalBuildingFlush(
+    board,
+    layout,
+    pathGrid,
+    bp.box,
+    `${bp.id}_lab`,
+    'cinnabar_lab',
+    'poke_cinnabar_lab',
+    x + 2,
+    southY
+  );
+  placeCanonicalBuildingFlush(
+    board,
+    layout,
+    pathGrid,
+    bp.box,
+    `${bp.id}_pc`,
+    'pokecenter',
+    'pokecenter',
+    x + COMPOSER_TUNING.cinnabarPcOffsetX,
+    southY
+  );
+  placeCanonicalBuildingFlush(
+    board,
+    layout,
+    pathGrid,
+    bp.box,
+    `${bp.id}_mart`,
+    'pokemart',
+    'pokemart',
+    x + COMPOSER_TUNING.cinnabarMartOffsetX,
+    southY
+  );
+
+  placeUrbanProp(
+    board,
+    layout,
+    'signpost',
+    'poke_signpost_wood.png',
+    x + COMPOSER_TUNING.cinnabarSignOffsetX,
+    northY - 1,
+    1,
+    1,
+    0
+  );
+  placeUrbanProp(board, layout, 'bench', 'poke_bench.png', x + 5, southY + 2, 2, 1, 0);
+  placeUrbanProp(
+    board,
+    layout,
+    'flower',
+    'poke_flower_pot_circular.png',
+    x + COMPOSER_TUNING.cinnabarFlowerOffsetX,
+    southY + 2,
+    1,
+    1,
+    0
+  );
+  placeUrbanProp(
+    board,
+    layout,
+    'flower',
+    'poke_pot_clay_urn.png',
+    x + w - COMPOSER_TUNING.cinnabarUrnRightPad,
+    southY + 2,
+    1,
+    1,
+    0
+  );
+}
+
+function composeCanonicalPowerPlant(ctx: TypologyCompositionContext): void {
+  const { board, bp, layout, pathGrid } = ctx;
+  const { x, y, w } = bp.box;
+  const streetY = y + COMPOSER_TUNING.powerPlantStreetOffsetY;
+  const spineX = x + (bp.gateways.south ?? Math.floor(w / 2));
+
+  paintStreetRect(
+    board,
+    layout,
+    pathGrid,
+    x + 2,
+    streetY,
+    w - COMPOSER_TUNING.powerPlantStreetMarginX,
+    2
+  );
+  wireCityGateways(board, layout, pathGrid, bp, spineX, streetY);
+
+  placeCanonicalBuildingFlush(
+    board,
+    layout,
+    pathGrid,
+    bp.box,
+    `${bp.id}_hall`,
+    'power_plant',
+    'power_plant',
+    x + COMPOSER_TUNING.powerPlantHallOffsetX,
+    streetY
+  );
+  placeUrbanProp(
+    board,
+    layout,
+    'signpost',
+    'poke_signpost_wood.png',
+    x + COMPOSER_TUNING.powerPlantSignOffsetX,
+    streetY - 1,
+    1,
+    1,
+    0
+  );
+}
+
 function composeSurfIslandTown(ctx: TypologyCompositionContext): void {
+  if (ctx.pinnedLandmarks?.includes('cinnabar_mansion')) {
+    composeCanonicalCinnabarIsland(ctx);
+    return;
+  }
   const { board, bp, layout, pathGrid, rng, roster } = ctx;
   const { x, y, w, h } = bp.box;
   const southGateRel = bp.gateways.south ?? COMPOSER_TUNING.surfDefaultSouthGate;
@@ -1002,6 +1235,10 @@ function dispatchCityTypology(
   portDockOrigin: { readonly x: number; readonly y: number }
 ): void {
   const { bp, assignment } = ctx;
+  if (ctx.pinnedLandmarks?.includes('power_plant')) {
+    composeCanonicalPowerPlant(ctx);
+    return;
+  }
   if (bp.personality === 'starter') {
     composeStarterTown(ctx);
     return;
@@ -1335,21 +1572,25 @@ export function composeParcelCity(opts: ComposeParcelCityOptions): ComposedCityR
     assignment,
     regionalFlags,
     urbanPond,
-    portVariant
+    portVariant,
+    pinnedLandmarks: opts.pinnedLandmarks
   };
 
   dispatchCityTypology(ctx, portDockOrigin);
+  ensurePinnedLandmarksPlaced(ctx, opts.pinnedLandmarks);
   if (bp.personality !== 'league_sanctuary' && bp.personality !== 'surf_island') {
     anchorUnservedStoneAvenueSegments(ctx);
   }
   closeOrPruneDeadEndStreets(board, bp, layout, pathGrid, bridgeGrid);
   placePostBuildingAccents(ctx);
 
+  const isPowerPlantLandmark = opts.pinnedLandmarks?.includes('power_plant') === true;
   if (
-    bp.personality === 'metropolis_square' ||
-    bp.personality === 'garden_town' ||
-    bp.personality === 'harbor_city' ||
-    bp.personality === 'starter'
+    !isPowerPlantLandmark &&
+    (bp.personality === 'metropolis_square' ||
+      bp.personality === 'garden_town' ||
+      bp.personality === 'harbor_city' ||
+      bp.personality === 'starter')
   ) {
     dressEmptyUrbanLots(
       board,

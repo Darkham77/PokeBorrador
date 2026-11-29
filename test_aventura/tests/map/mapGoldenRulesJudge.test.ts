@@ -62,13 +62,13 @@ const JUDGE_TARGETS: readonly JudgeTarget[] = [
   },
   {
     label: 'Preset Kanto',
-    isParcelFirst: false,
-    generate: () => executePresetWorkerJob('kanto', 42).result
+    isParcelFirst: true,
+    generate: () => executePresetWorkerJob('kanto').result
   },
   {
     label: 'Preset Johto',
-    isParcelFirst: false,
-    generate: () => executePresetWorkerJob('johto', 42).result
+    isParcelFirst: true,
+    generate: () => executePresetWorkerJob('johto').result
   }
 ] as const;
 

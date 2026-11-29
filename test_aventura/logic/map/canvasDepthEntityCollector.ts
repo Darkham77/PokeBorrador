@@ -354,6 +354,21 @@ export function collectStandingDepthEntities(
       const px = prop.x * CANVAS_TILE_SIZE;
       const py = prop.y * CANVAS_TILE_SIZE;
 
+      if (prop.prefabFile.startsWith('poke_cycling_lane_')) continue;
+      if (
+        prop.prefabFile === 'poke_cycling_lamp_left.png' ||
+        prop.prefabFile === 'poke_cycling_lamp_right.png'
+      ) {
+        standingEntities.push({
+          file: prop.prefabFile,
+          px,
+          py: (prop.y - 1) * CANVAS_TILE_SIZE,
+          ySort: (prop.y + 1) * CANVAS_TILE_SIZE,
+          zPriority: CANVAS_RENDERER.Z_PRIORITY_URBAN_PROPS
+        });
+        continue;
+      }
+
       if (prop.prefabFile.includes('cuttable') || prop.prefabFile.includes('sapling')) {
         standingEntities.push({
           file: prop.prefabFile,

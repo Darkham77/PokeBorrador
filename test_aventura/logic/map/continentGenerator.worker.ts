@@ -431,14 +431,15 @@ export function executeFullWorkerGeneration(
 
 /**
  * Executes canonical preset generation ('kanto' | 'johto') off-main-thread with packed blits.
+ * Presets always use their canonical 400x400 seed (151 / 251) deterministically.
  */
 export function executePresetWorkerJob(
   presetId: CanonicalPresetId,
-  seed: number,
+  _seed?: number,
   onProgress?: WorkerProgressCallback
 ): FullWorkerGenerationOutput {
   onProgress?.('sculpting', PROGRESS_PERCENT_SCULPTING);
-  const result = buildCanonicalRegionMap(presetId, seed);
+  const result = buildCanonicalRegionMap(presetId);
   return finalizeWorkerPipelineOutput(result, onProgress);
 }
 

@@ -1343,6 +1343,7 @@ export function renderBaseTerrainAndCliffs(ctx: TerrainPathBlitContext): void {
     const isPortDockCell = (cx: number, cy: number): boolean =>
       portDockBridgeKeys.has(`${cx}_${cy}`);
     const silenceBridgeKeys = options?.routeNetwork?.silenceBridgeKeys;
+    const goldenBridgeKeys = options?.routeNetwork?.goldenBridgeKeys;
     const isBridge3x3Box = (rx: number, ry: number): boolean => {
       for (let dy = 0; dy < 3; dy++) {
         for (let dx = 0; dx < 3; dx++) {
@@ -1362,6 +1363,7 @@ export function renderBaseTerrainAndCliffs(ctx: TerrainPathBlitContext): void {
     const getBridgeStyle = (cx: number, cy: number): BridgeStyle | undefined => {
       const key = `${cx}_${cy}`;
       if (portDockBridgeKeys.has(key)) return 'stone_pier';
+      if (goldenBridgeKeys?.has(key)) return 'golden_wood';
       if (silenceBridgeKeys?.has(key)) return 'silence_wood';
       // Resting-deck coastal bridges (>= 3x3 platform) MUST resolve homogeneously as silence_wood
       // across their entire connected component so boardwalk corner turns never mix with vertical planks.

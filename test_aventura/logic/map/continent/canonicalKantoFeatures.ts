@@ -1,0 +1,1578 @@
+/**
+ * test_aventura/logic/map/continent/canonicalKantoFeatures.ts
+ *
+ * CANONICAL KANTO (FIRERED / LEAFGREEN) LANDMARK & SUB-ZONE DRESSER
+ *
+ * Runs exclusively when `canonicalSpec?.meta.id === 'kanto'` inside `compileParcelBoxWorld()`.
+ * Preserves 100% bit-for-bit parity for procedural seeds and Johto while elevating Kanto's
+ * 8 iconic FireRed areas to genuine cartographic fidelity:
+ *   1. Pallet Town South Coast: narrow Surf canal + 100% Surf-only Route 21 North tall-grass cape
+ *      sealed from Pallet Town by an unbroken white-picket fence with corner posts.
+ *   2. Cinnabar Island: zero trees + compact 5-building FireRed grid ringed by golden beach sand.
+ *   3. Seafoam Islands (Route 20): organic twin-peak rounded rocky archipelago on pure golden sand
+ *      (zero grass bleed, zero stray boulders) with visible signposts beside both Articuno caves.
+ *   4. Fuchsia City South / Route 19 North: framed coastal approach with 2 spaced jumpable ledges
+ *      descending to a wide golden Route 19 Surf beach.
+ *   5. Route 12 Silence Bridge: concave green flower islets, south-west Fisherman's Cottage islet,
+ *      strictly 1 fisherman per resting deck (~7 spaced total), and Sleeping Snorlax at R11 T-fork.
+ *   6. Route 10 & Power Plant: Route 10 PokéCenter outside Rock Tunnel North + walkable Route 9/10
+ *      trail to the Surf-only Route 10 river leading to the cliff-enclosed Power Plant beach.
+ *   7. Route 24 Nugget Bridge: narrow west water canal + west tall-grass bank + 19-tile golden
+ *      wood bridge + east grass embankment with metallic rail + organic curved eastern Cerulean bay
+ *      + 5 trainers on bridge + Rocket boss at north exit.
+ *   8. Routes 16-18 Cycling Road: open ocean flanking both sides north to y=168, tight viaduct with
+ *      zero thick sand beaches, unobstructed NE tall-grass patch, twin asphalt lanes, central water
+ *      basins, steel guardrails + red streetlamps, 7 Bikers, and compact Route 18 land entry.
+ */
+
+import type { AssetUri } from '@francogp/auditor';
+
+import type { CardinalDirection, POINode } from '../../../types/map/poiTypes.ts';
+import type { ContinentMapResult } from '../continentGenerator.ts';
+import type { MicroVignette } from '../microVignetteEngine.ts';
+import { resolveMountainMapGrid } from '../mountainAutotileEngine.ts';
+import type { WorldNpcArchetype, WorldNpcPlacement } from '../parcelNpcComposer.ts';
+import type { ParcelRegionBlueprint } from '../parcelRegionLayouts.ts';
+import type { LedgeRun, LedgeTilePlacement } from '../routeLedgeEngine.ts';
+import { resolveWaterCoastGrid, type WaterTerrainKind } from '../waterAutotileEngine.ts';
+import type { TreePlacement, WildernessPropPlacement } from '../wildernessVegetationEngine.ts';
+
+export interface KantoTerrainFeatureContext {
+  readonly bp: ParcelRegionBlueprint;
+  readonly continent: ContinentMapResult;
+  readonly pois: POINode[];
+  readonly ledges: LedgeRun[];
+  readonly pathGrid: boolean[][];
+  readonly bridgeGrid: boolean[][];
+  readonly goldenBridgeKeys: Set<string>;
+  readonly tallGrassGrid: boolean[][];
+  readonly trees: TreePlacement[];
+  readonly wildernessProps: WildernessPropPlacement[];
+  readonly microVignettes: MicroVignette[];
+}
+
+export interface KantoNpcFeatureContext {
+  readonly bp: ParcelRegionBlueprint;
+  readonly continent: ContinentMapResult;
+  readonly pois: readonly POINode[];
+  readonly pathGrid: readonly (readonly boolean[])[];
+  readonly bridgeGrid: readonly (readonly boolean[])[];
+  readonly npcs: WorldNpcPlacement[];
+}
+
+const KANTO_FEATURE_TUNING = {
+  palletCanalWestOffset: 2,
+  palletCanalEastOffset: 3,
+  palletScanDepth: 28,
+  palletCapeWestOffset: 4,
+  palletCapeEastOffset: 11,
+  palletCapeHeight: 6,
+  palletCapeEastWaterPad: 3,
+  cinnabarTreeClearPad: 6,
+  cinnabarSandRimPad: 3,
+  fuchsiaApproachHalfW: 9,
+  fuchsiaSandStartOffsetY: 10,
+  fuchsiaOceanStartOffsetY: 14,
+  fuchsiaWestLedgeOffsetY: 2,
+  fuchsiaEastLedgeOffsetY: 8,
+  fuchsiaWestLedgeMinDx: -8,
+  fuchsiaWestLedgeMaxDx: -2,
+  fuchsiaEastLedgeMinDx: 3,
+  fuchsiaEastLedgeMaxDx: 8,
+  ledgeMinSpacing: 6,
+  seafoamTwinLobeRx: 11.5,
+  seafoamTwinLobeRy: 10.5,
+  seafoamWestLobeX: 163,
+  seafoamEastLobeX: 178,
+  seafoamLobeCenterY: 348,
+  seafoamScanPadX: 8,
+  seafoamScanPadTop: 5,
+  seafoamScanPadBot: 14,
+  seafoamSaddleHalfW: 2,
+  seafoamSaddleDepth: 5,
+  seafoamCornerChamfer: 3,
+  seafoamSpurTrimMaxOffset: 8,
+  silenceIsletNwMinX: 318,
+  silenceIsletNwMaxX: 322,
+  silenceIsletNwMinY: 201,
+  silenceIsletNwMaxY: 206,
+  silenceIsletMidMinX: 334,
+  silenceIsletMidMaxX: 339,
+  silenceIsletMidMinY: 217,
+  silenceIsletMidMaxY: 224,
+  silenceCottageX: 317,
+  silenceCottageY: 266,
+  silenceCottageW: 5,
+  silenceCottageH: 4,
+  silenceCottagePadW: 8,
+  silenceCottagePadH: 8,
+  r10CorridorMinX: 306,
+  r10CorridorMaxX: 354,
+  r10CorridorMinY: 54,
+  r10CorridorMaxY: 145,
+  r10PaletteMinX: 294,
+  r10PaletteMaxX: 358,
+  r10PaletteMinY: 50,
+  r10PaletteMaxY: 146,
+  r10NorthCliffMinX: 310,
+  r10NorthCliffMaxY: 57,
+  r10EastCliffMinX: 349,
+  r10EastCliffMaxY: 144,
+  r10WestWallMaxX: 313,
+  r10WestUpperCliffMaxY: 61,
+  r10RtNorthCliffMinX: 298,
+  r10RtNorthCliffMaxX: 325,
+  r10RtNorthCliffMinY: 72,
+  r10RtNorthCliffMaxY: 80,
+  r10NorthRiverMinX: 314,
+  r10NorthRiverMaxX: 348,
+  r10NorthRiverMinY: 58,
+  r10NorthRiverMaxY: 61,
+  r10EastRiverMinX: 344,
+  r10EastRiverMaxX: 348,
+  r10EastRiverMaxY: 120,
+  r10SouthRiverMinY: 116,
+  r10SouthRiverMaxY: 120,
+  r10MidBarrierMinY: 88,
+  r10MidBarrierMaxY: 93,
+  r10MidBarrierMaxX: 343,
+  r10PlantSpurMinX: 336,
+  r10PlantSpurMaxX: 340,
+  r10PlantSpurMaxY: 105,
+  r10SouthCliffMinX: 310,
+  r10SouthCliffMaxX: 348,
+  r10SouthCliffMinY: 121,
+  r10SouthCliffMaxY: 129,
+  r10OutcropMinX: 316,
+  r10OutcropMaxX: 330,
+  r10OutcropMinY: 136,
+  r10OutcropMaxY: 140,
+  r10NorthFenceY: 62,
+  r10NorthFenceMinX: 322,
+  r10EastFenceX: 343,
+  r10SouthFenceY: 86,
+  r10SouthFenceMinX: 315,
+  r10NorthGrassMinX: 323,
+  r10NorthGrassMaxX: 337,
+  r10NorthGrassMinY: 63,
+  r10NorthGrassMaxY: 68,
+  r10NorthLedgeMinX: 316,
+  r10NorthLedgeMaxX: 335,
+  r10NorthLedgeY: 70,
+  r10PcX: 328,
+  r10PcY: 76,
+  r10PcW: 5,
+  r10PcH: 5,
+  r10PcApronWestPad: 6,
+  r10PlantYardMinX: 315,
+  r10PlantYardMaxX: 343,
+  r10PlantYardMinY: 107,
+  r10PlantYardMaxY: 114,
+  r10SouthYardMinX: 316,
+  r10SouthYardMaxX: 338,
+  r10SouthYardMinY: 130,
+  r10SouthYardMaxY: 134,
+  r10SouthRoadX: 335,
+  r10SouthRoadEndY: 145,
+  nuggetTopY: 38,
+  nuggetBotY: 56,
+  nuggetBridgeHalfW: 1,
+  nuggetCanalWestOffset: 5,
+  nuggetGrassWestOffset: 11,
+  nuggetGrassW: 5,
+  nuggetEastBankW: 3,
+  nuggetEastBayBaseW: 4,
+  nuggetEastBayPeakExtra: 6,
+  cyclingOpenSeaTopY: 168,
+  cyclingOpenSeaEastWideY: 176,
+  cyclingOpenSeaBotY: 296,
+  cyclingWestSeaMinX: 108,
+  cyclingEastNarrowMaxX: 144,
+  cyclingEastStraitMaxX: 157,
+  cyclingInsetLeft: 1,
+  cyclingInsetRight: 2,
+  cyclingWestLaneOffset: 3,
+  cyclingEastLaneOffset: 10,
+  cyclingLaneW: 3,
+  cyclingTopPad: 4,
+  cyclingBottomPad: 14,
+  cyclingMinSpanH: 20,
+  cyclingEastLaneGrassDelay: 8,
+  cyclingNorthGrassH: 6,
+  cyclingNorthGrassW: 4,
+  cyclingBasinTopOffset: 32,
+  cyclingBasinMidOffset: 72,
+  cyclingBasinH: 22,
+  cyclingBasinTopGuard: 8,
+  cyclingBasinBotGuard: 6,
+  cyclingLampStride: 8,
+  r18GrassMinX: 164,
+  r18GrassMaxX: 176,
+  r18GrassMinY: 293,
+  r18GrassMaxY: 297,
+  snorlaxTForkY: 230,
+  fisherMinDist: 4,
+  nuggetTrainerStepY: 3,
+  nuggetBridgeTrainerCount: 5,
+  bikerSpacingY: 15
+} as const;
+
+const CYCLING_LANE_LEFT = 'poke_cycling_lane_left.png' as AssetUri;
+const CYCLING_LANE_MID = 'poke_cycling_lane_mid.png' as AssetUri;
+const CYCLING_LANE_RIGHT = 'poke_cycling_lane_right.png' as AssetUri;
+const CYCLING_RAIL_V = 'poke_cycling_rail_v.png' as AssetUri;
+const CYCLING_LAMP_LEFT = 'poke_cycling_lamp_left.png' as AssetUri;
+const CYCLING_LAMP_RIGHT = 'poke_cycling_lamp_right.png' as AssetUri;
+const WHITE_FENCE_H = 'poke_fence_white_h_mid.png' as AssetUri;
+const WHITE_FENCE_V = 'poke_fence_white_v_right.png' as AssetUri;
+const WHITE_FENCE_TR = 'poke_fence_white_corner_tr.png' as AssetUri;
+const WHITE_FENCE_BR = 'poke_fence_white_corner_br.png' as AssetUri;
+const RED_FLOWER = 'poke_flowers_red.png' as AssetUri;
+const WOOD_SIGN = 'poke_signpost_wood.png' as AssetUri;
+const BROWN_BOULDER = 'poke_rock_boulder_brown_large.png' as AssetUri;
+const SNORLAX_SLEEPING = 'poke_mon_snorlax_sleeping.png' as AssetUri;
+const LEDGE_LEFT = 'poke_ledge_left.png';
+const LEDGE_MID = 'poke_ledge_jump.png';
+const LEDGE_RIGHT = 'poke_ledge_right.png';
+
+function setTerrainCell(
+  continent: ContinentMapResult,
+  x: number,
+  y: number,
+  terrain: WaterTerrainKind
+): void {
+  const row = continent.terrainMatrix[y] as WaterTerrainKind[] | undefined;
+  if (row && x >= 0 && x < row.length) {
+    row[x] = terrain;
+  }
+  const cell = continent.cells[y]?.[x];
+  if (cell) {
+    (cell as { terrain: string }).terrain = terrain;
+  }
+}
+
+function setHeightCell(continent: ContinentMapResult, x: number, y: number, elev: number): void {
+  const row = continent.heightmap[y] as number[] | undefined;
+  if (row && x >= 0 && x < row.length) {
+    row[x] = elev;
+  }
+  const cell = continent.cells[y]?.[x];
+  if (cell) {
+    (cell as { elevation: number }).elevation = elev;
+  }
+}
+
+function setMountainPaletteCell(
+  continent: ContinentMapResult,
+  x: number,
+  y: number,
+  palette: 'brown' | 'gray'
+): void {
+  const row = continent.geologicalClusters?.paletteMatrix?.[y] as ('brown' | 'gray')[] | undefined;
+  if (row && x >= 0 && x < row.length) {
+    row[x] = palette;
+  }
+}
+
+function isInsideRect(
+  x: number,
+  y: number,
+  minX: number,
+  maxX: number,
+  minY: number,
+  maxY: number
+): boolean {
+  return x >= minX && x <= maxX && y >= minY && y <= maxY;
+}
+
+function pruneTreesInRect(
+  trees: TreePlacement[],
+  minX: number,
+  maxX: number,
+  minY: number,
+  maxY: number
+): void {
+  for (let i = trees.length - 1; i >= 0; i--) {
+    const t = trees[i]!;
+    const tMaxX = t.x + t.width - 1;
+    const tMinY = t.y - Math.max(0, t.height - 2);
+    const tMaxY = t.y + 1;
+    if (tMaxX >= minX && t.x <= maxX && tMaxY >= minY && tMinY <= maxY) {
+      trees.splice(i, 1);
+    }
+  }
+}
+
+function prunePropsInRect(
+  props: WildernessPropPlacement[],
+  minX: number,
+  maxX: number,
+  minY: number,
+  maxY: number
+): void {
+  for (let i = props.length - 1; i >= 0; i--) {
+    const p = props[i]!;
+    if (isInsideRect(p.x, p.y, minX, maxX, minY, maxY)) {
+      props.splice(i, 1);
+    }
+  }
+}
+
+function clearTallGrassInRect(
+  tallGrassGrid: boolean[][],
+  minX: number,
+  maxX: number,
+  minY: number,
+  maxY: number
+): void {
+  for (let y = minY; y <= maxY; y++) {
+    const row = tallGrassGrid[y];
+    if (!row) continue;
+    for (let x = minX; x <= maxX; x++) {
+      if (x >= 0 && x < row.length) row[x] = false;
+    }
+  }
+}
+
+function isLedgeRunTooCloseToExisting(
+  ledges: readonly LedgeRun[],
+  minX: number,
+  maxX: number,
+  y: number,
+  minSpacing: number
+): boolean {
+  for (const run of ledges) {
+    if (run.cells.length === 0) continue;
+    let rMinX = Infinity;
+    let rMaxX = -Infinity;
+    let rMinY = Infinity;
+    let rMaxY = -Infinity;
+    for (const c of run.cells) {
+      if (c.x < rMinX) rMinX = c.x;
+      if (c.x > rMaxX) rMaxX = c.x;
+      if (c.y < rMinY) rMinY = c.y;
+      if (c.y > rMaxY) rMaxY = c.y;
+    }
+    const dx = rMaxX < minX ? minX - rMaxX : maxX < rMinX ? rMinX - maxX : 0;
+    const dy = rMaxY < y ? y - rMaxY : y < rMinY ? rMinY - y : 0;
+    if (Math.max(dx, dy) < minSpacing) return true;
+  }
+  return false;
+}
+
+function tryAddHorizontalSouthLedge(
+  ctx: KantoTerrainFeatureContext,
+  id: string,
+  minX: number,
+  maxX: number,
+  y: number
+): void {
+  if (
+    isLedgeRunTooCloseToExisting(ctx.ledges, minX, maxX, y, KANTO_FEATURE_TUNING.ledgeMinSpacing)
+  ) {
+    return;
+  }
+  for (let x = minX; x <= maxX; x++) {
+    for (const dy of [-1, 0, 1] as const) {
+      if (
+        ctx.continent.terrainMatrix[y + dy]?.[x] !== 'grass' ||
+        (ctx.continent.heightmap[y + dy]?.[x] ?? 0) !== 0
+      ) {
+        return;
+      }
+    }
+  }
+  const len = maxX - minX + 1;
+  const cells: { readonly x: number; readonly y: number }[] = [];
+  const tiles: LedgeTilePlacement[] = [];
+  for (let i = 0; i < len; i++) {
+    const x = minX + i;
+    cells.push({ x, y });
+    tiles.push({
+      x,
+      y,
+      tileFile: i === 0 ? LEDGE_LEFT : i === len - 1 ? LEDGE_RIGHT : LEDGE_MID,
+      facing: 'south'
+    });
+  }
+  ctx.ledges.push({ id, facing: 'south', cells, tiles });
+}
+
+function dressPalletSouthCoastAndRoute21Grass(ctx: KantoTerrainFeatureContext): void {
+  const pallet = ctx.bp.cities.find((c) => c.id === 'pallet');
+  if (!pallet) return;
+  const gateX = pallet.box.x + (pallet.gateways.south ?? Math.floor(pallet.box.w / 2));
+  const startY = pallet.box.y + pallet.box.h;
+
+  const canalMinX = gateX - KANTO_FEATURE_TUNING.palletCanalWestOffset;
+  const canalMaxX = gateX + KANTO_FEATURE_TUNING.palletCanalEastOffset;
+  const capeMinX = gateX + KANTO_FEATURE_TUNING.palletCapeWestOffset;
+  const capeMaxX = gateX + KANTO_FEATURE_TUNING.palletCapeEastOffset;
+  const capeTopY = startY + 1;
+  const capeBotY = capeTopY + KANTO_FEATURE_TUNING.palletCapeHeight;
+
+  // Clear trees/props across Pallet's south water launch & Route 21 North cape
+  pruneTreesInRect(ctx.trees, canalMinX - 1, capeMaxX + 3, startY - 1, capeBotY + 3);
+  prunePropsInRect(ctx.wildernessProps, canalMinX - 1, capeMaxX + 2, startY, capeBotY + 2);
+  clearTallGrassInRect(ctx.tallGrassGrid, canalMinX - 1, capeMaxX + 2, startY, capeBotY + 2);
+
+  // 1. Walkable south lip of Pallet Town (y = startY) leading directly to Surf water
+  for (let x = canalMinX; x <= canalMaxX; x++) {
+    setTerrainCell(ctx.continent, x, startY, 'grass');
+    ctx.pathGrid[startY]![x] = x === gateX || x === gateX + 1;
+  }
+
+  // 2. Narrow 6-tile Route 21 Surf canal reaching flush up to Pallet's south border (y = startY + 1)
+  const canalEndY = Math.min(
+    ctx.continent.height - 4,
+    startY + KANTO_FEATURE_TUNING.palletScanDepth
+  );
+  for (let y = capeTopY; y <= canalEndY; y++) {
+    for (let x = canalMinX; x <= canalMaxX; x++) {
+      setTerrainCell(ctx.continent, x, y, 'water');
+      ctx.pathGrid[y]![x] = false;
+    }
+  }
+
+  // 3. Route 21 North Surf-only tall-grass coastal cape (water on West, South & East; unbroken fence on North)
+  for (let y = capeTopY; y <= capeBotY; y++) {
+    for (let x = capeMinX; x <= capeMaxX; x++) {
+      setTerrainCell(ctx.continent, x, y, 'grass');
+      ctx.pathGrid[y]![x] = false;
+    }
+    // Carve water along the east flank of the cape so it connects cleanly into West Cycling Sea
+    for (let dx = 1; dx <= KANTO_FEATURE_TUNING.palletCapeEastWaterPad; dx++) {
+      setTerrainCell(ctx.continent, capeMaxX + dx, y, 'water');
+      ctx.pathGrid[y]![capeMaxX + dx] = false;
+    }
+  }
+  for (let y = capeBotY + 1; y <= capeBotY + 3; y++) {
+    for (let x = capeMinX; x <= capeMaxX + KANTO_FEATURE_TUNING.palletCapeEastWaterPad; x++) {
+      setTerrainCell(ctx.continent, x, y, 'water');
+      ctx.pathGrid[y]![x] = false;
+    }
+  }
+
+  // 4. Hermetic white-picket fence sealing the ENTIRE north & east edge from Pallet Town (100% Surf-only!)
+  for (let x = capeMinX; x < capeMaxX; x++) {
+    ctx.wildernessProps.push({ type: 'fence_h', x, y: capeTopY, prefabFile: WHITE_FENCE_H });
+  }
+  ctx.wildernessProps.push({
+    type: 'fence_h',
+    x: capeMaxX,
+    y: capeTopY,
+    prefabFile: WHITE_FENCE_TR
+  });
+  for (let y = capeTopY + 1; y < capeBotY; y++) {
+    ctx.wildernessProps.push({ type: 'fence_v', x: capeMaxX, y, prefabFile: WHITE_FENCE_V });
+  }
+
+  // 5. Lush Route 21 North tall grass accessible strictly via Surf from west or south shore
+  for (let y = capeTopY + 2; y <= capeBotY - 1; y++) {
+    for (let x = capeMinX + 1; x <= capeMaxX - 1; x++) {
+      ctx.tallGrassGrid[y]![x] = true;
+    }
+  }
+}
+
+function dressCinnabarIslandCoast(ctx: KantoTerrainFeatureContext): void {
+  const cinnabar = ctx.bp.cities.find((c) => c.id === 'cinnabar');
+  if (!cinnabar) return;
+  const { x, y, w, h } = cinnabar.box;
+  const pad = KANTO_FEATURE_TUNING.cinnabarTreeClearPad;
+
+  // Authentic FireRed Cinnabar Island: ZERO trees anywhere on or around the island!
+  pruneTreesInRect(ctx.trees, x - pad, x + w + pad - 1, y - pad, y + h + pad - 1);
+
+  const rim = KANTO_FEATURE_TUNING.cinnabarSandRimPad;
+  for (let cy = y - rim; cy < y + h + rim; cy++) {
+    for (let cx = x - rim; cx < x + w + rim; cx++) {
+      const insideCity = cx >= x && cx < x + w && cy >= y && cy < y + h;
+      if (insideCity) continue;
+      if (ctx.continent.terrainMatrix[cy]?.[cx] === 'grass') {
+        setTerrainCell(ctx.continent, cx, cy, 'sand');
+        prunePropsInRect(ctx.wildernessProps, cx, cx, cy, cy);
+      }
+    }
+  }
+}
+
+function isInsideSeafoamTwinLobe(x: number, y: number): boolean {
+  const rx = KANTO_FEATURE_TUNING.seafoamTwinLobeRx;
+  const ry = KANTO_FEATURE_TUNING.seafoamTwinLobeRy;
+  const cy = KANTO_FEATURE_TUNING.seafoamLobeCenterY;
+  const dWest = Math.hypot((x - KANTO_FEATURE_TUNING.seafoamWestLobeX) / rx, (y - cy) / ry);
+  const dEast = Math.hypot((x - KANTO_FEATURE_TUNING.seafoamEastLobeX) / rx, (y - cy) / ry);
+  return Math.min(dWest, dEast) <= 1.0;
+}
+
+function dressSeafoamIslandsBeach(ctx: KantoTerrainFeatureContext): boolean {
+  const seafoam = ctx.bp.massifs.find((m) => m.tunnel?.pairId === 'seafoam_islands');
+  if (!seafoam?.tunnel) return false;
+
+  const { box, tunnel } = seafoam;
+  const midX = box.x + Math.floor(box.w / 2);
+  const scanMinX = box.x - KANTO_FEATURE_TUNING.seafoamScanPadX;
+  const scanMaxX = box.x + box.w + KANTO_FEATURE_TUNING.seafoamScanPadX - 1;
+  const scanMinY = box.y - KANTO_FEATURE_TUNING.seafoamScanPadTop;
+  const scanMaxY = box.y + box.h + KANTO_FEATURE_TUNING.seafoamScanPadBot;
+
+  pruneTreesInRect(ctx.trees, scanMinX, scanMaxX, scanMinY, scanMaxY);
+  prunePropsInRect(ctx.wildernessProps, scanMinX, scanMaxX, scanMinY, scanMaxY);
+  clearTallGrassInRect(ctx.tallGrassGrid, scanMinX, scanMaxX, scanMinY, scanMaxY);
+
+  // 1. Sculpt twin rounded mountain domes (chamfer 4 corners + carve northern saddle notch)
+  const boxMaxX = box.x + box.w - 1;
+  const boxMaxY = box.y + box.h - 1;
+  const chamfer = KANTO_FEATURE_TUNING.seafoamCornerChamfer;
+  for (let y = box.y; y <= boxMaxY; y++) {
+    for (let x = box.x; x <= boxMaxX; x++) {
+      const nearCave =
+        Math.abs(x - tunnel.entry.x) <= 2 && Math.abs(y - tunnel.entry.y) <= 2
+          ? true
+          : Math.abs(x - tunnel.exit.x) <= 2 && Math.abs(y - tunnel.exit.y) <= 2;
+      if (nearCave) continue;
+      const dxCorner = Math.min(x - box.x, boxMaxX - x);
+      const dyCorner = Math.min(y - box.y, boxMaxY - y);
+      const inNorthSaddle =
+        Math.abs(x - midX) <= KANTO_FEATURE_TUNING.seafoamSaddleHalfW &&
+        y < box.y + KANTO_FEATURE_TUNING.seafoamSaddleDepth;
+      if (dxCorner + dyCorner < chamfer || inNorthSaddle) {
+        setHeightCell(ctx.continent, x, y, 0);
+      }
+    }
+  }
+  // Trim the southern divider spur to a compact 2-tile rocky promontory between the caves
+  for (let y = boxMaxY + 3; y <= boxMaxY + KANTO_FEATURE_TUNING.seafoamSpurTrimMaxOffset; y++) {
+    for (let x = tunnel.dividerMinX - 2; x <= tunnel.dividerMaxX + 2; x++) {
+      setHeightCell(ctx.continent, x, y, 0);
+    }
+  }
+
+  // 2. Sculpt organic twin-lobe golden sand beach archipelago (elevated cliffs stay 'grass' for autotile healer!)
+  for (let y = scanMinY; y <= scanMaxY; y++) {
+    for (let x = scanMinX; x <= scanMaxX; x++) {
+      const elevated = (ctx.continent.heightmap[y]?.[x] ?? 0) > 0;
+      if (elevated) {
+        setTerrainCell(ctx.continent, x, y, 'grass');
+        setMountainPaletteCell(ctx.continent, x, y, 'brown');
+      } else if (isInsideSeafoamTwinLobe(x, y)) {
+        setTerrainCell(ctx.continent, x, y, 'sand');
+      } else {
+        setTerrainCell(ctx.continent, x, y, 'water');
+        ctx.pathGrid[y]![x] = false;
+      }
+    }
+  }
+
+  // 3. Clean walkable landing aprons + clearly visible signposts at mouth.y + 2 (south of cliff foot!)
+  for (const mouth of [tunnel.entry, tunnel.exit]) {
+    for (let dy = 1; dy <= 3; dy++) {
+      const ly = mouth.y + dy;
+      if (ctx.continent.terrainMatrix[ly]?.[mouth.x] === 'sand') {
+        ctx.pathGrid[ly]![mouth.x] = true;
+      }
+    }
+    const signX = mouth.x + 2;
+    const signY = mouth.y + 2;
+    if (ctx.continent.terrainMatrix[signY]?.[signX] === 'sand') {
+      ctx.wildernessProps.push({ type: 'signpost', x: signX, y: signY, prefabFile: WOOD_SIGN });
+    }
+  }
+
+  return true;
+}
+
+function dressFuchsiaSouthSeaExit(ctx: KantoTerrainFeatureContext): void {
+  const fuchsia = ctx.bp.cities.find((c) => c.id === 'fuchsia');
+  if (!fuchsia) return;
+  const gateX = fuchsia.box.x + (fuchsia.gateways.south ?? Math.floor(fuchsia.box.w / 2));
+  const startY = fuchsia.box.y + fuchsia.box.h;
+  const minX = gateX - KANTO_FEATURE_TUNING.fuchsiaApproachHalfW;
+  const maxX = gateX + KANTO_FEATURE_TUNING.fuchsiaApproachHalfW;
+  const sandStartY = startY + KANTO_FEATURE_TUNING.fuchsiaSandStartOffsetY;
+  const oceanStartY = startY + KANTO_FEATURE_TUNING.fuchsiaOceanStartOffsetY;
+
+  pruneTreesInRect(ctx.trees, minX, maxX, startY - 1, oceanStartY + 1);
+  prunePropsInRect(ctx.wildernessProps, minX, maxX, startY, oceanStartY);
+  clearTallGrassInRect(ctx.tallGrassGrid, minX, maxX, startY, oceanStartY);
+
+  // Upper Route 19 North approach (dry flat grass) + lower golden Route 19 Surf beach
+  for (let y = startY; y < oceanStartY; y++) {
+    const targetTerrain: WaterTerrainKind = y < sandStartY ? 'grass' : 'sand';
+    for (let x = minX; x <= maxX; x++) {
+      setTerrainCell(ctx.continent, x, y, targetTerrain);
+      ctx.pathGrid[y]![x] = x === gateX || x === gateX + 1;
+    }
+  }
+
+  // Two authentic FireRed Route 19 North jumpable ledges (anchored on both ends, strictly on dry grass, spaced >= 6 tiles)
+  const westLedgeY = startY + KANTO_FEATURE_TUNING.fuchsiaWestLedgeOffsetY;
+  const westMinX = gateX + KANTO_FEATURE_TUNING.fuchsiaWestLedgeMinDx;
+  const westMaxX = gateX + KANTO_FEATURE_TUNING.fuchsiaWestLedgeMaxDx;
+  ctx.wildernessProps.push(
+    { type: 'boulder', x: westMinX - 1, y: westLedgeY, prefabFile: BROWN_BOULDER },
+    { type: 'boulder', x: westMaxX + 1, y: westLedgeY, prefabFile: BROWN_BOULDER }
+  );
+  tryAddHorizontalSouthLedge(ctx, 'kanto_r19_ledge_west', westMinX, westMaxX, westLedgeY);
+
+  const eastLedgeY = startY + KANTO_FEATURE_TUNING.fuchsiaEastLedgeOffsetY;
+  const eastMinX = gateX + KANTO_FEATURE_TUNING.fuchsiaEastLedgeMinDx;
+  const eastMaxX = gateX + KANTO_FEATURE_TUNING.fuchsiaEastLedgeMaxDx;
+  ctx.wildernessProps.push(
+    { type: 'boulder', x: eastMinX - 1, y: eastLedgeY, prefabFile: BROWN_BOULDER },
+    { type: 'boulder', x: eastMaxX + 1, y: eastLedgeY, prefabFile: BROWN_BOULDER }
+  );
+  tryAddHorizontalSouthLedge(ctx, 'kanto_r19_ledge_east', eastMinX, eastMaxX, eastLedgeY);
+}
+
+function sculptSilenceGreenIslet(
+  ctx: KantoTerrainFeatureContext,
+  minX: number,
+  maxX: number,
+  minY: number,
+  maxY: number
+): void {
+  for (let y = minY; y <= maxY; y++) {
+    for (let x = minX; x <= maxX; x++) {
+      if (ctx.bridgeGrid[y]?.[x]) continue;
+      const dxEdge = Math.min(x - minX, maxX - x);
+      const dyEdge = Math.min(y - minY, maxY - y);
+      if (dxEdge === 0 && dyEdge === 0) continue;
+      setTerrainCell(ctx.continent, x, y, 'grass');
+      if (dxEdge >= 1 && dyEdge >= 1 && (x + y) % 2 === 0) {
+        ctx.wildernessProps.push({ type: 'flower', x, y, prefabFile: RED_FLOWER });
+      }
+    }
+  }
+}
+
+function dressSilenceBridgeIsletsAndCottage(ctx: KantoTerrainFeatureContext): void {
+  // 1. Two lush green flower islets nestled inside Silence Bridge's concave S-bends
+  sculptSilenceGreenIslet(
+    ctx,
+    KANTO_FEATURE_TUNING.silenceIsletNwMinX,
+    KANTO_FEATURE_TUNING.silenceIsletNwMaxX,
+    KANTO_FEATURE_TUNING.silenceIsletNwMinY,
+    KANTO_FEATURE_TUNING.silenceIsletNwMaxY
+  );
+  sculptSilenceGreenIslet(
+    ctx,
+    KANTO_FEATURE_TUNING.silenceIsletMidMinX,
+    KANTO_FEATURE_TUNING.silenceIsletMidMaxX,
+    KANTO_FEATURE_TUNING.silenceIsletMidMinY,
+    KANTO_FEATURE_TUNING.silenceIsletMidMaxY
+  );
+
+  // 2. South-West Fisherman's Cottage Islet (authentic FireRed Route 12 Super Rod house!)
+  const cx = KANTO_FEATURE_TUNING.silenceCottageX;
+  const cy = KANTO_FEATURE_TUNING.silenceCottageY;
+  const cw = KANTO_FEATURE_TUNING.silenceCottageW;
+  const ch = KANTO_FEATURE_TUNING.silenceCottageH;
+  const padMinX = cx - 1;
+  const padMaxX = cx + KANTO_FEATURE_TUNING.silenceCottagePadW - 2;
+  const padMinY = cy - 1;
+  const padMaxY = cy + KANTO_FEATURE_TUNING.silenceCottagePadH - 2;
+
+  pruneTreesInRect(ctx.trees, padMinX - 1, padMaxX + 1, padMinY - 1, padMaxY + 1);
+  prunePropsInRect(ctx.wildernessProps, padMinX, padMaxX, padMinY, padMaxY);
+  clearTallGrassInRect(ctx.tallGrassGrid, padMinX, padMaxX, padMinY, padMaxY);
+
+  for (let y = padMinY; y <= padMaxY; y++) {
+    for (let x = padMinX; x <= padMaxX; x++) {
+      if (ctx.bridgeGrid[y]?.[x]) continue;
+      setTerrainCell(ctx.continent, x, y, 'grass');
+    }
+  }
+  const doorX = cx + 1;
+  const doorY = cy + ch - 1;
+  for (let x = doorX; x <= padMaxX + 2; x++) {
+    if (ctx.continent.terrainMatrix[doorY + 1]?.[x] === 'grass') {
+      ctx.pathGrid[doorY + 1]![x] = true;
+    }
+  }
+
+  ctx.pois.push({
+    id: 'kanto_r12_fisherman_cottage',
+    name: 'Cabaña del Pescador (Ruta 12)',
+    type: 'water_landmark',
+    footprint: { width: cw, height: ch },
+    terrainPreference: 'flat_grass',
+    gridX: cx,
+    gridY: cy,
+    elevation: 0,
+    urbanLayout: {
+      nodeId: 'kanto_r12_fisherman_cottage',
+      buildings: [
+        {
+          id: 'kanto_r12_cottage_bld',
+          type: 'house',
+          x: cx,
+          y: cy,
+          width: cw,
+          height: ch,
+          doorX,
+          doorY,
+          prefabFile: 'house_wood_brown.png'
+        }
+      ],
+      props: [
+        {
+          type: 'signpost',
+          x: cx + cw,
+          y: doorY,
+          prefabFile: WOOD_SIGN
+        }
+      ],
+      internalStreets: [],
+      pavedPlazaCells: [],
+      curbs: []
+    }
+  });
+}
+
+function raiseBrownCliffRect(
+  continent: ContinentMapResult,
+  pathGrid: boolean[][],
+  minX: number,
+  maxX: number,
+  minY: number,
+  maxY: number
+): void {
+  for (let y = minY; y <= maxY; y++) {
+    for (let x = minX; x <= maxX; x++) {
+      setTerrainCell(continent, x, y, 'grass');
+      setHeightCell(continent, x, y, 1);
+      setMountainPaletteCell(continent, x, y, 'brown');
+      pathGrid[y]![x] = false;
+    }
+  }
+}
+
+function carveWaterRect(
+  continent: ContinentMapResult,
+  pathGrid: boolean[][],
+  minX: number,
+  maxX: number,
+  minY: number,
+  maxY: number
+): void {
+  for (let y = minY; y <= maxY; y++) {
+    for (let x = minX; x <= maxX; x++) {
+      setTerrainCell(continent, x, y, 'water');
+      setHeightCell(continent, x, y, 0);
+      pathGrid[y]![x] = false;
+    }
+  }
+}
+
+function paintRoute10NorthYardAndPokeCenter(ctx: KantoTerrainFeatureContext): void {
+  const T = KANTO_FEATURE_TUNING;
+
+  // White picket fence framing Route 10 North grass & PokéCenter yard (leaving NW Surf launch open!)
+  for (let x = T.r10NorthFenceMinX; x < T.r10EastFenceX; x++) {
+    ctx.wildernessProps.push({
+      type: 'fence_h',
+      x,
+      y: T.r10NorthFenceY,
+      prefabFile: WHITE_FENCE_H
+    });
+  }
+  ctx.wildernessProps.push({
+    type: 'fence_h',
+    x: T.r10EastFenceX,
+    y: T.r10NorthFenceY,
+    prefabFile: WHITE_FENCE_TR
+  });
+  for (let y = T.r10NorthFenceY + 1; y < T.r10SouthFenceY; y++) {
+    ctx.wildernessProps.push({ type: 'fence_v', x: T.r10EastFenceX, y, prefabFile: WHITE_FENCE_V });
+  }
+  ctx.wildernessProps.push({
+    type: 'fence_h',
+    x: T.r10EastFenceX,
+    y: T.r10SouthFenceY,
+    prefabFile: WHITE_FENCE_BR
+  });
+  for (let x = T.r10SouthFenceMinX; x < T.r10EastFenceX; x++) {
+    ctx.wildernessProps.push({
+      type: 'fence_h',
+      x,
+      y: T.r10SouthFenceY,
+      prefabFile: WHITE_FENCE_H
+    });
+  }
+
+  // Tall grass patch in Route 10 North (south of north river fence)
+  for (let y = T.r10NorthGrassMinY; y <= T.r10NorthGrassMaxY; y++) {
+    for (let x = T.r10NorthGrassMinX; x <= T.r10NorthGrassMaxX; x++) {
+      ctx.tallGrassGrid[y]![x] = true;
+      ctx.pathGrid[y]![x] = false;
+    }
+  }
+
+  // Anchored south-facing FireRed Route 10 jumpable ledge (east lane x=338..342 stays walkable both ways!)
+  ctx.wildernessProps.push(
+    { type: 'boulder', x: T.r10NorthLedgeMinX - 1, y: T.r10NorthLedgeY, prefabFile: BROWN_BOULDER },
+    { type: 'boulder', x: T.r10NorthLedgeMaxX + 1, y: T.r10NorthLedgeY, prefabFile: BROWN_BOULDER }
+  );
+  tryAddHorizontalSouthLedge(
+    ctx,
+    'kanto_r10_north_ledge',
+    T.r10NorthLedgeMinX,
+    T.r10NorthLedgeMaxX,
+    T.r10NorthLedgeY
+  );
+
+  // Authentic Route 10 Pokémon Center right next to Rock Tunnel's north cave mouth
+  const pcX = T.r10PcX;
+  const pcY = T.r10PcY;
+  const pcW = T.r10PcW;
+  const pcH = T.r10PcH;
+  const pcDoorX = pcX + 2;
+  const pcDoorY = pcY + pcH - 1;
+  for (let y = pcDoorY + 1; y <= pcDoorY + 3; y++) {
+    for (let x = pcX - T.r10PcApronWestPad; x <= pcX + pcW + 5; x++) {
+      if ((ctx.continent.heightmap[y]?.[x] ?? 0) === 0) {
+        ctx.pathGrid[y]![x] = true;
+      }
+    }
+  }
+  ctx.pois.push({
+    id: 'kanto_r10_pokecenter',
+    name: 'Centro Pokémon (Ruta 10 · Túnel Roca)',
+    type: 'water_landmark',
+    footprint: { width: pcW, height: pcH },
+    terrainPreference: 'flat_grass',
+    gridX: pcX,
+    gridY: pcY,
+    elevation: 0,
+    urbanLayout: {
+      nodeId: 'kanto_r10_pokecenter',
+      buildings: [
+        {
+          id: 'kanto_r10_pc_bld',
+          type: 'pokecenter',
+          x: pcX,
+          y: pcY,
+          width: pcW,
+          height: pcH,
+          doorX: pcDoorX,
+          doorY: pcDoorY,
+          prefabFile: 'pokecenter.png'
+        }
+      ],
+      props: [{ type: 'signpost', x: pcX - 1, y: pcDoorY, prefabFile: WOOD_SIGN }],
+      internalStreets: [],
+      pavedPlazaCells: [],
+      curbs: []
+    }
+  });
+}
+
+function dressRoute10PowerPlantAndPokeCenter(ctx: KantoTerrainFeatureContext): boolean {
+  const powerPlant = ctx.bp.cities.find((c) => c.id === 'power_plant');
+  if (!powerPlant) return false;
+  const T = KANTO_FEATURE_TUNING;
+  const pb = powerPlant.box;
+
+  // 1. Clear trees, stray props & tall grass strictly across the Route 10 corridor & cliffs (keeping outer forest lush!)
+  pruneTreesInRect(
+    ctx.trees,
+    T.r10CorridorMinX - 2,
+    T.r10CorridorMaxX + 2,
+    T.r10CorridorMinY - 2,
+    T.r10CorridorMaxY + 1
+  );
+  pruneTreesInRect(
+    ctx.trees,
+    T.r10RtNorthCliffMinX - 2,
+    T.r10RtNorthCliffMaxX + 2,
+    T.r10RtNorthCliffMinY - 2,
+    T.r10RtNorthCliffMaxY + 2
+  );
+  prunePropsInRect(
+    ctx.wildernessProps,
+    T.r10CorridorMinX - 1,
+    T.r10CorridorMaxX + 1,
+    T.r10CorridorMinY - 1,
+    T.r10CorridorMaxY
+  );
+  clearTallGrassInRect(
+    ctx.tallGrassGrid,
+    T.r10CorridorMinX,
+    T.r10CorridorMaxX,
+    T.r10CorridorMinY,
+    T.r10CorridorMaxY
+  );
+
+  // Reset corridor floor to clean dry grass (preserving Power Plant's own internal street tiles)
+  for (let y = T.r10CorridorMinY; y <= T.r10CorridorMaxY; y++) {
+    for (let x = T.r10CorridorMinX; x <= T.r10CorridorMaxX; x++) {
+      setTerrainCell(ctx.continent, x, y, 'grass');
+      setHeightCell(ctx.continent, x, y, 0);
+      const insidePlant = x >= pb.x && x < pb.x + pb.w && y >= pb.y && y < pb.y + pb.h;
+      if (!insidePlant && y >= T.r10MidBarrierMinY) {
+        ctx.pathGrid[y]![x] = false;
+      }
+    }
+  }
+
+  // 2. Sculpt authentic FireRed Route 10 brown mountain walls & internal rock barriers
+  raiseBrownCliffRect(
+    ctx.continent,
+    ctx.pathGrid,
+    T.r10NorthCliffMinX,
+    T.r10CorridorMaxX,
+    T.r10CorridorMinY,
+    T.r10NorthCliffMaxY
+  );
+  raiseBrownCliffRect(
+    ctx.continent,
+    ctx.pathGrid,
+    T.r10EastCliffMinX,
+    T.r10CorridorMaxX,
+    T.r10CorridorMinY,
+    T.r10EastCliffMaxY
+  );
+  raiseBrownCliffRect(
+    ctx.continent,
+    ctx.pathGrid,
+    T.r10CorridorMinX,
+    T.r10WestWallMaxX,
+    T.r10CorridorMinY,
+    T.r10WestUpperCliffMaxY
+  );
+  raiseBrownCliffRect(
+    ctx.continent,
+    ctx.pathGrid,
+    T.r10RtNorthCliffMinX,
+    T.r10RtNorthCliffMaxX,
+    T.r10RtNorthCliffMinY,
+    T.r10RtNorthCliffMaxY
+  );
+  raiseBrownCliffRect(
+    ctx.continent,
+    ctx.pathGrid,
+    T.r10CorridorMinX,
+    T.r10WestWallMaxX,
+    T.r10RtNorthCliffMaxY,
+    T.r10EastCliffMaxY - 2
+  );
+  raiseBrownCliffRect(
+    ctx.continent,
+    ctx.pathGrid,
+    T.r10CorridorMinX,
+    T.r10MidBarrierMaxX,
+    T.r10MidBarrierMinY,
+    T.r10MidBarrierMaxY
+  );
+  raiseBrownCliffRect(
+    ctx.continent,
+    ctx.pathGrid,
+    T.r10PlantSpurMinX,
+    T.r10PlantSpurMaxX,
+    T.r10MidBarrierMaxY,
+    T.r10PlantSpurMaxY
+  );
+  raiseBrownCliffRect(
+    ctx.continent,
+    ctx.pathGrid,
+    T.r10SouthCliffMinX,
+    T.r10SouthCliffMaxX,
+    T.r10SouthCliffMinY,
+    T.r10SouthCliffMaxY
+  );
+  raiseBrownCliffRect(
+    ctx.continent,
+    ctx.pathGrid,
+    T.r10OutcropMinX,
+    T.r10OutcropMaxX,
+    T.r10OutcropMinY,
+    T.r10OutcropMaxY
+  );
+
+  // Enforce 100% uniform FireRed brown mountain palette across the whole Rock Tunnel / Route 10 range
+  for (let y = T.r10PaletteMinY; y <= T.r10PaletteMaxY; y++) {
+    for (let x = T.r10PaletteMinX; x <= T.r10PaletteMaxX; x++) {
+      if ((ctx.continent.heightmap[y]?.[x] ?? 0) > 0) {
+        setMountainPaletteCell(ctx.continent, x, y, 'brown');
+      }
+    }
+  }
+
+  // 3. Carve the iconic FireRed U-shaped Route 10 inland Surf river (north -> east -> south of Power Plant!)
+  carveWaterRect(
+    ctx.continent,
+    ctx.pathGrid,
+    T.r10NorthRiverMinX,
+    T.r10NorthRiverMaxX,
+    T.r10NorthRiverMinY,
+    T.r10NorthRiverMaxY
+  );
+  carveWaterRect(
+    ctx.continent,
+    ctx.pathGrid,
+    T.r10EastRiverMinX,
+    T.r10EastRiverMaxX,
+    T.r10NorthRiverMinY,
+    T.r10EastRiverMaxY
+  );
+  carveWaterRect(
+    ctx.continent,
+    ctx.pathGrid,
+    T.r10NorthRiverMinX,
+    T.r10NorthRiverMaxX,
+    T.r10SouthRiverMinY,
+    T.r10SouthRiverMaxY
+  );
+
+  // 4. Dress Route 10 North yard (fenced tall grass, NW Surf launch, ledge, PokéCenter)
+  paintRoute10NorthYardAndPokeCenter(ctx);
+
+  // 5. Golden dirt courtyard directly in front of the Power Plant leading to the east & south river banks
+  for (let y = T.r10PlantYardMinY; y <= T.r10PlantYardMaxY; y++) {
+    for (let x = T.r10PlantYardMinX; x <= T.r10PlantYardMaxX; x++) {
+      if ((ctx.continent.heightmap[y]?.[x] ?? 0) === 0) {
+        ctx.pathGrid[y]![x] = true;
+      }
+    }
+  }
+
+  // 6. Golden dirt clearing outside Rock Tunnel South descending east around outcrop into Lavender Town
+  for (let y = T.r10SouthYardMinY; y <= T.r10SouthYardMaxY; y++) {
+    for (let x = T.r10SouthYardMinX; x <= T.r10SouthYardMaxX; x++) {
+      if ((ctx.continent.heightmap[y]?.[x] ?? 0) === 0) {
+        ctx.pathGrid[y]![x] = true;
+      }
+    }
+  }
+  for (let y = T.r10SouthYardMaxY; y <= T.r10SouthRoadEndY; y++) {
+    ctx.pathGrid[y]![T.r10SouthRoadX] = true;
+    ctx.pathGrid[y]![T.r10SouthRoadX + 1] = true;
+  }
+
+  return true;
+}
+
+function dressNuggetBridgeAndWestGrass(ctx: KantoTerrainFeatureContext): void {
+  const cerulean = ctx.bp.cities.find((c) => c.id === 'cerulean');
+  if (!cerulean) return;
+
+  const bridgeX = cerulean.box.x + (cerulean.gateways.north ?? Math.floor(cerulean.box.w / 2));
+  const topY = KANTO_FEATURE_TUNING.nuggetTopY;
+  const botY = Math.min(cerulean.box.y - 5, KANTO_FEATURE_TUNING.nuggetBotY);
+  const canalMinX = bridgeX - KANTO_FEATURE_TUNING.nuggetCanalWestOffset;
+  const bridgeMinX = bridgeX - KANTO_FEATURE_TUNING.nuggetBridgeHalfW;
+  const bridgeMaxX = bridgeX + KANTO_FEATURE_TUNING.nuggetBridgeHalfW;
+  const eastBankMinX = bridgeMaxX + 1;
+  const eastBankMaxX = bridgeMaxX + KANTO_FEATURE_TUNING.nuggetEastBankW;
+  const railX = eastBankMaxX + 1;
+  const eastBayMinX = railX + 1;
+  const maxBayX =
+    eastBayMinX +
+    KANTO_FEATURE_TUNING.nuggetEastBayBaseW +
+    KANTO_FEATURE_TUNING.nuggetEastBayPeakExtra;
+
+  // Clear generic trees/props across the entire Route 24 Nugget Bridge basin
+  pruneTreesInRect(
+    ctx.trees,
+    bridgeX - KANTO_FEATURE_TUNING.nuggetGrassWestOffset - 1,
+    maxBayX + 2,
+    topY - 2,
+    botY + 2
+  );
+  prunePropsInRect(
+    ctx.wildernessProps,
+    bridgeX - KANTO_FEATURE_TUNING.nuggetGrassWestOffset,
+    maxBayX + 1,
+    topY - 1,
+    botY + 1
+  );
+  clearTallGrassInRect(ctx.tallGrassGrid, canalMinX, maxBayX, topY, botY);
+
+  // 1. Restore clean dry grass canvas before carving exact FireRed Route 24 water geometry
+  for (let y = topY - 1; y <= botY + 1; y++) {
+    for (let x = canalMinX - 1; x <= maxBayX; x++) {
+      if ((ctx.continent.heightmap[y]?.[x] ?? 0) > 0) continue;
+      setTerrainCell(ctx.continent, x, y, 'grass');
+      ctx.pathGrid[y]![x] = false;
+    }
+  }
+
+  // 2. Narrow 4-tile West Canal + 3-tile water channel directly beneath Nugget Bridge (zero square pool!)
+  for (let y = topY; y <= botY; y++) {
+    for (let x = canalMinX; x <= bridgeMaxX; x++) {
+      if ((ctx.continent.heightmap[y]?.[x] ?? 0) > 0) continue;
+      setTerrainCell(ctx.continent, x, y, 'water');
+    }
+  }
+
+  // 3. Stamp 3-tile-wide vertical golden Nugget Bridge with crisp FireRed posts over water
+  for (let y = topY; y <= botY; y++) {
+    for (let x = bridgeMinX; x <= bridgeMaxX; x++) {
+      ctx.bridgeGrid[y]![x] = true;
+      ctx.pathGrid[y]![x] = true;
+      ctx.goldenBridgeKeys.add(`${x}_${y}`);
+    }
+  }
+
+  // Flush bridge abutments onto north and south dry grass banks
+  for (const shoreY of [topY - 1, botY + 1]) {
+    for (let x = bridgeX; x <= bridgeX + 1; x++) {
+      if (ctx.continent.terrainMatrix[shoreY]?.[x] === 'grass') {
+        ctx.pathGrid[shoreY]![x] = true;
+      }
+    }
+  }
+
+  // 4. Authentic FireRed Route 24 east grass embankment + metallic railing + organic curved eastern bay
+  const midY = (topY + botY) * 0.5;
+  const halfSpanY = Math.max(1, (botY - topY) * 0.5);
+  for (let y = topY + 1; y <= botY - 1; y++) {
+    if (ctx.continent.terrainMatrix[y]?.[railX] === 'grass') {
+      ctx.wildernessProps.push({ type: 'fence_v', x: railX, y, prefabFile: CYCLING_RAIL_V });
+    }
+    const norm = Math.abs(y - midY) / halfSpanY;
+    const curveW = Math.round(
+      KANTO_FEATURE_TUNING.nuggetEastBayBaseW +
+        Math.cos(norm * Math.PI * 0.5) * KANTO_FEATURE_TUNING.nuggetEastBayPeakExtra
+    );
+    for (let x = eastBayMinX; x < eastBayMinX + curveW; x++) {
+      if ((ctx.continent.heightmap[y]?.[x] ?? 0) > 0) continue;
+      setTerrainCell(ctx.continent, x, y, 'water');
+    }
+  }
+  // Keep east embankment strictly grass (touching east side of bridge cleanly)
+  for (let y = topY; y <= botY; y++) {
+    for (let x = eastBankMinX; x <= eastBankMaxX; x++) {
+      if ((ctx.continent.heightmap[y]?.[x] ?? 0) === 0) {
+        setTerrainCell(ctx.continent, x, y, 'grass');
+      }
+    }
+  }
+
+  // 5. Iconic FireRed Route 24 west tall-grass strip across the narrow water canal from Nugget Bridge
+  const grassX0 = bridgeX - KANTO_FEATURE_TUNING.nuggetGrassWestOffset;
+  const grassX1 = grassX0 + KANTO_FEATURE_TUNING.nuggetGrassW - 1;
+  for (let y = topY + 1; y <= botY - 1; y++) {
+    for (let x = grassX0; x <= grassX1; x++) {
+      if (
+        ctx.continent.terrainMatrix[y]?.[x] === 'grass' &&
+        (ctx.continent.heightmap[y]?.[x] ?? 0) === 0 &&
+        !ctx.pathGrid[y]?.[x]
+      ) {
+        ctx.tallGrassGrid[y]![x] = true;
+      }
+    }
+  }
+}
+
+function stampCyclingLaneColumns(
+  ctx: KantoTerrainFeatureContext,
+  laneX: number,
+  y0: number,
+  y1: number
+): void {
+  for (let y = y0; y <= y1; y++) {
+    for (let dx = 0; dx < KANTO_FEATURE_TUNING.cyclingLaneW; dx++) {
+      const x = laneX + dx;
+      const terr = ctx.continent.terrainMatrix[y]?.[x];
+      if (terr !== 'grass' && terr !== 'sand') continue;
+      ctx.pathGrid[y]![x] = false;
+      ctx.tallGrassGrid[y]![x] = false;
+      const file =
+        dx === 0
+          ? CYCLING_LANE_LEFT
+          : dx === KANTO_FEATURE_TUNING.cyclingLaneW - 1
+            ? CYCLING_LANE_RIGHT
+            : CYCLING_LANE_MID;
+      ctx.wildernessProps.push({ type: 'flower', x, y, prefabFile: file });
+    }
+  }
+}
+
+function carveCyclingMedianWaterBasin(
+  ctx: KantoTerrainFeatureContext,
+  xLeft: number,
+  y0: number,
+  y1: number
+): void {
+  for (let y = y0; y <= y1; y++) {
+    for (let x = xLeft; x <= xLeft + 1; x++) {
+      if (ctx.continent.terrainMatrix[y]?.[x] === 'grass') {
+        setTerrainCell(ctx.continent, x, y, 'water');
+        ctx.pathGrid[y]![x] = false;
+        ctx.tallGrassGrid[y]![x] = false;
+      }
+    }
+  }
+}
+
+function dressCyclingRoadViaduct(ctx: KantoTerrainFeatureContext): void {
+  const r17 = ctx.bp.routes.find((r) => r.id === 'kanto_r17_cycling');
+  const vSeg = r17?.segments[0];
+  if (!vSeg) return;
+
+  const x0 = vSeg.x;
+  const x1 = vSeg.x + vSeg.w - 1;
+  const y0 = vSeg.y + KANTO_FEATURE_TUNING.cyclingTopPad;
+  const y1 = vSeg.y + vSeg.h - KANTO_FEATURE_TUNING.cyclingBottomPad;
+  if (y1 <= y0 + KANTO_FEATURE_TUNING.cyclingMinSpanH) return;
+
+  // 1. Open blue ocean flanking BOTH west & east of Cycling Road north to y=168 (respecting Celadon at x>=148, y<=171!)
+  const seaY0 = KANTO_FEATURE_TUNING.cyclingOpenSeaTopY;
+  const seaY1 = KANTO_FEATURE_TUNING.cyclingOpenSeaBotY;
+  pruneTreesInRect(
+    ctx.trees,
+    KANTO_FEATURE_TUNING.cyclingWestSeaMinX,
+    KANTO_FEATURE_TUNING.cyclingEastNarrowMaxX,
+    seaY0 - 2,
+    seaY1 + 2
+  );
+  pruneTreesInRect(
+    ctx.trees,
+    KANTO_FEATURE_TUNING.cyclingEastNarrowMaxX,
+    KANTO_FEATURE_TUNING.cyclingEastStraitMaxX,
+    KANTO_FEATURE_TUNING.cyclingOpenSeaEastWideY,
+    seaY1 + 2
+  );
+  prunePropsInRect(ctx.wildernessProps, x0 - 2, x1 + 2, y0 - 1, y1 + 1);
+  clearTallGrassInRect(ctx.tallGrassGrid, x0 - 1, x1 + 1, y0, y1);
+
+  for (let y = seaY0; y <= seaY1; y++) {
+    for (let x = KANTO_FEATURE_TUNING.cyclingWestSeaMinX; x < x0; x++) {
+      if ((ctx.continent.heightmap[y]?.[x] ?? 0) === 0 && !ctx.bridgeGrid[y]?.[x]) {
+        setTerrainCell(ctx.continent, x, y, 'water');
+      }
+    }
+    const eastMaxX =
+      y < KANTO_FEATURE_TUNING.cyclingOpenSeaEastWideY
+        ? KANTO_FEATURE_TUNING.cyclingEastNarrowMaxX
+        : KANTO_FEATURE_TUNING.cyclingEastStraitMaxX;
+    for (let x = x1 + 1; x <= eastMaxX; x++) {
+      if ((ctx.continent.heightmap[y]?.[x] ?? 0) === 0 && !ctx.bridgeGrid[y]?.[x]) {
+        setTerrainCell(ctx.continent, x, y, 'water');
+      }
+    }
+    // Keep the entire tight viaduct deck pure dry grass (ZERO thick sand beaches!)
+    for (let x = x0; x <= x1; x++) {
+      setTerrainCell(ctx.continent, x, y, 'grass');
+    }
+  }
+
+  // 2. Twin gray asphalt lanes — delay east lane below the unobstructed NE tall-grass patch!
+  const westLaneX = x0 + KANTO_FEATURE_TUNING.cyclingWestLaneOffset;
+  const eastLaneX = x0 + KANTO_FEATURE_TUNING.cyclingEastLaneOffset;
+  stampCyclingLaneColumns(ctx, westLaneX, y0, y1);
+  stampCyclingLaneColumns(ctx, eastLaneX, y0 + KANTO_FEATURE_TUNING.cyclingEastLaneGrassDelay, y1);
+
+  // 3. Unobstructed 4x6 NE FireRed tall-grass patch at the top of Route 17 (zero asphalt overlap!)
+  const grassX0 = eastLaneX - 1;
+  const grassY0 = y0 + 1;
+  for (let y = grassY0; y < grassY0 + KANTO_FEATURE_TUNING.cyclingNorthGrassH; y++) {
+    for (let x = grassX0; x < grassX0 + KANTO_FEATURE_TUNING.cyclingNorthGrassW; x++) {
+      if (ctx.continent.terrainMatrix[y]?.[x] === 'grass') {
+        ctx.tallGrassGrid[y]![x] = true;
+      }
+    }
+  }
+
+  // 4. Two 2-tile-wide rectangular blue water basins along the center median
+  const medianLeftX = westLaneX + KANTO_FEATURE_TUNING.cyclingLaneW + 1;
+  const b1Start = y0 + KANTO_FEATURE_TUNING.cyclingBasinTopOffset;
+  const b2Start = y0 + KANTO_FEATURE_TUNING.cyclingBasinMidOffset;
+  if (
+    b1Start + KANTO_FEATURE_TUNING.cyclingBasinH <
+    y1 - KANTO_FEATURE_TUNING.cyclingBasinTopGuard
+  ) {
+    carveCyclingMedianWaterBasin(
+      ctx,
+      medianLeftX,
+      b1Start,
+      b1Start + KANTO_FEATURE_TUNING.cyclingBasinH
+    );
+  }
+  if (
+    b2Start + KANTO_FEATURE_TUNING.cyclingBasinH <
+    y1 - KANTO_FEATURE_TUNING.cyclingBasinBotGuard
+  ) {
+    carveCyclingMedianWaterBasin(
+      ctx,
+      medianLeftX,
+      b2Start,
+      b2Start + KANTO_FEATURE_TUNING.cyclingBasinH
+    );
+  }
+
+  // 5. Continuous metallic guardrails + alternating red streetlamps hugging both ocean edges
+  const leftRailX = x0 + KANTO_FEATURE_TUNING.cyclingInsetLeft;
+  const rightRailX = x1 - KANTO_FEATURE_TUNING.cyclingInsetRight + 1;
+  for (let y = y0; y <= y1; y++) {
+    const isLampRow = (y - y0) % KANTO_FEATURE_TUNING.cyclingLampStride === 4;
+    if (ctx.continent.terrainMatrix[y]?.[leftRailX] === 'grass') {
+      ctx.wildernessProps.push({
+        type: 'fence_v',
+        x: leftRailX,
+        y,
+        prefabFile: isLampRow ? CYCLING_LAMP_LEFT : CYCLING_RAIL_V
+      });
+    }
+    if (ctx.continent.terrainMatrix[y]?.[rightRailX] === 'grass') {
+      ctx.wildernessProps.push({
+        type: 'fence_v',
+        x: rightRailX,
+        y,
+        prefabFile: isLampRow ? CYCLING_LAMP_RIGHT : CYCLING_RAIL_V
+      });
+    }
+  }
+
+  // 6. Compact Route 18 coastal land tall-grass patch leading into gate_cycling_south
+  for (let y = KANTO_FEATURE_TUNING.r18GrassMinY; y <= KANTO_FEATURE_TUNING.r18GrassMaxY; y++) {
+    for (let x = KANTO_FEATURE_TUNING.r18GrassMinX; x <= KANTO_FEATURE_TUNING.r18GrassMaxX; x++) {
+      if (
+        ctx.continent.terrainMatrix[y]?.[x] === 'grass' &&
+        (ctx.continent.heightmap[y]?.[x] ?? 0) === 0 &&
+        !ctx.pathGrid[y]?.[x]
+      ) {
+        ctx.tallGrassGrid[y]![x] = true;
+      }
+    }
+  }
+}
+
+/**
+ * Applies all 8 Kanto-exclusive FireRed landmark & terrain upgrades, then re-resolves
+ * mountain & coastal water autotiling so autotile defects stay strictly at 0.
+ */
+export function applyKantoTerrainAndPropFeatures(ctx: KantoTerrainFeatureContext): void {
+  dressPalletSouthCoastAndRoute21Grass(ctx);
+  dressCinnabarIslandCoast(ctx);
+  const seafoamMountainChanged = dressSeafoamIslandsBeach(ctx);
+  dressFuchsiaSouthSeaExit(ctx);
+  dressSilenceBridgeIsletsAndCottage(ctx);
+  const route10MountainChanged = dressRoute10PowerPlantAndPokeCenter(ctx);
+  dressNuggetBridgeAndWestGrass(ctx);
+  dressCyclingRoadViaduct(ctx);
+
+  if (seafoamMountainChanged || route10MountainChanged) {
+    const resolvedMountain = resolveMountainMapGrid(ctx.continent.heightmap, {
+      paletteMatrix: ctx.continent.geologicalClusters?.paletteMatrix,
+      stairs: ctx.continent.placedStairs
+    });
+    (
+      ctx.continent as { resolvedMountain: ContinentMapResult['resolvedMountain'] }
+    ).resolvedMountain = resolvedMountain;
+  }
+
+  const resolvedWater = resolveWaterCoastGrid(ctx.continent.terrainMatrix, ctx.bridgeGrid);
+  (ctx.continent as { resolvedWater: ContinentMapResult['resolvedWater'] }).resolvedWater =
+    resolvedWater;
+}
+
+function pushUniqueKantoNpc(
+  npcs: WorldNpcPlacement[],
+  occupiedKeys: Set<string>,
+  entry: {
+    readonly id: string;
+    readonly archetype: WorldNpcArchetype;
+    readonly x: number;
+    readonly y: number;
+    readonly facing: CardinalDirection;
+    readonly prefabFile?: AssetUri;
+    readonly contextTag: string;
+    readonly minDist?: number;
+  }
+): void {
+  const key = `${entry.x}_${entry.y}`;
+  if (occupiedKeys.has(key)) return;
+  const minDist = entry.minDist ?? 2;
+  if (npcs.some((n) => Math.abs(n.x - entry.x) + Math.abs(n.y - entry.y) <= minDist)) {
+    return;
+  }
+  occupiedKeys.add(key);
+  npcs.push({
+    id: entry.id,
+    archetype: entry.archetype,
+    x: entry.x,
+    y: entry.y,
+    facing: entry.facing,
+    prefabFile: entry.prefabFile ?? `npc_${entry.archetype}_${entry.facing}.png`,
+    contextTag: entry.contextTag
+  });
+}
+
+function populateSilenceBridgeNpcsAndSnorlax(
+  ctx: KantoNpcFeatureContext,
+  occupiedKeys: Set<string>
+): void {
+  const r12 = ctx.bp.routes.find((r) => r.id === 'kanto_r12_15');
+  const cb = r12?.coastalBridge;
+  if (!cb) return;
+
+  // 1. Sleeping Snorlax blocking the iconic Route 12 / Route 11 T-junction deck
+  const tForkWp = cb.branchBridgeWaypoints?.[0];
+  if (tForkWp) {
+    const snorlaxX = tForkWp.x;
+    const snorlaxY = tForkWp.y + 1;
+    if (ctx.bridgeGrid[snorlaxY]?.[snorlaxX]) {
+      for (let i = ctx.npcs.length - 1; i >= 0; i--) {
+        const n = ctx.npcs[i]!;
+        if (Math.abs(n.x - snorlaxX) <= 2 && Math.abs(n.y - snorlaxY) <= 2) {
+          occupiedKeys.delete(`${n.x}_${n.y}`);
+          ctx.npcs.splice(i, 1);
+        }
+      }
+      pushUniqueKantoNpc(ctx.npcs, occupiedKeys, {
+        id: 'kanto_r12_snorlax_sleeping',
+        archetype: 'pokemon_companion',
+        x: snorlaxX,
+        y: snorlaxY,
+        facing: 'south',
+        prefabFile: SNORLAX_SLEEPING,
+        contextTag: 'kanto_silence_bridge_snorlax',
+        minDist: 1
+      });
+    }
+  }
+
+  // 2. Classic FireRed Fisherman gauntlet: STRICTLY 1 fisherman per resting deck + spaced bridge spans
+  const wb = cb.waterBox;
+  let fisherCount = 0;
+  for (const deck of cb.restingDecks ?? []) {
+    const hasExistingDeckNpc = ctx.npcs.some(
+      (n) =>
+        n.x >= deck.x - 1 && n.x <= deck.x + deck.w && n.y >= deck.y - 1 && n.y <= deck.y + deck.h
+    );
+    if (hasExistingDeckNpc) continue;
+    const fx = deck.anchorSide === 'west' ? deck.x + 1 : deck.x + deck.w - 2;
+    const fy = deck.y + 1;
+    if (!ctx.bridgeGrid[fy]?.[fx]) continue;
+    pushUniqueKantoNpc(ctx.npcs, occupiedKeys, {
+      id: `kanto_r12_fisherman_deck_${fisherCount++}`,
+      archetype: 'fisherman',
+      x: fx,
+      y: fy,
+      facing: deck.anchorSide === 'west' ? 'west' : 'east',
+      contextTag: 'kanto_silence_bridge_fisherman',
+      minDist: KANTO_FEATURE_TUNING.fisherMinDist
+    });
+  }
+
+  const sampleYs = [wb.y + 6, wb.y + 20, wb.y + 34, wb.y + 50, wb.y + 64];
+  for (const sy of sampleYs) {
+    if (Math.abs(sy - KANTO_FEATURE_TUNING.snorlaxTForkY) <= 4) continue;
+    for (let sx = wb.x + 2; sx < wb.x + wb.w - 2; sx++) {
+      if (!ctx.bridgeGrid[sy]?.[sx]) continue;
+      const waterEast = !ctx.bridgeGrid[sy]?.[sx + 1];
+      const waterWest = !ctx.bridgeGrid[sy]?.[sx - 1];
+      if (!waterEast && !waterWest) continue;
+      pushUniqueKantoNpc(ctx.npcs, occupiedKeys, {
+        id: `kanto_r12_fisherman_span_${fisherCount++}`,
+        archetype: 'fisherman',
+        x: sx,
+        y: sy,
+        facing: waterEast ? 'east' : 'west',
+        contextTag: 'kanto_silence_bridge_fisherman',
+        minDist: KANTO_FEATURE_TUNING.fisherMinDist
+      });
+      break;
+    }
+  }
+}
+
+function populateNuggetBridgeTrainers(
+  ctx: KantoNpcFeatureContext,
+  occupiedKeys: Set<string>
+): void {
+  const cerulean = ctx.bp.cities.find((c) => c.id === 'cerulean');
+  if (!cerulean) return;
+
+  const bridgeCenterX =
+    cerulean.box.x + (cerulean.gateways.north ?? Math.floor(cerulean.box.w / 2));
+
+  const bridgeYs: number[] = [];
+  for (let y = cerulean.box.y - 2; y >= 24; y--) {
+    if (ctx.bridgeGrid[y]?.[bridgeCenterX]) {
+      bridgeYs.push(y);
+    }
+  }
+  if (bridgeYs.length < 10) return;
+
+  const roster: readonly WorldNpcArchetype[] = [
+    'bug_catcher',
+    'lass',
+    'youngster',
+    'lass',
+    'camper'
+  ];
+
+  // 5 alternating Nugget Bridge trainers along the 19-tile golden bridge
+  for (let i = 0; i < KANTO_FEATURE_TUNING.nuggetBridgeTrainerCount; i++) {
+    const idx = Math.min(bridgeYs.length - 2, 2 + i * KANTO_FEATURE_TUNING.nuggetTrainerStepY);
+    const ty = bridgeYs[idx]!;
+    const placeEast = i % 2 === 0;
+    const tx = placeEast ? bridgeCenterX + 1 : bridgeCenterX - 1;
+    const finalX = ctx.bridgeGrid[ty]?.[tx] ? tx : bridgeCenterX;
+    pushUniqueKantoNpc(ctx.npcs, occupiedKeys, {
+      id: `kanto_r24_nugget_trainer_${i + 1}`,
+      archetype: roster[i % roster.length]!,
+      x: finalX,
+      y: ty,
+      facing: placeEast ? 'west' : 'east',
+      contextTag: 'kanto_nugget_bridge_gauntlet'
+    });
+  }
+
+  // Final Rocket/Boss standing on dry grass directly past the north exit of Nugget Bridge
+  const northExitY = bridgeYs[bridgeYs.length - 1]! - 2;
+  if (ctx.continent.terrainMatrix[northExitY]?.[bridgeCenterX] === 'grass') {
+    pushUniqueKantoNpc(ctx.npcs, occupiedKeys, {
+      id: 'kanto_r24_nugget_rocket_boss',
+      archetype: 'blackbelt',
+      x: bridgeCenterX,
+      y: northExitY,
+      facing: 'south',
+      contextTag: 'kanto_nugget_bridge_gauntlet'
+    });
+  }
+}
+
+function populateCyclingRoadBikers(ctx: KantoNpcFeatureContext, occupiedKeys: Set<string>): void {
+  const r17 = ctx.bp.routes.find((r) => r.id === 'kanto_r17_cycling');
+  const vSeg = r17?.segments[0];
+  if (!vSeg) return;
+
+  const westLaneMidX = vSeg.x + KANTO_FEATURE_TUNING.cyclingWestLaneOffset + 1;
+  const eastLaneMidX = vSeg.x + KANTO_FEATURE_TUNING.cyclingEastLaneOffset + 1;
+  const y0 = vSeg.y + KANTO_FEATURE_TUNING.cyclingTopPad + 10;
+  const y1 = vSeg.y + vSeg.h - KANTO_FEATURE_TUNING.cyclingBottomPad - 6;
+
+  let bikerIdx = 0;
+  for (let y = y0; y <= y1; y += KANTO_FEATURE_TUNING.bikerSpacingY) {
+    const onWest = bikerIdx % 2 === 0;
+    const bx = onWest ? westLaneMidX : eastLaneMidX;
+    if (ctx.continent.terrainMatrix[y]?.[bx] !== 'grass') continue;
+    pushUniqueKantoNpc(ctx.npcs, occupiedKeys, {
+      id: `kanto_r17_biker_${bikerIdx + 1}`,
+      archetype: 'biker',
+      x: bx,
+      y,
+      facing: onWest ? 'east' : 'west',
+      contextTag: 'kanto_cycling_road_biker',
+      minDist: 5
+    });
+    bikerIdx++;
+  }
+}
+
+/**
+ * Populates Kanto's signature narrative overworld NPCs & Sleeping Snorlax on top of the
+ * standard Parcel-First NPC composer pass.
+ */
+export function populateKantoIconicNpcs(ctx: KantoNpcFeatureContext): void {
+  const occupiedKeys = new Set<string>(ctx.npcs.map((n) => `${n.x}_${n.y}`));
+  populateSilenceBridgeNpcsAndSnorlax(ctx, occupiedKeys);
+  populateNuggetBridgeTrainers(ctx, occupiedKeys);
+  populateCyclingRoadBikers(ctx, occupiedKeys);
+}

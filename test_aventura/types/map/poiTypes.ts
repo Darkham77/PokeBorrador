@@ -110,7 +110,10 @@ export const URBAN_BUILDING_TYPES = [
   'fan_club',
   'tower',
   'pokemon_league',
-  'checkpoint_gate'
+  'checkpoint_gate',
+  'power_plant',
+  'cinnabar_mansion',
+  'cinnabar_lab'
 ] as const;
 export type UrbanBuildingType = (typeof URBAN_BUILDING_TYPES)[number];
 

@@ -357,7 +357,7 @@ function clearBlockingSettlementPropsOnPaths(
   });
 }
 
-export function compileWildernessAndFramingLayer(
+function compileWildernessAndFramingLayer(
   options: WildernessLayerOptions
 ): WildernessAndFramingLayerResult {
   const { continent, pois, pathGrid, bridgeGrid, seed } = options;
