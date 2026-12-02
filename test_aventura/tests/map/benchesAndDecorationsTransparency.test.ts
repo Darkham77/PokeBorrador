@@ -4,6 +4,7 @@ import path from 'node:path';
 import sharp from 'sharp';
 import { describe, it, expect } from 'vitest';
 
+import { CANONICAL_ASSETS_BY_ID } from '../../logic/map/canonicalAssetsRegistry.ts';
 import { generateContinentMap } from '../../logic/map/continentGenerator.ts';
 import { placeRegionalPOIs } from '../../logic/map/poiPlacementEngine.ts';
 
@@ -59,14 +60,15 @@ describe('Benches & Decoration Assets Transparency (Phase 3)', () => {
   });
 
   it('guarantees vertical benches (poke_bench_v_left and poke_bench_v_right) exist, are 32x64px, and transparent', async () => {
-    const leftPath = path.resolve(
-      process.cwd(),
-      'test_aventura/assets/canon/props/poke_bench_v_left.png'
-    );
-    const rightPath = path.resolve(
-      process.cwd(),
-      'test_aventura/assets/canon/props/poke_bench_v_right.png'
-    );
+    const leftEntry = CANONICAL_ASSETS_BY_ID['poke_bench_v_left'];
+    const rightEntry = CANONICAL_ASSETS_BY_ID['poke_bench_v_right'];
+    expect(leftEntry).toBeDefined();
+    expect(rightEntry).toBeDefined();
+    expect(rightEntry?.sourceAssetId).toBe('poke_bench_v_left');
+    expect(rightEntry?.flipX).toBe(true);
+
+    const leftPath = path.resolve(process.cwd(), 'test_aventura/assets', leftEntry!.runtimePath);
+    const rightPath = path.resolve(process.cwd(), 'test_aventura/assets', rightEntry!.runtimePath);
     expect(fs.existsSync(leftPath)).toBe(true);
     expect(fs.existsSync(rightPath)).toBe(true);
 

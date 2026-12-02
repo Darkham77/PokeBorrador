@@ -48,6 +48,7 @@ import type { GroundItemPlacement } from '../../types/map/routeDesignTypes.ts';
 import type { MapLayerVisibilityRecord } from '../../types/map/studioEditorTypes.ts';
 import { clampDirtyBounds, expandDirtyBounds } from '../utils/gridGeometryUtils.ts';
 import { collectStandingDepthEntities } from './canvasDepthEntityCollector.ts';
+import { encodeFlippedSpriteKey } from './canvasImageLoader.ts';
 import { renderBaseTerrainAndCliffs } from './canvasTerrainPathBlitter.ts';
 import type { ContinentMapResult } from './continentGenerator.ts';
 import type { MacroBiome } from './macroBiomeSynthesizer.ts';
@@ -383,7 +384,15 @@ function renderGroundDecalProps(
     }
     if (buildingFootprintMask[prop.y]?.[prop.x]) continue;
     if ((continent.heightmap[prop.y]?.[prop.x] ?? 0) !== 0) continue;
-    addBlit(prop.prefabFile, prop.x * CANVAS_TILE_SIZE, prop.y * CANVAS_TILE_SIZE);
+    addBlit(
+      encodeFlippedSpriteKey(prop.prefabFile, {
+        flipX: prop.flipX,
+        flipY: prop.flipY,
+        rotationDeg: prop.rotationDeg
+      }),
+      prop.x * CANVAS_TILE_SIZE,
+      prop.y * CANVAS_TILE_SIZE
+    );
   }
 }
 
@@ -488,7 +497,15 @@ function emitAllMapBlitLayers(ctx: EmitMapLayersContext): void {
   });
 
   for (const entity of standingEntities) {
-    addBlit(entity.file, entity.px, entity.py);
+    addBlit(
+      encodeFlippedSpriteKey(entity.file, {
+        flipX: entity.flipX,
+        flipY: entity.flipY,
+        rotationDeg: entity.rotationDeg
+      }),
+      entity.px,
+      entity.py
+    );
   }
 }
 

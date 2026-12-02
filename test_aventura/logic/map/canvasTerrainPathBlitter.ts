@@ -903,9 +903,12 @@ export function renderBaseTerrainAndCliffs(ctx: TerrainPathBlitContext): void {
     }
   };
 
-  for (let r = renderBounds.minY; r <= renderBounds.maxY; r++) {
-    for (let c = renderBounds.minX; c <= renderBounds.maxX; c++) {
-      renderCellBaseTerrain(r, c);
+  const baseVis = options?.layerVisibility;
+  if (!baseVis || baseVis.terrain) {
+    for (let r = renderBounds.minY; r <= renderBounds.maxY; r++) {
+      for (let c = renderBounds.minX; c <= renderBounds.maxX; c++) {
+        renderCellBaseTerrain(r, c);
+      }
     }
   }
 
@@ -1118,6 +1121,43 @@ export function renderBaseTerrainAndCliffs(ctx: TerrainPathBlitContext): void {
         if (poiReachablePathKeys.has(key)) continue;
         poiReachablePathKeys.add(key);
         pathSeedQueue.push(key);
+      }
+    }
+  }
+  // In bounded chunk mode, interurban roads entering from outside `allocBounds` are anchored to
+  // distant POIs beyond this chunk window; seed the BFS from perimeter road/bridge/sand cells.
+  if (isBoundedMode) {
+    const seedBoundaryCell = (r: number, c: number): void => {
+      if (
+        !unifiedPathGrid[r]?.[c] &&
+        !bridgeGrid?.[r]?.[c] &&
+        continent.terrainMatrix[r]?.[c] !== 'sand'
+      ) {
+        return;
+      }
+      const key = r * W + c;
+      if (poiReachablePathKeys.has(key)) return;
+      poiReachablePathKeys.add(key);
+      pathSeedQueue.push(key);
+    };
+    if (allocBounds.minY > 0) {
+      for (let c = allocBounds.minX; c <= allocBounds.maxX; c++) {
+        seedBoundaryCell(allocBounds.minY, c);
+      }
+    }
+    if (allocBounds.maxY < H - 1) {
+      for (let c = allocBounds.minX; c <= allocBounds.maxX; c++) {
+        seedBoundaryCell(allocBounds.maxY, c);
+      }
+    }
+    if (allocBounds.minX > 0) {
+      for (let r = allocBounds.minY; r <= allocBounds.maxY; r++) {
+        seedBoundaryCell(r, allocBounds.minX);
+      }
+    }
+    if (allocBounds.maxX < W - 1) {
+      for (let r = allocBounds.minY; r <= allocBounds.maxY; r++) {
+        seedBoundaryCell(r, allocBounds.maxX);
       }
     }
   }

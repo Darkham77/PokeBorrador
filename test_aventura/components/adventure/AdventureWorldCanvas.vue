@@ -16,7 +16,16 @@
 
 import type { DisplayText } from '@francogp/auditor';
 import { gsap } from 'gsap';
-import { computed, onActivated, onDeactivated, onMounted, onUnmounted, ref, watch } from 'vue';
+import {
+  computed,
+  onActivated,
+  onDeactivated,
+  onMounted,
+  onUnmounted,
+  ref,
+  useTemplateRef,
+  watch
+} from 'vue';
 
 import {
   CANVAS_TILE_SIZE,
@@ -105,11 +114,11 @@ const emit = defineEmits<{
 
 const store = useRegionalContinentStudioStore();
 
-const viewportRef = ref<HTMLElement | null>(null);
-const canvasRef = ref<HTMLCanvasElement | null>(null);
-const worldOverlayRef = ref<HTMLElement | null>(null);
-const playerTokenRef = ref<HTMLElement | null>(null);
-const playerSpriteImgRef = ref<HTMLImageElement | null>(null);
+const viewportRef = useTemplateRef<HTMLElement>('viewportRef');
+const canvasRef = useTemplateRef<HTMLCanvasElement>('canvasRef');
+const worldOverlayRef = useTemplateRef<HTMLElement>('worldOverlayRef');
+const playerTokenRef = useTemplateRef<HTMLElement>('playerTokenRef');
+const playerSpriteImgRef = useTemplateRef<HTMLImageElement>('playerSpriteImgRef');
 const viewportWidth = ref<number>(0);
 const viewportHeight = ref<number>(0);
 
@@ -855,6 +864,7 @@ defineExpose({
       >
         <div
           v-for="(box, boxIdx) in props.currentLocationBoxes"
+          :id="`current-location-box-${boxIdx}`"
           :key="`cur-box-${boxIdx}-${box.x}-${box.y}`"
           role="button"
           tabindex="0"
@@ -893,8 +903,8 @@ defineExpose({
             v-if="props.discoveredSet.has(node.id) && (node.hasPokecenter || node.hasGym)"
             class="adventure-poi-pin-services"
           >
-            <span v-if="node.hasPokecenter" title="Centro Pokémon">🏥</span>
-            <span v-if="node.hasGym" title="Gimnasio">🏟️</span>
+            <span v-if="node.hasPokecenter" class="emoji" title="Centro Pokémon">🏥</span>
+            <span v-if="node.hasGym" class="emoji" title="Gimnasio">🏟️</span>
           </span>
         </button>
       </div>
@@ -919,7 +929,7 @@ defineExpose({
           @click.stop="handleBuildingHotspotClick(hotspot)"
         >
           <span class="adventure-building-badge">
-            <span>{{ hotspot.icon }}</span>
+            <span class="emoji">{{ hotspot.icon }}</span>
             <span>{{ hotspot.label }}</span>
           </span>
         </button>
@@ -949,6 +959,7 @@ defineExpose({
               class="adventure-sprite-img is-companion"
               width="30"
               height="30"
+              draggable="false"
             />
           </div>
           <div id="player-sprite">
@@ -959,6 +970,7 @@ defineExpose({
               class="adventure-sprite-img"
               width="44"
               height="44"
+              draggable="false"
             />
           </div>
         </div>
@@ -1003,7 +1015,10 @@ defineExpose({
 
     <!-- Generation Loading Overlay -->
     <div v-if="store.isGenerating || !store.continentMap" class="adventure-viewport-loading">
-      <span>🗺️ {{ store.generationStatusMessage || 'Generando continente...' }}</span>
+      <span class="adventure-loading-label">
+        <span class="emoji">🗺️</span>
+        <span>{{ store.generationStatusMessage || 'Generando continente...' }}</span>
+      </span>
       <span v-if="store.generationProgress > 0">{{ store.generationProgress }}%</span>
     </div>
   </main>
@@ -1015,9 +1030,10 @@ defineExpose({
 .adventure-world-viewport {
   position: relative;
   background-color: var(--darker);
-  flex: 1 1 auto;
+  flex: 1 1 0;
   inline-size: 100%;
-  block-size: calc(100dvh - 64px);
+  min-block-size: 0;
+  block-size: 100%;
   overflow: clip;
   touch-action: none;
   cursor: grab;
@@ -1300,6 +1316,12 @@ defineExpose({
   pointer-events: none;
 }
 
+.adventure-loading-label {
+  display: inline-flex;
+  align-items: center;
+  gap: $spacing-xs;
+}
+
 .adventure-sprite-img {
   display: block;
   inline-size: auto;
@@ -1307,6 +1329,8 @@ defineExpose({
   aspect-ratio: 1 / 1;
   object-fit: contain;
   image-rendering: pixelated;
+  user-select: none;
+  -webkit-user-drag: none;
 
   &.is-companion {
     block-size: 30px;

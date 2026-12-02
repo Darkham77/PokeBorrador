@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, onMounted, watch } from 'vue';
+import { ref, onMounted, useTemplateRef, watch } from 'vue';
 
 import { STRUCTURE_TEMPLATES, getStructureTemplate } from '../../config/mapStructures';
 import {
@@ -72,7 +72,7 @@ const newTilesDownloaded = ref<number>(0);
 const cacheHits = ref<number>(0);
 
 // DOM Elements & In-Memory Cache
-const canvasRef = ref<HTMLCanvasElement | null>(null);
+const canvasRef = useTemplateRef<HTMLCanvasElement>('canvasRef');
 const currentMap = ref<GeneratedMap | null>(null);
 const imageCache = new Map<string, HTMLImageElement>();
 
@@ -377,7 +377,7 @@ onMounted(() => {
     <!-- Header Bar -->
     <div class="viewer-header">
       <div class="title-group">
-        <span class="icon">🗺️</span>
+        <span class="emoji icon">🗺️</span>
         <h3 class="viewer-title">VISOR PROCEDURAL DE MAPAS GBA (v2.1)</h3>
       </div>
       <div class="badge-status" :class="{ ready: !isGenerating && !isLoadingRegistry }">
@@ -414,7 +414,7 @@ onMounted(() => {
             title="Semilla Aleatoria"
             @click="randomizeSeed"
           >
-            <span class="icon">🎲</span>
+            <span class="emoji icon">🎲</span>
           </button>
         </div>
       </div>
@@ -452,7 +452,7 @@ onMounted(() => {
         :disabled="isGenerating || isLoadingRegistry"
         @click="generateAndRender"
       >
-        <span class="icon">⚡</span> GENERAR MAPA
+        <span class="emoji icon">⚡</span> GENERAR MAPA
       </button>
 
       <!-- Map Mode Selector -->
@@ -502,7 +502,7 @@ onMounted(() => {
     <!-- Structure Stamping Bar -->
     <div class="stamping-toolbar">
       <div class="stamping-title">
-        <span><span class="icon">🏛️</span> Estampar Estructura:</span>
+        <span><span class="emoji icon">🏛️</span> Estampar Estructura:</span>
       </div>
       <div class="stamping-controls">
         <select
@@ -586,7 +586,7 @@ onMounted(() => {
       </div>
       <div v-if="showEntities" class="legend-group">
         <span class="legend-badge leg-warp">W: Warp</span>
-        <span class="legend-badge leg-spawn"><span class="icon">★</span>/S: Spawn</span>
+        <span class="legend-badge leg-spawn"><span class="emoji icon">★</span>/S: Spawn</span>
       </div>
     </div>
   </div>
@@ -809,8 +809,8 @@ onMounted(() => {
 
 .canvas-viewport {
   display: flex;
-  justify-content: center;
-  align-items: center;
+  justify-content: safe center;
+  align-items: safe center;
   min-height: 380px;
   padding: 12px;
   border: 1px solid var(--slate-800);
@@ -821,10 +821,17 @@ onMounted(() => {
   .map-canvas {
     max-width: 100%;
     max-height: 520px;
+    margin: auto;
     border: 2px solid var(--blue-500);
     border-radius: $radius-sm;
     image-rendering: pixelated;
     box-shadow: var(--shadow-card);
+  }
+
+  @media (width <= 768px) {
+    justify-content: flex-start;
+    align-items: flex-start;
+    min-height: 260px;
   }
 }
 
@@ -844,7 +851,7 @@ onMounted(() => {
     gap: $spacing-xs;
 
     .diag-label {
-      color: var(--slate-500);
+      color: var(--slate-400);
     }
 
     .diag-value {
@@ -863,9 +870,14 @@ onMounted(() => {
 
   .legend-group {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: $spacing-sm;
     margin-left: auto;
+
+    @media (width <= 768px) {
+      margin-left: 0;
+    }
 
     .legend-badge {
       padding: 2px 6px;

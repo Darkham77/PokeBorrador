@@ -61,7 +61,7 @@ export interface WaterCoastBrushSet {
 }
 
 export const CANONICAL_LAKE_SHORE_BRUSH: Readonly<WaterCoastBrushSet> = {
-  center: 'poke_water.png',
+  center: 'poke_water_ocean_center.png',
   edgeNorth: 'poke_water_shore_t.png',
   edgeSouth: 'poke_water_shore_b.png',
   edgeWest: 'poke_water_shore_l.png',
@@ -96,7 +96,7 @@ export const CANONICAL_OCEAN_SHORE_BRUSH: Readonly<WaterCoastBrushSet> =
   CANONICAL_SAND_OCEAN_SHORE_BRUSH; // alias-ok
 
 export const CANONICAL_SAND_BEACH_BRUSH: Readonly<WaterCoastBrushSet> = {
-  center: 'poke_sand_center.png',
+  center: 'poke_sand_water_center.png',
   edgeNorth: 'poke_sand_edge_n.png',
   edgeSouth: 'poke_sand_edge_s.png',
   edgeWest: 'poke_sand_edge_w.png',

@@ -1,82 +1,5 @@
 [
   {
-    "id": "daycare_cottage",
-    "category": "buildings",
-    "name": "Daycare Cottage",
-    "runtimePath": "canon/buildings/daycare_cottage.png",
-    "pixelDimensions": {
-      "w": 160,
-      "h": 160
-    },
-    "tileDimensions": {
-      "w": 5,
-      "h": 5
-    },
-    "sourceImage": null,
-    "sourceRect": null,
-    "collisionMask": [
-      [1, 1, 1, 1, 1],
-      [1, 1, 1, 1, 1],
-      [1, 1, 1, 1, 1],
-      [1, 1, 1, 1, 1],
-      [1, 1, 1, 1, 1]
-    ],
-    "usageStatus": "unused",
-    "referencedIn": []
-  },
-  {
-    "id": "daycare_long_ranch",
-    "category": "buildings",
-    "name": "Daycare Long Ranch",
-    "runtimePath": "canon/buildings/daycare_long_ranch.png",
-    "pixelDimensions": {
-      "w": 192,
-      "h": 128
-    },
-    "tileDimensions": {
-      "w": 6,
-      "h": 4
-    },
-    "sourceImage": null,
-    "sourceRect": null,
-    "collisionMask": [
-      [1, 1, 1, 1, 1, 1],
-      [1, 1, 1, 1, 1, 1],
-      [1, 1, 1, 1, 1, 1],
-      [1, 1, 1, 1, 1, 1]
-    ],
-    "usageStatus": "unused",
-    "referencedIn": []
-  },
-  {
-    "id": "game_corner",
-    "category": "buildings",
-    "name": "Game Corner",
-    "runtimePath": "canon/buildings/game_corner.png",
-    "pixelDimensions": {
-      "w": 224,
-      "h": 160
-    },
-    "tileDimensions": {
-      "w": 7,
-      "h": 5
-    },
-    "sourceImage": null,
-    "sourceRect": null,
-    "collisionMask": [
-      [1, 1, 1, 1, 1, 1, 1],
-      [1, 1, 1, 1, 1, 1, 1],
-      [1, 1, 1, 1, 1, 1, 1],
-      [1, 1, 1, 1, 1, 1, 1],
-      [1, 1, 1, 1, 1, 1, 1]
-    ],
-    "usageStatus": "used",
-    "referencedIn": [
-      "test_aventura/logic/map/organicCityEngine.ts",
-      "test_aventura/logic/map/parcelCityGridTypologies.ts"
-    ]
-  },
-  {
     "id": "gatehouse_route",
     "category": "buildings",
     "name": "Canonical 2-Story Route Checkpoint Gatehouse",
@@ -205,88 +128,11 @@
     "referencedIn": [
       "test_aventura/logic/map/continent/parametricContinentGenerator.ts",
       "test_aventura/logic/map/continent/svgRouteAdapter.ts",
+      "test_aventura/logic/map/continentEntityEditorEngine.ts",
       "test_aventura/logic/map/organicCityEngine.ts",
       "test_aventura/logic/map/parcelCityComposer.ts",
       "test_aventura/logic/map/parcelCityGridTypologies.ts",
       "test_aventura/logic/map/parcelCityOrganicTypologies.ts"
-    ]
-  },
-  {
-    "id": "gym_gold",
-    "category": "buildings",
-    "name": "Official Pokémon League Gold Gym",
-    "runtimePath": "canon/buildings/gym_gold.png",
-    "pixelDimensions": {
-      "w": 192,
-      "h": 160
-    },
-    "tileDimensions": {
-      "w": 6,
-      "h": 5
-    },
-    "sourceImage": null,
-    "sourceRect": null,
-    "doorOffsets": [
-      {
-        "dx": 2,
-        "dy": 4
-      },
-      {
-        "dx": 3,
-        "dy": 4
-      }
-    ],
-    "collisionMask": [
-      [1, 1, 1, 1, 1, 1],
-      [1, 1, 1, 1, 1, 1],
-      [1, 1, 1, 1, 1, 1],
-      [1, 1, 1, 1, 1, 1],
-      [1, 1, 1, 0, 1, 1]
-    ],
-    "usageStatus": "used",
-    "referencedIn": [
-      "test_aventura/logic/map/organicCityEngine.ts",
-      "test_aventura/logic/map/parcelCityComposer.ts",
-      "test_aventura/logic/map/parcelCityGridTypologies.ts",
-      "test_aventura/logic/map/parcelCityOrganicTypologies.ts"
-    ]
-  },
-  {
-    "id": "house_blue",
-    "category": "buildings",
-    "name": "Wide Modern Cyan-Blue Residence",
-    "runtimePath": "canon/buildings/house_blue.png",
-    "pixelDimensions": {
-      "w": 192,
-      "h": 128
-    },
-    "tileDimensions": {
-      "w": 6,
-      "h": 4
-    },
-    "sourceImage": "firered_buildings.png",
-    "sourceRect": {
-      "x": 395,
-      "y": 24,
-      "w": 96,
-      "h": 56
-    },
-    "doorOffsets": [
-      {
-        "dx": 1,
-        "dy": 3
-      }
-    ],
-    "collisionMask": [
-      [1, 1, 1, 1, 1, 1],
-      [1, 1, 1, 1, 1, 1],
-      [1, 1, 1, 1, 1, 1],
-      [1, 1, 0, 1, 1, 1]
-    ],
-    "usageStatus": "used",
-    "referencedIn": [
-      "test_aventura/logic/map/organicCityEngine.ts",
-      "test_aventura/logic/map/parcelCityPalettes.ts"
     ]
   },
   {
@@ -438,30 +284,6 @@
     ]
   },
   {
-    "id": "house_green_bungalow",
-    "category": "buildings",
-    "name": "House Green Bungalow",
-    "runtimePath": "canon/buildings/house_green_bungalow.png",
-    "pixelDimensions": {
-      "w": 160,
-      "h": 128
-    },
-    "tileDimensions": {
-      "w": 5,
-      "h": 4
-    },
-    "sourceImage": null,
-    "sourceRect": null,
-    "collisionMask": [
-      [1, 1, 1, 1, 1],
-      [1, 1, 1, 1, 1],
-      [1, 1, 1, 1, 1],
-      [1, 1, 1, 1, 1]
-    ],
-    "usageStatus": "unused",
-    "referencedIn": []
-  },
-  {
     "id": "house_green_plain",
     "category": "buildings",
     "name": "Green Pitched Roof Residence",
@@ -535,72 +357,12 @@
     ],
     "usageStatus": "used",
     "referencedIn": [
-      "test_aventura/logic/map/organicCityEngine.ts",
-      "test_aventura/logic/map/parcelCityPalettes.ts"
-    ]
-  },
-  {
-    "id": "house_orange",
-    "category": "buildings",
-    "name": "Orange Pitched Roof Homestead",
-    "runtimePath": "canon/buildings/house_orange.png",
-    "pixelDimensions": {
-      "w": 128,
-      "h": 128
-    },
-    "tileDimensions": {
-      "w": 4,
-      "h": 4
-    },
-    "sourceImage": "firered_buildings.png",
-    "sourceRect": {
-      "x": 507,
-      "y": 25,
-      "w": 64,
-      "h": 64
-    },
-    "doorOffsets": [
-      {
-        "dx": 3,
-        "dy": 3
-      }
-    ],
-    "collisionMask": [
-      [1, 1, 1, 1],
-      [1, 1, 1, 1],
-      [1, 1, 1, 1],
-      [1, 1, 1, 0]
-    ],
-    "usageStatus": "used",
-    "referencedIn": [
+      "test_aventura/logic/map/canvasDepthEntityCollector.ts",
       "test_aventura/logic/map/cityVignetteRegistry.ts",
       "test_aventura/logic/map/organicCityEngine.ts",
-      "test_aventura/logic/map/parcelCityPalettes.ts"
+      "test_aventura/logic/map/parcelCityPalettes.ts",
+      "test_aventura/logic/map/parcelRouteMarineEngine.ts"
     ]
-  },
-  {
-    "id": "house_orange_planters",
-    "category": "buildings",
-    "name": "House Orange Planters",
-    "runtimePath": "canon/buildings/house_orange_planters.png",
-    "pixelDimensions": {
-      "w": 128,
-      "h": 128
-    },
-    "tileDimensions": {
-      "w": 4,
-      "h": 4
-    },
-    "sourceImage": null,
-    "sourceRect": null,
-    "collisionMask": [
-      [1, 1, 1, 1],
-      [1, 1, 1, 1],
-      [1, 1, 1, 1],
-      [1, 1, 1, 1]
-    ],
-    "usageStatus": "unused",
-    "referencedIn": []
   },
   {
     "id": "house_pallet_blue",
@@ -714,182 +476,6 @@
       "test_aventura/logic/map/parcelCityGridTypologies.ts",
       "test_aventura/logic/map/parcelCityPalettes.ts"
     ]
-  },
-  {
-    "id": "house_purple",
-    "category": "buildings",
-    "name": "Lavender Purple Roof Residence",
-    "runtimePath": "canon/buildings/house_purple.png",
-    "pixelDimensions": {
-      "w": 160,
-      "h": 128
-    },
-    "tileDimensions": {
-      "w": 5,
-      "h": 4
-    },
-    "sourceImage": "firered_buildings.png",
-    "sourceRect": {
-      "x": 579,
-      "y": 25,
-      "w": 80,
-      "h": 56
-    },
-    "doorOffsets": [
-      {
-        "dx": 2,
-        "dy": 3
-      }
-    ],
-    "collisionMask": [
-      [1, 1, 1, 1, 1],
-      [1, 1, 1, 1, 1],
-      [1, 1, 1, 1, 1],
-      [1, 1, 0, 1, 1]
-    ],
-    "usageStatus": "used",
-    "referencedIn": [
-      "test_aventura/logic/map/cityVignetteRegistry.ts",
-      "test_aventura/logic/map/parcelCityPalettes.ts"
-    ]
-  },
-  {
-    "id": "house_purple_cottage",
-    "category": "buildings",
-    "name": "House Purple Cottage",
-    "runtimePath": "canon/buildings/house_purple_cottage.png",
-    "pixelDimensions": {
-      "w": 160,
-      "h": 128
-    },
-    "tileDimensions": {
-      "w": 5,
-      "h": 4
-    },
-    "sourceImage": null,
-    "sourceRect": null,
-    "collisionMask": [
-      [1, 1, 1, 1, 1],
-      [1, 1, 1, 1, 1],
-      [1, 1, 1, 1, 1],
-      [1, 1, 1, 1, 1]
-    ],
-    "usageStatus": "used",
-    "referencedIn": [
-      "test_aventura/logic/map/canvasDepthEntityCollector.ts",
-      "test_aventura/logic/map/parcelRouteMarineEngine.ts"
-    ]
-  },
-  {
-    "id": "house_red",
-    "category": "buildings",
-    "name": "House Red",
-    "runtimePath": "canon/buildings/house_red.png",
-    "pixelDimensions": {
-      "w": 160,
-      "h": 160
-    },
-    "tileDimensions": {
-      "w": 5,
-      "h": 5
-    },
-    "sourceImage": null,
-    "sourceRect": null,
-    "collisionMask": [
-      [1, 1, 1, 1, 1],
-      [1, 1, 1, 1, 1],
-      [1, 1, 1, 1, 1],
-      [1, 1, 1, 1, 1],
-      [1, 1, 1, 1, 1]
-    ],
-    "usageStatus": "unused",
-    "referencedIn": []
-  },
-  {
-    "id": "house_twostory_greenroof",
-    "category": "buildings",
-    "name": "House Twostory Greenroof",
-    "runtimePath": "canon/buildings/house_twostory_greenroof.png",
-    "pixelDimensions": {
-      "w": 128,
-      "h": 160
-    },
-    "tileDimensions": {
-      "w": 4,
-      "h": 5
-    },
-    "sourceImage": null,
-    "sourceRect": null,
-    "collisionMask": [
-      [1, 1, 1, 1],
-      [1, 1, 1, 1],
-      [1, 1, 1, 1],
-      [1, 1, 1, 1],
-      [1, 1, 1, 1]
-    ],
-    "usageStatus": "unused",
-    "referencedIn": []
-  },
-  {
-    "id": "house_twostory_red",
-    "category": "buildings",
-    "name": "Suburban Two-Story Red Residence",
-    "runtimePath": "canon/buildings/house_twostory_red.png",
-    "pixelDimensions": {
-      "w": 160,
-      "h": 160
-    },
-    "tileDimensions": {
-      "w": 5,
-      "h": 5
-    },
-    "sourceImage": "firered_buildings.png",
-    "sourceRect": {
-      "x": 208,
-      "y": 22,
-      "w": 80,
-      "h": 72
-    },
-    "doorOffsets": [
-      {
-        "dx": 1,
-        "dy": 4
-      }
-    ],
-    "collisionMask": [
-      [1, 1, 1, 1, 1],
-      [1, 1, 1, 1, 1],
-      [1, 1, 1, 1, 1],
-      [1, 1, 1, 1, 1],
-      [1, 1, 0, 1, 1]
-    ],
-    "usageStatus": "used",
-    "referencedIn": ["test_aventura/logic/map/parcelCityPalettes.ts"]
-  },
-  {
-    "id": "house_twostory_urban",
-    "category": "buildings",
-    "name": "House Twostory Urban",
-    "runtimePath": "canon/buildings/house_twostory_urban.png",
-    "pixelDimensions": {
-      "w": 128,
-      "h": 160
-    },
-    "tileDimensions": {
-      "w": 4,
-      "h": 5
-    },
-    "sourceImage": null,
-    "sourceRect": null,
-    "collisionMask": [
-      [1, 1, 1, 1],
-      [1, 1, 1, 1],
-      [1, 1, 1, 1],
-      [1, 1, 1, 1],
-      [1, 1, 1, 1]
-    ],
-    "usageStatus": "unused",
-    "referencedIn": []
   },
   {
     "id": "house_vermilion_ranch",
@@ -1052,31 +638,6 @@
     ]
   },
   {
-    "id": "mansion_school",
-    "category": "buildings",
-    "name": "Mansion School",
-    "runtimePath": "canon/buildings/mansion_school.png",
-    "pixelDimensions": {
-      "w": 224,
-      "h": 160
-    },
-    "tileDimensions": {
-      "w": 7,
-      "h": 5
-    },
-    "sourceImage": null,
-    "sourceRect": null,
-    "collisionMask": [
-      [1, 1, 1, 1, 1, 1, 1],
-      [1, 1, 1, 1, 1, 1, 1],
-      [1, 1, 1, 1, 1, 1, 1],
-      [1, 1, 1, 1, 1, 1, 1],
-      [1, 1, 1, 1, 1, 1, 1]
-    ],
-    "usageStatus": "unused",
-    "referencedIn": []
-  },
-  {
     "id": "poke_battle_arena",
     "category": "buildings",
     "name": "Battle Frontier Dojo Arena",
@@ -1112,35 +673,6 @@
       [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
       [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
       [1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1]
-    ],
-    "usageStatus": "unused",
-    "referencedIn": []
-  },
-  {
-    "id": "poke_battle_dome",
-    "category": "buildings",
-    "name": "Battle Dome",
-    "runtimePath": "canon/buildings/poke_battle_dome.png",
-    "pixelDimensions": {
-      "w": 448,
-      "h": 288
-    },
-    "tileDimensions": {
-      "w": 14,
-      "h": 9
-    },
-    "sourceImage": null,
-    "sourceRect": null,
-    "collisionMask": [
-      [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
-      [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
-      [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
-      [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
-      [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
-      [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
-      [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
-      [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
-      [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]
     ],
     "usageStatus": "unused",
     "referencedIn": []
@@ -1801,48 +1333,6 @@
     ]
   },
   {
-    "id": "poke_league_checkpoint_gate",
-    "category": "buildings",
-    "name": "Pokémon League Checkpoint Gatehouse Portico",
-    "runtimePath": "canon/buildings/poke_league_checkpoint_gate.png",
-    "pixelDimensions": {
-      "w": 192,
-      "h": 224
-    },
-    "tileDimensions": {
-      "w": 6,
-      "h": 7
-    },
-    "sourceImage": "firered_tileset_1.png",
-    "sourceRect": {
-      "x": 459,
-      "y": 126,
-      "w": 96,
-      "h": 112
-    },
-    "doorOffsets": [
-      {
-        "dx": 2,
-        "dy": 6
-      },
-      {
-        "dx": 3,
-        "dy": 6
-      }
-    ],
-    "collisionMask": [
-      [1, 1, 1, 1, 1, 1],
-      [1, 1, 1, 1, 1, 1],
-      [1, 1, 1, 1, 1, 1],
-      [1, 1, 1, 1, 1, 1],
-      [1, 1, 0, 0, 1, 1],
-      [1, 1, 0, 0, 1, 1],
-      [1, 1, 0, 0, 1, 1]
-    ],
-    "usageStatus": "used",
-    "referencedIn": ["test_aventura/logic/map/cityLayoutEngine.ts"]
-  },
-  {
     "id": "poke_league_grand_staircase",
     "category": "buildings",
     "name": "Pokémon League Grand Monumental Staircase",
@@ -2049,7 +1539,7 @@
     "id": "poke_port_vermilion_gate_north",
     "category": "buildings",
     "name": "Vermilion Port Pier Entrance Gate (North)",
-    "runtimePath": "canon/buildings/poke_port_vermilion_gate_north.png",
+    "runtimePath": "canon/buildings/poke_port_vermilion_gate.png",
     "pixelDimensions": {
       "w": 224,
       "h": 192
@@ -2080,13 +1570,16 @@
       [1, 1, 1, 1, 1, 1, 1]
     ],
     "usageStatus": "used",
-    "referencedIn": ["test_aventura/logic/map/canvasLandmarkRenderer.ts"]
+    "referencedIn": ["test_aventura/logic/map/canvasLandmarkRenderer.ts"],
+    "sourceAssetId": "poke_port_vermilion_gate",
+    "flipX": true,
+    "flipY": true
   },
   {
     "id": "poke_port_vermilion_gate_west",
     "category": "buildings",
     "name": "Vermilion Port Pier Entrance Gate (West)",
-    "runtimePath": "canon/buildings/poke_port_vermilion_gate_west.png",
+    "runtimePath": "canon/buildings/poke_port_vermilion_gate_east.png",
     "pixelDimensions": {
       "w": 192,
       "h": 224
@@ -2118,7 +1611,10 @@
       [1, 1, 1, 1, 1, 1]
     ],
     "usageStatus": "used",
-    "referencedIn": ["test_aventura/logic/map/canvasLandmarkRenderer.ts"]
+    "referencedIn": ["test_aventura/logic/map/canvasLandmarkRenderer.ts"],
+    "sourceAssetId": "poke_port_vermilion_gate_east",
+    "flipX": true,
+    "flipY": true
   },
   {
     "id": "poke_safari_zone_gate",
@@ -2224,6 +1720,7 @@
     "referencedIn": [
       "test_aventura/logic/map/continent/canonicalKantoFeatures.ts",
       "test_aventura/logic/map/continent/canonicalKantoLandmarks.ts",
+      "test_aventura/logic/map/continentEntityEditorEngine.ts",
       "test_aventura/logic/map/organicCityEngine.ts",
       "test_aventura/logic/map/parcelCityComposer.ts",
       "test_aventura/logic/map/parcelCityGridTypologies.ts",
@@ -2264,6 +1761,7 @@
     ],
     "usageStatus": "used",
     "referencedIn": [
+      "test_aventura/logic/map/continentEntityEditorEngine.ts",
       "test_aventura/logic/map/organicCityEngine.ts",
       "test_aventura/logic/map/parcelCityComposer.ts",
       "test_aventura/logic/map/parcelCityGridTypologies.ts",
@@ -2315,6 +1813,7 @@
       "test_aventura/logic/map/continent/continentalCorridorCarver.ts",
       "test_aventura/logic/map/continent/continentalSettlementCompiler.ts",
       "test_aventura/logic/map/continent/routeGatePlacementEngine.ts",
+      "test_aventura/logic/map/continentEntityEditorEngine.ts",
       "test_aventura/logic/map/parcelBoxWorldEngine.ts",
       "test_aventura/logic/map/parcelCityComposer.ts",
       "test_aventura/logic/map/parcelFreeLayout256.ts",
@@ -2372,57 +1871,6 @@
       "test_aventura/logic/map/parcelNpcComposer.ts",
       "test_aventura/logic/map/parcelOccupancyBoard.ts"
     ]
-  },
-  {
-    "id": "silph_tower",
-    "category": "buildings",
-    "name": "Silph Tower",
-    "runtimePath": "canon/buildings/silph_tower.png",
-    "pixelDimensions": {
-      "w": 288,
-      "h": 224
-    },
-    "tileDimensions": {
-      "w": 9,
-      "h": 7
-    },
-    "sourceImage": null,
-    "sourceRect": null,
-    "collisionMask": [
-      [1, 1, 1, 1, 1, 1, 1, 1, 1],
-      [1, 1, 1, 1, 1, 1, 1, 1, 1],
-      [1, 1, 1, 1, 1, 1, 1, 1, 1],
-      [1, 1, 1, 1, 1, 1, 1, 1, 1],
-      [1, 1, 1, 1, 1, 1, 1, 1, 1],
-      [1, 1, 1, 1, 1, 1, 1, 1, 1],
-      [1, 1, 1, 1, 1, 1, 1, 1, 1]
-    ],
-    "usageStatus": "unused",
-    "referencedIn": []
-  },
-  {
-    "id": "poke_boardwalk_dark_center",
-    "category": "terrain",
-    "name": "Dark Wooden Boardwalk (Center Fill)",
-    "runtimePath": "canon/terrain/poke_boardwalk_dark_center.png",
-    "pixelDimensions": {
-      "w": 32,
-      "h": 32
-    },
-    "tileDimensions": {
-      "w": 1,
-      "h": 1
-    },
-    "sourceImage": "firered_tileset_2.png",
-    "sourceRect": {
-      "x": 1,
-      "y": 409,
-      "w": 16,
-      "h": 16
-    },
-    "collisionMask": [[0]],
-    "usageStatus": "unused",
-    "referencedIn": []
   },
   {
     "id": "poke_boardwalk_dark_corner_inner_ne",
@@ -2705,30 +2153,6 @@
     "sourceRect": {
       "x": 18,
       "y": 409,
-      "w": 16,
-      "h": 16
-    },
-    "collisionMask": [[0]],
-    "usageStatus": "unused",
-    "referencedIn": []
-  },
-  {
-    "id": "poke_boardwalk_gray_center",
-    "category": "terrain",
-    "name": "Gray Wooden Boardwalk (Center Fill)",
-    "runtimePath": "canon/terrain/poke_boardwalk_gray_center.png",
-    "pixelDimensions": {
-      "w": 32,
-      "h": 32
-    },
-    "tileDimensions": {
-      "w": 1,
-      "h": 1
-    },
-    "sourceImage": "firered_tileset_2.png",
-    "sourceRect": {
-      "x": 1,
-      "y": 358,
       "w": 16,
       "h": 16
     },
@@ -3434,6 +2858,7 @@
     "collisionMask": [[0]],
     "usageStatus": "used",
     "referencedIn": [
+      "test_aventura/logic/map/canvasDepthEntityCollector.ts",
       "test_aventura/logic/map/canvasLandmarkRenderer.ts",
       "test_aventura/logic/map/cityLayoutEngine.ts"
     ]
@@ -3512,54 +2937,6 @@
       [0, 0, 0, 0],
       [0, 0, 0, 0]
     ],
-    "usageStatus": "unused",
-    "referencedIn": []
-  },
-  {
-    "id": "poke_desert_sand_slope_c19_r28",
-    "category": "terrain",
-    "name": "Desert Sand Slope C19 R28",
-    "runtimePath": "canon/terrain/poke_desert_sand_slope_c19_r28.png",
-    "pixelDimensions": {
-      "w": 32,
-      "h": 32
-    },
-    "tileDimensions": {
-      "w": 1,
-      "h": 1
-    },
-    "sourceImage": "firered_tileset_2.png",
-    "sourceRect": {
-      "x": 324,
-      "y": 477,
-      "w": 16,
-      "h": 16
-    },
-    "collisionMask": [[0]],
-    "usageStatus": "unused",
-    "referencedIn": []
-  },
-  {
-    "id": "poke_desert_sand_slope_c20_r28",
-    "category": "terrain",
-    "name": "Desert Sand Slope C20 R28",
-    "runtimePath": "canon/terrain/poke_desert_sand_slope_c20_r28.png",
-    "pixelDimensions": {
-      "w": 32,
-      "h": 32
-    },
-    "tileDimensions": {
-      "w": 1,
-      "h": 1
-    },
-    "sourceImage": "firered_tileset_2.png",
-    "sourceRect": {
-      "x": 341,
-      "y": 477,
-      "w": 16,
-      "h": 16
-    },
-    "collisionMask": [[0]],
     "usageStatus": "unused",
     "referencedIn": []
   },
@@ -3689,34 +3066,6 @@
     "referencedIn": []
   },
   {
-    "id": "poke_dirt_path",
-    "category": "terrain",
-    "name": "Dirt path (Ground & Field)",
-    "runtimePath": "canon/terrain/poke_dirt_path.png",
-    "pixelDimensions": {
-      "w": 32,
-      "h": 32
-    },
-    "tileDimensions": {
-      "w": 1,
-      "h": 1
-    },
-    "sourceImage": "firered_tileset_2.png",
-    "sourceRect": {
-      "x": 1,
-      "y": 1,
-      "w": 16,
-      "h": 16
-    },
-    "collisionMask": [[0]],
-    "usageStatus": "used",
-    "referencedIn": [
-      "test_aventura/logic/map/autotileMatrixGenerator.ts",
-      "test_aventura/logic/map/pathAutotileEngine.ts",
-      "test_aventura/logic/map/urbanPavingEngine.ts"
-    ]
-  },
-  {
     "id": "poke_dirt_path_c0_r22",
     "category": "terrain",
     "name": "Dirt Path Border C0 R22",
@@ -3781,198 +3130,6 @@
     "sourceRect": {
       "x": 120,
       "y": 290,
-      "w": 16,
-      "h": 16
-    },
-    "collisionMask": [[0]],
-    "usageStatus": "unused",
-    "referencedIn": []
-  },
-  {
-    "id": "poke_grass_lamp_base_c6_r18",
-    "category": "terrain",
-    "name": "Grass Under Street Lamp C6 R18",
-    "runtimePath": "canon/terrain/poke_grass_lamp_base_c6_r18.png",
-    "pixelDimensions": {
-      "w": 32,
-      "h": 32
-    },
-    "tileDimensions": {
-      "w": 1,
-      "h": 1
-    },
-    "sourceImage": "firered_tileset_2.png",
-    "sourceRect": {
-      "x": 103,
-      "y": 307,
-      "w": 16,
-      "h": 16
-    },
-    "collisionMask": [[0]],
-    "usageStatus": "unused",
-    "referencedIn": []
-  },
-  {
-    "id": "poke_grass_lamp_base_c6_r19",
-    "category": "terrain",
-    "name": "Grass Under Street Lamp C6 R19",
-    "runtimePath": "canon/terrain/poke_grass_lamp_base_c6_r19.png",
-    "pixelDimensions": {
-      "w": 32,
-      "h": 32
-    },
-    "tileDimensions": {
-      "w": 1,
-      "h": 1
-    },
-    "sourceImage": "firered_tileset_2.png",
-    "sourceRect": {
-      "x": 103,
-      "y": 324,
-      "w": 16,
-      "h": 16
-    },
-    "collisionMask": [[0]],
-    "usageStatus": "unused",
-    "referencedIn": []
-  },
-  {
-    "id": "poke_grass_lamp_base_c6_r20",
-    "category": "terrain",
-    "name": "Grass Under Street Lamp C6 R20",
-    "runtimePath": "canon/terrain/poke_grass_lamp_base_c6_r20.png",
-    "pixelDimensions": {
-      "w": 32,
-      "h": 32
-    },
-    "tileDimensions": {
-      "w": 1,
-      "h": 1
-    },
-    "sourceImage": "firered_tileset_2.png",
-    "sourceRect": {
-      "x": 103,
-      "y": 341,
-      "w": 16,
-      "h": 16
-    },
-    "collisionMask": [[0]],
-    "usageStatus": "unused",
-    "referencedIn": []
-  },
-  {
-    "id": "poke_grass_lamp_base_c7_r18",
-    "category": "terrain",
-    "name": "Grass Under Street Lamp C7 R18",
-    "runtimePath": "canon/terrain/poke_grass_lamp_base_c7_r18.png",
-    "pixelDimensions": {
-      "w": 32,
-      "h": 32
-    },
-    "tileDimensions": {
-      "w": 1,
-      "h": 1
-    },
-    "sourceImage": "firered_tileset_2.png",
-    "sourceRect": {
-      "x": 120,
-      "y": 307,
-      "w": 16,
-      "h": 16
-    },
-    "collisionMask": [[0]],
-    "usageStatus": "unused",
-    "referencedIn": []
-  },
-  {
-    "id": "poke_grass_lamp_base_c7_r19",
-    "category": "terrain",
-    "name": "Grass Under Street Lamp C7 R19",
-    "runtimePath": "canon/terrain/poke_grass_lamp_base_c7_r19.png",
-    "pixelDimensions": {
-      "w": 32,
-      "h": 32
-    },
-    "tileDimensions": {
-      "w": 1,
-      "h": 1
-    },
-    "sourceImage": "firered_tileset_2.png",
-    "sourceRect": {
-      "x": 120,
-      "y": 324,
-      "w": 16,
-      "h": 16
-    },
-    "collisionMask": [[0]],
-    "usageStatus": "unused",
-    "referencedIn": []
-  },
-  {
-    "id": "poke_grass_lamp_base_c7_r20",
-    "category": "terrain",
-    "name": "Grass Under Street Lamp C7 R20",
-    "runtimePath": "canon/terrain/poke_grass_lamp_base_c7_r20.png",
-    "pixelDimensions": {
-      "w": 32,
-      "h": 32
-    },
-    "tileDimensions": {
-      "w": 1,
-      "h": 1
-    },
-    "sourceImage": "firered_tileset_2.png",
-    "sourceRect": {
-      "x": 120,
-      "y": 341,
-      "w": 16,
-      "h": 16
-    },
-    "collisionMask": [[0]],
-    "usageStatus": "unused",
-    "referencedIn": []
-  },
-  {
-    "id": "poke_grass_lamp_c8_r19",
-    "category": "terrain",
-    "name": "Grass Lamp Base C8 R19",
-    "runtimePath": "canon/terrain/poke_grass_lamp_c8_r19.png",
-    "pixelDimensions": {
-      "w": 32,
-      "h": 32
-    },
-    "tileDimensions": {
-      "w": 1,
-      "h": 1
-    },
-    "sourceImage": "firered_tileset_2.png",
-    "sourceRect": {
-      "x": 137,
-      "y": 324,
-      "w": 16,
-      "h": 16
-    },
-    "collisionMask": [[0]],
-    "usageStatus": "unused",
-    "referencedIn": []
-  },
-  {
-    "id": "poke_grass_lamp_c8_r20",
-    "category": "terrain",
-    "name": "Grass Lamp Base C8 R20",
-    "runtimePath": "canon/terrain/poke_grass_lamp_c8_r20.png",
-    "pixelDimensions": {
-      "w": 32,
-      "h": 32
-    },
-    "tileDimensions": {
-      "w": 1,
-      "h": 1
-    },
-    "sourceImage": "firered_tileset_2.png",
-    "sourceRect": {
-      "x": 137,
-      "y": 341,
       "w": 16,
       "h": 16
     },
@@ -4563,7 +3720,7 @@
     "id": "poke_grass_mint_edge_s",
     "category": "terrain",
     "name": "Mint Highland Grass (South Edge)",
-    "runtimePath": "canon/terrain/poke_grass_mint_edge_s.png",
+    "runtimePath": "canon/terrain/poke_grass_mint_edge_n.png",
     "pixelDimensions": {
       "w": 32,
       "h": 32
@@ -4581,7 +3738,9 @@
     },
     "collisionMask": [[0]],
     "usageStatus": "used",
-    "referencedIn": ["test_aventura/logic/map/macroBiomeAutotileEngine.ts"]
+    "referencedIn": ["test_aventura/logic/map/macroBiomeAutotileEngine.ts"],
+    "sourceAssetId": "poke_grass_mint_edge_n",
+    "flipY": true
   },
   {
     "id": "poke_grass_mint_edge_w",
@@ -4633,6 +3792,7 @@
       "test_aventura/logic/map/canvasTerrainPathBlitter.ts",
       "test_aventura/logic/map/continentGenerator.ts",
       "test_aventura/logic/map/macroBiomeAutotileEngine.ts",
+      "test_aventura/logic/map/mountainAutotileEngine.ts",
       "test_aventura/logic/map/parcelBoxWorldEngine.ts",
       "test_aventura/logic/map/waterAutotileEngine.ts"
     ]
@@ -4660,31 +3820,6 @@
     "collisionMask": [[0]],
     "usageStatus": "unused",
     "referencedIn": []
-  },
-  {
-    "id": "poke_grass_single_flower_r0",
-    "category": "terrain",
-    "name": "Single Grass Meadow Tile with Tiny Flower",
-    "runtimePath": "canon/terrain/poke_grass_single_flower_r0.png",
-    "pixelDimensions": {
-      "w": 32,
-      "h": 32
-    },
-    "tileDimensions": {
-      "w": 1,
-      "h": 1
-    },
-    "sourceImage": "firered_tileset_2.png",
-    "sourceRect": {
-      "x": 137,
-      "y": 1,
-      "w": 16,
-      "h": 16
-    },
-    "collisionMask": [[0]],
-    "usageStatus": "blacklisted",
-    "referencedIn": [],
-    "blacklistedReason": "Contact-sheet QA blacklist: mislabeled single flower tile"
   },
   {
     "id": "poke_grass_wild_patch_r1_c6",
@@ -4974,6 +4109,7 @@
     "usageStatus": "used",
     "referencedIn": [
       "test_aventura/logic/map/continent/canonicalKantoLandmarks.ts",
+      "test_aventura/logic/map/continentEntityEditorEngine.ts",
       "test_aventura/logic/map/parcelRouteComposer.ts",
       "test_aventura/logic/map/routeLedgeEngine.ts"
     ]
@@ -5752,7 +4888,7 @@
     "id": "poke_path_dirt_corner_outer_se",
     "category": "terrain",
     "name": "Dirt Path (Outer Corner SE)",
-    "runtimePath": "canon/terrain/poke_path_dirt_corner_outer_se.png",
+    "runtimePath": "canon/terrain/poke_path_dirt_corner_outer_nw.png",
     "pixelDimensions": {
       "w": 32,
       "h": 32
@@ -5773,13 +4909,16 @@
     "referencedIn": [
       "test_aventura/logic/map/canvasTerrainPathBlitter.ts",
       "test_aventura/logic/map/pathAutotileEngine.ts"
-    ]
+    ],
+    "sourceAssetId": "poke_path_dirt_corner_outer_nw",
+    "flipX": true,
+    "flipY": true
   },
   {
     "id": "poke_path_dirt_corner_outer_sw",
     "category": "terrain",
     "name": "Dirt Path (Outer Corner SW)",
-    "runtimePath": "canon/terrain/poke_path_dirt_corner_outer_sw.png",
+    "runtimePath": "canon/terrain/poke_path_dirt_corner_outer_ne.png",
     "pixelDimensions": {
       "w": 32,
       "h": 32
@@ -5800,7 +4939,10 @@
     "referencedIn": [
       "test_aventura/logic/map/canvasTerrainPathBlitter.ts",
       "test_aventura/logic/map/pathAutotileEngine.ts"
-    ]
+    ],
+    "sourceAssetId": "poke_path_dirt_corner_outer_ne",
+    "flipX": true,
+    "flipY": true
   },
   {
     "id": "poke_path_dirt_dual_edge_h",
@@ -5965,346 +5107,10 @@
     ]
   },
   {
-    "id": "poke_road_gravel_center",
-    "category": "terrain",
-    "name": "Dark Gravel Road (Center Fill)",
-    "runtimePath": "canon/terrain/poke_road_gravel_center.png",
-    "pixelDimensions": {
-      "w": 32,
-      "h": 32
-    },
-    "tileDimensions": {
-      "w": 1,
-      "h": 1
-    },
-    "sourceImage": "firered_tileset_2.png",
-    "sourceRect": {
-      "x": 1,
-      "y": 460,
-      "w": 16,
-      "h": 16
-    },
-    "collisionMask": [[0]],
-    "usageStatus": "unused",
-    "referencedIn": []
-  },
-  {
-    "id": "poke_road_gravel_corner_inner_ne",
-    "category": "terrain",
-    "name": "Dark Gravel Road (Inner Corner NE)",
-    "runtimePath": "canon/terrain/poke_road_gravel_corner_inner_ne.png",
-    "pixelDimensions": {
-      "w": 32,
-      "h": 32
-    },
-    "tileDimensions": {
-      "w": 1,
-      "h": 1
-    },
-    "sourceImage": "firered_tileset_2.png",
-    "sourceRect": {
-      "x": 52,
-      "y": 494,
-      "w": 16,
-      "h": 16
-    },
-    "collisionMask": [[0]],
-    "usageStatus": "unused",
-    "referencedIn": []
-  },
-  {
-    "id": "poke_road_gravel_corner_inner_nw",
-    "category": "terrain",
-    "name": "Dark Gravel Road (Inner Corner NW)",
-    "runtimePath": "canon/terrain/poke_road_gravel_corner_inner_nw.png",
-    "pixelDimensions": {
-      "w": 32,
-      "h": 32
-    },
-    "tileDimensions": {
-      "w": 1,
-      "h": 1
-    },
-    "sourceImage": "firered_tileset_2.png",
-    "sourceRect": {
-      "x": 69,
-      "y": 494,
-      "w": 16,
-      "h": 16
-    },
-    "collisionMask": [[0]],
-    "usageStatus": "unused",
-    "referencedIn": []
-  },
-  {
-    "id": "poke_road_gravel_corner_inner_se",
-    "category": "terrain",
-    "name": "Dark Gravel Road (Inner Corner SE)",
-    "runtimePath": "canon/terrain/poke_road_gravel_corner_inner_se.png",
-    "pixelDimensions": {
-      "w": 32,
-      "h": 32
-    },
-    "tileDimensions": {
-      "w": 1,
-      "h": 1
-    },
-    "sourceImage": "firered_tileset_2.png",
-    "sourceRect": {
-      "x": 18,
-      "y": 494,
-      "w": 16,
-      "h": 16
-    },
-    "collisionMask": [[0]],
-    "usageStatus": "unused",
-    "referencedIn": []
-  },
-  {
-    "id": "poke_road_gravel_corner_inner_sw",
-    "category": "terrain",
-    "name": "Dark Gravel Road (Inner Corner SW)",
-    "runtimePath": "canon/terrain/poke_road_gravel_corner_inner_sw.png",
-    "pixelDimensions": {
-      "w": 32,
-      "h": 32
-    },
-    "tileDimensions": {
-      "w": 1,
-      "h": 1
-    },
-    "sourceImage": "firered_tileset_2.png",
-    "sourceRect": {
-      "x": 35,
-      "y": 494,
-      "w": 16,
-      "h": 16
-    },
-    "collisionMask": [[0]],
-    "usageStatus": "unused",
-    "referencedIn": []
-  },
-  {
-    "id": "poke_road_gravel_corner_outer_ne",
-    "category": "terrain",
-    "name": "Dark Gravel Road (Outer Corner NE)",
-    "runtimePath": "canon/terrain/poke_road_gravel_corner_outer_ne.png",
-    "pixelDimensions": {
-      "w": 32,
-      "h": 32
-    },
-    "tileDimensions": {
-      "w": 1,
-      "h": 1
-    },
-    "sourceImage": "firered_tileset_2.png",
-    "sourceRect": {
-      "x": 69,
-      "y": 477,
-      "w": 16,
-      "h": 16
-    },
-    "collisionMask": [[0]],
-    "usageStatus": "unused",
-    "referencedIn": []
-  },
-  {
-    "id": "poke_road_gravel_corner_outer_nw",
-    "category": "terrain",
-    "name": "Dark Gravel Road (Outer Corner NW)",
-    "runtimePath": "canon/terrain/poke_road_gravel_corner_outer_nw.png",
-    "pixelDimensions": {
-      "w": 32,
-      "h": 32
-    },
-    "tileDimensions": {
-      "w": 1,
-      "h": 1
-    },
-    "sourceImage": "firered_tileset_2.png",
-    "sourceRect": {
-      "x": 52,
-      "y": 477,
-      "w": 16,
-      "h": 16
-    },
-    "collisionMask": [[0]],
-    "usageStatus": "unused",
-    "referencedIn": []
-  },
-  {
-    "id": "poke_road_gravel_corner_outer_se",
-    "category": "terrain",
-    "name": "Dark Gravel Road (Outer Corner SE)",
-    "runtimePath": "canon/terrain/poke_road_gravel_corner_outer_se.png",
-    "pixelDimensions": {
-      "w": 32,
-      "h": 32
-    },
-    "tileDimensions": {
-      "w": 1,
-      "h": 1
-    },
-    "sourceImage": "firered_tileset_2.png",
-    "sourceRect": {
-      "x": 35,
-      "y": 477,
-      "w": 16,
-      "h": 16
-    },
-    "collisionMask": [[0]],
-    "usageStatus": "unused",
-    "referencedIn": []
-  },
-  {
-    "id": "poke_road_gravel_corner_outer_sw",
-    "category": "terrain",
-    "name": "Dark Gravel Road (Outer Corner SW)",
-    "runtimePath": "canon/terrain/poke_road_gravel_corner_outer_sw.png",
-    "pixelDimensions": {
-      "w": 32,
-      "h": 32
-    },
-    "tileDimensions": {
-      "w": 1,
-      "h": 1
-    },
-    "sourceImage": "firered_tileset_2.png",
-    "sourceRect": {
-      "x": 18,
-      "y": 477,
-      "w": 16,
-      "h": 16
-    },
-    "collisionMask": [[0]],
-    "usageStatus": "unused",
-    "referencedIn": []
-  },
-  {
-    "id": "poke_road_gravel_edge_e",
-    "category": "terrain",
-    "name": "Dark Gravel Road (East Edge)",
-    "runtimePath": "canon/terrain/poke_road_gravel_edge_e.png",
-    "pixelDimensions": {
-      "w": 32,
-      "h": 32
-    },
-    "tileDimensions": {
-      "w": 1,
-      "h": 1
-    },
-    "sourceImage": "firered_tileset_2.png",
-    "sourceRect": {
-      "x": 35,
-      "y": 460,
-      "w": 16,
-      "h": 16
-    },
-    "collisionMask": [[0]],
-    "usageStatus": "unused",
-    "referencedIn": []
-  },
-  {
-    "id": "poke_road_gravel_edge_n",
-    "category": "terrain",
-    "name": "Dark Gravel Road (North Edge)",
-    "runtimePath": "canon/terrain/poke_road_gravel_edge_n.png",
-    "pixelDimensions": {
-      "w": 32,
-      "h": 32
-    },
-    "tileDimensions": {
-      "w": 1,
-      "h": 1
-    },
-    "sourceImage": "firered_tileset_2.png",
-    "sourceRect": {
-      "x": 52,
-      "y": 460,
-      "w": 16,
-      "h": 16
-    },
-    "collisionMask": [[0]],
-    "usageStatus": "unused",
-    "referencedIn": []
-  },
-  {
-    "id": "poke_road_gravel_edge_s",
-    "category": "terrain",
-    "name": "Dark Gravel Road (South Edge)",
-    "runtimePath": "canon/terrain/poke_road_gravel_edge_s.png",
-    "pixelDimensions": {
-      "w": 32,
-      "h": 32
-    },
-    "tileDimensions": {
-      "w": 1,
-      "h": 1
-    },
-    "sourceImage": "firered_tileset_2.png",
-    "sourceRect": {
-      "x": 69,
-      "y": 460,
-      "w": 16,
-      "h": 16
-    },
-    "collisionMask": [[0]],
-    "usageStatus": "unused",
-    "referencedIn": []
-  },
-  {
-    "id": "poke_road_gravel_edge_w",
-    "category": "terrain",
-    "name": "Dark Gravel Road (West Edge)",
-    "runtimePath": "canon/terrain/poke_road_gravel_edge_w.png",
-    "pixelDimensions": {
-      "w": 32,
-      "h": 32
-    },
-    "tileDimensions": {
-      "w": 1,
-      "h": 1
-    },
-    "sourceImage": "firered_tileset_2.png",
-    "sourceRect": {
-      "x": 18,
-      "y": 460,
-      "w": 16,
-      "h": 16
-    },
-    "collisionMask": [[0]],
-    "usageStatus": "unused",
-    "referencedIn": []
-  },
-  {
-    "id": "poke_sand_center",
-    "category": "terrain",
-    "name": "Sand Beach Center Ground",
-    "runtimePath": "canon/terrain/poke_sand_center.png",
-    "pixelDimensions": {
-      "w": 32,
-      "h": 32
-    },
-    "tileDimensions": {
-      "w": 1,
-      "h": 1
-    },
-    "sourceImage": "firered_tileset_2.png",
-    "sourceRect": {
-      "x": 1,
-      "y": 103,
-      "w": 16,
-      "h": 16
-    },
-    "collisionMask": [[0]],
-    "usageStatus": "used",
-    "referencedIn": ["test_aventura/logic/map/waterAutotileEngine.ts"]
-  },
-  {
     "id": "poke_sand_corner_bl",
     "category": "terrain",
     "name": "Sand Beach Corner Bottom-Left",
-    "runtimePath": "canon/terrain/poke_sand_corner_bl.png",
+    "runtimePath": "canon/terrain/poke_sand_corner_tr.png",
     "pixelDimensions": {
       "w": 32,
       "h": 32
@@ -6322,13 +5128,16 @@
     },
     "collisionMask": [[0]],
     "usageStatus": "used",
-    "referencedIn": ["test_aventura/logic/map/waterAutotileEngine.ts"]
+    "referencedIn": ["test_aventura/logic/map/waterAutotileEngine.ts"],
+    "sourceAssetId": "poke_sand_corner_tr",
+    "flipX": true,
+    "flipY": true
   },
   {
     "id": "poke_sand_corner_br",
     "category": "terrain",
     "name": "Sand Beach Corner Bottom-Right",
-    "runtimePath": "canon/terrain/poke_sand_corner_br.png",
+    "runtimePath": "canon/terrain/poke_sand_corner_tl.png",
     "pixelDimensions": {
       "w": 32,
       "h": 32
@@ -6346,7 +5155,10 @@
     },
     "collisionMask": [[0]],
     "usageStatus": "used",
-    "referencedIn": ["test_aventura/logic/map/waterAutotileEngine.ts"]
+    "referencedIn": ["test_aventura/logic/map/waterAutotileEngine.ts"],
+    "sourceAssetId": "poke_sand_corner_tl",
+    "flipX": true,
+    "flipY": true
   },
   {
     "id": "poke_sand_corner_tl",
@@ -6925,6 +5737,8 @@
     "referencedIn": [
       "test_aventura/logic/map/autotileMatrixGenerator.ts",
       "test_aventura/logic/map/canvasTerrainPathBlitter.ts",
+      "test_aventura/logic/map/pathAutotileEngine.ts",
+      "test_aventura/logic/map/urbanPavingEngine.ts",
       "test_aventura/logic/map/waterAutotileEngine.ts"
     ]
   },
@@ -6980,7 +5794,7 @@
     "id": "poke_sand_water_corner_se",
     "category": "terrain",
     "name": "Beach Shore Water Corner SE",
-    "runtimePath": "canon/terrain/poke_sand_water_corner_se.png",
+    "runtimePath": "canon/terrain/poke_sand_water_corner_nw.png",
     "pixelDimensions": {
       "w": 32,
       "h": 32
@@ -6998,7 +5812,10 @@
     },
     "collisionMask": [[0]],
     "usageStatus": "used",
-    "referencedIn": ["test_aventura/logic/map/waterAutotileEngine.ts"]
+    "referencedIn": ["test_aventura/logic/map/waterAutotileEngine.ts"],
+    "sourceAssetId": "poke_sand_water_corner_nw",
+    "flipX": true,
+    "flipY": true
   },
   {
     "id": "poke_sand_water_corner_sw",
@@ -7215,150 +6032,6 @@
     "collisionMask": [[0]],
     "usageStatus": "used",
     "referencedIn": ["test_aventura/logic/map/waterAutotileEngine.ts"]
-  },
-  {
-    "id": "poke_stairs_connector_l_r21",
-    "category": "terrain",
-    "name": "Stone Stairs Side Connector Left R21",
-    "runtimePath": "canon/terrain/poke_stairs_connector_l_r21.png",
-    "pixelDimensions": {
-      "w": 32,
-      "h": 32
-    },
-    "tileDimensions": {
-      "w": 1,
-      "h": 1
-    },
-    "sourceImage": "firered_tileset_2.png",
-    "sourceRect": {
-      "x": 273,
-      "y": 358,
-      "w": 16,
-      "h": 16
-    },
-    "collisionMask": [[0]],
-    "usageStatus": "unused",
-    "referencedIn": []
-  },
-  {
-    "id": "poke_stairs_connector_l_r22",
-    "category": "terrain",
-    "name": "Stone Stairs Side Connector Left R22",
-    "runtimePath": "canon/terrain/poke_stairs_connector_l_r22.png",
-    "pixelDimensions": {
-      "w": 32,
-      "h": 32
-    },
-    "tileDimensions": {
-      "w": 1,
-      "h": 1
-    },
-    "sourceImage": "firered_tileset_2.png",
-    "sourceRect": {
-      "x": 273,
-      "y": 375,
-      "w": 16,
-      "h": 16
-    },
-    "collisionMask": [[0]],
-    "usageStatus": "unused",
-    "referencedIn": []
-  },
-  {
-    "id": "poke_stairs_connector_l_r23",
-    "category": "terrain",
-    "name": "Stone Stairs Side Connector Left R23",
-    "runtimePath": "canon/terrain/poke_stairs_connector_l_r23.png",
-    "pixelDimensions": {
-      "w": 32,
-      "h": 32
-    },
-    "tileDimensions": {
-      "w": 1,
-      "h": 1
-    },
-    "sourceImage": "firered_tileset_2.png",
-    "sourceRect": {
-      "x": 273,
-      "y": 392,
-      "w": 16,
-      "h": 16
-    },
-    "collisionMask": [[0]],
-    "usageStatus": "unused",
-    "referencedIn": []
-  },
-  {
-    "id": "poke_stairs_connector_r_r21",
-    "category": "terrain",
-    "name": "Stone Stairs Side Connector Right R21",
-    "runtimePath": "canon/terrain/poke_stairs_connector_r_r21.png",
-    "pixelDimensions": {
-      "w": 32,
-      "h": 32
-    },
-    "tileDimensions": {
-      "w": 1,
-      "h": 1
-    },
-    "sourceImage": "firered_tileset_2.png",
-    "sourceRect": {
-      "x": 290,
-      "y": 358,
-      "w": 16,
-      "h": 16
-    },
-    "collisionMask": [[0]],
-    "usageStatus": "unused",
-    "referencedIn": []
-  },
-  {
-    "id": "poke_stairs_connector_r_r22",
-    "category": "terrain",
-    "name": "Stone Stairs Side Connector Right R22",
-    "runtimePath": "canon/terrain/poke_stairs_connector_r_r22.png",
-    "pixelDimensions": {
-      "w": 32,
-      "h": 32
-    },
-    "tileDimensions": {
-      "w": 1,
-      "h": 1
-    },
-    "sourceImage": "firered_tileset_2.png",
-    "sourceRect": {
-      "x": 290,
-      "y": 375,
-      "w": 16,
-      "h": 16
-    },
-    "collisionMask": [[0]],
-    "usageStatus": "unused",
-    "referencedIn": []
-  },
-  {
-    "id": "poke_stairs_connector_r_r23",
-    "category": "terrain",
-    "name": "Stone Stairs Side Connector Right R23",
-    "runtimePath": "canon/terrain/poke_stairs_connector_r_r23.png",
-    "pixelDimensions": {
-      "w": 32,
-      "h": 32
-    },
-    "tileDimensions": {
-      "w": 1,
-      "h": 1
-    },
-    "sourceImage": "firered_tileset_2.png",
-    "sourceRect": {
-      "x": 290,
-      "y": 392,
-      "w": 16,
-      "h": 16
-    },
-    "collisionMask": [[0]],
-    "usageStatus": "unused",
-    "referencedIn": []
   },
   {
     "id": "poke_stone_plaza_center",
@@ -7604,54 +6277,6 @@
     "referencedIn": ["test_aventura/logic/map/pathAutotileEngine.ts"]
   },
   {
-    "id": "poke_stone_plaza_edge_n",
-    "category": "terrain",
-    "name": "Stone Plaza Cobblestone (North Edge)",
-    "runtimePath": "canon/terrain/poke_stone_plaza_edge_n.png",
-    "pixelDimensions": {
-      "w": 32,
-      "h": 32
-    },
-    "tileDimensions": {
-      "w": 1,
-      "h": 1
-    },
-    "sourceImage": "firered_tileset_2.png",
-    "sourceRect": {
-      "x": 52,
-      "y": 256,
-      "w": 16,
-      "h": 16
-    },
-    "collisionMask": [[0]],
-    "usageStatus": "used",
-    "referencedIn": ["test_aventura/logic/map/pathAutotileEngine.ts"]
-  },
-  {
-    "id": "poke_stone_plaza_edge_s",
-    "category": "terrain",
-    "name": "Stone Plaza Cobblestone (South Edge)",
-    "runtimePath": "canon/terrain/poke_stone_plaza_edge_s.png",
-    "pixelDimensions": {
-      "w": 32,
-      "h": 32
-    },
-    "tileDimensions": {
-      "w": 1,
-      "h": 1
-    },
-    "sourceImage": "firered_tileset_2.png",
-    "sourceRect": {
-      "x": 69,
-      "y": 256,
-      "w": 16,
-      "h": 16
-    },
-    "collisionMask": [[0]],
-    "usageStatus": "used",
-    "referencedIn": ["test_aventura/logic/map/pathAutotileEngine.ts"]
-  },
-  {
     "id": "poke_stone_plaza_edge_w",
     "category": "terrain",
     "name": "Stone Plaza Cobblestone (West Edge)",
@@ -7725,127 +6350,6 @@
       [0, 0, 0, 0],
       [0, 0, 0, 0]
     ],
-    "usageStatus": "unused",
-    "referencedIn": []
-  },
-  {
-    "id": "poke_beach_shore_center",
-    "category": "water",
-    "name": "Beach Shore Water Edge (Center Fill)",
-    "runtimePath": "canon/water/poke_beach_shore_center.png",
-    "pixelDimensions": {
-      "w": 32,
-      "h": 32
-    },
-    "tileDimensions": {
-      "w": 1,
-      "h": 1
-    },
-    "sourceImage": "firered_tileset_2.png",
-    "sourceRect": {
-      "x": 1,
-      "y": 511,
-      "w": 16,
-      "h": 16
-    },
-    "collisionMask": [[1]],
-    "usageStatus": "blacklisted",
-    "referencedIn": [],
-    "blacklistedReason": "Contact-sheet QA blacklist: arid desert / sand clash sprite"
-  },
-  {
-    "id": "poke_beach_shore_corner_inner_ne",
-    "category": "water",
-    "name": "Beach Shore Water Edge (Inner Corner NE)",
-    "runtimePath": "canon/water/poke_beach_shore_corner_inner_ne.png",
-    "pixelDimensions": {
-      "w": 32,
-      "h": 32
-    },
-    "tileDimensions": {
-      "w": 1,
-      "h": 1
-    },
-    "sourceImage": "firered_tileset_2.png",
-    "sourceRect": {
-      "x": 52,
-      "y": 545,
-      "w": 16,
-      "h": 16
-    },
-    "collisionMask": [[1]],
-    "usageStatus": "unused",
-    "referencedIn": []
-  },
-  {
-    "id": "poke_beach_shore_corner_inner_nw",
-    "category": "water",
-    "name": "Beach Shore Water Edge (Inner Corner NW)",
-    "runtimePath": "canon/water/poke_beach_shore_corner_inner_nw.png",
-    "pixelDimensions": {
-      "w": 32,
-      "h": 32
-    },
-    "tileDimensions": {
-      "w": 1,
-      "h": 1
-    },
-    "sourceImage": "firered_tileset_2.png",
-    "sourceRect": {
-      "x": 69,
-      "y": 545,
-      "w": 16,
-      "h": 16
-    },
-    "collisionMask": [[1]],
-    "usageStatus": "unused",
-    "referencedIn": []
-  },
-  {
-    "id": "poke_beach_shore_corner_inner_se",
-    "category": "water",
-    "name": "Beach Shore Water Edge (Inner Corner SE)",
-    "runtimePath": "canon/water/poke_beach_shore_corner_inner_se.png",
-    "pixelDimensions": {
-      "w": 32,
-      "h": 32
-    },
-    "tileDimensions": {
-      "w": 1,
-      "h": 1
-    },
-    "sourceImage": "firered_tileset_2.png",
-    "sourceRect": {
-      "x": 18,
-      "y": 545,
-      "w": 16,
-      "h": 16
-    },
-    "collisionMask": [[1]],
-    "usageStatus": "unused",
-    "referencedIn": []
-  },
-  {
-    "id": "poke_beach_shore_corner_inner_sw",
-    "category": "water",
-    "name": "Beach Shore Water Edge (Inner Corner SW)",
-    "runtimePath": "canon/water/poke_beach_shore_corner_inner_sw.png",
-    "pixelDimensions": {
-      "w": 32,
-      "h": 32
-    },
-    "tileDimensions": {
-      "w": 1,
-      "h": 1
-    },
-    "sourceImage": "firered_tileset_2.png",
-    "sourceRect": {
-      "x": 35,
-      "y": 545,
-      "w": 16,
-      "h": 16
-    },
-    "collisionMask": [[1]],
     "usageStatus": "unused",
     "referencedIn": []
   },
@@ -8123,83 +6627,6 @@
       [1, 1, 1],
       [1, 1, 1]
     ],
-    "usageStatus": "unused",
-    "referencedIn": []
-  },
-  {
-    "id": "poke_volcanic_crater_pool",
-    "category": "water",
-    "name": "Volcanic Crater Blue Spring Pool",
-    "runtimePath": "canon/water/poke_volcanic_crater_pool.png",
-    "pixelDimensions": {
-      "w": 96,
-      "h": 96
-    },
-    "tileDimensions": {
-      "w": 3,
-      "h": 3
-    },
-    "sourceImage": "firered_tileset_2.png",
-    "sourceRect": {
-      "x": 324,
-      "y": 494,
-      "w": 50,
-      "h": 50
-    },
-    "collisionMask": [
-      [1, 1, 1],
-      [1, 1, 1],
-      [1, 1, 1]
-    ],
-    "usageStatus": "blacklisted",
-    "referencedIn": [],
-    "blacklistedReason": "Contact-sheet QA blacklist: broken volcanic crater pool tile"
-  },
-  {
-    "id": "poke_water",
-    "category": "water",
-    "name": "Standard Calm Water Tile",
-    "runtimePath": "canon/water/poke_water.png",
-    "pixelDimensions": {
-      "w": 32,
-      "h": 32
-    },
-    "tileDimensions": {
-      "w": 1,
-      "h": 1
-    },
-    "sourceImage": "firered_tileset_2.png",
-    "sourceRect": {
-      "x": 188,
-      "y": 18,
-      "w": 16,
-      "h": 16
-    },
-    "collisionMask": [[1]],
-    "usageStatus": "used",
-    "referencedIn": ["test_aventura/logic/map/waterAutotileEngine.ts"]
-  },
-  {
-    "id": "poke_water_calm",
-    "category": "water",
-    "name": "Water calm (Water & Coast)",
-    "runtimePath": "canon/water/poke_water_calm.png",
-    "pixelDimensions": {
-      "w": 32,
-      "h": 32
-    },
-    "tileDimensions": {
-      "w": 1,
-      "h": 1
-    },
-    "sourceImage": "firered_tileset_2.png",
-    "sourceRect": {
-      "x": 188,
-      "y": 18,
-      "w": 16,
-      "h": 16
-    },
-    "collisionMask": [[1]],
     "usageStatus": "unused",
     "referencedIn": []
   },
@@ -9068,78 +7495,6 @@
     "referencedIn": []
   },
   {
-    "id": "poke_water_shore_plank_c10_r12",
-    "category": "water",
-    "name": "Water Shore Wooden Plank C10 R12",
-    "runtimePath": "canon/water/poke_water_shore_plank_c10_r12.png",
-    "pixelDimensions": {
-      "w": 32,
-      "h": 32
-    },
-    "tileDimensions": {
-      "w": 1,
-      "h": 1
-    },
-    "sourceImage": "firered_tileset_2.png",
-    "sourceRect": {
-      "x": 171,
-      "y": 205,
-      "w": 16,
-      "h": 16
-    },
-    "collisionMask": [[1]],
-    "usageStatus": "unused",
-    "referencedIn": []
-  },
-  {
-    "id": "poke_water_shore_plank_c11_r11",
-    "category": "water",
-    "name": "Water Shore Wooden Plank C11 R11",
-    "runtimePath": "canon/water/poke_water_shore_plank_c11_r11.png",
-    "pixelDimensions": {
-      "w": 32,
-      "h": 32
-    },
-    "tileDimensions": {
-      "w": 1,
-      "h": 1
-    },
-    "sourceImage": "firered_tileset_2.png",
-    "sourceRect": {
-      "x": 188,
-      "y": 188,
-      "w": 16,
-      "h": 16
-    },
-    "collisionMask": [[1]],
-    "usageStatus": "unused",
-    "referencedIn": []
-  },
-  {
-    "id": "poke_water_shore_plank_c11_r12",
-    "category": "water",
-    "name": "Water Shore Wooden Plank C11 R12",
-    "runtimePath": "canon/water/poke_water_shore_plank_c11_r12.png",
-    "pixelDimensions": {
-      "w": 32,
-      "h": 32
-    },
-    "tileDimensions": {
-      "w": 1,
-      "h": 1
-    },
-    "sourceImage": "firered_tileset_2.png",
-    "sourceRect": {
-      "x": 188,
-      "y": 205,
-      "w": 16,
-      "h": 16
-    },
-    "collisionMask": [[1]],
-    "usageStatus": "unused",
-    "referencedIn": []
-  },
-  {
     "id": "poke_water_shore_r",
     "category": "water",
     "name": "Water shore r (Water & Coast)",
@@ -9332,30 +7687,6 @@
     "referencedIn": []
   },
   {
-    "id": "poke_arena_stairs_bottom_c24_r39",
-    "category": "elevation",
-    "name": "Battle Arena Base Rim C24 R39",
-    "runtimePath": "canon/elevation/poke_arena_stairs_bottom_c24_r39.png",
-    "pixelDimensions": {
-      "w": 32,
-      "h": 32
-    },
-    "tileDimensions": {
-      "w": 1,
-      "h": 1
-    },
-    "sourceImage": "firered_tileset_2.png",
-    "sourceRect": {
-      "x": 409,
-      "y": 664,
-      "w": 16,
-      "h": 16
-    },
-    "collisionMask": [[1]],
-    "usageStatus": "unused",
-    "referencedIn": []
-  },
-  {
     "id": "poke_arena_stairs_bottom_c25_r38",
     "category": "elevation",
     "name": "Battle Arena Rocky Corner C25 R38",
@@ -9396,54 +7727,6 @@
     "sourceRect": {
       "x": 426,
       "y": 664,
-      "w": 16,
-      "h": 16
-    },
-    "collisionMask": [[1]],
-    "usageStatus": "unused",
-    "referencedIn": []
-  },
-  {
-    "id": "poke_canyon_edge_c25_r21",
-    "category": "elevation",
-    "name": "Canyon Wall Peak C25 R21",
-    "runtimePath": "canon/elevation/poke_canyon_edge_c25_r21.png",
-    "pixelDimensions": {
-      "w": 32,
-      "h": 32
-    },
-    "tileDimensions": {
-      "w": 1,
-      "h": 1
-    },
-    "sourceImage": "firered_tileset_2.png",
-    "sourceRect": {
-      "x": 426,
-      "y": 358,
-      "w": 16,
-      "h": 16
-    },
-    "collisionMask": [[1]],
-    "usageStatus": "unused",
-    "referencedIn": []
-  },
-  {
-    "id": "poke_canyon_edge_c26_r21",
-    "category": "elevation",
-    "name": "Canyon Wall Peak C26 R21",
-    "runtimePath": "canon/elevation/poke_canyon_edge_c26_r21.png",
-    "pixelDimensions": {
-      "w": 32,
-      "h": 32
-    },
-    "tileDimensions": {
-      "w": 1,
-      "h": 1
-    },
-    "sourceImage": "firered_tileset_2.png",
-    "sourceRect": {
-      "x": 443,
-      "y": 358,
       "w": 16,
       "h": 16
     },
@@ -9580,34 +7863,6 @@
     ],
     "usageStatus": "unused",
     "referencedIn": []
-  },
-  {
-    "id": "poke_cave_boulder_rock",
-    "category": "elevation",
-    "name": "Cave Boulder Rock",
-    "runtimePath": "canon/elevation/poke_cave_boulder_rock.png",
-    "pixelDimensions": {
-      "w": 32,
-      "h": 32
-    },
-    "tileDimensions": {
-      "w": 1,
-      "h": 1
-    },
-    "sourceImage": "firered_tileset_2.png",
-    "sourceRect": {
-      "x": 1,
-      "y": 783,
-      "w": 16,
-      "h": 16
-    },
-    "collisionMask": [[1]],
-    "usageStatus": "used",
-    "referencedIn": [
-      "test_aventura/logic/map/canvasLandmarkRenderer.ts",
-      "test_aventura/logic/map/cityLayoutEngine.ts",
-      "test_aventura/logic/map/parcelRouteHygiene.ts"
-    ]
   },
   {
     "id": "poke_cave_spring_pool",
@@ -9814,25 +8069,6 @@
     "referencedIn": ["test_aventura/logic/map/mountainAutotileEngine.ts"]
   },
   {
-    "id": "poke_cliff_brown_grass_top",
-    "category": "elevation",
-    "name": "Cliff Brown Grass Top",
-    "runtimePath": "canon/elevation/poke_cliff_brown_grass_top.png",
-    "pixelDimensions": {
-      "w": 32,
-      "h": 32
-    },
-    "tileDimensions": {
-      "w": 1,
-      "h": 1
-    },
-    "sourceImage": null,
-    "sourceRect": null,
-    "collisionMask": [[1]],
-    "usageStatus": "used",
-    "referencedIn": ["test_aventura/logic/map/mountainAutotileEngine.ts"]
-  },
-  {
     "id": "poke_cliff_brown_inner_bl",
     "category": "elevation",
     "name": "Cliff brown inner bl (Mt. Moon Brown)",
@@ -10006,102 +8242,6 @@
     "referencedIn": ["test_aventura/logic/map/mountainAutotileEngine.ts"]
   },
   {
-    "id": "poke_cliff_brown_rock_corner_bl",
-    "category": "elevation",
-    "name": "Cliff brown rock corner bl (Rock Tier 2)",
-    "runtimePath": "canon/elevation/poke_cliff_brown_rock_corner_bl.png",
-    "pixelDimensions": {
-      "w": 32,
-      "h": 32
-    },
-    "tileDimensions": {
-      "w": 1,
-      "h": 1
-    },
-    "sourceImage": "firered_tileset_2.png",
-    "sourceRect": {
-      "x": 324,
-      "y": 358,
-      "w": 16,
-      "h": 16
-    },
-    "collisionMask": [[1]],
-    "usageStatus": "unused",
-    "referencedIn": []
-  },
-  {
-    "id": "poke_cliff_brown_rock_corner_bl_lower",
-    "category": "elevation",
-    "name": "Cliff brown rock corner bl lower (Rock Tier 2)",
-    "runtimePath": "canon/elevation/poke_cliff_brown_rock_corner_bl_lower.png",
-    "pixelDimensions": {
-      "w": 32,
-      "h": 32
-    },
-    "tileDimensions": {
-      "w": 1,
-      "h": 1
-    },
-    "sourceImage": "firered_tileset_2.png",
-    "sourceRect": {
-      "x": 324,
-      "y": 358,
-      "w": 16,
-      "h": 16
-    },
-    "collisionMask": [[1]],
-    "usageStatus": "unused",
-    "referencedIn": []
-  },
-  {
-    "id": "poke_cliff_brown_rock_corner_br",
-    "category": "elevation",
-    "name": "Cliff brown rock corner br (Rock Tier 2)",
-    "runtimePath": "canon/elevation/poke_cliff_brown_rock_corner_br.png",
-    "pixelDimensions": {
-      "w": 32,
-      "h": 32
-    },
-    "tileDimensions": {
-      "w": 1,
-      "h": 1
-    },
-    "sourceImage": "firered_tileset_2.png",
-    "sourceRect": {
-      "x": 341,
-      "y": 358,
-      "w": 16,
-      "h": 16
-    },
-    "collisionMask": [[1]],
-    "usageStatus": "unused",
-    "referencedIn": []
-  },
-  {
-    "id": "poke_cliff_brown_rock_corner_br_lower",
-    "category": "elevation",
-    "name": "Cliff brown rock corner br lower (Rock Tier 2)",
-    "runtimePath": "canon/elevation/poke_cliff_brown_rock_corner_br_lower.png",
-    "pixelDimensions": {
-      "w": 32,
-      "h": 32
-    },
-    "tileDimensions": {
-      "w": 1,
-      "h": 1
-    },
-    "sourceImage": "firered_tileset_2.png",
-    "sourceRect": {
-      "x": 341,
-      "y": 358,
-      "w": 16,
-      "h": 16
-    },
-    "collisionMask": [[1]],
-    "usageStatus": "unused",
-    "referencedIn": []
-  },
-  {
     "id": "poke_cliff_brown_rock_corner_tl",
     "category": "elevation",
     "name": "Cliff brown rock corner tl (Rock Tier 2)",
@@ -10148,150 +8288,6 @@
     "collisionMask": [[1]],
     "usageStatus": "unused",
     "referencedIn": []
-  },
-  {
-    "id": "poke_cliff_brown_rock_face",
-    "category": "elevation",
-    "name": "Cliff brown rock face (Rock Tier 2)",
-    "runtimePath": "canon/elevation/poke_cliff_brown_rock_face.png",
-    "pixelDimensions": {
-      "w": 32,
-      "h": 32
-    },
-    "tileDimensions": {
-      "w": 1,
-      "h": 1
-    },
-    "sourceImage": "firered_tileset_2.png",
-    "sourceRect": {
-      "x": 341,
-      "y": 307,
-      "w": 16,
-      "h": 16
-    },
-    "collisionMask": [[1]],
-    "usageStatus": "unused",
-    "referencedIn": []
-  },
-  {
-    "id": "poke_cliff_brown_rock_face_bottom",
-    "category": "elevation",
-    "name": "Cliff brown rock face bottom (Rock Tier 2)",
-    "runtimePath": "canon/elevation/poke_cliff_brown_rock_face_bottom.png",
-    "pixelDimensions": {
-      "w": 32,
-      "h": 32
-    },
-    "tileDimensions": {
-      "w": 1,
-      "h": 1
-    },
-    "sourceImage": "firered_tileset_2.png",
-    "sourceRect": {
-      "x": 341,
-      "y": 307,
-      "w": 16,
-      "h": 16
-    },
-    "collisionMask": [[1]],
-    "usageStatus": "used",
-    "referencedIn": ["test_aventura/logic/map/mountainAutotileEngine.ts"]
-  },
-  {
-    "id": "poke_cliff_brown_rock_inner_bl",
-    "category": "elevation",
-    "name": "Cliff brown rock inner bl (Rock Tier 2)",
-    "runtimePath": "canon/elevation/poke_cliff_brown_rock_inner_bl.png",
-    "pixelDimensions": {
-      "w": 32,
-      "h": 32
-    },
-    "tileDimensions": {
-      "w": 1,
-      "h": 1
-    },
-    "sourceImage": "firered_tileset_2.png",
-    "sourceRect": {
-      "x": 324,
-      "y": 358,
-      "w": 16,
-      "h": 16
-    },
-    "collisionMask": [[1]],
-    "usageStatus": "used",
-    "referencedIn": ["test_aventura/logic/map/mountainAutotileEngine.ts"]
-  },
-  {
-    "id": "poke_cliff_brown_rock_inner_br",
-    "category": "elevation",
-    "name": "Cliff brown rock inner br (Rock Tier 2)",
-    "runtimePath": "canon/elevation/poke_cliff_brown_rock_inner_br.png",
-    "pixelDimensions": {
-      "w": 32,
-      "h": 32
-    },
-    "tileDimensions": {
-      "w": 1,
-      "h": 1
-    },
-    "sourceImage": "firered_tileset_2.png",
-    "sourceRect": {
-      "x": 341,
-      "y": 358,
-      "w": 16,
-      "h": 16
-    },
-    "collisionMask": [[1]],
-    "usageStatus": "used",
-    "referencedIn": ["test_aventura/logic/map/mountainAutotileEngine.ts"]
-  },
-  {
-    "id": "poke_cliff_brown_rock_inner_tl",
-    "category": "elevation",
-    "name": "Cliff brown rock inner tl (Rock Tier 2)",
-    "runtimePath": "canon/elevation/poke_cliff_brown_rock_inner_tl.png",
-    "pixelDimensions": {
-      "w": 32,
-      "h": 32
-    },
-    "tileDimensions": {
-      "w": 1,
-      "h": 1
-    },
-    "sourceImage": "firered_tileset_2.png",
-    "sourceRect": {
-      "x": 358,
-      "y": 358,
-      "w": 16,
-      "h": 16
-    },
-    "collisionMask": [[1]],
-    "usageStatus": "used",
-    "referencedIn": ["test_aventura/logic/map/mountainAutotileEngine.ts"]
-  },
-  {
-    "id": "poke_cliff_brown_rock_inner_tr",
-    "category": "elevation",
-    "name": "Cliff brown rock inner tr (Rock Tier 2)",
-    "runtimePath": "canon/elevation/poke_cliff_brown_rock_inner_tr.png",
-    "pixelDimensions": {
-      "w": 32,
-      "h": 32
-    },
-    "tileDimensions": {
-      "w": 1,
-      "h": 1
-    },
-    "sourceImage": "firered_tileset_2.png",
-    "sourceRect": {
-      "x": 375,
-      "y": 358,
-      "w": 16,
-      "h": 16
-    },
-    "collisionMask": [[1]],
-    "usageStatus": "used",
-    "referencedIn": ["test_aventura/logic/map/mountainAutotileEngine.ts"]
   },
   {
     "id": "poke_cliff_brown_rock_left",
@@ -10342,102 +8338,6 @@
     "referencedIn": ["test_aventura/logic/map/mountainAutotileEngine.ts"]
   },
   {
-    "id": "poke_cliff_brown_rock_stairs_bottom",
-    "category": "elevation",
-    "name": "Cliff brown rock stairs bottom (Rock Tier 2)",
-    "runtimePath": "canon/elevation/poke_cliff_brown_rock_stairs_bottom.png",
-    "pixelDimensions": {
-      "w": 32,
-      "h": 32
-    },
-    "tileDimensions": {
-      "w": 1,
-      "h": 1
-    },
-    "sourceImage": "firered_tileset_2.png",
-    "sourceRect": {
-      "x": 358,
-      "y": 290,
-      "w": 16,
-      "h": 16
-    },
-    "collisionMask": [[1]],
-    "usageStatus": "unused",
-    "referencedIn": []
-  },
-  {
-    "id": "poke_cliff_brown_rock_stairs_l",
-    "category": "elevation",
-    "name": "Mountain Rock Cliff poke_cliff_brown_rock_stairs_l",
-    "runtimePath": "canon/elevation/poke_cliff_brown_rock_stairs_l.png",
-    "pixelDimensions": {
-      "w": 32,
-      "h": 32
-    },
-    "tileDimensions": {
-      "w": 1,
-      "h": 1
-    },
-    "sourceImage": "firered_tileset_2.png",
-    "sourceRect": {
-      "x": 1,
-      "y": 1,
-      "w": 16,
-      "h": 16
-    },
-    "collisionMask": [[1]],
-    "usageStatus": "unused",
-    "referencedIn": []
-  },
-  {
-    "id": "poke_cliff_brown_rock_stairs_r",
-    "category": "elevation",
-    "name": "Mountain Rock Cliff poke_cliff_brown_rock_stairs_r",
-    "runtimePath": "canon/elevation/poke_cliff_brown_rock_stairs_r.png",
-    "pixelDimensions": {
-      "w": 32,
-      "h": 32
-    },
-    "tileDimensions": {
-      "w": 1,
-      "h": 1
-    },
-    "sourceImage": "firered_tileset_2.png",
-    "sourceRect": {
-      "x": 1,
-      "y": 1,
-      "w": 16,
-      "h": 16
-    },
-    "collisionMask": [[1]],
-    "usageStatus": "unused",
-    "referencedIn": []
-  },
-  {
-    "id": "poke_cliff_brown_rock_stairs_top",
-    "category": "elevation",
-    "name": "Cliff brown rock stairs top (Rock Tier 2)",
-    "runtimePath": "canon/elevation/poke_cliff_brown_rock_stairs_top.png",
-    "pixelDimensions": {
-      "w": 32,
-      "h": 32
-    },
-    "tileDimensions": {
-      "w": 1,
-      "h": 1
-    },
-    "sourceImage": "firered_tileset_2.png",
-    "sourceRect": {
-      "x": 341,
-      "y": 290,
-      "w": 16,
-      "h": 16
-    },
-    "collisionMask": [[1]],
-    "usageStatus": "unused",
-    "referencedIn": []
-  },
-  {
     "id": "poke_cliff_brown_rock_top",
     "category": "elevation",
     "name": "Cliff brown rock top (Rock Tier 2)",
@@ -10486,30 +8386,6 @@
     "referencedIn": []
   },
   {
-    "id": "poke_cliff_brown_sand_corner_br",
-    "category": "elevation",
-    "name": "Cliff brown sand corner br (Mt. Moon Brown)",
-    "runtimePath": "canon/elevation/poke_cliff_brown_sand_corner_br.png",
-    "pixelDimensions": {
-      "w": 32,
-      "h": 32
-    },
-    "tileDimensions": {
-      "w": 1,
-      "h": 1
-    },
-    "sourceImage": "firered_tileset_2.png",
-    "sourceRect": {
-      "x": 375,
-      "y": 324,
-      "w": 16,
-      "h": 16
-    },
-    "collisionMask": [[1]],
-    "usageStatus": "unused",
-    "referencedIn": []
-  },
-  {
     "id": "poke_cliff_brown_stairs_l",
     "category": "elevation",
     "name": "Cliff brown stairs l (Mt. Moon Brown)",
@@ -10529,7 +8405,7 @@
       "w": 16,
       "h": 16
     },
-    "collisionMask": [[1]],
+    "collisionMask": [[0]],
     "usageStatus": "used",
     "referencedIn": ["test_aventura/logic/map/mountainAutotileEngine.ts"]
   },
@@ -10634,54 +8510,6 @@
     "referencedIn": []
   },
   {
-    "id": "poke_cliff_canyon_edge_c24_r16",
-    "category": "elevation",
-    "name": "Canyon Cliff Face C24 R16",
-    "runtimePath": "canon/elevation/poke_cliff_canyon_edge_c24_r16.png",
-    "pixelDimensions": {
-      "w": 32,
-      "h": 32
-    },
-    "tileDimensions": {
-      "w": 1,
-      "h": 1
-    },
-    "sourceImage": "firered_tileset_2.png",
-    "sourceRect": {
-      "x": 409,
-      "y": 273,
-      "w": 16,
-      "h": 16
-    },
-    "collisionMask": [[1]],
-    "usageStatus": "unused",
-    "referencedIn": []
-  },
-  {
-    "id": "poke_cliff_canyon_edge_c24_r17",
-    "category": "elevation",
-    "name": "Canyon Cliff Base C24 R17",
-    "runtimePath": "canon/elevation/poke_cliff_canyon_edge_c24_r17.png",
-    "pixelDimensions": {
-      "w": 32,
-      "h": 32
-    },
-    "tileDimensions": {
-      "w": 1,
-      "h": 1
-    },
-    "sourceImage": "firered_tileset_2.png",
-    "sourceRect": {
-      "x": 409,
-      "y": 290,
-      "w": 16,
-      "h": 16
-    },
-    "collisionMask": [[1]],
-    "usageStatus": "unused",
-    "referencedIn": []
-  },
-  {
     "id": "poke_cliff_canyon_edge_c25_r15",
     "category": "elevation",
     "name": "Canyon Cliff Face C25 R15",
@@ -10698,30 +8526,6 @@
     "sourceRect": {
       "x": 426,
       "y": 256,
-      "w": 16,
-      "h": 16
-    },
-    "collisionMask": [[1]],
-    "usageStatus": "unused",
-    "referencedIn": []
-  },
-  {
-    "id": "poke_cliff_canyon_edge_c25_r17",
-    "category": "elevation",
-    "name": "Canyon Cliff Base C25 R17",
-    "runtimePath": "canon/elevation/poke_cliff_canyon_edge_c25_r17.png",
-    "pixelDimensions": {
-      "w": 32,
-      "h": 32
-    },
-    "tileDimensions": {
-      "w": 1,
-      "h": 1
-    },
-    "sourceImage": "firered_tileset_2.png",
-    "sourceRect": {
-      "x": 426,
-      "y": 290,
       "w": 16,
       "h": 16
     },
@@ -10828,30 +8632,6 @@
     ],
     "usageStatus": "unused",
     "referencedIn": []
-  },
-  {
-    "id": "poke_cliff_cone_brown",
-    "category": "elevation",
-    "name": "Cliff cone brown (Mt. Moon Brown)",
-    "runtimePath": "canon/elevation/poke_cliff_cone_brown.png",
-    "pixelDimensions": {
-      "w": 32,
-      "h": 32
-    },
-    "tileDimensions": {
-      "w": 1,
-      "h": 1
-    },
-    "sourceImage": "firered_tileset_2.png",
-    "sourceRect": {
-      "x": 358,
-      "y": 324,
-      "w": 16,
-      "h": 16
-    },
-    "collisionMask": [[1]],
-    "usageStatus": "used",
-    "referencedIn": ["test_aventura/logic/map/mountainAutotileEngine.ts"]
   },
   {
     "id": "poke_cliff_cone_gray",
@@ -10993,25 +8773,6 @@
       "w": 16,
       "h": 16
     },
-    "collisionMask": [[1]],
-    "usageStatus": "used",
-    "referencedIn": ["test_aventura/logic/map/mountainAutotileEngine.ts"]
-  },
-  {
-    "id": "poke_cliff_gray_grass_top",
-    "category": "elevation",
-    "name": "Cliff Gray Grass Top",
-    "runtimePath": "canon/elevation/poke_cliff_gray_grass_top.png",
-    "pixelDimensions": {
-      "w": 32,
-      "h": 32
-    },
-    "tileDimensions": {
-      "w": 1,
-      "h": 1
-    },
-    "sourceImage": null,
-    "sourceRect": null,
     "collisionMask": [[1]],
     "usageStatus": "used",
     "referencedIn": ["test_aventura/logic/map/mountainAutotileEngine.ts"]
@@ -11213,58 +8974,10 @@
     "referencedIn": []
   },
   {
-    "id": "poke_cliff_gray_rock_corner_bl_lower",
-    "category": "elevation",
-    "name": "Cliff gray rock corner bl lower (Rock Tier 2)",
-    "runtimePath": "canon/elevation/poke_cliff_gray_rock_corner_bl_lower.png",
-    "pixelDimensions": {
-      "w": 32,
-      "h": 32
-    },
-    "tileDimensions": {
-      "w": 1,
-      "h": 1
-    },
-    "sourceImage": "firered_tileset_2.png",
-    "sourceRect": {
-      "x": 392,
-      "y": 358,
-      "w": 16,
-      "h": 16
-    },
-    "collisionMask": [[1]],
-    "usageStatus": "unused",
-    "referencedIn": []
-  },
-  {
     "id": "poke_cliff_gray_rock_corner_br",
     "category": "elevation",
     "name": "Cliff gray rock corner br (Rock Tier 2)",
     "runtimePath": "canon/elevation/poke_cliff_gray_rock_corner_br.png",
-    "pixelDimensions": {
-      "w": 32,
-      "h": 32
-    },
-    "tileDimensions": {
-      "w": 1,
-      "h": 1
-    },
-    "sourceImage": "firered_tileset_2.png",
-    "sourceRect": {
-      "x": 409,
-      "y": 358,
-      "w": 16,
-      "h": 16
-    },
-    "collisionMask": [[1]],
-    "usageStatus": "unused",
-    "referencedIn": []
-  },
-  {
-    "id": "poke_cliff_gray_rock_corner_br_lower",
-    "category": "elevation",
-    "name": "Cliff gray rock corner br lower (Rock Tier 2)",
-    "runtimePath": "canon/elevation/poke_cliff_gray_rock_corner_br_lower.png",
     "pixelDimensions": {
       "w": 32,
       "h": 32
@@ -11325,30 +9038,6 @@
     "sourceRect": {
       "x": 409,
       "y": 341,
-      "w": 16,
-      "h": 16
-    },
-    "collisionMask": [[1]],
-    "usageStatus": "unused",
-    "referencedIn": []
-  },
-  {
-    "id": "poke_cliff_gray_rock_face",
-    "category": "elevation",
-    "name": "Cliff gray rock face (Rock Tier 2)",
-    "runtimePath": "canon/elevation/poke_cliff_gray_rock_face.png",
-    "pixelDimensions": {
-      "w": 32,
-      "h": 32
-    },
-    "tileDimensions": {
-      "w": 1,
-      "h": 1
-    },
-    "sourceImage": "firered_tileset_2.png",
-    "sourceRect": {
-      "x": 409,
-      "y": 307,
       "w": 16,
       "h": 16
     },
@@ -11515,78 +9204,6 @@
     "referencedIn": ["test_aventura/logic/map/mountainAutotileEngine.ts"]
   },
   {
-    "id": "poke_cliff_gray_rock_stairs_bottom",
-    "category": "elevation",
-    "name": "Cliff gray rock stairs bottom (Rock Tier 2)",
-    "runtimePath": "canon/elevation/poke_cliff_gray_rock_stairs_bottom.png",
-    "pixelDimensions": {
-      "w": 32,
-      "h": 32
-    },
-    "tileDimensions": {
-      "w": 1,
-      "h": 1
-    },
-    "sourceImage": "firered_tileset_2.png",
-    "sourceRect": {
-      "x": 239,
-      "y": 647,
-      "w": 16,
-      "h": 16
-    },
-    "collisionMask": [[1]],
-    "usageStatus": "unused",
-    "referencedIn": []
-  },
-  {
-    "id": "poke_cliff_gray_rock_stairs_l",
-    "category": "elevation",
-    "name": "Mountain Rock Cliff poke_cliff_gray_rock_stairs_l",
-    "runtimePath": "canon/elevation/poke_cliff_gray_rock_stairs_l.png",
-    "pixelDimensions": {
-      "w": 32,
-      "h": 32
-    },
-    "tileDimensions": {
-      "w": 1,
-      "h": 1
-    },
-    "sourceImage": "firered_tileset_2.png",
-    "sourceRect": {
-      "x": 1,
-      "y": 1,
-      "w": 16,
-      "h": 16
-    },
-    "collisionMask": [[1]],
-    "usageStatus": "unused",
-    "referencedIn": []
-  },
-  {
-    "id": "poke_cliff_gray_rock_stairs_r",
-    "category": "elevation",
-    "name": "Mountain Rock Cliff poke_cliff_gray_rock_stairs_r",
-    "runtimePath": "canon/elevation/poke_cliff_gray_rock_stairs_r.png",
-    "pixelDimensions": {
-      "w": 32,
-      "h": 32
-    },
-    "tileDimensions": {
-      "w": 1,
-      "h": 1
-    },
-    "sourceImage": "firered_tileset_2.png",
-    "sourceRect": {
-      "x": 1,
-      "y": 1,
-      "w": 16,
-      "h": 16
-    },
-    "collisionMask": [[1]],
-    "usageStatus": "unused",
-    "referencedIn": []
-  },
-  {
     "id": "poke_cliff_gray_rock_stairs_top",
     "category": "elevation",
     "name": "Cliff gray rock stairs top (Rock Tier 2)",
@@ -11683,54 +9300,6 @@
     "referencedIn": []
   },
   {
-    "id": "poke_cliff_gray_stairs_l",
-    "category": "elevation",
-    "name": "Cliff gray stairs l (Highland Gray)",
-    "runtimePath": "canon/elevation/poke_cliff_gray_stairs_l.png",
-    "pixelDimensions": {
-      "w": 32,
-      "h": 32
-    },
-    "tileDimensions": {
-      "w": 1,
-      "h": 1
-    },
-    "sourceImage": "firered_tileset_2.png",
-    "sourceRect": {
-      "x": 341,
-      "y": 290,
-      "w": 16,
-      "h": 16
-    },
-    "collisionMask": [[1]],
-    "usageStatus": "used",
-    "referencedIn": ["test_aventura/logic/map/mountainAutotileEngine.ts"]
-  },
-  {
-    "id": "poke_cliff_gray_stairs_r",
-    "category": "elevation",
-    "name": "Cliff gray stairs r (Highland Gray)",
-    "runtimePath": "canon/elevation/poke_cliff_gray_stairs_r.png",
-    "pixelDimensions": {
-      "w": 32,
-      "h": 32
-    },
-    "tileDimensions": {
-      "w": 1,
-      "h": 1
-    },
-    "sourceImage": "firered_tileset_2.png",
-    "sourceRect": {
-      "x": 358,
-      "y": 290,
-      "w": 16,
-      "h": 16
-    },
-    "collisionMask": [[1]],
-    "usageStatus": "used",
-    "referencedIn": ["test_aventura/logic/map/mountainAutotileEngine.ts"]
-  },
-  {
     "id": "poke_cliff_gray_top",
     "category": "elevation",
     "name": "Cliff gray top (Highland Gray)",
@@ -11798,31 +9367,7 @@
       "w": 16,
       "h": 16
     },
-    "collisionMask": [[1]],
-    "usageStatus": "unused",
-    "referencedIn": []
-  },
-  {
-    "id": "poke_cliff_mossy_corner_c16_r38",
-    "category": "elevation",
-    "name": "Mossy Cliff Corner C16 R38",
-    "runtimePath": "canon/elevation/poke_cliff_mossy_corner_c16_r38.png",
-    "pixelDimensions": {
-      "w": 32,
-      "h": 32
-    },
-    "tileDimensions": {
-      "w": 1,
-      "h": 1
-    },
-    "sourceImage": "firered_tileset_2.png",
-    "sourceRect": {
-      "x": 273,
-      "y": 647,
-      "w": 16,
-      "h": 16
-    },
-    "collisionMask": [[1]],
+    "collisionMask": [[0]],
     "usageStatus": "unused",
     "referencedIn": []
   },
@@ -11872,54 +9417,6 @@
     "sourceRect": {
       "x": 120,
       "y": 562,
-      "w": 16,
-      "h": 16
-    },
-    "collisionMask": [[1]],
-    "usageStatus": "unused",
-    "referencedIn": []
-  },
-  {
-    "id": "poke_cliff_mossy_rim_c7_r34",
-    "category": "elevation",
-    "name": "Viridian Mossy Cliff Rim Left R34",
-    "runtimePath": "canon/elevation/poke_cliff_mossy_rim_c7_r34.png",
-    "pixelDimensions": {
-      "w": 32,
-      "h": 32
-    },
-    "tileDimensions": {
-      "w": 1,
-      "h": 1
-    },
-    "sourceImage": "firered_tileset_2.png",
-    "sourceRect": {
-      "x": 120,
-      "y": 579,
-      "w": 16,
-      "h": 16
-    },
-    "collisionMask": [[1]],
-    "usageStatus": "unused",
-    "referencedIn": []
-  },
-  {
-    "id": "poke_cliff_mossy_rim_c7_r35",
-    "category": "elevation",
-    "name": "Viridian Mossy Cliff Rim Left R35",
-    "runtimePath": "canon/elevation/poke_cliff_mossy_rim_c7_r35.png",
-    "pixelDimensions": {
-      "w": 32,
-      "h": 32
-    },
-    "tileDimensions": {
-      "w": 1,
-      "h": 1
-    },
-    "sourceImage": "firered_tileset_2.png",
-    "sourceRect": {
-      "x": 120,
-      "y": 596,
       "w": 16,
       "h": 16
     },
@@ -12077,30 +9574,6 @@
     "referencedIn": []
   },
   {
-    "id": "poke_cliff_plateau_rock",
-    "category": "elevation",
-    "name": "Cliff plateau rock (Mt. Moon Brown)",
-    "runtimePath": "canon/elevation/poke_cliff_plateau_rock.png",
-    "pixelDimensions": {
-      "w": 32,
-      "h": 32
-    },
-    "tileDimensions": {
-      "w": 1,
-      "h": 1
-    },
-    "sourceImage": "firered_tileset_2.png",
-    "sourceRect": {
-      "x": 358,
-      "y": 273,
-      "w": 16,
-      "h": 16
-    },
-    "collisionMask": [[1]],
-    "usageStatus": "unused",
-    "referencedIn": []
-  },
-  {
     "id": "poke_cliff_plateau_rock_gray",
     "category": "elevation",
     "name": "Cliff plateau rock gray (Highland Gray)",
@@ -12129,35 +9602,6 @@
     "category": "elevation",
     "name": "Desert Sand Canyon Walls with Twin Cave Entrances",
     "runtimePath": "canon/elevation/poke_desert_canyon_sand_caves.png",
-    "pixelDimensions": {
-      "w": 128,
-      "h": 128
-    },
-    "tileDimensions": {
-      "w": 4,
-      "h": 4
-    },
-    "sourceImage": "firered_tileset_2.png",
-    "sourceRect": {
-      "x": 273,
-      "y": 409,
-      "w": 67,
-      "h": 67
-    },
-    "collisionMask": [
-      [1, 1, 1, 1],
-      [1, 1, 1, 1],
-      [1, 1, 1, 1],
-      [1, 1, 1, 1]
-    ],
-    "usageStatus": "unused",
-    "referencedIn": []
-  },
-  {
-    "id": "poke_desert_cave_sinkhole",
-    "category": "elevation",
-    "name": "Desert Sinkhole Crater with Cave Entrance",
-    "runtimePath": "canon/elevation/poke_desert_cave_sinkhole.png",
     "pixelDimensions": {
       "w": 128,
       "h": 128
@@ -12375,34 +9819,6 @@
     "referencedIn": []
   },
   {
-    "id": "poke_desert_crater_hole_impact",
-    "category": "elevation",
-    "name": "Desert Impact Crater Pit Hole (2x2)",
-    "runtimePath": "canon/elevation/poke_desert_crater_hole_impact.png",
-    "pixelDimensions": {
-      "w": 64,
-      "h": 64
-    },
-    "tileDimensions": {
-      "w": 2,
-      "h": 2
-    },
-    "sourceImage": "firered_tileset_2.png",
-    "sourceRect": {
-      "x": 375,
-      "y": 545,
-      "w": 33,
-      "h": 33
-    },
-    "collisionMask": [
-      [1, 1],
-      [1, 1]
-    ],
-    "usageStatus": "blacklisted",
-    "referencedIn": [],
-    "blacklistedReason": "Contact-sheet QA blacklist: broken desert crater tile"
-  },
-  {
     "id": "poke_desert_rocky_stairs_ridge",
     "category": "elevation",
     "name": "Desert Mountain Cliff Ridge with Wooden Stairs",
@@ -12428,54 +9844,6 @@
       [1, 0, 0, 1],
       [1, 0, 0, 1]
     ],
-    "usageStatus": "unused",
-    "referencedIn": []
-  },
-  {
-    "id": "poke_grass_elevated_brown",
-    "category": "elevation",
-    "name": "Grass elevated brown (Mt. Moon Brown)",
-    "runtimePath": "canon/elevation/poke_grass_elevated_brown.png",
-    "pixelDimensions": {
-      "w": 32,
-      "h": 32
-    },
-    "tileDimensions": {
-      "w": 1,
-      "h": 1
-    },
-    "sourceImage": "firered_tileset_2.png",
-    "sourceRect": {
-      "x": 341,
-      "y": 273,
-      "w": 16,
-      "h": 16
-    },
-    "collisionMask": [[1]],
-    "usageStatus": "unused",
-    "referencedIn": []
-  },
-  {
-    "id": "poke_grass_elevated_gray",
-    "category": "elevation",
-    "name": "Grass elevated gray (Highland Gray)",
-    "runtimePath": "canon/elevation/poke_grass_elevated_gray.png",
-    "pixelDimensions": {
-      "w": 32,
-      "h": 32
-    },
-    "tileDimensions": {
-      "w": 1,
-      "h": 1
-    },
-    "sourceImage": "firered_tileset_2.png",
-    "sourceRect": {
-      "x": 341,
-      "y": 273,
-      "w": 16,
-      "h": 16
-    },
-    "collisionMask": [[1]],
     "usageStatus": "unused",
     "referencedIn": []
   },
@@ -12528,78 +9896,6 @@
     "referencedIn": []
   },
   {
-    "id": "poke_mossy_stairs_base_c13_r38",
-    "category": "elevation",
-    "name": "Mossy Cliff Stairs Base C13",
-    "runtimePath": "canon/elevation/poke_mossy_stairs_base_c13_r38.png",
-    "pixelDimensions": {
-      "w": 32,
-      "h": 32
-    },
-    "tileDimensions": {
-      "w": 1,
-      "h": 1
-    },
-    "sourceImage": "firered_tileset_2.png",
-    "sourceRect": {
-      "x": 222,
-      "y": 647,
-      "w": 16,
-      "h": 16
-    },
-    "collisionMask": [[0]],
-    "usageStatus": "unused",
-    "referencedIn": []
-  },
-  {
-    "id": "poke_mossy_stairs_base_c7_r38",
-    "category": "elevation",
-    "name": "Mossy Cliff Stairs Base C7",
-    "runtimePath": "canon/elevation/poke_mossy_stairs_base_c7_r38.png",
-    "pixelDimensions": {
-      "w": 32,
-      "h": 32
-    },
-    "tileDimensions": {
-      "w": 1,
-      "h": 1
-    },
-    "sourceImage": "firered_tileset_2.png",
-    "sourceRect": {
-      "x": 120,
-      "y": 647,
-      "w": 16,
-      "h": 16
-    },
-    "collisionMask": [[0]],
-    "usageStatus": "unused",
-    "referencedIn": []
-  },
-  {
-    "id": "poke_mossy_stairs_base_c8_r38",
-    "category": "elevation",
-    "name": "Mossy Cliff Stairs Base C8",
-    "runtimePath": "canon/elevation/poke_mossy_stairs_base_c8_r38.png",
-    "pixelDimensions": {
-      "w": 32,
-      "h": 32
-    },
-    "tileDimensions": {
-      "w": 1,
-      "h": 1
-    },
-    "sourceImage": "firered_tileset_2.png",
-    "sourceRect": {
-      "x": 137,
-      "y": 647,
-      "w": 16,
-      "h": 16
-    },
-    "collisionMask": [[0]],
-    "usageStatus": "unused",
-    "referencedIn": []
-  },
-  {
     "id": "poke_mossy_stairs_base_c9_r38",
     "category": "elevation",
     "name": "Mossy Cliff Stairs Base C9",
@@ -12620,30 +9916,6 @@
       "h": 16
     },
     "collisionMask": [[0]],
-    "usageStatus": "unused",
-    "referencedIn": []
-  },
-  {
-    "id": "poke_mountain_dirt_moss",
-    "category": "elevation",
-    "name": "Mountain dirt moss (Mt. Moon Brown)",
-    "runtimePath": "canon/elevation/poke_mountain_dirt_moss.png",
-    "pixelDimensions": {
-      "w": 32,
-      "h": 32
-    },
-    "tileDimensions": {
-      "w": 1,
-      "h": 1
-    },
-    "sourceImage": "firered_tileset_2.png",
-    "sourceRect": {
-      "x": 375,
-      "y": 630,
-      "w": 16,
-      "h": 16
-    },
-    "collisionMask": [[1]],
     "usageStatus": "unused",
     "referencedIn": []
   },
@@ -12742,36 +10014,6 @@
     "collisionMask": [[1]],
     "usageStatus": "unused",
     "referencedIn": []
-  },
-  {
-    "id": "poke_tanoby_ruins_red_crater_plateau",
-    "category": "elevation",
-    "name": "Tanoby Ruins / Mt. Ember Red Volcanic Plateau",
-    "runtimePath": "canon/elevation/poke_tanoby_ruins_red_crater_plateau.png",
-    "pixelDimensions": {
-      "w": 128,
-      "h": 128
-    },
-    "tileDimensions": {
-      "w": 4,
-      "h": 4
-    },
-    "sourceImage": "firered_tileset_2.png",
-    "sourceRect": {
-      "x": 273,
-      "y": 494,
-      "w": 67,
-      "h": 67
-    },
-    "collisionMask": [
-      [1, 1, 1, 1],
-      [1, 1, 1, 1],
-      [1, 1, 1, 1],
-      [1, 1, 1, 1]
-    ],
-    "usageStatus": "blacklisted",
-    "referencedIn": [],
-    "blacklistedReason": "Contact-sheet QA blacklist: broken red crater plateau tile"
   },
   {
     "id": "poke_volcanic_crater_lip_c19_r33",
@@ -12949,7 +10191,7 @@
     "id": "poke_path_dirt_halo_corner_inner_nw",
     "category": "roads",
     "name": "Path Dirt Halo Corner Inner Nw",
-    "runtimePath": "canon/roads/poke_path_dirt_halo_corner_inner_nw.png",
+    "runtimePath": "canon/roads/poke_path_dirt_halo_corner_inner_ne.png",
     "pixelDimensions": {
       "w": 32,
       "h": 32
@@ -12962,13 +10204,15 @@
     "sourceRect": null,
     "collisionMask": [[0]],
     "usageStatus": "used",
-    "referencedIn": ["test_aventura/logic/map/canvasTerrainPathBlitter.ts"]
+    "referencedIn": ["test_aventura/logic/map/canvasTerrainPathBlitter.ts"],
+    "sourceAssetId": "poke_path_dirt_halo_corner_inner_ne",
+    "flipX": true
   },
   {
     "id": "poke_path_dirt_halo_corner_inner_se",
     "category": "roads",
     "name": "Path Dirt Halo Corner Inner Se",
-    "runtimePath": "canon/roads/poke_path_dirt_halo_corner_inner_se.png",
+    "runtimePath": "canon/roads/poke_path_dirt_halo_corner_inner_ne.png",
     "pixelDimensions": {
       "w": 32,
       "h": 32
@@ -12981,13 +10225,15 @@
     "sourceRect": null,
     "collisionMask": [[0]],
     "usageStatus": "used",
-    "referencedIn": ["test_aventura/logic/map/canvasTerrainPathBlitter.ts"]
+    "referencedIn": ["test_aventura/logic/map/canvasTerrainPathBlitter.ts"],
+    "sourceAssetId": "poke_path_dirt_halo_corner_inner_ne",
+    "flipY": true
   },
   {
     "id": "poke_path_dirt_halo_corner_inner_sw",
     "category": "roads",
     "name": "Path Dirt Halo Corner Inner Sw",
-    "runtimePath": "canon/roads/poke_path_dirt_halo_corner_inner_sw.png",
+    "runtimePath": "canon/roads/poke_path_dirt_halo_corner_inner_ne.png",
     "pixelDimensions": {
       "w": 32,
       "h": 32
@@ -13000,7 +10246,10 @@
     "sourceRect": null,
     "collisionMask": [[0]],
     "usageStatus": "used",
-    "referencedIn": ["test_aventura/logic/map/canvasTerrainPathBlitter.ts"]
+    "referencedIn": ["test_aventura/logic/map/canvasTerrainPathBlitter.ts"],
+    "sourceAssetId": "poke_path_dirt_halo_corner_inner_ne",
+    "flipX": true,
+    "flipY": true
   },
   {
     "id": "poke_path_dirt_halo_corner_outer_ne",
@@ -13044,7 +10293,7 @@
     "id": "poke_path_dirt_halo_corner_outer_se",
     "category": "roads",
     "name": "Path Dirt Halo Corner Outer Se",
-    "runtimePath": "canon/roads/poke_path_dirt_halo_corner_outer_se.png",
+    "runtimePath": "canon/roads/poke_path_dirt_halo_corner_outer_nw.png",
     "pixelDimensions": {
       "w": 32,
       "h": 32
@@ -13057,13 +10306,16 @@
     "sourceRect": null,
     "collisionMask": [[0]],
     "usageStatus": "used",
-    "referencedIn": ["test_aventura/logic/map/canvasTerrainPathBlitter.ts"]
+    "referencedIn": ["test_aventura/logic/map/canvasTerrainPathBlitter.ts"],
+    "sourceAssetId": "poke_path_dirt_halo_corner_outer_nw",
+    "flipX": true,
+    "flipY": true
   },
   {
     "id": "poke_path_dirt_halo_corner_outer_sw",
     "category": "roads",
     "name": "Path Dirt Halo Corner Outer Sw",
-    "runtimePath": "canon/roads/poke_path_dirt_halo_corner_outer_sw.png",
+    "runtimePath": "canon/roads/poke_path_dirt_halo_corner_outer_ne.png",
     "pixelDimensions": {
       "w": 32,
       "h": 32
@@ -13076,7 +10328,10 @@
     "sourceRect": null,
     "collisionMask": [[0]],
     "usageStatus": "used",
-    "referencedIn": ["test_aventura/logic/map/canvasTerrainPathBlitter.ts"]
+    "referencedIn": ["test_aventura/logic/map/canvasTerrainPathBlitter.ts"],
+    "sourceAssetId": "poke_path_dirt_halo_corner_outer_ne",
+    "flipX": true,
+    "flipY": true
   },
   {
     "id": "poke_path_dirt_halo_edge_e",
@@ -13120,7 +10375,7 @@
     "id": "poke_path_dirt_halo_edge_s",
     "category": "roads",
     "name": "Path Dirt Halo Edge S",
-    "runtimePath": "canon/roads/poke_path_dirt_halo_edge_s.png",
+    "runtimePath": "canon/roads/poke_path_dirt_halo_edge_n.png",
     "pixelDimensions": {
       "w": 32,
       "h": 32
@@ -13133,13 +10388,16 @@
     "sourceRect": null,
     "collisionMask": [[0]],
     "usageStatus": "used",
-    "referencedIn": ["test_aventura/logic/map/canvasTerrainPathBlitter.ts"]
+    "referencedIn": ["test_aventura/logic/map/canvasTerrainPathBlitter.ts"],
+    "sourceAssetId": "poke_path_dirt_halo_edge_n",
+    "flipX": true,
+    "flipY": true
   },
   {
     "id": "poke_path_dirt_halo_edge_w",
     "category": "roads",
     "name": "Path Dirt Halo Edge W",
-    "runtimePath": "canon/roads/poke_path_dirt_halo_edge_w.png",
+    "runtimePath": "canon/roads/poke_path_dirt_halo_edge_e.png",
     "pixelDimensions": {
       "w": 32,
       "h": 32
@@ -13152,7 +10410,10 @@
     "sourceRect": null,
     "collisionMask": [[0]],
     "usageStatus": "used",
-    "referencedIn": ["test_aventura/logic/map/canvasTerrainPathBlitter.ts"]
+    "referencedIn": ["test_aventura/logic/map/canvasTerrainPathBlitter.ts"],
+    "sourceAssetId": "poke_path_dirt_halo_edge_e",
+    "flipX": true,
+    "flipY": true
   },
   {
     "id": "poke_road_asphalt",
@@ -13171,30 +10432,6 @@
     "sourceRect": {
       "x": 248,
       "y": 296,
-      "w": 16,
-      "h": 16
-    },
-    "collisionMask": [[0]],
-    "usageStatus": "used",
-    "referencedIn": ["test_aventura/logic/map/urbanPavingEngine.ts"]
-  },
-  {
-    "id": "poke_road_paved",
-    "category": "roads",
-    "name": "Pewter Light Cobblestone Sidewalk Pavement",
-    "runtimePath": "canon/roads/poke_road_paved.png",
-    "pixelDimensions": {
-      "w": 32,
-      "h": 32
-    },
-    "tileDimensions": {
-      "w": 1,
-      "h": 1
-    },
-    "sourceImage": "firered_pewter_city.png",
-    "sourceRect": {
-      "x": 376,
-      "y": 504,
       "w": 16,
       "h": 16
     },
@@ -13253,6 +10490,7 @@
     "usageStatus": "used",
     "referencedIn": [
       "test_aventura/logic/map/canvasTerrainPathBlitter.ts",
+      "test_aventura/logic/map/pathAutotileEngine.ts",
       "test_aventura/logic/map/urbanPavingEngine.ts"
     ]
   },
@@ -13280,6 +10518,7 @@
     "usageStatus": "used",
     "referencedIn": [
       "test_aventura/logic/map/canvasTerrainPathBlitter.ts",
+      "test_aventura/logic/map/pathAutotileEngine.ts",
       "test_aventura/logic/map/urbanPavingEngine.ts"
     ]
   },
@@ -13407,30 +10646,6 @@
     "referencedIn": ["test_aventura/logic/map/canonicalBridgeEngine.ts"]
   },
   {
-    "id": "poke_bridge_deck_closed",
-    "category": "infrastructure",
-    "name": "Kanto Wooden Bridge Closed Deck",
-    "runtimePath": "canon/infrastructure/poke_bridge_deck_closed.png",
-    "pixelDimensions": {
-      "w": 32,
-      "h": 32
-    },
-    "tileDimensions": {
-      "w": 1,
-      "h": 1
-    },
-    "sourceImage": "firered_route_12.png",
-    "sourceRect": {
-      "x": 296,
-      "y": 808,
-      "w": 16,
-      "h": 16
-    },
-    "collisionMask": [[0]],
-    "usageStatus": "unused",
-    "referencedIn": []
-  },
-  {
     "id": "poke_bridge_deck_e",
     "category": "infrastructure",
     "name": "Kanto Wooden Bridge Fishing Deck East",
@@ -13482,7 +10697,7 @@
     "id": "poke_bridge_deck_w",
     "category": "infrastructure",
     "name": "Kanto Wooden Bridge Fishing Deck West",
-    "runtimePath": "canon/infrastructure/poke_bridge_deck_w.png",
+    "runtimePath": "canon/infrastructure/poke_bridge_deck_e.png",
     "pixelDimensions": {
       "w": 32,
       "h": 32
@@ -13500,7 +10715,9 @@
     },
     "collisionMask": [[0]],
     "usageStatus": "used",
-    "referencedIn": ["test_aventura/logic/map/canonicalBridgeEngine.ts"]
+    "referencedIn": ["test_aventura/logic/map/canonicalBridgeEngine.ts"],
+    "sourceAssetId": "poke_bridge_deck_e",
+    "flipX": true
   },
   {
     "id": "poke_bridge_golden_east_open",
@@ -13750,25 +10967,6 @@
     "referencedIn": ["test_aventura/logic/map/canonicalBridgeEngine.ts"]
   },
   {
-    "id": "poke_bridge_golden_v_mid",
-    "category": "infrastructure",
-    "name": "Bridge Golden V Mid",
-    "runtimePath": "canon/infrastructure/poke_bridge_golden_v_mid.png",
-    "pixelDimensions": {
-      "w": 32,
-      "h": 32
-    },
-    "tileDimensions": {
-      "w": 1,
-      "h": 1
-    },
-    "sourceImage": null,
-    "sourceRect": null,
-    "collisionMask": [[0]],
-    "usageStatus": "used",
-    "referencedIn": ["test_aventura/logic/map/canonicalBridgeEngine.ts"]
-  },
-  {
     "id": "poke_bridge_golden_v_right",
     "category": "infrastructure",
     "name": "Bridge Golden V Right",
@@ -13944,7 +11142,7 @@
     "id": "poke_bridge_silence_deck_br",
     "category": "infrastructure",
     "name": "Bridge Silence Deck Br",
-    "runtimePath": "canon/infrastructure/poke_bridge_silence_deck_br.png",
+    "runtimePath": "canon/infrastructure/poke_bridge_silence_deck_l.png",
     "pixelDimensions": {
       "w": 32,
       "h": 32
@@ -13957,7 +11155,10 @@
     "sourceRect": null,
     "collisionMask": [[0]],
     "usageStatus": "used",
-    "referencedIn": ["test_aventura/logic/map/canonicalBridgeEngine.ts"]
+    "referencedIn": ["test_aventura/logic/map/canonicalBridgeEngine.ts"],
+    "sourceAssetId": "poke_bridge_silence_deck_l",
+    "flipX": true,
+    "flipY": true
   },
   {
     "id": "poke_bridge_silence_deck_br_corner",
@@ -13977,25 +11178,6 @@
     "collisionMask": [[0]],
     "usageStatus": "used",
     "referencedIn": ["test_aventura/logic/map/canonicalBridgeEngine.ts"]
-  },
-  {
-    "id": "poke_bridge_silence_deck_closed",
-    "category": "infrastructure",
-    "name": "Bridge Silence Deck Closed",
-    "runtimePath": "canon/infrastructure/poke_bridge_silence_deck_closed.png",
-    "pixelDimensions": {
-      "w": 32,
-      "h": 32
-    },
-    "tileDimensions": {
-      "w": 1,
-      "h": 1
-    },
-    "sourceImage": null,
-    "sourceRect": null,
-    "collisionMask": [[0]],
-    "usageStatus": "unused",
-    "referencedIn": []
   },
   {
     "id": "poke_bridge_silence_deck_l",
@@ -14207,67 +11389,10 @@
     "referencedIn": ["test_aventura/logic/map/canonicalBridgeEngine.ts"]
   },
   {
-    "id": "poke_bridge_silence_inner_ne",
-    "category": "infrastructure",
-    "name": "Bridge Silence Inner Ne",
-    "runtimePath": "canon/infrastructure/poke_bridge_silence_inner_ne.png",
-    "pixelDimensions": {
-      "w": 32,
-      "h": 32
-    },
-    "tileDimensions": {
-      "w": 1,
-      "h": 1
-    },
-    "sourceImage": null,
-    "sourceRect": null,
-    "collisionMask": [[0]],
-    "usageStatus": "unused",
-    "referencedIn": []
-  },
-  {
-    "id": "poke_bridge_silence_inner_nw",
-    "category": "infrastructure",
-    "name": "Bridge Silence Inner Nw",
-    "runtimePath": "canon/infrastructure/poke_bridge_silence_inner_nw.png",
-    "pixelDimensions": {
-      "w": 32,
-      "h": 32
-    },
-    "tileDimensions": {
-      "w": 1,
-      "h": 1
-    },
-    "sourceImage": null,
-    "sourceRect": null,
-    "collisionMask": [[0]],
-    "usageStatus": "unused",
-    "referencedIn": []
-  },
-  {
     "id": "poke_bridge_silence_inner_se",
     "category": "infrastructure",
     "name": "Bridge Silence Inner Se",
     "runtimePath": "canon/infrastructure/poke_bridge_silence_inner_se.png",
-    "pixelDimensions": {
-      "w": 32,
-      "h": 32
-    },
-    "tileDimensions": {
-      "w": 1,
-      "h": 1
-    },
-    "sourceImage": null,
-    "sourceRect": null,
-    "collisionMask": [[0]],
-    "usageStatus": "unused",
-    "referencedIn": []
-  },
-  {
-    "id": "poke_bridge_silence_inner_sw",
-    "category": "infrastructure",
-    "name": "Bridge Silence Inner Sw",
-    "runtimePath": "canon/infrastructure/poke_bridge_silence_inner_sw.png",
     "pixelDimensions": {
       "w": 32,
       "h": 32
@@ -14319,82 +11444,6 @@
     "collisionMask": [[0]],
     "usageStatus": "unused",
     "referencedIn": []
-  },
-  {
-    "id": "poke_bridge_silence_turn_ne",
-    "category": "infrastructure",
-    "name": "Bridge Silence Turn Ne",
-    "runtimePath": "canon/infrastructure/poke_bridge_silence_turn_ne.png",
-    "pixelDimensions": {
-      "w": 32,
-      "h": 32
-    },
-    "tileDimensions": {
-      "w": 1,
-      "h": 1
-    },
-    "sourceImage": null,
-    "sourceRect": null,
-    "collisionMask": [[0]],
-    "usageStatus": "used",
-    "referencedIn": ["test_aventura/logic/map/canonicalBridgeEngine.ts"]
-  },
-  {
-    "id": "poke_bridge_silence_turn_nw",
-    "category": "infrastructure",
-    "name": "Bridge Silence Turn Nw",
-    "runtimePath": "canon/infrastructure/poke_bridge_silence_turn_nw.png",
-    "pixelDimensions": {
-      "w": 32,
-      "h": 32
-    },
-    "tileDimensions": {
-      "w": 1,
-      "h": 1
-    },
-    "sourceImage": null,
-    "sourceRect": null,
-    "collisionMask": [[0]],
-    "usageStatus": "used",
-    "referencedIn": ["test_aventura/logic/map/canonicalBridgeEngine.ts"]
-  },
-  {
-    "id": "poke_bridge_silence_turn_se",
-    "category": "infrastructure",
-    "name": "Bridge Silence Turn Se",
-    "runtimePath": "canon/infrastructure/poke_bridge_silence_turn_se.png",
-    "pixelDimensions": {
-      "w": 32,
-      "h": 32
-    },
-    "tileDimensions": {
-      "w": 1,
-      "h": 1
-    },
-    "sourceImage": null,
-    "sourceRect": null,
-    "collisionMask": [[0]],
-    "usageStatus": "used",
-    "referencedIn": ["test_aventura/logic/map/canonicalBridgeEngine.ts"]
-  },
-  {
-    "id": "poke_bridge_silence_turn_sw",
-    "category": "infrastructure",
-    "name": "Bridge Silence Turn Sw",
-    "runtimePath": "canon/infrastructure/poke_bridge_silence_turn_sw.png",
-    "pixelDimensions": {
-      "w": 32,
-      "h": 32
-    },
-    "tileDimensions": {
-      "w": 1,
-      "h": 1
-    },
-    "sourceImage": null,
-    "sourceRect": null,
-    "collisionMask": [[0]],
-    "usageStatus": "used",
-    "referencedIn": ["test_aventura/logic/map/canonicalBridgeEngine.ts"]
   },
   {
     "id": "poke_bridge_silence_v_left",
@@ -14617,30 +11666,6 @@
     "referencedIn": []
   },
   {
-    "id": "poke_dock_wood_corner_ne",
-    "category": "infrastructure",
-    "name": "Canonical Vermilion Dock Wooden Planks Corner NE",
-    "runtimePath": "canon/infrastructure/poke_dock_wood_corner_ne.png",
-    "pixelDimensions": {
-      "w": 32,
-      "h": 32
-    },
-    "tileDimensions": {
-      "w": 1,
-      "h": 1
-    },
-    "sourceImage": "firered_vermilion_city.png",
-    "sourceRect": {
-      "x": 476,
-      "y": 462,
-      "w": 16,
-      "h": 16
-    },
-    "collisionMask": [[0]],
-    "usageStatus": "unused",
-    "referencedIn": []
-  },
-  {
     "id": "poke_dock_wood_corner_nw",
     "category": "infrastructure",
     "name": "Canonical Vermilion Dock Wooden Planks Corner NW",
@@ -14680,30 +11705,6 @@
     "sourceImage": "firered_vermilion_city.png",
     "sourceRect": {
       "x": 476,
-      "y": 510,
-      "w": 16,
-      "h": 16
-    },
-    "collisionMask": [[0]],
-    "usageStatus": "unused",
-    "referencedIn": []
-  },
-  {
-    "id": "poke_dock_wood_corner_sw",
-    "category": "infrastructure",
-    "name": "Canonical Vermilion Dock Wooden Planks Corner SW",
-    "runtimePath": "canon/infrastructure/poke_dock_wood_corner_sw.png",
-    "pixelDimensions": {
-      "w": 32,
-      "h": 32
-    },
-    "tileDimensions": {
-      "w": 1,
-      "h": 1
-    },
-    "sourceImage": "firered_vermilion_city.png",
-    "sourceRect": {
-      "x": 444,
       "y": 510,
       "w": 16,
       "h": 16
@@ -14785,30 +11786,6 @@
     "referencedIn": []
   },
   {
-    "id": "poke_dock_wood_edge_w",
-    "category": "infrastructure",
-    "name": "Canonical Vermilion Dock Wooden Planks Edge West",
-    "runtimePath": "canon/infrastructure/poke_dock_wood_edge_w.png",
-    "pixelDimensions": {
-      "w": 32,
-      "h": 32
-    },
-    "tileDimensions": {
-      "w": 1,
-      "h": 1
-    },
-    "sourceImage": "firered_vermilion_city.png",
-    "sourceRect": {
-      "x": 444,
-      "y": 478,
-      "w": 16,
-      "h": 16
-    },
-    "collisionMask": [[0]],
-    "usageStatus": "unused",
-    "referencedIn": []
-  },
-  {
     "id": "poke_dock_wood_pier_canonical",
     "category": "infrastructure",
     "name": "Canonical Vermilion Port Wooden Pier",
@@ -14841,7 +11818,7 @@
     "id": "poke_port_pier_h_bot",
     "category": "infrastructure",
     "name": "Vermilion Port Stone Pier (Horizontal Bottom Edge)",
-    "runtimePath": "canon/infrastructure/poke_port_pier_h_bot.png",
+    "runtimePath": "canon/infrastructure/poke_port_pier_h_top.png",
     "pixelDimensions": {
       "w": 32,
       "h": 32
@@ -14859,7 +11836,9 @@
     },
     "collisionMask": [[0]],
     "usageStatus": "used",
-    "referencedIn": ["test_aventura/logic/map/canonicalBridgeEngine.ts"]
+    "referencedIn": ["test_aventura/logic/map/canonicalBridgeEngine.ts"],
+    "sourceAssetId": "poke_port_pier_h_top",
+    "flipY": true
   },
   {
     "id": "poke_port_pier_h_mid",
@@ -14934,34 +11913,10 @@
     "referencedIn": ["test_aventura/logic/map/canonicalBridgeEngine.ts"]
   },
   {
-    "id": "poke_port_pier_v_mid",
-    "category": "infrastructure",
-    "name": "Vermilion Port Stone Pier (Vertical Mid Stone)",
-    "runtimePath": "canon/infrastructure/poke_port_pier_v_mid.png",
-    "pixelDimensions": {
-      "w": 32,
-      "h": 32
-    },
-    "tileDimensions": {
-      "w": 1,
-      "h": 1
-    },
-    "sourceImage": "firered_s_s_anne.png",
-    "sourceRect": {
-      "x": 928,
-      "y": 160,
-      "w": 16,
-      "h": 16
-    },
-    "collisionMask": [[0]],
-    "usageStatus": "used",
-    "referencedIn": ["test_aventura/logic/map/canonicalBridgeEngine.ts"]
-  },
-  {
     "id": "poke_port_pier_v_right",
     "category": "infrastructure",
     "name": "Vermilion Port Stone Pier (Vertical Right Railing)",
-    "runtimePath": "canon/infrastructure/poke_port_pier_v_right.png",
+    "runtimePath": "canon/infrastructure/poke_port_pier_v_left.png",
     "pixelDimensions": {
       "w": 32,
       "h": 32
@@ -14979,7 +11934,9 @@
     },
     "collisionMask": [[0]],
     "usageStatus": "used",
-    "referencedIn": ["test_aventura/logic/map/canonicalBridgeEngine.ts"]
+    "referencedIn": ["test_aventura/logic/map/canonicalBridgeEngine.ts"],
+    "sourceAssetId": "poke_port_pier_v_left",
+    "flipX": true
   },
   {
     "id": "poke_fern_wild_bush",
@@ -15002,9 +11959,8 @@
       "h": 16
     },
     "collisionMask": [[0]],
-    "usageStatus": "blacklisted",
-    "referencedIn": ["test_aventura/logic/map/wildernessBoundarySealing.ts"],
-    "blacklistedReason": "Contact-sheet QA blacklist: broken fern bush sprite"
+    "usageStatus": "used",
+    "referencedIn": ["test_aventura/logic/map/wildernessBoundarySealing.ts"]
   },
   {
     "id": "poke_hedge_wall_block",
@@ -15055,57 +12011,8 @@
       "h": 16
     },
     "collisionMask": [[1, 1, 1]],
-    "usageStatus": "blacklisted",
-    "referencedIn": ["test_aventura/logic/map/wildernessBoundarySealing.ts"],
-    "blacklistedReason": "Contact-sheet QA blacklist: broken fallen log sprite"
-  },
-  {
-    "id": "poke_shrub_connector_c6_r24",
-    "category": "vegetation",
-    "name": "Low Trimmed Shrub Connector C6 R24",
-    "runtimePath": "canon/vegetation/poke_shrub_connector_c6_r24.png",
-    "pixelDimensions": {
-      "w": 32,
-      "h": 32
-    },
-    "tileDimensions": {
-      "w": 1,
-      "h": 1
-    },
-    "sourceImage": "firered_tileset_2.png",
-    "sourceRect": {
-      "x": 103,
-      "y": 409,
-      "w": 16,
-      "h": 16
-    },
-    "collisionMask": [[1]],
-    "usageStatus": "unused",
-    "referencedIn": []
-  },
-  {
-    "id": "poke_shrub_connector_c6_r25",
-    "category": "vegetation",
-    "name": "Low Trimmed Shrub Connector C6 R25",
-    "runtimePath": "canon/vegetation/poke_shrub_connector_c6_r25.png",
-    "pixelDimensions": {
-      "w": 32,
-      "h": 32
-    },
-    "tileDimensions": {
-      "w": 1,
-      "h": 1
-    },
-    "sourceImage": "firered_tileset_2.png",
-    "sourceRect": {
-      "x": 103,
-      "y": 426,
-      "w": 16,
-      "h": 16
-    },
-    "collisionMask": [[1]],
-    "usageStatus": "unused",
-    "referencedIn": []
+    "usageStatus": "used",
+    "referencedIn": ["test_aventura/logic/map/wildernessBoundarySealing.ts"]
   },
   {
     "id": "poke_shrub_connector_c7_r24",
@@ -15124,30 +12031,6 @@
     "sourceRect": {
       "x": 120,
       "y": 409,
-      "w": 16,
-      "h": 16
-    },
-    "collisionMask": [[1]],
-    "usageStatus": "unused",
-    "referencedIn": []
-  },
-  {
-    "id": "poke_shrub_connector_c7_r25",
-    "category": "vegetation",
-    "name": "Low Trimmed Shrub Connector C7 R25",
-    "runtimePath": "canon/vegetation/poke_shrub_connector_c7_r25.png",
-    "pixelDimensions": {
-      "w": 32,
-      "h": 32
-    },
-    "tileDimensions": {
-      "w": 1,
-      "h": 1
-    },
-    "sourceImage": "firered_tileset_2.png",
-    "sourceRect": {
-      "x": 120,
-      "y": 426,
       "w": 16,
       "h": 16
     },
@@ -15177,7 +12060,10 @@
     },
     "collisionMask": [[1]],
     "usageStatus": "used",
-    "referencedIn": ["test_aventura/logic/map/parcelRouteHygiene.ts"]
+    "referencedIn": [
+      "test_aventura/logic/map/parcelRouteHygiene.ts",
+      "test_aventura/logic/map/progressionObstacleEngine.ts"
+    ]
   },
   {
     "id": "poke_tree_oak_clean",
@@ -15285,6 +12171,7 @@
     ],
     "usageStatus": "used",
     "referencedIn": [
+      "test_aventura/logic/map/canvasDepthEntityCollector.ts",
       "test_aventura/logic/map/continentPaintEngine.ts",
       "test_aventura/logic/map/parcelBoxWorldEngine.ts",
       "test_aventura/logic/map/parcelCityDistricts.ts",
@@ -15298,30 +12185,6 @@
       "test_aventura/logic/map/treeMassPlacementEngine.ts",
       "test_aventura/logic/map/wildernessBoundarySealing.ts"
     ]
-  },
-  {
-    "id": "poke_tree_poke",
-    "category": "vegetation",
-    "name": "Tree Poke",
-    "runtimePath": "canon/vegetation/poke_tree_poke.png",
-    "pixelDimensions": {
-      "w": 96,
-      "h": 128
-    },
-    "tileDimensions": {
-      "w": 3,
-      "h": 4
-    },
-    "sourceImage": null,
-    "sourceRect": null,
-    "collisionMask": [
-      [1, 1, 1],
-      [1, 1, 1],
-      [1, 1, 1],
-      [1, 1, 1]
-    ],
-    "usageStatus": "unused",
-    "referencedIn": []
   },
   {
     "id": "poke_tree_sapling",
@@ -15402,67 +12265,6 @@
     "collisionMask": [[1]],
     "usageStatus": "unused",
     "referencedIn": []
-  },
-  {
-    "id": "tree_pine_small",
-    "category": "vegetation",
-    "name": "Viridian Forest Small Pine Tree",
-    "runtimePath": "canon/vegetation/tree_pine_small.png",
-    "pixelDimensions": {
-      "w": 64,
-      "h": 96
-    },
-    "tileDimensions": {
-      "w": 2,
-      "h": 3
-    },
-    "sourceImage": "firered_tileset_2.png",
-    "sourceRect": {
-      "x": 69,
-      "y": 154,
-      "w": 32,
-      "h": 48
-    },
-    "collisionMask": [
-      [0, 0],
-      [1, 1],
-      [1, 1]
-    ],
-    "usageStatus": "unused",
-    "referencedIn": []
-  },
-  {
-    "id": "tree_viridian_forest",
-    "category": "vegetation",
-    "name": "Viridian Forest Oak Canopy Tree",
-    "runtimePath": "canon/vegetation/tree_viridian_forest.png",
-    "pixelDimensions": {
-      "w": 96,
-      "h": 128
-    },
-    "tileDimensions": {
-      "w": 3,
-      "h": 4
-    },
-    "sourceImage": "firered_tileset_2.png",
-    "sourceRect": {
-      "x": 103,
-      "y": 0,
-      "w": 48,
-      "h": 64
-    },
-    "collisionMask": [
-      [0, 0, 0],
-      [0, 0, 0],
-      [1, 1, 1],
-      [1, 1, 1]
-    ],
-    "usageStatus": "used",
-    "referencedIn": [
-      "test_aventura/logic/map/canvasDepthEntityCollector.ts",
-      "test_aventura/logic/map/treeMassPlacementEngine.ts",
-      "test_aventura/logic/map/wildernessBoundarySealing.ts"
-    ]
   },
   {
     "id": "viridian_forest_canopy_dense_block",
@@ -15605,30 +12407,6 @@
     "sourceRect": {
       "x": 273,
       "y": 103,
-      "w": 16,
-      "h": 16
-    },
-    "collisionMask": [[1]],
-    "usageStatus": "unused",
-    "referencedIn": []
-  },
-  {
-    "id": "viridian_forest_canopy_lip_r7",
-    "category": "vegetation",
-    "name": "Viridian Forest Canopy Lip R7",
-    "runtimePath": "canon/vegetation/viridian_forest_canopy_lip_r7.png",
-    "pixelDimensions": {
-      "w": 32,
-      "h": 32
-    },
-    "tileDimensions": {
-      "w": 1,
-      "h": 1
-    },
-    "sourceImage": "firered_tileset_2.png",
-    "sourceRect": {
-      "x": 273,
-      "y": 120,
       "w": 16,
       "h": 16
     },
@@ -15841,30 +12619,6 @@
       [1, 1],
       [1, 1]
     ],
-    "usageStatus": "unused",
-    "referencedIn": []
-  },
-  {
-    "id": "viridian_forest_lip_c15_r23",
-    "category": "vegetation",
-    "name": "Viridian Forest Canopy Lip C15 R23",
-    "runtimePath": "canon/vegetation/viridian_forest_lip_c15_r23.png",
-    "pixelDimensions": {
-      "w": 32,
-      "h": 32
-    },
-    "tileDimensions": {
-      "w": 1,
-      "h": 1
-    },
-    "sourceImage": "firered_tileset_2.png",
-    "sourceRect": {
-      "x": 256,
-      "y": 392,
-      "w": 16,
-      "h": 16
-    },
-    "collisionMask": [[1]],
     "usageStatus": "unused",
     "referencedIn": []
   },
@@ -16121,7 +12875,7 @@
     "id": "viridian_forest_wall_c15_r19",
     "category": "vegetation",
     "name": "Viridian Forest Wall C15 R19",
-    "runtimePath": "canon/vegetation/viridian_forest_wall_c15_r19.png",
+    "runtimePath": "canon/vegetation/viridian_forest_wall_c14_r19.png",
     "pixelDimensions": {
       "w": 32,
       "h": 32
@@ -16139,7 +12893,9 @@
     },
     "collisionMask": [[1]],
     "usageStatus": "unused",
-    "referencedIn": []
+    "referencedIn": [],
+    "sourceAssetId": "viridian_forest_wall_c14_r19",
+    "flipX": true
   },
   {
     "id": "poke_bench",
@@ -16255,7 +13011,7 @@
     "id": "poke_bench_v_right",
     "category": "props",
     "name": "Civic Sidewalk Rest Bench East (Wood and Cast Iron, 1x2 Vertical)",
-    "runtimePath": "canon/props/poke_bench_v_right.png",
+    "runtimePath": "canon/props/poke_bench_v_left.png",
     "pixelDimensions": {
       "w": 32,
       "h": 64
@@ -16276,7 +13032,9 @@
     "referencedIn": [
       "test_aventura/logic/map/organicCityEngine.ts",
       "test_aventura/logic/map/parcelCityPrimitives.ts"
-    ]
+    ],
+    "sourceAssetId": "poke_bench_v_left",
+    "flipX": true
   },
   {
     "id": "poke_billboard_gym_mart",
@@ -16299,55 +13057,6 @@
       "h": 33
     },
     "collisionMask": [[1], [1]],
-    "usageStatus": "unused",
-    "referencedIn": []
-  },
-  {
-    "id": "poke_boulder_large",
-    "category": "props",
-    "name": "Large Field Boulder Rock",
-    "runtimePath": "canon/props/poke_boulder_large.png",
-    "pixelDimensions": {
-      "w": 32,
-      "h": 32
-    },
-    "tileDimensions": {
-      "w": 1,
-      "h": 1
-    },
-    "sourceImage": "firered_tileset_2.png",
-    "sourceRect": {
-      "x": 120,
-      "y": 222,
-      "w": 16,
-      "h": 16
-    },
-    "collisionMask": [[1]],
-    "usageStatus": "blacklisted",
-    "referencedIn": ["test_aventura/logic/map/progressionObstacleEngine.ts"],
-    "blacklistedReason": "Contact-sheet QA blacklist: broken large boulder sprite"
-  },
-  {
-    "id": "poke_bridge_railings_center",
-    "category": "props",
-    "name": "Bridge Metal Railings (Center Fill)",
-    "runtimePath": "canon/props/poke_bridge_railings_center.png",
-    "pixelDimensions": {
-      "w": 32,
-      "h": 32
-    },
-    "tileDimensions": {
-      "w": 1,
-      "h": 1
-    },
-    "sourceImage": "firered_tileset_2.png",
-    "sourceRect": {
-      "x": 1,
-      "y": 562,
-      "w": 16,
-      "h": 16
-    },
-    "collisionMask": [[0]],
     "usageStatus": "unused",
     "referencedIn": []
   },
@@ -16616,55 +13325,6 @@
     "referencedIn": []
   },
   {
-    "id": "poke_bridge_railings_edge_w",
-    "category": "props",
-    "name": "Bridge Metal Railings (West Edge)",
-    "runtimePath": "canon/props/poke_bridge_railings_edge_w.png",
-    "pixelDimensions": {
-      "w": 32,
-      "h": 32
-    },
-    "tileDimensions": {
-      "w": 1,
-      "h": 1
-    },
-    "sourceImage": "firered_tileset_2.png",
-    "sourceRect": {
-      "x": 18,
-      "y": 562,
-      "w": 16,
-      "h": 16
-    },
-    "collisionMask": [[0]],
-    "usageStatus": "unused",
-    "referencedIn": []
-  },
-  {
-    "id": "poke_bulletin_board_wood",
-    "category": "props",
-    "name": "Wooden Bulletin Notice Board",
-    "runtimePath": "canon/props/poke_bulletin_board_wood.png",
-    "pixelDimensions": {
-      "w": 32,
-      "h": 32
-    },
-    "tileDimensions": {
-      "w": 1,
-      "h": 1
-    },
-    "sourceImage": "firered_tileset_2.png",
-    "sourceRect": {
-      "x": 18,
-      "y": 562,
-      "w": 16,
-      "h": 16
-    },
-    "collisionMask": [[1]],
-    "usageStatus": "blacklisted",
-    "referencedIn": ["test_aventura/logic/map/microVignetteEngine.ts"],
-    "blacklistedReason": "Contact-sheet QA blacklist: broken wood bulletin board"
-  },
-  {
     "id": "poke_bush_round",
     "category": "props",
     "name": "Round Trimmed Hedge / Bush",
@@ -16685,7 +13345,7 @@
       "h": 16
     },
     "collisionMask": [[1]],
-    "usageStatus": "blacklisted",
+    "usageStatus": "used",
     "referencedIn": [
       "test_aventura/logic/map/continentPaintEngine.ts",
       "test_aventura/logic/map/microVignetteEngine.ts",
@@ -16694,8 +13354,7 @@
       "test_aventura/logic/map/roadsidePropsEngine.ts",
       "test_aventura/logic/map/routeGateBarrierEngine.ts",
       "test_aventura/logic/map/wildernessBoundarySealing.ts"
-    ],
-    "blacklistedReason": "Contact-sheet QA blacklist: opaque/broken round bush sprite"
+    ]
   },
   {
     "id": "poke_counter_register_blue",
@@ -16768,31 +13427,6 @@
     "collisionMask": [[1]],
     "usageStatus": "unused",
     "referencedIn": []
-  },
-  {
-    "id": "poke_crate_vegetables_box",
-    "category": "props",
-    "name": "Market Green Vegetable Wooden Crate",
-    "runtimePath": "canon/props/poke_crate_vegetables_box.png",
-    "pixelDimensions": {
-      "w": 32,
-      "h": 32
-    },
-    "tileDimensions": {
-      "w": 1,
-      "h": 1
-    },
-    "sourceImage": "firered_tileset_2.png",
-    "sourceRect": {
-      "x": 358,
-      "y": 1,
-      "w": 16,
-      "h": 16
-    },
-    "collisionMask": [[1]],
-    "usageStatus": "blacklisted",
-    "referencedIn": [],
-    "blacklistedReason": "Contact-sheet QA blacklist: broken vegetable crate sprite"
   },
   {
     "id": "poke_crate_wood_lidded",
@@ -16902,7 +13536,7 @@
     "id": "poke_cycling_lamp_right",
     "category": "props",
     "name": "Cycling Lamp Right",
-    "runtimePath": "canon/props/poke_cycling_lamp_right.png",
+    "runtimePath": "canon/props/poke_cycling_lamp_left.png",
     "pixelDimensions": {
       "w": 32,
       "h": 64
@@ -16918,7 +13552,9 @@
     "referencedIn": [
       "test_aventura/logic/map/canvasDepthEntityCollector.ts",
       "test_aventura/logic/map/continent/canonicalKantoFeatures.ts"
-    ]
+    ],
+    "sourceAssetId": "poke_cycling_lamp_left",
+    "flipX": true
   },
   {
     "id": "poke_cycling_rail_h",
@@ -16984,33 +13620,6 @@
     ],
     "usageStatus": "unused",
     "referencedIn": []
-  },
-  {
-    "id": "poke_fence_picket",
-    "category": "props",
-    "name": "White Picket Fence",
-    "runtimePath": "canon/props/poke_fence_picket.png",
-    "pixelDimensions": {
-      "w": 32,
-      "h": 32
-    },
-    "tileDimensions": {
-      "w": 1,
-      "h": 1
-    },
-    "sourceImage": "firered_tileset_2.png",
-    "sourceRect": {
-      "x": 103,
-      "y": 222,
-      "w": 16,
-      "h": 16
-    },
-    "collisionMask": [[1]],
-    "usageStatus": "used",
-    "referencedIn": [
-      "test_aventura/logic/map/cityVignetteRegistry.ts",
-      "test_aventura/logic/map/microVignetteEngine.ts"
-    ]
   },
   {
     "id": "poke_fence_white_corner_bl",
@@ -17135,30 +13744,6 @@
     ]
   },
   {
-    "id": "poke_fence_white_gate_cap_c7_r12",
-    "category": "props",
-    "name": "White Fence Gate Cap C7 R12",
-    "runtimePath": "canon/props/poke_fence_white_gate_cap_c7_r12.png",
-    "pixelDimensions": {
-      "w": 32,
-      "h": 32
-    },
-    "tileDimensions": {
-      "w": 1,
-      "h": 1
-    },
-    "sourceImage": "firered_tileset_2.png",
-    "sourceRect": {
-      "x": 120,
-      "y": 205,
-      "w": 16,
-      "h": 16
-    },
-    "collisionMask": [[1]],
-    "usageStatus": "unused",
-    "referencedIn": []
-  },
-  {
     "id": "poke_fence_white_gate_post_l",
     "category": "props",
     "name": "White Iron Fence Gate Post L",
@@ -17213,33 +13798,6 @@
     ]
   },
   {
-    "id": "poke_fence_white_h_bottom",
-    "category": "props",
-    "name": "White Iron Fence Horizontal Bottom",
-    "runtimePath": "canon/props/poke_fence_white_h_bottom.png",
-    "pixelDimensions": {
-      "w": 32,
-      "h": 32
-    },
-    "tileDimensions": {
-      "w": 1,
-      "h": 1
-    },
-    "sourceImage": "firered_tileset_2.png",
-    "sourceRect": {
-      "x": 120,
-      "y": 222,
-      "w": 16,
-      "h": 16
-    },
-    "collisionMask": [[1]],
-    "usageStatus": "used",
-    "referencedIn": [
-      "test_aventura/logic/map/parcelCityGreenSpaces.ts",
-      "test_aventura/logic/map/parcelRouteLandArchetypes.ts"
-    ]
-  },
-  {
     "id": "poke_fence_white_h_mid",
     "category": "props",
     "name": "White Iron Fence Horizontal Mid",
@@ -17266,6 +13824,7 @@
       "test_aventura/logic/map/cityVignetteRegistry.ts",
       "test_aventura/logic/map/continent/canonicalKantoFeatures.ts",
       "test_aventura/logic/map/continent/canonicalKantoLandmarks.ts",
+      "test_aventura/logic/map/microVignetteEngine.ts",
       "test_aventura/logic/map/organicCityEngine.ts",
       "test_aventura/logic/map/parcelCityGreenSpaces.ts",
       "test_aventura/logic/map/parcelRouteLandArchetypes.ts",
@@ -17492,6 +14051,7 @@
     "referencedIn": [
       "test_aventura/logic/map/cityLayoutEngine.ts",
       "test_aventura/logic/map/cityVignetteRegistry.ts",
+      "test_aventura/logic/map/continentEntityEditorEngine.ts",
       "test_aventura/logic/map/microVignetteEngine.ts",
       "test_aventura/logic/map/organicCityEngine.ts",
       "test_aventura/logic/map/parcelCityGreenSpaces.ts",
@@ -17499,28 +14059,6 @@
       "test_aventura/logic/map/progressionObstacleEngine.ts",
       "test_aventura/logic/map/routeGateBarrierEngine.ts",
       "test_aventura/logic/map/wildernessVegetationEngine.ts"
-    ]
-  },
-  {
-    "id": "poke_fence_wood_h_bottom",
-    "category": "props",
-    "name": "Fence Wood H Bottom",
-    "runtimePath": "canon/props/poke_fence_wood_h_bottom.png",
-    "pixelDimensions": {
-      "w": 32,
-      "h": 32
-    },
-    "tileDimensions": {
-      "w": 1,
-      "h": 1
-    },
-    "sourceImage": null,
-    "sourceRect": null,
-    "collisionMask": [[1]],
-    "usageStatus": "used",
-    "referencedIn": [
-      "test_aventura/logic/map/parcelCityGreenSpaces.ts",
-      "test_aventura/logic/map/parcelRouteLandArchetypes.ts"
     ]
   },
   {
@@ -17750,28 +14288,6 @@
     ]
   },
   {
-    "id": "poke_fence_wood_rail_h_bottom",
-    "category": "props",
-    "name": "Fence Wood Rail H Bottom",
-    "runtimePath": "canon/props/poke_fence_wood_rail_h_bottom.png",
-    "pixelDimensions": {
-      "w": 32,
-      "h": 32
-    },
-    "tileDimensions": {
-      "w": 1,
-      "h": 1
-    },
-    "sourceImage": null,
-    "sourceRect": null,
-    "collisionMask": [[1]],
-    "usageStatus": "used",
-    "referencedIn": [
-      "test_aventura/logic/map/parcelCityGreenSpaces.ts",
-      "test_aventura/logic/map/parcelRouteLandArchetypes.ts"
-    ]
-  },
-  {
     "id": "poke_fence_wood_rail_v_left",
     "category": "props",
     "name": "Fence Wood Rail V Left",
@@ -17833,6 +14349,7 @@
     "collisionMask": [[1]],
     "usageStatus": "used",
     "referencedIn": [
+      "test_aventura/logic/map/continentEntityEditorEngine.ts",
       "test_aventura/logic/map/organicCityEngine.ts",
       "test_aventura/logic/map/progressionObstacleEngine.ts",
       "test_aventura/logic/map/routeGateBarrierEngine.ts"
@@ -18185,7 +14702,7 @@
     "id": "poke_hedge_wall_cap_r",
     "category": "props",
     "name": "Hedge Wall Cap R",
-    "runtimePath": "canon/props/poke_hedge_wall_cap_r.png",
+    "runtimePath": "canon/props/poke_hedge_wall_cap_l.png",
     "pixelDimensions": {
       "w": 32,
       "h": 32
@@ -18198,7 +14715,9 @@
     "sourceRect": null,
     "collisionMask": [[1]],
     "usageStatus": "used",
-    "referencedIn": ["test_aventura/logic/map/parcelCityGreenSpaces.ts"]
+    "referencedIn": ["test_aventura/logic/map/parcelCityGreenSpaces.ts"],
+    "sourceAssetId": "poke_hedge_wall_cap_l",
+    "flipX": true
   },
   {
     "id": "poke_hedge_wall_corner_bl",
@@ -18223,7 +14742,7 @@
     "id": "poke_hedge_wall_corner_br",
     "category": "props",
     "name": "Hedge Wall Corner Br",
-    "runtimePath": "canon/props/poke_hedge_wall_corner_br.png",
+    "runtimePath": "canon/props/poke_hedge_wall_corner_bl.png",
     "pixelDimensions": {
       "w": 32,
       "h": 32
@@ -18236,7 +14755,9 @@
     "sourceRect": null,
     "collisionMask": [[1]],
     "usageStatus": "used",
-    "referencedIn": ["test_aventura/logic/map/parcelCityGreenSpaces.ts"]
+    "referencedIn": ["test_aventura/logic/map/parcelCityGreenSpaces.ts"],
+    "sourceAssetId": "poke_hedge_wall_corner_bl",
+    "flipX": true
   },
   {
     "id": "poke_hedge_wall_corner_tl",
@@ -18261,7 +14782,7 @@
     "id": "poke_hedge_wall_corner_tr",
     "category": "props",
     "name": "Hedge Wall Corner Tr",
-    "runtimePath": "canon/props/poke_hedge_wall_corner_tr.png",
+    "runtimePath": "canon/props/poke_hedge_wall_corner_tl.png",
     "pixelDimensions": {
       "w": 32,
       "h": 32
@@ -18274,7 +14795,9 @@
     "sourceRect": null,
     "collisionMask": [[1]],
     "usageStatus": "used",
-    "referencedIn": ["test_aventura/logic/map/parcelCityGreenSpaces.ts"]
+    "referencedIn": ["test_aventura/logic/map/parcelCityGreenSpaces.ts"],
+    "sourceAssetId": "poke_hedge_wall_corner_tl",
+    "flipX": true
   },
   {
     "id": "poke_hedge_wall_h",
@@ -18327,8 +14850,13 @@
       "w": 1,
       "h": 1
     },
-    "sourceImage": null,
-    "sourceRect": null,
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 103,
+      "y": 409,
+      "w": 16,
+      "h": 16
+    },
     "collisionMask": [[1]],
     "usageStatus": "used",
     "referencedIn": ["test_aventura/logic/map/parcelCityGreenSpaces.ts"]
@@ -18463,177 +14991,9 @@
     "referencedIn": [
       "test_aventura/logic/map/cityVignetteRegistry.ts",
       "test_aventura/logic/map/organicCityEngine.ts",
-      "test_aventura/logic/map/parcelCityComposer.ts"
+      "test_aventura/logic/map/parcelCityComposer.ts",
+      "test_aventura/logic/map/parcelCityGridTypologies.ts"
     ]
-  },
-  {
-    "id": "poke_mailbox_post_white",
-    "category": "props",
-    "name": "Suburban White Post Mailbox",
-    "runtimePath": "canon/props/poke_mailbox_post_white.png",
-    "pixelDimensions": {
-      "w": 24,
-      "h": 44
-    },
-    "tileDimensions": {
-      "w": 1,
-      "h": 1
-    },
-    "sourceImage": "firered_tileset_2.png",
-    "sourceRect": {
-      "x": 26,
-      "y": 403,
-      "w": 12,
-      "h": 22
-    },
-    "collisionMask": [[1]],
-    "usageStatus": "blacklisted",
-    "referencedIn": ["test_aventura/logic/map/organicCityEngine.ts"],
-    "blacklistedReason": "Contact-sheet QA blacklist: torn white mailbox sprite"
-  },
-  {
-    "id": "poke_market_box_top_c22_r0",
-    "category": "props",
-    "name": "Market Vegetable Crate Top",
-    "runtimePath": "canon/props/poke_market_box_top_c22_r0.png",
-    "pixelDimensions": {
-      "w": 32,
-      "h": 32
-    },
-    "tileDimensions": {
-      "w": 1,
-      "h": 1
-    },
-    "sourceImage": "firered_tileset_2.png",
-    "sourceRect": {
-      "x": 375,
-      "y": 1,
-      "w": 16,
-      "h": 16
-    },
-    "collisionMask": [[1]],
-    "usageStatus": "unused",
-    "referencedIn": []
-  },
-  {
-    "id": "poke_market_box_top_c23_r0",
-    "category": "props",
-    "name": "Market Floral Box Top",
-    "runtimePath": "canon/props/poke_market_box_top_c23_r0.png",
-    "pixelDimensions": {
-      "w": 32,
-      "h": 32
-    },
-    "tileDimensions": {
-      "w": 1,
-      "h": 1
-    },
-    "sourceImage": "firered_tileset_2.png",
-    "sourceRect": {
-      "x": 392,
-      "y": 1,
-      "w": 16,
-      "h": 16
-    },
-    "collisionMask": [[1]],
-    "usageStatus": "unused",
-    "referencedIn": []
-  },
-  {
-    "id": "poke_market_counter_c22_r2",
-    "category": "props",
-    "name": "Market Checkout Counter Mid",
-    "runtimePath": "canon/props/poke_market_counter_c22_r2.png",
-    "pixelDimensions": {
-      "w": 32,
-      "h": 32
-    },
-    "tileDimensions": {
-      "w": 1,
-      "h": 1
-    },
-    "sourceImage": "firered_tileset_2.png",
-    "sourceRect": {
-      "x": 375,
-      "y": 35,
-      "w": 16,
-      "h": 16
-    },
-    "collisionMask": [[1]],
-    "usageStatus": "unused",
-    "referencedIn": []
-  },
-  {
-    "id": "poke_market_counter_c23_r2",
-    "category": "props",
-    "name": "Market Checkout Counter Right",
-    "runtimePath": "canon/props/poke_market_counter_c23_r2.png",
-    "pixelDimensions": {
-      "w": 32,
-      "h": 32
-    },
-    "tileDimensions": {
-      "w": 1,
-      "h": 1
-    },
-    "sourceImage": "firered_tileset_2.png",
-    "sourceRect": {
-      "x": 392,
-      "y": 35,
-      "w": 16,
-      "h": 16
-    },
-    "collisionMask": [[1]],
-    "usageStatus": "unused",
-    "referencedIn": []
-  },
-  {
-    "id": "poke_market_tnt_post_c23_r1",
-    "category": "props",
-    "name": "Market Warning Post Small",
-    "runtimePath": "canon/props/poke_market_tnt_post_c23_r1.png",
-    "pixelDimensions": {
-      "w": 32,
-      "h": 32
-    },
-    "tileDimensions": {
-      "w": 1,
-      "h": 1
-    },
-    "sourceImage": "firered_tileset_2.png",
-    "sourceRect": {
-      "x": 392,
-      "y": 18,
-      "w": 16,
-      "h": 16
-    },
-    "collisionMask": [[1]],
-    "usageStatus": "unused",
-    "referencedIn": []
-  },
-  {
-    "id": "poke_market_urn_blue_c21_r2",
-    "category": "props",
-    "name": "Market Blue Ceramic Urn",
-    "runtimePath": "canon/props/poke_market_urn_blue_c21_r2.png",
-    "pixelDimensions": {
-      "w": 32,
-      "h": 32
-    },
-    "tileDimensions": {
-      "w": 1,
-      "h": 1
-    },
-    "sourceImage": "firered_tileset_2.png",
-    "sourceRect": {
-      "x": 358,
-      "y": 35,
-      "w": 16,
-      "h": 16
-    },
-    "collisionMask": [[1]],
-    "usageStatus": "unused",
-    "referencedIn": []
   },
   {
     "id": "poke_pedestal_concrete_round",
@@ -18866,7 +15226,11 @@
     "usageStatus": "used",
     "referencedIn": [
       "test_aventura/logic/map/canvasDepthEntityCollector.ts",
+      "test_aventura/logic/map/canvasLandmarkRenderer.ts",
+      "test_aventura/logic/map/cityLayoutEngine.ts",
       "test_aventura/logic/map/organicCityEngine.ts",
+      "test_aventura/logic/map/parcelRouteHygiene.ts",
+      "test_aventura/logic/map/progressionObstacleEngine.ts",
       "test_aventura/logic/map/routeGateBarrierEngine.ts",
       "test_aventura/logic/map/wildernessBoundarySealing.ts"
     ]
@@ -18968,55 +15332,6 @@
       "test_aventura/logic/map/roadsidePropsEngine.ts",
       "test_aventura/logic/map/wildernessBoundarySealing.ts"
     ]
-  },
-  {
-    "id": "poke_rock_rubble",
-    "category": "props",
-    "name": "Mountain Summit Rubble Stones",
-    "runtimePath": "canon/props/poke_rock_rubble.png",
-    "pixelDimensions": {
-      "w": 32,
-      "h": 32
-    },
-    "tileDimensions": {
-      "w": 1,
-      "h": 1
-    },
-    "sourceImage": "firered_tileset_2.png",
-    "sourceRect": {
-      "x": 154,
-      "y": 35,
-      "w": 16,
-      "h": 16
-    },
-    "collisionMask": [[0]],
-    "usageStatus": "used",
-    "referencedIn": ["test_aventura/logic/map/canvasDepthEntityCollector.ts"]
-  },
-  {
-    "id": "poke_rock_stone_gray_medium",
-    "category": "props",
-    "name": "Mossy Field Stone Gray Medium",
-    "runtimePath": "canon/props/poke_rock_stone_gray_medium.png",
-    "pixelDimensions": {
-      "w": 32,
-      "h": 32
-    },
-    "tileDimensions": {
-      "w": 1,
-      "h": 1
-    },
-    "sourceImage": "firered_tileset_2.png",
-    "sourceRect": {
-      "x": 137,
-      "y": 290,
-      "w": 16,
-      "h": 16
-    },
-    "collisionMask": [[1]],
-    "usageStatus": "blacklisted",
-    "referencedIn": [],
-    "blacklistedReason": "Contact-sheet QA blacklist: opaque/broken gray rock sprite"
   },
   {
     "id": "poke_rock_stone_gray_r37_c10",
@@ -19180,7 +15495,7 @@
     "id": "poke_ship_ferry_docked_north",
     "category": "props",
     "name": "Seagallop Docked Passenger Ferry with Gangway (North)",
-    "runtimePath": "canon/props/poke_ship_ferry_docked_north.png",
+    "runtimePath": "canon/props/poke_ship_ferry_docked.png",
     "pixelDimensions": {
       "w": 224,
       "h": 160
@@ -19204,13 +15519,16 @@
       [0, 1, 1, 1, 1, 1, 0]
     ],
     "usageStatus": "unused",
-    "referencedIn": []
+    "referencedIn": [],
+    "sourceAssetId": "poke_ship_ferry_docked",
+    "flipX": true,
+    "flipY": true
   },
   {
     "id": "poke_ship_ferry_docked_west",
     "category": "props",
     "name": "Seagallop Docked Passenger Ferry with Gangway (West)",
-    "runtimePath": "canon/props/poke_ship_ferry_docked_west.png",
+    "runtimePath": "canon/props/poke_ship_ferry_docked_east.png",
     "pixelDimensions": {
       "w": 160,
       "h": 224
@@ -19236,7 +15554,10 @@
       [1, 1, 1, 1, 0]
     ],
     "usageStatus": "unused",
-    "referencedIn": []
+    "referencedIn": [],
+    "sourceAssetId": "poke_ship_ferry_docked_east",
+    "flipX": true,
+    "flipY": true
   },
   {
     "id": "poke_ship_seagallop_east",
@@ -19274,7 +15595,7 @@
     "id": "poke_ship_seagallop_west",
     "category": "props",
     "name": "Seagallop High-Speed Catamaran (Westbound)",
-    "runtimePath": "canon/props/poke_ship_seagallop_west.png",
+    "runtimePath": "canon/props/poke_ship_seagallop_east.png",
     "pixelDimensions": {
       "w": 160,
       "h": 96
@@ -19300,7 +15621,9 @@
       "test_aventura/logic/map/canvasDepthEntityCollector.ts",
       "test_aventura/logic/map/canvasLandmarkRenderer.ts",
       "test_aventura/logic/map/parcelBoxWorldEngine.ts"
-    ]
+    ],
+    "sourceAssetId": "poke_ship_seagallop_east",
+    "flipX": true
   },
   {
     "id": "poke_sign_blue_metal",
@@ -19322,34 +15645,9 @@
       "w": 16,
       "h": 16
     },
-    "collisionMask": [[1]],
+    "collisionMask": [[0]],
     "usageStatus": "used",
     "referencedIn": ["test_aventura/logic/map/cityVignetteRegistry.ts"]
-  },
-  {
-    "id": "poke_sign_bulletin_small",
-    "category": "props",
-    "name": "Wood Notice Bulletin Board",
-    "runtimePath": "canon/props/poke_sign_bulletin_small.png",
-    "pixelDimensions": {
-      "w": 32,
-      "h": 32
-    },
-    "tileDimensions": {
-      "w": 1,
-      "h": 1
-    },
-    "sourceImage": "firered_tileset_2.png",
-    "sourceRect": {
-      "x": 375,
-      "y": 18,
-      "w": 16,
-      "h": 16
-    },
-    "collisionMask": [[1]],
-    "usageStatus": "blacklisted",
-    "referencedIn": [],
-    "blacklistedReason": "Contact-sheet QA blacklist: broken small bulletin sign"
   },
   {
     "id": "poke_sign_danger_tnt",
@@ -19374,35 +15672,6 @@
     "collisionMask": [[1]],
     "usageStatus": "unused",
     "referencedIn": []
-  },
-  {
-    "id": "poke_signpost",
-    "category": "props",
-    "name": "Wooden Information Signpost",
-    "runtimePath": "canon/props/poke_signpost.png",
-    "pixelDimensions": {
-      "w": 32,
-      "h": 32
-    },
-    "tileDimensions": {
-      "w": 1,
-      "h": 1
-    },
-    "sourceImage": "firered_tileset_2.png",
-    "sourceRect": {
-      "x": 409,
-      "y": 52,
-      "w": 16,
-      "h": 16
-    },
-    "collisionMask": [[1]],
-    "usageStatus": "used",
-    "referencedIn": [
-      "test_aventura/logic/map/canvasLandmarkRenderer.ts",
-      "test_aventura/logic/map/cityLayoutEngine.ts",
-      "test_aventura/logic/map/cityVignetteRegistry.ts",
-      "test_aventura/logic/map/organicCityEngine.ts"
-    ]
   },
   {
     "id": "poke_signpost_wood",
@@ -19459,39 +15728,16 @@
     "collisionMask": [[1]],
     "usageStatus": "used",
     "referencedIn": [
+      "test_aventura/logic/map/canvasLandmarkRenderer.ts",
+      "test_aventura/logic/map/cityLayoutEngine.ts",
+      "test_aventura/logic/map/cityVignetteRegistry.ts",
+      "test_aventura/logic/map/microVignetteEngine.ts",
+      "test_aventura/logic/map/organicCityEngine.ts",
       "test_aventura/logic/map/parcelCityDistricts.ts",
       "test_aventura/logic/map/parcelOceanicIslets.ts",
       "test_aventura/logic/map/parcelRouteMarineEngine.ts",
       "test_aventura/logic/map/parcelRouteSubzones.ts",
       "test_aventura/logic/map/roadsidePropsEngine.ts"
-    ]
-  },
-  {
-    "id": "poke_statue_gym",
-    "category": "props",
-    "name": "Gym Entry Pillar Statue",
-    "runtimePath": "canon/props/poke_statue_gym.png",
-    "pixelDimensions": {
-      "w": 24,
-      "h": 44
-    },
-    "tileDimensions": {
-      "w": 1,
-      "h": 1
-    },
-    "sourceImage": "firered_buildings.png",
-    "sourceRect": {
-      "x": 26,
-      "y": 403,
-      "w": 12,
-      "h": 22
-    },
-    "collisionMask": [[1]],
-    "usageStatus": "used",
-    "referencedIn": [
-      "test_aventura/logic/map/cityVignetteRegistry.ts",
-      "test_aventura/logic/map/organicCityEngine.ts",
-      "test_aventura/logic/map/parcelCityGridTypologies.ts"
     ]
   },
   {
@@ -19507,8 +15753,13 @@
       "w": 1,
       "h": 1
     },
-    "sourceImage": null,
-    "sourceRect": null,
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 103,
+      "y": 426,
+      "w": 16,
+      "h": 16
+    },
     "collisionMask": [[1]],
     "usageStatus": "used",
     "referencedIn": ["test_aventura/logic/map/parcelCityGreenSpaces.ts"]
@@ -19555,7 +15806,7 @@
     "id": "poke_steel_rail_corner_br",
     "category": "props",
     "name": "Steel Rail Corner Br",
-    "runtimePath": "canon/props/poke_steel_rail_corner_br.png",
+    "runtimePath": "canon/props/poke_steel_rail_corner_bl.png",
     "pixelDimensions": {
       "w": 32,
       "h": 32
@@ -19568,7 +15819,9 @@
     "sourceRect": null,
     "collisionMask": [[1]],
     "usageStatus": "used",
-    "referencedIn": ["test_aventura/logic/map/parcelCityGreenSpaces.ts"]
+    "referencedIn": ["test_aventura/logic/map/parcelCityGreenSpaces.ts"],
+    "sourceAssetId": "poke_steel_rail_corner_bl",
+    "flipX": true
   },
   {
     "id": "poke_steel_rail_corner_tl",
@@ -19593,7 +15846,7 @@
     "id": "poke_steel_rail_corner_tr",
     "category": "props",
     "name": "Steel Rail Corner Tr",
-    "runtimePath": "canon/props/poke_steel_rail_corner_tr.png",
+    "runtimePath": "canon/props/poke_steel_rail_corner_tl.png",
     "pixelDimensions": {
       "w": 32,
       "h": 32
@@ -19606,7 +15859,9 @@
     "sourceRect": null,
     "collisionMask": [[1]],
     "usageStatus": "used",
-    "referencedIn": ["test_aventura/logic/map/parcelCityGreenSpaces.ts"]
+    "referencedIn": ["test_aventura/logic/map/parcelCityGreenSpaces.ts"],
+    "sourceAssetId": "poke_steel_rail_corner_tl",
+    "flipX": true
   },
   {
     "id": "poke_steel_rail_h",
@@ -19621,8 +15876,13 @@
       "w": 1,
       "h": 1
     },
-    "sourceImage": null,
-    "sourceRect": null,
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 120,
+      "y": 426,
+      "w": 16,
+      "h": 16
+    },
     "collisionMask": [[1]],
     "usageStatus": "used",
     "referencedIn": ["test_aventura/logic/map/parcelCityGreenSpaces.ts"]
@@ -19650,7 +15910,7 @@
     "id": "poke_steel_rail_v_r",
     "category": "props",
     "name": "Steel Rail V R",
-    "runtimePath": "canon/props/poke_steel_rail_v_r.png",
+    "runtimePath": "canon/props/poke_steel_rail_v_l.png",
     "pixelDimensions": {
       "w": 32,
       "h": 32
@@ -19663,7 +15923,9 @@
     "sourceRect": null,
     "collisionMask": [[1]],
     "usageStatus": "used",
-    "referencedIn": ["test_aventura/logic/map/parcelCityGreenSpaces.ts"]
+    "referencedIn": ["test_aventura/logic/map/parcelCityGreenSpaces.ts"],
+    "sourceAssetId": "poke_steel_rail_v_l",
+    "flipX": true
   },
   {
     "id": "poke_street_lamp",
@@ -19705,7 +15967,7 @@
     "id": "poke_street_lamp_left",
     "category": "props",
     "name": "FireRed Red Street Lamp (Left Facing)",
-    "runtimePath": "canon/props/poke_street_lamp_left.png",
+    "runtimePath": "canon/props/poke_street_lamp.png",
     "pixelDimensions": {
       "w": 32,
       "h": 96
@@ -19732,7 +15994,9 @@
       "test_aventura/logic/map/parcelCityGridTypologies.ts",
       "test_aventura/logic/map/parcelCityOrganicTypologies.ts",
       "test_aventura/logic/map/parcelCityPrimitives.ts"
-    ]
+    ],
+    "sourceAssetId": "poke_street_lamp",
+    "flipX": true
   },
   {
     "id": "poke_trainer_tips_sign",
@@ -19764,25 +16028,6 @@
     ]
   },
   {
-    "id": "tree_cuttable",
-    "category": "props",
-    "name": "Tree Cuttable",
-    "runtimePath": "canon/props/tree_cuttable.png",
-    "pixelDimensions": {
-      "w": 32,
-      "h": 32
-    },
-    "tileDimensions": {
-      "w": 1,
-      "h": 1
-    },
-    "sourceImage": null,
-    "sourceRect": null,
-    "collisionMask": [[1]],
-    "usageStatus": "used",
-    "referencedIn": ["test_aventura/logic/map/progressionObstacleEngine.ts"]
-  },
-  {
     "id": "npc_ace_trainer_east",
     "category": "npcs",
     "name": "Npc Ace Trainer East",
@@ -19801,6 +16046,7 @@
     "usageStatus": "used",
     "referencedIn": [
       "test_aventura/logic/map/continent/canonicalKantoFeatures.ts",
+      "test_aventura/logic/map/continentEntityEditorEngine.ts",
       "test_aventura/logic/map/parcelNpcComposer.ts"
     ]
   },
@@ -19823,6 +16069,7 @@
     "usageStatus": "used",
     "referencedIn": [
       "test_aventura/logic/map/continent/canonicalKantoFeatures.ts",
+      "test_aventura/logic/map/continentEntityEditorEngine.ts",
       "test_aventura/logic/map/parcelNpcComposer.ts"
     ]
   },
@@ -19845,6 +16092,7 @@
     "usageStatus": "used",
     "referencedIn": [
       "test_aventura/logic/map/continent/canonicalKantoFeatures.ts",
+      "test_aventura/logic/map/continentEntityEditorEngine.ts",
       "test_aventura/logic/map/parcelNpcComposer.ts"
     ]
   },
@@ -19852,7 +16100,7 @@
     "id": "npc_ace_trainer_west",
     "category": "npcs",
     "name": "Npc Ace Trainer West",
-    "runtimePath": "canon/npcs/npc_ace_trainer_west.png",
+    "runtimePath": "canon/npcs/npc_ace_trainer_east.png",
     "pixelDimensions": {
       "w": 32,
       "h": 48
@@ -19867,8 +16115,11 @@
     "usageStatus": "used",
     "referencedIn": [
       "test_aventura/logic/map/continent/canonicalKantoFeatures.ts",
+      "test_aventura/logic/map/continentEntityEditorEngine.ts",
       "test_aventura/logic/map/parcelNpcComposer.ts"
-    ]
+    ],
+    "sourceAssetId": "npc_ace_trainer_east",
+    "flipX": true
   },
   {
     "id": "npc_biker_east",
@@ -19889,6 +16140,7 @@
     "usageStatus": "used",
     "referencedIn": [
       "test_aventura/logic/map/continent/canonicalKantoFeatures.ts",
+      "test_aventura/logic/map/continentEntityEditorEngine.ts",
       "test_aventura/logic/map/parcelNpcComposer.ts"
     ]
   },
@@ -19911,6 +16163,7 @@
     "usageStatus": "used",
     "referencedIn": [
       "test_aventura/logic/map/continent/canonicalKantoFeatures.ts",
+      "test_aventura/logic/map/continentEntityEditorEngine.ts",
       "test_aventura/logic/map/parcelNpcComposer.ts"
     ]
   },
@@ -19933,6 +16186,7 @@
     "usageStatus": "used",
     "referencedIn": [
       "test_aventura/logic/map/continent/canonicalKantoFeatures.ts",
+      "test_aventura/logic/map/continentEntityEditorEngine.ts",
       "test_aventura/logic/map/parcelNpcComposer.ts"
     ]
   },
@@ -19940,7 +16194,7 @@
     "id": "npc_biker_west",
     "category": "npcs",
     "name": "Npc Biker West",
-    "runtimePath": "canon/npcs/npc_biker_west.png",
+    "runtimePath": "canon/npcs/npc_biker_east.png",
     "pixelDimensions": {
       "w": 40,
       "h": 48
@@ -19955,8 +16209,11 @@
     "usageStatus": "used",
     "referencedIn": [
       "test_aventura/logic/map/continent/canonicalKantoFeatures.ts",
+      "test_aventura/logic/map/continentEntityEditorEngine.ts",
       "test_aventura/logic/map/parcelNpcComposer.ts"
-    ]
+    ],
+    "sourceAssetId": "npc_biker_east",
+    "flipX": true
   },
   {
     "id": "npc_blackbelt_east",
@@ -19977,6 +16234,7 @@
     "usageStatus": "used",
     "referencedIn": [
       "test_aventura/logic/map/continent/canonicalKantoFeatures.ts",
+      "test_aventura/logic/map/continentEntityEditorEngine.ts",
       "test_aventura/logic/map/parcelNpcComposer.ts"
     ]
   },
@@ -19999,6 +16257,7 @@
     "usageStatus": "used",
     "referencedIn": [
       "test_aventura/logic/map/continent/canonicalKantoFeatures.ts",
+      "test_aventura/logic/map/continentEntityEditorEngine.ts",
       "test_aventura/logic/map/parcelNpcComposer.ts"
     ]
   },
@@ -20021,6 +16280,7 @@
     "usageStatus": "used",
     "referencedIn": [
       "test_aventura/logic/map/continent/canonicalKantoFeatures.ts",
+      "test_aventura/logic/map/continentEntityEditorEngine.ts",
       "test_aventura/logic/map/parcelNpcComposer.ts"
     ]
   },
@@ -20028,7 +16288,7 @@
     "id": "npc_blackbelt_west",
     "category": "npcs",
     "name": "Npc Blackbelt West",
-    "runtimePath": "canon/npcs/npc_blackbelt_west.png",
+    "runtimePath": "canon/npcs/npc_blackbelt_east.png",
     "pixelDimensions": {
       "w": 32,
       "h": 48
@@ -20043,8 +16303,11 @@
     "usageStatus": "used",
     "referencedIn": [
       "test_aventura/logic/map/continent/canonicalKantoFeatures.ts",
+      "test_aventura/logic/map/continentEntityEditorEngine.ts",
       "test_aventura/logic/map/parcelNpcComposer.ts"
-    ]
+    ],
+    "sourceAssetId": "npc_blackbelt_east",
+    "flipX": true
   },
   {
     "id": "npc_bug_catcher_east",
@@ -20065,6 +16328,7 @@
     "usageStatus": "used",
     "referencedIn": [
       "test_aventura/logic/map/continent/canonicalKantoFeatures.ts",
+      "test_aventura/logic/map/continentEntityEditorEngine.ts",
       "test_aventura/logic/map/parcelNpcComposer.ts"
     ]
   },
@@ -20087,6 +16351,7 @@
     "usageStatus": "used",
     "referencedIn": [
       "test_aventura/logic/map/continent/canonicalKantoFeatures.ts",
+      "test_aventura/logic/map/continentEntityEditorEngine.ts",
       "test_aventura/logic/map/parcelNpcComposer.ts"
     ]
   },
@@ -20109,6 +16374,7 @@
     "usageStatus": "used",
     "referencedIn": [
       "test_aventura/logic/map/continent/canonicalKantoFeatures.ts",
+      "test_aventura/logic/map/continentEntityEditorEngine.ts",
       "test_aventura/logic/map/parcelNpcComposer.ts"
     ]
   },
@@ -20116,7 +16382,7 @@
     "id": "npc_bug_catcher_west",
     "category": "npcs",
     "name": "Npc Bug Catcher West",
-    "runtimePath": "canon/npcs/npc_bug_catcher_west.png",
+    "runtimePath": "canon/npcs/npc_bug_catcher_east.png",
     "pixelDimensions": {
       "w": 32,
       "h": 48
@@ -20131,8 +16397,11 @@
     "usageStatus": "used",
     "referencedIn": [
       "test_aventura/logic/map/continent/canonicalKantoFeatures.ts",
+      "test_aventura/logic/map/continentEntityEditorEngine.ts",
       "test_aventura/logic/map/parcelNpcComposer.ts"
-    ]
+    ],
+    "sourceAssetId": "npc_bug_catcher_east",
+    "flipX": true
   },
   {
     "id": "npc_camper_east",
@@ -20153,6 +16422,7 @@
     "usageStatus": "used",
     "referencedIn": [
       "test_aventura/logic/map/continent/canonicalKantoFeatures.ts",
+      "test_aventura/logic/map/continentEntityEditorEngine.ts",
       "test_aventura/logic/map/parcelNpcComposer.ts"
     ]
   },
@@ -20175,6 +16445,7 @@
     "usageStatus": "used",
     "referencedIn": [
       "test_aventura/logic/map/continent/canonicalKantoFeatures.ts",
+      "test_aventura/logic/map/continentEntityEditorEngine.ts",
       "test_aventura/logic/map/parcelNpcComposer.ts"
     ]
   },
@@ -20197,6 +16468,7 @@
     "usageStatus": "used",
     "referencedIn": [
       "test_aventura/logic/map/continent/canonicalKantoFeatures.ts",
+      "test_aventura/logic/map/continentEntityEditorEngine.ts",
       "test_aventura/logic/map/parcelNpcComposer.ts"
     ]
   },
@@ -20204,7 +16476,7 @@
     "id": "npc_camper_west",
     "category": "npcs",
     "name": "Npc Camper West",
-    "runtimePath": "canon/npcs/npc_camper_west.png",
+    "runtimePath": "canon/npcs/npc_camper_east.png",
     "pixelDimensions": {
       "w": 32,
       "h": 48
@@ -20219,8 +16491,11 @@
     "usageStatus": "used",
     "referencedIn": [
       "test_aventura/logic/map/continent/canonicalKantoFeatures.ts",
+      "test_aventura/logic/map/continentEntityEditorEngine.ts",
       "test_aventura/logic/map/parcelNpcComposer.ts"
-    ]
+    ],
+    "sourceAssetId": "npc_camper_east",
+    "flipX": true
   },
   {
     "id": "npc_fisherman_east",
@@ -20241,6 +16516,7 @@
     "usageStatus": "used",
     "referencedIn": [
       "test_aventura/logic/map/continent/canonicalKantoFeatures.ts",
+      "test_aventura/logic/map/continentEntityEditorEngine.ts",
       "test_aventura/logic/map/parcelNpcComposer.ts"
     ]
   },
@@ -20263,6 +16539,7 @@
     "usageStatus": "used",
     "referencedIn": [
       "test_aventura/logic/map/continent/canonicalKantoFeatures.ts",
+      "test_aventura/logic/map/continentEntityEditorEngine.ts",
       "test_aventura/logic/map/parcelNpcComposer.ts"
     ]
   },
@@ -20285,6 +16562,7 @@
     "usageStatus": "used",
     "referencedIn": [
       "test_aventura/logic/map/continent/canonicalKantoFeatures.ts",
+      "test_aventura/logic/map/continentEntityEditorEngine.ts",
       "test_aventura/logic/map/parcelNpcComposer.ts"
     ]
   },
@@ -20292,7 +16570,7 @@
     "id": "npc_fisherman_west",
     "category": "npcs",
     "name": "Npc Fisherman West",
-    "runtimePath": "canon/npcs/npc_fisherman_west.png",
+    "runtimePath": "canon/npcs/npc_fisherman_east.png",
     "pixelDimensions": {
       "w": 32,
       "h": 48
@@ -20307,8 +16585,11 @@
     "usageStatus": "used",
     "referencedIn": [
       "test_aventura/logic/map/continent/canonicalKantoFeatures.ts",
+      "test_aventura/logic/map/continentEntityEditorEngine.ts",
       "test_aventura/logic/map/parcelNpcComposer.ts"
-    ]
+    ],
+    "sourceAssetId": "npc_fisherman_east",
+    "flipX": true
   },
   {
     "id": "npc_hiker_east",
@@ -20329,6 +16610,7 @@
     "usageStatus": "used",
     "referencedIn": [
       "test_aventura/logic/map/continent/canonicalKantoFeatures.ts",
+      "test_aventura/logic/map/continentEntityEditorEngine.ts",
       "test_aventura/logic/map/parcelNpcComposer.ts"
     ]
   },
@@ -20351,6 +16633,7 @@
     "usageStatus": "used",
     "referencedIn": [
       "test_aventura/logic/map/continent/canonicalKantoFeatures.ts",
+      "test_aventura/logic/map/continentEntityEditorEngine.ts",
       "test_aventura/logic/map/parcelNpcComposer.ts"
     ]
   },
@@ -20373,6 +16656,7 @@
     "usageStatus": "used",
     "referencedIn": [
       "test_aventura/logic/map/continent/canonicalKantoFeatures.ts",
+      "test_aventura/logic/map/continentEntityEditorEngine.ts",
       "test_aventura/logic/map/parcelNpcComposer.ts"
     ]
   },
@@ -20380,7 +16664,7 @@
     "id": "npc_hiker_west",
     "category": "npcs",
     "name": "Npc Hiker West",
-    "runtimePath": "canon/npcs/npc_hiker_west.png",
+    "runtimePath": "canon/npcs/npc_hiker_east.png",
     "pixelDimensions": {
       "w": 32,
       "h": 48
@@ -20395,8 +16679,11 @@
     "usageStatus": "used",
     "referencedIn": [
       "test_aventura/logic/map/continent/canonicalKantoFeatures.ts",
+      "test_aventura/logic/map/continentEntityEditorEngine.ts",
       "test_aventura/logic/map/parcelNpcComposer.ts"
-    ]
+    ],
+    "sourceAssetId": "npc_hiker_east",
+    "flipX": true
   },
   {
     "id": "npc_lass_east",
@@ -20417,6 +16704,7 @@
     "usageStatus": "used",
     "referencedIn": [
       "test_aventura/logic/map/continent/canonicalKantoFeatures.ts",
+      "test_aventura/logic/map/continentEntityEditorEngine.ts",
       "test_aventura/logic/map/parcelNpcComposer.ts"
     ]
   },
@@ -20439,6 +16727,7 @@
     "usageStatus": "used",
     "referencedIn": [
       "test_aventura/logic/map/continent/canonicalKantoFeatures.ts",
+      "test_aventura/logic/map/continentEntityEditorEngine.ts",
       "test_aventura/logic/map/parcelNpcComposer.ts"
     ]
   },
@@ -20461,6 +16750,7 @@
     "usageStatus": "used",
     "referencedIn": [
       "test_aventura/logic/map/continent/canonicalKantoFeatures.ts",
+      "test_aventura/logic/map/continentEntityEditorEngine.ts",
       "test_aventura/logic/map/parcelNpcComposer.ts"
     ]
   },
@@ -20468,7 +16758,7 @@
     "id": "npc_lass_west",
     "category": "npcs",
     "name": "Npc Lass West",
-    "runtimePath": "canon/npcs/npc_lass_west.png",
+    "runtimePath": "canon/npcs/npc_lass_east.png",
     "pixelDimensions": {
       "w": 32,
       "h": 48
@@ -20483,8 +16773,11 @@
     "usageStatus": "used",
     "referencedIn": [
       "test_aventura/logic/map/continent/canonicalKantoFeatures.ts",
+      "test_aventura/logic/map/continentEntityEditorEngine.ts",
       "test_aventura/logic/map/parcelNpcComposer.ts"
-    ]
+    ],
+    "sourceAssetId": "npc_lass_east",
+    "flipX": true
   },
   {
     "id": "npc_picnicker_east",
@@ -20505,6 +16798,7 @@
     "usageStatus": "used",
     "referencedIn": [
       "test_aventura/logic/map/continent/canonicalKantoFeatures.ts",
+      "test_aventura/logic/map/continentEntityEditorEngine.ts",
       "test_aventura/logic/map/parcelNpcComposer.ts"
     ]
   },
@@ -20527,6 +16821,7 @@
     "usageStatus": "used",
     "referencedIn": [
       "test_aventura/logic/map/continent/canonicalKantoFeatures.ts",
+      "test_aventura/logic/map/continentEntityEditorEngine.ts",
       "test_aventura/logic/map/parcelNpcComposer.ts"
     ]
   },
@@ -20549,6 +16844,7 @@
     "usageStatus": "used",
     "referencedIn": [
       "test_aventura/logic/map/continent/canonicalKantoFeatures.ts",
+      "test_aventura/logic/map/continentEntityEditorEngine.ts",
       "test_aventura/logic/map/parcelNpcComposer.ts"
     ]
   },
@@ -20556,7 +16852,7 @@
     "id": "npc_picnicker_west",
     "category": "npcs",
     "name": "Npc Picnicker West",
-    "runtimePath": "canon/npcs/npc_picnicker_west.png",
+    "runtimePath": "canon/npcs/npc_picnicker_east.png",
     "pixelDimensions": {
       "w": 32,
       "h": 48
@@ -20571,8 +16867,11 @@
     "usageStatus": "used",
     "referencedIn": [
       "test_aventura/logic/map/continent/canonicalKantoFeatures.ts",
+      "test_aventura/logic/map/continentEntityEditorEngine.ts",
       "test_aventura/logic/map/parcelNpcComposer.ts"
-    ]
+    ],
+    "sourceAssetId": "npc_picnicker_east",
+    "flipX": true
   },
   {
     "id": "npc_sailor_east",
@@ -20593,6 +16892,7 @@
     "usageStatus": "used",
     "referencedIn": [
       "test_aventura/logic/map/continent/canonicalKantoFeatures.ts",
+      "test_aventura/logic/map/continentEntityEditorEngine.ts",
       "test_aventura/logic/map/parcelNpcComposer.ts"
     ]
   },
@@ -20615,6 +16915,7 @@
     "usageStatus": "used",
     "referencedIn": [
       "test_aventura/logic/map/continent/canonicalKantoFeatures.ts",
+      "test_aventura/logic/map/continentEntityEditorEngine.ts",
       "test_aventura/logic/map/parcelNpcComposer.ts"
     ]
   },
@@ -20637,6 +16938,7 @@
     "usageStatus": "used",
     "referencedIn": [
       "test_aventura/logic/map/continent/canonicalKantoFeatures.ts",
+      "test_aventura/logic/map/continentEntityEditorEngine.ts",
       "test_aventura/logic/map/parcelNpcComposer.ts"
     ]
   },
@@ -20644,7 +16946,7 @@
     "id": "npc_sailor_west",
     "category": "npcs",
     "name": "Npc Sailor West",
-    "runtimePath": "canon/npcs/npc_sailor_west.png",
+    "runtimePath": "canon/npcs/npc_sailor_east.png",
     "pixelDimensions": {
       "w": 32,
       "h": 48
@@ -20659,8 +16961,11 @@
     "usageStatus": "used",
     "referencedIn": [
       "test_aventura/logic/map/continent/canonicalKantoFeatures.ts",
+      "test_aventura/logic/map/continentEntityEditorEngine.ts",
       "test_aventura/logic/map/parcelNpcComposer.ts"
-    ]
+    ],
+    "sourceAssetId": "npc_sailor_east",
+    "flipX": true
   },
   {
     "id": "npc_scientist_east",
@@ -20681,6 +16986,7 @@
     "usageStatus": "used",
     "referencedIn": [
       "test_aventura/logic/map/continent/canonicalKantoFeatures.ts",
+      "test_aventura/logic/map/continentEntityEditorEngine.ts",
       "test_aventura/logic/map/parcelNpcComposer.ts"
     ]
   },
@@ -20703,6 +17009,7 @@
     "usageStatus": "used",
     "referencedIn": [
       "test_aventura/logic/map/continent/canonicalKantoFeatures.ts",
+      "test_aventura/logic/map/continentEntityEditorEngine.ts",
       "test_aventura/logic/map/parcelNpcComposer.ts"
     ]
   },
@@ -20725,6 +17032,7 @@
     "usageStatus": "used",
     "referencedIn": [
       "test_aventura/logic/map/continent/canonicalKantoFeatures.ts",
+      "test_aventura/logic/map/continentEntityEditorEngine.ts",
       "test_aventura/logic/map/parcelNpcComposer.ts"
     ]
   },
@@ -20732,7 +17040,7 @@
     "id": "npc_scientist_west",
     "category": "npcs",
     "name": "Npc Scientist West",
-    "runtimePath": "canon/npcs/npc_scientist_west.png",
+    "runtimePath": "canon/npcs/npc_scientist_east.png",
     "pixelDimensions": {
       "w": 32,
       "h": 48
@@ -20747,8 +17055,11 @@
     "usageStatus": "used",
     "referencedIn": [
       "test_aventura/logic/map/continent/canonicalKantoFeatures.ts",
+      "test_aventura/logic/map/continentEntityEditorEngine.ts",
       "test_aventura/logic/map/parcelNpcComposer.ts"
-    ]
+    ],
+    "sourceAssetId": "npc_scientist_east",
+    "flipX": true
   },
   {
     "id": "npc_swimmer_east",
@@ -20769,6 +17080,7 @@
     "usageStatus": "used",
     "referencedIn": [
       "test_aventura/logic/map/continent/canonicalKantoFeatures.ts",
+      "test_aventura/logic/map/continentEntityEditorEngine.ts",
       "test_aventura/logic/map/parcelNpcComposer.ts"
     ]
   },
@@ -20791,6 +17103,7 @@
     "usageStatus": "used",
     "referencedIn": [
       "test_aventura/logic/map/continent/canonicalKantoFeatures.ts",
+      "test_aventura/logic/map/continentEntityEditorEngine.ts",
       "test_aventura/logic/map/parcelNpcComposer.ts"
     ]
   },
@@ -20813,6 +17126,7 @@
     "usageStatus": "used",
     "referencedIn": [
       "test_aventura/logic/map/continent/canonicalKantoFeatures.ts",
+      "test_aventura/logic/map/continentEntityEditorEngine.ts",
       "test_aventura/logic/map/parcelNpcComposer.ts"
     ]
   },
@@ -20835,6 +17149,7 @@
     "usageStatus": "used",
     "referencedIn": [
       "test_aventura/logic/map/continent/canonicalKantoFeatures.ts",
+      "test_aventura/logic/map/continentEntityEditorEngine.ts",
       "test_aventura/logic/map/parcelNpcComposer.ts"
     ]
   },
@@ -20842,7 +17157,7 @@
     "id": "npc_swimmer_f_water_west",
     "category": "npcs",
     "name": "Npc Swimmer F Water West",
-    "runtimePath": "canon/npcs/npc_swimmer_f_water_west.png",
+    "runtimePath": "canon/npcs/npc_swimmer_f_water_east.png",
     "pixelDimensions": {
       "w": 32,
       "h": 48
@@ -20857,8 +17172,11 @@
     "usageStatus": "used",
     "referencedIn": [
       "test_aventura/logic/map/continent/canonicalKantoFeatures.ts",
+      "test_aventura/logic/map/continentEntityEditorEngine.ts",
       "test_aventura/logic/map/parcelNpcComposer.ts"
-    ]
+    ],
+    "sourceAssetId": "npc_swimmer_f_water_east",
+    "flipX": true
   },
   {
     "id": "npc_swimmer_north",
@@ -20879,6 +17197,7 @@
     "usageStatus": "used",
     "referencedIn": [
       "test_aventura/logic/map/continent/canonicalKantoFeatures.ts",
+      "test_aventura/logic/map/continentEntityEditorEngine.ts",
       "test_aventura/logic/map/parcelNpcComposer.ts"
     ]
   },
@@ -20901,6 +17220,7 @@
     "usageStatus": "used",
     "referencedIn": [
       "test_aventura/logic/map/continent/canonicalKantoFeatures.ts",
+      "test_aventura/logic/map/continentEntityEditorEngine.ts",
       "test_aventura/logic/map/parcelNpcComposer.ts"
     ]
   },
@@ -20923,6 +17243,7 @@
     "usageStatus": "used",
     "referencedIn": [
       "test_aventura/logic/map/continent/canonicalKantoFeatures.ts",
+      "test_aventura/logic/map/continentEntityEditorEngine.ts",
       "test_aventura/logic/map/parcelNpcComposer.ts"
     ]
   },
@@ -20945,6 +17266,7 @@
     "usageStatus": "used",
     "referencedIn": [
       "test_aventura/logic/map/continent/canonicalKantoFeatures.ts",
+      "test_aventura/logic/map/continentEntityEditorEngine.ts",
       "test_aventura/logic/map/parcelNpcComposer.ts"
     ]
   },
@@ -20967,6 +17289,7 @@
     "usageStatus": "used",
     "referencedIn": [
       "test_aventura/logic/map/continent/canonicalKantoFeatures.ts",
+      "test_aventura/logic/map/continentEntityEditorEngine.ts",
       "test_aventura/logic/map/parcelNpcComposer.ts"
     ]
   },
@@ -20974,7 +17297,7 @@
     "id": "npc_swimmer_water_west",
     "category": "npcs",
     "name": "Npc Swimmer Water West",
-    "runtimePath": "canon/npcs/npc_swimmer_water_west.png",
+    "runtimePath": "canon/npcs/npc_swimmer_water_east.png",
     "pixelDimensions": {
       "w": 32,
       "h": 48
@@ -20989,14 +17312,17 @@
     "usageStatus": "used",
     "referencedIn": [
       "test_aventura/logic/map/continent/canonicalKantoFeatures.ts",
+      "test_aventura/logic/map/continentEntityEditorEngine.ts",
       "test_aventura/logic/map/parcelNpcComposer.ts"
-    ]
+    ],
+    "sourceAssetId": "npc_swimmer_water_east",
+    "flipX": true
   },
   {
     "id": "npc_swimmer_west",
     "category": "npcs",
     "name": "Npc Swimmer West",
-    "runtimePath": "canon/npcs/npc_swimmer_west.png",
+    "runtimePath": "canon/npcs/npc_swimmer_east.png",
     "pixelDimensions": {
       "w": 32,
       "h": 48
@@ -21011,8 +17337,11 @@
     "usageStatus": "used",
     "referencedIn": [
       "test_aventura/logic/map/continent/canonicalKantoFeatures.ts",
+      "test_aventura/logic/map/continentEntityEditorEngine.ts",
       "test_aventura/logic/map/parcelNpcComposer.ts"
-    ]
+    ],
+    "sourceAssetId": "npc_swimmer_east",
+    "flipX": true
   },
   {
     "id": "npc_youngster_east",
@@ -21033,6 +17362,7 @@
     "usageStatus": "used",
     "referencedIn": [
       "test_aventura/logic/map/continent/canonicalKantoFeatures.ts",
+      "test_aventura/logic/map/continentEntityEditorEngine.ts",
       "test_aventura/logic/map/parcelNpcComposer.ts"
     ]
   },
@@ -21055,6 +17385,7 @@
     "usageStatus": "used",
     "referencedIn": [
       "test_aventura/logic/map/continent/canonicalKantoFeatures.ts",
+      "test_aventura/logic/map/continentEntityEditorEngine.ts",
       "test_aventura/logic/map/parcelNpcComposer.ts"
     ]
   },
@@ -21077,6 +17408,7 @@
     "usageStatus": "used",
     "referencedIn": [
       "test_aventura/logic/map/continent/canonicalKantoFeatures.ts",
+      "test_aventura/logic/map/continentEntityEditorEngine.ts",
       "test_aventura/logic/map/parcelNpcComposer.ts"
     ]
   },
@@ -21084,7 +17416,7 @@
     "id": "npc_youngster_west",
     "category": "npcs",
     "name": "Npc Youngster West",
-    "runtimePath": "canon/npcs/npc_youngster_west.png",
+    "runtimePath": "canon/npcs/npc_youngster_east.png",
     "pixelDimensions": {
       "w": 32,
       "h": 48
@@ -21099,8 +17431,11 @@
     "usageStatus": "used",
     "referencedIn": [
       "test_aventura/logic/map/continent/canonicalKantoFeatures.ts",
+      "test_aventura/logic/map/continentEntityEditorEngine.ts",
       "test_aventura/logic/map/parcelNpcComposer.ts"
-    ]
+    ],
+    "sourceAssetId": "npc_youngster_east",
+    "flipX": true
   },
   {
     "id": "poke_mon_azumarill_east",
@@ -21172,7 +17507,7 @@
     "id": "poke_mon_azumarill_west",
     "category": "pokemon",
     "name": "Mon Azumarill West",
-    "runtimePath": "canon/pokemon/poke_mon_azumarill_west.png",
+    "runtimePath": "canon/pokemon/poke_mon_azumarill_east.png",
     "pixelDimensions": {
       "w": 64,
       "h": 64
@@ -21188,7 +17523,9 @@
       [1, 1]
     ],
     "usageStatus": "used",
-    "referencedIn": ["test_aventura/logic/map/parcelPokemonComposer.ts"]
+    "referencedIn": ["test_aventura/logic/map/parcelPokemonComposer.ts"],
+    "sourceAssetId": "poke_mon_azumarill_east",
+    "flipX": true
   },
   {
     "id": "poke_mon_bulbasaur_east",
@@ -21260,7 +17597,7 @@
     "id": "poke_mon_bulbasaur_west",
     "category": "pokemon",
     "name": "Mon Bulbasaur West",
-    "runtimePath": "canon/pokemon/poke_mon_bulbasaur_west.png",
+    "runtimePath": "canon/pokemon/poke_mon_bulbasaur_east.png",
     "pixelDimensions": {
       "w": 64,
       "h": 64
@@ -21276,7 +17613,9 @@
       [1, 1]
     ],
     "usageStatus": "used",
-    "referencedIn": ["test_aventura/logic/map/parcelPokemonComposer.ts"]
+    "referencedIn": ["test_aventura/logic/map/parcelPokemonComposer.ts"],
+    "sourceAssetId": "poke_mon_bulbasaur_east",
+    "flipX": true
   },
   {
     "id": "poke_mon_chansey_east",
@@ -21348,7 +17687,7 @@
     "id": "poke_mon_chansey_west",
     "category": "pokemon",
     "name": "Mon Chansey West",
-    "runtimePath": "canon/pokemon/poke_mon_chansey_west.png",
+    "runtimePath": "canon/pokemon/poke_mon_chansey_east.png",
     "pixelDimensions": {
       "w": 64,
       "h": 64
@@ -21364,7 +17703,9 @@
       [1, 1]
     ],
     "usageStatus": "used",
-    "referencedIn": ["test_aventura/logic/map/parcelPokemonComposer.ts"]
+    "referencedIn": ["test_aventura/logic/map/parcelPokemonComposer.ts"],
+    "sourceAssetId": "poke_mon_chansey_east",
+    "flipX": true
   },
   {
     "id": "poke_mon_charmander_east",
@@ -21436,7 +17777,7 @@
     "id": "poke_mon_charmander_west",
     "category": "pokemon",
     "name": "Mon Charmander West",
-    "runtimePath": "canon/pokemon/poke_mon_charmander_west.png",
+    "runtimePath": "canon/pokemon/poke_mon_charmander_east.png",
     "pixelDimensions": {
       "w": 64,
       "h": 64
@@ -21452,7 +17793,9 @@
       [1, 1]
     ],
     "usageStatus": "used",
-    "referencedIn": ["test_aventura/logic/map/parcelPokemonComposer.ts"]
+    "referencedIn": ["test_aventura/logic/map/parcelPokemonComposer.ts"],
+    "sourceAssetId": "poke_mon_charmander_east",
+    "flipX": true
   },
   {
     "id": "poke_mon_clefairy_east",
@@ -21524,7 +17867,7 @@
     "id": "poke_mon_clefairy_west",
     "category": "pokemon",
     "name": "Mon Clefairy West",
-    "runtimePath": "canon/pokemon/poke_mon_clefairy_west.png",
+    "runtimePath": "canon/pokemon/poke_mon_clefairy_east.png",
     "pixelDimensions": {
       "w": 64,
       "h": 64
@@ -21540,7 +17883,9 @@
       [1, 1]
     ],
     "usageStatus": "used",
-    "referencedIn": ["test_aventura/logic/map/parcelPokemonComposer.ts"]
+    "referencedIn": ["test_aventura/logic/map/parcelPokemonComposer.ts"],
+    "sourceAssetId": "poke_mon_clefairy_east",
+    "flipX": true
   },
   {
     "id": "poke_mon_eevee_east",
@@ -21612,7 +17957,7 @@
     "id": "poke_mon_eevee_west",
     "category": "pokemon",
     "name": "Mon Eevee West",
-    "runtimePath": "canon/pokemon/poke_mon_eevee_west.png",
+    "runtimePath": "canon/pokemon/poke_mon_eevee_east.png",
     "pixelDimensions": {
       "w": 64,
       "h": 64
@@ -21628,7 +17973,9 @@
       [1, 1]
     ],
     "usageStatus": "used",
-    "referencedIn": ["test_aventura/logic/map/parcelPokemonComposer.ts"]
+    "referencedIn": ["test_aventura/logic/map/parcelPokemonComposer.ts"],
+    "sourceAssetId": "poke_mon_eevee_east",
+    "flipX": true
   },
   {
     "id": "poke_mon_geodude_east",
@@ -21700,7 +18047,7 @@
     "id": "poke_mon_geodude_west",
     "category": "pokemon",
     "name": "Mon Geodude West",
-    "runtimePath": "canon/pokemon/poke_mon_geodude_west.png",
+    "runtimePath": "canon/pokemon/poke_mon_geodude_east.png",
     "pixelDimensions": {
       "w": 64,
       "h": 64
@@ -21716,7 +18063,9 @@
       [1, 1]
     ],
     "usageStatus": "used",
-    "referencedIn": ["test_aventura/logic/map/parcelPokemonComposer.ts"]
+    "referencedIn": ["test_aventura/logic/map/parcelPokemonComposer.ts"],
+    "sourceAssetId": "poke_mon_geodude_east",
+    "flipX": true
   },
   {
     "id": "poke_mon_growlithe_east",
@@ -21788,7 +18137,7 @@
     "id": "poke_mon_growlithe_west",
     "category": "pokemon",
     "name": "Mon Growlithe West",
-    "runtimePath": "canon/pokemon/poke_mon_growlithe_west.png",
+    "runtimePath": "canon/pokemon/poke_mon_growlithe_east.png",
     "pixelDimensions": {
       "w": 64,
       "h": 64
@@ -21804,7 +18153,9 @@
       [1, 1]
     ],
     "usageStatus": "used",
-    "referencedIn": ["test_aventura/logic/map/parcelPokemonComposer.ts"]
+    "referencedIn": ["test_aventura/logic/map/parcelPokemonComposer.ts"],
+    "sourceAssetId": "poke_mon_growlithe_east",
+    "flipX": true
   },
   {
     "id": "poke_mon_jigglypuff_east",
@@ -21876,7 +18227,7 @@
     "id": "poke_mon_jigglypuff_west",
     "category": "pokemon",
     "name": "Mon Jigglypuff West",
-    "runtimePath": "canon/pokemon/poke_mon_jigglypuff_west.png",
+    "runtimePath": "canon/pokemon/poke_mon_jigglypuff_east.png",
     "pixelDimensions": {
       "w": 64,
       "h": 64
@@ -21892,7 +18243,9 @@
       [1, 1]
     ],
     "usageStatus": "used",
-    "referencedIn": ["test_aventura/logic/map/parcelPokemonComposer.ts"]
+    "referencedIn": ["test_aventura/logic/map/parcelPokemonComposer.ts"],
+    "sourceAssetId": "poke_mon_jigglypuff_east",
+    "flipX": true
   },
   {
     "id": "poke_mon_lapras_east",
@@ -21964,7 +18317,7 @@
     "id": "poke_mon_lapras_west",
     "category": "pokemon",
     "name": "Mon Lapras West",
-    "runtimePath": "canon/pokemon/poke_mon_lapras_west.png",
+    "runtimePath": "canon/pokemon/poke_mon_lapras_east.png",
     "pixelDimensions": {
       "w": 64,
       "h": 64
@@ -21980,7 +18333,9 @@
       [1, 1]
     ],
     "usageStatus": "used",
-    "referencedIn": ["test_aventura/logic/map/parcelPokemonComposer.ts"]
+    "referencedIn": ["test_aventura/logic/map/parcelPokemonComposer.ts"],
+    "sourceAssetId": "poke_mon_lapras_east",
+    "flipX": true
   },
   {
     "id": "poke_mon_machop_east",
@@ -22052,7 +18407,7 @@
     "id": "poke_mon_machop_west",
     "category": "pokemon",
     "name": "Mon Machop West",
-    "runtimePath": "canon/pokemon/poke_mon_machop_west.png",
+    "runtimePath": "canon/pokemon/poke_mon_machop_east.png",
     "pixelDimensions": {
       "w": 64,
       "h": 64
@@ -22068,7 +18423,9 @@
       [1, 1]
     ],
     "usageStatus": "used",
-    "referencedIn": ["test_aventura/logic/map/parcelPokemonComposer.ts"]
+    "referencedIn": ["test_aventura/logic/map/parcelPokemonComposer.ts"],
+    "sourceAssetId": "poke_mon_machop_east",
+    "flipX": true
   },
   {
     "id": "poke_mon_marill_east",
@@ -22140,7 +18497,7 @@
     "id": "poke_mon_marill_west",
     "category": "pokemon",
     "name": "Mon Marill West",
-    "runtimePath": "canon/pokemon/poke_mon_marill_west.png",
+    "runtimePath": "canon/pokemon/poke_mon_marill_east.png",
     "pixelDimensions": {
       "w": 64,
       "h": 64
@@ -22156,7 +18513,9 @@
       [1, 1]
     ],
     "usageStatus": "used",
-    "referencedIn": ["test_aventura/logic/map/parcelPokemonComposer.ts"]
+    "referencedIn": ["test_aventura/logic/map/parcelPokemonComposer.ts"],
+    "sourceAssetId": "poke_mon_marill_east",
+    "flipX": true
   },
   {
     "id": "poke_mon_meowth_east",
@@ -22228,7 +18587,7 @@
     "id": "poke_mon_meowth_west",
     "category": "pokemon",
     "name": "Mon Meowth West",
-    "runtimePath": "canon/pokemon/poke_mon_meowth_west.png",
+    "runtimePath": "canon/pokemon/poke_mon_meowth_east.png",
     "pixelDimensions": {
       "w": 64,
       "h": 64
@@ -22244,7 +18603,9 @@
       [1, 1]
     ],
     "usageStatus": "used",
-    "referencedIn": ["test_aventura/logic/map/parcelPokemonComposer.ts"]
+    "referencedIn": ["test_aventura/logic/map/parcelPokemonComposer.ts"],
+    "sourceAssetId": "poke_mon_meowth_east",
+    "flipX": true
   },
   {
     "id": "poke_mon_mudkip_east",
@@ -22316,7 +18677,7 @@
     "id": "poke_mon_mudkip_west",
     "category": "pokemon",
     "name": "Mon Mudkip West",
-    "runtimePath": "canon/pokemon/poke_mon_mudkip_west.png",
+    "runtimePath": "canon/pokemon/poke_mon_mudkip_east.png",
     "pixelDimensions": {
       "w": 64,
       "h": 64
@@ -22332,7 +18693,9 @@
       [1, 1]
     ],
     "usageStatus": "used",
-    "referencedIn": ["test_aventura/logic/map/parcelPokemonComposer.ts"]
+    "referencedIn": ["test_aventura/logic/map/parcelPokemonComposer.ts"],
+    "sourceAssetId": "poke_mon_mudkip_east",
+    "flipX": true
   },
   {
     "id": "poke_mon_oddish_east",
@@ -22404,7 +18767,7 @@
     "id": "poke_mon_oddish_west",
     "category": "pokemon",
     "name": "Mon Oddish West",
-    "runtimePath": "canon/pokemon/poke_mon_oddish_west.png",
+    "runtimePath": "canon/pokemon/poke_mon_oddish_east.png",
     "pixelDimensions": {
       "w": 64,
       "h": 64
@@ -22420,7 +18783,9 @@
       [1, 1]
     ],
     "usageStatus": "used",
-    "referencedIn": ["test_aventura/logic/map/parcelPokemonComposer.ts"]
+    "referencedIn": ["test_aventura/logic/map/parcelPokemonComposer.ts"],
+    "sourceAssetId": "poke_mon_oddish_east",
+    "flipX": true
   },
   {
     "id": "poke_mon_pikachu_east",
@@ -22492,7 +18857,7 @@
     "id": "poke_mon_pikachu_west",
     "category": "pokemon",
     "name": "Mon Pikachu West",
-    "runtimePath": "canon/pokemon/poke_mon_pikachu_west.png",
+    "runtimePath": "canon/pokemon/poke_mon_pikachu_east.png",
     "pixelDimensions": {
       "w": 64,
       "h": 64
@@ -22508,7 +18873,9 @@
       [1, 1]
     ],
     "usageStatus": "used",
-    "referencedIn": ["test_aventura/logic/map/parcelPokemonComposer.ts"]
+    "referencedIn": ["test_aventura/logic/map/parcelPokemonComposer.ts"],
+    "sourceAssetId": "poke_mon_pikachu_east",
+    "flipX": true
   },
   {
     "id": "poke_mon_poliwag_east",
@@ -22580,7 +18947,7 @@
     "id": "poke_mon_poliwag_west",
     "category": "pokemon",
     "name": "Mon Poliwag West",
-    "runtimePath": "canon/pokemon/poke_mon_poliwag_west.png",
+    "runtimePath": "canon/pokemon/poke_mon_poliwag_east.png",
     "pixelDimensions": {
       "w": 64,
       "h": 64
@@ -22596,7 +18963,9 @@
       [1, 1]
     ],
     "usageStatus": "used",
-    "referencedIn": ["test_aventura/logic/map/parcelPokemonComposer.ts"]
+    "referencedIn": ["test_aventura/logic/map/parcelPokemonComposer.ts"],
+    "sourceAssetId": "poke_mon_poliwag_east",
+    "flipX": true
   },
   {
     "id": "poke_mon_psyduck_east",
@@ -22668,7 +19037,7 @@
     "id": "poke_mon_psyduck_west",
     "category": "pokemon",
     "name": "Mon Psyduck West",
-    "runtimePath": "canon/pokemon/poke_mon_psyduck_west.png",
+    "runtimePath": "canon/pokemon/poke_mon_psyduck_east.png",
     "pixelDimensions": {
       "w": 64,
       "h": 64
@@ -22684,7 +19053,9 @@
       [1, 1]
     ],
     "usageStatus": "used",
-    "referencedIn": ["test_aventura/logic/map/parcelPokemonComposer.ts"]
+    "referencedIn": ["test_aventura/logic/map/parcelPokemonComposer.ts"],
+    "sourceAssetId": "poke_mon_psyduck_east",
+    "flipX": true
   },
   {
     "id": "poke_mon_skitty_east",
@@ -22756,7 +19127,7 @@
     "id": "poke_mon_skitty_west",
     "category": "pokemon",
     "name": "Mon Skitty West",
-    "runtimePath": "canon/pokemon/poke_mon_skitty_west.png",
+    "runtimePath": "canon/pokemon/poke_mon_skitty_east.png",
     "pixelDimensions": {
       "w": 64,
       "h": 64
@@ -22772,7 +19143,9 @@
       [1, 1]
     ],
     "usageStatus": "used",
-    "referencedIn": ["test_aventura/logic/map/parcelPokemonComposer.ts"]
+    "referencedIn": ["test_aventura/logic/map/parcelPokemonComposer.ts"],
+    "sourceAssetId": "poke_mon_skitty_east",
+    "flipX": true
   },
   {
     "id": "poke_mon_slowpoke_east",
@@ -22844,7 +19217,7 @@
     "id": "poke_mon_slowpoke_west",
     "category": "pokemon",
     "name": "Mon Slowpoke West",
-    "runtimePath": "canon/pokemon/poke_mon_slowpoke_west.png",
+    "runtimePath": "canon/pokemon/poke_mon_slowpoke_east.png",
     "pixelDimensions": {
       "w": 64,
       "h": 64
@@ -22860,7 +19233,9 @@
       [1, 1]
     ],
     "usageStatus": "used",
-    "referencedIn": ["test_aventura/logic/map/parcelPokemonComposer.ts"]
+    "referencedIn": ["test_aventura/logic/map/parcelPokemonComposer.ts"],
+    "sourceAssetId": "poke_mon_slowpoke_east",
+    "flipX": true
   },
   {
     "id": "poke_mon_snorlax_east",
@@ -22957,7 +19332,7 @@
     "id": "poke_mon_snorlax_west",
     "category": "pokemon",
     "name": "Mon Snorlax West",
-    "runtimePath": "canon/pokemon/poke_mon_snorlax_west.png",
+    "runtimePath": "canon/pokemon/poke_mon_snorlax_east.png",
     "pixelDimensions": {
       "w": 64,
       "h": 64
@@ -22973,7 +19348,9 @@
       [1, 1]
     ],
     "usageStatus": "used",
-    "referencedIn": ["test_aventura/logic/map/parcelPokemonComposer.ts"]
+    "referencedIn": ["test_aventura/logic/map/parcelPokemonComposer.ts"],
+    "sourceAssetId": "poke_mon_snorlax_east",
+    "flipX": true
   },
   {
     "id": "poke_mon_squirtle_east",
@@ -23045,7 +19422,7 @@
     "id": "poke_mon_squirtle_west",
     "category": "pokemon",
     "name": "Mon Squirtle West",
-    "runtimePath": "canon/pokemon/poke_mon_squirtle_west.png",
+    "runtimePath": "canon/pokemon/poke_mon_squirtle_east.png",
     "pixelDimensions": {
       "w": 64,
       "h": 64
@@ -23061,7 +19438,9 @@
       [1, 1]
     ],
     "usageStatus": "used",
-    "referencedIn": ["test_aventura/logic/map/parcelPokemonComposer.ts"]
+    "referencedIn": ["test_aventura/logic/map/parcelPokemonComposer.ts"],
+    "sourceAssetId": "poke_mon_squirtle_east",
+    "flipX": true
   },
   {
     "id": "poke_mon_torchic_east",
@@ -23133,7 +19512,7 @@
     "id": "poke_mon_torchic_west",
     "category": "pokemon",
     "name": "Mon Torchic West",
-    "runtimePath": "canon/pokemon/poke_mon_torchic_west.png",
+    "runtimePath": "canon/pokemon/poke_mon_torchic_east.png",
     "pixelDimensions": {
       "w": 64,
       "h": 64
@@ -23149,7 +19528,9 @@
       [1, 1]
     ],
     "usageStatus": "used",
-    "referencedIn": ["test_aventura/logic/map/parcelPokemonComposer.ts"]
+    "referencedIn": ["test_aventura/logic/map/parcelPokemonComposer.ts"],
+    "sourceAssetId": "poke_mon_torchic_east",
+    "flipX": true
   },
   {
     "id": "poke_mon_treecko_east",
@@ -23221,7 +19602,7 @@
     "id": "poke_mon_treecko_west",
     "category": "pokemon",
     "name": "Mon Treecko West",
-    "runtimePath": "canon/pokemon/poke_mon_treecko_west.png",
+    "runtimePath": "canon/pokemon/poke_mon_treecko_east.png",
     "pixelDimensions": {
       "w": 64,
       "h": 64
@@ -23237,7 +19618,9 @@
       [1, 1]
     ],
     "usageStatus": "used",
-    "referencedIn": ["test_aventura/logic/map/parcelPokemonComposer.ts"]
+    "referencedIn": ["test_aventura/logic/map/parcelPokemonComposer.ts"],
+    "sourceAssetId": "poke_mon_treecko_east",
+    "flipX": true
   },
   {
     "id": "poke_mon_vulpix_east",
@@ -23309,7 +19692,7 @@
     "id": "poke_mon_vulpix_west",
     "category": "pokemon",
     "name": "Mon Vulpix West",
-    "runtimePath": "canon/pokemon/poke_mon_vulpix_west.png",
+    "runtimePath": "canon/pokemon/poke_mon_vulpix_east.png",
     "pixelDimensions": {
       "w": 64,
       "h": 64
@@ -23325,6 +19708,8 @@
       [1, 1]
     ],
     "usageStatus": "used",
-    "referencedIn": ["test_aventura/logic/map/parcelPokemonComposer.ts"]
+    "referencedIn": ["test_aventura/logic/map/parcelPokemonComposer.ts"],
+    "sourceAssetId": "poke_mon_vulpix_east",
+    "flipX": true
   }
 ]

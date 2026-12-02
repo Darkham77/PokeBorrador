@@ -15,7 +15,7 @@ Poké Vicio Development Team.
   ewbark,
   oute29, goldenrod).
 - **O(1) Data Structures**: Graph lookup tables must be exposed as typed key-value maps (Record<string, AdventureProjectNode>) to support constant time indexing.
-- **Dual Prefabs Manifest Parity Mandate**: Whenever a canonical building prefab or structure is re-extracted, cropped, or resized to match authentic GBA geometry, both [`./canonical_assets_manifest.json`](./canonical_assets_manifest.json) and `public/assets/essentials/manifest.json` MUST be updated synchronously with matching pixel dimensions (`width`, `height`), tile bounds (`w`, `h`), and centered door offsets (`dx`, `dy`).
+- **Canonical Manifest SSoT Mandate**: Whenever a canonical building prefab or structure is re-extracted, cropped, or resized to match authentic GBA geometry, update [`./assetOverrides.json`](./assetOverrides.json) (matching pixel dimensions, tile bounds, door offsets, or virtual `sourceAssetId` + `flipX`/`flipY` overrides) and re-run `npm run studio:index-assets` so [`./canonicalAssetsManifest.ts`](./canonicalAssetsManifest.ts) stays strictly synchronized. Legacy `canonical_assets_manifest.json` is permanently retired.
 
 ## Key Files
 

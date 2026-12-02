@@ -141,9 +141,9 @@ const VISUAL_HOUSE_GROUP_MAP: ReadonlyMap<string, VisualHouseGroupId> = new Map<
   VisualHouseGroupId
 >([
   ['house_cerulean_orange', 'orange_cottage'],
-  ['house_orange', 'orange_cottage'],
+  ['house_cerulean_orange', 'orange_cottage'],
   ['house_cerulean_orange.png', 'orange_cottage'],
-  ['house_orange.png', 'orange_cottage'],
+  ['house_cerulean_orange.png', 'orange_cottage'],
   ['house_wood_brown', 'wood_cottage'],
   ['house_wood_brown.png', 'wood_cottage'],
   ['house_gray_small', 'gray_small'],
@@ -159,19 +159,19 @@ const VISUAL_HOUSE_GROUP_MAP: ReadonlyMap<string, VisualHouseGroupId> = new Map<
   ['house_green_plain', 'green_plain'],
   ['house_green_plain.png', 'green_plain'],
   ['house_lavender_purple', 'purple_villa'],
-  ['house_purple', 'purple_villa'],
+  ['house_lavender_purple', 'purple_villa'],
   ['house_lavender_purple.png', 'purple_villa'],
-  ['house_purple.png', 'purple_villa'],
+  ['house_lavender_purple.png', 'purple_villa'],
   ['house_pallet_red', 'red_twostory'],
-  ['house_twostory_red', 'red_twostory'],
+  ['house_pallet_red', 'red_twostory'],
   ['house_pallet_red.png', 'red_twostory'],
-  ['house_twostory_red.png', 'red_twostory'],
+  ['house_pallet_red.png', 'red_twostory'],
   ['house_pewter_slate', 'pewter_slate'],
   ['house_pewter_slate.png', 'pewter_slate'],
   ['house_vermilion_ranch', 'blue_ranch'],
-  ['house_blue', 'blue_ranch'],
+  ['house_vermilion_ranch', 'blue_ranch'],
   ['house_vermilion_ranch.png', 'blue_ranch'],
-  ['house_blue.png', 'blue_ranch']
+  ['house_vermilion_ranch.png', 'blue_ranch']
 ]);
 
 export function resolveVisualHouseGroup(key: string): VisualHouseGroupId {

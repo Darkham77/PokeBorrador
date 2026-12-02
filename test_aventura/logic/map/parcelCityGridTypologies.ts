@@ -101,22 +101,12 @@ export function composeSaffronMonumentHub(ctx: TypologyCompositionContext): void
   );
 
   // Flanking statues & lamps on monument apron
+  placeUrbanProp(board, layout, 'statue', 'poke_mailbox.png', monX - 1, centerStreetY - 1, 1, 1, 1);
   placeUrbanProp(
     board,
     layout,
     'statue',
-    'poke_statue_gym.png',
-    monX - 1,
-    centerStreetY - 1,
-    1,
-    1,
-    1
-  );
-  placeUrbanProp(
-    board,
-    layout,
-    'statue',
-    'poke_statue_gym.png',
+    'poke_mailbox.png',
     monX + monW,
     centerStreetY - 1,
     1,
@@ -153,7 +143,7 @@ export function composeSaffronMonumentHub(ctx: TypologyCompositionContext): void
   }
 
   // Decouple civic buildings across corners: PC (NW), Mart (NE near eastX), Gym (SE), Dojo/Plant (SW)
-  const gymMeta = rng() > 0.5 ? 'gym_gold' : 'gym';
+  const gymMeta = rng() > 0.5 ? 'gym' : 'gym';
   placeSingleBuildingOnStreet(
     ctx,
     `${bp.id}_pc`,
@@ -249,7 +239,7 @@ export function composeCeladonTwinAvenueLake(ctx: TypologyCompositionContext): v
 
   // South avenue: Gym (SW) + Power Plant (when unclaimed, before Mart splits the block) + Mart (SE)
   if (bp.hasGym) {
-    const gymMeta = rng() > 0.6 ? 'gym_gold' : 'gym';
+    const gymMeta = rng() > 0.6 ? 'gym' : 'gym';
     placeSingleBuildingOnStreet(
       ctx,
       `${bp.id}_gym`,
@@ -423,7 +413,7 @@ export function composePewterElevatedTerrace(ctx: TypologyCompositionContext): v
       upperY
     );
   }
-  const gymMeta = rng() > 0.5 ? 'gym_gold' : 'gym';
+  const gymMeta = rng() > 0.5 ? 'gym' : 'gym';
   placeSingleBuildingOnStreet(
     ctx,
     `${bp.id}_gym`,
@@ -569,7 +559,7 @@ export function composeCeruleanSteppedCircuit(ctx: TypologyCompositionContext): 
     'cer_e'
   );
 
-  const gymMeta = rng() > 0.5 ? 'gym_gold' : 'gym';
+  const gymMeta = rng() > 0.5 ? 'gym' : 'gym';
   placeSingleBuildingOnStreet(
     ctx,
     `${bp.id}_gym`,
@@ -705,7 +695,7 @@ export function composeGoldenrodCommercialBoulevard(ctx: TypologyCompositionCont
   packDistrictRowWithRoster(ctx, westX + 2, eastX, northY, [], 4, 'gold_n');
 
   // South street: Gym (SE near eastX) + residential
-  const gymMeta = rng() > 0.5 ? 'gym_gold' : 'gym';
+  const gymMeta = rng() > 0.5 ? 'gym' : 'gym';
   placeSingleBuildingOnStreet(
     ctx,
     `${bp.id}_gym`,

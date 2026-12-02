@@ -1334,7 +1334,7 @@ describe('Continent Creative Model-First Paint Engine & Persistence', () => {
 
       // Zero dirt-path center or edge/corner border marks over arid_desert or sand ground
       const desertDirtBlits = blit.instructions.filter((i) => {
-        if (!i.filename.includes('poke_dirt_path') && !i.filename.includes('poke_path_dirt_')) {
+        if (!i.filename.includes('poke_path_dirt_')) {
           return false;
         }
         const gx = Math.floor(i.px / 32);

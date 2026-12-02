@@ -55,7 +55,7 @@ describe('cityLayoutEngine', () => {
     expect(bFiles.has('poke_corp_tower.png')).toBe(true);
     expect(bFiles.has('poke_condo_block.png')).toBe(true);
     expect(bFiles.has('poke_game_corner.png')).toBe(true);
-    expect(bFiles.has('gym_gold.png')).toBe(true);
+    expect(bFiles.has('gym.png')).toBe(true);
 
     // Verify Central Civic Plaza features: Fountain, Benches, Directional Lamps, Circular Planters
     const propTypes = new Set(layout.props.map((p) => p.type));

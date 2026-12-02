@@ -278,7 +278,7 @@ export function generateMicroVignettes(
           type: 'signpost',
           x: cx + 3,
           y: cy + 1,
-          prefabFile: 'poke_bulletin_board_wood.png'
+          prefabFile: 'poke_signpost_wood_small.png'
         });
       } else {
         // Wood-rail Berry Garden plot with wooden trail tips sign
@@ -349,10 +349,10 @@ export function generateMicroVignettes(
       }
     } else if (kind === 'botanical_garden') {
       // 5x4 Botanical Garden: white picket fencing, ornamental bushes, flower beds & rest bench
-      props.push({ type: 'fence', x: cx, y: cy, prefabFile: 'poke_fence_picket.png' });
-      props.push({ type: 'fence', x: cx + 1, y: cy, prefabFile: 'poke_fence_picket.png' });
-      props.push({ type: 'fence', x: cx + 3, y: cy, prefabFile: 'poke_fence_picket.png' });
-      props.push({ type: 'fence', x: cx + 4, y: cy, prefabFile: 'poke_fence_picket.png' });
+      props.push({ type: 'fence', x: cx, y: cy, prefabFile: 'poke_fence_white_h_mid.png' });
+      props.push({ type: 'fence', x: cx + 1, y: cy, prefabFile: 'poke_fence_white_h_mid.png' });
+      props.push({ type: 'fence', x: cx + 3, y: cy, prefabFile: 'poke_fence_white_h_mid.png' });
+      props.push({ type: 'fence', x: cx + 4, y: cy, prefabFile: 'poke_fence_white_h_mid.png' });
 
       props.push({ type: 'bush', x: cx + 1, y: cy + 1, prefabFile: 'poke_bush_round.png' });
       props.push({ type: 'bush', x: cx + 3, y: cy + 1, prefabFile: 'poke_bush_round.png' });

@@ -118,6 +118,8 @@ export const URBAN_BUILDING_TYPES = [
 ] as const;
 export type UrbanBuildingType = (typeof URBAN_BUILDING_TYPES)[number];
 
+import type { AssetRotationDeg } from './canonicalAssetTypes.ts';
+
 export interface UrbanBuildingPlacement {
   readonly id: DisplayText;
   readonly type: UrbanBuildingType;
@@ -130,6 +132,10 @@ export interface UrbanBuildingPlacement {
   readonly prefabFile: AssetUri;
   readonly pixelOffsetX?: number;
   readonly pixelOffsetY?: number;
+  readonly flipX?: boolean;
+  readonly flipY?: boolean;
+  readonly rotationDeg?: AssetRotationDeg;
+  readonly isManual?: boolean;
 }
 
 export type SettlementBuilding = UrbanBuildingPlacement;
@@ -160,6 +166,10 @@ export interface UrbanPropPlacement {
   readonly x: number;
   readonly y: number;
   readonly prefabFile: AssetUri;
+  readonly flipX?: boolean;
+  readonly flipY?: boolean;
+  readonly rotationDeg?: AssetRotationDeg;
+  readonly isManual?: boolean;
 }
 
 export const COMPACT_CARDINAL_DIRECTIONS = ['n', 's', 'w', 'e'] as const;

@@ -7,8 +7,9 @@
  * with live generator usage status filters, search, and bidirectional focus.
  */
 
-import { ref, computed } from 'vue';
+import { ref, computed, type CSSProperties } from 'vue';
 
+import { getCanonicalAssetFlip } from '../../logic/map/canonicalAssetsRegistry.ts';
 import type { AssetUsageStatus, CanonicalAssetEntry } from '../../types/map/canonicalAssetTypes.ts';
 
 type UsageFilter = 'all' | AssetUsageStatus;
@@ -83,6 +84,12 @@ function getAssetUrl(entry: CanonicalAssetEntry): string {
   return `/test_aventura/assets/${entry.runtimePath}`;
 }
 
+function getPreviewTransformStyle(entry: CanonicalAssetEntry): CSSProperties {
+  const flip = getCanonicalAssetFlip(entry.id);
+  if (!flip.flipX && !flip.flipY) return {};
+  return { transform: `scale(${flip.flipX ? -1 : 1}, ${flip.flipY ? -1 : 1})` };
+}
+
 function getUsageLabel(entry: CanonicalAssetEntry): string {
   if (entry.usageStatus === 'used') return `En uso (${entry.referencedIn.length})`;
   if (entry.usageStatus === 'blacklisted') return 'Blacklist';
@@ -154,7 +161,7 @@ function getUsageTooltip(entry: CanonicalAssetEntry): string {
     <!-- Cards Scrollable Grid -->
     <div class="cards-container">
       <div v-if="filteredEntries.length === 0" class="empty-state">
-        <span class="empty-icon">🔍</span>
+        <span class="emoji empty-icon">🔍</span>
         <p>No se encontraron assets con este filtro.</p>
       </div>
 
@@ -175,8 +182,10 @@ function getUsageTooltip(entry: CanonicalAssetEntry): string {
             <img
               :src="getAssetUrl(entry)"
               :alt="entry.name"
+              :style="getPreviewTransformStyle(entry)"
               class="preview-img"
               loading="lazy"
+              draggable="false"
               width="32"
               height="32"
             />
@@ -209,7 +218,7 @@ function getUsageTooltip(entry: CanonicalAssetEntry): string {
 
             <div class="card-footer-row">
               <span class="sheet-source-tag" :title="entry.sourceImage ?? entry.runtimePath">
-                <span class="icon">📄</span> {{ entry.sourceImage ?? entry.runtimePath }}
+                <span class="emoji icon">📄</span> {{ entry.sourceImage ?? entry.runtimePath }}
               </span>
               <span class="pixel-dims-tag">
                 {{ entry.pixelDimensions.w }}×{{ entry.pixelDimensions.h }}px
@@ -283,7 +292,7 @@ function getUsageTooltip(entry: CanonicalAssetEntry): string {
   }
 
   &::placeholder {
-    color: var(--slate-500);
+    color: var(--slate-400);
   }
 }
 
@@ -329,7 +338,7 @@ function getUsageTooltip(entry: CanonicalAssetEntry): string {
 }
 
 .cards-container {
-  padding: 12px;
+  padding: 14px 12px;
   flex: 1;
   overflow-y: auto;
 }
@@ -391,6 +400,9 @@ function getUsageTooltip(entry: CanonicalAssetEntry): string {
   object-fit: contain;
   image-rendering: pixelated;
   image-rendering: crisp-edges;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-drag: none;
 }
 
 .card-info {

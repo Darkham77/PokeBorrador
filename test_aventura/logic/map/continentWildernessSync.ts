@@ -167,6 +167,7 @@ export function pruneWildernessInBounds(input: WildernessPruneInput): Wilderness
 
   let prunedTreeCount = 0;
   const nextTrees = wilderness.trees.filter((t) => {
+    if (t.isManual) return true;
     if (input.bounds && !doesTreeOverlapBounds(t, activeBounds)) return true;
     const valid = isTreeStillValid(
       t,
@@ -182,6 +183,7 @@ export function pruneWildernessInBounds(input: WildernessPruneInput): Wilderness
 
   let prunedPropCount = 0;
   const nextProps = wilderness.props.filter((p) => {
+    if (p.isManual) return true;
     if (input.bounds && !isPointInsideBounds(p.x, p.y, activeBounds)) return true;
     const valid = isPropStillValid(p, continent, pathGrid, bridgeGrid, buildingMask);
     if (!valid) prunedPropCount += 1;

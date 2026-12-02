@@ -1,18 +1,27 @@
 /**
  * test_aventura/logic/map/canvasLodTileRasterizer.ts
  *
- * GOOGLE-MAPS STYLE MULTI-TIER LOD SELECTOR & SIMPLIFIED CHUNK RASTERIZER
+ * GOOGLE-MAPS STYLE MULTI-TIER LOD SELECTOR & REAL-ART MIPMAP CHUNK RASTERIZER
  *
  * Provides 3 discrete spatial Level-Of-Detail tiers (`detail`, `regional`, `continent`)
- * so zooming out draws a near-constant count of screen chunks (`~4-28`) with zero
- * 32px PNG sprite overhead at regional and continental altitudes.
+ * with pre-downsampled real-art mipmap sprite blitting, cascaded `regional -> continent`
+ * 2x2 downsampling, and instant zero-PNG simplified placeholder fallback while sprites load.
  */
 
+import { CANVAS_RENDERER } from '../../config/canvasRendererConfig.ts';
 import { RGBA_CHANNEL_COUNT } from '../../config/continentWorkerConfig.ts';
 import { CANVAS_TILE_SIZE } from '../../config/studioConstants.ts';
 import type { UrbanBuildingType } from '../../types/map/poiTypes.ts';
+import { expandDirtyBounds } from '../utils/gridGeometryUtils.ts';
 import type { ViewportCameraState } from './canvasChunkedViewport.ts';
-import { writeCellPreviewPixel } from './canvasTileRenderer.ts';
+import {
+  areAllTileImagesCached,
+  getImageCache,
+  getMipSprite,
+  SPRITE_MIP_FACTORS,
+  type SpriteMipScale
+} from './canvasImageLoader.ts';
+import { buildMapBlitInstructions, writeCellPreviewPixel } from './canvasTileRenderer.ts';
 import type { DirtyRectRenderLayers } from './canvasViewportBlitter.ts';
 import type { ContinentMapResult } from './continentGenerator.ts';
 
@@ -37,8 +46,25 @@ export interface LodChunkRange {
 export const DETAIL_CHUNK_TILES = 16 as const;
 const REGIONAL_CHUNK_TILES = 64 as const;
 const CONTINENT_CHUNK_TILES = 128 as const;
-const REGIONAL_PX_PER_TILE = 4 as const;
-const CONTINENT_PX_PER_TILE = 2 as const;
+const REGIONAL_PX_PER_TILE = 8 as const;
+const CONTINENT_PX_PER_TILE = 4 as const;
+const REGIONAL_OVERSCAN_TILES = 4 as const;
+const CONTINENT_OVERSCAN_TILES = 2 as const;
+const REGIONAL_TO_CONTINENT_RATIO = CONTINENT_CHUNK_TILES / REGIONAL_CHUNK_TILES;
+
+const OCEAN_VOID_FILL_HEX = '#0a1428' as const;
+
+type ZoomedOutLodTier = Exclude<ViewportLodTier, 'detail'>;
+
+const MIP_SCALE_BY_LOD_TIER: Readonly<Record<ZoomedOutLodTier, SpriteMipScale>> = {
+  regional: 'quarter',
+  continent: 'eighth'
+};
+
+export const LOD_OVERSCAN_TILES_BY_TIER: Readonly<Record<ZoomedOutLodTier, number>> = {
+  regional: REGIONAL_OVERSCAN_TILES,
+  continent: CONTINENT_OVERSCAN_TILES
+};
 
 const DETAIL_MIN_ZOOM = 0.4 as const;
 const REGIONAL_MIN_ZOOM = 0.15 as const;
@@ -417,7 +443,7 @@ export interface RasterizedLodChunkResult {
  * Synchronously rasterizes a simplified `'regional'` or `'continent'` macro-chunk
  * using fast pure-vector/block drawing with zero PNG dependencies.
  */
-export function rasterizeSimplifiedLodChunk(
+function rasterizeSimplifiedLodChunk(
   input: RasterizeLodChunkInput
 ): RasterizedLodChunkResult | null {
   if (typeof document === 'undefined' || input.spec.tier === 'detail') return null;
@@ -440,9 +466,229 @@ export function rasterizeSimplifiedLodChunk(
     return null;
   }
 
-  paintBaseTerrainLayer(ctx, continent, layers, minX, minY, tileW, tileH, pxPerTile);
+  if (layers.layerVisibility?.terrain !== false) {
+    paintBaseTerrainLayer(ctx, continent, layers, minX, minY, tileW, tileH, pxPerTile);
+  }
   paintSimplifiedRoutesAndVegetation(ctx, layers, minX, minY, tileW, tileH, pxPerTile, spec.tier);
   paintSimplifiedPoisAndBuildings(ctx, layers, minX, minY, tileW, tileH, pxPerTile, spec.tier);
 
   return { cx, cy, tileW, tileH, canvas };
+}
+
+export interface RasterizeMipmapLodChunkInput extends RasterizeLodChunkInput {
+  readonly missingImagesOut: Set<string>;
+}
+
+export interface RasterizedMipmapLodChunkResult extends RasterizedLodChunkResult {
+  readonly isPlaceholder: boolean;
+}
+
+export interface DownsampleChunkSourceEntry {
+  readonly cx: number;
+  readonly cy: number;
+  readonly tileW: number;
+  readonly tileH: number;
+  readonly canvas: HTMLCanvasElement;
+  readonly isPlaceholder?: boolean;
+}
+
+export interface DownsampleRegionalToContinentInput {
+  readonly cx: number;
+  readonly cy: number;
+  readonly continentWidth: number;
+  readonly continentHeight: number;
+  readonly regionalCache: ReadonlyMap<string, DownsampleChunkSourceEntry>;
+}
+
+function collectMissingTileImages(
+  uniqueFilenames: ReadonlySet<string>,
+  missingImagesOut: Set<string>
+): void {
+  const cache = getImageCache();
+  for (const name of uniqueFilenames) {
+    if (!cache.has(name)) {
+      missingImagesOut.add(name);
+    }
+  }
+}
+
+function buildCulledLodBlitInstructions(
+  tier: ZoomedOutLodTier,
+  continent: ContinentMapResult,
+  layers: DirtyRectRenderLayers,
+  minX: number,
+  minY: number,
+  tileW: number,
+  tileH: number
+): ReturnType<typeof buildMapBlitInstructions> {
+  const compileBounds = expandDirtyBounds(
+    { minX, minY, maxX: minX + tileW - 1, maxY: minY + tileH - 1 },
+    LOD_OVERSCAN_TILES_BY_TIER[tier],
+    continent.width,
+    continent.height
+  );
+
+  return buildMapBlitInstructions(
+    continent,
+    layers.pois,
+    layers.pathGrid,
+    layers.bridgeGrid,
+    layers.wilderness,
+    {
+      bounds: compileBounds,
+      manualPathGrid: layers.manualPathGrid,
+      ledges: tier === 'regional' ? layers.ledges : undefined,
+      progressionObstacles: tier === 'regional' ? layers.progressionObstacles : undefined,
+      routeNetwork: layers.routeNetwork,
+      layerVisibility: layers.layerVisibility
+    }
+  );
+}
+
+/**
+ * Rasterizes a `'regional'` (8 px/tile) or `'continent'` (4 px/tile) chunk using
+ * pre-downsampled real-art mipmap sprites with LOD culling. Falls back synchronously
+ * to `rasterizeSimplifiedLodChunk` (`isPlaceholder: true`) when any required sprites
+ * are not yet decoded in `imageCache`, populating `missingImagesOut` for async preload.
+ */
+export function rasterizeMipmapLodChunk(
+  input: RasterizeMipmapLodChunkInput
+): RasterizedMipmapLodChunkResult | null {
+  const { cx, cy, spec, continent, layers, missingImagesOut } = input;
+  if (typeof document === 'undefined' || spec.tier === 'detail') return null;
+
+  const tier: ZoomedOutLodTier = spec.tier;
+  const minX = cx * spec.chunkTiles;
+  const minY = cy * spec.chunkTiles;
+  const tileW = Math.min(spec.chunkTiles, continent.width - minX);
+  const tileH = Math.min(spec.chunkTiles, continent.height - minY);
+  if (tileW <= 0 || tileH <= 0) return null;
+
+  const { instructions, uniqueFilenames } = buildCulledLodBlitInstructions(
+    tier,
+    continent,
+    layers,
+    minX,
+    minY,
+    tileW,
+    tileH
+  );
+
+  if (!areAllTileImagesCached(uniqueFilenames)) {
+    collectMissingTileImages(uniqueFilenames, missingImagesOut);
+    const placeholder = rasterizeSimplifiedLodChunk(input);
+    return placeholder ? { ...placeholder, isPlaceholder: true } : null;
+  }
+
+  const pxPerTile = spec.pixelsPerTile;
+  const pixelW = tileW * pxPerTile;
+  const pixelH = tileH * pxPerTile;
+  const canvas = document.createElement('canvas');
+  canvas.width = pixelW;
+  canvas.height = pixelH;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) {
+    canvas.width = 0;
+    canvas.height = 0;
+    return null;
+  }
+
+  ctx.fillStyle = OCEAN_VOID_FILL_HEX;
+  ctx.fillRect(0, 0, pixelW, pixelH);
+  ctx.imageSmoothingEnabled = false;
+
+  const mipScale = MIP_SCALE_BY_LOD_TIER[tier];
+  const scaleFactor = SPRITE_MIP_FACTORS[mipScale];
+  const originPx = minX * CANVAS_TILE_SIZE;
+  const originPy = minY * CANVAS_TILE_SIZE;
+  const pad = CANVAS_RENDERER.VIEWPORT_CULL_PADDING_PX;
+  const cullMinX = originPx - pad;
+  const cullMinY = originPy - pad;
+  const cullMaxX = originPx + tileW * CANVAS_TILE_SIZE + pad;
+  const cullMaxY = originPy + tileH * CANVAS_TILE_SIZE + pad;
+
+  for (let i = 0; i < instructions.length; i++) {
+    const inst = instructions[i]!;
+    if (
+      inst.px + pad < cullMinX ||
+      inst.px > cullMaxX ||
+      inst.py + pad < cullMinY ||
+      inst.py > cullMaxY
+    ) {
+      continue;
+    }
+    const mipSprite = getMipSprite(inst.filename, mipScale);
+    if (mipSprite) {
+      ctx.drawImage(
+        mipSprite,
+        Math.round((inst.px - originPx) * scaleFactor),
+        Math.round((inst.py - originPy) * scaleFactor)
+      );
+    }
+  }
+
+  return { cx, cy, tileW, tileH, canvas, isPlaceholder: false };
+}
+
+/**
+ * Cascades up to 2x2 real-art `'regional'` chunks (`64x64 @ 8px`) into a single
+ * `'continent'` chunk (`128x128 @ 4px`) using high-quality canvas downsampling.
+ * Handles non-power-of-two edge chunks cleanly; returns `null` if any covering
+ * regional child is missing or still a placeholder.
+ */
+export function downsampleRegionalToContinentChunk(
+  input: DownsampleRegionalToContinentInput
+): RasterizedMipmapLodChunkResult | null {
+  if (typeof document === 'undefined') return null;
+
+  const { cx, cy, continentWidth, continentHeight, regionalCache } = input;
+  const continentSpec = LOD_TIER_SPECS.continent;
+  const regionalSpec = LOD_TIER_SPECS.regional;
+  const minX = cx * continentSpec.chunkTiles;
+  const minY = cy * continentSpec.chunkTiles;
+  const tileW = Math.min(continentSpec.chunkTiles, continentWidth - minX);
+  const tileH = Math.min(continentSpec.chunkTiles, continentHeight - minY);
+  if (tileW <= 0 || tileH <= 0) return null;
+
+  const maxRegionalCx = Math.ceil(continentWidth / regionalSpec.chunkTiles) - 1;
+  const maxRegionalCy = Math.ceil(continentHeight / regionalSpec.chunkTiles) - 1;
+  const startRcx = cx * REGIONAL_TO_CONTINENT_RATIO;
+  const endRcx = Math.min(startRcx + REGIONAL_TO_CONTINENT_RATIO - 1, maxRegionalCx);
+  const startRcy = cy * REGIONAL_TO_CONTINENT_RATIO;
+  const endRcy = Math.min(startRcy + REGIONAL_TO_CONTINENT_RATIO - 1, maxRegionalCy);
+
+  const children: DownsampleChunkSourceEntry[] = [];
+  for (let rcy = startRcy; rcy <= endRcy; rcy++) {
+    for (let rcx = startRcx; rcx <= endRcx; rcx++) {
+      const child = regionalCache.get(`${rcx}_${rcy}`);
+      if (!child || child.isPlaceholder) {
+        return null;
+      }
+      children.push(child);
+    }
+  }
+  if (children.length === 0) return null;
+
+  const pxPerTile = continentSpec.pixelsPerTile;
+  const canvas = document.createElement('canvas');
+  canvas.width = tileW * pxPerTile;
+  canvas.height = tileH * pxPerTile;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) {
+    canvas.width = 0;
+    canvas.height = 0;
+    return null;
+  }
+
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+
+  for (let i = 0; i < children.length; i++) {
+    const child = children[i]!;
+    const dx = (child.cx - startRcx) * regionalSpec.chunkTiles * pxPerTile;
+    const dy = (child.cy - startRcy) * regionalSpec.chunkTiles * pxPerTile;
+    ctx.drawImage(child.canvas, dx, dy, child.tileW * pxPerTile, child.tileH * pxPerTile);
+  }
+
+  return { cx, cy, tileW, tileH, canvas, isPlaceholder: false };
 }

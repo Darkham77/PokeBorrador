@@ -21,7 +21,7 @@ import type {
   WildernessPropPlacement
 } from '../../logic/map/wildernessVegetationEngine.ts';
 import type { DirtyTileBounds } from './autotileHealingTypes.ts';
-import type { CanonicalAssetCategory } from './canonicalAssetTypes.ts';
+import type { AssetRotationDeg, CanonicalAssetCategory } from './canonicalAssetTypes.ts';
 import type { DirtyRectHistoryDelta } from './continentBrushTypes.ts';
 import type { CardinalDirection, POINode } from './poiTypes.ts';
 
@@ -82,6 +82,9 @@ interface SelectedEntityBase {
   readonly label: string;
   readonly prefabFile: string;
   readonly facing?: CardinalDirection;
+  readonly flipX?: boolean;
+  readonly flipY?: boolean;
+  readonly rotationDeg?: AssetRotationDeg;
 }
 
 export interface SelectedBuildingEntity extends SelectedEntityBase {
@@ -153,6 +156,9 @@ export interface StampAssetSpec {
   readonly widthTiles: number;
   readonly heightTiles: number;
   readonly stampKind: StampTargetKind;
+  readonly flipX?: boolean;
+  readonly flipY?: boolean;
+  readonly rotationDeg?: AssetRotationDeg;
 }
 
 export interface EditableEntityWorld {

@@ -12,7 +12,7 @@
  */
 
 import type { DisplayText } from '@francogp/auditor';
-import { ref, computed } from 'vue';
+import { ref, computed, useTemplateRef } from 'vue';
 
 import { CANVAS_TILE_SIZE, STUDIO_TILE_SIZE } from '../../config/studioConstants.ts';
 import {
@@ -79,7 +79,7 @@ const MOSAIC_LABEL_SCALE_SMALL = 1.3;
 const COMPACT_ROUTE_LABEL_MAX_CHARS = 10 as const;
 
 const store = useRegionalContinentStudioStore();
-const svgRef = ref<SVGSVGElement | null>(null);
+const svgRef = useTemplateRef<SVGSVGElement>('svgRef');
 const poiByIdMap = computed<ReadonlyMap<string, POINode>>(() => {
   const map = new Map<string, POINode>();
   for (const poi of store.pois) {

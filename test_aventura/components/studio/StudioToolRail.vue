@@ -106,7 +106,7 @@ const store = useRegionalContinentStudioStore();
         :title="item.tooltip"
         @click="store.setActiveTool(item.id)"
       >
-        <span class="tool-icon">{{ item.icon }}</span>
+        <span class="emoji tool-icon">{{ item.icon }}</span>
         <span class="tool-key">{{ item.shortcut }}</span>
       </button>
       <div v-if="item.dividerAfter" class="rail-divider" aria-hidden="true" />
@@ -180,5 +180,12 @@ const store = useRegionalContinentStudioStore();
   height: 1px;
   background: var(--slate-800);
   margin-block: $spacing-2xs;
+}
+
+@media (width <= 768px) {
+  .rail-tool-btn {
+    width: 42px;
+    height: 42px;
+  }
 }
 </style>

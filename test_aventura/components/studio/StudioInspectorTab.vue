@@ -8,9 +8,12 @@
  * and connected route inspection for any selected entity on the continent map.
  */
 
-import { computed, ref, watch } from 'vue';
+import { computed, ref, watch, type CSSProperties } from 'vue';
 
-import { resolveCanonicalAssetUrl } from '../../logic/map/canonicalAssetsRegistry.ts';
+import {
+  getCanonicalAssetFlip,
+  resolveCanonicalAssetUrl
+} from '../../logic/map/canonicalAssetsRegistry.ts';
 import { useRegionalContinentStudioStore } from '../../stores/continentStudioStore.ts';
 import type { RouteEdge } from '../../types/map/poiTypes.ts';
 import RegionalLocalMapModal from './RegionalLocalMapModal.vue';
@@ -26,7 +29,20 @@ const currentPoi = computed(() => store.selectedPOI);
 
 const entityThumbUrl = computed<string | null>(() => {
   if (!entity.value) return null;
-  return resolveCanonicalAssetUrl(entity.value.prefabFile);
+  return resolveCanonicalAssetUrl(entity.value.prefabFile) ?? null;
+});
+
+const entityThumbStyle = computed<CSSProperties>(() => {
+  if (!entity.value) return {};
+  const manifestFlip = getCanonicalAssetFlip(entity.value.prefabFile);
+  const effX = manifestFlip.flipX !== Boolean(entity.value.flipX);
+  const effY = manifestFlip.flipY !== Boolean(entity.value.flipY);
+  const rot = entity.value.rotationDeg ?? 0;
+  const parts: string[] = [];
+  if (rot !== 0) parts.push(`rotate(${rot}deg)`);
+  if (effX || effY) parts.push(`scale(${effX ? -1 : 1}, ${effY ? -1 : 1})`);
+  if (parts.length === 0) return {};
+  return { transform: parts.join(' ') };
 });
 
 const incidentRoutes = computed<readonly RouteEdge[]>(() => {
@@ -114,8 +130,10 @@ function getDestinationName(edge: RouteEdge): string {
             v-if="entityThumbUrl"
             :src="entityThumbUrl"
             :alt="entity.label"
+            :style="entityThumbStyle"
             width="40"
             height="40"
+            draggable="false"
             class="entity-thumb"
           />
         </div>
@@ -155,14 +173,41 @@ function getDestinationName(edge: RouteEdge): string {
         </div>
       </div>
 
+      <div class="flip-action-row">
+        <button
+          id="btn-inspector-flip-x"
+          type="button"
+          class="insp-btn"
+          :class="{ active: Boolean(entity.flipX) }"
+          title="Voltear horizontalmente (X)"
+          @click="store.flipSelectedEntity('x')"
+        >
+          ⇄ Voltear H (X)
+        </button>
+        <button
+          id="btn-inspector-flip-y"
+          type="button"
+          class="insp-btn"
+          :class="{ active: Boolean(entity.flipY) }"
+          title="Voltear verticalmente (Y)"
+          @click="store.flipSelectedEntity('y')"
+        >
+          ⇅ Voltear V (Y)
+        </button>
+      </div>
+
       <div class="action-grid">
         <button
           id="btn-inspector-rotate"
           type="button"
           class="insp-btn"
+          :class="{ active: Boolean(entity.rotationDeg) }"
+          title="Rotar 90° (R)"
           @click="store.rotateSelectedEntity()"
         >
-          ↻ Rotar
+          <i class="fas fa-rotate-right" aria-hidden="true" />
+          <span>Rotar</span>
+          <span v-if="entity.rotationDeg" class="rot-angle">{{ entity.rotationDeg }}°</span>
         </button>
         <button
           id="btn-inspector-duplicate"
@@ -178,7 +223,7 @@ function getDestinationName(edge: RouteEdge): string {
           class="insp-btn danger"
           @click="store.deleteSelectedEntity()"
         >
-          🗑️ Eliminar
+          <span class="emoji">🗑️</span> Eliminar
         </button>
       </div>
     </div>
@@ -240,7 +285,7 @@ function getDestinationName(edge: RouteEdge): string {
         class="insp-btn full-width"
         @click="showLocalMapModal = true"
       >
-        🔍 Ver Croquis Local
+        <span class="emoji">🔍</span> Ver Croquis Local
       </button>
     </div>
 
@@ -377,6 +422,12 @@ function getDestinationName(edge: RouteEdge): string {
   text-align: center;
 }
 
+.flip-action-row {
+  display: grid;
+  gap: $spacing-xs;
+  grid-template-columns: repeat(2, 1fr);
+}
+
 .action-grid {
   display: grid;
   gap: $spacing-xs;
@@ -389,6 +440,10 @@ function getDestinationName(edge: RouteEdge): string {
 }
 
 .insp-btn {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: $spacing-2xs;
   padding: $spacing-xs $spacing-sm;
   border: 1px solid var(--slate-700);
   border-radius: $radius-sm;
@@ -400,6 +455,12 @@ function getDestinationName(edge: RouteEdge): string {
 
   &:hover {
     background: var(--slate-700);
+  }
+
+  &.active {
+    background: Rgb(56 189 248 / 20%);
+    color: var(--sky);
+    border-color: var(--sky);
   }
 
   &.danger {
@@ -443,6 +504,11 @@ function getDestinationName(edge: RouteEdge): string {
 }
 
 .route-del-btn {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  min-width: 28px;
+  min-height: 28px;
   border: none;
   background: transparent;
   color: var(--slate-400);
@@ -450,6 +516,11 @@ function getDestinationName(edge: RouteEdge): string {
 
   &:hover {
     color: var(--red-light);
+  }
+
+  @media (width <= 768px) {
+    min-width: 36px;
+    min-height: 36px;
   }
 }
 
@@ -461,5 +532,17 @@ function getDestinationName(edge: RouteEdge): string {
   color: var(--slate-400);
   font-size: var(--font-11);
   line-height: 1.5;
+}
+
+.rot-angle {
+  color: var(--sky);
+  font-family: monospace;
+  font-size: var(--font-10);
+}
+
+@media (width <= 768px) {
+  .insp-btn {
+    min-height: 36px;
+  }
 }
 </style>

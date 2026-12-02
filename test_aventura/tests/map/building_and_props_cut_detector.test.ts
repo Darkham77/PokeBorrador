@@ -4,6 +4,7 @@ import path from 'node:path';
 import sharp from 'sharp';
 import { describe, it, expect } from 'vitest';
 
+import { CANONICAL_ASSETS_MANIFEST } from '../../data/map/canonicalAssetsManifest.ts';
 import { generateSettlementLayout } from '../../logic/map/cityLayoutEngine.ts';
 import { generateContinentMap } from '../../logic/map/continentGenerator.ts';
 import { placeRegionalPOIs } from '../../logic/map/poiPlacementEngine.ts';
@@ -166,22 +167,9 @@ describe('building_and_props_cut_detector', () => {
   });
 
   it('guarantees building prefabs on disk are not abruptly cut flat on roof apex (y=0)', async () => {
-    const manifestPath = path.resolve(
-      ROOT_DIR,
-      'test_aventura/data/map/canonical_assets_manifest.json'
+    const buildings = CANONICAL_ASSETS_MANIFEST.filter(
+      (e) => e.category === 'buildings' && !e.sourceAssetId
     );
-    expect(fs.existsSync(manifestPath)).toBe(true);
-
-    interface ManifestEntry {
-      readonly id: string;
-      readonly category: string;
-      readonly runtimePath: string;
-      readonly pixelDimensions: { w: number; h: number };
-      readonly tileDimensions: { w: number; h: number };
-    }
-
-    const manifest: ManifestEntry[] = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
-    const buildings = manifest.filter((e) => e.category === 'buildings');
 
     const cutRoofs: string[] = [];
 
@@ -195,7 +183,7 @@ describe('building_and_props_cut_detector', () => {
       'poke_market_produce_stall',
       'poke_market_yellow_awning',
       'pokemon_league',
-      'poke_league_checkpoint_gate',
+      'gatehouse_route',
       'gatehouse_route',
       'gatehouse_route_horizontal'
     ] as const;

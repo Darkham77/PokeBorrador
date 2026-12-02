@@ -73,13 +73,13 @@ const KANTO_FEATURE_TUNING = {
   fuchsiaWestLedgeMaxDx: -2,
   fuchsiaEastLedgeMinDx: 3,
   fuchsiaEastLedgeMaxDx: 8,
-  seafoamTwinLobeRx: 11.5,
-  seafoamTwinLobeRy: 10.5,
+  seafoamTwinLobeRx: 13.5,
+  seafoamTwinLobeRy: 13.5,
   seafoamWestLobeX: 163,
   seafoamEastLobeX: 178,
   seafoamLobeCenterY: 348,
-  seafoamScanPadX: 8,
-  seafoamScanPadTop: 5,
+  seafoamScanPadX: 9,
+  seafoamScanPadTop: 8,
   seafoamScanPadBot: 14,
   seafoamSaddleHalfW: 2,
   seafoamSaddleDepth: 5,
@@ -438,7 +438,7 @@ function dressSeafoamIslandsBeach(ctx: KantoTerrainFeatureContext): boolean {
   }
 
   // 3. Clean walkable landing aprons extending to the shallow waterline + signposts at mouth.y + 2
-  const SEAFOAM_SHORE_APRON_SCAN_ROWS = 7 as const;
+  const SEAFOAM_SHORE_APRON_SCAN_ROWS = 9 as const;
   for (const mouth of [tunnel.entry, tunnel.exit]) {
     for (let dy = 1; dy <= SEAFOAM_SHORE_APRON_SCAN_ROWS; dy++) {
       const ly = mouth.y + dy;
@@ -1189,6 +1189,19 @@ function dressCyclingRoadViaduct(ctx: KantoTerrainFeatureContext): void {
     );
   }
 
+  // 4b. Compact midpoint shoulder tall-grass strip beside east asphalt lane (zero asphalt/rail overlap)
+  const shoulderGrassX = eastLaneX + KANTO_FEATURE_TUNING.cyclingLaneW;
+  const midGrassY0 = b2Start + 8;
+  const CYCLING_MID_GRASS_H = 8 as const;
+  for (let y = midGrassY0; y < midGrassY0 + CYCLING_MID_GRASS_H; y++) {
+    if (
+      ctx.continent.terrainMatrix[y]?.[shoulderGrassX] === 'grass' &&
+      !ctx.pathGrid[y]?.[shoulderGrassX]
+    ) {
+      ctx.tallGrassGrid[y]![shoulderGrassX] = true;
+    }
+  }
+
   // 5. Continuous metallic guardrails + alternating red streetlamps hugging both ocean edges
   const leftRailX = x0 + KANTO_FEATURE_TUNING.cyclingInsetLeft;
   const rightRailX = x1 - KANTO_FEATURE_TUNING.cyclingInsetRight + 1;
@@ -1222,6 +1235,116 @@ function dressCyclingRoadViaduct(ctx: KantoTerrainFeatureContext): void {
   );
 }
 
+const CARDINAL_SHORE_DELTAS: readonly (readonly [number, number])[] = [
+  [1, 0],
+  [-1, 0],
+  [0, 1],
+  [0, -1]
+] as const;
+
+function hasUnbridgedWaterNeighbor(
+  matrix: readonly (readonly WaterTerrainKind[])[],
+  bridgeGrid: readonly (readonly boolean[])[],
+  cx: number,
+  cy: number
+): boolean {
+  for (const [dx, dy] of CARDINAL_SHORE_DELTAS) {
+    const nx = cx + dx;
+    const ny = cy + dy;
+    const t = matrix[ny]?.[nx];
+    if ((t === 'water' || t === 'water_deep') && !bridgeGrid[ny]?.[nx]) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function scanLandmassComponent(
+  ctx: KantoTerrainFeatureContext,
+  startIdx: number,
+  visited: Uint8Array,
+  queue: Int32Array
+): { readonly sandCells: readonly number[]; readonly hasFlatGrassWaterCoast: boolean } {
+  const { continent, bridgeGrid } = ctx;
+  const W = continent.width;
+  const H = continent.height;
+  const matrix = continent.terrainMatrix;
+
+  let qHead = 0;
+  let qTail = 0;
+  queue[qTail++] = startIdx;
+  visited[startIdx] = 1;
+
+  const sandCells: number[] = [];
+  let hasFlatGrassWaterCoast = false;
+
+  while (qHead < qTail) {
+    const cur = queue[qHead++]!;
+    const cx = cur % W;
+    const cy = Math.floor(cur / W);
+    const t = matrix[cy]?.[cx];
+
+    if (t === 'sand') {
+      sandCells.push(cur);
+    } else if (
+      t === 'grass' &&
+      (continent.heightmap[cy]?.[cx] ?? 0) === 0 &&
+      hasUnbridgedWaterNeighbor(matrix, bridgeGrid, cx, cy)
+    ) {
+      hasFlatGrassWaterCoast = true;
+    }
+
+    for (const [dx, dy] of CARDINAL_SHORE_DELTAS) {
+      const nx = cx + dx;
+      const ny = cy + dy;
+      if (nx < 0 || nx >= W || ny < 0 || ny >= H) continue;
+      const nIdx = ny * W + nx;
+      const nt = matrix[ny]?.[nx];
+      if (visited[nIdx] || nt === 'water' || nt === 'water_deep') continue;
+      visited[nIdx] = 1;
+      queue[qTail++] = nIdx;
+    }
+  }
+
+  return { sandCells, hasFlatGrassWaterCoast };
+}
+
+/**
+ * FireRed mainland coastal hygiene: for any connected landmass that already uses grass-on-water
+ * cliffs (Kanto mainland: Pallet, Cycling Road, Route 12 Fisherman's Cottage, Route 21 islets),
+ * promotes coastal sand cells on that same landmass to grass so 0 abrupt 90° sand|grass|water
+ * triple-junctions exist anywhere in Kanto, while keeping pure sandy oceanic islands (Cinnabar,
+ * Seafoam Islands) 100% golden sand.
+ */
+function unifyKantoCoastalLandmassShores(ctx: KantoTerrainFeatureContext): void {
+  const { continent } = ctx;
+  const H = continent.height;
+  const W = continent.width;
+  const matrix = continent.terrainMatrix;
+  const visited = new Uint8Array(W * H);
+  const queue = new Int32Array(W * H);
+
+  for (let sy = 0; sy < H; sy++) {
+    for (let sx = 0; sx < W; sx++) {
+      const startIdx = sy * W + sx;
+      const t = matrix[sy]?.[sx];
+      if (visited[startIdx] || t === 'water' || t === 'water_deep') continue;
+
+      const { sandCells, hasFlatGrassWaterCoast } = scanLandmassComponent(
+        ctx,
+        startIdx,
+        visited,
+        queue
+      );
+      if (!hasFlatGrassWaterCoast || sandCells.length === 0) continue;
+
+      for (const idx of sandCells) {
+        setTerrainCell(continent, idx % W, Math.floor(idx / W), 'grass');
+      }
+    }
+  }
+}
+
 /**
  * Applies all 8 Kanto-exclusive FireRed landmark & terrain upgrades, then re-resolves
  * mountain & coastal water autotiling so autotile defects stay strictly at 0.
@@ -1236,6 +1359,7 @@ export function applyKantoTerrainAndPropFeatures(ctx: KantoTerrainFeatureContext
   dressNuggetBridgeAndWestGrass(ctx);
   dressCyclingRoadViaduct(ctx);
   const landmarkMountainChanged = applyKantoLandmarkUpgrades(ctx);
+  unifyKantoCoastalLandmassShores(ctx);
 
   if (seafoamMountainChanged || route10MountainChanged || landmarkMountainChanged) {
     const resolvedMountain = resolveMountainMapGrid(ctx.continent.heightmap, {

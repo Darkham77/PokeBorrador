@@ -156,9 +156,9 @@ describe('islandSemanticsAndPortIntegration (Tier 1 Architecture Verification)',
               p.gridY <= island.bounds.maxY
           );
 
-          // An islet must not have buildingFile === 'poke_signpost.png' as its primary landmark
+          // An islet must not have buildingFile === 'poke_signpost_wood_small.png' as its primary landmark
           for (const poi of islandPois) {
-            expect(poi.buildingFile).not.toBe('poke_signpost.png');
+            expect(poi.buildingFile).not.toBe('poke_signpost_wood_small.png');
           }
         }
       }

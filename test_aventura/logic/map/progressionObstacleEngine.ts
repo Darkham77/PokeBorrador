@@ -4,9 +4,9 @@
  * PROGRESSION OBSTACLE & HM ROADBLOCK ENGINE (PHASE 4)
  *
  * Places iconic Game Freak HM exploration roadblocks:
- *   1. Cuttable Trees (tree_cuttable.png) - Required: Badge 2 (Cascade Badge).
+ *   1. Cuttable Trees (poke_tree_cuttable.png) - Required: Badge 2 (Cascade Badge).
  *      Placed on route side clearings, alcove shortcuts, and forest fringes.
- *   2. Strength Boulders (poke_boulder_large.png) - Required: Badge 4 (Rainbow Badge).
+ *   2. Strength Boulders (poke_rock_boulder.png) - Required: Badge 4 (Rainbow Badge).
  *      Placed near mountain canyon entrances and rock plateaus.
  *   3. Strict Anti-Softlock Guarantee:
  *      Obstacles block optional shortcuts or dead-end item clearings, never
@@ -57,7 +57,7 @@ const MAX_CUT_FLANKING_PROPS = 3 as const;
 const MAX_STRENGTH_FLANKING_PROPS = 4 as const;
 const OBSTACLE_WATER_CLEARANCE_RADIUS = 2 as const;
 
-const CUT_TREE_ASSET = 'tree_cuttable.png' as const;
+const CUT_TREE_ASSET = 'poke_tree_cuttable.png' as const;
 const STRENGTH_BOULDER_ASSET = 'poke_rock_boulder_brown_large.png' as const;
 const CANDIDATE_PATH_PROXIMITY_RADIUS = 3 as const;
 const CANDIDATE_MOUNTAIN_PROXIMITY_RADIUS = 3 as const;

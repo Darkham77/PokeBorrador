@@ -36,11 +36,11 @@ describe('Inland Lake 2.5D Projected Shadows & Abyssal Depth (Option 4)', () => 
     expect(centerDeepCell!.role).toBe('center');
     expect(centerDeepCell!.primaryTile).toBe('poke_water_deep.png');
 
-    // Whereas a cell 1 tile away from shore (e.g. x: 3, y: 3 or x: 4, y: 8) should be normal poke_water.png
+    // Whereas a cell 1 tile away from shore (e.g. x: 3, y: 3 or x: 4, y: 8) should be normal poke_water_ocean_center.png
     const shallowCell = resolved.cellDetails[8]![5];
     expect(shallowCell).not.toBeNull();
     expect(shallowCell!.role).toBe('center');
-    expect(shallowCell!.primaryTile).toBe('poke_water.png');
+    expect(shallowCell!.primaryTile).toBe('poke_water_ocean_center.png');
   });
 
   it('projects 2.5D shadows along Northern and Western shores into layerStack', () => {

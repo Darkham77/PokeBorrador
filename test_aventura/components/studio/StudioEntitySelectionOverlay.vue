@@ -13,7 +13,10 @@
 import { computed } from 'vue';
 
 import { CANVAS_TILE_SIZE } from '../../config/studioConstants.ts';
-import { resolveCanonicalAssetUrl } from '../../logic/map/canonicalAssetsRegistry.ts';
+import {
+  getCanonicalAssetFlip,
+  resolveCanonicalAssetUrl
+} from '../../logic/map/canonicalAssetsRegistry.ts';
 import { useRegionalContinentStudioStore } from '../../stores/continentStudioStore.ts';
 import type { GridPoint2D } from '../../types/map/continentBrushTypes.ts';
 
@@ -49,12 +52,34 @@ const stampPreview = computed(() => {
   const gx = props.hoverTile.x;
   const gy = props.hoverTile.y;
   const topY = spec.stampKind === 'tree' ? gy - Math.max(0, spec.heightTiles - 2) : gy;
+  const x = gx * CANVAS_TILE_SIZE;
+  const y = topY * CANVAS_TILE_SIZE;
+  const w = spec.widthTiles * CANVAS_TILE_SIZE;
+  const h = spec.heightTiles * CANVAS_TILE_SIZE;
+  const manifestFlip = getCanonicalAssetFlip(spec.filename);
+  const effX = manifestFlip.flipX !== Boolean(spec.flipX);
+  const effY = manifestFlip.flipY !== Boolean(spec.flipY);
+  const rot = store.stampRotationDeg;
+  const cx = x + w / 2;
+  const cy = y + h / 2;
+  const transformParts: string[] = [];
+  if (rot !== 0) {
+    transformParts.push(`rotate(${rot} ${cx} ${cy})`);
+  }
+  if (effX || effY) {
+    transformParts.push(
+      `translate(${effX ? x * 2 + w : 0} ${effY ? y * 2 + h : 0}) scale(${effX ? -1 : 1} ${effY ? -1 : 1})`
+    );
+  }
+  const transform = transformParts.length > 0 ? transformParts.join(' ') : undefined;
   return {
     url,
-    x: gx * CANVAS_TILE_SIZE,
-    y: topY * CANVAS_TILE_SIZE,
-    w: spec.widthTiles * CANVAS_TILE_SIZE,
-    h: spec.heightTiles * CANVAS_TILE_SIZE
+    x,
+    y,
+    w,
+    h,
+    rot,
+    transform
   };
 });
 </script>
@@ -121,9 +146,18 @@ const stampPreview = computed(() => {
         :y="stampPreview.y"
         :width="stampPreview.w"
         :height="stampPreview.h"
+        :transform="stampPreview.transform"
         preserveAspectRatio="xMidYMax meet"
         class="stamp-image"
       />
+      <text
+        v-if="stampPreview.rot !== 0"
+        :x="stampPreview.x"
+        :y="Math.max(16, stampPreview.y - 6)"
+        class="selection-label"
+      >
+        {{ stampPreview.rot }}°
+      </text>
     </g>
   </svg>
 </template>
@@ -133,7 +167,7 @@ const stampPreview = computed(() => {
   position: absolute;
   top: 0;
   left: 0;
-  z-index: calc(var(--z-modal-step) + 2);
+  z-index: calc(var(--z-map-floor) + 8);
   pointer-events: none;
 }
 

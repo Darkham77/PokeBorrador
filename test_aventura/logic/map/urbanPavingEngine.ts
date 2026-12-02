@@ -35,9 +35,9 @@ export interface UrbanCurbOptions {
  */
 export function getCanonicalUrbanRoadTile(type: POIType): string {
   if (type === 'town') {
-    return 'poke_dirt_path.png';
+    return 'poke_sand_water_center.png';
   }
-  return getAssetFilename('poke_road_paved');
+  return getAssetFilename('poke_road_asphalt');
 }
 
 /**

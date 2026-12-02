@@ -15,12 +15,18 @@ import { createPinia, setActivePinia } from 'pinia';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { CANONICAL_ASSETS_MANIFEST } from '../../data/map/canonicalAssetsManifest.ts';
+import { getCanonicalAssetFlip } from '../../logic/map/canonicalAssetsRegistry.ts';
+import {
+  decodeFlippedSpriteKey,
+  encodeFlippedSpriteKey
+} from '../../logic/map/canvasImageLoader.ts';
 import { buildMapBlitInstructions } from '../../logic/map/canvasTileRenderer.ts';
 import {
   createDefaultLayerConfig,
   deleteMapEntity,
   duplicateMapEntity,
   extractLayerVisibility,
+  flipMapEntity,
   hitTestMapEntityAt,
   moveMapEntity,
   resolveStampSpecFromManifestEntry,
@@ -191,5 +197,135 @@ describe('Universal Continent Entity Editor, Layers, Stamper & Persistence', () 
       )
     );
     expect(hasCustomBuilding).toBe(true);
+  });
+
+  it('encodes/decodes flipped sprite keys and resolves manifest virtual flip flags', () => {
+    expect(encodeFlippedSpriteKey('poke_tree.png')).toBe('poke_tree.png');
+    expect(encodeFlippedSpriteKey('poke_tree.png', { flipX: false, flipY: false })).toBe(
+      'poke_tree.png'
+    );
+    expect(encodeFlippedSpriteKey('poke_tree.png', { flipX: true, flipY: false })).toBe(
+      'poke_tree.png#fx'
+    );
+    expect(encodeFlippedSpriteKey('poke_tree.png', { flipX: false, flipY: true })).toBe(
+      'poke_tree.png#fy'
+    );
+    expect(encodeFlippedSpriteKey('poke_tree.png', { flipX: true, flipY: true })).toBe(
+      'poke_tree.png#fxy'
+    );
+
+    expect(decodeFlippedSpriteKey('poke_tree.png')).toEqual({
+      baseFile: 'poke_tree.png',
+      flipX: false,
+      flipY: false
+    });
+    expect(decodeFlippedSpriteKey('poke_tree.png#fx')).toEqual({
+      baseFile: 'poke_tree.png',
+      flipX: true,
+      flipY: false
+    });
+    expect(decodeFlippedSpriteKey('poke_tree.png#fy')).toEqual({
+      baseFile: 'poke_tree.png',
+      flipX: false,
+      flipY: true
+    });
+    expect(decodeFlippedSpriteKey('poke_tree.png#fxy')).toEqual({
+      baseFile: 'poke_tree.png',
+      flipX: true,
+      flipY: true
+    });
+
+    const physicalEntry = CANONICAL_ASSETS_MANIFEST.find(
+      (e) => !e.sourceAssetId && !e.flipX && !e.flipY
+    )!;
+    expect(getCanonicalAssetFlip(physicalEntry.id)).toEqual({ flipX: false, flipY: false });
+    expect(getCanonicalAssetFlip(`${physicalEntry.id}.png`)).toEqual({
+      flipX: false,
+      flipY: false
+    });
+
+    const virtualFlipX = CANONICAL_ASSETS_MANIFEST.find((e) =>
+      Boolean(e.sourceAssetId && e.flipX)
+    )!;
+    expect(virtualFlipX).toBeDefined();
+    expect(getCanonicalAssetFlip(virtualFlipX.id)).toEqual({
+      flipX: true,
+      flipY: Boolean(virtualFlipX.flipY)
+    });
+    expect(getCanonicalAssetFlip(`${virtualFlipX.id}.png`)).toEqual({
+      flipX: true,
+      flipY: Boolean(virtualFlipX.flipY)
+    });
+    expect(
+      getCanonicalAssetFlip(`/test_aventura/assets/canon/props/${virtualFlipX.id}.png`)
+    ).toEqual({
+      flipX: true,
+      flipY: Boolean(virtualFlipX.flipY)
+    });
+    expect(getCanonicalAssetFlip('')).toEqual({ flipX: false, flipY: false });
+    expect(getCanonicalAssetFlip('nonexistent_sprite.png')).toEqual({ flipX: false, flipY: false });
+  });
+
+  it('stamps with flipX/flipY, flips selected entities on X and Y, and restores flip state via Undo/Redo', () => {
+    const store = useRegionalContinentStudioStore();
+    store.mapDimension = 128;
+    store.executeGenerationNow();
+
+    const fullVerBefore = store.fullRenderVersion;
+    const buildingEntry = CANONICAL_ASSETS_MANIFEST.find(
+      (e) => e.category === 'buildings' && !e.sourceAssetId
+    )!;
+    const buildingSpec = resolveStampSpecFromManifestEntry(buildingEntry)!;
+
+    // Stamp with pre-toggled flipX + flipY
+    store.selectStampAsset(buildingSpec);
+    store.toggleStampFlipX();
+    store.toggleStampFlipY();
+    expect(store.activeStampAsset?.flipX).toBe(true);
+    expect(store.activeStampAsset?.flipY).toBe(true);
+
+    expect(store.stampActiveAssetAt(32, 32)).toBe(true);
+    expect(store.selectedEntity?.kind).toBe('building');
+    expect(store.selectedEntity?.flipX).toBe(true);
+    expect(store.selectedEntity?.flipY).toBe(true);
+    expect(store.fullRenderVersion).toBe(fullVerBefore);
+
+    // Direct pure engine flipMapEntity on X and Y
+    const worldSnapshot = getStoreWorld(store);
+    const flippedXOnce = flipMapEntity(worldSnapshot, store.selectedEntity!, 'x');
+    expect(flippedXOnce).not.toBeNull();
+    expect(flippedXOnce!.nextEntity?.flipX).toBe(false);
+    expect(flippedXOnce!.nextEntity?.flipY).toBe(true);
+
+    // Flip selected entity via store on X (true -> undefined) and Y (true -> undefined)
+    expect(store.flipSelectedEntity('x')).toBe(true);
+    expect(store.selectedEntity?.flipX).toBeFalsy();
+    expect(store.selectedEntity?.flipY).toBe(true);
+
+    expect(store.flipSelectedEntity('y')).toBe(true);
+    expect(store.selectedEntity?.flipX).toBeFalsy();
+    expect(store.selectedEntity?.flipY).toBeFalsy();
+    expect(store.fullRenderVersion).toBe(fullVerBefore);
+
+    // Undo Y flip -> flipY restored to true
+    store.undo();
+    expect(store.selectedEntity?.flipX).toBeFalsy();
+    expect(store.selectedEntity?.flipY).toBe(true);
+
+    // Undo X flip -> flipX & flipY both restored to true
+    store.undo();
+    expect(store.selectedEntity?.flipX).toBe(true);
+    expect(store.selectedEntity?.flipY).toBe(true);
+
+    // Redo X flip -> flipX back to falsy
+    store.redo();
+    expect(store.selectedEntity?.flipX).toBeFalsy();
+    expect(store.selectedEntity?.flipY).toBe(true);
+
+    // Redo Y flip -> both falsy again
+    store.redo();
+    expect(store.selectedEntity?.flipX).toBeFalsy();
+    expect(store.selectedEntity?.flipY).toBeFalsy();
+    expect(store.fullRenderVersion).toBe(fullVerBefore);
   });
 });

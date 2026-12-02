@@ -15,7 +15,11 @@
 import type { DisplayText } from '@francogp/auditor';
 
 import type { DirtyTileBounds } from '../../types/map/autotileHealingTypes.ts';
-import type { CanonicalAssetEntry } from '../../types/map/canonicalAssetTypes.ts';
+import type {
+  AssetRotationDeg,
+  CanonicalAssetEntry,
+  FlipAxis
+} from '../../types/map/canonicalAssetTypes.ts';
 import type {
   CardinalDirection,
   POINode,
@@ -36,6 +40,7 @@ import {
   type StampTargetKind
 } from '../../types/map/studioEditorTypes.ts';
 import { mergeDirtyBounds } from '../utils/gridGeometryUtils.ts';
+import { resolveCanonicalAssetUrl } from './canonicalAssetsRegistry.ts';
 import type { WorldNpcPlacement } from './parcelNpcComposer.ts';
 import type { LedgeFacing, LedgeRun } from './routeLedgeEngine.ts';
 import type { MaritimeRockObstacle } from './routeNetworkEngine.ts';
@@ -199,7 +204,10 @@ export function hitTestMapEntityAt(
           height: 1,
           label: `NPC · ${npc.archetype}`,
           prefabFile: npc.prefabFile,
-          facing: npc.facing
+          facing: npc.facing,
+          ...(npc.flipX ? { flipX: true } : {}),
+          ...(npc.flipY ? { flipY: true } : {}),
+          ...(npc.rotationDeg ? { rotationDeg: npc.rotationDeg } : {})
         };
       }
     }
@@ -222,7 +230,10 @@ export function hitTestMapEntityAt(
             width: 1,
             height: 1,
             label: `Atrezzo Urbano · ${p.type}`,
-            prefabFile: p.prefabFile
+            prefabFile: p.prefabFile,
+            ...(p.flipX ? { flipX: true } : {}),
+            ...(p.flipY ? { flipY: true } : {}),
+            ...(p.rotationDeg ? { rotationDeg: p.rotationDeg } : {})
           };
         }
       }
@@ -243,7 +254,10 @@ export function hitTestMapEntityAt(
           width: 1,
           height: 1,
           label: `Objeto de Ruta · ${p.type}`,
-          prefabFile: p.prefabFile
+          prefabFile: p.prefabFile,
+          ...(p.flipX ? { flipX: true } : {}),
+          ...(p.flipY ? { flipY: true } : {}),
+          ...(p.rotationDeg ? { rotationDeg: p.rotationDeg } : {})
         };
       }
     }
@@ -265,7 +279,10 @@ export function hitTestMapEntityAt(
           width: t.width,
           height: t.height,
           label: 'Árbol',
-          prefabFile: t.prefabFile
+          prefabFile: t.prefabFile,
+          ...(t.flipX ? { flipX: true } : {}),
+          ...(t.flipY ? { flipY: true } : {}),
+          ...(t.rotationDeg ? { rotationDeg: t.rotationDeg } : {})
         };
       }
     }
@@ -288,7 +305,10 @@ export function hitTestMapEntityAt(
             width: b.width,
             height: b.height,
             label: formatBuildingLabel(b),
-            prefabFile: b.prefabFile
+            prefabFile: b.prefabFile,
+            ...(b.flipX ? { flipX: true } : {}),
+            ...(b.flipY ? { flipY: true } : {}),
+            ...(b.rotationDeg ? { rotationDeg: b.rotationDeg } : {})
           };
         }
       }
@@ -908,17 +928,74 @@ export function duplicateMapEntity(
   }
 }
 
-function toggleFenceOrientation(
-  type: UrbanPropType | WildernessPropType,
-  prefabFile: string
-): { readonly type: 'fence_h' | 'fence_v'; readonly prefabFile: string } | null {
-  if (type === 'fence_h' || prefabFile.includes('fence_h')) {
-    return { type: 'fence_v', prefabFile: 'poke_fence_wood_v.png' };
+// Pairwise-disjoint suffix equivalence classes guarantee every same-family rotation
+// forms a strict closed bijection (no oscillation traps between overlapping cycles).
+const SAME_FAMILY_ROTATION_CYCLES: readonly (readonly string[])[] = [
+  ['_h', '_h_mid', '_v', '_v_left', '_v_right'],
+  ['_horizontal', '_vertical'],
+  ['_tl', '_tr', '_br', '_bl'],
+  ['_ne', '_se', '_sw', '_nw'],
+  ['_south', '_west', '_north', '_east']
+] as const;
+
+function resolveSameFamilyRotationVariant(prefabFile: string): string | null {
+  if (!prefabFile.toLowerCase().endsWith('.png')) return null;
+  const stem = prefabFile.slice(0, -'.png'.length);
+
+  for (const cycle of SAME_FAMILY_ROTATION_CYCLES) {
+    const matchedSuffix = cycle.find((suffix) => stem.endsWith(suffix));
+    if (!matchedSuffix) continue;
+    const familyPrefix = stem.slice(0, -matchedSuffix.length);
+    if (!familyPrefix) continue;
+
+    const existingVariants = cycle
+      .map((suffix) => `${familyPrefix}${suffix}.png`)
+      .filter((candidate) => Boolean(resolveCanonicalAssetUrl(candidate)));
+
+    if (existingVariants.length < 2) continue;
+    const currentIdx = existingVariants.indexOf(prefabFile);
+    if (currentIdx === -1) continue;
+    return existingVariants[(currentIdx + 1) % existingVariants.length] ?? null;
   }
-  if (type === 'fence_v' || prefabFile.includes('fence_v')) {
-    return { type: 'fence_h', prefabFile: 'poke_fence_wood_h.png' };
-  }
+
   return null;
+}
+
+function resolveRotatedPropType<T extends UrbanPropType | WildernessPropType>(
+  currentType: T,
+  nextPrefabFile: string
+): T {
+  if (currentType !== 'fence_h' && currentType !== 'fence_v') {
+    return currentType;
+  }
+  if (/_(v|v_left|v_right|vertical)\.png$/i.test(nextPrefabFile)) {
+    return 'fence_v' as T;
+  }
+  if (/_(h|h_mid|horizontal)\.png$/i.test(nextPrefabFile)) {
+    return 'fence_h' as T;
+  }
+  return currentType;
+}
+
+const NEXT_ROTATION_DEG: Readonly<Record<AssetRotationDeg, AssetRotationDeg>> = {
+  0: 90,
+  90: 180,
+  180: 270,
+  270: 0
+};
+
+function nextRotationDeg(current?: AssetRotationDeg): AssetRotationDeg {
+  return NEXT_ROTATION_DEG[current ?? 0];
+}
+
+function resolveDirectionalNpcPrefab(
+  currentFile: string,
+  nextFacing: CardinalDirection
+): string | null {
+  const match = /^(.+?)_(north|south|east|west)\.png$/i.exec(currentFile);
+  if (!match) return null;
+  const candidate = `${match[1]}_${nextFacing}.png`;
+  return resolveCanonicalAssetUrl(candidate) ? candidate : null;
 }
 
 export function rotateMapEntity(
@@ -935,24 +1012,94 @@ export function rotateMapEntity(
     Math.max(DIRTY_PAD_TILES, entity.height)
   );
 
+  if (entity.kind === 'building') {
+    const poi = world.pois.find((p) => p.id === entity.poiId);
+    const src = poi?.urbanLayout?.buildings.find((b) => b.id === entity.buildingId);
+    if (!poi?.urbanLayout || !src) return null;
+    const nextVariant = resolveSameFamilyRotationVariant(src.prefabFile);
+    const nextFile = nextVariant ?? src.prefabFile;
+    const nextDeg: AssetRotationDeg = nextVariant ? 0 : nextRotationDeg(src.rotationDeg);
+    const nextPois = world.pois.map((p) =>
+      p.id === poi.id && p.urbanLayout
+        ? {
+            ...p,
+            urbanLayout: {
+              ...p.urbanLayout,
+              buildings: p.urbanLayout.buildings.map((b) =>
+                b.id === entity.buildingId
+                  ? { ...b, prefabFile: nextFile, rotationDeg: nextDeg }
+                  : b
+              )
+            }
+          }
+        : p
+    );
+    return {
+      nextWorld: { ...world, pois: nextPois },
+      nextEntity: { ...entity, prefabFile: nextFile, rotationDeg: nextDeg },
+      dirtyBounds,
+      description: nextVariant
+        ? `Rotar ${entity.label} (${nextFile})`
+        : `Rotar ${entity.label} (${nextDeg}°)`,
+      beforeSlice: { pois: world.pois },
+      afterSlice: { pois: nextPois }
+    };
+  }
+
+  if (entity.kind === 'tree' && world.wilderness) {
+    const src = world.wilderness.trees[entity.treeIndex];
+    if (!src) return null;
+    const nextDeg = nextRotationDeg(src.rotationDeg);
+    const nextTrees = world.wilderness.trees.map((t, idx) =>
+      idx === entity.treeIndex ? { ...t, rotationDeg: nextDeg } : t
+    );
+    const nextWilderness: WildernessLayerResult = { ...world.wilderness, trees: nextTrees };
+    return {
+      nextWorld: { ...world, wilderness: nextWilderness },
+      nextEntity: { ...entity, rotationDeg: nextDeg },
+      dirtyBounds,
+      description: `Rotar Árbol (${nextDeg}°)`,
+      beforeSlice: { wilderness: world.wilderness },
+      afterSlice: { wilderness: nextWilderness }
+    };
+  }
+
   if (entity.kind === 'wilderness_prop' && world.wilderness) {
     const src = world.wilderness.props[entity.propIndex];
     if (!src) return null;
-    const toggled = toggleFenceOrientation(src.type, src.prefabFile);
-    if (!toggled) return null;
+    const nextVariant = resolveSameFamilyRotationVariant(src.prefabFile);
+    if (nextVariant) {
+      const nextType = resolveRotatedPropType(src.type, nextVariant);
+      const nextProps = world.wilderness.props.map((p, idx) =>
+        idx === entity.propIndex
+          ? { ...p, type: nextType, prefabFile: nextVariant, rotationDeg: 0 as const }
+          : p
+      );
+      const nextWilderness: WildernessLayerResult = { ...world.wilderness, props: nextProps };
+      return {
+        nextWorld: { ...world, wilderness: nextWilderness },
+        nextEntity: {
+          ...entity,
+          label: `Objeto de Ruta · ${nextType}`,
+          prefabFile: nextVariant,
+          rotationDeg: 0
+        },
+        dirtyBounds,
+        description: `Rotar ${entity.label} (${nextVariant})`,
+        beforeSlice: { wilderness: world.wilderness },
+        afterSlice: { wilderness: nextWilderness }
+      };
+    }
+    const nextDeg = nextRotationDeg(src.rotationDeg);
     const nextProps = world.wilderness.props.map((p, idx) =>
-      idx === entity.propIndex ? { ...p, type: toggled.type, prefabFile: toggled.prefabFile } : p
+      idx === entity.propIndex ? { ...p, rotationDeg: nextDeg } : p
     );
     const nextWilderness: WildernessLayerResult = { ...world.wilderness, props: nextProps };
     return {
       nextWorld: { ...world, wilderness: nextWilderness },
-      nextEntity: {
-        ...entity,
-        label: `Objeto de Ruta · ${toggled.type}`,
-        prefabFile: toggled.prefabFile
-      },
+      nextEntity: { ...entity, rotationDeg: nextDeg },
       dirtyBounds,
-      description: `Rotar cerca (${toggled.type})`,
+      description: `Rotar ${entity.label} (${nextDeg}°)`,
       beforeSlice: { wilderness: world.wilderness },
       afterSlice: { wilderness: nextWilderness }
     };
@@ -962,8 +1109,44 @@ export function rotateMapEntity(
     const poi = world.pois.find((p) => p.id === entity.poiId);
     const src = poi?.urbanLayout?.props[entity.propIndex];
     if (!poi?.urbanLayout || !src) return null;
-    const toggled = toggleFenceOrientation(src.type, src.prefabFile);
-    if (!toggled) return null;
+    const nextVariant = resolveSameFamilyRotationVariant(src.prefabFile);
+    if (nextVariant) {
+      const nextType = resolveRotatedPropType(src.type, nextVariant);
+      const nextPois = world.pois.map((p) =>
+        p.id === poi.id && p.urbanLayout
+          ? {
+              ...p,
+              urbanLayout: {
+                ...p.urbanLayout,
+                props: p.urbanLayout.props.map((item, idx) =>
+                  idx === entity.propIndex
+                    ? {
+                        ...item,
+                        type: nextType,
+                        prefabFile: nextVariant,
+                        rotationDeg: 0 as AssetRotationDeg
+                      }
+                    : item
+                )
+              }
+            }
+          : p
+      );
+      return {
+        nextWorld: { ...world, pois: nextPois },
+        nextEntity: {
+          ...entity,
+          label: `Atrezzo Urbano · ${nextType}`,
+          prefabFile: nextVariant,
+          rotationDeg: 0
+        },
+        dirtyBounds,
+        description: `Rotar ${entity.label} (${nextVariant})`,
+        beforeSlice: { pois: world.pois },
+        afterSlice: { pois: nextPois }
+      };
+    }
+    const nextDeg = nextRotationDeg(src.rotationDeg);
     const nextPois = world.pois.map((p) =>
       p.id === poi.id && p.urbanLayout
         ? {
@@ -971,9 +1154,7 @@ export function rotateMapEntity(
             urbanLayout: {
               ...p.urbanLayout,
               props: p.urbanLayout.props.map((item, idx) =>
-                idx === entity.propIndex
-                  ? { ...item, type: toggled.type, prefabFile: toggled.prefabFile }
-                  : item
+                idx === entity.propIndex ? { ...item, rotationDeg: nextDeg } : item
               )
             }
           }
@@ -981,13 +1162,9 @@ export function rotateMapEntity(
     );
     return {
       nextWorld: { ...world, pois: nextPois },
-      nextEntity: {
-        ...entity,
-        label: `Atrezzo Urbano · ${toggled.type}`,
-        prefabFile: toggled.prefabFile
-      },
+      nextEntity: { ...entity, rotationDeg: nextDeg },
       dirtyBounds,
-      description: `Rotar cerca urbana (${toggled.type})`,
+      description: `Rotar ${entity.label} (${nextDeg}°)`,
       beforeSlice: { pois: world.pois },
       afterSlice: { pois: nextPois }
     };
@@ -997,12 +1174,17 @@ export function rotateMapEntity(
     const src = world.npcs.find((n) => n.id === entity.npcId);
     if (!src) return null;
     const nextFacing = NEXT_CARDINAL_FACING[src.facing];
-    const nextNpcs = world.npcs.map((n) => (n.id === src.id ? { ...n, facing: nextFacing } : n));
+    const directionalPrefab = resolveDirectionalNpcPrefab(src.prefabFile, nextFacing);
+    const nextDeg = directionalPrefab ? (0 as AssetRotationDeg) : nextRotationDeg(src.rotationDeg);
+    const nextFile = directionalPrefab ?? src.prefabFile;
+    const nextNpcs = world.npcs.map((n) =>
+      n.id === src.id ? { ...n, facing: nextFacing, prefabFile: nextFile, rotationDeg: nextDeg } : n
+    );
     return {
       nextWorld: { ...world, npcs: nextNpcs },
-      nextEntity: { ...entity, facing: nextFacing },
+      nextEntity: { ...entity, facing: nextFacing, prefabFile: nextFile, rotationDeg: nextDeg },
       dirtyBounds,
-      description: `Orientar NPC (${nextFacing})`,
+      description: directionalPrefab ? `Orientar NPC (${nextFacing})` : `Rotar NPC (${nextDeg}°)`,
       beforeSlice: { npcs: world.npcs },
       afterSlice: { npcs: nextNpcs }
     };
@@ -1059,6 +1241,126 @@ export function rotateMapEntity(
   }
 
   return null;
+}
+
+/**
+ * Toggles horizontal (`x`) or vertical (`y`) ad-hoc mirroring on a selected entity
+ * with immutable slice updates and exact dirty bounds for instant repainting.
+ */
+export function flipMapEntity(
+  world: EditableEntityWorld,
+  entity: SelectedMapEntity,
+  axis: FlipAxis
+): EntityMutationOutcome | null {
+  const dirtyBounds = paddedBounds(
+    entity.x,
+    entity.y,
+    entity.width,
+    entity.height,
+    world.width,
+    world.height,
+    Math.max(DIRTY_PAD_TILES, entity.height)
+  );
+  const nextFlipX = axis === 'x' ? !entity.flipX : Boolean(entity.flipX);
+  const nextFlipY = axis === 'y' ? !entity.flipY : Boolean(entity.flipY);
+  const axisLabel = axis === 'x' ? 'H' : 'V';
+
+  switch (entity.kind) {
+    case 'building': {
+      const nextPois = world.pois.map((poi) => {
+        if (poi.id !== entity.poiId || !poi.urbanLayout) return poi;
+        return {
+          ...poi,
+          urbanLayout: {
+            ...poi.urbanLayout,
+            buildings: poi.urbanLayout.buildings.map((b) =>
+              b.id === entity.buildingId ? { ...b, flipX: nextFlipX, flipY: nextFlipY } : b
+            )
+          }
+        };
+      });
+      return {
+        nextWorld: { ...world, pois: nextPois },
+        nextEntity: { ...entity, flipX: nextFlipX, flipY: nextFlipY },
+        dirtyBounds,
+        description: `Voltear ${axisLabel} ${entity.label}`,
+        beforeSlice: { pois: world.pois },
+        afterSlice: { pois: nextPois }
+      };
+    }
+
+    case 'urban_prop': {
+      const nextPois = world.pois.map((poi) => {
+        if (poi.id !== entity.poiId || !poi.urbanLayout) return poi;
+        return {
+          ...poi,
+          urbanLayout: {
+            ...poi.urbanLayout,
+            props: poi.urbanLayout.props.map((p, idx) =>
+              idx === entity.propIndex ? { ...p, flipX: nextFlipX, flipY: nextFlipY } : p
+            )
+          }
+        };
+      });
+      return {
+        nextWorld: { ...world, pois: nextPois },
+        nextEntity: { ...entity, flipX: nextFlipX, flipY: nextFlipY },
+        dirtyBounds,
+        description: `Voltear ${axisLabel} ${entity.label}`,
+        beforeSlice: { pois: world.pois },
+        afterSlice: { pois: nextPois }
+      };
+    }
+
+    case 'tree': {
+      if (!world.wilderness) return null;
+      const nextTrees = world.wilderness.trees.map((t, idx) =>
+        idx === entity.treeIndex ? { ...t, flipX: nextFlipX, flipY: nextFlipY } : t
+      );
+      const nextWilderness: WildernessLayerResult = { ...world.wilderness, trees: nextTrees };
+      return {
+        nextWorld: { ...world, wilderness: nextWilderness },
+        nextEntity: { ...entity, flipX: nextFlipX, flipY: nextFlipY },
+        dirtyBounds,
+        description: `Voltear ${axisLabel} Árbol`,
+        beforeSlice: { wilderness: world.wilderness },
+        afterSlice: { wilderness: nextWilderness }
+      };
+    }
+
+    case 'wilderness_prop': {
+      if (!world.wilderness) return null;
+      const nextProps = world.wilderness.props.map((p, idx) =>
+        idx === entity.propIndex ? { ...p, flipX: nextFlipX, flipY: nextFlipY } : p
+      );
+      const nextWilderness: WildernessLayerResult = { ...world.wilderness, props: nextProps };
+      return {
+        nextWorld: { ...world, wilderness: nextWilderness },
+        nextEntity: { ...entity, flipX: nextFlipX, flipY: nextFlipY },
+        dirtyBounds,
+        description: `Voltear ${axisLabel} ${entity.label}`,
+        beforeSlice: { wilderness: world.wilderness },
+        afterSlice: { wilderness: nextWilderness }
+      };
+    }
+
+    case 'npc': {
+      const nextNpcs = world.npcs.map((n) =>
+        n.id === entity.npcId ? { ...n, flipX: nextFlipX, flipY: nextFlipY } : n
+      );
+      return {
+        nextWorld: { ...world, npcs: nextNpcs },
+        nextEntity: { ...entity, flipX: nextFlipX, flipY: nextFlipY },
+        dirtyBounds,
+        description: `Voltear ${axisLabel} ${entity.label}`,
+        beforeSlice: { npcs: world.npcs },
+        afterSlice: { npcs: nextNpcs }
+      };
+    }
+
+    default:
+      return null;
+  }
 }
 
 /**
@@ -1131,6 +1433,12 @@ export function stampAssetOnWorld(
     Math.max(DIRTY_PAD_TILES, asset.heightTiles + 1)
   );
 
+  const stampTransformFlags = {
+    ...(asset.flipX ? { flipX: true } : {}),
+    ...(asset.flipY ? { flipY: true } : {}),
+    ...(asset.rotationDeg ? { rotationDeg: asset.rotationDeg } : {})
+  };
+
   if (asset.stampKind === 'npc') {
     const npcId = `studio_npc_${uniqueSuffix}` as DisplayText;
     const isPokemon = asset.category === 'pokemon';
@@ -1141,7 +1449,9 @@ export function stampAssetOnWorld(
       y: gy,
       facing: 'south',
       prefabFile: asset.filename,
-      contextTag: 'studio_stamped'
+      contextTag: 'studio_stamped',
+      isManual: true,
+      ...stampTransformFlags
     };
     const nextNpcs = [...world.npcs, newNpc];
     return {
@@ -1155,7 +1465,8 @@ export function stampAssetOnWorld(
         height: 1,
         label: asset.label,
         prefabFile: asset.filename,
-        facing: 'south'
+        facing: 'south',
+        ...stampTransformFlags
       },
       dirtyBounds,
       description: `Estampar ${asset.label} en (${gx}, ${gy})`,
@@ -1171,7 +1482,9 @@ export function stampAssetOnWorld(
       y: gy,
       width: asset.widthTiles,
       height: Math.max(2, asset.heightTiles),
-      prefabFile: asset.filename
+      prefabFile: asset.filename,
+      isManual: true,
+      ...stampTransformFlags
     };
     const nextTrees = [...world.wilderness.trees, newTree];
     const nextWilderness: WildernessLayerResult = { ...world.wilderness, trees: nextTrees };
@@ -1185,7 +1498,8 @@ export function stampAssetOnWorld(
         width: newTree.width,
         height: newTree.height,
         label: asset.label,
-        prefabFile: asset.filename
+        prefabFile: asset.filename,
+        ...stampTransformFlags
       },
       dirtyBounds,
       description: `Estampar ${asset.label} en (${gx}, ${gy})`,
@@ -1200,7 +1514,9 @@ export function stampAssetOnWorld(
       type: inferWildernessPropType(asset.filename),
       x: gx,
       y: gy,
-      prefabFile: asset.filename
+      prefabFile: asset.filename,
+      isManual: true,
+      ...stampTransformFlags
     };
     const nextProps = [...world.wilderness.props, newProp];
     const nextWilderness: WildernessLayerResult = { ...world.wilderness, props: nextProps };
@@ -1214,7 +1530,8 @@ export function stampAssetOnWorld(
         width: 1,
         height: 1,
         label: asset.label,
-        prefabFile: asset.filename
+        prefabFile: asset.filename,
+        ...stampTransformFlags
       },
       dirtyBounds,
       description: `Estampar ${asset.label} en (${gx}, ${gy})`,
@@ -1242,7 +1559,9 @@ export function stampAssetOnWorld(
     width: asset.widthTiles,
     height: asset.heightTiles,
     doorX: gx + Math.floor(asset.widthTiles / 2),
-    doorY: gy + asset.heightTiles - 1
+    doorY: gy + asset.heightTiles - 1,
+    isManual: true,
+    ...stampTransformFlags
   };
 
   const containingPoi = world.pois.find(
@@ -1317,7 +1636,8 @@ export function stampAssetOnWorld(
       width: newBuilding.width,
       height: newBuilding.height,
       label: asset.label,
-      prefabFile: asset.filename
+      prefabFile: asset.filename,
+      ...stampTransformFlags
     },
     dirtyBounds,
     description: `Estampar ${asset.label} en (${gx}, ${gy})`,

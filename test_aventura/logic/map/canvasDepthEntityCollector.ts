@@ -17,6 +17,7 @@
 import { CANVAS_RENDERER } from '../../config/canvasRendererConfig.ts';
 import { CANVAS_TILE_SIZE } from '../../config/studioConstants.ts';
 import type { DirtyTileBounds } from '../../types/map/autotileHealingTypes.ts';
+import type { AssetRotationDeg } from '../../types/map/canonicalAssetTypes.ts';
 import type { POINode } from '../../types/map/poiTypes.ts';
 import { clampDirtyBounds } from '../utils/gridGeometryUtils.ts';
 import { resolvePoiLandmarksAndBuildings } from './canvasLandmarkRenderer.ts';
@@ -40,6 +41,9 @@ export interface StampedStandingEntity {
   readonly py: number;
   readonly ySort: number;
   readonly zPriority: number; // 10: trees/nature, 15: wilderness props, 20: buildings, 30: urban props/facades
+  readonly flipX?: boolean;
+  readonly flipY?: boolean;
+  readonly rotationDeg?: AssetRotationDeg;
 }
 
 export interface DepthEntityCollectorContext {
@@ -132,7 +136,7 @@ function collectOrganicForestTreesForPoi(
       let treeW = tryOak ? 3 : 2;
       let overhang = tryOak ? 2 : 1;
       let drawY = ty - overhang;
-      let file = tryOak ? 'poke_tree_oak_clean.png' : 'tree_viridian_forest.png';
+      let file = tryOak ? 'poke_tree_oak_clean.png' : 'poke_tree_pine_small.png';
 
       let fits =
         !hasForestTreeOverlap(tx, ty, treeW, forestOccupied) &&
@@ -142,7 +146,7 @@ function collectOrganicForestTreesForPoi(
         treeW = 2;
         overhang = 1;
         drawY = ty - overhang;
-        file = 'tree_viridian_forest.png';
+        file = 'poke_tree_pine_small.png';
         fits =
           !hasForestTreeOverlap(tx, ty, treeW, forestOccupied) &&
           canPlaceTreeFootprint(tx, ty, treeW, overhang, treeCtx);
@@ -185,12 +189,27 @@ function isPoiNearBounds(poi: POINode, bounds: DirtyTileBounds | null, margin: n
   if (!bounds) return true;
   const maxPoiX = poi.gridX + poi.footprint.width + margin;
   const maxPoiY = poi.gridY + poi.footprint.height + margin;
-  return (
+  const poiHits =
     maxPoiX >= bounds.minX &&
     poi.gridX - margin <= bounds.maxX &&
     maxPoiY >= bounds.minY &&
-    poi.gridY - margin <= bounds.maxY
-  );
+    poi.gridY - margin <= bounds.maxY;
+  if (poiHits) return true;
+
+  const buildings = poi.urbanLayout?.buildings;
+  if (buildings && buildings.length > 0) {
+    for (const b of buildings) {
+      if (
+        b.x + b.width + margin >= bounds.minX &&
+        b.x - margin <= bounds.maxX &&
+        b.y + b.height + margin >= bounds.minY &&
+        b.y - margin <= bounds.maxY
+      ) {
+        return true;
+      }
+    }
+  }
+  return false;
 }
 
 function isFourTileVignettePrefab(prefabFile: string): boolean {
@@ -200,7 +219,7 @@ function isFourTileVignettePrefab(prefabFile: string): boolean {
     prefabFile === 'poke_port_lighthouse_beacon.png' ||
     prefabFile === 'house_wood_brown.png' ||
     prefabFile === 'house_wood_flowers.png' ||
-    prefabFile === 'house_purple_cottage.png'
+    prefabFile === 'house_lavender_purple.png'
   );
 }
 
@@ -348,18 +367,26 @@ export function collectStandingDepthEntities(
   if (showProps && wilderness?.props) {
     for (const prop of wilderness.props) {
       if (!isPointWithinMargin(prop.x, prop.y, scanBounds, 1, 1, 1, 1)) continue;
-      if (buildingFootprintMask[prop.y]?.[prop.x]) continue;
-      const terr = continent.terrainMatrix[prop.y]?.[prop.x];
-      const isAllowedTerrain =
-        terr === 'grass' || terr === 'sand' || ALLOWED_NON_GRASS_PROP_TYPES.has(prop.type);
-      if (!isAllowedTerrain) continue;
-      if ((continent.heightmap[prop.y]?.[prop.x] ?? 0) !== 0) continue;
-      if (continent.resolvedMountain.occupiedFootCells[prop.y]?.[prop.x]) continue;
+      if (!prop.isManual) {
+        if (buildingFootprintMask[prop.y]?.[prop.x]) continue;
+        const terr = continent.terrainMatrix[prop.y]?.[prop.x];
+        const isAllowedTerrain =
+          terr === 'grass' || terr === 'sand' || ALLOWED_NON_GRASS_PROP_TYPES.has(prop.type);
+        if (!isAllowedTerrain) continue;
+        if ((continent.heightmap[prop.y]?.[prop.x] ?? 0) !== 0) continue;
+        if (continent.resolvedMountain.occupiedFootCells[prop.y]?.[prop.x]) continue;
+      }
 
       const px = prop.x * CANVAS_TILE_SIZE;
       const py = prop.y * CANVAS_TILE_SIZE;
 
-      if (prop.prefabFile.startsWith('poke_cycling_lane_')) continue;
+      const transformFlags = {
+        ...(prop.flipX ? { flipX: true } : {}),
+        ...(prop.flipY ? { flipY: true } : {}),
+        ...(prop.rotationDeg ? { rotationDeg: prop.rotationDeg } : {})
+      };
+
+      if (!prop.isManual && prop.prefabFile.startsWith('poke_cycling_lane_')) continue;
       if (
         prop.prefabFile === 'poke_cycling_lamp_left.png' ||
         prop.prefabFile === 'poke_cycling_lamp_right.png'
@@ -369,7 +396,8 @@ export function collectStandingDepthEntities(
           px,
           py: (prop.y - 1) * CANVAS_TILE_SIZE,
           ySort: (prop.y + 1) * CANVAS_TILE_SIZE,
-          zPriority: CANVAS_RENDERER.Z_PRIORITY_URBAN_PROPS
+          zPriority: CANVAS_RENDERER.Z_PRIORITY_URBAN_PROPS,
+          ...transformFlags
         });
         continue;
       }
@@ -380,7 +408,8 @@ export function collectStandingDepthEntities(
           px,
           py,
           ySort: (prop.y + 1) * CANVAS_TILE_SIZE,
-          zPriority: CANVAS_RENDERER.Z_PRIORITY_OBSTACLES
+          zPriority: CANVAS_RENDERER.Z_PRIORITY_OBSTACLES,
+          ...transformFlags
         });
         continue;
       }
@@ -391,18 +420,20 @@ export function collectStandingDepthEntities(
           px,
           py,
           ySort: (prop.y + CANVAS_RENDERER.HEIGHT_SPAN_TREE) * CANVAS_TILE_SIZE,
-          zPriority: CANVAS_RENDERER.Z_PRIORITY_LOWEST
+          zPriority: CANVAS_RENDERER.Z_PRIORITY_LOWEST,
+          ...transformFlags
         });
         continue;
       }
 
-      if (STANDING_PROP_TYPES.has(prop.type)) {
+      if (prop.isManual || STANDING_PROP_TYPES.has(prop.type)) {
         standingEntities.push({
           file: prop.prefabFile,
           px,
           py,
           ySort: (prop.y + 1) * CANVAS_TILE_SIZE,
-          zPriority: CANVAS_RENDERER.Z_PRIORITY_OBSTACLES
+          zPriority: CANVAS_RENDERER.Z_PRIORITY_OBSTACLES,
+          ...transformFlags
         });
       }
     }
@@ -477,7 +508,7 @@ export function collectStandingDepthEntities(
     const POKEMON_SPRITE_Y_OFFSET_PX = 32;
     for (const npc of options.npcs) {
       if (!isPointWithinMargin(npc.x, npc.y, scanBounds, 1, 1, 2, 1)) continue;
-      if (buildingFootprintMask[npc.y]?.[npc.x]) continue;
+      if (!npc.isManual && buildingFootprintMask[npc.y]?.[npc.x]) continue;
       const isPokemonCompanion = npc.archetype === 'pokemon_companion';
       const isWideSideSprite =
         npc.archetype === 'biker' && (npc.facing === 'east' || npc.facing === 'west');
@@ -492,7 +523,10 @@ export function collectStandingDepthEntities(
         px,
         py,
         ySort: (npc.y + 1) * CANVAS_TILE_SIZE,
-        zPriority: CANVAS_RENDERER.Z_PRIORITY_URBAN_PROPS
+        zPriority: CANVAS_RENDERER.Z_PRIORITY_URBAN_PROPS,
+        ...(npc.flipX ? { flipX: true } : {}),
+        ...(npc.flipY ? { flipY: true } : {}),
+        ...(npc.rotationDeg ? { rotationDeg: npc.rotationDeg } : {})
       });
     }
   }
@@ -543,7 +577,9 @@ export function collectStandingDepthEntities(
       const px = c * CANVAS_TILE_SIZE;
       const py = r * CANVAS_TILE_SIZE;
       const rockFile =
-        val > CANVAS_RENDERER.BOULDER_THRESHOLD ? 'poke_rock_boulder.png' : 'poke_rock_rubble.png';
+        val > CANVAS_RENDERER.BOULDER_THRESHOLD
+          ? 'poke_rock_boulder.png'
+          : 'poke_cave_rubble_stones.png';
       standingEntities.push({
         file: rockFile,
         px: px + CANVAS_RENDERER.RUBBLE_CENTER_OFFSET_PX,
@@ -581,7 +617,10 @@ export function collectStandingDepthEntities(
       px: b.px,
       py: b.py,
       ySort: b.ySort,
-      zPriority: CANVAS_RENDERER.Z_PRIORITY_BUILDINGS
+      zPriority: CANVAS_RENDERER.Z_PRIORITY_BUILDINGS,
+      ...(b.flipX ? { flipX: true } : {}),
+      ...(b.flipY ? { flipY: true } : {}),
+      ...(b.rotationDeg ? { rotationDeg: b.rotationDeg } : {})
     });
   }
 
@@ -590,7 +629,7 @@ export function collectStandingDepthEntities(
     if (!showProps || !poi.urbanLayout?.props) continue;
     for (const prop of poi.urbanLayout.props) {
       if (!isPointWithinMargin(prop.x, prop.y, scanBounds, 1, 1, 1, 3)) continue;
-      if (buildingFootprintMask[prop.y]?.[prop.x]) continue;
+      if (!prop.isManual && buildingFootprintMask[prop.y]?.[prop.x]) continue;
       const px = prop.x * CANVAS_TILE_SIZE;
       const py = prop.y * CANVAS_TILE_SIZE;
       const drawPx = px;
@@ -622,7 +661,10 @@ export function collectStandingDepthEntities(
         px: drawPx,
         py: drawPy,
         ySort,
-        zPriority: CANVAS_RENDERER.Z_PRIORITY_URBAN_PROPS
+        zPriority: CANVAS_RENDERER.Z_PRIORITY_URBAN_PROPS,
+        ...(prop.flipX ? { flipX: true } : {}),
+        ...(prop.flipY ? { flipY: true } : {}),
+        ...(prop.rotationDeg ? { rotationDeg: prop.rotationDeg } : {})
       });
     }
   }
@@ -659,14 +701,17 @@ export function collectStandingDepthEntities(
       const drawY = t.y - (t.height - 2);
       if (!isPointWithinMargin(t.x, drawY, scanBounds, 2, 1, 2, 1)) continue;
       const canopyOverhang = t.height - 2;
-      if (canPlaceTreeFootprint(t.x, t.y, t.width, canopyOverhang, treeCtx)) {
+      if (t.isManual || canPlaceTreeFootprint(t.x, t.y, t.width, canopyOverhang, treeCtx)) {
         const drawPy = drawY * CANVAS_TILE_SIZE;
         standingEntities.push({
           file: t.prefabFile,
           px: t.x * CANVAS_TILE_SIZE,
           py: drawPy,
           ySort: (t.y + 2) * CANVAS_TILE_SIZE,
-          zPriority: CANVAS_RENDERER.Z_PRIORITY_LOWEST
+          zPriority: CANVAS_RENDERER.Z_PRIORITY_LOWEST,
+          ...(t.flipX ? { flipX: true } : {}),
+          ...(t.flipY ? { flipY: true } : {}),
+          ...(t.rotationDeg ? { rotationDeg: t.rotationDeg } : {})
         });
       }
     }

@@ -21,10 +21,6 @@ import { useRegionalContinentStudioStore } from '../../stores/continentStudioSto
 
 const store = useRegionalContinentStudioStore();
 
-const emit = defineEmits<{
-  (e: 'close'): void;
-}>();
-
 interface ClimateOptionItem {
   readonly value: ClimateArchetypeSelection;
   readonly label: string;
@@ -56,7 +52,7 @@ function handleSliderChange(): void {
   <aside class="continent-studio-controls">
     <header class="controls-header">
       <div class="header-title">
-        <span class="icon">🧭</span>
+        <span class="emoji icon">🧭</span>
         <h2>Generador Regional</h2>
       </div>
       <div class="header-actions">
@@ -68,15 +64,6 @@ function handleSliderChange(): void {
           <span v-gsap-loop="{ effect: 'pulse', active: store.isBusy }" class="dot" />
           <span class="text">{{ store.statusLabel }}</span>
         </div>
-        <button
-          id="btn-close-mobile-controls"
-          type="button"
-          class="mobile-close-btn"
-          aria-label="Cerrar panel de controles"
-          @click="emit('close')"
-        >
-          ✕
-        </button>
       </div>
     </header>
 
@@ -150,7 +137,7 @@ function handleSliderChange(): void {
             title="Generar semilla aleatoria"
             @click="store.randomizeSeed"
           >
-            <span class="emoji-inline">🎲</span>
+            <span class="emoji">🎲</span>
           </button>
         </div>
       </div>
@@ -333,7 +320,7 @@ function handleSliderChange(): void {
   display: flex;
   flex-direction: column;
   gap: $spacing-lg;
-  width: 320px;
+  width: 100%;
   padding: 16px;
   background: Rgb(15 23 42 / 94%);
   color: var(--slate-50);
@@ -341,18 +328,6 @@ function handleSliderChange(): void {
   backdrop-filter: Blur(12px);
   border-right: 1px solid Rgb(255 255 255 / 10%);
   overflow-y: auto;
-
-  @media (width <= 768px) {
-    position: fixed;
-    top: var(--header-height, 48px);
-    bottom: 0;
-    left: 0;
-    z-index: calc(var(--z-modal) + 10);
-    width: min(340px, 85dvw);
-    max-width: 85dvw;
-    transform: Translatex(-100%);
-    box-shadow: var(--shadow-xl);
-  }
 }
 
 .controls-header {
@@ -383,29 +358,6 @@ function handleSliderChange(): void {
     display: flex;
     align-items: center;
     gap: $spacing-sm;
-  }
-
-  .mobile-close-btn {
-    display: none;
-    justify-content: center;
-    align-items: center;
-    width: 28px;
-    height: 28px;
-    border: 1px solid Rgb(255 255 255 / 15%);
-    border-radius: $radius-full;
-    background: Rgb(255 255 255 / 10%);
-    color: var(--slate-300);
-    font-size: var(--font-14);
-    cursor: pointer;
-
-    &:hover {
-      background: Rgb(255 255 255 / 20%);
-      color: var(--white);
-    }
-
-    @media (width <= 768px) {
-      display: flex;
-    }
   }
 
   .status-indicator {
@@ -650,6 +602,20 @@ function handleSliderChange(): void {
       font-size: var(--font-14);
       font-weight: $font-weight-bold;
     }
+  }
+}
+
+@media (width <= 768px) {
+  .mode-toggle-group .mode-btn,
+  .field-row .dimension-preset-group .dim-btn,
+  .field-row .seed-input-wrapper .seed-input,
+  .field-row .climate-select {
+    min-height: 38px;
+  }
+
+  .field-row .seed-input-wrapper .dice-btn {
+    min-width: 42px;
+    min-height: 38px;
   }
 }
 </style>

@@ -386,14 +386,14 @@ export function generateSettlementLayout(
           'rock',
           gx + Math.floor(gateMeta.width / 2),
           gy - 1 >= by ? gy - 1 : by,
-          getAssetFilename('poke_cave_boulder_rock')
+          getAssetFilename('poke_rock_boulder')
         );
       } else {
         addProp(
           'rock',
           gx - 1 >= bx ? gx - 1 : bx,
           gy + gateMeta.height - 1,
-          getAssetFilename('poke_cave_boulder_rock')
+          getAssetFilename('poke_rock_boulder')
         );
         addProp(
           'rock',
@@ -412,7 +412,12 @@ export function generateSettlementLayout(
 
     // Official route signpost and flowers outside gate entrance
     if (isHorizontal) {
-      addProp('signpost', gx + 2, gy + gateMeta.height, getAssetFilename('poke_signpost'));
+      addProp(
+        'signpost',
+        gx + 2,
+        gy + gateMeta.height,
+        getAssetFilename('poke_signpost_wood_small')
+      );
       addProp(
         'flower',
         gx + GATE_HORIZONTAL_FLOWER_OFFSET_X,
@@ -424,7 +429,7 @@ export function generateSettlementLayout(
         'signpost',
         gx - 1 >= bx ? gx - 1 : gx + gateMeta.width,
         gy + gateMeta.height,
-        getAssetFilename('poke_signpost')
+        getAssetFilename('poke_signpost_wood_small')
       );
       addProp('flower', gx, gy + gateMeta.height, getAssetFilename('poke_flowers_red'));
     }
@@ -435,7 +440,7 @@ export function generateSettlementLayout(
     // by organic woodland groves (no rectangular corral fences).
     // ------------------------------------------------------------------------
     if (W >= DUNGEON_FOREST_MIN_GATES_DIMENSION && H >= DUNGEON_FOREST_MIN_GATES_DIMENSION) {
-      const gateMeta = getBuildingPrefabMeta('poke_league_checkpoint_gate');
+      const gateMeta = getBuildingPrefabMeta('gatehouse_route');
       const midX = Math.floor(W / 2);
       const midY = Math.floor(H / 2);
       const variant = Math.abs(seed + node.id.length) % 3;
@@ -516,7 +521,7 @@ export function generateSettlementLayout(
         'signpost',
         bx + midX + 2,
         northGateY + gateMeta.height + 1,
-        getAssetFilename('poke_signpost')
+        getAssetFilename('poke_signpost_wood_small')
       );
 
       addProp(

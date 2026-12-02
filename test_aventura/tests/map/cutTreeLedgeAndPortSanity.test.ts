@@ -25,7 +25,9 @@ import { computeOceanGrid } from '../../logic/map/routePathfinding.ts';
 
 describe('Cut Tree, Ledge Transparency, and Port City Invariants', () => {
   it('verifies that the Cut Tree asset is the authentic GBA FireRed sprite with transparent alpha', async () => {
-    const cutTreePath = path.resolve('test_aventura/assets/canon/props/tree_cuttable.png');
+    const cutTreePath = path.resolve(
+      'test_aventura/assets/canon/vegetation/poke_tree_cuttable.png'
+    );
     expect(fs.existsSync(cutTreePath)).toBe(true);
 
     const img = sharp(cutTreePath);
@@ -430,7 +432,7 @@ describe('Cut Tree, Ledge Transparency, and Port City Invariants', () => {
       // Must NEVER contain horizontal bridge or corner turn pieces
       expect(b.filename).not.toContain('corner_turn');
       expect(b.filename).not.toContain('bridge_h');
-      expect(b.filename).not.toContain('pier_h');
+      expect(b.filename).not.toMatch(/pier_h_(top|bot)/);
     }
   });
 

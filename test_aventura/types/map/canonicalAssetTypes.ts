@@ -61,13 +61,28 @@ export interface CanonicalDoorOffset {
   readonly dy: number;
 }
 
+export type FlipAxis = 'x' | 'y';
+
+const _ASSET_ROTATION_DEGREES = [0, 90, 180, 270] as const;
+export type AssetRotationDeg = (typeof _ASSET_ROTATION_DEGREES)[number];
+
+export interface AssetFlipFlags {
+  readonly flipX: boolean;
+  readonly flipY: boolean;
+  readonly rotationDeg?: AssetRotationDeg;
+}
+
 export interface CanonicalAssetOverride {
   readonly name?: string;
+  readonly category?: CanonicalAssetCategory;
   readonly sourceImage?: string;
   readonly sourceRect?: CanonicalSourceRect;
   readonly doorOffsets?: readonly CanonicalDoorOffset[];
   readonly collisionMask?: readonly (readonly number[])[];
   readonly blacklistedReason?: string;
+  readonly sourceAssetId?: string;
+  readonly flipX?: boolean;
+  readonly flipY?: boolean;
 }
 
 export type CanonicalAssetRuntimePath = `canon/${CanonicalAssetCategory}/${string}.png`;
@@ -86,6 +101,9 @@ export interface CanonicalAssetEntry {
   readonly usageStatus: AssetUsageStatus;
   readonly referencedIn: readonly string[];
   readonly blacklistedReason?: string;
+  readonly sourceAssetId?: string;
+  readonly flipX?: boolean;
+  readonly flipY?: boolean;
 }
 
 export interface RawSheetGridLayout {

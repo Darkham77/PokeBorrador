@@ -84,7 +84,7 @@ const SANDBAR_DIMENSION_VARIANTS: readonly (readonly [number, number, IslandSilh
 const COASTAL_COTTAGE_PREFABS = [
   'house_wood_brown.png',
   'house_wood_flowers.png',
-  'house_purple_cottage.png'
+  'house_lavender_purple.png'
 ] as const;
 
 export interface MarineDepartureTerrainContext {

@@ -839,7 +839,7 @@ function composeCanonicalCinnabarIsland(ctx: TypologyCompositionContext): void {
     bp.box,
     `${bp.id}_gym`,
     'gym',
-    'gym_gold',
+    'gym',
     x + w - COMPOSER_TUNING.cinnabarGymRightPad,
     northY
   );
@@ -1044,7 +1044,7 @@ function composeSurfIslandTown(ctx: TypologyCompositionContext): void {
   }
 
   const useGoldGym = rng() > 0.35;
-  const rightMeta = useGoldGym ? 'gym_gold' : roster.pickHouse({ maxWidth: 5 });
+  const rightMeta = useGoldGym ? 'gym' : roster.pickHouse({ maxWidth: 5 });
   const rightType: UrbanBuildingType = useGoldGym ? 'gym' : 'house';
 
   placeCanonicalBuildingFlush(

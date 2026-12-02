@@ -22,8 +22,8 @@ import { generateWildernessLayer } from '../../logic/map/wildernessVegetationEng
 describe('canvasTileRenderer', () => {
   describe('resolveTileUrl', () => {
     it('resolves canonical and prefab filenames to canonical SSoT directories', () => {
-      expect(resolveTileUrl('house_blue.png')).toBe(
-        '/test_aventura/assets/canon/buildings/house_blue.png'
+      expect(resolveTileUrl('house_vermilion_ranch.png')).toBe(
+        '/test_aventura/assets/canon/buildings/house_vermilion_ranch.png'
       );
       expect(resolveTileUrl('poke_boardwalk_planks.png')).toBe(
         '/test_aventura/assets/canon/roads/poke_boardwalk_planks.png'
@@ -43,8 +43,8 @@ describe('canvasTileRenderer', () => {
       expect(resolveTileUrl('poke_water_ocean_center.png')).toBe(
         '/test_aventura/assets/canon/water/poke_water_ocean_center.png'
       );
-      expect(resolveTileUrl('poke_sand_center.png')).toBe(
-        '/test_aventura/assets/canon/terrain/poke_sand_center.png'
+      expect(resolveTileUrl('poke_sand_water_center.png')).toBe(
+        '/test_aventura/assets/canon/terrain/poke_sand_water_center.png'
       );
     });
   });
@@ -127,7 +127,7 @@ describe('canvasTileRenderer', () => {
 
       const urbanPavedTiles = instructions.filter(
         (inst) =>
-          inst.filename === 'poke_road_paved.png' || inst.filename === 'poke_road_asphalt.png'
+          inst.filename === 'poke_road_asphalt.png' || inst.filename === 'poke_road_asphalt.png'
       );
 
       expect(urbanPavedTiles.length).toBeGreaterThan(0);

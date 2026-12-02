@@ -70,6 +70,7 @@ import {
   deleteMapEntity,
   duplicateMapEntity,
   extractLayerVisibility,
+  flipMapEntity,
   hitTestMapEntityAt,
   moveMapEntity,
   renamePoiNode,
@@ -121,6 +122,7 @@ import type {
   DirtyTileBounds,
   HealingDomain
 } from '../types/map/autotileHealingTypes.ts';
+import type { AssetRotationDeg, FlipAxis } from '../types/map/canonicalAssetTypes.ts';
 import {
   BRUSH_SIZE_OPTIONS,
   type BrushConfigState,
@@ -285,7 +287,10 @@ export const useRegionalContinentStudioStore = defineStore('regionalContinentStu
 
   const activeTool = ref<StudioToolId>('select');
   const activeRightTab = ref<RightPanelTabId>('layers');
-  const isRightPanelCollapsed = ref<boolean>(false);
+  const isInitialMobileViewport =
+    typeof globalThis.window !== 'undefined' &&
+    globalThis.window.innerWidth <= STUDIO_MOBILE_BREAKPOINT_PX;
+  const isRightPanelCollapsed = ref<boolean>(isInitialMobileViewport);
   const layerConfigs = ref<MapLayerConfigRecord>(createDefaultLayerConfig());
   const layerVisibility = computed<MapLayerVisibilityRecord>(() =>
     extractLayerVisibility(layerConfigs.value)
@@ -293,6 +298,7 @@ export const useRegionalContinentStudioStore = defineStore('regionalContinentStu
   const layerRenderVersion = ref<number>(0);
   const selectedEntity = shallowRef<SelectedMapEntity | null>(null);
   const activeStampAsset = shallowRef<StampAssetSpec | null>(null);
+  const stampRotationDeg = ref<AssetRotationDeg>(0);
   const hasEntityOverrides = ref<boolean>(false);
   let pendingEntityOverrides: SerializedEntityOverrides | null = null;
 
@@ -1086,6 +1092,9 @@ export const useRegionalContinentStudioStore = defineStore('regionalContinentStu
     if (brushMode.value === 'eyedropper') {
       brushMode.value = 'paint';
     }
+    if (activeTool.value === 'eyedropper') {
+      activeTool.value = 'brush';
+    }
     return sample;
   }
 
@@ -1425,12 +1434,59 @@ export const useRegionalContinentStudioStore = defineStore('regionalContinentStu
     };
   }
 
+  function isMobileViewport(): boolean {
+    return (
+      typeof globalThis.window !== 'undefined' &&
+      globalThis.window.innerWidth <= STUDIO_MOBILE_BREAKPOINT_PX
+    );
+  }
+
   function selectStampAsset(spec: StampAssetSpec | null): void {
-    activeStampAsset.value = spec;
+    stampRotationDeg.value = spec?.rotationDeg ?? 0;
+    activeStampAsset.value = spec ? { ...spec, rotationDeg: stampRotationDeg.value } : null;
     if (spec) {
       activeTool.value = 'stamp';
       isHealingBrushActive.value = false;
+      if (isMobileViewport()) {
+        isRightPanelCollapsed.value = true;
+      }
     }
+  }
+
+  const NEXT_STAMP_ROTATION_DEG: Readonly<Record<AssetRotationDeg, AssetRotationDeg>> = {
+    0: 90,
+    90: 180,
+    180: 270,
+    270: 0
+  };
+
+  function rotateStampAsset(): void {
+    const nextDeg = NEXT_STAMP_ROTATION_DEG[stampRotationDeg.value];
+    stampRotationDeg.value = nextDeg;
+    const spec = activeStampAsset.value;
+    if (!spec) return;
+    activeStampAsset.value = {
+      ...spec,
+      rotationDeg: nextDeg
+    };
+  }
+
+  function toggleStampFlipX(): void {
+    const spec = activeStampAsset.value;
+    if (!spec) return;
+    activeStampAsset.value = {
+      ...spec,
+      flipX: !spec.flipX
+    };
+  }
+
+  function toggleStampFlipY(): void {
+    const spec = activeStampAsset.value;
+    if (!spec) return;
+    activeStampAsset.value = {
+      ...spec,
+      flipY: !spec.flipY
+    };
   }
 
   function selectEntityAt(gridX: number, gridY: number): SelectedMapEntity | null {
@@ -1445,7 +1501,9 @@ export const useRegionalContinentStudioStore = defineStore('regionalContinentStu
         selectedPOIId.value = hit.poiId;
       }
       activeRightTab.value = 'inspector';
-      isRightPanelCollapsed.value = false;
+      if (!isMobileViewport()) {
+        isRightPanelCollapsed.value = false;
+      }
     }
     return hit;
   }
@@ -1495,11 +1553,25 @@ export const useRegionalContinentStudioStore = defineStore('regionalContinentStu
     return true;
   }
 
+  function flipSelectedEntity(axis: FlipAxis): boolean {
+    const world = getCurrentEntityWorld();
+    const cur = selectedEntity.value;
+    if (!world || !cur) return false;
+    const outcome = flipMapEntity(world, cur, axis);
+    if (!outcome) return false;
+    commitEntityMutation(outcome);
+    return true;
+  }
+
   function stampActiveAssetAt(gridX: number, gridY: number): boolean {
     const world = getCurrentEntityWorld();
     const spec = activeStampAsset.value;
     if (!world || !spec) return false;
-    const outcome = stampAssetOnWorld(world, spec, gridX, gridY);
+    const specWithRotation: StampAssetSpec = {
+      ...spec,
+      rotationDeg: stampRotationDeg.value
+    };
+    const outcome = stampAssetOnWorld(world, specWithRotation, gridX, gridY);
     if (!outcome) return false;
     commitEntityMutation(outcome);
     return true;
@@ -1840,6 +1912,7 @@ export const useRegionalContinentStudioStore = defineStore('regionalContinentStu
     layerRenderVersion,
     selectedEntity,
     activeStampAsset,
+    stampRotationDeg,
     isHealingBrushActive,
     healingBrushDomain,
     brushMode,
@@ -1905,12 +1978,16 @@ export const useRegionalContinentStudioStore = defineStore('regionalContinentStu
     toggleLayerVisible,
     toggleLayerLocked,
     selectStampAsset,
+    rotateStampAsset,
+    toggleStampFlipX,
+    toggleStampFlipY,
     selectEntityAt,
     clearEntitySelection,
     moveSelectedEntityTo,
     deleteSelectedEntity,
     duplicateSelectedEntity,
     rotateSelectedEntity,
+    flipSelectedEntity,
     stampActiveAssetAt,
     eraseEntityOrOverlayAt,
     renameSelectedPoi,

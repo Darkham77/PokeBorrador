@@ -180,8 +180,8 @@ const RESIDENTIAL_ROOF_PALETTES = [
   'house_celadon_brick_2story',
   'house_wood_brown',
   'house_gray_small',
-  'house_blue',
-  'house_orange'
+  'house_vermilion_ranch',
+  'house_cerulean_orange'
 ] as const;
 
 export interface UrbanTargetCoord {
@@ -1027,7 +1027,7 @@ export function generateOrganicCityLayout(
         isRural ? 'mailbox' : 'signpost',
         b.doorX - 1,
         b.doorY + DOOR_OFFSET_SOUTH,
-        getAssetFilename(isRural ? 'poke_mailbox_post_white' : 'poke_signpost')
+        getAssetFilename(isRural ? 'poke_mailbox' : 'poke_signpost_wood_small')
       );
     }
     // Flowerbed at other flank
@@ -1080,7 +1080,7 @@ export function generateOrganicCityLayout(
         'statue',
         b.doorX - 2,
         b.doorY + DOOR_EXTRA_CLEARANCE_SOUTH,
-        getAssetFilename('poke_statue_gym')
+        getAssetFilename('poke_mailbox')
       );
     }
     if (isCellLand(b.doorX + 2, b.doorY + DOOR_EXTRA_CLEARANCE_SOUTH)) {
@@ -1088,7 +1088,7 @@ export function generateOrganicCityLayout(
         'statue',
         b.doorX + 2,
         b.doorY + DOOR_EXTRA_CLEARANCE_SOUTH,
-        getAssetFilename('poke_statue_gym')
+        getAssetFilename('poke_mailbox')
       );
     }
     if (isCellLand(b.doorX - 1, b.doorY + DOOR_OFFSET_SOUTH)) {
@@ -1128,12 +1128,12 @@ export function generateOrganicCityLayout(
           'house',
           bx + TOWN_10_HOUSE_B_X,
           by + TOWN_10_HOUSE_Y,
-          'house_orange'
+          'house_cerulean_orange'
         );
 
         stampTown10Streets(bx, by, W, H, addStreetCell);
 
-        addProp('signpost', bx + 2, by + 5, getAssetFilename('poke_signpost'));
+        addProp('signpost', bx + 2, by + 5, getAssetFilename('poke_signpost_wood_small'));
         addProp('flower', bx + 0, by + 5, getAssetFilename('poke_flowers_red'));
         addProp('flower', bx + TOWN_10_FLOWER_A_X, by + 5, getAssetFilename('poke_flowers_red'));
         addProp(
@@ -1156,14 +1156,14 @@ export function generateOrganicCityLayout(
           'house',
           bx + Math.max(0, W - TOWN_8_HOUSE_OFFSET),
           by + Math.max(0, H - TOWN_8_HOUSE_OFFSET),
-          'house_orange'
+          'house_cerulean_orange'
         );
 
         for (let y = 0; y < H; y++) addStreetCell(bx + midX, by + y);
         for (let x = 0; x < W; x++) addStreetCell(bx + x, by + midY);
 
         tryPlaceGardenEnclosure(bx + 0, by + 5, TOWN_8_GARDEN_SIZE, TOWN_8_GARDEN_SIZE);
-        addProp('signpost', bx + 3, by + 5, getAssetFilename('poke_signpost'));
+        addProp('signpost', bx + 3, by + 5, getAssetFilename('poke_signpost_wood_small'));
         addProp('mailbox', bx + 3, by + TOWN_8_MAILBOX_Y, getAssetFilename('poke_mailbox'));
       }
     } else {
@@ -1240,12 +1240,12 @@ export function generateOrganicCityLayout(
           const towerY = isBigTown ? by + 1 : by + TOWN_REGIONAL_LANDMARK_Y;
           const towerMeta = isBigTown ? 'poke_pokemon_tower' : 'house_lavender_purple';
           placeBuildingWithSearch(towerId, 'house', towerX, towerY, towerMeta);
-          addProp('statue', bx + 4, by + 4, getAssetFilename('poke_statue_gym'));
+          addProp('statue', bx + 4, by + 4, getAssetFilename('poke_mailbox'));
           addProp(
             'statue',
             bx + TOWN_REGIONAL_STATUE_B_X,
             by + 4,
-            getAssetFilename('poke_statue_gym')
+            getAssetFilename('poke_mailbox')
           );
         } else {
           placeBuildingWithSearch(
@@ -1268,7 +1268,12 @@ export function generateOrganicCityLayout(
         else if (b.type === 'pokecenter') decoratePokecenter(b);
       }
 
-      addProp('signpost', bx + TOWN_REGIONAL_SIGNPOST_X, by + 4, getAssetFilename('poke_signpost'));
+      addProp(
+        'signpost',
+        bx + TOWN_REGIONAL_SIGNPOST_X,
+        by + 4,
+        getAssetFilename('poke_signpost_wood_small')
+      );
       addProp('flower', bx + TOWN_REGIONAL_FLOWER_X, by + 1, getAssetFilename('poke_flowers_red'));
       addProp('flower', bx + 0, by + 5, getAssetFilename('poke_flowers_red'));
       addProp('flower', bx + W - 1, by + 5, getAssetFilename('poke_flowers_red'));
@@ -1364,7 +1369,7 @@ export function generateOrganicCityLayout(
       W >= METROPOLIS_EXPANDED_WIDTH
         ? bx + METROPOLIS_GYM_X_EXPANDED
         : bx + METROPOLIS_GYM_X_DEFAULT;
-    placeBuildingWithSearch(`${node.id}_gym`, 'gym', gymX, by + 1, 'gym_gold');
+    placeBuildingWithSearch(`${node.id}_gym`, 'gym', gymX, by + 1, 'gym');
 
     const cornerX =
       W >= METROPOLIS_EXPANDED_WIDTH
@@ -1760,19 +1765,13 @@ export function generateOrganicCityLayout(
     const placedGymFirst = findStreetFacingLot(
       `${node.id}_gym`,
       'gym',
-      'gym_gold',
+      'gym',
       orderedSlots[2].x,
       orderedSlots[2].y,
       isTier1 ? { ...orderedSlots[2].bounds, maxY: tier1GymMaxY } : orderedSlots[2].bounds
     );
     if (!placedGymFirst) {
-      placeBuildingWithSearch(
-        `${node.id}_gym`,
-        'gym',
-        bx + Math.floor(W / 2) - 2,
-        by + 1,
-        'gym_gold'
-      );
+      placeBuildingWithSearch(`${node.id}_gym`, 'gym', bx + Math.floor(W / 2) - 2, by + 1, 'gym');
     }
   }
 
@@ -1796,19 +1795,13 @@ export function generateOrganicCityLayout(
     const placedGym = findStreetFacingLot(
       `${node.id}_gym`,
       'gym',
-      'gym_gold',
+      'gym',
       orderedSlots[2].x,
       orderedSlots[2].y,
       isTier1 ? { ...orderedSlots[2].bounds, maxY: tier1GymMaxY } : orderedSlots[2].bounds
     );
     if (!placedGym) {
-      placeBuildingWithSearch(
-        `${node.id}_gym`,
-        'gym',
-        bx + Math.floor(W / 2) - 2,
-        by + 1,
-        'gym_gold'
-      );
+      placeBuildingWithSearch(`${node.id}_gym`, 'gym', bx + Math.floor(W / 2) - 2, by + 1, 'gym');
     }
   } else if (!shouldPlaceGym) {
     findStreetFacingLot(

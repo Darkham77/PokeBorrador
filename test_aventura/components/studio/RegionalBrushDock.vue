@@ -78,6 +78,7 @@ interface MountainPolicyOption {
 
 interface MountainPaletteOption {
   readonly id: MountainPalette;
+  readonly icon: string;
   readonly label: string;
   readonly help: HelpGuideEntry;
 }
@@ -507,7 +508,8 @@ const MOUNTAIN_POLICY_OPTIONS: readonly MountainPolicyOption[] = [
 const MOUNTAIN_PALETTE_OPTIONS: readonly MountainPaletteOption[] = [
   {
     id: 'brown',
-    label: '🟤 Café',
+    icon: '🟤',
+    label: 'Café',
     help: {
       title: 'Roca Café (🟤)',
       description: 'Acantilados y mesetas de piedra marrón clásica.',
@@ -516,7 +518,8 @@ const MOUNTAIN_PALETTE_OPTIONS: readonly MountainPaletteOption[] = [
   },
   {
     id: 'gray',
-    label: '⚪ Granito',
+    icon: '⚪',
+    label: 'Granito',
     help: {
       title: 'Roca de Granito Gris (⚪)',
       description: 'Acantilados y mesetas de piedra gris clara de alta montaña.',
@@ -688,7 +691,7 @@ function handleDefectDomainFilterChange(e: Event): void {
   >
     <header class="dock-header">
       <div class="dock-title-group">
-        <span class="emoji-inline">🎨</span>
+        <span class="emoji">🎨</span>
         <h3 class="dock-title">Taller de Pincel</h3>
         <span
           v-if="store.lastBrushSample"
@@ -707,7 +710,7 @@ function handleDefectDomainFilterChange(e: Event): void {
         title="Cerrar (B)"
         @click="store.toggleHealingBrush(false)"
       >
-        <span class="emoji-inline">✕</span>
+        <span class="emoji">✕</span>
       </button>
     </header>
 
@@ -726,7 +729,7 @@ function handleDefectDomainFilterChange(e: Event): void {
           @mouseleave="clearHoveredHelp"
           @click="store.setBrushMode(mode.id)"
         >
-          <span class="emoji-inline">{{ mode.icon }}</span>
+          <span class="emoji">{{ mode.icon }}</span>
           <span class="btn-lbl">{{ mode.label }}</span>
         </button>
       </div>
@@ -751,7 +754,7 @@ function handleDefectDomainFilterChange(e: Event): void {
           @mouseleave="clearHoveredHelp"
           @click="store.setHealingBrushDomain(dom.id)"
         >
-          <span class="emoji-inline">{{ dom.icon }}</span>
+          <span class="emoji">{{ dom.icon }}</span>
           <span>{{ dom.label }}</span>
         </button>
       </div>
@@ -772,7 +775,7 @@ function handleDefectDomainFilterChange(e: Event): void {
           @mouseleave="clearHoveredHelp"
           @click="selectCategory(cat.id)"
         >
-          <span class="emoji-inline">{{ cat.icon }}</span>
+          <span class="emoji">{{ cat.icon }}</span>
           <span>{{ cat.label }}</span>
         </button>
       </div>
@@ -790,7 +793,7 @@ function handleDefectDomainFilterChange(e: Event): void {
           @mouseleave="clearHoveredHelp"
           @click="selectTarget(opt)"
         >
-          <span class="emoji-inline">{{ opt.icon }}</span>
+          <span class="emoji">{{ opt.icon }}</span>
           <span>{{ opt.label }}</span>
         </button>
       </div>
@@ -809,7 +812,8 @@ function handleDefectDomainFilterChange(e: Event): void {
           @mouseleave="clearHoveredHelp"
           @click="store.setMountainPalette(pal.id)"
         >
-          {{ pal.label }}
+          <span class="emoji">{{ pal.icon }}</span>
+          <span>{{ pal.label }}</span>
         </button>
       </div>
     </section>
@@ -822,7 +826,7 @@ function handleDefectDomainFilterChange(e: Event): void {
       aria-label="Guía rápida de la herramienta"
     >
       <div class="help-card-header">
-        <span class="emoji-inline">💡</span>
+        <span class="emoji">💡</span>
         <strong id="brush-dock-help-title" class="help-card-title">{{ activeHelp.title }}</strong>
       </div>
       <p id="brush-dock-help-desc" class="help-card-desc">{{ activeHelp.description }}</p>
@@ -865,7 +869,7 @@ function handleDefectDomainFilterChange(e: Event): void {
           @mouseleave="clearHoveredHelp"
           @click="store.setBrushShape(sh.id)"
         >
-          <span class="emoji-inline">{{ sh.icon }}</span>
+          <span class="emoji">{{ sh.icon }}</span>
           <span>{{ sh.label }}</span>
         </button>
       </div>
@@ -933,7 +937,7 @@ function handleDefectDomainFilterChange(e: Event): void {
             title="Ir al defecto anterior en el mapa"
             @click="store.stepToDefect(-1)"
           >
-            <span class="emoji-inline">◀</span>
+            <i class="fas fa-chevron-left" aria-hidden="true" />
           </button>
           <span class="defect-counter">{{ defectPositionLabel }}</span>
           <button
@@ -945,7 +949,7 @@ function handleDefectDomainFilterChange(e: Event): void {
             title="Ir al siguiente defecto en el mapa"
             @click="store.stepToDefect(1)"
           >
-            <span class="emoji-inline">▶</span>
+            <i class="fas fa-chevron-right" aria-hidden="true" />
           </button>
         </div>
       </div>
@@ -1174,8 +1178,8 @@ function handleDefectDomainFilterChange(e: Event): void {
   border: 1px solid Rgb(56 189 248 / 28%);
   border-radius: $radius-md;
   background: Rgb(30 41 59 / 88%);
-  block-size: 82px;
-  overflow: hidden;
+  min-block-size: 82px;
+  block-size: auto;
 }
 
 .help-card-header {
@@ -1259,5 +1263,17 @@ function handleDefectDomainFilterChange(e: Event): void {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+@media (width <= 768px) {
+  .dock-close-btn {
+    inline-size: 36px;
+    block-size: 36px;
+  }
+
+  .dock-btn,
+  .dock-tab-btn {
+    min-block-size: 36px;
+  }
 }
 </style>

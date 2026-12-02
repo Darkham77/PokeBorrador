@@ -8,11 +8,13 @@
  * powered by ProceduralMapViewer, scoped to the selected POI.
  */
 
-import { computed } from 'vue';
+import { computed, useId } from 'vue';
 
 import { SCALE_DIMENSIONS } from '../../logic/map/nodeLocalMapGenerator.ts';
 import type { POINode } from '../../types/map/poiTypes.ts';
 import ProceduralMapViewer from './ProceduralMapViewer.vue';
+
+const modalId = `regional-local-map-modal-${useId()}`;
 
 const props = defineProps<{
   poi: POINode;
@@ -40,17 +42,19 @@ const localSeed = computed(() => {
 
 <template>
   <div
-    id="regional-local-map-modal-div-1"
+    :id="modalId"
     class="local-editor-modal-backdrop"
-    role="button"
+    role="dialog"
+    aria-modal="true"
     tabindex="-1"
-    aria-label="Cerrar modal"
+    aria-label="Editor Local de Asentamiento"
     @click.self="emit('close')"
+    @keydown.esc="emit('close')"
   >
     <div class="local-editor-modal">
       <header class="modal-header">
         <div class="header-title">
-          <span class="modal-icon">🏙️</span>
+          <span class="emoji modal-icon">🏙️</span>
           <h3>Editor Local: {{ props.poi.name }}</h3>
           <span class="dimension-badge"
             >{{ localDimensions.width }} × {{ localDimensions.height }}</span
@@ -63,7 +67,7 @@ const localSeed = computed(() => {
           title="Cerrar y volver al Continente"
           @click="emit('close')"
         >
-          <span class="emoji-inline">✕</span> Cerrar
+          <span class="emoji">✕</span> Cerrar
         </button>
       </header>
       <div class="modal-body">
@@ -155,6 +159,32 @@ const localSeed = computed(() => {
     background: var(--slate-900);
     flex: 1;
     overflow: auto;
+  }
+}
+
+@media (width <= 768px) {
+  .local-editor-modal-backdrop {
+    padding: 8px;
+  }
+
+  .local-editor-modal {
+    width: 100%;
+    height: 96dvh;
+
+    .modal-header {
+      flex-wrap: wrap;
+      gap: $spacing-xs;
+      padding: 8px 12px;
+
+      .header-title {
+        flex-wrap: wrap;
+        gap: $spacing-xs;
+      }
+
+      .close-btn {
+        min-height: 36px;
+      }
+    }
   }
 }
 </style>

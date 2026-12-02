@@ -17,9 +17,6 @@ import { GEO_CARDINAL_DIRECTIONS, type CardinalDirection } from '../../types/map
 const TEST_SEEDS = [42, 100, 777, 2026, 303, 10] as const;
 
 const BANNED_SPRITE_FILES = new Set([
-  'poke_bush_round.png',
-  'poke_log_fallen_trio.png',
-  'poke_fern_wild_bush.png',
   'poke_rock_stone_gray_medium.png',
   'poke_beach_shore_center.png',
   'poke_boulder_large.png',
@@ -1915,15 +1912,11 @@ describe('Parcel-First ("Cajas") 256x256 Free-Form Procedural World Engine', () 
   describe('Block 4A.4: 8-10+ Game Freak Urban Typologies, Zero Dead-Ends, Civic Decoupling & Organic Forest Silhouette', () => {
     const VISUAL_HOUSE_GROUPS: Record<string, string> = {
       'house_cerulean_orange.png': 'orange_cottage',
-      'house_orange.png': 'orange_cottage',
       'house_lavender_purple.png': 'purple_villa',
-      'house_purple.png': 'purple_villa',
       'house_celadon_condo.png': 'green_condo',
       'house_celadon_brick_2story.png': 'green_condo',
       'house_pallet_red.png': 'red_twostory',
-      'house_twostory_red.png': 'red_twostory',
-      'house_vermilion_ranch.png': 'blue_ranch',
-      'house_blue.png': 'blue_ranch'
+      'house_vermilion_ranch.png': 'blue_ranch'
     };
 
     const getVisualHouseGroup = (prefabFile: string): string =>

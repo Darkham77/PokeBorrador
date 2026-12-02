@@ -28,6 +28,7 @@ import {
   type DiscoveredRawSheet,
   type SourceFileSnapshot
 } from './helpers/canonical_asset_compiler.ts';
+import { computePngPixelHashes } from './helpers/png_pixel_hasher.ts';
 
 enableCompileCache();
 
@@ -80,13 +81,20 @@ function discoverCanonFiles(canonRoot: string): DiscoveredCanonFile[] {
       }
       const bytes = fs.readFileSync(fullPath);
       const { w, h } = readPngDimensions(bytes, relPosix);
+      const hashes = computePngPixelHashes(bytes, relPosix);
       results.push({
         id: fileEnt.name.slice(0, -'.png'.length),
         category,
         filename: fileEnt.name,
         relativePosixPath: relPosix,
         pixelWidth: w,
-        pixelHeight: h
+        pixelHeight: h,
+        fileSha256: hashes.fileSha256,
+        rgbaSha256: hashes.rgbaSha256,
+        flipXSha256: hashes.flipXSha256,
+        flipYSha256: hashes.flipYSha256,
+        flipXYSha256: hashes.flipXYSha256,
+        opaquePixelCount: hashes.opaquePixelCount
       });
     }
   }
@@ -164,7 +172,12 @@ export function runAssetIndexCompiler(checkOnly: boolean): void {
     : '{}';
   const overrides = parseOverridesJson(overridesRaw);
   const sourceFiles = collectLogicSourceFiles(LOGIC_MAP_DIR);
-  const knownIds = new Set(canonFiles.map((f) => f.id));
+  const knownIds = new Set<string>(canonFiles.map((f) => f.id));
+  for (const [overrideId, ov] of Object.entries(overrides)) {
+    if (ov.sourceAssetId !== undefined) {
+      knownIds.add(overrideId);
+    }
+  }
   const usageMap = scanGeneratorAssetReferences(sourceFiles, knownIds);
 
   const compiled = compileCanonicalCatalog({

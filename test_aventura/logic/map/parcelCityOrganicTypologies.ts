@@ -105,7 +105,7 @@ export function composeFuchsiaBotanicalParkway(ctx: TypologyCompositionContext):
   packDistrictRowWithRoster(ctx, westX + 2, eastX, northY, [], 4, 'fuc_n');
 
   if (bp.hasGym) {
-    const gymMeta = rng() > 0.5 ? 'gym_gold' : 'gym';
+    const gymMeta = rng() > 0.5 ? 'gym' : 'gym';
     placeSingleBuildingOnStreet(
       ctx,
       `${bp.id}_gym`,
@@ -290,7 +290,7 @@ export function composeLavenderSacredEnclave(ctx: TypologyCompositionContext): v
   packDistrictRowWithRoster(ctx, westX + 2, splitX, northY, [], 3, 'lav_n');
 
   if (bp.hasGym) {
-    const gymMeta = rng() > 0.5 ? 'gym_gold' : 'gym';
+    const gymMeta = rng() > 0.5 ? 'gym' : 'gym';
     placeSingleBuildingOnStreet(
       ctx,
       `${bp.id}_gym`,
@@ -398,7 +398,7 @@ export function composeSlateportSplitMarket(
   if (!isHarbor) {
     tryPlacePowerPlantOnStreet(ctx, southY, westX + 2, eastX);
   }
-  const gymMeta = isHarbor ? 'gym' : rng() > 0.5 ? 'gym_gold' : 'gym';
+  const gymMeta = isHarbor ? 'gym' : rng() > 0.5 ? 'gym' : 'gym';
   if (bp.hasGym) {
     const gymPlaced =
       placeSingleBuildingOnStreet(
@@ -812,7 +812,7 @@ export function composeRiversideCanalVillage(ctx: TypologyCompositionContext): v
   // South Bank: Gym / PokéMart + waterside cottages backed onto canal
   const midX = x + Math.floor(w / 2);
   if (bp.hasGym) {
-    const gymMeta = rng() > 0.5 ? 'gym_gold' : 'gym';
+    const gymMeta = rng() > 0.5 ? 'gym' : 'gym';
     placeSingleBuildingOnStreet(
       ctx,
       `${bp.id}_gym`,

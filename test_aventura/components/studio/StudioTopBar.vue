@@ -8,7 +8,7 @@
  * and PNG/JSON export in one non-overlapping horizontal strip.
  */
 
-import { computed, ref, watch } from 'vue';
+import { computed, ref, useTemplateRef, watch } from 'vue';
 
 import { PERCENT_BASE_MULTIPLIER } from '@/logic/constants/gameplay';
 
@@ -29,7 +29,7 @@ const emit = defineEmits<{
 }>();
 
 const store = useRegionalContinentStudioStore();
-const jsonInputRef = ref<HTMLInputElement | null>(null);
+const jsonInputRef = useTemplateRef<HTMLInputElement>('jsonInputRef');
 const draftProjectName = ref<string>(store.projectName);
 
 watch(
@@ -134,7 +134,7 @@ function handleJsonImport(e: Event): void {
     <div class="bar-group">
       <label for="input-studio-project-name" class="sr-only-label">Nombre del proyecto</label>
       <div class="project-name-box">
-        <span class="emoji-inline" aria-hidden="true">🗺️</span>
+        <span class="emoji" aria-hidden="true">🗺️</span>
         <input
           id="input-studio-project-name"
           v-model="draftProjectName"
@@ -234,7 +234,7 @@ function handleJsonImport(e: Event): void {
         title="Auto-sanar todos los defectos de autotile del continente"
         @click="store.healEntireMapDefects()"
       >
-        ✨ Auto-Sanar ({{ store.detectedDefectCount }})
+        <span class="emoji">✨</span> Auto-Sanar ({{ store.detectedDefectCount }})
       </button>
     </div>
 
@@ -277,7 +277,7 @@ function handleJsonImport(e: Event): void {
         title="Guardar proyecto localmente"
         @click="handleSaveProject"
       >
-        💾 Guardar
+        <span class="emoji">💾</span> Guardar
       </button>
       <button
         v-if="store.activeProjectId"
@@ -287,7 +287,7 @@ function handleJsonImport(e: Event): void {
         title="Guardar como copia nueva"
         @click="handleSaveProjectAsCopy"
       >
-        💾+
+        <span class="emoji">💾</span>+
       </button>
       <button
         v-if="store.activeProjectId"
@@ -297,7 +297,7 @@ function handleJsonImport(e: Event): void {
         title="Eliminar proyecto guardado actual"
         @click="handleDeleteActiveProject"
       >
-        🗑️
+        <span class="emoji">🗑️</span>
       </button>
       <button
         id="btn-regional-import-json"
@@ -306,7 +306,7 @@ function handleJsonImport(e: Event): void {
         title="Importar JSON"
         @click="jsonInputRef?.click()"
       >
-        📥 JSON
+        <span class="emoji">📥</span> JSON
       </button>
       <button
         id="btn-regional-export-json"
@@ -315,7 +315,7 @@ function handleJsonImport(e: Event): void {
         title="Exportar JSON"
         @click="handleExportJson"
       >
-        📤 JSON
+        <span class="emoji">📤</span> JSON
       </button>
       <button
         id="btn-regional-export-png"
@@ -324,7 +324,7 @@ function handleJsonImport(e: Event): void {
         title="Exportar imagen PNG a resolución nativa"
         @click="emit('export-png')"
       >
-        🖼️ PNG
+        <span class="emoji">🖼️</span> PNG
       </button>
       <button
         id="btn-regional-nav-assets"
@@ -333,7 +333,7 @@ function handleJsonImport(e: Event): void {
         title="Abrir Inspector de Atlas"
         @click="emit('navigate', 'atlas')"
       >
-        🎨 Atlas
+        <span class="emoji">🎨</span> Atlas
       </button>
     </div>
 
@@ -365,6 +365,11 @@ function handleJsonImport(e: Event): void {
 
   &::-webkit-scrollbar {
     display: none;
+  }
+
+  @media (width <= 768px) {
+    padding-inline-end: $spacing-xl;
+    mask-image: linear-gradient(to right, #000 92%, transparent 100%);
   }
 }
 
@@ -527,5 +532,13 @@ function handleJsonImport(e: Event): void {
   overflow: hidden;
   clip-path: Inset(50%);
   white-space: nowrap;
+}
+
+@media (width <= 768px) {
+  .bar-btn,
+  .seg-btn,
+  .bar-select {
+    min-height: 36px;
+  }
 }
 </style>

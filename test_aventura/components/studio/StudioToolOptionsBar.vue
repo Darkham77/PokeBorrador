@@ -9,9 +9,12 @@
  * controls in one clean 38px horizontal ribbon.
  */
 
-import { computed, ref, watch } from 'vue';
+import { computed, ref, watch, type CSSProperties } from 'vue';
 
-import { resolveCanonicalAssetUrl } from '../../logic/map/canonicalAssetsRegistry.ts';
+import {
+  getCanonicalAssetFlip,
+  resolveCanonicalAssetUrl
+} from '../../logic/map/canonicalAssetsRegistry.ts';
 import type { MountainPalette } from '../../logic/map/mountainAutotileEngine.ts';
 import { useRegionalContinentStudioStore } from '../../stores/continentStudioStore.ts';
 import type { HealingDomain } from '../../types/map/autotileHealingTypes.ts';
@@ -76,9 +79,13 @@ const HEAL_DOMAINS: readonly { readonly id: HealingDomain; readonly label: strin
   { id: 'macro_biome', label: 'Suelo' }
 ] as const;
 
-const ROCK_PALETTES: readonly { readonly id: MountainPalette; readonly label: string }[] = [
-  { id: 'brown', label: '🟤 Café' },
-  { id: 'gray', label: '⚪ Granito' }
+const ROCK_PALETTES: readonly {
+  readonly id: MountainPalette;
+  readonly icon: string;
+  readonly label: string;
+}[] = [
+  { id: 'brown', icon: '🟤', label: 'Café' },
+  { id: 'gray', icon: '⚪', label: 'Granito' }
 ] as const;
 
 const store = useRegionalContinentStudioStore();
@@ -111,7 +118,21 @@ const showRockPalette = computed<boolean>(
 
 const stampThumbUrl = computed<string | null>(() => {
   const spec = store.activeStampAsset;
-  return spec ? resolveCanonicalAssetUrl(spec.filename) : null;
+  return spec ? (resolveCanonicalAssetUrl(spec.filename) ?? null) : null;
+});
+
+const stampThumbStyle = computed<CSSProperties>(() => {
+  const spec = store.activeStampAsset;
+  if (!spec) return {};
+  const manifestFlip = getCanonicalAssetFlip(spec.filename);
+  const effX = manifestFlip.flipX !== Boolean(spec.flipX);
+  const effY = manifestFlip.flipY !== Boolean(spec.flipY);
+  const rot = store.stampRotationDeg;
+  const parts: string[] = [];
+  if (rot !== 0) parts.push(`rotate(${rot}deg)`);
+  if (effX || effY) parts.push(`scale(${effX ? -1 : 1}, ${effY ? -1 : 1})`);
+  if (parts.length === 0) return {};
+  return { transform: parts.join(' ') };
 });
 
 function selectCategory(cat: BrushTargetCategory): void {
@@ -130,7 +151,7 @@ function handleAutoHealToggle(e: Event): void {
 <template>
   <div class="studio-options-bar" role="region" aria-label="Opciones de herramienta activa">
     <div class="tool-badge">
-      <span>{{ TOOL_TITLES[store.activeTool].icon }}</span>
+      <span class="emoji">{{ TOOL_TITLES[store.activeTool].icon }}</span>
       <span>{{ TOOL_TITLES[store.activeTool].label }}</span>
     </div>
 
@@ -145,12 +166,38 @@ function handleAutoHealToggle(e: Event): void {
         </span>
         <button
           id="btn-opt-rotate-entity"
+          v-gsap-hover
           type="button"
           class="opt-btn"
+          :class="{ active: Boolean(store.selectedEntity.rotationDeg) }"
           title="Rotar orientación (R)"
           @click="store.rotateSelectedEntity()"
         >
-          ↻ Rotar (R)
+          <i class="fas fa-rotate-right" aria-hidden="true" />
+          <span>Rotar (R)</span>
+          <span v-if="store.selectedEntity.rotationDeg" class="rot-badge"
+            >{{ store.selectedEntity.rotationDeg }}°</span
+          >
+        </button>
+        <button
+          id="btn-opt-flip-x-entity"
+          type="button"
+          class="opt-btn"
+          :class="{ active: Boolean(store.selectedEntity.flipX) }"
+          title="Voltear horizontalmente (X)"
+          @click="store.flipSelectedEntity('x')"
+        >
+          ⇄ Voltear H (X)
+        </button>
+        <button
+          id="btn-opt-flip-y-entity"
+          type="button"
+          class="opt-btn"
+          :class="{ active: Boolean(store.selectedEntity.flipY) }"
+          title="Voltear verticalmente (Y)"
+          @click="store.flipSelectedEntity('y')"
+        >
+          ⇅ Voltear V (Y)
         </button>
         <button
           id="btn-opt-duplicate-entity"
@@ -168,7 +215,7 @@ function handleAutoHealToggle(e: Event): void {
           title="Eliminar objeto seleccionado (Supr)"
           @click="store.deleteSelectedEntity()"
         >
-          🗑️ Eliminar
+          <span class="emoji">🗑️</span> Eliminar
         </button>
         <button
           id="btn-opt-clear-selection"
@@ -198,6 +245,7 @@ function handleAutoHealToggle(e: Event): void {
       <div class="pill-group">
         <button
           v-for="cat in CATEGORY_TABS"
+          :id="`btn-opt-cat-${cat.id}`"
           :key="cat.id"
           type="button"
           class="opt-tab"
@@ -220,7 +268,7 @@ function handleAutoHealToggle(e: Event): void {
           :class="{ active: store.paintTarget === opt.id }"
           @click="store.setPaintTarget(opt.id)"
         >
-          <span>{{ opt.icon }}</span>
+          <span class="emoji">{{ opt.icon }}</span>
           <span>{{ opt.label }}</span>
         </button>
       </div>
@@ -230,13 +278,15 @@ function handleAutoHealToggle(e: Event): void {
         <div class="pill-group">
           <button
             v-for="pal in ROCK_PALETTES"
+            :id="`btn-opt-rock-palette-${pal.id}`"
             :key="pal.id"
             type="button"
             class="opt-btn"
             :class="{ active: store.mountainPalette === pal.id }"
             @click="store.setMountainPalette(pal.id)"
           >
-            {{ pal.label }}
+            <span class="emoji">{{ pal.icon }}</span>
+            <span>{{ pal.label }}</span>
           </button>
         </div>
       </template>
@@ -267,7 +317,7 @@ function handleAutoHealToggle(e: Event): void {
           title="Pincel cuadrado"
           @click="store.setBrushShape('square')"
         >
-          ⬜
+          <span class="emoji">⬜</span>
         </button>
         <button
           id="btn-opt-shape-circle"
@@ -277,7 +327,7 @@ function handleAutoHealToggle(e: Event): void {
           title="Pincel circular"
           @click="store.setBrushShape('circle')"
         >
-          ⚪
+          <span class="emoji">⚪</span>
         </button>
       </div>
 
@@ -300,8 +350,10 @@ function handleAutoHealToggle(e: Event): void {
             v-if="stampThumbUrl"
             :src="stampThumbUrl"
             :alt="store.activeStampAsset.label"
+            :style="stampThumbStyle"
             width="20"
             height="20"
+            draggable="false"
             class="stamp-thumb"
           />
           <span>
@@ -309,6 +361,41 @@ function handleAutoHealToggle(e: Event): void {
             ({{ store.activeStampAsset.widthTiles }}×{{ store.activeStampAsset.heightTiles }})
           </span>
         </div>
+        <button
+          id="btn-stamp-rotate"
+          v-gsap-hover
+          type="button"
+          class="opt-btn"
+          :class="{ active: store.stampRotationDeg !== 0 }"
+          title="Rotar 90° antes de estampar (R)"
+          @click="store.rotateStampAsset()"
+        >
+          <i class="fas fa-rotate-right" aria-hidden="true" />
+          <span>Rotar (R)</span>
+          <span v-if="store.stampRotationDeg !== 0" class="rot-badge"
+            >{{ store.stampRotationDeg }}°</span
+          >
+        </button>
+        <button
+          id="btn-opt-stamp-flip-x"
+          type="button"
+          class="opt-btn"
+          :class="{ active: Boolean(store.activeStampAsset.flipX) }"
+          title="Voltear horizontalmente (X)"
+          @click="store.toggleStampFlipX()"
+        >
+          ⇄ Voltear H (X)
+        </button>
+        <button
+          id="btn-opt-stamp-flip-y"
+          type="button"
+          class="opt-btn"
+          :class="{ active: Boolean(store.activeStampAsset.flipY) }"
+          title="Voltear verticalmente (Y)"
+          @click="store.toggleStampFlipY()"
+        >
+          ⇅ Voltear V (Y)
+        </button>
         <span class="opt-hint">Haz clic en el mapa para estampar este sprite donde quieras.</span>
       </template>
       <template v-else>
@@ -326,7 +413,7 @@ function handleAutoHealToggle(e: Event): void {
           store.isRightPanelCollapsed = false;
         "
       >
-        📦 Catálogo de Assets
+        <span class="emoji">📦</span> Catálogo de Assets
       </button>
     </template>
 
@@ -336,6 +423,7 @@ function handleAutoHealToggle(e: Event): void {
         <span class="opt-label">Tamaño:</span>
         <button
           v-for="sz in BRUSH_SIZE_OPTIONS"
+          :id="`btn-opt-eraser-size-${sz}`"
           :key="sz"
           type="button"
           class="opt-btn size-btn"
@@ -366,6 +454,7 @@ function handleAutoHealToggle(e: Event): void {
       <div class="pill-group">
         <button
           v-for="dom in HEAL_DOMAINS"
+          :id="`btn-opt-heal-domain-${dom.id}`"
           :key="dom.id"
           type="button"
           class="opt-btn"
@@ -380,6 +469,7 @@ function handleAutoHealToggle(e: Event): void {
         <span class="opt-label">Tam:</span>
         <button
           v-for="sz in BRUSH_SIZE_OPTIONS"
+          :id="`btn-opt-heal-size-${sz}`"
           :key="sz"
           type="button"
           class="opt-btn size-btn"
@@ -398,7 +488,7 @@ function handleAutoHealToggle(e: Event): void {
         title="Auto-sanar todos los defectos de autotile del mapa completo"
         @click="store.healEntireMapDefects()"
       >
-        ✨ Auto-Sanar Mapa ({{ store.detectedDefectCount }})
+        <span class="emoji">✨</span> Auto-Sanar Mapa ({{ store.detectedDefectCount }})
       </button>
       <button
         v-if="store.detectedDefectCount > 0"
@@ -407,7 +497,7 @@ function handleAutoHealToggle(e: Event): void {
         class="opt-btn warn"
         @click="store.stepToDefect(1)"
       >
-        🔍 Sig. Defecto ({{ store.detectedDefectCount }})
+        <span class="emoji">🔍</span> Sig. Defecto ({{ store.detectedDefectCount }})
       </button>
     </template>
   </div>
@@ -428,6 +518,11 @@ function handleAutoHealToggle(e: Event): void {
 
   &::-webkit-scrollbar {
     display: none;
+  }
+
+  @media (width <= 768px) {
+    padding-inline-end: $spacing-xl;
+    mask-image: linear-gradient(to right, #000 92%, transparent 100%);
   }
 }
 
@@ -581,5 +676,26 @@ function handleAutoHealToggle(e: Event): void {
   color: var(--slate-400);
   font-size: var(--font-11);
   white-space: nowrap;
+}
+
+.rot-badge {
+  padding: 1px 4px;
+  border-radius: $radius-xs-alt;
+  background: Rgb(56 189 248 / 22%);
+  color: var(--sky);
+  font-family: monospace;
+  font-size: var(--font-10);
+  line-height: 1.1;
+}
+
+@media (width <= 768px) {
+  .opt-btn,
+  .opt-tab {
+    min-height: 36px;
+  }
+
+  .opt-btn.size-btn {
+    min-width: 36px;
+  }
 }
 </style>

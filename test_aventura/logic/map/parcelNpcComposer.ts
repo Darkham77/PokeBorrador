@@ -13,6 +13,7 @@
 
 import type { AssetUri, DisplayText } from '@francogp/auditor';
 
+import type { AssetRotationDeg } from '../../types/map/canonicalAssetTypes.ts';
 import {
   GEO_CARDINAL_DIRECTIONS,
   type CardinalDirection,
@@ -66,6 +67,10 @@ export interface WorldNpcPlacement {
   readonly facing: CardinalDirection;
   readonly prefabFile: AssetUri;
   readonly contextTag: DisplayText;
+  readonly flipX?: boolean;
+  readonly flipY?: boolean;
+  readonly rotationDeg?: AssetRotationDeg;
+  readonly isManual?: boolean;
 }
 
 export interface ComposeParcelNpcsInput {

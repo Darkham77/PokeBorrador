@@ -15,6 +15,7 @@ import path from 'node:path';
 import sharp from 'sharp';
 import { describe, it, expect } from 'vitest';
 
+import { CANONICAL_ASSETS_BY_ID } from '../../logic/map/canonicalAssetsRegistry.ts';
 import { buildMapBlitInstructions } from '../../logic/map/canvasTileRenderer.ts';
 import { generateContinentMap } from '../../logic/map/continentGenerator.ts';
 import { placeRegionalPOIs } from '../../logic/map/poiPlacementEngine.ts';
@@ -47,7 +48,9 @@ describe('Pattern 3: Macro Biome Path & Mountain Corner Transparency', () => {
     ];
 
     for (const tileName of pathTransitionTiles) {
-      const p = path.resolve(process.cwd(), 'test_aventura/assets/canon/terrain', tileName);
+      const entry = CANONICAL_ASSETS_BY_ID[tileName.replace(/\.png$/i, '')];
+      expect(entry, `Tile manifest entry should exist: ${tileName}`).toBeDefined();
+      const p = path.resolve(process.cwd(), 'test_aventura/assets', entry!.runtimePath);
       expect(fs.existsSync(p), `Tile file should exist: ${tileName}`).toBe(true);
 
       const img = await sharp(p).raw().toBuffer({ resolveWithObject: true });

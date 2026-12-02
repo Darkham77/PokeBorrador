@@ -75,7 +75,7 @@ export interface MountainBrushSet {
 
 export const CANONICAL_MOUNTAIN_BRUSH_BROWN: Readonly<MountainBrushSet> = {
   floor: 'poke_cliff_brown_plateau_rock.png',
-  peakCone: 'poke_cliff_cone_brown.png',
+  peakCone: 'poke_cliff_brown_rock_left.png',
   cornerOuterNW: 'poke_cliff_brown_corner_tl.png',
   cornerOuterNE: 'poke_cliff_brown_corner_tr.png',
   cornerOuterSW_Top: 'poke_cliff_brown_left.png',
@@ -89,7 +89,7 @@ export const CANONICAL_MOUNTAIN_BRUSH_BROWN: Readonly<MountainBrushSet> = {
   edgeNorth: 'poke_cliff_brown_top.png',
   edgeWest: 'poke_cliff_brown_left.png',
   edgeEast: 'poke_cliff_brown_right.png',
-  edgeSouth_Top: 'poke_cliff_brown_grass_top.png',
+  edgeSouth_Top: 'poke_grass_plain.png',
   edgeSouth_Foot: 'poke_cliff_brown_face.png',
   stairs_L: 'poke_cliff_brown_stairs_l.png',
   stairs_R: 'poke_cliff_brown_stairs_r.png'
@@ -97,22 +97,22 @@ export const CANONICAL_MOUNTAIN_BRUSH_BROWN: Readonly<MountainBrushSet> = {
 
 export const CANONICAL_MOUNTAIN_BRUSH_BROWN_ROCK: Readonly<MountainBrushSet> = {
   floor: 'poke_cliff_brown_plateau_rock.png',
-  peakCone: 'poke_cliff_cone_brown.png',
+  peakCone: 'poke_cliff_brown_rock_left.png',
   cornerOuterNW: 'poke_cliff_brown_corner_tl.png',
   cornerOuterNE: 'poke_cliff_brown_corner_tr.png',
   cornerOuterSW_Top: 'poke_cliff_brown_rock_left.png',
   cornerOuterSW_Foot: 'poke_cliff_brown_corner_bl.png',
   cornerOuterSE_Top: 'poke_cliff_brown_rock_right.png',
   cornerOuterSE_Foot: 'poke_cliff_brown_corner_br.png',
-  cornerInnerNW: 'poke_cliff_brown_rock_inner_tl.png',
-  cornerInnerNE: 'poke_cliff_brown_rock_inner_tr.png',
-  cornerInnerSW: 'poke_cliff_brown_rock_inner_bl.png',
-  cornerInnerSE: 'poke_cliff_brown_rock_inner_br.png',
+  cornerInnerNW: 'poke_cliff_brown_inner_tl.png',
+  cornerInnerNE: 'poke_cliff_brown_inner_tr.png',
+  cornerInnerSW: 'poke_cliff_brown_inner_bl.png',
+  cornerInnerSE: 'poke_cliff_brown_inner_br.png',
   edgeNorth: 'poke_cliff_brown_rock_top.png',
   edgeWest: 'poke_cliff_brown_rock_left.png',
   edgeEast: 'poke_cliff_brown_rock_right.png',
   edgeSouth_Top: 'poke_cliff_brown_plateau_rock.png',
-  edgeSouth_Foot: 'poke_cliff_brown_rock_face_bottom.png',
+  edgeSouth_Foot: 'poke_cliff_brown_face.png',
   stairs_L: 'poke_cliff_brown_stairs_l.png',
   stairs_R: 'poke_cliff_brown_stairs_r.png'
 };
@@ -133,10 +133,10 @@ export const CANONICAL_MOUNTAIN_BRUSH_GRAY: Readonly<MountainBrushSet> = {
   edgeNorth: 'poke_cliff_gray_top.png',
   edgeWest: 'poke_cliff_gray_left.png',
   edgeEast: 'poke_cliff_gray_right.png',
-  edgeSouth_Top: 'poke_cliff_gray_grass_top.png',
+  edgeSouth_Top: 'poke_grass_plain.png',
   edgeSouth_Foot: 'poke_cliff_gray_face.png',
-  stairs_L: 'poke_cliff_gray_stairs_l.png',
-  stairs_R: 'poke_cliff_gray_stairs_r.png'
+  stairs_L: 'poke_cliff_brown_stairs_l.png',
+  stairs_R: 'poke_cliff_brown_stairs_r.png'
 };
 
 const CANONICAL_MOUNTAIN_BRUSH_GRAY_ROCK: Readonly<MountainBrushSet> = {
@@ -157,28 +157,28 @@ const CANONICAL_MOUNTAIN_BRUSH_GRAY_ROCK: Readonly<MountainBrushSet> = {
   edgeEast: 'poke_cliff_gray_rock_right.png',
   edgeSouth_Top: 'poke_cliff_gray_plateau_rock.png',
   edgeSouth_Foot: 'poke_cliff_gray_rock_face_bottom.png',
-  stairs_L: 'poke_cliff_gray_stairs_l.png',
-  stairs_R: 'poke_cliff_gray_stairs_r.png'
+  stairs_L: 'poke_cliff_brown_stairs_l.png',
+  stairs_R: 'poke_cliff_brown_stairs_r.png'
 };
 
 const CANONICAL_MOUNTAIN_BRUSH_VOLCANIC: Readonly<MountainBrushSet> = {
   floor: 'poke_cliff_brown_plateau_rock.png',
-  peakCone: 'poke_cliff_cone_brown.png',
+  peakCone: 'poke_cliff_brown_rock_left.png',
   cornerOuterNW: 'poke_cliff_brown_corner_tl.png',
   cornerOuterNE: 'poke_cliff_brown_corner_tr.png',
   cornerOuterSW_Top: 'poke_cliff_brown_rock_left.png',
   cornerOuterSW_Foot: 'poke_cliff_brown_corner_bl.png',
   cornerOuterSE_Top: 'poke_cliff_brown_rock_right.png',
   cornerOuterSE_Foot: 'poke_cliff_brown_corner_br.png',
-  cornerInnerNW: 'poke_cliff_brown_rock_inner_tl.png',
-  cornerInnerNE: 'poke_cliff_brown_rock_inner_tr.png',
-  cornerInnerSW: 'poke_cliff_brown_rock_inner_bl.png',
-  cornerInnerSE: 'poke_cliff_brown_rock_inner_br.png',
+  cornerInnerNW: 'poke_cliff_brown_inner_tl.png',
+  cornerInnerNE: 'poke_cliff_brown_inner_tr.png',
+  cornerInnerSW: 'poke_cliff_brown_inner_bl.png',
+  cornerInnerSE: 'poke_cliff_brown_inner_br.png',
   edgeNorth: 'poke_cliff_brown_rock_top.png',
   edgeWest: 'poke_cliff_brown_rock_left.png',
   edgeEast: 'poke_cliff_brown_rock_right.png',
   edgeSouth_Top: 'poke_cliff_brown_plateau_rock.png',
-  edgeSouth_Foot: 'poke_cliff_brown_rock_face_bottom.png',
+  edgeSouth_Foot: 'poke_cliff_brown_face.png',
   stairs_L: 'poke_cliff_brown_stairs_l.png',
   stairs_R: 'poke_cliff_brown_stairs_r.png'
 };

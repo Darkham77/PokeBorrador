@@ -7,6 +7,7 @@
  */
 
 import { CANVAS_TILE_SIZE } from '../../config/studioConstants.ts';
+import type { AssetRotationDeg } from '../../types/map/canonicalAssetTypes.ts';
 import type { POINode, CardinalDirection } from '../../types/map/poiTypes.ts';
 import type { ContinentMapResult } from './continentGenerator.ts';
 
@@ -83,6 +84,9 @@ export interface StampedBuilding {
   readonly px: number;
   readonly py: number;
   readonly ySort: number;
+  readonly flipX?: boolean;
+  readonly flipY?: boolean;
+  readonly rotationDeg?: AssetRotationDeg;
 }
 
 export interface LandmarkBuildingParams {
@@ -315,7 +319,10 @@ export function resolvePoiLandmarksAndBuildings(
           file: b.prefabFile,
           px,
           py,
-          ySort: py + b.height * tileSize
+          ySort: py + b.height * tileSize,
+          ...(b.flipX ? { flipX: true } : {}),
+          ...(b.flipY ? { flipY: true } : {}),
+          ...(b.rotationDeg ? { rotationDeg: b.rotationDeg } : {})
         });
       }
     } else {
@@ -359,7 +366,7 @@ export function resolvePoiLandmarksAndBuildings(
           !buildingFootprintMask[boulderY]?.[boulderX]
         ) {
           buildingsToStamp.push({
-            file: 'poke_cave_boulder_rock.png',
+            file: 'poke_rock_boulder.png',
             px: boulderX * tileSize,
             py: boulderY * tileSize,
             ySort: (boulderY + 1) * tileSize
@@ -397,7 +404,7 @@ export function resolvePoiLandmarksAndBuildings(
           !buildingFootprintMask[signY]?.[signX]
         ) {
           buildingsToStamp.push({
-            file: 'poke_signpost.png',
+            file: 'poke_signpost_wood_small.png',
             px: signX * tileSize,
             py: signY * tileSize,
             ySort: (signY + 1) * tileSize
@@ -1009,7 +1016,7 @@ export function resolvePoiLandmarksAndBuildings(
             !unifiedPathGrid[signGy]?.[signGx]
           ) {
             buildingsToStamp.push({
-              file: 'poke_signpost.png',
+              file: 'poke_signpost_wood_small.png',
               px: signGx * tileSize,
               py: signGy * tileSize,
               ySort: (signGy + 1) * tileSize

@@ -25,12 +25,16 @@ interface StampCatalogItem {
   readonly url: string;
 }
 
-const FILTER_TABS: readonly { readonly id: StampFilterCategory; readonly label: string }[] = [
-  { id: 'buildings', label: '🏠 Edificios' },
-  { id: 'vegetation', label: '🌳 Árboles' },
-  { id: 'props', label: '🪑 Props' },
-  { id: 'npcs', label: '🧑 NPCs' },
-  { id: 'pokemon', label: '⚡ Pokémon' },
+const FILTER_TABS: readonly {
+  readonly id: StampFilterCategory;
+  readonly icon?: string;
+  readonly label: string;
+}[] = [
+  { id: 'buildings', icon: '🏠', label: 'Edificios' },
+  { id: 'vegetation', icon: '🌳', label: 'Árboles' },
+  { id: 'props', icon: '🪑', label: 'Props' },
+  { id: 'npcs', icon: '🧑', label: 'NPCs' },
+  { id: 'pokemon', icon: '⚡', label: 'Pokémon' },
   { id: 'all', label: 'Todos' }
 ] as const;
 
@@ -54,7 +58,13 @@ const activeFilter = ref<StampFilterCategory>('buildings');
 const allStampItems: readonly StampCatalogItem[] = (() => {
   const items: StampCatalogItem[] = [];
   for (const entry of CANONICAL_ASSETS_MANIFEST) {
-    if (entry.usageStatus === 'blacklisted' || !STAMPABLE_CATEGORIES.has(entry.category)) continue;
+    if (
+      entry.usageStatus === 'blacklisted' ||
+      Boolean(entry.sourceAssetId) ||
+      !STAMPABLE_CATEGORIES.has(entry.category)
+    ) {
+      continue;
+    }
     const spec = resolveStampSpecFromManifestEntry(entry);
     if (!spec) continue;
     const url = resolveCanonicalAssetUrl(spec.filename);
@@ -109,7 +119,8 @@ function pickAsset(item: StampCatalogItem): void {
         :class="{ active: activeFilter === tab.id }"
         @click="activeFilter = tab.id"
       >
-        {{ tab.label }}
+        <span v-if="tab.icon" class="emoji">{{ tab.icon }}</span>
+        <span>{{ tab.label }}</span>
       </button>
     </div>
 
@@ -136,6 +147,7 @@ function pickAsset(item: StampCatalogItem): void {
             width="40"
             height="40"
             loading="lazy"
+            draggable="false"
             class="asset-img"
           />
         </span>
@@ -178,6 +190,9 @@ function pickAsset(item: StampCatalogItem): void {
 }
 
 .filter-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: $spacing-2xs;
   padding: $spacing-2xs $spacing-xs;
   border: 1px solid var(--slate-700);
   border-radius: $radius-sm;
@@ -186,6 +201,11 @@ function pickAsset(item: StampCatalogItem): void {
   font-size: var(--font-10);
   font-weight: $font-weight-semibold;
   cursor: pointer;
+
+  @media (width <= 768px) {
+    min-height: 36px;
+    padding: $spacing-xs $spacing-sm;
+  }
 
   &:hover {
     color: var(--slate-50);
@@ -261,6 +281,9 @@ function pickAsset(item: StampCatalogItem): void {
   aspect-ratio: 1 / 1;
   object-fit: contain;
   image-rendering: pixelated;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-drag: none;
 }
 
 .asset-name {

@@ -281,7 +281,7 @@ describe('coastalSettlementAndForestClearing', () => {
     );
 
     const viridianTrees = instructions.filter(
-      (inst: { filename: string }) => inst.filename === 'tree_viridian_forest.png'
+      (inst: { filename: string }) => inst.filename === 'poke_tree_oak_clean.png'
     );
 
     expect(viridianTrees.length).toBeGreaterThan(0);

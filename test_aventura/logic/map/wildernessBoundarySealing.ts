@@ -422,7 +422,7 @@ function resolveSealingTreeCandidates(
   const oakFile = nearAutumnOak ? 'poke_tree_oak_yellow.png' : 'poke_tree_oak_clean.png';
   return [
     { prefabFile: oakFile, treeW: OAK_WIDTH, treeH: OAK_HEIGHT },
-    { prefabFile: 'tree_viridian_forest.png', treeW: PINE_WIDTH, treeH: PINE_HEIGHT }
+    { prefabFile: 'poke_tree_pine_small.png', treeW: PINE_WIDTH, treeH: PINE_HEIGHT }
   ];
 }
 

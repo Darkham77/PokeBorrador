@@ -31,35 +31,39 @@ function navigateToTool(tool: AdventureSuiteToolId): void {
   currentTool.value = tool;
 }
 
-const tabs: readonly { readonly id: AdventureSuiteToolId; readonly label: string }[] = [
-  { id: 'kanto', label: '🗺️ Croquis Kanto' },
-  { id: 'continent', label: '🌍 Continent Studio' },
-  { id: 'autotile', label: '🧩 Autotile Studio' },
-  { id: 'atlas', label: '🖼️ Atlas Inspector' }
+const tabs: readonly {
+  readonly id: AdventureSuiteToolId;
+  readonly icon: string;
+  readonly label: string;
+}[] = [
+  { id: 'kanto', icon: '🗺️', label: 'Croquis Kanto' },
+  { id: 'continent', icon: '🌍', label: 'Continent Studio' },
+  { id: 'autotile', icon: '🧩', label: 'Autotile Studio' },
+  { id: 'atlas', icon: '🖼️', label: 'Atlas Inspector' }
 ];
 </script>
 
 <template>
-  <div
-    class="adventure-suite-container font-sans text-white h-screen w-screen overflow-hidden flex flex-col bg-slate-950"
-  >
+  <div class="adventure-suite-container">
     <!-- Barra Superior de Navegación del Sandbox -->
     <header class="suite-header">
       <div class="suite-title">
-        <span class="icon">🎮</span>
+        <span class="emoji icon">🎮</span>
         <span class="title-full">POKÉ VICIO: ADVENTURE &amp; STUDIO SUITE</span>
         <span class="title-mobile">POKÉ VICIO</span>
       </div>
-      <nav class="suite-tabs">
+      <nav class="suite-tabs" aria-label="Herramientas del Sandbox">
         <button
           v-for="tab in tabs"
           :id="`tab-${tab.id}`"
           :key="tab.id"
+          type="button"
           :class="[currentTool === tab.id ? 'is-active' : 'is-inactive']"
           class="tab-btn"
           @click="navigateToTool(tab.id)"
         >
-          {{ tab.label }}
+          <span class="emoji">{{ tab.icon }}</span>
+          <span>{{ tab.label }}</span>
         </button>
       </nav>
     </header>
@@ -87,6 +91,9 @@ const tabs: readonly { readonly id: AdventureSuiteToolId; readonly label: string
   flex-direction: column;
   width: 100%;
   height: 100dvh;
+  background: var(--slate-950);
+  color: var(--white);
+  font-family: $font-family-sans;
   overflow: hidden;
   user-select: none;
 }
@@ -100,7 +107,7 @@ const tabs: readonly { readonly id: AdventureSuiteToolId; readonly label: string
 }
 
 .suite-header {
-  z-index: calc(var(--z-modal) + 10);
+  z-index: var(--z-navigation);
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -146,16 +153,23 @@ const tabs: readonly { readonly id: AdventureSuiteToolId; readonly label: string
   display: flex;
   align-items: center;
   gap: $spacing-xs;
+  min-width: 0;
   max-width: 100%;
+  padding-inline-end: 12px;
   overflow-x: auto;
   -webkit-overflow-scrolling: touch;
   scrollbar-width: none;
+  mask-image: linear-gradient(to right, black 0, black calc(100% - 16px), transparent 100%);
 
   &::-webkit-scrollbar {
     display: none;
   }
 
   .tab-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: $spacing-2xs;
+    min-height: 32px;
     padding: 6px 10px;
     border: 1px solid transparent;
     border-radius: $radius-md;
@@ -163,6 +177,11 @@ const tabs: readonly { readonly id: AdventureSuiteToolId; readonly label: string
     cursor: pointer;
     white-space: nowrap;
     flex-shrink: 0;
+
+    @media (width <= 768px) {
+      min-height: 36px;
+      padding: 6px 12px;
+    }
 
     &.is-active {
       background: var(--blue-600);

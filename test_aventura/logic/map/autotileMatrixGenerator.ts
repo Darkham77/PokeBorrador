@@ -343,7 +343,7 @@ function getBaseTargetTile(engineId: AutotileEngineId): string {
     case 'water':
       return 'poke_sand_water_center.png';
     case 'path':
-      return 'poke_dirt_path.png';
+      return 'poke_sand_water_center.png';
     case 'macro_biome':
       return 'poke_grass_mint_center.png';
     case 'mountain':

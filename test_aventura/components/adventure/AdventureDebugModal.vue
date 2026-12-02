@@ -1,7 +1,8 @@
 <script setup lang="ts">
+import BaseModal from '@/components/common/BaseModal.vue';
+
 import { useMapLensStore } from '../../stores/mapLens.ts';
 import { MAP_LENSES } from '../../types/map/mapLenses.ts';
-import AdventureModal from './AdventureModal.vue';
 
 const props = defineProps<{
   show: boolean;
@@ -19,32 +20,32 @@ const emit = defineEmits<{
 </script>
 
 <template>
-  <AdventureModal
+  <BaseModal
+    id="adv-debug-modal"
     :show="props.show"
-    title="🐛 MENÚ DE DESARROLLO"
-    card-variant="purple"
-    header-class="bg-gradient-to-b from-purple-500 to-purple-700"
+    emoji="🐛"
+    title="MENÚ DE DESARROLLO"
+    max-width="400px"
+    padding="raw"
+    header-background="linear-gradient(180deg, var(--purple-500, #a855f7), var(--purple-700, #7e22ce))"
+    title-color="var(--white)"
+    accent-color="var(--purple-400)"
     @close="emit('close')"
   >
-    <div class="p-5 space-y-3 text-white">
-      <p class="text-xs text-gray-400 text-center font-bold uppercase mb-4">
-        Herramientas de Testeo
-      </p>
+    <div class="debug-body">
+      <p class="debug-section-label">Herramientas de Testeo</p>
 
-      <div class="space-y-1 pb-2 border-b border-gray-700">
-        <span class="block text-[10px] text-gray-400 font-bold uppercase">Capa / Lente Activa</span>
-        <div class="grid grid-cols-3 gap-2">
+      <div class="lens-section">
+        <span class="lens-title">Capa / Lente Activa</span>
+        <div class="lens-grid">
           <button
             v-for="lens in MAP_LENSES"
-            id="adventure-debug-modal-btn-lens"
+            :id="`adventure-debug-modal-btn-lens-${lens}`"
             :key="lens"
+            v-gsap-hover="'button'"
             type="button"
-            class="p-2 text-xs font-bold rounded-lg border text-center transition-colors"
-            :class="
-              mapLensStore.activeLens === lens
-                ? 'bg-purple-600 border-purple-400 text-white'
-                : 'bg-gray-800 border-gray-600 text-gray-300 hover:bg-gray-700'
-            "
+            class="lens-btn"
+            :class="{ 'is-active': mapLensStore.activeLens === lens }"
             @click="mapLensStore.setLens(lens)"
           >
             {{ lens }}
@@ -54,43 +55,176 @@ const emit = defineEmits<{
 
       <button
         id="adventure-debug-modal-btn-descubrir-todo-kanto"
-        class="w-full bg-gray-800 hover:bg-gray-700 text-white p-3 rounded-xl border border-gray-600 font-bold flex items-center gap-3 transition-colors"
+        v-gsap-hover="'button'"
+        type="button"
+        class="debug-action-btn"
         @click="emit('unlockAll')"
       >
-        <span class="text-2xl">🗺️</span> Descubrir todo Kanto
+        <span class="emoji debug-icon">🗺️</span>
+        <span>Descubrir todo Kanto</span>
       </button>
       <button
         id="adventure-debug-modal-btn-obtener-todas-las-mos"
-        class="w-full bg-gray-800 hover:bg-gray-700 text-white p-3 rounded-xl border border-gray-600 font-bold flex items-center gap-3 transition-colors"
+        v-gsap-hover="'button'"
+        type="button"
+        class="debug-action-btn"
         @click="emit('giveAllMOs')"
       >
-        <span class="text-2xl">🎒</span> Obtener todas las MOs
+        <span class="emoji debug-icon">🎒</span>
+        <span>Obtener todas las MOs</span>
       </button>
       <button
         id="adventure-debug-modal-btn-forzar-enjambre"
-        class="w-full bg-gray-800 hover:bg-gray-700 text-white p-3 rounded-xl border border-gray-600 font-bold flex items-center gap-3 transition-colors"
+        v-gsap-hover="'button'"
+        type="button"
+        class="debug-action-btn"
         @click="emit('triggerSwarm')"
       >
-        <span class="text-2xl">🔴</span> Forzar Enjambre
+        <span class="emoji debug-icon">🔴</span>
+        <span>Forzar Enjambre</span>
       </button>
       <button
         id="adventure-debug-modal-btn-borrar-partida"
-        class="w-full bg-red-900/50 hover:bg-red-800/80 text-red-300 p-3 rounded-xl border border-red-800 font-black flex items-center gap-3 transition-colors mt-4"
+        v-gsap-hover="'button'"
+        type="button"
+        class="debug-action-btn is-danger"
         @click="emit('hardReset')"
       >
-        <span class="text-2xl">🗑️</span> BORRAR PARTIDA
+        <span class="emoji debug-icon">🗑️</span>
+        <span>BORRAR PARTIDA</span>
       </button>
     </div>
-    <div class="p-4 bg-gray-800 border-t border-gray-700">
+
+    <template #footer>
       <button
         id="adventure-debug-modal-btn-cerrar-debug"
-        class="w-full bg-purple-600 hover:bg-purple-700 text-white font-bold py-3.5 rounded-xl text-lg shadow-md active:scale-95 transition-transform"
+        v-gsap-hover="'button'"
+        type="button"
+        class="debug-close-btn"
         @click="emit('close')"
       >
         Cerrar Debug
       </button>
-    </div>
-  </AdventureModal>
+    </template>
+  </BaseModal>
 </template>
 
-<style lang="scss" src="../../styles/modals.scss"></style>
+<style scoped lang="scss">
+@use '@/styles/core/tools' as *;
+
+.debug-body {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-sm;
+  padding: $spacing-lg;
+  background: var(--slate-900);
+  color: var(--white);
+}
+
+.debug-section-label {
+  margin: 0 0 $spacing-xs;
+  color: var(--slate-400);
+  font-size: var(--font-11);
+  font-weight: $font-weight-bold;
+  text-align: center;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.lens-section {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-xs;
+  padding-bottom: $spacing-sm;
+  border-bottom: 1px solid var(--slate-700);
+}
+
+.lens-title {
+  color: var(--slate-400);
+  font-size: var(--font-10);
+  font-weight: $font-weight-bold;
+  text-transform: uppercase;
+}
+
+.lens-grid {
+  display: grid;
+  gap: $spacing-xs;
+  grid-template-columns: repeat(3, 1fr);
+}
+
+.lens-btn {
+  min-height: 36px;
+  padding: $spacing-xs;
+  border: 1px solid var(--slate-600);
+  border-radius: $radius-md;
+  background: var(--slate-800);
+  color: var(--slate-200);
+  font-size: var(--font-11);
+  font-weight: $font-weight-bold;
+  text-align: center;
+  cursor: pointer;
+
+  &:hover {
+    background: var(--slate-700);
+  }
+
+  &.is-active {
+    background: var(--purple-600);
+    color: var(--white);
+    border-color: var(--purple-400);
+  }
+}
+
+.debug-action-btn {
+  display: flex;
+  align-items: center;
+  gap: $spacing-sm;
+  width: 100%;
+  min-height: 44px;
+  padding: $spacing-sm $spacing-md;
+  border: 1px solid var(--slate-600);
+  border-radius: $radius-lg;
+  background: var(--slate-800);
+  color: var(--white);
+  font-size: var(--font-13);
+  font-weight: $font-weight-bold;
+  cursor: pointer;
+
+  &:hover {
+    background: var(--slate-700);
+  }
+
+  &.is-danger {
+    background: Rgb(127 29 29 / 50%);
+    color: var(--red-300);
+    font-weight: $font-weight-black;
+    margin-top: $spacing-xs;
+    border-color: var(--red-800, #991b1b);
+
+    &:hover {
+      background: Rgb(153 27 27 / 75%);
+    }
+  }
+}
+
+.debug-icon {
+  font-size: var(--font-20);
+}
+
+.debug-close-btn {
+  width: 100%;
+  min-height: 44px;
+  padding: $spacing-sm $spacing-md;
+  border: 1px solid var(--purple-400);
+  border-radius: $radius-lg;
+  background: var(--purple-600);
+  color: var(--white);
+  font-size: var(--font-14);
+  font-weight: $font-weight-bold;
+  cursor: pointer;
+
+  &:hover {
+    background: var(--purple-700, #7e22ce);
+  }
+}
+</style>

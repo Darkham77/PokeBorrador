@@ -1,5 +1,4 @@
 @use '@/styles/core/tools' as *;
-@use './modals';
 
 /* Estilos y Layout para Test Aventura (Animaciones migradas a GSAP) */
 
@@ -13,9 +12,10 @@ body {
 
 #map-viewport {
   position: relative;
-  width: 100dvw;
-  height: calc(100dvh - 64px);
+  width: 100%;
+  min-height: 0;
   background-color: var(--darker);
+  flex: 1;
   overflow: clip;
   touch-action: none;
 }
@@ -43,9 +43,6 @@ body {
   width: 100%;
   height: 100%;
   pointer-events: none;
-  transition-property: background-color;
-  transition-duration: $transition-duration-very-slow;
-  transition-timing-function: ease;
 }
 
 #weather-overlay {
@@ -58,9 +55,6 @@ body {
   background-color: Rgb(20 10 40 / 30%);
   opacity: 0;
   pointer-events: none;
-  transition-property: opacity;
-  transition-duration: $transition-duration-slow;
-  transition-timing-function: ease;
   background-image:
     radial-gradient(circle at 20% 30%, Rgb(139 92 246 / 45%) 0%, transparent 45%),
     radial-gradient(circle at 80% 70%, Rgb(109 40 217 / 45%) 0%, transparent 45%),
@@ -74,7 +68,6 @@ body {
 
 #weather-overlay.fog-active {
   opacity: 1;
-  animation: fog-move 25s linear infinite;
 }
 
 /* --- NODOS --- */
@@ -82,9 +75,6 @@ body {
   border-radius: $radius-xl;
   transform: translate3d(-50%, -50%, 0);
   white-space: nowrap;
-  transition-property: transform, box-shadow;
-  transition-duration: $transition-duration-normal;
-  transition-timing-function: $ease-bounce, ease;
   box-shadow: var(--shadow-card);
 }
 
@@ -150,7 +140,6 @@ body {
 
 .node.active-node {
   z-index: calc(var(--z-map-ui) + 5);
-  animation: pulse-active 2s infinite;
   box-shadow: var(--shadow-2xl);
 }
 
@@ -169,7 +158,6 @@ body {
   z-index: calc(var(--z-map-ui) + 10);
   font-size: var(--font-40);
   transform: Translatex(-50%);
-  animation: float-icon 2.5s ease-in-out infinite;
   content: attr(data-lock-icon);
   will-change: filter;
   filter: Grayscale(0%);
@@ -194,7 +182,6 @@ body {
 /* ENJAMBRES (Live Ops) */
 .node-swarm {
   z-index: calc(var(--z-map-ground-fx) - 1);
-  animation: swarmPulse 1.5s infinite !important;
   border-color: var(--red-light) !important;
 }
 
@@ -206,13 +193,11 @@ body {
   color: var(--amber);
   font-size: var(--font-28);
   transform: Translatex(-50%);
-  animation: bounce-event 0.8s infinite;
   content: '❗';
 }
 
 /* --- GPS --- */
 .preview-line {
-  animation: gps-move 0.7s linear infinite;
   stroke: var(--amber-300, #fcd34d);
   stroke-width: 18;
   stroke-linecap: round;
@@ -220,7 +205,6 @@ body {
 }
 
 .preview-line-fly {
-  animation: gps-move 0.4s linear infinite;
   stroke: var(--blue-400, #60a5fa);
   stroke-width: 16;
   stroke-linecap: round;
@@ -245,8 +229,6 @@ body {
   align-items: flex-end;
   width: 100%;
   height: 100%;
-  transition-property: transform;
-  transition-duration: $transition-duration-normal;
 }
 
 #companion-token {
@@ -255,8 +237,6 @@ body {
   bottom: 2px;
   width: 32px;
   height: 32px;
-  transition-property: transform;
-  transition-duration: $transition-duration-normal;
 }
 
 .pixel-art {
@@ -265,14 +245,6 @@ body {
   object-fit: contain;
   image-rendering: pixelated;
   image-rendering: crisp-edges;
-}
-
-.anim-bounce {
-  animation: bounce-player 0.3s infinite alternate;
-}
-
-.anim-bounce-companion {
-  animation: bounce-player 0.3s infinite alternate 0.15s;
 }
 
 /* --- HERRAMIENTAS FLOTANTES (MAPA, RADAR, DEBUG) --- */
@@ -325,15 +297,24 @@ body {
 
 @media (width <= 640px) {
   .floating-tools-container {
-    top: 128px;
+    top: 124px;
     right: 10px;
     gap: $spacing-sm;
   }
   .floating-btn {
-    width: 40px;
-    height: 40px;
+    width: 44px;
+    height: 44px;
     font-size: var(--font-18);
     border-width: 2px;
+  }
+}
+
+@media (height <= 500px) {
+  .floating-tools-container {
+    top: 118px;
+    right: 10px;
+    flex-direction: row;
+    gap: $spacing-xs;
   }
 }
 
@@ -360,7 +341,7 @@ body {
   flex-direction: column;
   gap: $spacing-md-alt;
   width: 100%;
-  max-width: min(380px, dvw);
+  max-width: min(380px, 92dvw);
   padding: 14px 16px;
   border: 2px solid var(--slate-600);
   border-radius: $radius-3xl;
@@ -530,7 +511,7 @@ body {
 }
 
 .nav-arrow-group.north {
-  top: clamp(4.75rem, 13dvh, 7.6rem);
+  top: clamp(7.5rem, 15dvh, 8.25rem);
   left: 50%;
   max-width: calc(100dvw - clamp(7.25rem, 18dvw, 15rem));
   transform: Translate(-50%, 0);

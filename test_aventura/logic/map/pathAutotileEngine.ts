@@ -36,7 +36,7 @@ export interface ResolvedPathMapResult {
 }
 
 export const CANONICAL_DIRT_PATH_BRUSH: Readonly<WaterCoastBrushSet> = {
-  center: 'poke_dirt_path.png',
+  center: 'poke_sand_water_center.png',
   edgeNorth: 'poke_path_dirt_edge_n.png',
   edgeSouth: 'poke_path_dirt_edge_s.png',
   edgeWest: 'poke_path_dirt_edge_w.png',
@@ -53,8 +53,8 @@ export const CANONICAL_DIRT_PATH_BRUSH: Readonly<WaterCoastBrushSet> = {
 
 export const CANONICAL_STONE_PLAZA_BRUSH: Readonly<WaterCoastBrushSet> = {
   center: 'poke_stone_plaza_center.png',
-  edgeNorth: 'poke_stone_plaza_edge_n.png',
-  edgeSouth: 'poke_stone_plaza_edge_s.png',
+  edgeNorth: 'poke_curb_n.png',
+  edgeSouth: 'poke_curb_s.png',
   edgeWest: 'poke_stone_plaza_edge_w.png',
   edgeEast: 'poke_stone_plaza_edge_e.png',
   cornerOuterNW: 'poke_stone_plaza_corner_outer_nw.png',

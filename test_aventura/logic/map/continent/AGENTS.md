@@ -33,6 +33,7 @@ Poké Vicio Development Team.
 - [`canonicalSpecValidator.ts`](./canonicalSpecValidator.ts): Fail-loud O(1) boundary validator verifying preset IDs, bounds, even alignment, zero city overlaps, and route endpoint referential integrity.
 - [`coastalFractalEngine.ts`](./coastalFractalEngine.ts): Module implementation.
 - [`continentHistoryDelta.ts`](./continentHistoryDelta.ts): Pure row Copy-on-Write Undo/Redo `DirtyRectHistoryDelta` builder/applier and bounded defect inspector synchronization helpers.
+- [`continentProjectSchema.ts`](./continentProjectSchema.ts): Tree-shakable Valibot runtime schema (`parseContinentProjectPayload`) validating Continent Studio JSON exports, `studio_custom_buildings`, `manualMapEdits`, and `entityOverrides` (`rotationDeg`, `flipX`, `flipY`, `isManual`).
 - [`corridorSignatureFeatures.ts`](./corridorSignatureFeatures.ts): Active `RouteDesignSignature` terrain feature stamper carving organic `2x2`/`3x2` shallow rain puddles flanking `wetland_puddle_marsh` and `highland_river_gorge` corridors safely clear of paths, bridges, cliffs, and settlements.
 - [`regionalPersistenceHelper.ts`](./regionalPersistenceHelper.ts): Module implementation.
 - [`regionalScaleProfile.ts`](./regionalScaleProfile.ts): Dimension-aware regional scale profiles (`128`, `256`, `400`) governing graph complexity, clearances, and route gate spacing.

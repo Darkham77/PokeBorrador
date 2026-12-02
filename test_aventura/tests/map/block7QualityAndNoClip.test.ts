@@ -4,7 +4,10 @@ import { inflateSync } from 'node:zlib';
 
 import { describe, expect, it } from 'vitest';
 
-import { resolveCanonicalAssetUrl } from '../../logic/map/canonicalAssetsRegistry.ts';
+import {
+  CANONICAL_ASSETS_BY_ID,
+  resolveCanonicalAssetUrl
+} from '../../logic/map/canonicalAssetsRegistry.ts';
 import { resolveCanonicalBridges } from '../../logic/map/canonicalBridgeEngine.ts';
 import { isElongatedThinSliver } from '../../logic/map/continentMountainEngine.ts';
 import { generateParcelBoxWorld } from '../../logic/map/parcelBoxWorldEngine.ts';
@@ -198,8 +201,10 @@ describe('Block 7: No-Clip Prefabs & Bridges, Complete Deck Borders, Solid Mount
     ] as const;
 
     for (const f of reqFiles) {
+      const entry = CANONICAL_ASSETS_BY_ID[f.replace(/\.png$/i, '')];
+      expect(entry, `${f} must exist in canonical manifest`).toBeDefined();
       expect(
-        existsSync(path.resolve(process.cwd(), `test_aventura/assets/canon/infrastructure/${f}`))
+        existsSync(path.resolve(process.cwd(), 'test_aventura/assets', entry!.runtimePath))
       ).toBe(true);
       expect(resolveCanonicalAssetUrl(f)).toBeDefined();
     }

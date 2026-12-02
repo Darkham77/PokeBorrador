@@ -11,28 +11,16 @@
  *   4. Decorative rock sprites have transparent alpha backgrounds (no opaque cave floor tan or green grass).
  */
 
-import fs from 'node:fs';
 import path from 'node:path';
 
 import sharp from 'sharp';
 import { describe, it, expect } from 'vitest';
 
+import { CANONICAL_ASSETS_MANIFEST } from '../../data/map/canonicalAssetsManifest.ts';
 import { resolveCanonicalBridges } from '../../logic/map/canonicalBridgeEngine.ts';
 import { generateContinentMap } from '../../logic/map/continentGenerator.ts';
 import { placeRegionalPOIs } from '../../logic/map/poiPlacementEngine.ts';
 import { generateRouteNetwork } from '../../logic/map/routeNetworkEngine.ts';
-
-const manifestPath = path.resolve(
-  import.meta.dirname,
-  '../../data/map/canonical_assets_manifest.json'
-);
-const manifestJson = JSON.parse(fs.readFileSync(manifestPath, 'utf-8')) as Array<{
-  id: string;
-  runtimePath: string;
-  pixelDimensions: { w: number; h: number };
-  tileDimensions: { w: number; h: number };
-  collisionMask: number[][];
-}>;
 
 const ROOT_DIR = process.cwd();
 
@@ -186,14 +174,14 @@ describe('bridgeRectilinearWaterCrossing', () => {
   });
 
   it('guarantees cave entrances point to authentic 32x64 dark arched hole prefabs', () => {
-    const brownCave = manifestJson.find((e) => e.id === 'poke_cave_entrance_brown');
-    const grayCave = manifestJson.find((e) => e.id === 'poke_cave_entrance_gray');
+    const brownCave = CANONICAL_ASSETS_MANIFEST.find((e) => e.id === 'poke_cave_entrance_brown');
+    const grayCave = CANONICAL_ASSETS_MANIFEST.find((e) => e.id === 'poke_cave_entrance_gray');
 
     expect(brownCave).toBeDefined();
     expect(grayCave).toBeDefined();
 
-    expect(brownCave?.runtimePath).toBe('prefabs/elevation/poke_cave_entrance_brown.png');
-    expect(grayCave?.runtimePath).toBe('prefabs/elevation/poke_cave_entrance_gray.png');
+    expect(brownCave?.runtimePath).toBe('canon/buildings/poke_cave_entrance_brown.png');
+    expect(grayCave?.runtimePath).toBe('canon/buildings/poke_cave_entrance_gray.png');
 
     expect(brownCave?.pixelDimensions).toEqual({ w: 32, h: 64 });
     expect(grayCave?.pixelDimensions).toEqual({ w: 32, h: 64 });
@@ -207,7 +195,7 @@ describe('bridgeRectilinearWaterCrossing', () => {
 
   it('guarantees decorative rock assets have transparent alpha backgrounds', async () => {
     const rockFiles = [
-      'test_aventura/assets/canon/elevation/poke_cave_boulder_rock.png',
+      'test_aventura/assets/canon/props/poke_rock_boulder.png',
       'test_aventura/assets/canon/terrain/poke_cave_rubble_stones.png',
       'test_aventura/assets/canon/props/poke_rock_boulder_brown_large.png'
     ];

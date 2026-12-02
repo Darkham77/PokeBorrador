@@ -16,6 +16,8 @@ import path from 'node:path';
 import sharp from 'sharp';
 import { describe, it, expect } from 'vitest';
 
+import { CANONICAL_ASSETS_BY_ID } from '../../logic/map/canonicalAssetsRegistry.ts';
+
 const ROOT_DIR = process.cwd();
 
 const CERTIFIED_CANONICAL_BUILDINGS = [
@@ -29,7 +31,7 @@ const CERTIFIED_CANONICAL_BUILDINGS = [
   { file: 'house_celadon_brick_2story.png', w: 128, h: 160, category: 'buildings' },
   { file: 'house_wood_brown.png', w: 128, h: 128, category: 'buildings' },
   { file: 'house_gray_small.png', w: 128, h: 128, category: 'buildings' },
-  { file: 'house_blue.png', w: 192, h: 128, category: 'buildings' },
+  { file: 'house_vermilion_ranch.png', w: 192, h: 128, category: 'buildings' },
   { file: 'poke_battle_pyramid.png', w: 448, h: 352, category: 'buildings' },
   { file: 'poke_battle_arena.png', w: 448, h: 288, category: 'buildings' },
   { file: 'poke_battle_palace.png', w: 352, h: 224, category: 'buildings' },
@@ -40,7 +42,7 @@ const CERTIFIED_CANONICAL_BUILDINGS = [
 ] as const;
 
 const CERTIFIED_CANONICAL_PROPS = [
-  { file: 'poke_signpost.png', w: 32, h: 32, category: 'props' },
+  { file: 'poke_signpost_wood_small.png', w: 32, h: 32, category: 'props' },
   { file: 'poke_ship_ferry_docked.png', w: 224, h: 160, category: 'props' },
   { file: 'poke_ship_ferry_docked_north.png', w: 224, h: 160, category: 'props' },
   { file: 'poke_ship_ferry_docked_west.png', w: 160, h: 224, category: 'props' },
@@ -57,7 +59,10 @@ const CERTIFIED_CANONICAL_PROPS = [
 describe('Canonical Prefabs & Certified Buildings Integrity (SSoT)', () => {
   it('should verify all certified canonical buildings exist on disk with valid 32px geometry', async () => {
     for (const bldg of CERTIFIED_CANONICAL_BUILDINGS) {
-      const targetPath = path.resolve(ROOT_DIR, 'test_aventura/assets/canon/buildings', bldg.file);
+      const id = bldg.file.replace(/\.png$/i, '');
+      const entry = CANONICAL_ASSETS_BY_ID[id];
+      expect(entry, `Missing building manifest entry: ${bldg.file}`).toBeDefined();
+      const targetPath = path.resolve(ROOT_DIR, 'test_aventura/assets', entry!.runtimePath);
       expect(fs.existsSync(targetPath), `Missing building file: ${bldg.file}`).toBe(true);
 
       const meta = await sharp(targetPath).metadata();
@@ -79,7 +84,10 @@ describe('Canonical Prefabs & Certified Buildings Integrity (SSoT)', () => {
 
   it('should verify all certified canonical props exist on disk with valid geometry', async () => {
     for (const prop of CERTIFIED_CANONICAL_PROPS) {
-      const targetPath = path.resolve(ROOT_DIR, 'test_aventura/assets/canon/props', prop.file);
+      const id = prop.file.replace(/\.png$/i, '');
+      const entry = CANONICAL_ASSETS_BY_ID[id];
+      expect(entry, `Missing prop manifest entry: ${prop.file}`).toBeDefined();
+      const targetPath = path.resolve(ROOT_DIR, 'test_aventura/assets', entry!.runtimePath);
       expect(fs.existsSync(targetPath), `Missing prop file: ${prop.file}`).toBe(true);
 
       const meta = await sharp(targetPath).metadata();

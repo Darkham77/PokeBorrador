@@ -12,22 +12,27 @@
  */
 
 import { createPinia, setActivePinia } from 'pinia';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
   CHUNK_OVERSCAN_TILES,
   CHUNK_SIZE_PX,
   CHUNK_SIZE_TILES,
+  ChunkedMapViewportEngine,
   computeDirtyChunkCoords,
   computeSeamlessChunkDestRect,
   computeVisibleChunkRange
 } from '../../logic/map/canvasChunkedViewport.ts';
+import { clearMipSpriteCache, getImageCache } from '../../logic/map/canvasImageLoader.ts';
 import {
   computeContinentFitZoom,
   computeLodVisibleChunkRange,
   computePlayerBeaconScale,
+  downsampleRegionalToContinentChunk,
   LOD_TIER_SPECS,
-  selectViewportLodTier
+  rasterizeMipmapLodChunk,
+  selectViewportLodTier,
+  type DownsampleChunkSourceEntry
 } from '../../logic/map/canvasLodTileRasterizer.ts';
 import { executeParcelBoxWorkerJob } from '../../logic/map/continentGenerator.worker.ts';
 import { useRegionalContinentStudioStore } from '../../stores/continentStudioStore.ts';
@@ -196,5 +201,385 @@ describe('Chunked 60 FPS Viewport Engine & Dirty-Rect Editing', () => {
     const redScaleOrbit = computePlayerBeaconScale(mobileFit, 44);
     expect(redScaleOrbit * 44 * mobileFit).toBeGreaterThanOrEqual(30);
     expect(computePlayerBeaconScale(1.0, 44)).toBe(1);
+
+    expect(LOD_TIER_SPECS.regional).toEqual({
+      tier: 'regional',
+      chunkTiles: 64,
+      pixelsPerTile: 8,
+      backingPx: 512,
+      maxCachedChunks: 64
+    });
+    expect(LOD_TIER_SPECS.continent).toEqual({
+      tier: 'continent',
+      chunkTiles: 128,
+      pixelsPerTile: 4,
+      backingPx: 512,
+      maxCachedChunks: 24
+    });
+  });
+});
+
+interface MockCanvas2dRecord {
+  imageSmoothingEnabled: boolean;
+  imageSmoothingQuality: ImageSmoothingQuality;
+  fillStyle: string;
+  readonly drawImageCalls: readonly (readonly unknown[])[];
+  readonly fillRectCalls: readonly (readonly [number, number, number, number])[];
+  readonly setTransform: ReturnType<typeof vi.fn>;
+  readonly drawImage: ReturnType<typeof vi.fn>;
+  readonly fillRect: ReturnType<typeof vi.fn>;
+  readonly putImageData: ReturnType<typeof vi.fn>;
+}
+
+interface MockCanvasElement {
+  width: number;
+  height: number;
+  readonly __ctx: MockCanvas2dRecord;
+  getContext: (kind: string) => MockCanvas2dRecord | null;
+}
+
+function createMockCanvas(width = 0, height = 0): MockCanvasElement {
+  const drawImageCalls: (readonly unknown[])[] = [];
+  const fillRectCalls: (readonly [number, number, number, number])[] = [];
+  const ctx: MockCanvas2dRecord = {
+    imageSmoothingEnabled: true,
+    imageSmoothingQuality: 'low',
+    fillStyle: '',
+    drawImageCalls,
+    fillRectCalls,
+    setTransform: vi.fn(),
+    drawImage: vi.fn((...args: unknown[]) => {
+      drawImageCalls.push(args);
+    }),
+    fillRect: vi.fn((x: number, y: number, w: number, h: number) => {
+      fillRectCalls.push([x, y, w, h]);
+    }),
+    putImageData: vi.fn()
+  };
+
+  return {
+    width,
+    height,
+    __ctx: ctx,
+    getContext: (kind: string) => (kind === '2d' ? ctx : null)
+  };
+}
+
+describe('Real-Art Mipmap LOD Pyramid & Selective Smoothing', () => {
+  const originalDocument = globalThis.document;
+  let createdCanvases: MockCanvasElement[] = [];
+
+  beforeEach(() => {
+    setActivePinia(createPinia());
+    createdCanvases = [];
+    getImageCache().clear();
+    clearMipSpriteCache();
+    Object.defineProperty(globalThis, 'document', {
+      configurable: true,
+      writable: true,
+      value: {
+        createElement: (tag: string) => {
+          if (tag !== 'canvas') {
+            throw new Error(`Unexpected tag: ${tag}`);
+          }
+          const canvas = createMockCanvas();
+          createdCanvases.push(canvas);
+          return canvas;
+        }
+      }
+    });
+  });
+
+  afterEach(() => {
+    getImageCache().clear();
+    clearMipSpriteCache();
+    Object.defineProperty(globalThis, 'document', {
+      configurable: true,
+      writable: true,
+      value: originalDocument
+    });
+  });
+
+  it('falls back to simplified placeholder when sprites are missing and upgrades to real-art mipmaps once cached', () => {
+    const job = executeParcelBoxWorkerJob(42, undefined, 128, undefined, true);
+    const { continent, pois, routeNetwork, wilderness } = job.result;
+    const layers = {
+      pois,
+      pathGrid: routeNetwork.pathGrid,
+      bridgeGrid: routeNetwork.bridgeGrid,
+      wilderness,
+      routeNetwork
+    };
+
+    const missingImages = new Set<string>();
+    const placeholder = rasterizeMipmapLodChunk({
+      cx: 0,
+      cy: 0,
+      spec: LOD_TIER_SPECS.regional,
+      continent,
+      layers,
+      missingImagesOut: missingImages
+    });
+
+    expect(placeholder).not.toBeNull();
+    expect(placeholder?.isPlaceholder).toBe(true);
+    expect(placeholder?.canvas.width).toBe(64 * 8);
+    expect(placeholder?.canvas.height).toBe(64 * 8);
+    expect(missingImages.size).toBeGreaterThan(0);
+
+    // Populate imageCache with synthetic 32x32 canvases for every missing sprite
+    const imgCache = getImageCache();
+    for (const filename of missingImages) {
+      imgCache.set(filename, createMockCanvas(32, 32) as unknown as HTMLCanvasElement);
+    }
+
+    const missingAfter = new Set<string>();
+    const realArt = rasterizeMipmapLodChunk({
+      cx: 0,
+      cy: 0,
+      spec: LOD_TIER_SPECS.regional,
+      continent,
+      layers,
+      missingImagesOut: missingAfter
+    });
+
+    expect(realArt).not.toBeNull();
+    expect(realArt?.isPlaceholder).toBe(false);
+    expect(missingAfter.size).toBe(0);
+    expect(realArt?.canvas.width).toBe(512);
+    expect(realArt?.canvas.height).toBe(512);
+
+    const mockCanvas = realArt?.canvas as unknown as MockCanvasElement;
+    expect(mockCanvas.__ctx.imageSmoothingEnabled).toBe(false);
+    expect(mockCanvas.__ctx.fillStyle).toBe('#0a1428');
+    expect(mockCanvas.__ctx.drawImageCalls.length).toBeGreaterThan(0);
+  });
+
+  it('cascades 2x2 real-art regional chunks into continent chunks including non-power-of-two edges', () => {
+    const regionalCache = new Map<string, DownsampleChunkSourceEntry>();
+
+    // Missing children -> returns null
+    expect(
+      downsampleRegionalToContinentChunk({
+        cx: 0,
+        cy: 0,
+        continentWidth: 200,
+        continentHeight: 200,
+        regionalCache
+      })
+    ).toBeNull();
+
+    // Populate 2x2 regional children for continent chunk (1, 0) on a 200x200 map:
+    // minX = 128, tileW = 72 (covered by rcx=2 [64 tiles] and rcx=3 [8 tiles])
+    // minY = 0, tileH = 128 (covered by rcy=0 [64 tiles] and rcy=1 [64 tiles])
+    const addRegional = (
+      rcx: number,
+      rcy: number,
+      tileW: number,
+      tileH: number,
+      isPlaceholder = false
+    ) => {
+      regionalCache.set(`${rcx}_${rcy}`, {
+        cx: rcx,
+        cy: rcy,
+        tileW,
+        tileH,
+        canvas: createMockCanvas(tileW * 8, tileH * 8) as unknown as HTMLCanvasElement,
+        isPlaceholder
+      });
+    };
+
+    addRegional(2, 0, 64, 64, false);
+    addRegional(3, 0, 8, 64, false);
+    addRegional(2, 1, 64, 64, false);
+    addRegional(3, 1, 8, 64, true); // One child still placeholder
+
+    expect(
+      downsampleRegionalToContinentChunk({
+        cx: 1,
+        cy: 0,
+        continentWidth: 200,
+        continentHeight: 200,
+        regionalCache
+      })
+    ).toBeNull();
+
+    // Upgrade last child to real-art
+    addRegional(3, 1, 8, 64, false);
+    const downsampled = downsampleRegionalToContinentChunk({
+      cx: 1,
+      cy: 0,
+      continentWidth: 200,
+      continentHeight: 200,
+      regionalCache
+    });
+
+    expect(downsampled).not.toBeNull();
+    expect(downsampled?.isPlaceholder).toBe(false);
+    expect(downsampled?.tileW).toBe(72);
+    expect(downsampled?.tileH).toBe(128);
+    expect(downsampled?.canvas.width).toBe(72 * 4);
+    expect(downsampled?.canvas.height).toBe(128 * 4);
+
+    const mockCanvas = downsampled?.canvas as unknown as MockCanvasElement;
+    expect(mockCanvas.__ctx.imageSmoothingEnabled).toBe(true);
+    expect(mockCanvas.__ctx.imageSmoothingQuality).toBe('high');
+    expect(mockCanvas.__ctx.drawImageCalls).toHaveLength(4);
+    expect(mockCanvas.__ctx.drawImageCalls[0]?.slice(1)).toEqual([0, 0, 256, 256]);
+    expect(mockCanvas.__ctx.drawImageCalls[1]?.slice(1)).toEqual([256, 0, 32, 256]);
+    expect(mockCanvas.__ctx.drawImageCalls[2]?.slice(1)).toEqual([0, 256, 256, 256]);
+    expect(mockCanvas.__ctx.drawImageCalls[3]?.slice(1)).toEqual([256, 256, 32, 256]);
+
+    // 400x400 bottom-right edge chunk (cx=3, cy=3 -> 16x16 tiles -> single regional child 6_6)
+    const edgeCache = new Map<string, DownsampleChunkSourceEntry>();
+    edgeCache.set('6_6', {
+      cx: 6,
+      cy: 6,
+      tileW: 16,
+      tileH: 16,
+      canvas: createMockCanvas(16 * 8, 16 * 8) as unknown as HTMLCanvasElement,
+      isPlaceholder: false
+    });
+    const edgeContinent = downsampleRegionalToContinentChunk({
+      cx: 3,
+      cy: 3,
+      continentWidth: 400,
+      continentHeight: 400,
+      regionalCache: edgeCache
+    });
+    expect(edgeContinent).not.toBeNull();
+    expect(edgeContinent?.canvas.width).toBe(64);
+    expect(edgeContinent?.canvas.height).toBe(64);
+  });
+
+  it('upgrades cached placeholders without leaking memory, avoids infinite re-render thrashing, and applies selective smoothing', async () => {
+    const job = executeParcelBoxWorkerJob(42, undefined, 128, undefined, true);
+    const { continent, pois, routeNetwork, wilderness } = job.result;
+    const layers = {
+      pois,
+      pathGrid: routeNetwork.pathGrid,
+      bridgeGrid: routeNetwork.bridgeGrid,
+      wilderness,
+      routeNetwork
+    };
+
+    const onImagesReady = vi.fn();
+    const engine = new ChunkedMapViewportEngine({ onImagesReady });
+    engine.setMapData(continent, layers);
+
+    const viewportCanvas = createMockCanvas(800, 600);
+    const regionalCamera = {
+      panX: 0,
+      panY: 0,
+      zoom: 0.25,
+      viewportWidth: 800,
+      viewportHeight: 600
+    };
+
+    // Render until all visible regional placeholders are cached (respecting 10ms frame budget)
+    let firstStats = engine.renderViewport(
+      viewportCanvas as unknown as HTMLCanvasElement,
+      regionalCamera
+    );
+    expect(firstStats.activeLod).toBe('regional');
+    expect(firstStats.rasterizedNow).toBeGreaterThan(0);
+    expect(viewportCanvas.__ctx.imageSmoothingEnabled).toBe(true);
+    expect(viewportCanvas.__ctx.imageSmoothingQuality).toBe('medium');
+    for (let frame = 0; frame < 6 && firstStats.pendingChunks > 0; frame++) {
+      firstStats = engine.renderViewport(
+        viewportCanvas as unknown as HTMLCanvasElement,
+        regionalCamera
+      );
+    }
+    expect(firstStats.pendingChunks).toBe(0);
+
+    const placeholderCanvases = [...createdCanvases];
+    expect(placeholderCanvases.length).toBeGreaterThan(0);
+
+    // Wait for async preload microtask to settle (in Node without window/Image, preload resolves with 0 loaded)
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    // Drain any single post-settle retry pass across chunks (within frame budget)
+    let settleStats = engine.renderViewport(
+      viewportCanvas as unknown as HTMLCanvasElement,
+      regionalCamera
+    );
+    for (let frame = 0; frame < 6 && settleStats.pendingChunks > 0; frame++) {
+      settleStats = engine.renderViewport(
+        viewportCanvas as unknown as HTMLCanvasElement,
+        regionalCamera
+      );
+    }
+    const readyCallsAfterSettle = onImagesReady.mock.calls.length;
+
+    // Subsequent frame must NOT thrash or re-rasterize placeholder chunks
+    const steadyStats = engine.renderViewport(
+      viewportCanvas as unknown as HTMLCanvasElement,
+      regionalCamera
+    );
+    expect(steadyStats.rasterizedNow).toBe(0);
+    expect(steadyStats.cachedHits).toBe(steadyStats.visibleChunks);
+    expect(steadyStats.loadingImages).toBe(false);
+    expect(onImagesReady.mock.calls).toHaveLength(readyCallsAfterSettle);
+
+    // Now discover all needed filenames and populate imageCache synchronously
+    const neededFiles = new Set<string>();
+    for (let cy = 0; cy < 2; cy++) {
+      for (let cx = 0; cx < 2; cx++) {
+        rasterizeMipmapLodChunk({
+          cx,
+          cy,
+          spec: LOD_TIER_SPECS.regional,
+          continent,
+          layers,
+          missingImagesOut: neededFiles
+        });
+      }
+    }
+    const imgCache = getImageCache();
+    for (const file of neededFiles) {
+      imgCache.set(file, createMockCanvas(32, 32) as unknown as HTMLCanvasElement);
+    }
+
+    // Next renders upgrade all 4 placeholders to real-art and release old placeholder canvas memory
+    let upgradedStats = engine.renderViewport(
+      viewportCanvas as unknown as HTMLCanvasElement,
+      regionalCamera
+    );
+    expect(upgradedStats.rasterizedNow).toBeGreaterThan(0);
+    for (let frame = 0; frame < 6 && upgradedStats.pendingChunks > 0; frame++) {
+      upgradedStats = engine.renderViewport(
+        viewportCanvas as unknown as HTMLCanvasElement,
+        regionalCamera
+      );
+    }
+    expect(upgradedStats.pendingChunks).toBe(0);
+    expect(placeholderCanvases.some((c) => c.width === 0 && c.height === 0)).toBe(true);
+
+    // Detail tier keeps imageSmoothingEnabled = false for razor-sharp 1:1 GBA pixel art
+    const detailStats = engine.renderViewport(viewportCanvas as unknown as HTMLCanvasElement, {
+      panX: 0,
+      panY: 0,
+      zoom: 1.0,
+      viewportWidth: 800,
+      viewportHeight: 600
+    });
+    expect(detailStats.activeLod).toBe('detail');
+    expect(viewportCanvas.__ctx.imageSmoothingEnabled).toBe(false);
+
+    // Continent tier enables smoothing and cascades from upgraded real-art regional chunks
+    const continentStats = engine.renderViewport(viewportCanvas as unknown as HTMLCanvasElement, {
+      panX: 0,
+      panY: 0,
+      zoom: 0.08,
+      viewportWidth: 800,
+      viewportHeight: 600
+    });
+    expect(continentStats.activeLod).toBe('continent');
+    expect(continentStats.rasterizedNow).toBe(1);
+    expect(viewportCanvas.__ctx.imageSmoothingEnabled).toBe(true);
+    expect(viewportCanvas.__ctx.imageSmoothingQuality).toBe('medium');
+
+    engine.dispose();
   });
 });

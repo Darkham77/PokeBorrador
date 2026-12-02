@@ -15,8 +15,10 @@ import {
   emitCanonicalManifestJson,
   parseOverridesJson,
   readPngDimensions,
-  scanGeneratorAssetReferences
+  scanGeneratorAssetReferences,
+  type DiscoveredCanonFile
 } from '../../../scripts/assets/helpers/canonical_asset_compiler.ts';
+import { computePngPixelHashes } from '../../../scripts/assets/helpers/png_pixel_hasher.ts';
 import { CANONICAL_ASSETS_MANIFEST } from '../../data/map/canonicalAssetsManifest.ts';
 import { RAW_SHEETS_CATALOG } from '../../data/map/rawSheetsCatalog.ts';
 import {
@@ -38,12 +40,12 @@ function buildMinimalPngHeader(width: number, height: number): Uint8Array {
 
 describe('Canonical Asset Compiler — Hermetic 4-Path Matrix', () => {
   it('Clean Path: parses PNG IHDR headers, Valibot overrides, usage refs, and compiles sorted SSoT catalog', () => {
-    const dims = readPngDimensions(buildMinimalPngHeader(160, 128), 'house_red.png');
+    const dims = readPngDimensions(buildMinimalPngHeader(160, 128), 'house_pallet_red.png');
     expect(dims).toEqual({ w: 160, h: 128 });
 
     const overrides = parseOverridesJson(
       JSON.stringify({
-        house_red: {
+        house_pallet_red: {
           name: 'Red Roof House',
           doorOffsets: [{ dx: 2, dy: 3 }]
         },
@@ -53,12 +55,12 @@ describe('Canonical Asset Compiler — Hermetic 4-Path Matrix', () => {
       })
     );
 
-    const knownIds = new Set(['house_red', 'npc_biker_south', 'poke_bush_round']);
+    const knownIds = new Set(['house_pallet_red', 'npc_biker_south', 'poke_bush_round']);
     const usageMap = scanGeneratorAssetReferences(
       [
         {
           relativePosixPath: 'test_aventura/logic/map/parcelCityComposer.ts',
-          content: "const id = 'house_red'; const npc = `npc_${arch}_${dir}.png`;"
+          content: "const id = 'house_pallet_red'; const npc = `npc_${arch}_${dir}.png`;"
         }
       ],
       knownIds
@@ -83,10 +85,10 @@ describe('Canonical Asset Compiler — Hermetic 4-Path Matrix', () => {
           pixelHeight: 32
         },
         {
-          id: 'house_red',
+          id: 'house_pallet_red',
           category: 'buildings',
-          filename: 'house_red.png',
-          relativePosixPath: 'test_aventura/assets/canon/buildings/house_red.png',
+          filename: 'house_pallet_red.png',
+          relativePosixPath: 'test_aventura/assets/canon/buildings/house_pallet_red.png',
           pixelWidth: 160,
           pixelHeight: 128
         }
@@ -97,7 +99,7 @@ describe('Canonical Asset Compiler — Hermetic 4-Path Matrix', () => {
     });
 
     expect(compiled.entries.map((e) => e.id)).toEqual([
-      'house_red',
+      'house_pallet_red',
       'poke_bush_round',
       'npc_biker_south'
     ]);
@@ -158,6 +160,221 @@ describe('Canonical Asset Compiler — Hermetic 4-Path Matrix', () => {
     ).toThrow(/Orphaned override/);
   });
 
+  it('Guardrail Path: throws loudly on duplicate fileSha256, duplicate rgbaSha256, exact flipX/flipY/flipXY mirrors, and 0%-opaque PNGs', () => {
+    const makeFile = (
+      id: string,
+      overrides: Partial<DiscoveredCanonFile> = {}
+    ): DiscoveredCanonFile => ({
+      id,
+      category: 'props',
+      filename: `${id}.png`,
+      relativePosixPath: `test_aventura/assets/canon/props/${id}.png`,
+      pixelWidth: 32,
+      pixelHeight: 32,
+      opaquePixelCount: 100,
+      fileSha256: `file_${id}`,
+      rgbaSha256: `rgba_${id}`,
+      flipXSha256: `fx_${id}`,
+      flipYSha256: `fy_${id}`,
+      flipXYSha256: `fxy_${id}`,
+      ...overrides
+    });
+
+    // (a) Duplicate fileSha256
+    expect(() =>
+      compileCanonicalCatalog({
+        canonFiles: [
+          makeFile('prop_a', { fileSha256: 'same_file_hash' }),
+          makeFile('prop_b', { fileSha256: 'same_file_hash' })
+        ],
+        rawSheets: [],
+        overrides: {},
+        usageMap: new Map()
+      })
+    ).toThrow(/identical file SHA-256/);
+
+    // (b) Duplicate re-encoded rgbaSha256 (different fileSha256, same rgbaSha256)
+    expect(() =>
+      compileCanonicalCatalog({
+        canonFiles: [
+          makeFile('prop_a', { fileSha256: 'file_1', rgbaSha256: 'same_rgba_hash' }),
+          makeFile('prop_b', { fileSha256: 'file_2', rgbaSha256: 'same_rgba_hash' })
+        ],
+        rawSheets: [],
+        overrides: {},
+        usageMap: new Map()
+      })
+    ).toThrow(/identical RGBA pixels/);
+
+    // (c1) Exact flipX mirror collision
+    expect(() =>
+      compileCanonicalCatalog({
+        canonFiles: [
+          makeFile('bench_left', { flipXSha256: 'mirrored_x_hash' }),
+          makeFile('bench_right', { rgbaSha256: 'mirrored_x_hash' })
+        ],
+        rawSheets: [],
+        overrides: {},
+        usageMap: new Map()
+      })
+    ).toThrow(/Exact horizontal mirror PNG/);
+
+    // (c2) Exact flipY mirror collision
+    expect(() =>
+      compileCanonicalCatalog({
+        canonFiles: [
+          makeFile('gate_south', { flipYSha256: 'mirrored_y_hash' }),
+          makeFile('gate_north', { rgbaSha256: 'mirrored_y_hash' })
+        ],
+        rawSheets: [],
+        overrides: {},
+        usageMap: new Map()
+      })
+    ).toThrow(/Exact vertical mirror PNG/);
+
+    // (c3) Exact flipXY mirror collision
+    expect(() =>
+      compileCanonicalCatalog({
+        canonFiles: [
+          makeFile('corner_nw', { flipXYSha256: 'mirrored_xy_hash' }),
+          makeFile('corner_se', { rgbaSha256: 'mirrored_xy_hash' })
+        ],
+        rawSheets: [],
+        overrides: {},
+        usageMap: new Map()
+      })
+    ).toThrow(/Exact XY mirror PNG/);
+
+    // Symmetric sprite (rgbaSha256 === flipXSha256) must NOT self-collide
+    expect(() =>
+      compileCanonicalCatalog({
+        canonFiles: [
+          makeFile('symmetric_tile', {
+            rgbaSha256: 'sym_hash',
+            flipXSha256: 'sym_hash',
+            flipYSha256: 'sym_hash',
+            flipXYSha256: 'sym_hash'
+          })
+        ],
+        rawSheets: [],
+        overrides: {},
+        usageMap: new Map()
+      })
+    ).not.toThrow();
+
+    // (d) Empty 0%-opaque PNG
+    expect(() =>
+      compileCanonicalCatalog({
+        canonFiles: [makeFile('empty_png', { opaquePixelCount: 0 })],
+        rawSheets: [],
+        overrides: {},
+        usageMap: new Map()
+      })
+    ).toThrow(/Empty transparent PNG/);
+  });
+
+  it('Virtual Override Guardrail Path: validates sourceAssetId constraints and compiles valid virtual flips', () => {
+    const baseFile: DiscoveredCanonFile = {
+      id: 'poke_bench_v_left',
+      category: 'props',
+      filename: 'poke_bench_v_left.png',
+      relativePosixPath: 'test_aventura/assets/canon/props/poke_bench_v_left.png',
+      pixelWidth: 32,
+      pixelHeight: 64,
+      opaquePixelCount: 512
+    };
+
+    // Valid virtual flip compiles cleanly and inherits runtimePath & dimensions
+    const valid = compileCanonicalCatalog({
+      canonFiles: [baseFile],
+      rawSheets: [],
+      overrides: {
+        poke_bench_v_right: { sourceAssetId: 'poke_bench_v_left', flipX: true }
+      },
+      usageMap: new Map([['poke_bench_v_right', ['test_aventura/logic/map/parcelCityComposer.ts']]])
+    });
+    const virtualEntry = valid.entries.find((e) => e.id === 'poke_bench_v_right');
+    expect(virtualEntry).toBeDefined();
+    expect(virtualEntry?.sourceAssetId).toBe('poke_bench_v_left');
+    expect(virtualEntry?.flipX).toBe(true);
+    expect(virtualEntry?.runtimePath).toBe('canon/props/poke_bench_v_left.png');
+    expect(virtualEntry?.usageStatus).toBe('used');
+
+    // Missing sourceAssetId
+    expect(() =>
+      compileCanonicalCatalog({
+        canonFiles: [baseFile],
+        rawSheets: [],
+        overrides: {
+          ghost_flip: { sourceAssetId: 'nonexistent_base', flipX: true }
+        },
+        usageMap: new Map()
+      })
+    ).toThrow(/missing physical sourceAssetId/);
+
+    // Missing flipX/flipY flags
+    expect(() =>
+      compileCanonicalCatalog({
+        canonFiles: [baseFile],
+        rawSheets: [],
+        overrides: {
+          no_flip_virtual: { sourceAssetId: 'poke_bench_v_left' }
+        },
+        usageMap: new Map()
+      })
+    ).toThrow(/must enable at least one of flipX/);
+
+    // Self-referencing virtual override
+    expect(() =>
+      compileCanonicalCatalog({
+        canonFiles: [baseFile],
+        rawSheets: [],
+        overrides: {
+          self_ref: { sourceAssetId: 'self_ref', flipX: true }
+        },
+        usageMap: new Map()
+      })
+    ).toThrow(/cannot reference itself/);
+
+    // Physical collision (virtual override shares ID with physical PNG)
+    expect(() =>
+      compileCanonicalCatalog({
+        canonFiles: [baseFile],
+        rawSheets: [],
+        overrides: {
+          poke_bench_v_left: { sourceAssetId: 'poke_bench_v_left', flipX: true }
+        },
+        usageMap: new Map()
+      })
+    ).toThrow(/collides with a physical PNG/);
+
+    // Chained virtual override (virtual -> virtual -> physical)
+    expect(() =>
+      compileCanonicalCatalog({
+        canonFiles: [baseFile],
+        rawSheets: [],
+        overrides: {
+          poke_bench_v_right: { sourceAssetId: 'poke_bench_v_left', flipX: true },
+          poke_bench_v_chained: { sourceAssetId: 'poke_bench_v_right', flipY: true }
+        },
+        usageMap: new Map()
+      })
+    ).toThrow(/cannot chain onto virtual asset/);
+
+    // Blacklisted sourceAssetId
+    expect(() =>
+      compileCanonicalCatalog({
+        canonFiles: [baseFile],
+        rawSheets: [],
+        overrides: {
+          poke_bench_v_left: { blacklistedReason: 'Deprecated sprite' },
+          poke_bench_v_right: { sourceAssetId: 'poke_bench_v_left', flipX: true }
+        },
+        usageMap: new Map()
+      })
+    ).toThrow(/cannot reference blacklisted sourceAssetId/);
+  });
+
   it('Idempotency Path: double compilation produces byte-identical TypeScript output', () => {
     const input = {
       canonFiles: [
@@ -200,15 +417,76 @@ describe('Live Repository Canonical Asset SSoT Contract', () => {
       }
     }
 
-    expect(CANONICAL_ASSETS_MANIFEST).toHaveLength(diskIds.size);
+    const physicalEntries = CANONICAL_ASSETS_MANIFEST.filter((e) => !e.sourceAssetId);
+    const virtualEntries = CANONICAL_ASSETS_MANIFEST.filter((e) => Boolean(e.sourceAssetId));
+
+    expect(physicalEntries).toHaveLength(diskIds.size);
     for (const entry of CANONICAL_ASSETS_MANIFEST) {
       const absPath = path.resolve(process.cwd(), 'test_aventura/assets', entry.runtimePath);
       expect(fs.existsSync(absPath), `Manifest entry missing on disk: ${entry.runtimePath}`).toBe(
         true
       );
+      if (entry.sourceAssetId) {
+        expect(
+          diskIds.has(entry.sourceAssetId),
+          `Virtual entry "${entry.id}" must reference physical sourceAssetId "${entry.sourceAssetId}"`
+        ).toBe(true);
+        expect(Boolean(entry.flipX || entry.flipY)).toBe(true);
+      }
     }
+    expect(virtualEntries.length).toBeGreaterThan(0);
+
+    const legacyManifestPath = path.resolve(
+      process.cwd(),
+      'test_aventura/data/map/canonical_assets_manifest.json'
+    );
+    expect(fs.existsSync(legacyManifestPath)).toBe(false);
 
     expect(RAW_SHEETS_CATALOG.length).toBeGreaterThan(100);
+  });
+
+  it('guarantees zero duplicate PNGs, zero exact mirror PNGs, and zero empty PNGs in test_aventura/assets/canon/', () => {
+    const canonRoot = path.resolve(process.cwd(), 'test_aventura/assets/canon');
+    const seenFileSha = new Map<string, string>();
+    const seenRgbaSha = new Map<string, string>();
+    const seenFlipX = new Map<string, string>();
+    const seenFlipY = new Map<string, string>();
+    const seenFlipXY = new Map<string, string>();
+    let scannedCount = 0;
+
+    for (const cat of CANONICAL_ASSET_CATEGORIES) {
+      const catDir = path.join(canonRoot, cat);
+      for (const file of fs.readdirSync(catDir).sort()) {
+        if (!file.endsWith('.png')) continue;
+        const rel = `${cat}/${file}`;
+        const bytes = fs.readFileSync(path.join(catDir, file));
+        const hashes = computePngPixelHashes(bytes, rel);
+        scannedCount++;
+
+        expect(hashes.opaquePixelCount, `Empty 0%-opaque PNG found: ${rel}`).toBeGreaterThan(0);
+
+        const dupFile = seenFileSha.get(hashes.fileSha256);
+        expect(dupFile, `Duplicate fileSha256: ${rel} === ${dupFile}`).toBeUndefined();
+        seenFileSha.set(hashes.fileSha256, rel);
+
+        const dupRgba = seenRgbaSha.get(hashes.rgbaSha256);
+        expect(dupRgba, `Duplicate rgbaSha256: ${rel} === ${dupRgba}`).toBeUndefined();
+        seenRgbaSha.set(hashes.rgbaSha256, rel);
+
+        const mirrorX = seenFlipX.get(hashes.rgbaSha256);
+        expect(mirrorX, `Exact flipX mirror PNG: ${rel} <-> ${mirrorX}`).toBeUndefined();
+        const mirrorY = seenFlipY.get(hashes.rgbaSha256);
+        expect(mirrorY, `Exact flipY mirror PNG: ${rel} <-> ${mirrorY}`).toBeUndefined();
+        const mirrorXY = seenFlipXY.get(hashes.rgbaSha256);
+        expect(mirrorXY, `Exact flipXY mirror PNG: ${rel} <-> ${mirrorXY}`).toBeUndefined();
+
+        if (!seenFlipX.has(hashes.flipXSha256)) seenFlipX.set(hashes.flipXSha256, rel);
+        if (!seenFlipY.has(hashes.flipYSha256)) seenFlipY.set(hashes.flipYSha256, rel);
+        if (!seenFlipXY.has(hashes.flipXYSha256)) seenFlipXY.set(hashes.flipXYSha256, rel);
+      }
+    }
+
+    expect(scannedCount).toBeGreaterThan(0);
   });
 
   it('guarantees every sprite emitted by Continent Studio (seed #42, 128x128) resolves via canonical SSoT and is never blacklisted', () => {

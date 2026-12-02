@@ -22,8 +22,10 @@ import { areAllTileImagesCached, getImageCache, preloadTileImages } from './canv
 import {
   computeLodVisibleChunkRange,
   DETAIL_CHUNK_TILES,
+  downsampleRegionalToContinentChunk,
+  LOD_OVERSCAN_TILES_BY_TIER,
   LOD_TIER_SPECS,
-  rasterizeSimplifiedLodChunk,
+  rasterizeMipmapLodChunk,
   selectViewportLodTier,
   VIEWPORT_LOD_TIERS,
   type ViewportLodTier
@@ -83,6 +85,9 @@ interface CachedChunkEntry {
   readonly tileW: number;
   readonly tileH: number;
   readonly canvas: HTMLCanvasElement;
+  readonly isPlaceholder?: boolean;
+  readonly placeholderVersion?: string;
+  readonly placeholderCacheSize?: number;
 }
 
 function getChunkCacheKey(cx: number, cy: number): string {
@@ -203,8 +208,11 @@ export class ChunkedMapViewportEngine {
   };
   private readonly maxBaseCachedChunks: number;
   private generationToken = 0;
+  private imageCacheRevision = 0;
+  private regionalRealArtVersion = 0;
   private isPreloadingImages = false;
   private readonly pendingPreloadQueue = new Set<string>();
+  private readonly attemptedPreloadFiles = new Set<string>();
   private readonly onImagesReady?: () => void;
 
   public constructor(options?: {
@@ -222,6 +230,7 @@ export class ChunkedMapViewportEngine {
   ): void {
     this.generationToken += 1;
     this.pendingPreloadQueue.clear();
+    this.attemptedPreloadFiles.clear();
     this.continent = continent;
     this.layers = layers;
     this.rawPreviewBuffer = rawPreviewBuffer ?? null;
@@ -247,7 +256,7 @@ export class ChunkedMapViewportEngine {
     let invalidated = 0;
     for (const tier of VIEWPORT_LOD_TIERS) {
       const spec = LOD_TIER_SPECS[tier];
-      const overscan = tier === 'detail' ? CHUNK_OVERSCAN_TILES : 1;
+      const overscan = tier === 'detail' ? CHUNK_OVERSCAN_TILES : LOD_OVERSCAN_TILES_BY_TIER[tier];
       const coords = computeChunkCoordsForBounds(
         bounds,
         this.continent.width,
@@ -281,6 +290,8 @@ export class ChunkedMapViewportEngine {
 
   public dispose(): void {
     this.generationToken += 1;
+    this.pendingPreloadQueue.clear();
+    this.attemptedPreloadFiles.clear();
     this.clearCache();
     if (this.previewScratchCanvas) {
       releaseCanvasMemory(this.previewScratchCanvas);
@@ -456,12 +467,103 @@ export class ChunkedMapViewportEngine {
     return { cx, cy, tileW, tileH, canvas: chunkCanvas };
   }
 
+  private getLodUpgradeVersionKey(): string {
+    return `${this.imageCacheRevision}:${getImageCache().size}:${this.regionalRealArtVersion}`;
+  }
+
+  private shouldAttemptPlaceholderUpgrade(entry: CachedChunkEntry): boolean {
+    if (!entry.isPlaceholder) return false;
+    const currentVersion = this.getLodUpgradeVersionKey();
+    if (entry.placeholderVersion === currentVersion) return false;
+    if (this.isPreloadingImages && entry.placeholderCacheSize === getImageCache().size) {
+      return false;
+    }
+    return true;
+  }
+
+  private storeChunkEntry(
+    tier: ViewportLodTier,
+    key: string,
+    entry: CachedChunkEntry
+  ): CachedChunkEntry {
+    const cache = this.lodChunkCaches[tier];
+    const existing = cache.get(key);
+    if (existing) {
+      if (existing.isPlaceholder && entry.isPlaceholder) {
+        releaseCanvasMemory(entry.canvas);
+        const updated: CachedChunkEntry = {
+          ...existing,
+          placeholderVersion: entry.placeholderVersion,
+          placeholderCacheSize: entry.placeholderCacheSize
+        };
+        cache.set(key, updated);
+        return updated;
+      }
+      releaseCanvasMemory(existing.canvas);
+    }
+    cache.set(key, entry);
+    if (tier === 'regional' && !entry.isPlaceholder) {
+      this.regionalRealArtVersion += 1;
+    }
+    return entry;
+  }
+
+  private rasterizeLodTierChunk(
+    tier: ViewportLodTier,
+    cx: number,
+    cy: number,
+    missingImagesOut: Set<string>
+  ): CachedChunkEntry | null {
+    const continent = this.continent;
+    const layers = this.layers;
+    if (!continent || !layers) return null;
+
+    if (tier === 'detail') {
+      return this.rasterizeChunkSync(cx, cy, missingImagesOut);
+    }
+
+    if (tier === 'continent') {
+      const downsampled = downsampleRegionalToContinentChunk({
+        cx,
+        cy,
+        continentWidth: continent.width,
+        continentHeight: continent.height,
+        regionalCache: this.lodChunkCaches.regional
+      });
+      if (downsampled) {
+        return downsampled;
+      }
+    }
+
+    const rasterized = rasterizeMipmapLodChunk({
+      cx,
+      cy,
+      spec: LOD_TIER_SPECS[tier],
+      continent,
+      layers,
+      missingImagesOut
+    });
+    if (!rasterized) return null;
+    if (rasterized.isPlaceholder) {
+      return {
+        ...rasterized,
+        placeholderVersion: this.getLodUpgradeVersionKey(),
+        placeholderCacheSize: getImageCache().size
+      };
+    }
+    return rasterized;
+  }
+
   private triggerAsyncImagePreload(missingImages: ReadonlySet<string>): void {
     if (missingImages.size === 0) return;
+    const imgCache = getImageCache();
     for (const file of missingImages) {
-      this.pendingPreloadQueue.add(file);
+      if (!imgCache.has(file) && !this.attemptedPreloadFiles.has(file)) {
+        this.attemptedPreloadFiles.add(file);
+        this.pendingPreloadQueue.add(file);
+      }
     }
-    if (this.isPreloadingImages) return;
+    if (this.pendingPreloadQueue.size === 0 || this.isPreloadingImages) return;
     this.flushPendingImagePreloadQueue();
   }
 
@@ -473,6 +575,7 @@ export class ChunkedMapViewportEngine {
     this.isPreloadingImages = true;
     void preloadTileImages(batch).finally(() => {
       this.isPreloadingImages = false;
+      this.imageCacheRevision += 1;
       if (token !== this.generationToken) {
         this.pendingPreloadQueue.clear();
         return;
@@ -518,7 +621,7 @@ export class ChunkedMapViewportEngine {
 
   /**
    * Pre-warms a halo of chunks surrounding the visible viewport ONLY in the currently
-   * active LOD tier so zoomed-out overview pans never prewarm detail PNGs.
+   * active LOD tier (upgrading placeholders when mipmap sprites become ready).
    */
   public prewarmVisibleOverscan(
     camera: ViewportCameraState,
@@ -548,7 +651,8 @@ export class ChunkedMapViewportEngine {
     const ringCoords: ChunkCoord[] = [];
     for (let cy = minCy; cy <= maxCy; cy++) {
       for (let cx = minCx; cx <= maxCx; cx++) {
-        if (!cache.has(getChunkCacheKey(cx, cy))) {
+        const existing = cache.get(getChunkCacheKey(cx, cy));
+        if (!existing || this.shouldAttemptPlaceholderUpgrade(existing)) {
           ringCoords.push({ cx, cy });
         }
       }
@@ -558,26 +662,27 @@ export class ChunkedMapViewportEngine {
       return this.prewarmDetailChunkList(ringCoords, budgetMs);
     }
 
+    const missingImages = new Set<string>();
     const startMs = performance.now();
     let warmed = 0;
+    let remaining = 0;
     for (let i = 0; i < ringCoords.length; i++) {
       if (warmed > 0 && performance.now() - startMs >= budgetMs) {
-        return ringCoords.length - i;
+        remaining = ringCoords.length - i;
+        break;
       }
       const coord = ringCoords[i]!;
-      const fresh = rasterizeSimplifiedLodChunk({
-        cx: coord.cx,
-        cy: coord.cy,
-        spec,
-        continent,
-        layers
-      });
+      const fresh = this.rasterizeLodTierChunk(tier, coord.cx, coord.cy, missingImages);
       if (fresh) {
-        cache.set(getChunkCacheKey(coord.cx, coord.cy), fresh);
+        this.storeChunkEntry(tier, getChunkCacheKey(coord.cx, coord.cy), fresh);
         warmed += 1;
       }
     }
-    return 0;
+
+    if (missingImages.size > 0) {
+      this.triggerAsyncImagePreload(missingImages);
+    }
+    return remaining;
   }
 
   /**
@@ -651,6 +756,61 @@ export class ChunkedMapViewportEngine {
     return false;
   }
 
+  private hasUncachedChunksInRange(
+    cache: ReadonlyMap<string, CachedChunkEntry>,
+    range: ChunkRange
+  ): boolean {
+    for (let cy = range.minCy; cy <= range.maxCy; cy++) {
+      for (let cx = range.minCx; cx <= range.maxCx; cx++) {
+        if (!cache.has(getChunkCacheKey(cx, cy))) {
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+
+  private drawCachedChunksAndCollectPending(
+    ctx: CanvasRenderingContext2D,
+    cache: Map<string, CachedChunkEntry>,
+    range: ChunkRange,
+    camera: ViewportCameraState,
+    chunkTiles: number
+  ): { readonly cachedHits: number; readonly pendingCoords: readonly ChunkCoord[] } {
+    const pendingCoords: ChunkCoord[] = [];
+    let cachedHits = 0;
+
+    for (let cy = range.minCy; cy <= range.maxCy; cy++) {
+      for (let cx = range.minCx; cx <= range.maxCx; cx++) {
+        const key = getChunkCacheKey(cx, cy);
+        const cached = cache.get(key);
+        if (cached) {
+          cache.delete(key);
+          cache.set(key, cached);
+          const dest = computeSeamlessChunkDestRect(
+            cx,
+            cy,
+            cached.tileW,
+            cached.tileH,
+            camera.panX,
+            camera.panY,
+            camera.zoom,
+            chunkTiles
+          );
+          ctx.drawImage(cached.canvas, dest.dx, dest.dy, dest.dw, dest.dh);
+          cachedHits += 1;
+          if (this.shouldAttemptPlaceholderUpgrade(cached)) {
+            pendingCoords.push({ cx, cy });
+          }
+        } else {
+          pendingCoords.push({ cx, cy });
+        }
+      }
+    }
+
+    return { cachedHits, pendingCoords };
+  }
+
   /**
    * Renders the visible continent viewport onto a viewport-sized canvas using
    * the optimal 3-tier spatial LOD (`detail`, `regional`, `continent`) so drawn chunks
@@ -689,7 +849,11 @@ export class ChunkedMapViewportEngine {
     }
 
     ctx.setTransform(safeDpr, 0, 0, safeDpr, 0, 0);
-    ctx.imageSmoothingEnabled = false;
+    const enableSmoothing = activeLod !== 'detail';
+    ctx.imageSmoothingEnabled = enableSmoothing;
+    if (enableSmoothing) {
+      ctx.imageSmoothingQuality = 'medium';
+    }
     ctx.fillStyle = OCEAN_VOID_FILL_HEX;
     ctx.fillRect(0, 0, camera.viewportWidth, camera.viewportHeight);
 
@@ -711,89 +875,50 @@ export class ChunkedMapViewportEngine {
     }
 
     const visibleChunks = (range.maxCx - range.minCx + 1) * (range.maxCy - range.minCy + 1);
-    const missingCoords: ChunkCoord[] = [];
-    let cachedHits = 0;
-
-    let hasUncached = false;
-    for (let cy = range.minCy; cy <= range.maxCy && !hasUncached; cy++) {
-      for (let cx = range.minCx; cx <= range.maxCx; cx++) {
-        if (!cache.has(getChunkCacheKey(cx, cy))) {
-          hasUncached = true;
-          break;
-        }
-      }
-    }
-
-    if (hasUncached) {
+    if (this.hasUncachedChunksInRange(cache, range)) {
       this.drawPreviewBackdrop(ctx, camera, continent);
       this.drawCoarserCachedFallback(ctx, camera, continent, activeLod);
     }
 
-    for (let cy = range.minCy; cy <= range.maxCy; cy++) {
-      for (let cx = range.minCx; cx <= range.maxCx; cx++) {
-        const key = getChunkCacheKey(cx, cy);
-        const cached = cache.get(key);
-        if (cached) {
-          cache.delete(key);
-          cache.set(key, cached);
-          const dest = computeSeamlessChunkDestRect(
-            cx,
-            cy,
-            cached.tileW,
-            cached.tileH,
-            camera.panX,
-            camera.panY,
-            camera.zoom,
-            spec.chunkTiles
-          );
-          ctx.drawImage(cached.canvas, dest.dx, dest.dy, dest.dw, dest.dh);
-          cachedHits += 1;
-        } else {
-          missingCoords.push({ cx, cy });
-        }
-      }
-    }
+    const { cachedHits, pendingCoords } = this.drawCachedChunksAndCollectPending(
+      ctx,
+      cache,
+      range,
+      camera,
+      spec.chunkTiles
+    );
 
     const missingImages = new Set<string>();
     const startMs = performance.now();
     let rasterizedNow = 0;
-    let remainingMissing = missingCoords.length;
+    let remainingPending = pendingCoords.length;
 
-    for (let i = 0; i < missingCoords.length; i++) {
+    for (let i = 0; i < pendingCoords.length; i++) {
       if (rasterizedNow > 0 && performance.now() - startMs >= CHUNK_FRAME_BUDGET_MS) {
         break;
       }
-      const coord = missingCoords[i]!;
-      const entry =
-        activeLod === 'detail'
-          ? this.rasterizeChunkSync(coord.cx, coord.cy, missingImages)
-          : rasterizeSimplifiedLodChunk({
-              cx: coord.cx,
-              cy: coord.cy,
-              spec,
-              continent,
-              layers
-            });
+      const coord = pendingCoords[i]!;
+      const entry = this.rasterizeLodTierChunk(activeLod, coord.cx, coord.cy, missingImages);
       if (entry) {
-        cache.set(getChunkCacheKey(coord.cx, coord.cy), entry);
+        const stored = this.storeChunkEntry(activeLod, getChunkCacheKey(coord.cx, coord.cy), entry);
         const dest = computeSeamlessChunkDestRect(
           coord.cx,
           coord.cy,
-          entry.tileW,
-          entry.tileH,
+          stored.tileW,
+          stored.tileH,
           camera.panX,
           camera.panY,
           camera.zoom,
           spec.chunkTiles
         );
-        ctx.drawImage(entry.canvas, dest.dx, dest.dy, dest.dw, dest.dh);
+        ctx.drawImage(stored.canvas, dest.dx, dest.dy, dest.dw, dest.dh);
         rasterizedNow += 1;
-        remainingMissing -= 1;
+        remainingPending -= 1;
       }
     }
 
     this.evictLruIfNeeded(activeLod, visibleChunks + EXTRA_VISIBLE_CACHE_HEADROOM);
-    if (activeLod === 'detail' && missingImages.size > 0) {
+    if (missingImages.size > 0) {
       this.triggerAsyncImagePreload(missingImages);
     }
 
@@ -802,8 +927,8 @@ export class ChunkedMapViewportEngine {
       visibleChunks,
       cachedHits,
       rasterizedNow,
-      pendingChunks: remainingMissing,
-      loadingImages: activeLod === 'detail' && (missingImages.size > 0 || this.isPreloadingImages)
+      pendingChunks: remainingPending,
+      loadingImages: this.isPreloadingImages
     };
   }
 

@@ -387,7 +387,9 @@ describe('multiMapAuditFixes (10-Continent Audit Suite)', () => {
       wild2
     );
 
-    const viridianTrees = blit2.instructions.filter((i) => i.filename.includes('viridian'));
+    const viridianTrees = blit2.instructions.filter(
+      (i) => i.filename === 'poke_tree_oak_clean.png' || i.filename === 'poke_tree_pine_small.png'
+    );
     expect(viridianTrees.length).toBeGreaterThanOrEqual(8);
   });
 
@@ -439,8 +441,7 @@ describe('multiMapAuditFixes (10-Continent Audit Suite)', () => {
     const fs = await import('node:fs');
 
     const rockFiles = [
-      'test_aventura/assets/canon/props/poke_rock_stone_gray_medium.png',
-      'test_aventura/assets/canon/props/poke_boulder_large.png',
+      'test_aventura/assets/canon/props/poke_rock_boulder.png',
       'test_aventura/assets/canon/props/poke_rock_boulder_brown_large.png',
       'test_aventura/assets/canon/props/poke_rock_boulder_mossy_1.png',
       'test_aventura/assets/canon/props/poke_rock_boulder_mossy_2.png'

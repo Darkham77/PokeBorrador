@@ -281,7 +281,10 @@ describe('Block 8: Visual Polish — Organic >=2-Wide Lakes, Uncut Horizontal Br
     ] as const;
 
     for (const file of deckBorderFiles) {
-      const tilesPng = decodePngRgba(`test_aventura/assets/canon/infrastructure/${file}`);
+      const resolvedUrl = resolveCanonicalAssetUrl(file);
+      expect(resolvedUrl, `${file} must be registered in canonical manifest`).toBeDefined();
+      const rel = resolvedUrl!.replace(/^\//, '');
+      const tilesPng = decodePngRgba(rel);
       const bounds = getOpaqueBounds(tilesPng);
       expect(bounds.minX, `${file} minX must be full-bleed (0)`).toBe(0);
       expect(bounds.maxX, `${file} maxX must be full-bleed (31)`).toBe(31);
@@ -709,7 +712,7 @@ describe('Block 8: Visual Polish — Organic >=2-Wide Lakes, Uncut Horizontal Br
         buildingFootprintMask: bMask,
         addBlit: (file, px, py) => {
           const key = `${Math.round(px / 32)}_${Math.round(py / 32)}`;
-          if (file.startsWith('poke_path_dirt_') || file === 'poke_dirt_path.png') {
+          if (file.startsWith('poke_path_dirt_') || file === 'poke_sand_water_center.png') {
             dirtBlits.set(key, file);
           } else if (file.startsWith('poke_sand_')) {
             sandPlazaBlits.set(key, file);
@@ -790,11 +793,9 @@ describe('Block 8: Visual Polish — Organic >=2-Wide Lakes, Uncut Horizontal Br
 
     // 1. Verify every halo asset exists, is indexed, and contains ONLY #b8e0a0 or transparent pixels
     for (const file of expectedHaloFiles) {
-      expect(
-        resolveCanonicalAssetUrl(file),
-        `${file} must be registered in canonicalAssetsManifest.ts`
-      ).toBeDefined();
-      const rel = `test_aventura/assets/canon/roads/${file}`;
+      const resolvedUrl = resolveCanonicalAssetUrl(file);
+      expect(resolvedUrl, `${file} must be registered in canonicalAssetsManifest.ts`).toBeDefined();
+      const rel = resolvedUrl!.replace(/^\//, '');
       expect(existsSync(path.resolve(process.cwd(), rel)), `${rel} must exist`).toBe(true);
       const png = decodePngRgba(rel);
       expect(png.width).toBe(32);

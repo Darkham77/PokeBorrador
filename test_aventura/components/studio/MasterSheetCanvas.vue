@@ -9,7 +9,7 @@
  *   2. Smooth pan & zoom (1x to 8x) with mouse wheel, buttons, and pointer drag.
  *   3. Superimposed vector boxes for all registered manifest assets (green).
  *   4. Native 16px GBA grid snapping selection tool with live HUD reporting.
- *   5. Automated JSON generator for canonical_assets_manifest.json.
+ *   5. Automated JSON generator for assetOverrides.json / canonicalAssetsManifest.json.
  */
 
 import { gsap } from 'gsap';

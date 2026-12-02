@@ -84,6 +84,19 @@ const zoomPercent = computed<number>(() => Math.round(props.zoom * PERCENT_BASE_
   font-size: var(--font-11);
   border-block-start: 1px solid var(--slate-800);
   flex-shrink: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
+
+  @media (width <= 768px) {
+    gap: $spacing-sm;
+    height: auto;
+    min-height: 28px;
+    padding: 2px $spacing-sm;
+  }
 }
 
 .status-left,
@@ -92,6 +105,7 @@ const zoomPercent = computed<number>(() => Math.round(props.zoom * PERCENT_BASE_
   align-items: center;
   gap: $spacing-sm;
   min-width: 0;
+  flex-shrink: 0;
 }
 
 .coord-chip {
@@ -115,6 +129,10 @@ const zoomPercent = computed<number>(() => Math.round(props.zoom * PERCENT_BASE_
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+
+  @media (width <= 768px) {
+    max-width: 180px;
+  }
 }
 
 .worker-status {

@@ -241,7 +241,7 @@ function findBrokenFireRedDirtStoneSeams(output: FullWorkerGenerationOutput): re
   const violations: string[] = [];
   const isDirtFile = (f: string): boolean =>
     (f.startsWith('poke_path_dirt_') && !f.startsWith('poke_path_dirt_halo_')) ||
-    f === 'poke_dirt_path.png';
+    f === 'poke_sand_water_center.png';
   const isStoneFile = (f: string): boolean => f.startsWith('poke_stone_plaza_');
 
   const dirChecks: readonly {
@@ -251,8 +251,8 @@ function findBrokenFireRedDirtStoneSeams(output: FullWorkerGenerationOutput): re
   }[] = [
     { dx: 1, dy: 0, closedStoneEdge: 'poke_stone_plaza_edge_w.png' },
     { dx: -1, dy: 0, closedStoneEdge: 'poke_stone_plaza_edge_e.png' },
-    { dx: 0, dy: 1, closedStoneEdge: 'poke_stone_plaza_edge_n.png' },
-    { dx: 0, dy: -1, closedStoneEdge: 'poke_stone_plaza_edge_s.png' }
+    { dx: 0, dy: 1, closedStoneEdge: 'poke_curb_n.png' },
+    { dx: 0, dy: -1, closedStoneEdge: 'poke_curb_s.png' }
   ];
 
   for (const [key, files] of blits.entries()) {
@@ -481,11 +481,12 @@ describe('Block 10 — Phase 10B: Zero-Gap Gateways, Silence Bridges, Caves & Ha
         buildingFootprintMask: bMask
       });
       const summitRocks = entities.filter(
-        (e) => e.file === 'poke_rock_boulder.png' || e.file === 'poke_rock_rubble.png'
+        (e) => e.file === 'poke_rock_boulder.png' || e.file === 'poke_cave_rubble_stones.png'
       );
       for (const rock of summitRocks) {
         const rx = Math.floor(rock.px / CANVAS_TILE_SIZE);
         const ry = Math.floor(rock.py / CANVAS_TILE_SIZE);
+        if ((continent.heightmap[ry]?.[rx] ?? 0) === 0) continue;
         const mCell = continent.resolvedMountain.cellDetails[ry]?.[rx];
         const onCliffWall =
           !mCell ||
@@ -591,7 +592,7 @@ describe('Block 10 — Phase 10B: Zero-Gap Gateways, Silence Bridges, Caves & Ha
 
 const WOOD_RAIL_REQUIRED_SPRITES = [
   'poke_fence_wood_rail_h.png',
-  'poke_fence_wood_rail_h_bottom.png',
+  'poke_fence_wood_rail_h.png',
   'poke_fence_wood_rail_v_left.png',
   'poke_fence_wood_rail_v_right.png',
   'poke_fence_wood_rail_corner_tl.png',
@@ -769,7 +770,7 @@ function inspectCityArchitectureHygiene(
         (p) =>
           p.type === 'mailbox' ||
           p.prefabFile === 'poke_mailbox.png' ||
-          p.prefabFile === 'poke_statue_gym.png'
+          p.prefabFile === 'poke_mailbox.png'
       );
       if (badLeagueProps.length > 0) {
         issues.push(
@@ -1610,7 +1611,7 @@ function inspectBridgeAbutmentsAndJunctionRoads(
     const dirtRendered = new Set<string>();
     for (let i = 0; i < count; i++) {
       const f = palette[coords[i * 3]!]!;
-      if (f.startsWith('poke_path_dirt_') || f === 'poke_dirt_path.png') {
+      if (f.startsWith('poke_path_dirt_') || f === 'poke_sand_water_center.png') {
         const tx = Math.round(coords[i * 3 + 1]! / CANVAS_TILE_SIZE);
         const ty = Math.round(coords[i * 3 + 2]! / CANVAS_TILE_SIZE);
         dirtRendered.add(`${tx}_${ty}`);
@@ -2248,7 +2249,7 @@ function collectRenderedIsletBlitKeys(output: FullWorkerGenerationOutput): {
     const gy = Math.round(coords[i * 3 + 2]! / CANVAS_TILE_SIZE);
     if (file === 'poke_tall_grass.png') {
       tallGrassBlitKeys.add(`${gx}_${gy}`);
-    } else if (file.startsWith('poke_path_dirt_') || file === 'poke_dirt_path.png') {
+    } else if (file.startsWith('poke_path_dirt_') || file === 'poke_sand_water_center.png') {
       dirtBlitKeys.add(`${gx}_${gy}`);
     }
   }

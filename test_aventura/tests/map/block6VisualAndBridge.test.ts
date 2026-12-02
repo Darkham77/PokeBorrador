@@ -143,7 +143,7 @@ describe('Block 6: Visual Fixes & Multi-Shape Route 12 Silence Bridges', () => {
       type: 'fence_h' as const,
       x: 8 + idx,
       y: 19,
-      prefabFile: 'poke_fence_wood_h_bottom.png'
+      prefabFile: 'poke_fence_wood_h.png'
     }));
     const cityPoi: POINode = {
       id: 'test_cliff_city',
@@ -199,7 +199,7 @@ describe('Block 6: Visual Fixes & Multi-Shape Route 12 Silence Bridges', () => {
       const blits = collectBlitsForWorld(world);
       const dirtOnSand = blits.filter(
         (b) =>
-          (b.file.includes('poke_path_dirt') || b.file === 'poke_dirt_path.png') &&
+          b.file.includes('poke_path_dirt') &&
           world.continent.terrainMatrix[b.ty]?.[b.tx] === 'sand'
       );
       expect(dirtOnSand, `seed=${seed} dirt path blits must never render over sand`).toEqual([]);

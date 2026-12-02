@@ -82,8 +82,8 @@ const countsByLayer = computed<Readonly<Record<MapLayerId, number | null>>>(() =
 <template>
   <section class="layers-tab" aria-label="Capas del mapa">
     <p class="tab-intro">
-      Oculta capas con <strong>👁️</strong> o bloquéalas con <strong>🔒</strong> para editar con
-      precisión sin mover otros elementos.
+      Oculta capas con <span class="emoji">👁️</span> o bloquéalas con
+      <span class="emoji">🔒</span> para editar con precisión sin mover otros elementos.
     </p>
 
     <ul class="layer-list">
@@ -104,7 +104,7 @@ const countsByLayer = computed<Readonly<Record<MapLayerId, number | null>>>(() =
           :title="store.layerConfigs[row.id].visible ? 'Ocultar capa' : 'Mostrar capa'"
           @click="store.toggleLayerVisible(row.id)"
         >
-          {{ store.layerConfigs[row.id].visible ? '👁️' : '🚫' }}
+          <span class="emoji">{{ store.layerConfigs[row.id].visible ? '👁️' : '🚫' }}</span>
         </button>
 
         <button
@@ -115,12 +115,12 @@ const countsByLayer = computed<Readonly<Record<MapLayerId, number | null>>>(() =
           :title="store.layerConfigs[row.id].locked ? 'Desbloquear capa' : 'Bloquear selección'"
           @click="store.toggleLayerLocked(row.id)"
         >
-          {{ store.layerConfigs[row.id].locked ? '🔒' : '🔓' }}
+          <span class="emoji">{{ store.layerConfigs[row.id].locked ? '🔒' : '🔓' }}</span>
         </button>
 
         <div class="layer-meta">
           <span class="layer-name">
-            <span>{{ row.icon }}</span>
+            <span class="emoji">{{ row.icon }}</span>
             <span>{{ row.label }}</span>
           </span>
           <span class="layer-desc">{{ row.description }}</span>
@@ -196,6 +196,11 @@ const countsByLayer = computed<Readonly<Record<MapLayerId, number | null>>>(() =
   &.locked {
     background: Rgb(245 158 11 / 18%);
     border-color: var(--amber);
+  }
+
+  @media (width <= 768px) {
+    width: 36px;
+    height: 36px;
   }
 }
 

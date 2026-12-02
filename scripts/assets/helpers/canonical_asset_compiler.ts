@@ -91,11 +91,15 @@ const doorOffsetSchema = v.object({
 
 const assetOverrideSchema = v.object({
   name: v.optional(v.pipe(v.string(), v.minLength(1))),
+  category: v.optional(v.picklist(CANONICAL_ASSET_CATEGORIES)),
   sourceImage: v.optional(v.pipe(v.string(), v.minLength(1))),
   sourceRect: v.optional(sourceRectSchema),
   doorOffsets: v.optional(v.array(doorOffsetSchema)),
   collisionMask: v.optional(v.array(v.array(v.pipe(v.number(), v.integer(), v.minValue(0))))),
-  blacklistedReason: v.optional(v.pipe(v.string(), v.minLength(1)))
+  blacklistedReason: v.optional(v.pipe(v.string(), v.minLength(1))),
+  sourceAssetId: v.optional(v.pipe(v.string(), v.minLength(1))),
+  flipX: v.optional(v.boolean()),
+  flipY: v.optional(v.boolean())
 });
 
 const overridesMapSchema = v.record(v.string(), assetOverrideSchema);
@@ -107,6 +111,12 @@ export interface DiscoveredCanonFile {
   readonly relativePosixPath: string;
   readonly pixelWidth: number;
   readonly pixelHeight: number;
+  readonly fileSha256?: string;
+  readonly rgbaSha256?: string;
+  readonly flipXSha256?: string;
+  readonly flipYSha256?: string;
+  readonly flipXYSha256?: string;
+  readonly opaquePixelCount?: number;
 }
 
 export interface DiscoveredRawSheet {
@@ -299,45 +309,196 @@ function formatRawSheetLabel(filename: string): string {
     .join(' ');
 }
 
-/**
- * Pure SSoT compiler combining discovered PNG files, curated sidecar overrides,
- * raw master sheets, and generator usage references into sorted typed catalogs.
- */
-export function compileCanonicalCatalog(
-  input: CompileCanonicalCatalogInput
-): CompiledCanonicalCatalog {
-  const seenIds = new Map<string, string>();
-  const categoryOrder = new Map<CanonicalAssetCategory, number>(
-    CANONICAL_ASSET_CATEGORIES.map((c, idx) => [c, idx])
-  );
+function checkPhysicalPixelGuardrails(
+  file: DiscoveredCanonFile,
+  seenFileHashes: Map<string, DiscoveredCanonFile>,
+  seenRgbaHashes: Map<string, DiscoveredCanonFile>,
+  seenFlipXHashes: Map<string, DiscoveredCanonFile>,
+  seenFlipYHashes: Map<string, DiscoveredCanonFile>,
+  seenFlipXYHashes: Map<string, DiscoveredCanonFile>
+): void {
+  if (file.opaquePixelCount === 0) {
+    throw new Error(
+      `[canonicalAssetCompiler] Empty transparent PNG detected: "${file.relativePosixPath}" (0 opaque pixels). Delete this broken extraction from test_aventura/assets/canon/.`
+    );
+  }
 
-  for (const file of input.canonFiles) {
+  if (file.fileSha256) {
+    const dupFile = seenFileHashes.get(file.fileSha256);
+    if (dupFile) {
+      throw new Error(
+        `[canonicalAssetCompiler] Duplicate physical PNG (identical file SHA-256): "${file.relativePosixPath}" is byte-identical to "${dupFile.relativePosixPath}". Delete the duplicate PNG.`
+      );
+    }
+    seenFileHashes.set(file.fileSha256, file);
+  }
+
+  if (file.rgbaSha256) {
+    const dupRgba = seenRgbaHashes.get(file.rgbaSha256);
+    if (dupRgba) {
+      throw new Error(
+        `[canonicalAssetCompiler] Duplicate physical PNG (identical RGBA pixels): "${file.relativePosixPath}" has identical decoded pixels to "${dupRgba.relativePosixPath}". Delete the duplicate PNG.`
+      );
+    }
+    seenRgbaHashes.set(file.rgbaSha256, file);
+
+    const mirrorX = seenFlipXHashes.get(file.rgbaSha256);
+    if (mirrorX && mirrorX.id !== file.id) {
+      throw new Error(
+        `[canonicalAssetCompiler] Exact horizontal mirror PNG detected: "${file.relativePosixPath}" is a flipX mirror of "${mirrorX.relativePosixPath}". Delete the duplicate PNG and declare a virtual entry with { "sourceAssetId": "${mirrorX.id}", "flipX": true } in test_aventura/data/map/assetOverrides.json.`
+      );
+    }
+
+    const mirrorY = seenFlipYHashes.get(file.rgbaSha256);
+    if (mirrorY && mirrorY.id !== file.id) {
+      throw new Error(
+        `[canonicalAssetCompiler] Exact vertical mirror PNG detected: "${file.relativePosixPath}" is a flipY mirror of "${mirrorY.relativePosixPath}". Delete the duplicate PNG and declare a virtual entry with { "sourceAssetId": "${mirrorY.id}", "flipY": true } in test_aventura/data/map/assetOverrides.json.`
+      );
+    }
+
+    const mirrorXY = seenFlipXYHashes.get(file.rgbaSha256);
+    if (mirrorXY && mirrorXY.id !== file.id) {
+      throw new Error(
+        `[canonicalAssetCompiler] Exact XY mirror PNG detected: "${file.relativePosixPath}" is a flipX+flipY mirror of "${mirrorXY.relativePosixPath}". Delete the duplicate PNG and declare a virtual entry with { "sourceAssetId": "${mirrorXY.id}", "flipX": true, "flipY": true } in test_aventura/data/map/assetOverrides.json.`
+      );
+    }
+  }
+
+  if (file.flipXSha256 && !seenFlipXHashes.has(file.flipXSha256)) {
+    seenFlipXHashes.set(file.flipXSha256, file);
+  }
+  if (file.flipYSha256 && !seenFlipYHashes.has(file.flipYSha256)) {
+    seenFlipYHashes.set(file.flipYSha256, file);
+  }
+  if (file.flipXYSha256 && !seenFlipXYHashes.has(file.flipXYSha256)) {
+    seenFlipXYHashes.set(file.flipXYSha256, file);
+  }
+}
+
+function validatePhysicalCanonFiles(
+  canonFiles: readonly DiscoveredCanonFile[]
+): Map<string, DiscoveredCanonFile> {
+  const physicalById = new Map<string, DiscoveredCanonFile>();
+  const seenFileHashes = new Map<string, DiscoveredCanonFile>();
+  const seenRgbaHashes = new Map<string, DiscoveredCanonFile>();
+  const seenFlipXHashes = new Map<string, DiscoveredCanonFile>();
+  const seenFlipYHashes = new Map<string, DiscoveredCanonFile>();
+  const seenFlipXYHashes = new Map<string, DiscoveredCanonFile>();
+
+  for (const file of canonFiles) {
     if (!isCanonicalAssetCategory(file.category)) {
       throw new Error(
         `[canonicalAssetCompiler] Unknown canonical category "${file.category}" for "${file.relativePosixPath}". Allowed: ${CANONICAL_ASSET_CATEGORIES.join(', ')}`
       );
     }
-    const prevPath = seenIds.get(file.id);
-    if (prevPath) {
+    const prev = physicalById.get(file.id);
+    if (prev) {
       throw new Error(
-        `[canonicalAssetCompiler] Duplicate canonical asset ID "${file.id}" found at "${prevPath}" and "${file.relativePosixPath}".`
+        `[canonicalAssetCompiler] Duplicate canonical asset ID "${file.id}" found at "${prev.relativePosixPath}" and "${file.relativePosixPath}".`
       );
     }
-    seenIds.set(file.id, file.relativePosixPath);
+    physicalById.set(file.id, file);
+    checkPhysicalPixelGuardrails(
+      file,
+      seenFileHashes,
+      seenRgbaHashes,
+      seenFlipXHashes,
+      seenFlipYHashes,
+      seenFlipXYHashes
+    );
   }
 
-  for (const overrideId of Object.keys(input.overrides)) {
-    if (!seenIds.has(overrideId)) {
+  return physicalById;
+}
+
+function validateOverridesAndCollectVirtualIds(
+  overrides: Readonly<Record<string, CanonicalAssetOverride>>,
+  physicalById: ReadonlyMap<string, DiscoveredCanonFile>
+): string[] {
+  const virtualIds: string[] = [];
+
+  for (const [overrideId, ov] of Object.entries(overrides)) {
+    if (ov.sourceAssetId !== undefined) {
+      if (physicalById.has(overrideId)) {
+        throw new Error(
+          `[canonicalAssetCompiler] Virtual override "${overrideId}" with sourceAssetId "${ov.sourceAssetId}" collides with a physical PNG on disk. Delete the physical PNG or remove sourceAssetId.`
+        );
+      }
+      if (!ov.flipX && !ov.flipY) {
+        throw new Error(
+          `[canonicalAssetCompiler] Virtual override "${overrideId}" with sourceAssetId "${ov.sourceAssetId}" must enable at least one of flipX: true or flipY: true.`
+        );
+      }
+      if (ov.sourceAssetId === overrideId) {
+        throw new Error(
+          `[canonicalAssetCompiler] Virtual override "${overrideId}" cannot reference itself as sourceAssetId.`
+        );
+      }
+      const targetOverride = overrides[ov.sourceAssetId];
+      if (targetOverride?.sourceAssetId !== undefined) {
+        throw new Error(
+          `[canonicalAssetCompiler] Virtual override "${overrideId}" cannot chain onto virtual asset "${ov.sourceAssetId}". Reference the physical base asset directly.`
+        );
+      }
+      if (!physicalById.has(ov.sourceAssetId)) {
+        throw new Error(
+          `[canonicalAssetCompiler] Virtual override "${overrideId}" references missing physical sourceAssetId "${ov.sourceAssetId}".`
+        );
+      }
+      if (targetOverride?.blacklistedReason) {
+        throw new Error(
+          `[canonicalAssetCompiler] Virtual override "${overrideId}" cannot reference blacklisted sourceAssetId "${ov.sourceAssetId}".`
+        );
+      }
+      virtualIds.push(overrideId);
+      continue;
+    }
+
+    if (!physicalById.has(overrideId)) {
       throw new Error(
         `[canonicalAssetCompiler] Orphaned override "${overrideId}" in assetOverrides.json has no matching PNG under test_aventura/assets/canon/.`
       );
     }
   }
 
+  return virtualIds;
+}
+
+function resolveUsageStatus(
+  ov: CanonicalAssetOverride | undefined,
+  refs: readonly string[]
+): AssetUsageStatus {
+  if (ov?.blacklistedReason) return 'blacklisted';
+  if (refs.length > 0) return 'used';
+  return 'unused';
+}
+
+/**
+ * Pure SSoT compiler combining discovered PNG files, curated sidecar overrides
+ * (including virtual flipped entries), raw master sheets, and generator usage references
+ * into sorted typed catalogs.
+ */
+export function compileCanonicalCatalog(
+  input: CompileCanonicalCatalogInput
+): CompiledCanonicalCatalog {
+  const categoryOrder = new Map<CanonicalAssetCategory, number>(
+    CANONICAL_ASSET_CATEGORIES.map((c, idx) => [c, idx])
+  );
+
+  const physicalById = validatePhysicalCanonFiles(input.canonFiles);
+  const virtualIds = validateOverridesAndCollectVirtualIds(input.overrides, physicalById);
+
   const entries: CanonicalAssetEntry[] = [];
+  const physicalEntriesById = new Map<string, CanonicalAssetEntry>();
   let usedCount = 0;
   let unusedCount = 0;
   let blacklistedCount = 0;
+
+  const tallyUsage = (status: AssetUsageStatus): void => {
+    if (status === 'blacklisted') blacklistedCount++;
+    else if (status === 'used') usedCount++;
+    else unusedCount++;
+  };
 
   for (const file of input.canonFiles) {
     const category = file.category as CanonicalAssetCategory;
@@ -345,18 +506,8 @@ export function compileCanonicalCatalog(
     const tileW = Math.max(1, Math.round(file.pixelWidth / CANVAS_TILE_PX));
     const tileH = Math.max(1, Math.round(file.pixelHeight / CANVAS_TILE_PX));
     const refs = input.usageMap.get(file.id) ?? [];
-
-    let usageStatus: AssetUsageStatus;
-    if (ov?.blacklistedReason) {
-      usageStatus = 'blacklisted';
-      blacklistedCount++;
-    } else if (refs.length > 0) {
-      usageStatus = 'used';
-      usedCount++;
-    } else {
-      usageStatus = 'unused';
-      unusedCount++;
-    }
+    const usageStatus = resolveUsageStatus(ov, refs);
+    tallyUsage(usageStatus);
 
     const runtimePath: CanonicalAssetRuntimePath = `canon/${category}/${file.id}.png`;
     const entry: CanonicalAssetEntry = {
@@ -372,9 +523,52 @@ export function compileCanonicalCatalog(
       collisionMask: ov?.collisionMask ?? buildDefaultCollisionMask(category, tileW, tileH),
       usageStatus,
       referencedIn: refs,
-      ...(ov?.blacklistedReason ? { blacklistedReason: ov.blacklistedReason } : {})
+      ...(ov?.blacklistedReason ? { blacklistedReason: ov.blacklistedReason } : {}),
+      ...(ov?.flipX ? { flipX: true } : {}),
+      ...(ov?.flipY ? { flipY: true } : {})
     };
     entries.push(entry);
+    physicalEntriesById.set(entry.id, entry);
+  }
+
+  for (const virtualId of virtualIds) {
+    const ov = input.overrides[virtualId]!;
+    const sourceId = ov.sourceAssetId!;
+    const baseEntry = physicalEntriesById.get(sourceId)!;
+    const category = ov.category ?? baseEntry.category;
+    const refs = input.usageMap.get(virtualId) ?? [];
+    const usageStatus = resolveUsageStatus(ov, refs);
+    tallyUsage(usageStatus);
+
+    const collisionMask =
+      ov.collisionMask ??
+      (category === baseEntry.category
+        ? baseEntry.collisionMask
+        : buildDefaultCollisionMask(
+            category,
+            baseEntry.tileDimensions.w,
+            baseEntry.tileDimensions.h
+          ));
+
+    const virtualEntry: CanonicalAssetEntry = {
+      id: virtualId,
+      category,
+      name: ov.name ?? formatReadableName(virtualId),
+      runtimePath: baseEntry.runtimePath,
+      pixelDimensions: baseEntry.pixelDimensions,
+      tileDimensions: baseEntry.tileDimensions,
+      sourceImage: ov.sourceImage ?? baseEntry.sourceImage,
+      sourceRect: ov.sourceRect ?? baseEntry.sourceRect,
+      ...(ov.doorOffsets ? { doorOffsets: ov.doorOffsets } : {}),
+      collisionMask,
+      usageStatus,
+      referencedIn: refs,
+      ...(ov.blacklistedReason ? { blacklistedReason: ov.blacklistedReason } : {}),
+      sourceAssetId: sourceId,
+      ...(ov.flipX ? { flipX: true } : {}),
+      ...(ov.flipY ? { flipY: true } : {})
+    };
+    entries.push(virtualEntry);
   }
 
   entries.sort((a, b) => {

@@ -29,9 +29,6 @@ export const MIN_BRUSH_ELEVATION_TIER = 0 as const;
 /** Maximum allowed elevation tier for manual brush sculpting. */
 export const MAX_BRUSH_ELEVATION_TIER = 4 as const;
 
-/** Upward visual pointer offset in pixels on coarse touch screens so fingers do not obscure target tiles. */
-export const TOUCH_RETICLE_Y_OFFSET_PX = 48 as const;
-
 /** Duration in seconds for smooth GSAP camera centering onto selected autotile defects. */
 export const CAMERA_FOCUS_ANIM_SEC = 0.35 as const;
 

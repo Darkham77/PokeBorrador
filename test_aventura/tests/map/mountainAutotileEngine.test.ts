@@ -381,7 +381,7 @@ describe('mountainAutotileEngine', () => {
           const expectedFootTile =
             elev >= 2
               ? isBrown
-                ? 'poke_cliff_brown_rock_face_bottom.png'
+                ? 'poke_cliff_brown_face.png'
                 : 'poke_cliff_gray_rock_face_bottom.png'
               : isBrown
                 ? 'poke_cliff_brown_face.png'

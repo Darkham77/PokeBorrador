@@ -109,10 +109,10 @@ const BRIDGE_STYLE_TILE_PALETTES: Readonly<
     deckPlatform: 'poke_bridge_silence_deck_platform.png',
     deckE: 'poke_bridge_silence_deck_platform.png',
     deckW: 'poke_bridge_silence_deck_platform.png',
-    cornerNW: 'poke_bridge_silence_turn_nw.png',
-    cornerNE: 'poke_bridge_silence_turn_ne.png',
-    cornerSW: 'poke_bridge_silence_turn_sw.png',
-    cornerSE: 'poke_bridge_silence_turn_se.png'
+    cornerNW: 'poke_bridge_silence_h_top.png',
+    cornerNE: 'poke_bridge_silence_h_top.png',
+    cornerSW: 'poke_bridge_silence_h_bot.png',
+    cornerSE: 'poke_bridge_silence_h_bot.png'
   },
   golden_wood: {
     hTop: 'poke_bridge_golden_h_top.png',
@@ -120,7 +120,7 @@ const BRIDGE_STYLE_TILE_PALETTES: Readonly<
     hBot: 'poke_bridge_golden_h_bot.png',
     hSingle: 'poke_bridge_golden_h_top.png',
     vLeft: 'poke_bridge_golden_v_left.png',
-    vMid: 'poke_bridge_golden_v_mid.png',
+    vMid: 'poke_bridge_v_mid.png',
     vRight: 'poke_bridge_golden_v_right.png',
     deckPlatform: 'poke_bridge_deck_platform.png',
     deckE: 'poke_bridge_deck_e.png',
@@ -346,7 +346,7 @@ function resolvePortDockPierTile(
   }
   if (!hasW) return 'poke_port_pier_v_left.png';
   if (!hasE) return 'poke_port_pier_v_right.png';
-  return 'poke_port_pier_v_mid.png';
+  return 'poke_port_pier_h_mid.png';
 }
 
 const BRIDGE_STYLE_PRECEDENCE: Readonly<Record<BridgeStyle, number>> = {

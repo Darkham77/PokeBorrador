@@ -98,7 +98,7 @@ function buildNaturalHmRecord(
       y,
       width: 1,
       height: 1,
-      prefabFile: isGrayZone ? 'poke_cave_boulder_rock.png' : 'poke_rock_boulder_brown_large.png',
+      prefabFile: isGrayZone ? 'poke_rock_boulder.png' : 'poke_rock_boulder_brown_large.png',
       requiredGymBadge: 4,
       flankingProps: []
     };

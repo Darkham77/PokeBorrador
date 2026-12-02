@@ -55,7 +55,7 @@ import {
   resolveTallGrassBushSandwiches,
   sanitizeContinentalUrbanFences
 } from './urbanPavingEngine.ts';
-import type { WaterTerrainKind } from './waterAutotileEngine.ts';
+import { resolveWaterCoastGrid, type WaterTerrainKind } from './waterAutotileEngine.ts';
 import {
   generateWildernessLayer,
   type WildernessLayerResult,
@@ -311,8 +311,27 @@ function finalizeWorkerPipelineOutput(
         return t === 'water' || t === 'water_deep';
       })
     );
-    // Reclaim only deep interior sand pockets (> 4 tiles from water) without pinching healed coastlines
+    // Reclaim only deep interior sand pockets (> 4 tiles from water) without pinching healed coastlines,
+    // then synchronize cells + resolvedWater so terrainMatrix and autotiled water/sand layers never desync.
     reclaimInteriorSandToGrass(healed.continent.terrainMatrix as WaterTerrainKind[][], 4);
+    let anyReclaimed = false;
+    for (let y = 0; y < healed.continent.height; y++) {
+      const tRow = healed.continent.terrainMatrix[y];
+      const cRow = healed.continent.cells[y];
+      if (!tRow || !cRow) continue;
+      for (let x = 0; x < healed.continent.width; x++) {
+        const cell = cRow[x];
+        const terr = tRow[x];
+        if (cell && terr && cell.terrain !== terr) {
+          (cell as { terrain: string }).terrain = terr;
+          anyReclaimed = true;
+        }
+      }
+    }
+    if (anyReclaimed) {
+      (healed.continent as { resolvedWater: ContinentMapResult['resolvedWater'] }).resolvedWater =
+        resolveWaterCoastGrid(healed.continent.terrainMatrix, nextBridgeGrid);
+    }
     const rawWilderness = healed.wilderness ?? result.wilderness;
     const isNearCoastalWater = (x: number, y: number): boolean => {
       for (let dy = -2; dy <= 2; dy++) {
@@ -395,15 +414,12 @@ function finalizeWorkerPipelineOutput(
       wilderness: nextWilderness,
       rawBuffer: buildZeroCopyPreviewBuffer(healed.continent, nextPathGrid)
     };
-    defectRecords =
-      healed.summary.defectsAfter === 0
-        ? []
-        : scanContinentAutotileDefects({
-            continent: finalResult.continent,
-            pathGrid: finalResult.routeNetwork.pathGrid,
-            bridgeGrid: finalResult.routeNetwork.bridgeGrid,
-            pois: finalResult.pois
-          }).defects;
+    defectRecords = scanContinentAutotileDefects({
+      continent: finalResult.continent,
+      pathGrid: finalResult.routeNetwork.pathGrid,
+      bridgeGrid: finalResult.routeNetwork.bridgeGrid,
+      pois: finalResult.pois
+    }).defects;
   }
 
   const packedBlit = skipPackedBlit

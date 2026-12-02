@@ -11,7 +11,7 @@
  *   - Imported JSON continent project files
  */
 
-import { computed, ref } from 'vue';
+import { computed, useTemplateRef } from 'vue';
 
 import { useRegionalContinentStudioStore } from '../../stores/continentStudioStore.ts';
 import type { AdventureMapSelectionPayload } from '../../types/adventure/continentAdventureTypes.ts';
@@ -26,7 +26,7 @@ const emit = defineEmits<{
 }>();
 
 const store = useRegionalContinentStudioStore();
-const jsonInputRef = ref<HTMLInputElement | null>(null);
+const jsonInputRef = useTemplateRef<HTMLInputElement>('jsonInputRef');
 
 const selectedDropdownValue = computed<string>(() => {
   if (store.activeProjectId) return `profile:${store.activeProjectId}`;
@@ -148,10 +148,12 @@ function handleJsonFileChange(event: Event): void {
       type="button"
       class="adventure-selector-pill"
       :disabled="props.disabled || store.isGenerating"
+      aria-label="Importar mapa JSON desde archivo"
       title="Importar mapa JSON desde archivo"
       @click="triggerJsonImport"
     >
-      📂 JSON
+      <span class="emoji">📂</span>
+      <span class="adventure-selector-pill-label">JSON</span>
     </button>
 
     <input
@@ -177,7 +179,15 @@ function handleJsonFileChange(event: Event): void {
   border: 2px solid color-mix(in sRGB, var(--slate-900) 45%, transparent);
   border-radius: $radius-xl;
   background-color: color-mix(in sRGB, var(--slate-900) 78%, transparent);
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  max-inline-size: 100%;
   backdrop-filter: Blur(6px);
+
+  @media (width < 640px) {
+    gap: $spacing-2xs;
+    padding: 2px $spacing-2xs;
+  }
 }
 
 .adventure-map-select {
@@ -188,8 +198,18 @@ function handleJsonFileChange(event: Event): void {
   color: var(--white);
   font-size: var(--font-12);
   font-weight: $font-weight-bold;
+  flex: 1 1 auto;
+  min-inline-size: 0;
   max-inline-size: 11rem;
+  text-overflow: ellipsis;
   cursor: pointer;
+
+  @media (width < 640px) {
+    padding: $spacing-2xs;
+    flex: 1 1 0;
+    max-inline-size: 100%;
+    min-block-size: 36px;
+  }
 
   &:focus-visible {
     outline: 2px solid var(--amber-400);
@@ -198,6 +218,10 @@ function handleJsonFileChange(event: Event): void {
 }
 
 .adventure-selector-pill {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: $spacing-2xs;
   padding: $spacing-2xs $spacing-xs;
   border: 1px solid color-mix(in sRGB, var(--slate-400) 35%, transparent);
   border-radius: $radius-md;
@@ -205,9 +229,16 @@ function handleJsonFileChange(event: Event): void {
   color: var(--slate-100);
   font-size: var(--font-11);
   font-weight: $font-weight-extrabold;
+  flex-shrink: 0;
   letter-spacing: 0.03em;
   text-transform: uppercase;
   cursor: pointer;
+
+  @media (width < 640px) {
+    padding: $spacing-2xs;
+    min-inline-size: 36px;
+    min-block-size: 36px;
+  }
 
   &:disabled {
     opacity: 0.45;
@@ -224,6 +255,12 @@ function handleJsonFileChange(event: Event): void {
     @media (width < 768px) {
       display: none;
     }
+  }
+}
+
+.adventure-selector-pill-label {
+  @media (width < 640px) {
+    display: none;
   }
 }
 

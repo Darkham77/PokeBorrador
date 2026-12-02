@@ -16,20 +16,23 @@ import path from 'node:path';
 import sharp from 'sharp';
 import { describe, it, expect } from 'vitest';
 
-import { CANONICAL_BUILDINGS } from '../../logic/map/canonicalAssetsRegistry.ts';
+import {
+  CANONICAL_ASSETS_BY_ID,
+  CANONICAL_BUILDINGS
+} from '../../logic/map/canonicalAssetsRegistry.ts';
 
 const ROOT_DIR = process.cwd();
 
 describe('buildingPrefabsIntegrity', () => {
   it('registers gym_gold with correct GBA dimensions in CANONICAL_BUILDINGS', () => {
-    const gymGold = CANONICAL_BUILDINGS['gym_gold'];
+    const gymGold = CANONICAL_BUILDINGS['gym'];
     expect(gymGold).toBeDefined();
     expect(gymGold?.tileDimensions).toEqual({ w: 6, h: 5 });
     expect(gymGold?.pixelDimensions).toEqual({ w: 192, h: 160 });
   });
 
   it('guarantees zero unkeyed chroma (#9933cc or #ff00ff) in gym_gold building asset', async () => {
-    const gymGold = CANONICAL_BUILDINGS['gym_gold'];
+    const gymGold = CANONICAL_BUILDINGS['gym'];
     expect(gymGold).toBeDefined();
 
     const assetPath = path.resolve(ROOT_DIR, 'test_aventura/assets', gymGold!.runtimePath);
@@ -116,13 +119,7 @@ describe('buildingPrefabsIntegrity', () => {
   });
 
   it('guarantees freestanding canonical buildings have intact sloping roofs with zero horizontal decapitation', async () => {
-    const slopingRoofBuildings = [
-      'gym_gold',
-      'poke_condo_block',
-      'pokecenter',
-      'pokemart',
-      'lab_oak'
-    ];
+    const slopingRoofBuildings = ['gym', 'poke_condo_block', 'pokecenter', 'pokemart', 'lab_oak'];
     for (const id of slopingRoofBuildings) {
       const b = CANONICAL_BUILDINGS[id];
       expect(b, `Building ${id} must exist in CANONICAL_BUILDINGS`).toBeDefined();
@@ -150,12 +147,11 @@ describe('buildingPrefabsIntegrity', () => {
     const statuePath = path.resolve(ROOT_DIR, 'test_aventura/assets/canon/props/poke_statue.png');
     expect(fs.existsSync(statuePath), `Statue must be eradicated from ${statuePath}`).toBe(false);
 
-    // Verify left-facing street lamp has pristine alpha transparency
-    const lampLeftPath = path.resolve(
-      ROOT_DIR,
-      'test_aventura/assets/canon/props/poke_street_lamp_left.png'
-    );
-    expect(fs.existsSync(lampLeftPath), `Lamp left must exist at ${lampLeftPath}`).toBe(true);
+    // Verify left-facing street lamp resolves via canonical manifest (virtual flipX of poke_street_lamp) with pristine alpha transparency
+    const lampLeftEntry = CANONICAL_ASSETS_BY_ID['poke_street_lamp_left'];
+    expect(lampLeftEntry, 'poke_street_lamp_left must be registered').toBeDefined();
+    const lampLeftPath = path.resolve(ROOT_DIR, 'test_aventura/assets', lampLeftEntry!.runtimePath);
+    expect(fs.existsSync(lampLeftPath), `Lamp left base must exist at ${lampLeftPath}`).toBe(true);
 
     const { data: lampData, info: lampInfo } = await sharp(lampLeftPath)
       .ensureAlpha()

@@ -270,7 +270,7 @@ describe('2.5D Depth Sorting (Y = Z) & Prop Clearance', () => {
     const pathGrid = Array.from({ length: H }, () => Array(W).fill(false));
     const { instructions } = buildMapBlitInstructions(continent, [], pathGrid);
     const summitRocks = instructions.filter(
-      (i) => i.filename === 'poke_rock_boulder.png' || i.filename === 'poke_rock_rubble.png'
+      (i) => i.filename === 'poke_rock_boulder.png' || i.filename === 'poke_cave_rubble_stones.png'
     );
     expect(summitRocks.length).toBeGreaterThan(0);
 

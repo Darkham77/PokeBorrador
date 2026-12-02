@@ -21,7 +21,7 @@ import StudioStatusBar from '../components/studio/StudioStatusBar.vue';
 import StudioToolOptionsBar from '../components/studio/StudioToolOptionsBar.vue';
 import StudioToolRail from '../components/studio/StudioToolRail.vue';
 import StudioTopBar from '../components/studio/StudioTopBar.vue';
-import { CAMERA_FOCUS_ANIM_SEC, TOUCH_RETICLE_Y_OFFSET_PX } from '../config/brushConfig.ts';
+import { CAMERA_FOCUS_ANIM_SEC } from '../config/brushConfig.ts';
 import {
   CANVAS_TILE_SIZE,
   STUDIO_MOBILE_BREAKPOINT_PX,
@@ -421,17 +421,12 @@ let lastViewportPointer: { x: number; y: number; pointerType?: string } | null =
 const activePanAxes = new Set<KeyboardPanAxis>();
 let isKeyboardPanTickerAttached = false;
 
-function resolveViewportTileCoords(
-  clientX: number,
-  clientY: number,
-  pointerType?: string
-): GridPoint2D | null {
+function resolveViewportTileCoords(clientX: number, clientY: number): GridPoint2D | null {
   if (!viewportContainerRef.value || !store.continentMap) return null;
   const rect = viewportRectCache.get();
   if (!rect) return null;
-  const adjustedClientY = pointerType === 'touch' ? clientY - TOUCH_RETICLE_Y_OFFSET_PX : clientY;
   const worldX = (clientX - rect.left - panX.value) / zoom.value;
-  const worldY = (adjustedClientY - rect.top - panY.value) / zoom.value;
+  const worldY = (clientY - rect.top - panY.value) / zoom.value;
   const x = Math.floor(worldX / CANVAS_TILE_SIZE);
   const y = Math.floor(worldY / CANVAS_TILE_SIZE);
   if (x < 0 || x >= store.continentMap.width || y < 0 || y >= store.continentMap.height) {
@@ -450,11 +445,7 @@ function setHoverViewportTileIfChanged(next: GridPoint2D | null): void {
 function refreshHoverTileFromLastPointer(): void {
   if (!lastViewportPointer || isHealingDrag) return;
   setHoverViewportTileIfChanged(
-    resolveViewportTileCoords(
-      lastViewportPointer.x,
-      lastViewportPointer.y,
-      lastViewportPointer.pointerType
-    )
+    resolveViewportTileCoords(lastViewportPointer.x, lastViewportPointer.y)
   );
 }
 
@@ -609,10 +600,43 @@ function handleKeyDown(e: KeyboardEvent): void {
   }
 
   const lower = e.key.toLowerCase();
-  if (lower === 'r' && store.selectedEntity) {
-    e.preventDefault();
-    store.rotateSelectedEntity();
-    return;
+  if (lower === 'r') {
+    if (store.activeTool === 'stamp' && store.activeStampAsset) {
+      e.preventDefault();
+      store.rotateStampAsset();
+      return;
+    }
+    if (store.selectedEntity) {
+      e.preventDefault();
+      store.rotateSelectedEntity();
+      return;
+    }
+  }
+
+  if (lower === 'x') {
+    if (store.activeTool === 'stamp' && store.activeStampAsset) {
+      e.preventDefault();
+      store.toggleStampFlipX();
+      return;
+    }
+    if (store.selectedEntity) {
+      e.preventDefault();
+      store.flipSelectedEntity('x');
+      return;
+    }
+  }
+
+  if (lower === 'y') {
+    if (store.activeTool === 'stamp' && store.activeStampAsset) {
+      e.preventDefault();
+      store.toggleStampFlipY();
+      return;
+    }
+    if (store.selectedEntity) {
+      e.preventDefault();
+      store.flipSelectedEntity('y');
+      return;
+    }
   }
 
   if (isStudioToolShortcutKey(lower)) {
@@ -788,7 +812,7 @@ function detachEntityDragListeners(): void {
 
 function onEntityDragMove(e: PointerEvent): void {
   if (!activeEntityDrag || e.pointerId !== activeEntityDrag.pointerId) return;
-  const coords = resolveViewportTileCoords(e.clientX, e.clientY, e.pointerType);
+  const coords = resolveViewportTileCoords(e.clientX, e.clientY);
   if (!coords) return;
   hoverViewportTile.value = coords;
   entityDragPreviewPos.value = {
@@ -892,7 +916,7 @@ function onHealingPointerMove(e: PointerEvent): void {
     return;
   }
   activeBrushPointer = { pointerId: e.pointerId, x: e.clientX, y: e.clientY };
-  const coords = resolveViewportTileCoords(e.clientX, e.clientY, e.pointerType);
+  const coords = resolveViewportTileCoords(e.clientX, e.clientY);
   setHoverViewportTileIfChanged(coords);
   if (!coords || lineAnchorTile.value) return;
   if (lastDraggedTile && lastDraggedTile.x === coords.x && lastDraggedTile.y === coords.y) {
@@ -1002,7 +1026,7 @@ function handleActiveBrushPointerDown(e: PointerEvent, coords: GridPoint2D): voi
 function handleViewportPointerMove(e: PointerEvent): void {
   lastViewportPointer = { x: e.clientX, y: e.clientY, pointerType: e.pointerType };
   if (!isHealingDrag && !activeEntityDrag) {
-    setHoverViewportTileIfChanged(resolveViewportTileCoords(e.clientX, e.clientY, e.pointerType));
+    setHoverViewportTileIfChanged(resolveViewportTileCoords(e.clientX, e.clientY));
   }
 }
 
@@ -1016,6 +1040,14 @@ function shouldIgnoreViewportPointerDown(target: HTMLElement | null): boolean {
 }
 
 function handlePointerDown(e: PointerEvent): void {
+  viewportRectCache.measure();
+
+  if (activeEntityDrag && e.pointerType === 'touch' && e.pointerId !== activeEntityDrag.pointerId) {
+    onEntityDragCancel();
+    startViewportPanOrPinch(e);
+    return;
+  }
+
   if (
     isHealingDrag &&
     e.pointerType === 'touch' &&
@@ -1039,7 +1071,7 @@ function handlePointerDown(e: PointerEvent): void {
   const isPrimary = e.button === 0 || e.pointerType === 'touch';
   if (!isPrimary) return;
 
-  const coords = resolveViewportTileCoords(e.clientX, e.clientY, e.pointerType);
+  const coords = resolveViewportTileCoords(e.clientX, e.clientY);
   if (!coords) {
     startViewportPanOrPinch(e);
     return;
@@ -1205,11 +1237,7 @@ onUnmounted(() => {
         <div class="viewport-world-stage">
           <!-- Layer 1: Viewport-Sized 60 FPS Chunked Pixel-Art Canvas (~4 MB) -->
           <canvas
-            v-show="
-              store.layerVisibility.terrain &&
-              store.displayMode !== 'pokégear' &&
-              store.displayMode !== 'boxes_only'
-            "
+            v-show="store.displayMode !== 'pokégear' && store.displayMode !== 'boxes_only'"
             id="canvas-continent-terrain"
             ref="canvasRef"
             class="viewport-terrain-canvas"
@@ -1267,7 +1295,7 @@ onUnmounted(() => {
               :class="{ 'is-circle': store.brushShape === 'circle' }"
               :style="lineAnchorStyle"
             >
-              <span class="anchor-badge">📍 1</span>
+              <span class="anchor-badge"><span class="emoji">📍</span> 1</span>
             </div>
 
             <div
@@ -1293,8 +1321,8 @@ onUnmounted(() => {
         >
           <template v-if="lineAnchorTile">
             <span
-              >📍 Punto 1 ({{ lineAnchorTile.x }}, {{ lineAnchorTile.y }}): haz clic en el Punto
-              2.</span
+              ><span class="emoji">📍</span> Punto 1 ({{ lineAnchorTile.x }},
+              {{ lineAnchorTile.y }}): haz clic en el Punto 2.</span
             >
             <button
               id="btn-cancel-line-anchor"
@@ -1306,7 +1334,10 @@ onUnmounted(() => {
             </button>
           </template>
           <template v-else>
-            <span>📏 Modo Línea: haz clic en Punto 1 y luego Punto 2 (o arrastra).</span>
+            <span
+              ><span class="emoji">📏</span> Modo Línea: haz clic en Punto 1 y luego Punto 2 (o
+              arrastra).</span
+            >
           </template>
         </div>
 
@@ -1326,7 +1357,7 @@ onUnmounted(() => {
             title="Acercar"
             @click="zoomIn"
           >
-            ➕
+            <span class="emoji">➕</span>
           </button>
           <button
             id="btn-viewport-zoom-out"
@@ -1336,7 +1367,7 @@ onUnmounted(() => {
             title="Alejar"
             @click="zoomOut"
           >
-            ➖
+            <span class="emoji">➖</span>
           </button>
           <button
             id="btn-viewport-reset"
@@ -1346,7 +1377,7 @@ onUnmounted(() => {
             title="Centrar vista"
             @click="resetView"
           >
-            🎯
+            <span class="emoji">🎯</span>
           </button>
         </aside>
       </main>
@@ -1374,6 +1405,7 @@ onUnmounted(() => {
 }
 
 .studio-workspace-body {
+  position: relative;
   display: flex;
   min-height: 0;
   flex: 1;
@@ -1533,6 +1565,12 @@ onUnmounted(() => {
     font-size: var(--font-13);
     cursor: pointer;
 
+    @media (width <= 768px) {
+      width: 44px;
+      height: 44px;
+      font-size: var(--font-16);
+    }
+
     &:hover {
       background: var(--slate-800);
       border-color: var(--sky);
@@ -1546,14 +1584,18 @@ onUnmounted(() => {
   left: 50%;
   z-index: calc(var(--z-map-floor) + 18);
   display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: center;
   align-items: center;
   gap: $spacing-xs;
+  max-width: calc(100% - 24px);
   padding: $spacing-xs $spacing-md;
   border: 1px solid var(--sky);
-  border-radius: $radius-full;
+  border-radius: $radius-lg;
   background: var(--slate-900);
   color: var(--slate-50);
   font-size: var(--font-11);
+  text-align: center;
   transform: Translatex(-50%);
 
   &.has-anchor {

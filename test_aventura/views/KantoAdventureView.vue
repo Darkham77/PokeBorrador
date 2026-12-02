@@ -23,7 +23,8 @@ import {
   watch
 } from 'vue';
 
-import { safeStorage } from '@/logic/utils/storage';
+import BaseModal from '@/components/common/BaseModal.vue';
+import { ASSET_TYPES, getAssetUrl } from '@/logic/services/assetService';
 
 import AdventureDebugModal from '../components/adventure/AdventureDebugModal.vue';
 import AdventureInventoryModal from '../components/adventure/AdventureInventoryModal.vue';
@@ -39,12 +40,10 @@ import {
   extractCityBuildingHotspots,
   findAdventureRoutes,
   getAdjacentAdventureButtons,
-  loadAdventureProgress,
   pickNextWildHuntStep,
   resolveAdventureMapKey,
   resolveAdventureNodeLocationBoxes,
-  resolveCenteredRoutePixelPoints,
-  saveAdventureProgress
+  resolveCenteredRoutePixelPoints
 } from '../logic/adventure/continentAdventureGraph.ts';
 import {
   preloadAllPlayerSprites,
@@ -57,10 +56,13 @@ import {
 } from '../logic/adventure/playerSpriteAnimator.ts';
 import { useRegionalContinentStudioStore } from '../stores/continentStudioStore.ts';
 import {
+  createSandboxAdventurePlayerAdapter,
+  type AdventurePlayerAdapter
+} from '../types/adventure/adventurePlayerAdapter.ts';
+import {
   ADVENTURE_COMPANION_IDS,
   ADVENTURE_HM_IDS,
   type AdventureAdjacentButtonInfo,
-  type AdventureBuildingActionKind,
   type AdventureBuildingHotspot,
   type AdventureCompanionId,
   type AdventureHmId,
@@ -100,30 +102,16 @@ const HUNT_PATROL_STEP_DURATION_SEC = 0.28;
 const HUNT_PATROL_PAUSE_SEC = 0.06;
 const HUNT_ENCOUNTER_SIGNAL_INTERVAL_STEPS = 4;
 
+const props = defineProps<{
+  readonly adapter?: AdventurePlayerAdapter;
+}>();
+
 const emit = defineEmits<{
   (e: 'wild-hunt-encounter', payload: WildHuntEncounterEvent): void;
 }>();
 
-const STORAGE_INVENTORY_KEY = 'poke_vicio_adventure_inventory' as const;
-const STORAGE_COMPANION_KEY = 'poke_vicio_adventure_companion' as const;
-
 const HM_ID_SET: ReadonlySet<string> = new Set(ADVENTURE_HM_IDS);
 const COMPANION_ID_SET: ReadonlySet<string> = new Set(ADVENTURE_COMPANION_IDS);
-
-const COMPANION_POKEDEX_IDS: Readonly<Record<Exclude<AdventureCompanionId, 'none'>, number>> = {
-  pikachu: 25,
-  meowth: 52,
-  squirtle: 7
-};
-
-const DEFAULT_INVENTORY: AdventureInventoryState = {
-  Corte: false,
-  Surf: false,
-  Flauta: false,
-  Medallas: false,
-  Vuelo: false,
-  Bicicleta: true
-};
 
 function isAdventureHmId(value: string): value is AdventureHmId {
   return HM_ID_SET.has(value);
@@ -133,48 +121,35 @@ function isAdventureCompanionId(value: string): value is AdventureCompanionId {
   return COMPANION_ID_SET.has(value);
 }
 
-function loadStoredInventory(): AdventureInventoryState {
-  try {
-    const raw = safeStorage.getItem(STORAGE_INVENTORY_KEY);
-    if (!raw) return { ...DEFAULT_INVENTORY };
-    const parsed = JSON.parse(raw) as Partial<Record<string, unknown>>;
-    return {
-      Corte: Boolean(parsed.Corte),
-      Surf: Boolean(parsed.Surf),
-      Flauta: Boolean(parsed.Flauta),
-      Medallas: Boolean(parsed.Medallas),
-      Vuelo: Boolean(parsed.Vuelo),
-      Bicicleta: typeof parsed.Bicicleta === 'boolean' ? parsed.Bicicleta : true
-    };
-  } catch {
-    return { ...DEFAULT_INVENTORY };
-  }
-}
-
-function loadStoredCompanion(): AdventureCompanionId {
-  try {
-    const raw = safeStorage.getItem(STORAGE_COMPANION_KEY);
-    if (raw && isAdventureCompanionId(raw)) return raw;
-  } catch {
-    // Fallback to none
-  }
-  return 'none';
-}
-
-function safeWriteStorage(key: string, value: string): void {
-  try {
-    safeStorage.setItem(key, value);
-  } catch {
-    // Ignore private browsing storage restriction
-  }
-}
-
 const store = useRegionalContinentStudioStore();
 const worldCanvasRef = ref<InstanceType<typeof AdventureWorldCanvas> | null>(null);
 
-// Persistent Player State
-const playerInventory = ref<AdventureInventoryState>(loadStoredInventory());
-const activeCompanion = ref<AdventureCompanionId>(loadStoredCompanion());
+// Modals
+const alertOpen = ref<boolean>(false);
+const alertMsg = ref<string>('');
+const showInventoryModal = ref<boolean>(false);
+const showRadarModal = ref<boolean>(false);
+const showDebugModal = ref<boolean>(false);
+
+function showActionAlert(message: string): void {
+  alertMsg.value = message;
+  alertOpen.value = true;
+}
+
+const defaultSandboxAdapter = createSandboxAdventurePlayerAdapter({
+  onFeedback: showActionAlert
+});
+const playerAdapter = computed<AdventurePlayerAdapter>(
+  () => props.adapter ?? defaultSandboxAdapter
+);
+
+// Persistent Player State (delegated to AdventurePlayerAdapter)
+const playerInventory = computed<AdventureInventoryState>(
+  () => playerAdapter.value.inventory.value
+);
+const activeCompanion = computed<AdventureCompanionId>(
+  () => playerAdapter.value.activeCompanion.value
+);
 const currentNodeId = ref<DisplayText>('');
 const discoveredNodeIds = ref<DisplayText[]>([]);
 const currentSwarmNodeId = ref<DisplayText | null>(null);
@@ -201,15 +176,8 @@ const planningTargetId = ref<DisplayText | null>(null);
 const travelProgressPct = ref<number>(0);
 
 const statusText = ref<string>('Estacionado');
-const statusDotClass = ref<string>('bg-green-400');
+const statusDotClass = ref<'is-idle' | 'is-moving'>('is-idle');
 const dayNightOverlayColor = ref<string>('transparent');
-
-// Modals
-const alertOpen = ref<boolean>(false);
-const alertMsg = ref<string>('');
-const showInventoryModal = ref<boolean>(false);
-const showRadarModal = ref<boolean>(false);
-const showDebugModal = ref<boolean>(false);
 
 let activeTravelTimeline: gsap.core.Timeline | null = null;
 let activeHuntTween: gsap.core.Tween | null = null;
@@ -303,8 +271,7 @@ const isFlying = computed<boolean>(() => {
 
 const companionSpriteUrl = computed<string>(() => {
   if (activeCompanion.value === 'none') return '';
-  const dexId = COMPANION_POKEDEX_IDS[activeCompanion.value];
-  return `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/${dexId}.png`;
+  return getAssetUrl(ASSET_TYPES.POKEMON, activeCompanion.value);
 });
 
 const headerRegionTitle = computed<string>(() => {
@@ -323,12 +290,7 @@ const planningTargetLabel = computed<string>(() => {
 
 function setStatus(text: string, moving = false): void {
   statusText.value = text;
-  statusDotClass.value = moving ? 'bg-yellow-400' : 'bg-green-400';
-}
-
-function showActionAlert(message: string): void {
-  alertMsg.value = message;
-  alertOpen.value = true;
+  statusDotClass.value = moving ? 'is-moving' : 'is-idle';
 }
 
 function closeAlert(): void {
@@ -368,7 +330,7 @@ function scheduleDayNightTick(): void {
 function persistCurrentMapProgress(): void {
   const graph = worldGraph.value;
   if (!graph || !currentNodeId.value) return;
-  saveAdventureProgress(graph.mapKey, {
+  playerAdapter.value.saveMapProgress(graph.mapKey, {
     currentNodeId: currentNodeId.value,
     discoveredNodeIds: discoveredNodeIds.value
   });
@@ -999,14 +961,16 @@ function runNextWildHuntPatrolStep(): void {
       huntStepsCount.value += 1;
 
       if (huntStepsCount.value % HUNT_ENCOUNTER_SIGNAL_INTERVAL_STEPS === 0) {
-        emit('wild-hunt-encounter', {
+        const encounterPayload: WildHuntEncounterEvent = {
           routeNodeId: node.id,
           routeName: node.name,
           surface,
           tileX: nextTile.x,
           tileY: nextTile.y,
           stepsTaken: huntStepsCount.value
-        });
+        };
+        emit('wild-hunt-encounter', encounterPayload);
+        void playerAdapter.value.onWildHuntEncounter(encounterPayload);
       }
 
       if (isStoppingHunt.value) {
@@ -1099,51 +1063,22 @@ function stopWildHunt(): void {
 function exploreZone(): void {
   const node = currentNodeObj.value;
   if (!node) return;
-  showActionAlert(
-    `🌿 Explorando ${node.name}...\n(Sandbox de aventura: en el juego principal iniciará un encuentro salvaje o evento de zona.)`
-  );
+  void playerAdapter.value.onExploreZone(node);
 }
 
-const BUILDING_ACTION_FEEDBACK: Readonly<
-  Record<AdventureBuildingActionKind, (ev: BuildingInteractionEvent) => string>
-> = {
-  heal: (ev) =>
-    `🏥 ${ev.label} (${ev.poiName})\n✨ ¡Tu equipo Pokémon ha sido curado al 100%! (En el juego principal ejecutará la curación real del equipo.)`,
-  gym_battle: (ev) =>
-    `🏟️ ${ev.label} (${ev.poiName})\n⚔️ ¡Desafío de Gimnasio detectado! (En el juego principal abrirá el combate contra el Líder de Gimnasio.)`,
-  shop: (ev) =>
-    `🛒 ${ev.label} (${ev.poiName})\n💰 ¡Bienvenido a la tienda! (En el juego principal abrirá el modal de PokéMart para comprar objetos.)`,
-  league_challenge: (ev) =>
-    `🏆 ${ev.label} (${ev.poiName})\n🔥 ¡Alto Mando de la Liga Pokémon! (En el juego principal iniciará el torneo de la Liga.)`,
-  lab_visit: (ev) =>
-    `🔬 ${ev.label} (${ev.poiName})\n📘 El Profesor revisa tu progreso de la Pokédex.`,
-  daycare: (ev) =>
-    `🥚 ${ev.label} (${ev.poiName})\n💕 Aquí podrás criar huevos Pokémon en el juego principal.`,
-  bike_shop: (ev) => `🚲 ${ev.label} (${ev.poiName})\n🔧 Tienda de Bicicletas regional.`,
-  safari_gate: (ev) => `🌿 ${ev.label} (${ev.poiName})\n🎯 Acceso a la Zona Safari regional.`,
-  landmark_info: (ev) =>
-    `🏛️ ${ev.label} (${ev.poiName})\n📍 Punto de interés interactivo del asentamiento.`
-};
-
 function handleBuildingInteraction(event: BuildingInteractionEvent): void {
-  const formatter = BUILDING_ACTION_FEEDBACK[event.actionKind];
-  showActionAlert(formatter(event));
+  void playerAdapter.value.onBuildingInteract(event);
 }
 
 function setCompanion(companionRaw: string): void {
   const next: AdventureCompanionId = isAdventureCompanionId(companionRaw) ? companionRaw : 'none';
-  activeCompanion.value = next;
-  safeWriteStorage(STORAGE_COMPANION_KEY, next);
+  playerAdapter.value.setCompanion(next);
   updatePlayerIdleFrame();
 }
 
 function updateInventory(itemRaw: string, value: boolean): void {
   if (!isAdventureHmId(itemRaw)) return;
-  playerInventory.value = {
-    ...playerInventory.value,
-    [itemRaw]: value
-  };
-  safeWriteStorage(STORAGE_INVENTORY_KEY, JSON.stringify(playerInventory.value));
+  playerAdapter.value.setInventoryFlag(itemRaw, value);
   if (itemRaw === 'Bicicleta' && !isMoving.value) updatePlayerIdleFrame();
   if (isPlanning.value) cancelPlanning();
 }
@@ -1170,15 +1105,14 @@ function debugUnlockAll(): void {
 }
 
 function debugGiveAllMOs(): void {
-  playerInventory.value = {
+  playerAdapter.value.setAllInventoryFlags({
     Corte: true,
     Surf: true,
     Flauta: true,
     Medallas: true,
     Vuelo: true,
     Bicicleta: true
-  };
-  safeWriteStorage(STORAGE_INVENTORY_KEY, JSON.stringify(playerInventory.value));
+  });
   updatePlayerIdleFrame();
   toggleDebugModal();
   showActionAlert('🎒 Todas las MOs, Bicicleta y Medallas activadas.');
@@ -1222,7 +1156,7 @@ watch(
       lastLoadedMapKey = graph.mapKey;
       abortActiveTravel();
       cancelPlanning();
-      const snapshot = loadAdventureProgress(graph);
+      const snapshot = playerAdapter.value.loadMapProgress(graph);
       currentNodeId.value = snapshot.currentNodeId;
       discoveredNodeIds.value = [...snapshot.discoveredNodeIds];
       currentSwarmNodeId.value = null;
@@ -1264,25 +1198,16 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div
-    class="kanto-adventure-view flex flex-col font-sans h-[100dvh] w-screen overflow-hidden text-white"
-  >
+  <div class="kanto-adventure-view">
     <!-- Header -->
-    <header
-      class="h-[64px] md:h-[70px] bg-gradient-to-b from-red-500 to-red-600 text-white px-3 md:px-5 py-2 shadow-lg z-50 flex justify-between items-center gap-2 shrink-0 border-b-[4px] md:border-b-[5px] border-red-800 relative"
-    >
-      <div class="flex items-center gap-2 md:gap-3 min-w-0">
-        <div class="hidden sm:block min-w-0">
-          <h1
-            class="font-black text-base md:text-lg tracking-widest text-yellow-300 drop-shadow-[0_2px_2px_rgba(0,0,0,0.5)] flex items-center gap-2 truncate"
-          >
-            {{ headerRegionTitle }}
-            <span class="flex items-center">
-              <span class="w-2 h-2 rounded-full mr-1" :class="statusDotClass" />
-              <span
-                class="text-red-100 text-[8px] md:text-[9px] font-bold uppercase tracking-wide"
-                >{{ statusText }}</span
-              >
+    <header class="kanto-header">
+      <div class="kanto-header-left">
+        <div class="kanto-title-wrap">
+          <h1 class="kanto-title">
+            <span class="kanto-title-text">{{ headerRegionTitle }}</span>
+            <span class="kanto-status-wrap">
+              <span class="kanto-status-dot" :class="statusDotClass" />
+              <span class="kanto-status-label">{{ statusText }}</span>
             </span>
           </h1>
         </div>
@@ -1291,11 +1216,11 @@ onUnmounted(() => {
           id="btn-header-inventory"
           v-gsap-hover="'button'"
           type="button"
-          class="bg-gradient-to-b from-blue-500 to-blue-600 px-2.5 py-1.5 md:p-2 rounded-xl border-2 border-blue-800 shadow-[0_3px_0_#1e3a8a] flex items-center shrink-0"
+          class="kanto-inventory-btn"
           @click="toggleInventoryModal"
         >
-          <span class="text-base md:text-lg">🎒</span>
-          <span class="hidden sm:inline ml-1 text-xs font-black">Equipo</span>
+          <span class="emoji kanto-inventory-icon">🎒</span>
+          <span class="kanto-inventory-label">Equipo</span>
         </button>
 
         <AdventureMapSelector :disabled="isMoving" @select-map="handleSelectMap" />
@@ -1306,26 +1231,28 @@ onUnmounted(() => {
         role="button"
         tabindex="0"
         aria-label="Centrar en ubicación actual"
-        class="bg-gray-900 px-2.5 py-1 md:px-3 md:py-1.5 rounded-xl border-2 border-gray-600 shadow-inner text-right cursor-pointer max-w-[140px] sm:max-w-[220px] shrink-0"
+        class="kanto-location-pill"
         @click="returnToCurrentLocation"
         @keydown.enter.prevent="returnToCurrentLocation"
       >
-        <span
-          class="block text-[8px] md:text-[9px] text-slate-400 font-black uppercase tracking-wider"
-          >Ubicación 📍</span
-        >
-        <span class="text-white font-bold text-xs md:text-sm truncate block">{{
-          currentNodeObj?.name || 'Cargando...'
-        }}</span>
+        <span class="kanto-location-kicker">
+          <span>Ubicación</span>
+          <span class="emoji">📍</span>
+        </span>
+        <span class="kanto-location-name">{{ currentNodeObj?.name || 'Cargando...' }}</span>
       </div>
     </header>
 
     <!-- Swarm Alert Pill -->
     <div
       v-if="currentSwarmNodeId && !isPlanning && worldGraph"
-      class="absolute top-[74px] left-3 bg-red-600 text-white text-[10px] md:text-xs font-black px-3 py-1 rounded-full border-2 border-red-800 shadow-lg z-40 max-w-[65vw] truncate"
+      id="adv-swarm-alert"
+      class="kanto-swarm-pill"
     >
-      🔴 Enjambre en: {{ worldGraph.nodesById.get(currentSwarmNodeId)?.name }}
+      <span class="emoji">🔴</span>
+      <span class="kanto-swarm-text"
+        >Enjambre en: {{ worldGraph.nodesById.get(currentSwarmNodeId)?.name }}</span
+      >
     </div>
 
     <!-- Real Generated 32px/tile GBA World Map -->
@@ -1374,7 +1301,7 @@ onUnmounted(() => {
         :title="isParked ? 'Ver Mapa Completo' : 'Volver a Ubicación'"
         @click="isParked ? exitParkedMode() : enterParkedMode()"
       >
-        {{ isParked ? '🗺️' : '📍' }}
+        <span class="emoji">{{ isParked ? '🗺️' : '📍' }}</span>
       </button>
       <button
         id="btn-radar"
@@ -1384,7 +1311,7 @@ onUnmounted(() => {
         title="Radar Rápido"
         @click="toggleRadarModal"
       >
-        🧭
+        <span class="emoji">🧭</span>
       </button>
       <button
         id="btn-debug"
@@ -1394,7 +1321,7 @@ onUnmounted(() => {
         title="Menú de Testers (Debug)"
         @click="toggleDebugModal"
       >
-        🐛
+        <span class="emoji">🐛</span>
       </button>
     </aside>
 
@@ -1421,17 +1348,17 @@ onUnmounted(() => {
       <div class="planning-card">
         <div class="planning-header">
           <h3 class="planning-title">
-            <span class="text-yellow-400 shrink-0">📍</span>
+            <span class="emoji planning-pin-icon">📍</span>
             <span>{{ planningTargetLabel }}</span>
           </h3>
           <span class="planning-badge">
-            {{
-              selectedPlanRoute
-                ? selectedPlanRoute.isFly
-                  ? '🦅 Vuelo'
-                  : `Opción ${selectedPlanIndex + 1}/${plannedRoutes.length}`
-                : '...'
-            }}
+            <template v-if="selectedPlanRoute?.isFly">
+              <span class="emoji">🦅</span> Vuelo
+            </template>
+            <template v-else-if="selectedPlanRoute">
+              Opción {{ selectedPlanIndex + 1 }}/{{ plannedRoutes.length }}
+            </template>
+            <template v-else>...</template>
           </span>
         </div>
 
@@ -1439,21 +1366,21 @@ onUnmounted(() => {
           <p class="planning-stats-title">Resumen de Ruta Real</p>
           <div class="planning-stats-grid">
             <div class="planning-stat-item" title="Tramos">
-              <span class="planning-stat-icon">🛤️</span>
+              <span class="emoji planning-stat-icon">🛤️</span>
               <span class="planning-stat-val">{{ selectedPlanRoute.edgeCount }} tramos</span>
             </div>
             <div class="planning-stat-item" title="Agua / Surf">
-              <span class="planning-stat-icon">🌊</span>
+              <span class="emoji planning-stat-icon">🌊</span>
               <span class="planning-stat-val"
                 >{{ Math.round(selectedPlanRoute.waterRatio * 100) }}%</span
               >
             </div>
             <div class="planning-stat-item" title="Túneles">
-              <span class="planning-stat-icon">🕳️</span>
+              <span class="emoji planning-stat-icon">🕳️</span>
               <span class="planning-stat-val">{{ selectedPlanRoute.caveCount }}</span>
             </div>
             <div class="planning-stat-item" title="Distancia">
-              <span class="planning-stat-icon">📏</span>
+              <span class="emoji planning-stat-icon">📏</span>
               <span class="planning-stat-val">{{ Math.round(selectedPlanRoute.totalCost) }}</span>
             </div>
           </div>
@@ -1475,7 +1402,7 @@ onUnmounted(() => {
             class="planning-btn-alt"
             @click="nextAlternative"
           >
-            🔄 Alternativa
+            <span class="emoji">🔄</span> Alternativa
           </button>
           <button id="btn-planning-go" type="button" class="planning-btn-go" @click="confirmTravel">
             ¡VIAJAR!
@@ -1488,65 +1415,80 @@ onUnmounted(() => {
     <div
       v-if="isMoving"
       id="travel-floating-progress"
-      class="adv-floating-progress fixed bottom-10 left-1/2 -translate-x-1/2 bg-gray-900/90 border border-gray-700 px-6 py-3 rounded-full flex items-center gap-4 z-[200]"
+      class="adv-floating-progress travel-floating-progress"
     >
-      <div class="adv-progress-bar w-40 h-3 bg-gray-800 rounded-full overflow-hidden">
-        <div class="adv-progress-fill h-full bg-green-500" :style="{ width: travelProgressText }" />
+      <div class="adv-progress-bar travel-progress-track">
+        <div
+          class="adv-progress-fill travel-progress-fill"
+          :style="{ width: travelProgressText }"
+        />
       </div>
-      <span class="adv-progress-text font-black text-yellow-400 text-sm">{{
-        travelProgressText
-      }}</span>
+      <span class="adv-progress-text travel-progress-text">{{ travelProgressText }}</span>
     </div>
 
     <!-- Custom Alert Dialog -->
-    <div v-if="alertOpen" id="adv-alert-modal" class="adv-modal-overlay">
-      <div class="adv-modal-card p-6 flex flex-col">
-        <p class="text-gray-800 font-bold text-base mb-6 leading-relaxed whitespace-pre-line">
-          {{ alertMsg }}
-        </p>
+    <BaseModal
+      id="adv-alert-modal"
+      :show="alertOpen"
+      hide-header
+      max-width="380px"
+      padding="raw"
+      @close="closeAlert"
+    >
+      <div class="kanto-alert-body">
+        <p class="kanto-alert-msg">{{ alertMsg }}</p>
         <button
           id="btn-alert-close"
+          v-gsap-hover="'button'"
           type="button"
-          class="self-end bg-gray-800 text-white px-6 py-2 rounded-xl font-bold"
+          class="kanto-alert-btn"
           @click="closeAlert"
         >
-          ▼ Siguiente
+          <i class="fas fa-caret-down" aria-hidden="true" />
+          <span>Siguiente</span>
         </button>
       </div>
-    </div>
+    </BaseModal>
 
     <!-- Radar Modal -->
-    <div v-if="showRadarModal" class="adv-modal-overlay">
-      <div class="adv-modal-card border-yellow">
-        <div
-          class="adv-modal-header bg-gradient-to-b from-yellow-400 to-yellow-500 text-yellow-900 border-b-2 border-yellow-600"
+    <BaseModal
+      id="adv-radar-modal"
+      :show="showRadarModal"
+      emoji="🧭"
+      title="RADAR RÁPIDO"
+      max-width="380px"
+      padding="raw"
+      header-background="linear-gradient(180deg, var(--yellow-400), var(--amber-500, #f59e0b))"
+      title-color="var(--slate-950)"
+      accent-color="var(--yellow-400)"
+      @close="toggleRadarModal"
+    >
+      <div class="kanto-radar-body">
+        <button
+          v-for="city in radarDiscoverableCities"
+          :id="`btn-radar-city-${city.id}`"
+          :key="city.id"
+          v-gsap-hover="'button'"
+          type="button"
+          class="kanto-radar-city-btn"
+          @click="focusRadarCity(city)"
         >
-          🧭 RADAR RÁPIDO
-        </div>
-        <div class="adv-modal-body space-y-2">
-          <button
-            v-for="city in radarDiscoverableCities"
-            :id="`btn-radar-city-${city.id}`"
-            :key="city.id"
-            type="button"
-            class="w-full text-left bg-gray-100 p-3 rounded-xl font-bold text-gray-800 border-2 border-gray-200"
-            @click="focusRadarCity(city)"
-          >
-            📍 {{ city.name }}
-          </button>
-        </div>
-        <div class="adv-modal-footer">
-          <button
-            id="btn-radar-close"
-            type="button"
-            class="adv-btn-close"
-            @click="toggleRadarModal"
-          >
-            Cerrar
-          </button>
-        </div>
+          <span class="emoji">📍</span>
+          <span>{{ city.name }}</span>
+        </button>
       </div>
-    </div>
+      <template #footer>
+        <button
+          id="btn-radar-close"
+          v-gsap-hover="'button'"
+          type="button"
+          class="kanto-radar-close-btn"
+          @click="toggleRadarModal"
+        >
+          Cerrar
+        </button>
+      </template>
+    </BaseModal>
 
     <!-- Inventory Modal -->
     <AdventureInventoryModal
@@ -1571,9 +1513,341 @@ onUnmounted(() => {
 </template>
 
 <style lang="scss" scoped>
+@use '@/styles/core/tools' as *;
+
 .kanto-adventure-view {
   position: relative;
+  display: flex;
+  flex-direction: column;
+  color: var(--white);
+  font-family: $font-family-sans;
   inline-size: 100%;
   block-size: 100%;
+  overflow: hidden;
+}
+
+.kanto-header {
+  position: relative;
+  z-index: var(--z-hud);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: $spacing-xs;
+  height: 64px;
+  padding: $spacing-xs 10px;
+  background: linear-gradient(180deg, var(--red-500, #ef4444), var(--red-600));
+  color: var(--white);
+  border-bottom: 4px solid var(--red-800, #991b1b);
+  flex-shrink: 0;
+  box-shadow: var(--shadow-lg);
+
+  @media (width >= 768px) {
+    height: 70px;
+    padding: $spacing-xs 20px;
+    border-bottom-width: 5px;
+  }
+}
+
+.kanto-header-left {
+  display: flex;
+  align-items: center;
+  gap: $spacing-xs;
+  min-width: 0;
+  flex: 1;
+
+  @media (width >= 768px) {
+    gap: $spacing-sm;
+  }
+}
+
+.kanto-title-wrap {
+  display: none;
+  min-width: 0;
+
+  @media (width >= 640px) {
+    display: block;
+  }
+}
+
+.kanto-title {
+  display: flex;
+  align-items: center;
+  gap: $spacing-xs;
+  margin: 0;
+  color: var(--yellow-300, #fde047);
+  font-size: var(--font-16);
+  font-weight: $font-weight-black;
+  letter-spacing: 0.08em;
+  text-shadow: 0 2px 2px Rgb(0 0 0 / 50%);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+
+  @media (width >= 768px) {
+    font-size: var(--font-18);
+  }
+}
+
+.kanto-status-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: $spacing-2xs;
+}
+
+.kanto-status-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: $radius-full;
+  flex-shrink: 0;
+
+  &.is-idle {
+    background: var(--emerald-400);
+  }
+
+  &.is-moving {
+    background: var(--yellow-400);
+  }
+}
+
+.kanto-status-label {
+  color: var(--red-100, #fee2e2);
+  font-size: var(--font-8);
+  font-weight: $font-weight-bold;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+
+  @media (width >= 768px) {
+    font-size: var(--font-9);
+  }
+}
+
+.kanto-inventory-btn {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: $spacing-2xs;
+  min-width: 40px;
+  min-height: 40px;
+  padding: 6px 10px;
+  border: 2px solid var(--blue-800, #1e40af);
+  border-radius: $radius-xl;
+  background: linear-gradient(180deg, var(--blue-500), var(--blue-600));
+  color: var(--white);
+  cursor: pointer;
+  flex-shrink: 0;
+  box-shadow: var(--shadow-sm);
+}
+
+.kanto-inventory-icon {
+  font-size: var(--font-16);
+}
+
+.kanto-inventory-label {
+  display: none;
+  font-size: var(--font-12);
+  font-weight: $font-weight-black;
+
+  @media (width >= 640px) {
+    display: inline;
+  }
+}
+
+.kanto-location-pill {
+  max-width: 132px;
+  padding: $spacing-2xs 10px;
+  border: 2px solid var(--slate-600);
+  border-radius: $radius-xl;
+  background: var(--slate-900);
+  text-align: right;
+  cursor: pointer;
+  flex-shrink: 0;
+
+  @media (width >= 640px) {
+    max-width: 220px;
+    padding: 6px 12px;
+  }
+}
+
+.kanto-location-kicker {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: $spacing-2xs;
+  color: var(--slate-400);
+  font-size: var(--font-8);
+  font-weight: $font-weight-black;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+
+  @media (width >= 768px) {
+    font-size: var(--font-9);
+  }
+}
+
+.kanto-location-name {
+  display: block;
+  color: var(--white);
+  font-size: var(--font-12);
+  font-weight: $font-weight-bold;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+
+  @media (width >= 768px) {
+    font-size: var(--font-14);
+  }
+}
+
+.kanto-swarm-pill {
+  position: absolute;
+  top: 74px;
+  left: 12px;
+  z-index: calc(var(--z-hud) - 1);
+  display: inline-flex;
+  align-items: center;
+  gap: $spacing-2xs;
+  max-width: 65dvw;
+  padding: $spacing-2xs $spacing-sm;
+  border: 2px solid var(--red-800, #991b1b);
+  border-radius: $radius-full;
+  background: var(--red-600);
+  color: var(--white);
+  font-size: var(--font-10);
+  font-weight: $font-weight-black;
+  box-shadow: var(--shadow-lg);
+
+  @media (width >= 768px) {
+    font-size: var(--font-12);
+  }
+}
+
+.kanto-swarm-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.planning-pin-icon {
+  color: var(--yellow-400);
+  flex-shrink: 0;
+}
+
+.travel-floating-progress {
+  position: fixed;
+  bottom: 40px;
+  left: 50%;
+  z-index: var(--z-hud);
+  display: flex;
+  align-items: center;
+  gap: $spacing-md;
+  padding: $spacing-sm $spacing-xl;
+  border: 1px solid var(--slate-700);
+  border-radius: $radius-full;
+  background: Rgb(15 23 42 / 92%);
+  transform: Translatex(-50%);
+}
+
+.travel-progress-track {
+  width: 160px;
+  height: 12px;
+  border-radius: $radius-full;
+  background: var(--slate-800);
+  overflow: hidden;
+}
+
+.travel-progress-fill {
+  height: 100%;
+  background: var(--emerald-500);
+}
+
+.travel-progress-text {
+  color: var(--yellow-400);
+  font-size: var(--font-14);
+  font-weight: $font-weight-black;
+}
+
+.kanto-alert-body {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-lg;
+  padding: $spacing-xl;
+  background: var(--slate-900);
+  color: var(--slate-100);
+}
+
+.kanto-alert-msg {
+  margin: 0;
+  font-size: var(--font-15);
+  font-weight: $font-weight-bold;
+  line-height: 1.55;
+  white-space: pre-line;
+}
+
+.kanto-alert-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: $spacing-xs;
+  min-height: 40px;
+  padding: $spacing-xs $spacing-xl;
+  border: 1px solid var(--slate-600);
+  border-radius: $radius-lg;
+  background: var(--slate-800);
+  color: var(--white);
+  font-size: var(--font-14);
+  font-weight: $font-weight-bold;
+  cursor: pointer;
+  align-self: flex-end;
+
+  &:hover {
+    background: var(--slate-700);
+  }
+}
+
+.kanto-radar-body {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-xs;
+  max-height: 60dvh;
+  padding: $spacing-md;
+  background: var(--slate-900);
+  overflow-y: auto;
+}
+
+.kanto-radar-city-btn {
+  display: flex;
+  align-items: center;
+  gap: $spacing-xs;
+  width: 100%;
+  min-height: 44px;
+  padding: $spacing-sm $spacing-md;
+  border: 1px solid var(--slate-700);
+  border-radius: $radius-lg;
+  background: var(--slate-800);
+  color: var(--slate-100);
+  font-size: var(--font-13);
+  font-weight: $font-weight-bold;
+  text-align: left;
+  cursor: pointer;
+
+  &:hover {
+    background: var(--slate-700);
+  }
+}
+
+.kanto-radar-close-btn {
+  width: 100%;
+  min-height: 44px;
+  padding: $spacing-sm $spacing-md;
+  border: 1px solid var(--slate-600);
+  border-radius: $radius-lg;
+  background: var(--slate-800);
+  color: var(--white);
+  font-size: var(--font-14);
+  font-weight: $font-weight-bold;
+  cursor: pointer;
+
+  &:hover {
+    background: var(--slate-700);
+  }
 }
 </style>

@@ -150,8 +150,11 @@ const parkedSubtitleText = computed<string>(() => {
     >
       <div class="adventure-hud-identity">
         <h2 class="adventure-hud-title">
-          {{ props.activeHuntSurface === 'water' ? '🌊 Surfeando en' : '🌿 Cazando en' }}
-          {{ props.currentNode.name }}
+          <span class="emoji">{{ props.activeHuntSurface === 'water' ? '🌊' : '🌿' }}</span>
+          <span>
+            {{ props.activeHuntSurface === 'water' ? 'Surfeando en' : 'Cazando en' }}
+            {{ props.currentNode.name }}
+          </span>
         </h2>
         <p class="adventure-hud-subtitle">
           {{
@@ -171,7 +174,8 @@ const parkedSubtitleText = computed<string>(() => {
         :disabled="props.isStoppingHunt"
         @click="emit('stop-hunt')"
       >
-        🛑 Detener Caza
+        <span class="emoji">🛑</span>
+        <span>Detener Caza</span>
       </button>
     </section>
   </div>
@@ -196,13 +200,17 @@ const parkedSubtitleText = computed<string>(() => {
           :title="getButtonTitle(btn)"
           @click="emit('travel-adjacent', btn.id)"
         >
-          <span v-if="!group.iconAfterLabel" class="nav-arrow-icon">{{ group.arrowIcon }}</span>
+          <span v-if="!group.iconAfterLabel" class="emoji nav-arrow-icon">{{
+            group.arrowIcon
+          }}</span>
           <span class="nav-arrow-label">{{
             btn.discovered ? formatCompactDestinationName(btn.name) : '???'
           }}</span>
-          <span v-if="btn.isLocked" class="nav-arrow-badge">🔒</span>
-          <span v-else-if="btn.isSeaRoute" class="nav-arrow-badge">🌊</span>
-          <span v-if="group.iconAfterLabel" class="nav-arrow-icon">{{ group.arrowIcon }}</span>
+          <span v-if="btn.isLocked" class="emoji nav-arrow-badge">🔒</span>
+          <span v-else-if="btn.isSeaRoute" class="emoji nav-arrow-badge">🌊</span>
+          <span v-if="group.iconAfterLabel" class="emoji nav-arrow-icon">{{
+            group.arrowIcon
+          }}</span>
         </button>
       </div>
     </nav>
@@ -224,12 +232,12 @@ const parkedSubtitleText = computed<string>(() => {
           :title="getButtonTitle(btn)"
           @click="emit('travel-adjacent', btn.id)"
         >
-          <span class="nav-arrow-icon">{{ southDirectionGroup.arrowIcon }}</span>
+          <span class="emoji nav-arrow-icon">{{ southDirectionGroup.arrowIcon }}</span>
           <span class="nav-arrow-label">{{
             btn.discovered ? formatCompactDestinationName(btn.name) : '???'
           }}</span>
-          <span v-if="btn.isLocked" class="nav-arrow-badge">🔒</span>
-          <span v-else-if="btn.isSeaRoute" class="nav-arrow-badge">🌊</span>
+          <span v-if="btn.isLocked" class="emoji nav-arrow-badge">🔒</span>
+          <span v-else-if="btn.isSeaRoute" class="emoji nav-arrow-badge">🌊</span>
         </button>
       </nav>
 
@@ -240,7 +248,10 @@ const parkedSubtitleText = computed<string>(() => {
       >
         <div class="adventure-hud-top-row">
           <div class="adventure-hud-identity">
-            <h2 class="adventure-hud-title">📍 {{ props.currentNode.name }}</h2>
+            <h2 class="adventure-hud-title">
+              <span class="emoji">📍</span>
+              <span>{{ props.currentNode.name }}</span>
+            </h2>
             <p class="adventure-hud-subtitle">
               {{ parkedSubtitleText }}
             </p>
@@ -255,7 +266,8 @@ const parkedSubtitleText = computed<string>(() => {
               class="adventure-hud-action-btn is-hunt"
               @click="emit('hunt-wild', 'tall_grass')"
             >
-              {{ canHuntWater ? '🌿 Hierba' : '🌿 Cazar' }}
+              <span class="emoji">🌿</span>
+              <span>{{ canHuntWater ? 'Hierba' : 'Cazar' }}</span>
             </button>
 
             <button
@@ -266,7 +278,8 @@ const parkedSubtitleText = computed<string>(() => {
               class="adventure-hud-action-btn is-hunt-water"
               @click="emit('hunt-wild', 'water')"
             >
-              🌊 Surf
+              <span class="emoji">🌊</span>
+              <span>Surf</span>
             </button>
 
             <button
@@ -277,7 +290,8 @@ const parkedSubtitleText = computed<string>(() => {
               class="adventure-hud-action-btn is-explore"
               @click="emit('explore')"
             >
-              🔍 Explorar
+              <span class="emoji">🔍</span>
+              <span>Explorar</span>
             </button>
 
             <button
@@ -290,7 +304,7 @@ const parkedSubtitleText = computed<string>(() => {
               :title="`Interactuar con ${hotspot.label}`"
               @click="emitBuildingClick(hotspot)"
             >
-              <span>{{ hotspot.icon }}</span>
+              <span class="emoji">{{ hotspot.icon }}</span>
               <span>{{ hotspot.label }}</span>
             </button>
           </div>
@@ -329,7 +343,7 @@ const parkedSubtitleText = computed<string>(() => {
   border: 2px solid color-mix(in sRGB, var(--slate-400) 40%, transparent);
   border-radius: $radius-2xl;
   background-color: color-mix(in sRGB, var(--slate-900) 93%, transparent);
-  inline-size: min(94dvw, clamp(23rem, 72dvw, 56rem));
+  inline-size: min(94dvw, clamp(20rem, 72dvw, 56rem));
   pointer-events: auto;
   backdrop-filter: Blur(10px);
   box-shadow: var(--shadow-2xl);
@@ -361,6 +375,9 @@ const parkedSubtitleText = computed<string>(() => {
 }
 
 .adventure-hud-title {
+  display: inline-flex;
+  align-items: center;
+  gap: $spacing-2xs;
   margin: 0;
   color: var(--white);
   font-size: clamp(0.92rem, 0.82rem + 0.42dvw, 1.25rem);
@@ -396,7 +413,7 @@ const parkedSubtitleText = computed<string>(() => {
   color: var(--white);
   font-size: clamp(0.82rem, 0.74rem + 0.34dvw, 1rem);
   font-weight: $font-weight-extrabold;
-  min-block-size: clamp(2.4rem, 5dvh, 3.05rem);
+  min-block-size: clamp(2.75rem, 5dvh, 3.05rem);
   cursor: pointer;
 
   &:disabled {
@@ -433,6 +450,11 @@ const parkedSubtitleText = computed<string>(() => {
 }
 
 .nav-arrow-btn {
+  @media (width < 640px) {
+    min-inline-size: 44px;
+    min-block-size: 44px;
+  }
+
   &.is-sea {
     color: var(--blue-300);
     border-color: var(--sky);

@@ -11,6 +11,7 @@
 import { describe, it, expect } from 'vitest';
 
 import { buildBuildingProtectionMask } from '../../logic/map/autotileDefectScanner.ts';
+import { CANONICAL_ASSETS_BY_ID } from '../../logic/map/canonicalAssetsRegistry.ts';
 import { collectStandingDepthEntities } from '../../logic/map/canvasDepthEntityCollector.ts';
 import { generatePokemonContinentalWorld } from '../../logic/map/continent/continentalEngine.ts';
 import { pruneSlicedMountainArtifactsAfterZones } from '../../logic/map/continentMountainEngine.ts';
@@ -159,9 +160,10 @@ describe.each([42, 100, 7741])('Continental World Block A Integrity (400x400, se
       if (!e.file.includes('tree_')) continue;
       const gx = Math.round(e.px / 32);
       const gy = Math.round(e.py / 32);
-      // Tree sprite px/py is top-left draw coordinate: spans 2..3 tiles wide and 3..4 tiles tall downward
-      const wTiles = e.file.includes('oak') ? 3 : 2;
-      const hTiles = e.file.includes('oak') ? 4 : 3;
+      // Tree sprite px/py is top-left draw coordinate: use exact canonical tile dimensions
+      const assetMeta = CANONICAL_ASSETS_BY_ID[e.file.replace(/\.png$/i, '')];
+      const wTiles = assetMeta?.tileDimensions.w ?? 2;
+      const hTiles = assetMeta?.tileDimensions.h ?? 3;
       for (let dy = 0; dy < hTiles; dy++) {
         for (let dx = 0; dx < wTiles; dx++) {
           const key = `${gx + dx}_${gy + dy}`;
@@ -298,7 +300,7 @@ describe.each([42, 100, 7741])('Continental World Block A Integrity (400x400, se
 
     // 2. Zero orphan signposts on archipelago islands
     const orphanSigns = world.pois.filter(
-      (p) => p.type === 'water_landmark' && p.buildingFile === 'poke_signpost.png'
+      (p) => p.type === 'water_landmark' && p.buildingFile === 'poke_signpost_wood_small.png'
     );
     expect(orphanSigns).toEqual([]);
   });

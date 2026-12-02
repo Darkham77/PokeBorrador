@@ -127,7 +127,7 @@ const BLUEPRINTS: readonly VignetteBlueprint[] = [
     prerequisites: { minScale: 'town', requiresWater: true },
     build: (ox, oy, seed) => {
       const rng = createLcg(seed);
-      const houseKeys = ['house_wood_brown', 'house_orange', 'house_gray_small'] as const;
+      const houseKeys = ['house_wood_brown', 'house_cerulean_orange', 'house_gray_small'] as const;
       const houseKey = houseKeys[Math.floor(rng() * houseKeys.length)]!;
       const meta = getBuildingPrefabMeta(houseKey);
 
@@ -186,17 +186,37 @@ const BLUEPRINTS: readonly VignetteBlueprint[] = [
     build: (ox, oy) => {
       const props: UrbanPropPlacement[] = [
         // Picket fence perimeter
-        { type: 'fence_h', x: ox, y: oy, prefabFile: getAssetFilename('poke_fence_picket') },
-        { type: 'fence_h', x: ox + 1, y: oy, prefabFile: getAssetFilename('poke_fence_picket') },
-        { type: 'fence_h', x: ox + 2, y: oy, prefabFile: getAssetFilename('poke_fence_picket') },
-        { type: 'fence_h', x: ox + 3, y: oy, prefabFile: getAssetFilename('poke_fence_picket') },
+        { type: 'fence_h', x: ox, y: oy, prefabFile: getAssetFilename('poke_fence_white_h_mid') },
+        {
+          type: 'fence_h',
+          x: ox + 1,
+          y: oy,
+          prefabFile: getAssetFilename('poke_fence_white_h_mid')
+        },
+        {
+          type: 'fence_h',
+          x: ox + 2,
+          y: oy,
+          prefabFile: getAssetFilename('poke_fence_white_h_mid')
+        },
+        {
+          type: 'fence_h',
+          x: ox + 3,
+          y: oy,
+          prefabFile: getAssetFilename('poke_fence_white_h_mid')
+        },
         { type: 'mailbox', x: ox + 4, y: oy, prefabFile: getAssetFilename('poke_mailbox') },
         // Flower beds in inner garden
         { type: 'flower', x: ox + 1, y: oy + 1, prefabFile: getAssetFilename('poke_flowers_red') },
         { type: 'flower', x: ox + 2, y: oy + 1, prefabFile: getAssetFilename('poke_flowers_red') },
         { type: 'flower', x: ox + 1, y: oy + 2, prefabFile: getAssetFilename('poke_flowers_red') },
         { type: 'flower', x: ox + 2, y: oy + 2, prefabFile: getAssetFilename('poke_flowers_red') },
-        { type: 'signpost', x: ox, y: oy + 3, prefabFile: getAssetFilename('poke_signpost') }
+        {
+          type: 'signpost',
+          x: ox,
+          y: oy + 3,
+          prefabFile: getAssetFilename('poke_signpost_wood_small')
+        }
       ];
 
       const internalStreets = [
@@ -398,7 +418,7 @@ const BLUEPRINTS: readonly VignetteBlueprint[] = [
         'house_pallet_blue',
         'house_cerulean_orange',
         'house_green_plain',
-        'house_purple'
+        'house_lavender_purple'
       ] as const;
       const roofA = roofs[Math.floor(rng() * roofs.length)]!;
       const roofB = roofs[(Math.floor(rng() * roofs.length) + 1) % roofs.length]!;
@@ -482,15 +502,20 @@ const BLUEPRINTS: readonly VignetteBlueprint[] = [
     build: (ox, oy) => {
       const props: UrbanPropPlacement[] = [
         // Dual Guardian Statues flanking the portico
-        { type: 'statue', x: ox + 1, y: oy + 1, prefabFile: getAssetFilename('poke_statue_gym') },
-        { type: 'statue', x: ox + 4, y: oy + 1, prefabFile: getAssetFilename('poke_statue_gym') },
+        { type: 'statue', x: ox + 1, y: oy + 1, prefabFile: getAssetFilename('poke_mailbox') },
+        { type: 'statue', x: ox + 4, y: oy + 1, prefabFile: getAssetFilename('poke_mailbox') },
         // Formal floral corners framing the plaza
         { type: 'flower', x: ox, y: oy, prefabFile: getAssetFilename('poke_flowers_red') },
         { type: 'flower', x: ox + 5, y: oy, prefabFile: getAssetFilename('poke_flowers_red') },
         { type: 'flower', x: ox, y: oy + 3, prefabFile: getAssetFilename('poke_flowers_red') },
         { type: 'flower', x: ox + 5, y: oy + 3, prefabFile: getAssetFilename('poke_flowers_red') },
         // Central signpost
-        { type: 'signpost', x: ox + 2, y: oy + 2, prefabFile: getAssetFilename('poke_signpost') }
+        {
+          type: 'signpost',
+          x: ox + 2,
+          y: oy + 2,
+          prefabFile: getAssetFilename('poke_signpost_wood_small')
+        }
       ];
 
       return create6x6PlazaLayout(ox, oy, props);
@@ -550,7 +575,12 @@ const BLUEPRINTS: readonly VignetteBlueprint[] = [
         { type: 'flower', x: ox + 1, y: oy + 2, prefabFile: getAssetFilename('poke_flowers_red') },
         { type: 'flower', x: ox + 5, y: oy + 2, prefabFile: getAssetFilename('poke_flowers_red') },
         { type: 'bench', x: ox + 3, y: oy + 1, prefabFile: getAssetFilename('poke_bench') },
-        { type: 'signpost', x: ox + 3, y: oy + 3, prefabFile: getAssetFilename('poke_signpost') }
+        {
+          type: 'signpost',
+          x: ox + 3,
+          y: oy + 3,
+          prefabFile: getAssetFilename('poke_signpost_wood_small')
+        }
       ];
 
       const internalStreets = [

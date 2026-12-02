@@ -71,21 +71,23 @@ async function copyToClipboard(): Promise<void> {
     v-if="isOpen"
     id="autotile-report-modal-div-1"
     class="modal-overlay"
-    role="button"
+    role="dialog"
+    aria-modal="true"
     tabindex="-1"
     aria-label="Cerrar modal de reporte"
     @click.self="emit('close')"
+    @keydown.esc="emit('close')"
   >
     <div class="modal-card">
       <!-- Modal Header -->
       <div class="modal-header">
         <div class="modal-title-group">
-          <span class="modal-icon">📋</span>
+          <span class="emoji modal-icon">📋</span>
           <h2 class="modal-title">Reporte de Errores en Continente Real</h2>
           <span class="report-badge">{{ reports.length }} casos</span>
         </div>
         <button id="btn-close-report" type="button" class="close-btn" @click="emit('close')">
-          <span class="emoji-inline">✕</span>
+          <span class="emoji">✕</span>
         </button>
       </div>
 
@@ -130,13 +132,13 @@ async function copyToClipboard(): Promise<void> {
               >
               <span class="category-text">{{ rep.category }}</span>
               <button
-                id="autotile-report-modal-btn-emit"
+                :id="`autotile-report-remove-${rep.id}`"
                 type="button"
                 class="remove-btn"
                 title="Quitar de la lista"
                 @click="emit('removeReport', rep.id)"
               >
-                <span class="emoji-inline">✕</span>
+                <span class="emoji">✕</span>
               </button>
             </div>
             <div class="item-details">
@@ -158,7 +160,7 @@ async function copyToClipboard(): Promise<void> {
                   >
                     <span class="n-dir">{{ cell.dir }}</span>
                     <span class="n-terrain"
-                      ><span v-if="cell.dir === 'C'" class="emoji-inline">⚠️</span
+                      ><span v-if="cell.dir === 'C'" class="emoji">⚠️</span
                       ><template v-else>{{ cell.terrain }}</template></span
                     >
                   </div>
@@ -167,8 +169,10 @@ async function copyToClipboard(): Promise<void> {
             </div>
             <div class="note-input-group">
               <input
+                :id="`autotile-report-note-${rep.id}`"
                 :value="rep.note || ''"
                 type="text"
+                aria-label="Nota del reporte de autotiling"
                 placeholder="Escribí una nota (ej. 'Falta esquina interna de arena', 'El acantilado no proyecta pie sur')"
                 class="note-field"
                 @input="(e) => emit('updateNote', rep.id, (e.target as HTMLInputElement).value)"
@@ -186,6 +190,7 @@ async function copyToClipboard(): Promise<void> {
       <!-- Modal Footer -->
       <div class="modal-footer">
         <button
+          id="btn-autotile-report-clear-all"
           type="button"
           class="btn btn-secondary"
           :disabled="reports.length === 0"
@@ -194,13 +199,14 @@ async function copyToClipboard(): Promise<void> {
           Limpiar Todo
         </button>
         <button
+          id="btn-autotile-report-copy"
           type="button"
           class="btn btn-primary"
           :disabled="reports.length === 0"
           @click="copyToClipboard"
         >
-          <span v-if="copied"><span class="emoji-inline">✅</span> ¡Copiado al Portapapeles!</span>
-          <span v-else><span class="emoji-inline">📋</span> Copiar Reporte Completo</span>
+          <span v-if="copied"><span class="emoji">✅</span> ¡Copiado al Portapapeles!</span>
+          <span v-else><span class="emoji">📋</span> Copiar Reporte Completo</span>
         </button>
       </div>
     </div>
@@ -325,7 +331,7 @@ async function copyToClipboard(): Promise<void> {
 }
 
 .empty-sub {
-  color: var(--slate-500);
+  color: var(--slate-400);
   font-size: var(--font-12);
   margin-top: 6px;
 }
@@ -348,6 +354,7 @@ async function copyToClipboard(): Promise<void> {
 
 .item-header {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: $spacing-sm;
 }
@@ -386,7 +393,7 @@ async function copyToClipboard(): Promise<void> {
 .remove-btn {
   border: none;
   background: none;
-  color: var(--slate-500);
+  color: var(--slate-400);
   font-size: var(--font-14);
   cursor: pointer;
 }
@@ -412,7 +419,7 @@ async function copyToClipboard(): Promise<void> {
 }
 
 .layers-preview {
-  color: var(--slate-500);
+  color: var(--slate-400);
   font-size: var(--font-11);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -463,7 +470,7 @@ async function copyToClipboard(): Promise<void> {
 }
 
 .n-dir {
-  color: var(--slate-500);
+  color: var(--slate-400);
   font-size: var(--font-8);
 }
 
@@ -541,5 +548,17 @@ async function copyToClipboard(): Promise<void> {
 
 .btn-primary:hover:not(:disabled) {
   background: var(--sky-dark);
+}
+
+@media (width <= 768px) {
+  .close-btn,
+  .remove-btn {
+    min-width: 36px;
+    min-height: 36px;
+  }
+
+  .btn {
+    min-height: 38px;
+  }
 }
 </style>

@@ -510,7 +510,7 @@ export function placeTreeMasses(ctx: TreeMassPlacementContext): void {
           prefabFile === 'poke_tree_oak_clean.png' &&
           canTryTreeCandidate(PINE_WIDTH, PINE_HEIGHT)
         ) {
-          prefabFile = 'tree_viridian_forest.png';
+          prefabFile = 'poke_tree_pine_small.png';
           treeWidth = PINE_WIDTH;
           treeHeight = PINE_HEIGHT;
         } else {

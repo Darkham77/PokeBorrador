@@ -7,7 +7,7 @@
  * Allows the user to click on ANY individual tile to flag it as erroneous.
  */
 
-import { ref, computed, watch, onMounted } from 'vue';
+import { ref, computed, watch, onMounted, useTemplateRef } from 'vue';
 
 import { CANVAS_TILE_SIZE } from '../../config/studioConstants.ts';
 import { preloadTileImages, getImageCache } from '../../logic/map/canvasImageLoader.ts';
@@ -93,7 +93,7 @@ function onNoteClick(event: MouseEvent): void {
   emit('editCellNote', { patch: props.patch, cell: targetCell });
 }
 
-const canvasRef = ref<HTMLCanvasElement | null>(null);
+const canvasRef = useTemplateRef<HTMLCanvasElement>('canvasRef');
 const drawToken = ref(0);
 
 async function drawPatch(): Promise<void> {
@@ -151,8 +151,7 @@ watch(
     <!-- Header with Coordinates and Category -->
     <div class="card-header">
       <div class="coord-badge" title="Coordenadas centrales en el mapa">
-        <span class="emoji-inline">{{ categoryIcon }}</span> ({{ patch.centerX }},
-        {{ patch.centerY }})
+        <span class="emoji">{{ categoryIcon }}</span> ({{ patch.centerX }}, {{ patch.centerY }})
       </div>
       <div
         v-if="patch.category === 'mountain_cliff'"
@@ -161,20 +160,20 @@ watch(
         :title="patch.description"
       >
         <span v-if="patch.mountainSubtype === 'stairs'"
-          ><span class="emoji-inline">🪜</span> Escalera</span
+          ><span class="emoji">🪜</span> Escalera</span
         >
         <span v-else-if="isHighTierElevation"
-          ><span class="emoji-inline">🏔️</span> Piso {{ patch.maxElevationInPatch }}</span
+          ><span class="emoji">🏔️</span> Piso {{ patch.maxElevationInPatch }}</span
         >
-        <span v-else><span class="emoji-inline">⛰️</span> Piso 1</span>
+        <span v-else><span class="emoji">⛰️</span> Piso 1</span>
       </div>
       <div class="patch-status-badge" :class="{ 'error-active': flaggedCountInPatch > 0 }">
         <span v-if="flaggedCountInPatch > 0"
-          ><span class="emoji-inline">⚠️</span> {{ flaggedCountInPatch }} error{{
+          ><span class="emoji">⚠️</span> {{ flaggedCountInPatch }} error{{
             flaggedCountInPatch > 1 ? 'es' : ''
           }}</span
         >
-        <span v-else><span class="emoji-inline">⚪</span> OK</span>
+        <span v-else><span class="emoji">⚪</span> OK</span>
       </div>
     </div>
 
@@ -199,7 +198,7 @@ watch(
         <div v-for="(row, rIdx) in patch.cells" :key="`row-${rIdx}`" class="grid-row">
           <div
             v-for="(cell, cIdx) in row"
-            id="autotile-patch-card-div-cellclick"
+            :id="`autotile-patch-cell-${patch.id}-${rIdx}-${cIdx}`"
             :key="`cell-${rIdx}-${cIdx}`"
             class="grid-cell"
             :class="{
@@ -215,7 +214,7 @@ watch(
             <div v-if="cell.isCenter" class="center-focus-ring" />
             <!-- Red marker pin for flagged individual tile -->
             <div v-if="isCellFlagged(cell)" class="tile-flag-indicator">
-              <span class="emoji-inline">⚠️</span>
+              <span class="emoji">⚠️</span>
             </div>
           </div>
         </div>
@@ -233,13 +232,13 @@ watch(
       </span>
       <button
         v-if="flaggedCountInPatch > 0"
-        id="autotile-patch-card-btn-nota"
+        :id="`autotile-patch-note-${patch.id}`"
         type="button"
         class="note-btn has-note"
         title="Abrir reporte y notas"
         @click="onNoteClick"
       >
-        <span class="emoji-inline">📝</span> Nota
+        <span class="emoji">📝</span> Nota
       </button>
     </div>
   </div>

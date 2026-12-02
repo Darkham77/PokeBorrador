@@ -30,6 +30,15 @@ const store = useRegionalContinentStudioStore();
 </script>
 
 <template>
+  <div
+    v-if="!store.isRightPanelCollapsed"
+    id="studio-right-panel-mobile-backdrop"
+    class="mobile-drawer-backdrop"
+    role="button"
+    tabindex="-1"
+    aria-label="Cerrar panel lateral"
+    @click="store.isRightPanelCollapsed = true"
+  />
   <aside
     class="studio-right-panel"
     :class="{ 'is-collapsed': store.isRightPanelCollapsed }"
@@ -46,7 +55,7 @@ const store = useRegionalContinentStudioStore();
         :title="`Abrir ${tab.label}`"
         @click="store.setActiveRightTab(tab.id)"
       >
-        {{ tab.icon }}
+        <span class="emoji">{{ tab.icon }}</span>
       </button>
     </div>
 
@@ -63,17 +72,18 @@ const store = useRegionalContinentStudioStore();
           :title="tab.label"
           @click="store.activeRightTab = tab.id"
         >
-          <span class="tab-icon">{{ tab.icon }}</span>
+          <span class="emoji tab-icon">{{ tab.icon }}</span>
           <span class="tab-lbl">{{ tab.label }}</span>
         </button>
         <button
           id="btn-collapse-right-panel"
           type="button"
           class="collapse-btn"
+          aria-label="Ocultar panel derecho"
           title="Ocultar panel derecho"
           @click="store.isRightPanelCollapsed = true"
         >
-          »
+          <i class="fas fa-chevron-right" aria-hidden="true" />
         </button>
       </header>
 
@@ -82,7 +92,7 @@ const store = useRegionalContinentStudioStore();
         <StudioAssetCatalogTab v-else-if="store.activeRightTab === 'assets'" />
         <StudioInspectorTab v-else-if="store.activeRightTab === 'inspector'" />
         <div v-else class="generator-tab-wrap">
-          <ContinentStudioControls @close="store.isRightPanelCollapsed = true" />
+          <ContinentStudioControls />
         </div>
       </div>
     </template>
@@ -90,6 +100,19 @@ const store = useRegionalContinentStudioStore();
 </template>
 
 <style scoped lang="scss">
+.mobile-drawer-backdrop {
+  display: none;
+
+  @media (width <= 768px) {
+    position: fixed;
+    z-index: calc(var(--z-map-floor) + 29);
+    display: block;
+    background: Rgb(0 0 0 / 50%);
+    inset-block: var(--header-height, 48px) 0;
+    inset-inline: 0;
+  }
+}
+
 .studio-right-panel {
   z-index: calc(var(--z-map-floor) + 12);
   display: flex;
@@ -103,6 +126,22 @@ const store = useRegionalContinentStudioStore();
 
   &.is-collapsed {
     width: 42px;
+  }
+
+  @media (width <= 768px) {
+    &:not(.is-collapsed) {
+      position: fixed;
+      z-index: calc(var(--z-map-floor) + 30);
+      width: min(320px, calc(100dvw - 50px));
+      height: auto;
+      inset-block: var(--header-height, 48px) 0;
+      inset-inline-end: 0;
+      box-shadow: var(--shadow-2xl);
+    }
+
+    &.is-collapsed {
+      width: 46px;
+    }
   }
 }
 
@@ -206,6 +245,22 @@ const store = useRegionalContinentStudioStore();
     background: transparent;
     border-right: none;
     backdrop-filter: none;
+  }
+}
+
+@media (width <= 768px) {
+  .rail-tab-btn {
+    width: 38px;
+    height: 38px;
+  }
+
+  .panel-tab-btn {
+    min-height: 44px;
+  }
+
+  .collapse-btn {
+    width: 38px;
+    min-height: 44px;
   }
 }
 </style>

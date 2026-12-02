@@ -10,14 +10,12 @@
 
 import { cloneReactive } from '@/logic/utils/cloneUtils.ts';
 
-import {
-  CANONICAL_PRESET_IDS,
-  type CanonicalPresetId
-} from '../../../types/map/canonicalPresetTypes.ts';
+import type { CanonicalPresetId } from '../../../types/map/canonicalPresetTypes.ts';
 import type { SerializedContinentManualEdits } from '../../../types/map/continentBrushTypes.ts';
 import type { POINode, RouteEdge } from '../../../types/map/poiTypes.ts';
 import type { SerializedEntityOverrides } from '../../../types/map/studioEditorTypes.ts';
 import type { ClimateArchetypeSelection } from '../parcelClimateProfiles.ts';
+import { parseContinentProjectPayload } from './continentProjectSchema.ts';
 
 const STORAGE_PROJECT_PREFIX = 'pokevicio_continent_project_';
 const STORAGE_PROFILES_KEY = 'pokevicio_continent_profiles_v3';
@@ -26,7 +24,6 @@ const IDB_STORE_NAME = 'projects';
 const IDB_PROFILES_INDEX_KEY = '__profiles_index__';
 const IDB_VERSION = 1;
 
-const CANONICAL_PRESET_ID_SET: ReadonlySet<string> = new Set(CANONICAL_PRESET_IDS);
 const inMemoryProjectsFallback = new Map<string, ContinentProjectExportPayload>();
 let inMemoryProfilesFallback: SavedProfileMeta[] = [];
 
@@ -358,36 +355,10 @@ export function serializeProjectJson(payload: ContinentProjectExportPayload): st
   return JSON.stringify(payload, null, 2);
 }
 
-function sanitizeManualEdits(
-  rawEdits: SerializedContinentManualEdits | undefined
-): SerializedContinentManualEdits | undefined {
-  if (!rawEdits || !Array.isArray(rawEdits.cells)) return undefined;
-  const cells = rawEdits.cells.filter(
-    (cell) => Number.isFinite(cell?.x) && Number.isFinite(cell?.y)
-  );
-  return {
-    cells,
-    ...(Array.isArray(rawEdits.stairs) ? { stairs: rawEdits.stairs } : {}),
-    ...(Array.isArray(rawEdits.trees) ? { trees: rawEdits.trees } : {}),
-    ...(Array.isArray(rawEdits.props) ? { props: rawEdits.props } : {})
-  };
-}
-
 export function parseProjectJson(jsonStr: string): ContinentProjectExportPayload | null {
   try {
-    const payload = JSON.parse(jsonStr) as ContinentProjectExportPayload;
-    if (!payload || !payload.pois || !payload.routes) return null;
-    const manualMapEdits = sanitizeManualEdits(payload.manualMapEdits);
-    const validPresetId =
-      payload.canonicalPresetId && CANONICAL_PRESET_ID_SET.has(payload.canonicalPresetId)
-        ? payload.canonicalPresetId
-        : undefined;
-    const { canonicalPresetId: _ignored, manualMapEdits: _ignoredEdits, ...rest } = payload;
-    return {
-      ...rest,
-      ...(validPresetId ? { canonicalPresetId: validPresetId } : {}),
-      ...(manualMapEdits ? { manualMapEdits } : {})
-    };
+    const raw: unknown = JSON.parse(jsonStr);
+    return parseContinentProjectPayload(raw);
   } catch {
     return null;
   }

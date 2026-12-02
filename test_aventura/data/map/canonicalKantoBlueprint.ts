@@ -1429,7 +1429,7 @@ function buildKantoSeaRoutes(): readonly CanonicalSeaRouteSpec[] {
       fromCityId: 'junction_r19_r20',
       toCityId: 'seafoam_islands_exit',
       archetype: 'stepping_stone_islets',
-      boxes: [{ x: 180, y: 344, w: 42, h: 26 }],
+      boxes: [{ x: 177, y: 344, w: 45, h: 26 }],
       guideWaypoints: [
         { x: 234, y: 362 },
         { x: 178, y: 362 },
@@ -1443,7 +1443,7 @@ function buildKantoSeaRoutes(): readonly CanonicalSeaRouteSpec[] {
       fromCityId: 'seafoam_islands_entry',
       toCityId: 'cinnabar',
       archetype: 'stepping_stone_islets',
-      boxes: [{ x: 108, y: 344, w: 52, h: 26 }],
+      boxes: [{ x: 108, y: 344, w: 56, h: 26 }],
       guideWaypoints: [
         { x: 162, y: 356 },
         { x: 162, y: 362 },
