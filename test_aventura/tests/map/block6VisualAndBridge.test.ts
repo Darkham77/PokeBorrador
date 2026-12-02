@@ -106,7 +106,7 @@ describe('Block 6: Visual Fixes & Multi-Shape Route 12 Silence Bridges', () => {
   });
 
   it('Fix 2: poke_tall_grass.png has transparent background and tallGrassGrid excludes mint_highland', () => {
-    const px = readPngCornerAlpha('test_aventura/assets/tiles/poke_tall_grass.png');
+    const px = readPngCornerAlpha('test_aventura/assets/canon/terrain/poke_tall_grass.png');
     expect(px.alpha, 'poke_tall_grass.png corner background must be transparent').toBe(0);
 
     for (const seed of [42, 100, 777]) {

@@ -32,6 +32,7 @@ Poké Vicio Development Team.
 - [`download_badges.ts`](./download_badges.ts): Downloads gym badge illustrations and maps them into raw assets directory.
 - [`download_ranked_medals.ts`](./download_ranked_medals.ts): Downloads the 6 official rank medals from Bulbapedia Archives into `_raw-assets/public/assets/sprites/ranked_medals/` (`npm run assets:download:medals`).
 - [`fetch_sprites.ts`](./fetch_sprites.ts): Batch sprite downloader fetching animated and static Pokemon battle sprites.
+- [`generate_test_aventura_asset_index.ts`](./generate_test_aventura_asset_index.ts): Native Node.js CLI compiling `test_aventura/assets/canon/` and `raw/` sheets into SSoT catalogs (`npm run studio:index-assets`).
 - [`init_shadow_overrides.ts`](./init_shadow_overrides.ts): Initializes baseline shadow override configurations for sprite rendering.
 - [`optimize_sprites.ts`](./optimize_sprites.ts): Sprite optimization and multi-core WebP compression (`npm run assets:optimize`).
 - [`organize_item_sprites_by_tier.ts`](./organize_item_sprites_by_tier.ts): Re-tiering script that moves item sprites into `crafting/tier[0-3]/` based on `item.craftingTier` and synchronizes `items.json`.

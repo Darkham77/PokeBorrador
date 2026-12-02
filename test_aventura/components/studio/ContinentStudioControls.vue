@@ -352,10 +352,6 @@ function handleSliderChange(): void {
     max-width: 85dvw;
     transform: Translatex(-100%);
     box-shadow: var(--shadow-xl);
-
-    &.is-mobile-open {
-      transform: Translatex(0);
-    }
   }
 }
 

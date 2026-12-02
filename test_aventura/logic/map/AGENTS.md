@@ -10,15 +10,11 @@ Frontend Developers / Systems Engineers.
 
 - `tilesRegistry.ts`: Single source of truth for querying sliced canonical map tiles (`public/assets/tiles/`), loading partitioned manifests/categories, and catalog access with constant $O(1)$ indexing.
 - `proceduralMapGenerator.ts`: Deterministic, layered overworld map generator supporting town (`town`) and wild route (`route`) modes, 9-slice autotiling, directional jumpable ledges (`CollisionType = 3`), connected urban street networks, and game entities registration (Warps & Spawns).
-- `inBrowserTileProcessor.ts`: Pure TypeScript client-side tile and spritesheet processor supporting 16x16 slicing, chroma-key/empty/monochrome discard filtering, deterministic Web Crypto SHA-256 deduplication, and Mode A (Tilesets) / Mode B (Compound Structures) generation.
-- `customAssetsStorage.ts`: IndexedDB persistence engine (`pokevicio_studio_assets_db`) persisting dynamically imported tiles and custom structure templates across browser sessions.
 - `noise/simplexNoise.ts`: High-performance deterministic 2D Simplex Noise and Fractional Brownian Motion (FBM) generator in pure TypeScript with Mulberry32 PRNG seed permutation.
 - `biomeDistributionEngine.ts`: Mathematical biome distribution engine utilizing quantile thresholding, 2-pass cellular automata relaxation, and town center preservation to map water/mountain/forest percentage sliders into organic natural masks without 1x1 orphan tiles.
 - `urbanZoningEngine.ts`: Intelligent urban zoning and city generator adapting street network topologies, avenue-facing parcel extraction, civic building placement (Pokémon Center, Poké Mart, Official Gym, Oak's Lab, Plazas), residential lot density fill, and guaranteed transitable doorstep-to-avenue connectivity across 5 urban scales (Hamlet to Metropolis).
 - `nodeLocalMapGenerator.ts`: Bridge generator inferring canonical urban scales, dimension footprints (36x28 to 70x50), and feature sets directly from regional graph nodes (e.g., Pallet -> Hamlet with Lab; Saffron -> Metropolis with Fountain Plaza).
 - `propsPlacementEngine.ts`: Scenic props and urban furniture placement engine governing deterministic rhythmic placement of street lamps, residential mailboxes, civic signposts, plaza furniture, perimeter fences, and wildflower clusters with strict pedestrian clearance invariant protection.
-- `prefabsRegistry.ts`: Single source of truth for complete, transparent GBA entity sprites (buildings, vegetation, elevation, infrastructure, and props), supporting category filtering and $O(1)$ identifier lookup for the Stamp Engine and continental world generation.
-- `kantoProceduralCarver.ts`: Procedural carver and stamp engine implementing organic 2.5D mountain massifs with vertical cliff faces, modular ledge walls, and peak cones, strictly eliminating flat ground tile repetition.
 - `macroBiomeSynthesizer.ts`: Low-frequency 2D Simplex/FBM macro-biome synthesizer partitioning continental land into coherent ecological regions (`temperate_plains`, `viridian_forest`, `arid_desert`, `volcanic_plateau`, `mint_highland`) with minimum region thresholds ($\ge 16\times 16$) to eliminate patchwork noise, and enforcing a mandatory 2-tile dirt perimeter containment buffer (`poke_dirt_path.png`) where arid desert or volcanic plateaus border temperate plains.
 - `geologicalClusterEngine.ts`: Graph-based 8-connected Connected Component Labeling (CCL) engine clustering mountain massifs into discrete geological formations, enforcing a strict 100% single-palette invariant (`brown` Mt. Moon clay, `gray` Highland Granite, or `volcanic` Tanoby red) per continuous mountain range to prevent mosaic clashing.
 - `urbanPavingEngine.ts`: Canonical urban paving and infrastructure renderer stamping asphalt avenues (`poke_road_asphalt.png`), cobblestone plazas (`poke_stone_plaza_center.png`), crosswalks, and directional perimeter curbs (`poke_curb_*`) with strict Curb Clearance directly in front of building doorsteps (`doorX, doorY + 1`), plus `sanitizeContinentalUrbanFences` (cave/cliff/water/boulder fence hygiene) and `anchorUrbanPropsToStreetsAndYards` (anchoring urban `bench`/`flower`/`signpost` props within 1 cell of streets, plazas, or buildings).
@@ -110,16 +106,15 @@ Frontend Developers / Systems Engineers.
 
 ## Key Files
 
-- [`adventureProjectFactory.ts`](./adventureProjectFactory.ts): Canonical adventure project factory generating Kanto, Johto, and blank regional world projects.
 - [`archipelagoGenerator.ts`](./archipelagoGenerator.ts): Module implementation.
-- [`assetWebPathResolver.ts`](./assetWebPathResolver.ts): Canonical web path resolver for test_aventura sprites, tiles, and prefabs.
 - [`autotileDefectScanner.ts`](./autotileDefectScanner.ts): Deterministic defect scanner classifying invalid tile topologies across mountain, water, path, and macro-biome domains.
 - [`autotileHealingEngine.ts`](./autotileHealingEngine.ts): Model-first canonical autotile healing brush engine repairing semantic terrain, elevation, path, and macro-biome matrices with Lyapunov convergence.
 - [`autotileMatrixGenerator.ts`](./autotileMatrixGenerator.ts): Module implementation.
 - [`biomeDistributionEngine.ts`](./biomeDistributionEngine.ts): Module implementation.
-- [`buildingPlacementSolver.ts`](./buildingPlacementSolver.ts): Module implementation.
 - [`canonicalAssetsRegistry.ts`](./canonicalAssetsRegistry.ts): Module implementation.
 - [`canonicalBridgeEngine.ts`](./canonicalBridgeEngine.ts): Module implementation.
+- [`canvasChunkedViewport.ts`](./canvasChunkedViewport.ts): 60 FPS 3-tier LOD chunked viewport renderer (`detail` 16×16 @ 32px, `regional` 64×64 @ 4px, `continent` 128×128 @ 2px) with isolated per-tier LRU offscreen caches, cross-tier dirty invalidation, zero PNG overhead when zoomed out, and on-demand full PNG export.
+- [`canvasLodTileRasterizer.ts`](./canvasLodTileRasterizer.ts): Multi-tier spatial LOD selector, continent fit-zoom solver, Red orbit beacon scaler, and simplified vector/block chunk rasterizer for regional and continental views.
 - [`canvasDepthEntityCollector.ts`](./canvasDepthEntityCollector.ts): Module implementation.
 - [`canvasImageLoader.ts`](./canvasImageLoader.ts): Module implementation.
 - [`canvasLandmarkRenderer.ts`](./canvasLandmarkRenderer.ts): Module implementation.
@@ -131,26 +126,18 @@ Frontend Developers / Systems Engineers.
 - [`cityLayoutEngine.ts`](./cityLayoutEngine.ts): Module implementation.
 - [`cityVignetteRegistry.ts`](./cityVignetteRegistry.ts): Module implementation.
 - [`coastalHarborPlacementEngine.ts`](./coastalHarborPlacementEngine.ts): Module implementation.
+- [`continentEntityEditorEngine.ts`](./continentEntityEditorEngine.ts): Pure universal map entity hit-testing, move, duplicate, rotate, delete, POI rename, and canonical asset stamping engine respecting layer visibility and locks.
 - [`continentGenerator.ts`](./continentGenerator.ts): Module implementation.
 - [`continentGenerator.worker.ts`](./continentGenerator.worker.ts): Module implementation.
 - [`continentMountainEngine.ts`](./continentMountainEngine.ts): Module implementation.
 - [`continentPaintEngine.ts`](./continentPaintEngine.ts): Creative Continent Map brush engine supporting terrain, biome, elevation, stairs, manual open-field paths, bridges, wilderness overlays, Bresenham lines, bounded flood fill, and eyedropper sampling.
 - [`continentSculptingEngine.ts`](./continentSculptingEngine.ts): Module implementation.
 - [`continentWildernessSync.ts`](./continentWildernessSync.ts): Shared SSoT wilderness overlay pruning helper used by bounded brush updates and background Heal-All worker passes.
-- [`continentalWorldGenerator.ts`](./continentalWorldGenerator.ts): Module implementation.
 - [`corridorPropertyEngine.ts`](./corridorPropertyEngine.ts): Module implementation.
-- [`customAssetsStorage.ts`](./customAssetsStorage.ts): Module implementation.
 - [`forestPlacementEngine.ts`](./forestPlacementEngine.ts): Module implementation.
 - [`geologicalAutotilingEngine.ts`](./geologicalAutotilingEngine.ts): Module implementation.
 - [`geologicalClusterEngine.ts`](./geologicalClusterEngine.ts): Module implementation.
 - [`heightmapConstraints.ts`](./heightmapConstraints.ts): Module implementation.
-- [`inBrowserTileProcessor.ts`](./inBrowserTileProcessor.ts): Module implementation.
-- [`johtoRegionalGenerator.ts`](./johtoRegionalGenerator.ts): Canonical Johto regional procedural world generator extending Kanto regional generator.
-- [`kantoChunkManager.ts`](./kantoChunkManager.ts): Chunk management and spatial partition lifecycle for Kanto overworld tiles.
-- [`kantoCatalogLoader.ts`](./kantoCatalogLoader.ts): Dedicated catalog loader and image prefetch manager for semantic tilesets and prefabs.
-- [`kantoProceduralCarver.ts`](./kantoProceduralCarver.ts): Module implementation.
-- [`kantoRegionalGenerator.ts`](./kantoRegionalGenerator.ts): Module implementation.
-- [`kantoTileEngine.ts`](./kantoTileEngine.ts): Module implementation.
 - [`macroBiomeAutotileEngine.ts`](./macroBiomeAutotileEngine.ts): Module implementation.
 - [`macroBiomeSynthesizer.ts`](./macroBiomeSynthesizer.ts): Module implementation.
 - [`maritimeBarrierEngine.ts`](./maritimeBarrierEngine.ts): FireRed coastal sea-rock barrier engine sealing navigable ocean and Surf corridors while preserving inland lakes.
@@ -193,7 +180,6 @@ Frontend Developers / Systems Engineers.
 - [`pokemonLeaguePlacementEngine.ts`](./pokemonLeaguePlacementEngine.ts): Module implementation.
 - [`portDockPierEngine.ts`](./portDockPierEngine.ts): Reusable port dock stone pier stamping engine for water edges.
 - [`pokemonGraphTopology.ts`](./pokemonGraphTopology.ts): Module implementation.
-- [`prefabsRegistry.ts`](./prefabsRegistry.ts): Module implementation.
 - [`proceduralAutotileEngine.ts`](./proceduralAutotileEngine.ts): Procedural path autotiling and multi-tile collision stamping engine.
 - [`proceduralBiomePalettes.ts`](./proceduralBiomePalettes.ts): Canonical theme and biome tile palettes for procedural map generation.
 - [`proceduralCityEngine.ts`](./proceduralCityEngine.ts): Module implementation.
@@ -222,7 +208,6 @@ Frontend Developers / Systems Engineers.
 - [`tilesRegistry.ts`](./tilesRegistry.ts): Module implementation.
 - [`transitableGridEngine.ts`](./transitableGridEngine.ts): Module implementation.
 - [`treeMassPlacementEngine.ts`](./treeMassPlacementEngine.ts): Module implementation.
-- [`universalAutotiler.ts`](./universalAutotiler.ts): Dedicated autotiling engine resolving 48-combination RMXP subtiles, mountain cliffs, and terrain pieces.
 - [`urbanPavingEngine.ts`](./urbanPavingEngine.ts): Module implementation.
 - [`urbanZoningEngine.ts`](./urbanZoningEngine.ts): Module implementation.
 - [`waterAutotileEngine.ts`](./waterAutotileEngine.ts): Module implementation.

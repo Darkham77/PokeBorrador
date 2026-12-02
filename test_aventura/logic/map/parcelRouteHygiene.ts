@@ -2138,6 +2138,72 @@ export function enforcePostForestLedgeAnchorsAndHmSeals(input: PostForestRouteHy
       healPrunedGateRoadGap(obs, board, pathGrid, wildernessProps);
     }
   }
+  pruneSignpostsBlockingHmGateMouths(
+    keptObstacles,
+    board,
+    continent,
+    treeTrunkSet,
+    bldSet,
+    solidPropSet,
+    wildernessProps
+  );
   progressionObstacles.length = 0;
   progressionObstacles.push(...keptObstacles);
+}
+
+const HM_MOUTH_CLEAR_STEPS = 3 as const;
+
+function pruneSignpostsBlockingHmGateMouths(
+  keptObstacles: readonly ProgressionObstacle[],
+  board: WorldOccupancyBoard,
+  continent: ContinentMapResult,
+  treeTrunkSet: ReadonlySet<string>,
+  bldSet: ReadonlySet<string>,
+  solidPropSet: ReadonlySet<string>,
+  wildernessProps: WildernessPropPlacement[]
+): void {
+  if (keptObstacles.length === 0 || wildernessProps.length === 0) return;
+  const blockedCoords = new Set<string>();
+  for (const obs of keptObstacles) {
+    const wSolid = isStaticSolidForHm(
+      obs.x - 1,
+      obs.y,
+      continent,
+      treeTrunkSet,
+      bldSet,
+      solidPropSet
+    );
+    const eSolid = isStaticSolidForHm(
+      obs.x + 1,
+      obs.y,
+      continent,
+      treeTrunkSet,
+      bldSet,
+      solidPropSet
+    );
+    const isVertMouth = wSolid && eSolid;
+    const dirs: readonly (readonly [number, number])[] = isVertMouth
+      ? [
+          [0, -1],
+          [0, 1]
+        ]
+      : [
+          [-1, 0],
+          [1, 0]
+        ];
+    for (const [dx, dy] of dirs) {
+      for (let step = 1; step <= HM_MOUTH_CLEAR_STEPS; step++) {
+        blockedCoords.add(`${obs.x + dx * step}_${obs.y + dy * step}`);
+      }
+    }
+  }
+  for (let i = wildernessProps.length - 1; i >= 0; i--) {
+    const prop = wildernessProps[i]!;
+    if (prop.type === 'flower' || prop.prefabFile.startsWith('poke_cycling_lane_')) continue;
+    if (!blockedCoords.has(`${prop.x}_${prop.y}`)) continue;
+    if (board.getOwner(prop.x, prop.y) === 'prop') {
+      board.setOwner(prop.x, prop.y, 'grass_open');
+    }
+    wildernessProps.splice(i, 1);
+  }
 }

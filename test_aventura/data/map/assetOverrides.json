@@ -1,0 +1,7295 @@
+{
+  "gatehouse_route": {
+    "name": "Canonical 2-Story Route Checkpoint Gatehouse",
+    "sourceImage": "firered_tileset_1.png",
+    "sourceRect": {
+      "x": 459,
+      "y": 126,
+      "w": 96,
+      "h": 112
+    },
+    "doorOffsets": [
+      {
+        "dx": 2,
+        "dy": 6
+      },
+      {
+        "dx": 3,
+        "dy": 6
+      }
+    ],
+    "collisionMask": [
+      [1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1],
+      [1, 1, 0, 0, 1, 1],
+      [1, 1, 0, 0, 1, 1],
+      [1, 1, 0, 0, 1, 1]
+    ]
+  },
+  "gatehouse_route_horizontal": {
+    "name": "Canonical Horizontal Route Checkpoint Gatehouse",
+    "sourceImage": "firered_tileset_1.png",
+    "sourceRect": {
+      "x": 408,
+      "y": 24,
+      "w": 128,
+      "h": 80
+    },
+    "doorOffsets": [
+      {
+        "dx": 0,
+        "dy": 4
+      },
+      {
+        "dx": 7,
+        "dy": 4
+      }
+    ],
+    "collisionMask": [
+      [1, 1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1, 1],
+      [0, 0, 0, 0, 0, 0, 0, 0]
+    ]
+  },
+  "gym": {
+    "name": "Regional Pokémon Gym (with Signpost)",
+    "sourceImage": "firered_buildings.png",
+    "sourceRect": {
+      "x": 419,
+      "y": 125,
+      "w": 112,
+      "h": 84
+    },
+    "doorOffsets": [
+      {
+        "dx": 2,
+        "dy": 4
+      },
+      {
+        "dx": 3,
+        "dy": 4
+      }
+    ],
+    "collisionMask": [
+      [1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1],
+      [1, 1, 0, 0, 1, 1]
+    ]
+  },
+  "gym_gold": {
+    "name": "Official Pokémon League Gold Gym",
+    "doorOffsets": [
+      {
+        "dx": 2,
+        "dy": 4
+      },
+      {
+        "dx": 3,
+        "dy": 4
+      }
+    ],
+    "collisionMask": [
+      [1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 0, 1, 1]
+    ]
+  },
+  "house_blue": {
+    "name": "Wide Modern Cyan-Blue Residence",
+    "sourceImage": "firered_buildings.png",
+    "sourceRect": {
+      "x": 395,
+      "y": 24,
+      "w": 96,
+      "h": 56
+    },
+    "doorOffsets": [
+      {
+        "dx": 1,
+        "dy": 3
+      }
+    ],
+    "collisionMask": [
+      [1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1],
+      [1, 1, 0, 1, 1, 1]
+    ]
+  },
+  "house_celadon_brick_2story": {
+    "name": "Celadon City 2-Story Green Brick Residence",
+    "sourceImage": "firered_buildings.png",
+    "sourceRect": {
+      "x": 673,
+      "y": 24,
+      "w": 64,
+      "h": 72
+    },
+    "doorOffsets": [
+      {
+        "dx": 1,
+        "dy": 4
+      }
+    ],
+    "collisionMask": [
+      [1, 1, 1, 1],
+      [1, 1, 1, 1],
+      [1, 1, 1, 1],
+      [1, 1, 1, 1],
+      [1, 0, 1, 1]
+    ]
+  },
+  "house_celadon_condo": {
+    "name": "Celadon Two-Story Green Condo",
+    "sourceImage": "firered_buildings.png",
+    "sourceRect": {
+      "x": 673,
+      "y": 26,
+      "w": 64,
+      "h": 72
+    },
+    "doorOffsets": [
+      {
+        "dx": 1,
+        "dy": 4
+      }
+    ],
+    "collisionMask": [
+      [1, 1, 1, 1],
+      [1, 1, 1, 1],
+      [1, 1, 1, 1],
+      [1, 1, 1, 1],
+      [1, 0, 1, 1]
+    ]
+  },
+  "house_cerulean_orange": {
+    "name": "Cerulean City Orange Roof Residence",
+    "sourceImage": "firered_buildings.png",
+    "sourceRect": {
+      "x": 507,
+      "y": 24,
+      "w": 64,
+      "h": 64
+    },
+    "doorOffsets": [
+      {
+        "dx": 2,
+        "dy": 3
+      }
+    ],
+    "collisionMask": [
+      [1, 1, 1, 1],
+      [1, 1, 1, 1],
+      [1, 1, 1, 1],
+      [1, 1, 0, 1]
+    ]
+  },
+  "house_gray_small": {
+    "name": "Small Gray Slate Urban Residence",
+    "doorOffsets": [
+      {
+        "dx": 1,
+        "dy": 3
+      }
+    ],
+    "collisionMask": [
+      [1, 1, 1, 1],
+      [1, 1, 1, 1],
+      [1, 1, 1, 1],
+      [1, 0, 1, 1]
+    ]
+  },
+  "house_green_plain": {
+    "name": "Green Pitched Roof Residence",
+    "sourceImage": "firered_buildings.png",
+    "sourceRect": {
+      "x": 114,
+      "y": 22,
+      "w": 80,
+      "h": 56
+    },
+    "doorOffsets": [
+      {
+        "dx": 1,
+        "dy": 3
+      }
+    ],
+    "collisionMask": [
+      [1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1],
+      [1, 0, 1, 1, 1]
+    ]
+  },
+  "house_lavender_purple": {
+    "name": "Lavender Town Purple Roof Residence",
+    "sourceImage": "firered_buildings.png",
+    "sourceRect": {
+      "x": 579,
+      "y": 24,
+      "w": 80,
+      "h": 56
+    },
+    "doorOffsets": [
+      {
+        "dx": 2,
+        "dy": 3
+      }
+    ],
+    "collisionMask": [
+      [1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1],
+      [1, 1, 0, 1, 1]
+    ]
+  },
+  "house_orange": {
+    "name": "Orange Pitched Roof Homestead",
+    "sourceImage": "firered_buildings.png",
+    "sourceRect": {
+      "x": 507,
+      "y": 25,
+      "w": 64,
+      "h": 64
+    },
+    "doorOffsets": [
+      {
+        "dx": 3,
+        "dy": 3
+      }
+    ],
+    "collisionMask": [
+      [1, 1, 1, 1],
+      [1, 1, 1, 1],
+      [1, 1, 1, 1],
+      [1, 1, 1, 0]
+    ]
+  },
+  "house_pallet_blue": {
+    "name": "Pallet Town Blue-Roof Residence (Gary House)",
+    "sourceImage": "firered_buildings.png",
+    "sourceRect": {
+      "x": 300,
+      "y": 24,
+      "w": 80,
+      "h": 56
+    },
+    "doorOffsets": [
+      {
+        "dx": 1,
+        "dy": 3
+      }
+    ],
+    "collisionMask": [
+      [1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1],
+      [1, 0, 1, 1, 1]
+    ]
+  },
+  "house_pallet_red": {
+    "name": "Pallet Town Red-Roof Residence (Ash House)",
+    "sourceImage": "firered_buildings.png",
+    "sourceRect": {
+      "x": 208,
+      "y": 22,
+      "w": 80,
+      "h": 72
+    },
+    "doorOffsets": [
+      {
+        "dx": 1,
+        "dy": 4
+      }
+    ],
+    "collisionMask": [
+      [1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1],
+      [1, 0, 1, 1, 1]
+    ]
+  },
+  "house_pewter_slate": {
+    "name": "Pewter Slate-Roofed Town House",
+    "doorOffsets": [
+      {
+        "dx": 1,
+        "dy": 4
+      }
+    ],
+    "collisionMask": [
+      [1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1],
+      [1, 0, 1, 1, 1]
+    ]
+  },
+  "house_purple": {
+    "name": "Lavender Purple Roof Residence",
+    "sourceImage": "firered_buildings.png",
+    "sourceRect": {
+      "x": 579,
+      "y": 25,
+      "w": 80,
+      "h": 56
+    },
+    "doorOffsets": [
+      {
+        "dx": 2,
+        "dy": 3
+      }
+    ],
+    "collisionMask": [
+      [1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1],
+      [1, 1, 0, 1, 1]
+    ]
+  },
+  "house_twostory_red": {
+    "name": "Suburban Two-Story Red Residence",
+    "sourceImage": "firered_buildings.png",
+    "sourceRect": {
+      "x": 208,
+      "y": 22,
+      "w": 80,
+      "h": 72
+    },
+    "doorOffsets": [
+      {
+        "dx": 1,
+        "dy": 4
+      }
+    ],
+    "collisionMask": [
+      [1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1],
+      [1, 1, 0, 1, 1]
+    ]
+  },
+  "house_vermilion_ranch": {
+    "name": "Vermilion City Blue Ranch Residence",
+    "sourceImage": "firered_buildings.png",
+    "sourceRect": {
+      "x": 395,
+      "y": 24,
+      "w": 96,
+      "h": 56
+    },
+    "doorOffsets": [
+      {
+        "dx": 2,
+        "dy": 3
+      }
+    ],
+    "collisionMask": [
+      [1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1],
+      [1, 1, 0, 1, 1, 1]
+    ]
+  },
+  "house_wood_brown": {
+    "name": "Rustic Wood Homestead (Plain)",
+    "doorOffsets": [
+      {
+        "dx": 1,
+        "dy": 3
+      }
+    ],
+    "collisionMask": [
+      [1, 1, 1, 1],
+      [1, 1, 1, 1],
+      [1, 1, 1, 1],
+      [1, 0, 1, 1]
+    ]
+  },
+  "house_wood_flowers": {
+    "name": "Rustic Wood House (Flower Planter)",
+    "sourceImage": "firered_buildings.png",
+    "sourceRect": {
+      "x": 24,
+      "y": 22,
+      "w": 80,
+      "h": 64
+    },
+    "doorOffsets": [
+      {
+        "dx": 1,
+        "dy": 3
+      }
+    ],
+    "collisionMask": [
+      [1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1],
+      [1, 0, 1, 1, 1]
+    ]
+  },
+  "lab_oak": {
+    "name": "Professor Oak's Research Laboratory",
+    "sourceImage": "firered_buildings.png",
+    "sourceRect": {
+      "x": 528,
+      "y": 335,
+      "w": 112,
+      "h": 80
+    },
+    "doorOffsets": [
+      {
+        "dx": 3,
+        "dy": 4
+      }
+    ],
+    "collisionMask": [
+      [1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 0, 1, 1, 1]
+    ]
+  },
+  "poke_arena_stairs_bottom_c23_r38": {
+    "name": "Battle Arena Rocky Corner C23 R38",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 392,
+      "y": 647,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_arena_stairs_bottom_c23_r39": {
+    "name": "Battle Arena Base Rim C23 R39",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 392,
+      "y": 664,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_arena_stairs_bottom_c24_r38": {
+    "name": "Battle Arena Rocky Corner C24 R38",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 409,
+      "y": 647,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_arena_stairs_bottom_c24_r39": {
+    "name": "Battle Arena Base Rim C24 R39",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 409,
+      "y": 664,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_arena_stairs_bottom_c25_r38": {
+    "name": "Battle Arena Rocky Corner C25 R38",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 426,
+      "y": 647,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_arena_stairs_bottom_c25_r39": {
+    "name": "Battle Arena Base Rim C25 R39",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 426,
+      "y": 664,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_battle_arena": {
+    "name": "Battle Frontier Dojo Arena",
+    "sourceImage": "emerald_battle_frontier_buildings.png",
+    "sourceRect": {
+      "x": 231,
+      "y": 104,
+      "w": 224,
+      "h": 144
+    },
+    "doorOffsets": [
+      {
+        "dx": 7,
+        "dy": 8
+      }
+    ],
+    "collisionMask": [
+      [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1]
+    ]
+  },
+  "poke_battle_palace": {
+    "name": "Battle Frontier Palace",
+    "sourceImage": "emerald_battle_frontier_buildings.png",
+    "sourceRect": {
+      "x": 281,
+      "y": 361,
+      "w": 176,
+      "h": 112
+    },
+    "doorOffsets": [
+      {
+        "dx": 5,
+        "dy": 6
+      }
+    ],
+    "collisionMask": [
+      [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1]
+    ]
+  },
+  "poke_battle_pyramid": {
+    "name": "Battle Frontier Golden Pyramid",
+    "sourceImage": "emerald_battle_frontier_buildings.png",
+    "sourceRect": {
+      "x": 490,
+      "y": 46,
+      "w": 224,
+      "h": 176
+    },
+    "doorOffsets": [
+      {
+        "dx": 7,
+        "dy": 10
+      }
+    ],
+    "collisionMask": [
+      [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1]
+    ]
+  },
+  "poke_beach_shore_center": {
+    "name": "Beach Shore Water Edge (Center Fill)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 1,
+      "y": 511,
+      "w": 16,
+      "h": 16
+    },
+    "blacklistedReason": "Contact-sheet QA blacklist: arid desert / sand clash sprite"
+  },
+  "poke_beach_shore_corner_inner_ne": {
+    "name": "Beach Shore Water Edge (Inner Corner NE)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 52,
+      "y": 545,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_beach_shore_corner_inner_nw": {
+    "name": "Beach Shore Water Edge (Inner Corner NW)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 69,
+      "y": 545,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_beach_shore_corner_inner_se": {
+    "name": "Beach Shore Water Edge (Inner Corner SE)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 18,
+      "y": 545,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_beach_shore_corner_inner_sw": {
+    "name": "Beach Shore Water Edge (Inner Corner SW)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 35,
+      "y": 545,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_beach_shore_corner_outer_ne": {
+    "name": "Beach Shore Water Edge (Outer Corner NE)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 69,
+      "y": 528,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_beach_shore_corner_outer_nw": {
+    "name": "Beach Shore Water Edge (Outer Corner NW)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 52,
+      "y": 528,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_beach_shore_corner_outer_se": {
+    "name": "Beach Shore Water Edge (Outer Corner SE)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 35,
+      "y": 528,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_beach_shore_corner_outer_sw": {
+    "name": "Beach Shore Water Edge (Outer Corner SW)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 18,
+      "y": 528,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_beach_shore_edge_e": {
+    "name": "Beach Shore Water Edge (East Edge)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 35,
+      "y": 511,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_beach_shore_edge_n": {
+    "name": "Beach Shore Water Edge (North Edge)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 52,
+      "y": 511,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_beach_shore_edge_s": {
+    "name": "Beach Shore Water Edge (South Edge)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 69,
+      "y": 511,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_beach_shore_edge_w": {
+    "name": "Beach Shore Water Edge (West Edge)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 18,
+      "y": 511,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_bench": {
+    "name": "Civic Park Rest Bench (Wood and Cast Iron)",
+    "sourceImage": "canonical_procedural",
+    "sourceRect": {
+      "x": 0,
+      "y": 0,
+      "w": 64,
+      "h": 32
+    }
+  },
+  "poke_bench_concrete_white": {
+    "name": "Modern Park White Concrete Bench",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 137,
+      "y": 307,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_bench_park_concrete": {
+    "name": "Park Modern Concrete Bench",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 137,
+      "y": 256,
+      "w": 16,
+      "h": 33
+    }
+  },
+  "poke_bench_v_left": {
+    "name": "Civic Sidewalk Rest Bench West (Wood and Cast Iron, 1x2 Vertical)",
+    "sourceImage": "canonical_procedural",
+    "sourceRect": {
+      "x": 0,
+      "y": 0,
+      "w": 32,
+      "h": 64
+    }
+  },
+  "poke_bench_v_right": {
+    "name": "Civic Sidewalk Rest Bench East (Wood and Cast Iron, 1x2 Vertical)",
+    "sourceImage": "canonical_procedural",
+    "sourceRect": {
+      "x": 0,
+      "y": 0,
+      "w": 32,
+      "h": 64
+    }
+  },
+  "poke_bike_shop": {
+    "name": "Cerulean Miracle Cycle Bike Shop",
+    "sourceImage": "firered_buildings.png",
+    "sourceRect": {
+      "x": 677,
+      "y": 335,
+      "w": 64,
+      "h": 96
+    },
+    "doorOffsets": [
+      {
+        "dx": 2,
+        "dy": 5
+      }
+    ],
+    "collisionMask": [
+      [1, 1, 1, 1],
+      [1, 1, 1, 1],
+      [1, 1, 1, 1],
+      [1, 1, 1, 1],
+      [1, 1, 1, 1],
+      [1, 1, 0, 1]
+    ]
+  },
+  "poke_billboard_gym_mart": {
+    "name": "Tall Gym Information Billboard",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 375,
+      "y": 69,
+      "w": 16,
+      "h": 33
+    }
+  },
+  "poke_boardwalk_dark_center": {
+    "name": "Dark Wooden Boardwalk (Center Fill)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 1,
+      "y": 409,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_boardwalk_dark_corner_inner_ne": {
+    "name": "Dark Wooden Boardwalk (Inner Corner NE)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 52,
+      "y": 443,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_boardwalk_dark_corner_inner_nw": {
+    "name": "Dark Wooden Boardwalk (Inner Corner NW)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 69,
+      "y": 443,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_boardwalk_dark_corner_inner_se": {
+    "name": "Dark Wooden Boardwalk (Inner Corner SE)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 18,
+      "y": 443,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_boardwalk_dark_corner_inner_sw": {
+    "name": "Dark Wooden Boardwalk (Inner Corner SW)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 35,
+      "y": 443,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_boardwalk_dark_corner_outer_ne": {
+    "name": "Dark Wooden Boardwalk (Outer Corner NE)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 69,
+      "y": 426,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_boardwalk_dark_corner_outer_nw": {
+    "name": "Dark Wooden Boardwalk (Outer Corner NW)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 52,
+      "y": 426,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_boardwalk_dark_corner_outer_se": {
+    "name": "Dark Wooden Boardwalk (Outer Corner SE)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 35,
+      "y": 426,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_boardwalk_dark_corner_outer_sw": {
+    "name": "Dark Wooden Boardwalk (Outer Corner SW)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 18,
+      "y": 426,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_boardwalk_dark_edge_e": {
+    "name": "Dark Wooden Boardwalk (East Edge)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 35,
+      "y": 409,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_boardwalk_dark_edge_n": {
+    "name": "Dark Wooden Boardwalk (North Edge)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 52,
+      "y": 409,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_boardwalk_dark_edge_s": {
+    "name": "Dark Wooden Boardwalk (South Edge)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 69,
+      "y": 409,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_boardwalk_dark_edge_w": {
+    "name": "Dark Wooden Boardwalk (West Edge)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 18,
+      "y": 409,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_boardwalk_gray_center": {
+    "name": "Gray Wooden Boardwalk (Center Fill)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 1,
+      "y": 358,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_boardwalk_gray_corner_inner_ne": {
+    "name": "Gray Wooden Boardwalk (Inner Corner NE)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 52,
+      "y": 392,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_boardwalk_gray_corner_inner_nw": {
+    "name": "Gray Wooden Boardwalk (Inner Corner NW)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 69,
+      "y": 392,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_boardwalk_gray_corner_inner_se": {
+    "name": "Gray Wooden Boardwalk (Inner Corner SE)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 18,
+      "y": 392,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_boardwalk_gray_corner_inner_sw": {
+    "name": "Gray Wooden Boardwalk (Inner Corner SW)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 35,
+      "y": 392,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_boardwalk_gray_corner_outer_ne": {
+    "name": "Gray Wooden Boardwalk (Outer Corner NE)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 69,
+      "y": 375,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_boardwalk_gray_corner_outer_nw": {
+    "name": "Gray Wooden Boardwalk (Outer Corner NW)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 52,
+      "y": 375,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_boardwalk_gray_corner_outer_se": {
+    "name": "Gray Wooden Boardwalk (Outer Corner SE)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 35,
+      "y": 375,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_boardwalk_gray_corner_outer_sw": {
+    "name": "Gray Wooden Boardwalk (Outer Corner SW)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 18,
+      "y": 375,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_boardwalk_gray_edge_e": {
+    "name": "Gray Wooden Boardwalk (East Edge)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 35,
+      "y": 358,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_boardwalk_gray_edge_n": {
+    "name": "Gray Wooden Boardwalk (North Edge)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 52,
+      "y": 358,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_boardwalk_gray_edge_s": {
+    "name": "Gray Wooden Boardwalk (South Edge)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 69,
+      "y": 358,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_boardwalk_gray_edge_w": {
+    "name": "Gray Wooden Boardwalk (West Edge)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 18,
+      "y": 358,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_boardwalk_light_center": {
+    "name": "Light Wooden Boardwalk (Center Fill)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 1,
+      "y": 307,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_boardwalk_light_corner_inner_ne": {
+    "name": "Light Wooden Boardwalk (Inner Corner NE)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 52,
+      "y": 341,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_boardwalk_light_corner_inner_nw": {
+    "name": "Light Wooden Boardwalk (Inner Corner NW)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 69,
+      "y": 341,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_boardwalk_light_corner_inner_se": {
+    "name": "Light Wooden Boardwalk (Inner Corner SE)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 18,
+      "y": 341,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_boardwalk_light_corner_inner_sw": {
+    "name": "Light Wooden Boardwalk (Inner Corner SW)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 35,
+      "y": 341,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_boardwalk_light_corner_outer_ne": {
+    "name": "Light Wooden Boardwalk (Outer Corner NE)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 69,
+      "y": 324,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_boardwalk_light_corner_outer_nw": {
+    "name": "Light Wooden Boardwalk (Outer Corner NW)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 52,
+      "y": 324,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_boardwalk_light_corner_outer_se": {
+    "name": "Light Wooden Boardwalk (Outer Corner SE)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 35,
+      "y": 324,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_boardwalk_light_corner_outer_sw": {
+    "name": "Light Wooden Boardwalk (Outer Corner SW)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 18,
+      "y": 324,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_boardwalk_light_edge_e": {
+    "name": "Light Wooden Boardwalk (East Edge)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 35,
+      "y": 307,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_boardwalk_light_edge_n": {
+    "name": "Light Wooden Boardwalk (North Edge)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 52,
+      "y": 307,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_boardwalk_light_edge_s": {
+    "name": "Light Wooden Boardwalk (South Edge)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 69,
+      "y": 307,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_boardwalk_light_edge_w": {
+    "name": "Light Wooden Boardwalk (West Edge)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 18,
+      "y": 307,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_boardwalk_planks": {
+    "name": "Dark Wooden Boardwalk Bridge Plank",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 1,
+      "y": 357,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_boulder_large": {
+    "name": "Large Field Boulder Rock",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 120,
+      "y": 222,
+      "w": 16,
+      "h": 16
+    },
+    "blacklistedReason": "Contact-sheet QA blacklist: broken large boulder sprite"
+  },
+  "poke_bridge_corner_turn_ne": {
+    "name": "Kanto Wooden Boardwalk Bridge Corner Turn NE",
+    "sourceImage": "firered_route_12.png",
+    "sourceRect": {
+      "x": 320,
+      "y": 448,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_bridge_corner_turn_nw": {
+    "name": "Kanto Wooden Boardwalk Bridge Corner Turn NW",
+    "sourceImage": "firered_route_12.png",
+    "sourceRect": {
+      "x": 304,
+      "y": 448,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_bridge_corner_turn_se": {
+    "name": "Kanto Wooden Boardwalk Bridge Corner Turn SE",
+    "sourceImage": "firered_route_12.png",
+    "sourceRect": {
+      "x": 320,
+      "y": 464,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_bridge_corner_turn_sw": {
+    "name": "Kanto Wooden Boardwalk Bridge Corner Turn SW",
+    "sourceImage": "firered_route_12.png",
+    "sourceRect": {
+      "x": 304,
+      "y": 464,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_bridge_deck_closed": {
+    "name": "Kanto Wooden Bridge Closed Deck",
+    "sourceImage": "firered_route_12.png",
+    "sourceRect": {
+      "x": 296,
+      "y": 808,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_bridge_deck_e": {
+    "name": "Kanto Wooden Bridge Fishing Deck East",
+    "sourceImage": "firered_route_12.png",
+    "sourceRect": {
+      "x": 296,
+      "y": 808,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_bridge_deck_platform": {
+    "name": "Kanto Wooden Bridge Square Platform",
+    "sourceImage": "firered_route_12.png",
+    "sourceRect": {
+      "x": 296,
+      "y": 808,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_bridge_deck_w": {
+    "name": "Kanto Wooden Bridge Fishing Deck West",
+    "sourceImage": "firered_route_12.png",
+    "sourceRect": {
+      "x": 296,
+      "y": 808,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_bridge_golden_wood": {
+    "name": "Monumental Golden Wood Bridge with Stairs",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 137,
+      "y": 358,
+      "w": 67,
+      "h": 84
+    },
+    "collisionMask": [
+      [0, 0, 0, 0],
+      [1, 0, 0, 1],
+      [1, 0, 0, 1],
+      [1, 0, 0, 1],
+      [0, 0, 0, 0]
+    ]
+  },
+  "poke_bridge_h_bot": {
+    "name": "Kanto Authentic Wooden Boardwalk Bridge (Bottom Rail with Pilings)",
+    "sourceImage": "firered_bond_bridge.png",
+    "sourceRect": {
+      "x": 576,
+      "y": 192,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_bridge_h_mid": {
+    "name": "Kanto Authentic Wooden Boardwalk Bridge (Horizontal Middle Planks)",
+    "sourceImage": "firered_route_12.png",
+    "sourceRect": {
+      "x": 256,
+      "y": 448,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_bridge_h_single": {
+    "name": "Kanto Wooden Boardwalk Bridge Horizontal Single",
+    "sourceImage": "firered_route_12.png",
+    "sourceRect": {
+      "x": 164,
+      "y": 434,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_bridge_h_top": {
+    "name": "Kanto Authentic Wooden Boardwalk Bridge (Top Rail)",
+    "sourceImage": "firered_bond_bridge.png",
+    "sourceRect": {
+      "x": 576,
+      "y": 160,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_bridge_railings_center": {
+    "name": "Bridge Metal Railings (Center Fill)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 1,
+      "y": 562,
+      "w": 16,
+      "h": 16
+    },
+    "collisionMask": [[0]]
+  },
+  "poke_bridge_railings_corner_inner_ne": {
+    "name": "Bridge Metal Railings (Inner Corner NE)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 52,
+      "y": 596,
+      "w": 16,
+      "h": 16
+    },
+    "collisionMask": [[0]]
+  },
+  "poke_bridge_railings_corner_inner_nw": {
+    "name": "Bridge Metal Railings (Inner Corner NW)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 69,
+      "y": 596,
+      "w": 16,
+      "h": 16
+    },
+    "collisionMask": [[0]]
+  },
+  "poke_bridge_railings_corner_inner_se": {
+    "name": "Bridge Metal Railings (Inner Corner SE)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 18,
+      "y": 596,
+      "w": 16,
+      "h": 16
+    },
+    "collisionMask": [[0]]
+  },
+  "poke_bridge_railings_corner_inner_sw": {
+    "name": "Bridge Metal Railings (Inner Corner SW)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 35,
+      "y": 596,
+      "w": 16,
+      "h": 16
+    },
+    "collisionMask": [[0]]
+  },
+  "poke_bridge_railings_corner_outer_ne": {
+    "name": "Bridge Metal Railings (Outer Corner NE)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 69,
+      "y": 579,
+      "w": 16,
+      "h": 16
+    },
+    "collisionMask": [[0]]
+  },
+  "poke_bridge_railings_corner_outer_nw": {
+    "name": "Bridge Metal Railings (Outer Corner NW)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 52,
+      "y": 579,
+      "w": 16,
+      "h": 16
+    },
+    "collisionMask": [[0]]
+  },
+  "poke_bridge_railings_corner_outer_se": {
+    "name": "Bridge Metal Railings (Outer Corner SE)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 35,
+      "y": 579,
+      "w": 16,
+      "h": 16
+    },
+    "collisionMask": [[0]]
+  },
+  "poke_bridge_railings_corner_outer_sw": {
+    "name": "Bridge Metal Railings (Outer Corner SW)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 18,
+      "y": 579,
+      "w": 16,
+      "h": 16
+    },
+    "collisionMask": [[0]]
+  },
+  "poke_bridge_railings_edge_e": {
+    "name": "Bridge Metal Railings (East Edge)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 35,
+      "y": 562,
+      "w": 16,
+      "h": 16
+    },
+    "collisionMask": [[0]]
+  },
+  "poke_bridge_railings_edge_n": {
+    "name": "Bridge Metal Railings (North Edge)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 52,
+      "y": 562,
+      "w": 16,
+      "h": 16
+    },
+    "collisionMask": [[0]]
+  },
+  "poke_bridge_railings_edge_s": {
+    "name": "Bridge Metal Railings (South Edge)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 69,
+      "y": 562,
+      "w": 16,
+      "h": 16
+    },
+    "collisionMask": [[0]]
+  },
+  "poke_bridge_railings_edge_w": {
+    "name": "Bridge Metal Railings (West Edge)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 18,
+      "y": 562,
+      "w": 16,
+      "h": 16
+    },
+    "collisionMask": [[0]]
+  },
+  "poke_bridge_v_left": {
+    "name": "Kanto Authentic Wooden Boardwalk Bridge (Vertical Left Rail)",
+    "sourceImage": "firered_route_12.png",
+    "sourceRect": {
+      "x": 208,
+      "y": 560,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_bridge_v_mid": {
+    "name": "Kanto Authentic Wooden Boardwalk Bridge (Vertical Middle Planks)",
+    "sourceImage": "firered_route_24.png",
+    "sourceRect": {
+      "x": 176,
+      "y": 320,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_bridge_v_right": {
+    "name": "Kanto Authentic Wooden Boardwalk Bridge (Vertical Right Rail)",
+    "sourceImage": "firered_route_12.png",
+    "sourceRect": {
+      "x": 224,
+      "y": 560,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_bridge_v_step_n_left": {
+    "name": "Kanto Wooden Boardwalk Bridge North Step (Left)",
+    "sourceImage": "firered_route_24.png",
+    "sourceRect": {
+      "x": 160,
+      "y": 288,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_bridge_v_step_n_right": {
+    "name": "Kanto Wooden Boardwalk Bridge North Step (Right)",
+    "sourceImage": "firered_route_24.png",
+    "sourceRect": {
+      "x": 192,
+      "y": 288,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_bulletin_board_wood": {
+    "name": "Wooden Bulletin Notice Board",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 18,
+      "y": 562,
+      "w": 16,
+      "h": 16
+    },
+    "blacklistedReason": "Contact-sheet QA blacklist: broken wood bulletin board"
+  },
+  "poke_bush_round": {
+    "name": "Round Trimmed Hedge / Bush",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 120,
+      "y": 0,
+      "w": 16,
+      "h": 16
+    },
+    "blacklistedReason": "Contact-sheet QA blacklist: opaque/broken round bush sprite"
+  },
+  "poke_canyon_edge_c25_r21": {
+    "name": "Canyon Wall Peak C25 R21",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 426,
+      "y": 358,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_canyon_edge_c26_r21": {
+    "name": "Canyon Wall Peak C26 R21",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 443,
+      "y": 358,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_canyon_lip_c19_r23": {
+    "name": "Canyon Cliff Lip C19 R23",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 324,
+      "y": 392,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_canyon_lip_c20_r23": {
+    "name": "Canyon Cliff Lip C20 R23",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 341,
+      "y": 392,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_canyon_lip_c21_r23": {
+    "name": "Canyon Cliff Lip C21 R23",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 358,
+      "y": 392,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_canyon_stairs_brown_complex": {
+    "name": "Brown Canyon Cliff with Carved Stone Stairs",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 273,
+      "y": 239,
+      "w": 67,
+      "h": 67
+    },
+    "collisionMask": [
+      [1, 0, 0, 1],
+      [1, 0, 0, 1],
+      [1, 0, 0, 1],
+      [1, 0, 0, 1]
+    ]
+  },
+  "poke_canyon_stairs_gray_complex": {
+    "name": "Highland Gray Canyon Cliff with Stone Stairs",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 341,
+      "y": 239,
+      "w": 67,
+      "h": 67
+    },
+    "collisionMask": [
+      [1, 0, 0, 1],
+      [1, 0, 0, 1],
+      [1, 0, 0, 1],
+      [1, 0, 0, 1]
+    ]
+  },
+  "poke_cave_boulder_rock": {
+    "name": "Cave Boulder Rock",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 1,
+      "y": 783,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_cave_entrance_brown": {
+    "name": "Brown Mountain Cave Entrance",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 154,
+      "y": 52,
+      "w": 16,
+      "h": 32
+    },
+    "doorOffsets": [
+      {
+        "dx": 0,
+        "dy": 1
+      }
+    ],
+    "collisionMask": [[1], [0]]
+  },
+  "poke_cave_entrance_gray": {
+    "name": "Gray Mountain Cave Entrance",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 154,
+      "y": 52,
+      "w": 16,
+      "h": 32
+    },
+    "doorOffsets": [
+      {
+        "dx": 0,
+        "dy": 1
+      }
+    ],
+    "collisionMask": [[1], [0]]
+  },
+  "poke_cave_ladder_rope": {
+    "name": "Rope Hole Exit Ladder",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 1,
+      "y": 766,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_cave_ladder_wood": {
+    "name": "Wooden Cave Ladder",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 1,
+      "y": 732,
+      "w": 16,
+      "h": 33
+    }
+  },
+  "poke_cave_mouth_wide": {
+    "name": "Mountain Cave Wide Mouth Entrance",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 52,
+      "y": 732,
+      "w": 33,
+      "h": 33
+    }
+  },
+  "poke_cave_rubble_stones": {
+    "name": "Cave Rubble Small Stones",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 18,
+      "y": 783,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_cave_spring_pool": {
+    "name": "Cave Water Underground Spring",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 52,
+      "y": 766,
+      "w": 33,
+      "h": 16
+    }
+  },
+  "poke_cave_tunnel_entrance_complex": {
+    "name": "Underground Mountain Cave Tunnel Complex with Ladder & Pool",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 1,
+      "y": 715,
+      "w": 101,
+      "h": 84
+    },
+    "collisionMask": [
+      [1, 1, 1, 1, 1, 1],
+      [0, 1, 1, 0, 0, 1],
+      [0, 1, 1, 1, 1, 1],
+      [0, 1, 1, 1, 1, 1],
+      [1, 0, 1, 1, 1, 1]
+    ]
+  },
+  "poke_cave_tunnel_path_c0_r38": {
+    "name": "Cave Tunnel Ground Path C0 R38",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 1,
+      "y": 647,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_cave_wall_ladder_right": {
+    "name": "Underground Cave Wall with Ascent Ladder and Rock Ledges",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 103,
+      "y": 715,
+      "w": 33,
+      "h": 84
+    },
+    "collisionMask": [
+      [1, 1],
+      [0, 1],
+      [0, 1],
+      [0, 1],
+      [0, 1]
+    ]
+  },
+  "poke_cinnabar_lab": {
+    "name": "Cinnabar Island Pokémon Fossil Lab",
+    "sourceImage": "firered_cinnabar_island.png",
+    "sourceRect": {
+      "x": 88,
+      "y": 120,
+      "w": 112,
+      "h": 64
+    },
+    "doorOffsets": [
+      {
+        "dx": 3,
+        "dy": 3
+      }
+    ],
+    "collisionMask": [
+      [1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 0, 1, 1, 1]
+    ]
+  },
+  "poke_cinnabar_mansion": {
+    "name": "Cinnabar Island Pokémon Mansion",
+    "sourceImage": "firered_cinnabar_island.png",
+    "sourceRect": {
+      "x": 88,
+      "y": 24,
+      "w": 112,
+      "h": 80
+    },
+    "doorOffsets": [
+      {
+        "dx": 3,
+        "dy": 4
+      }
+    ],
+    "collisionMask": [
+      [1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 0, 1, 1, 1]
+    ]
+  },
+  "poke_cliff_brown_corner_bl": {
+    "name": "Cliff brown corner bl (Mt. Moon Brown)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 324,
+      "y": 290,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_cliff_brown_corner_br": {
+    "name": "Cliff brown corner br (Mt. Moon Brown)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 375,
+      "y": 290,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_cliff_brown_corner_tl": {
+    "name": "Cliff brown corner tl (Mt. Moon Brown)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 324,
+      "y": 256,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_cliff_brown_corner_tr": {
+    "name": "Cliff brown corner tr (Mt. Moon Brown)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 375,
+      "y": 256,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_cliff_brown_face": {
+    "name": "Cliff brown face (Mt. Moon Brown)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 341,
+      "y": 307,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_cliff_brown_inner_bl": {
+    "name": "Cliff brown inner bl (Mt. Moon Brown)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 324,
+      "y": 358,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_cliff_brown_inner_br": {
+    "name": "Cliff brown inner br (Mt. Moon Brown)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 341,
+      "y": 358,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_cliff_brown_inner_tl": {
+    "name": "Cliff brown inner tl (Mt. Moon Brown)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 358,
+      "y": 358,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_cliff_brown_inner_tr": {
+    "name": "Cliff brown inner tr (Mt. Moon Brown)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 375,
+      "y": 358,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_cliff_brown_left": {
+    "name": "Cliff brown left (Mt. Moon Brown)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 324,
+      "y": 273,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_cliff_brown_plateau_rock": {
+    "name": "Mountain Rock Cliff poke_cliff_brown_plateau_rock",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 1,
+      "y": 1,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_cliff_brown_right": {
+    "name": "Cliff brown right (Mt. Moon Brown)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 375,
+      "y": 273,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_cliff_brown_rock_corner_bl": {
+    "name": "Cliff brown rock corner bl (Rock Tier 2)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 324,
+      "y": 358,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_cliff_brown_rock_corner_bl_lower": {
+    "name": "Cliff brown rock corner bl lower (Rock Tier 2)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 324,
+      "y": 358,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_cliff_brown_rock_corner_br": {
+    "name": "Cliff brown rock corner br (Rock Tier 2)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 341,
+      "y": 358,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_cliff_brown_rock_corner_br_lower": {
+    "name": "Cliff brown rock corner br lower (Rock Tier 2)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 341,
+      "y": 358,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_cliff_brown_rock_corner_tl": {
+    "name": "Cliff brown rock corner tl (Rock Tier 2)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 324,
+      "y": 341,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_cliff_brown_rock_corner_tr": {
+    "name": "Cliff brown rock corner tr (Rock Tier 2)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 341,
+      "y": 341,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_cliff_brown_rock_face": {
+    "name": "Cliff brown rock face (Rock Tier 2)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 341,
+      "y": 307,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_cliff_brown_rock_face_bottom": {
+    "name": "Cliff brown rock face bottom (Rock Tier 2)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 341,
+      "y": 307,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_cliff_brown_rock_inner_bl": {
+    "name": "Cliff brown rock inner bl (Rock Tier 2)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 324,
+      "y": 358,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_cliff_brown_rock_inner_br": {
+    "name": "Cliff brown rock inner br (Rock Tier 2)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 341,
+      "y": 358,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_cliff_brown_rock_inner_tl": {
+    "name": "Cliff brown rock inner tl (Rock Tier 2)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 358,
+      "y": 358,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_cliff_brown_rock_inner_tr": {
+    "name": "Cliff brown rock inner tr (Rock Tier 2)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 375,
+      "y": 358,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_cliff_brown_rock_left": {
+    "name": "Cliff brown rock left (Rock Tier 2)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 358,
+      "y": 324,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_cliff_brown_rock_right": {
+    "name": "Cliff brown rock right (Rock Tier 2)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 375,
+      "y": 324,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_cliff_brown_rock_stairs_bottom": {
+    "name": "Cliff brown rock stairs bottom (Rock Tier 2)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 358,
+      "y": 290,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_cliff_brown_rock_stairs_l": {
+    "name": "Mountain Rock Cliff poke_cliff_brown_rock_stairs_l",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 1,
+      "y": 1,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_cliff_brown_rock_stairs_r": {
+    "name": "Mountain Rock Cliff poke_cliff_brown_rock_stairs_r",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 1,
+      "y": 1,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_cliff_brown_rock_stairs_top": {
+    "name": "Cliff brown rock stairs top (Rock Tier 2)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 341,
+      "y": 290,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_cliff_brown_rock_top": {
+    "name": "Cliff brown rock top (Rock Tier 2)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 324,
+      "y": 307,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_cliff_brown_sand_corner_bl": {
+    "name": "Cliff brown sand corner bl (Mt. Moon Brown)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 324,
+      "y": 324,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_cliff_brown_sand_corner_br": {
+    "name": "Cliff brown sand corner br (Mt. Moon Brown)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 375,
+      "y": 324,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_cliff_brown_stairs_l": {
+    "name": "Cliff brown stairs l (Mt. Moon Brown)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 341,
+      "y": 290,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_cliff_brown_stairs_r": {
+    "name": "Cliff brown stairs r (Mt. Moon Brown)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 358,
+      "y": 290,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_cliff_brown_top": {
+    "name": "Cliff brown top (Mt. Moon Brown)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 341,
+      "y": 256,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_cliff_canyon_brown_extra_walls": {
+    "name": "Brown Canyon Extra Faces and Plateau Corner Rims",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 341,
+      "y": 307,
+      "w": 67,
+      "h": 50
+    }
+  },
+  "poke_cliff_canyon_edge_c24_r15": {
+    "name": "Canyon Cliff Edge C24 R15",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 409,
+      "y": 256,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_cliff_canyon_edge_c24_r16": {
+    "name": "Canyon Cliff Face C24 R16",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 409,
+      "y": 273,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_cliff_canyon_edge_c24_r17": {
+    "name": "Canyon Cliff Base C24 R17",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 409,
+      "y": 290,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_cliff_canyon_edge_c25_r15": {
+    "name": "Canyon Cliff Face C25 R15",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 426,
+      "y": 256,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_cliff_canyon_edge_c25_r17": {
+    "name": "Canyon Cliff Base C25 R17",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 426,
+      "y": 290,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_cliff_canyon_edge_c26_r15": {
+    "name": "Canyon Cliff Edge C26 R15",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 443,
+      "y": 256,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_cliff_canyon_edge_c26_r16": {
+    "name": "Canyon Cliff Face C26 R16",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 443,
+      "y": 273,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_cliff_canyon_edge_c26_r17": {
+    "name": "Canyon Cliff Base C26 R17",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 443,
+      "y": 290,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_cliff_canyon_gray_extra_walls": {
+    "name": "Highland Gray Canyon Extra Faces and Rims",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 409,
+      "y": 307,
+      "w": 67,
+      "h": 50
+    }
+  },
+  "poke_cliff_cone_brown": {
+    "name": "Cliff cone brown (Mt. Moon Brown)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 358,
+      "y": 324,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_cliff_cone_gray": {
+    "name": "Cliff cone gray (Highland Gray)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 358,
+      "y": 324,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_cliff_gray_corner_bl": {
+    "name": "Cliff gray corner bl (Highland Gray)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 324,
+      "y": 290,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_cliff_gray_corner_br": {
+    "name": "Cliff gray corner br (Highland Gray)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 375,
+      "y": 290,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_cliff_gray_corner_tl": {
+    "name": "Cliff gray corner tl (Highland Gray)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 324,
+      "y": 256,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_cliff_gray_corner_tr": {
+    "name": "Cliff gray corner tr (Highland Gray)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 375,
+      "y": 256,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_cliff_gray_face": {
+    "name": "Cliff gray face (Highland Gray)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 341,
+      "y": 307,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_cliff_gray_inner_bl": {
+    "name": "Cliff gray inner bl (Highland Gray)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 324,
+      "y": 358,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_cliff_gray_inner_br": {
+    "name": "Cliff gray inner br (Highland Gray)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 341,
+      "y": 358,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_cliff_gray_inner_tl": {
+    "name": "Cliff gray inner tl (Highland Gray)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 358,
+      "y": 358,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_cliff_gray_inner_tr": {
+    "name": "Cliff gray inner tr (Highland Gray)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 375,
+      "y": 358,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_cliff_gray_left": {
+    "name": "Cliff gray left (Highland Gray)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 324,
+      "y": 273,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_cliff_gray_plateau_rock": {
+    "name": "Cliff gray plateau rock (Rock Tier 2)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 426,
+      "y": 273,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_cliff_gray_right": {
+    "name": "Cliff gray right (Highland Gray)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 375,
+      "y": 273,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_cliff_gray_rock_corner_bl": {
+    "name": "Cliff gray rock corner bl (Rock Tier 2)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 392,
+      "y": 358,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_cliff_gray_rock_corner_bl_lower": {
+    "name": "Cliff gray rock corner bl lower (Rock Tier 2)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 392,
+      "y": 358,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_cliff_gray_rock_corner_br": {
+    "name": "Cliff gray rock corner br (Rock Tier 2)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 409,
+      "y": 358,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_cliff_gray_rock_corner_br_lower": {
+    "name": "Cliff gray rock corner br lower (Rock Tier 2)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 409,
+      "y": 358,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_cliff_gray_rock_corner_tl": {
+    "name": "Cliff gray rock corner tl (Rock Tier 2)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 392,
+      "y": 341,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_cliff_gray_rock_corner_tr": {
+    "name": "Cliff gray rock corner tr (Rock Tier 2)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 409,
+      "y": 341,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_cliff_gray_rock_face": {
+    "name": "Cliff gray rock face (Rock Tier 2)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 409,
+      "y": 307,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_cliff_gray_rock_face_bottom": {
+    "name": "Cliff gray rock face bottom (Rock Tier 2)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 409,
+      "y": 307,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_cliff_gray_rock_inner_bl": {
+    "name": "Mountain Rock Cliff poke_cliff_gray_rock_inner_bl",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 1,
+      "y": 1,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_cliff_gray_rock_inner_br": {
+    "name": "Mountain Rock Cliff poke_cliff_gray_rock_inner_br",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 1,
+      "y": 1,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_cliff_gray_rock_left": {
+    "name": "Cliff gray rock left (Rock Tier 2)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 426,
+      "y": 324,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_cliff_gray_rock_right": {
+    "name": "Cliff gray rock right (Rock Tier 2)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 443,
+      "y": 324,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_cliff_gray_rock_stairs_bottom": {
+    "name": "Cliff gray rock stairs bottom (Rock Tier 2)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 239,
+      "y": 647,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_cliff_gray_rock_stairs_l": {
+    "name": "Mountain Rock Cliff poke_cliff_gray_rock_stairs_l",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 1,
+      "y": 1,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_cliff_gray_rock_stairs_r": {
+    "name": "Mountain Rock Cliff poke_cliff_gray_rock_stairs_r",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 1,
+      "y": 1,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_cliff_gray_rock_stairs_top": {
+    "name": "Cliff gray rock stairs top (Rock Tier 2)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 239,
+      "y": 630,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_cliff_gray_rock_top": {
+    "name": "Cliff gray rock top (Rock Tier 2)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 392,
+      "y": 307,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_cliff_gray_sand_corner_bl": {
+    "name": "Cliff gray sand corner bl (Highland Gray)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 324,
+      "y": 324,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_cliff_gray_sand_corner_br": {
+    "name": "Cliff gray sand corner br (Highland Gray)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 375,
+      "y": 324,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_cliff_gray_stairs_l": {
+    "name": "Cliff gray stairs l (Highland Gray)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 341,
+      "y": 290,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_cliff_gray_stairs_r": {
+    "name": "Cliff gray stairs r (Highland Gray)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 358,
+      "y": 290,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_cliff_gray_top": {
+    "name": "Cliff gray top (Highland Gray)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 341,
+      "y": 256,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_cliff_mossy_corner_c15_r37": {
+    "name": "Mossy Cliff Corner C15 R37",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 256,
+      "y": 630,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_cliff_mossy_corner_c15_r38": {
+    "name": "Mossy Cliff Corner C15 R38",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 256,
+      "y": 647,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_cliff_mossy_corner_c16_r38": {
+    "name": "Mossy Cliff Corner C16 R38",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 273,
+      "y": 647,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_cliff_mossy_forest_plateau": {
+    "name": "Viridian Forest Mossy Green Cliff Plateau",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 137,
+      "y": 562,
+      "w": 67,
+      "h": 67
+    }
+  },
+  "poke_cliff_mossy_jump_ledge": {
+    "name": "Viridian Mossy Ledge Jump Point",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 171,
+      "y": 647,
+      "w": 16,
+      "h": 16
+    },
+    "collisionMask": [[1]]
+  },
+  "poke_cliff_mossy_rim_c7_r33": {
+    "name": "Viridian Mossy Cliff Rim Left R33",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 120,
+      "y": 562,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_cliff_mossy_rim_c7_r34": {
+    "name": "Viridian Mossy Cliff Rim Left R34",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 120,
+      "y": 579,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_cliff_mossy_rim_c7_r35": {
+    "name": "Viridian Mossy Cliff Rim Left R35",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 120,
+      "y": 596,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_cliff_mossy_rim_c7_r36": {
+    "name": "Viridian Mossy Cliff Rim Left R36",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 120,
+      "y": 613,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_cliff_mossy_rim_c7_r37": {
+    "name": "Viridian Mossy Cliff Rim Left R37",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 120,
+      "y": 630,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_cliff_mossy_stairs_complex": {
+    "name": "Viridian Mossy Cliff with Inset Stone Stairs",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 205,
+      "y": 562,
+      "w": 67,
+      "h": 67
+    },
+    "collisionMask": [
+      [1, 1, 1, 1],
+      [1, 1, 1, 1],
+      [1, 1, 1, 1],
+      [1, 0, 0, 1]
+    ]
+  },
+  "poke_cliff_mossy_wall_c16_r35": {
+    "name": "Viridian Mossy Cliff Wall Right R35",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 273,
+      "y": 596,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_cliff_mossy_wall_c16_r36": {
+    "name": "Viridian Mossy Cliff Wall Right R36",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 273,
+      "y": 613,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_cliff_mossy_wall_c16_r37": {
+    "name": "Viridian Mossy Cliff Wall Right R37",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 273,
+      "y": 630,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_cliff_plateau_rock": {
+    "name": "Cliff plateau rock (Mt. Moon Brown)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 358,
+      "y": 273,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_cliff_plateau_rock_gray": {
+    "name": "Cliff plateau rock gray (Highland Gray)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 375,
+      "y": 630,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_condo_block": {
+    "name": "Celadon Mansion / Urban Condominium Block",
+    "doorOffsets": [
+      {
+        "dx": 3,
+        "dy": 7
+      }
+    ],
+    "collisionMask": [
+      [1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 0, 1, 1, 1, 1]
+    ]
+  },
+  "poke_corp_tower": {
+    "name": "Silph Co. Corporate Skyscraper",
+    "doorOffsets": [
+      {
+        "dx": 4,
+        "dy": 6
+      }
+    ],
+    "collisionMask": [
+      [1, 1, 1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 0, 1, 1, 1, 1]
+    ]
+  },
+  "poke_counter_register_blue": {
+    "name": "Vendor Cash Register (Blue)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 358,
+      "y": 69,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_counter_register_red": {
+    "name": "Vendor Cash Register (Red)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 341,
+      "y": 69,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_crate_stack_wood": {
+    "name": "Stacked Wooden Shipping Crates",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 358,
+      "y": 18,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_crate_vegetables_box": {
+    "name": "Market Green Vegetable Wooden Crate",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 358,
+      "y": 1,
+      "w": 16,
+      "h": 16
+    },
+    "blacklistedReason": "Contact-sheet QA blacklist: broken vegetable crate sprite"
+  },
+  "poke_crate_wood_lidded": {
+    "name": "Lidded Wood Shipping Crate",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 341,
+      "y": 52,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_crate_wood_single": {
+    "name": "Single Wood Packing Crate",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 324,
+      "y": 52,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_curb_e": {
+    "name": "White Stone Sidewalk East Curb",
+    "sourceImage": "firered_pewter_city.png",
+    "sourceRect": {
+      "x": 392,
+      "y": 504,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_curb_n": {
+    "name": "White Stone Sidewalk North Curb",
+    "sourceImage": "firered_pewter_city.png",
+    "sourceRect": {
+      "x": 376,
+      "y": 488,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_curb_s": {
+    "name": "White Stone Sidewalk South Curb",
+    "sourceImage": "firered_pewter_city.png",
+    "sourceRect": {
+      "x": 376,
+      "y": 536,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_curb_w": {
+    "name": "White Stone Sidewalk West Curb",
+    "sourceImage": "firered_pewter_city.png",
+    "sourceRect": {
+      "x": 360,
+      "y": 504,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_cycling_arch_blue": {
+    "name": "Cycling Road Blue Steel Overhead Arch",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 103,
+      "y": 443,
+      "w": 33,
+      "h": 33
+    },
+    "collisionMask": [
+      [1, 1],
+      [0, 0]
+    ]
+  },
+  "poke_cycling_road_overhead_signs": {
+    "name": "Cycling Road Blue Steel Highway Gantry Signs",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 103,
+      "y": 443,
+      "w": 50,
+      "h": 33
+    },
+    "collisionMask": [
+      [1, 1, 1],
+      [0, 0, 0]
+    ]
+  },
+  "poke_daycare": {
+    "name": "Route 5 Pokémon Day Care Homestead",
+    "sourceImage": "firered_buildings.png",
+    "sourceRect": {
+      "x": 421,
+      "y": 343,
+      "w": 80,
+      "h": 72
+    },
+    "doorOffsets": [
+      {
+        "dx": 2,
+        "dy": 4
+      }
+    ],
+    "collisionMask": [
+      [1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1],
+      [1, 1, 0, 1, 1]
+    ]
+  },
+  "poke_dept_store": {
+    "name": "Celadon Department Store / Commercial Mall",
+    "doorOffsets": [
+      {
+        "dx": 4,
+        "dy": 9
+      },
+      {
+        "dx": 5,
+        "dy": 9
+      }
+    ],
+    "collisionMask": [
+      [1, 1, 1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 0, 0, 1, 1, 1]
+    ]
+  },
+  "poke_desert_canyon_sand_caves": {
+    "name": "Desert Sand Canyon Walls with Twin Cave Entrances",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 273,
+      "y": 409,
+      "w": 67,
+      "h": 67
+    }
+  },
+  "poke_desert_cave_sinkhole": {
+    "name": "Desert Sinkhole Crater with Cave Entrance",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 273,
+      "y": 409,
+      "w": 67,
+      "h": 67
+    }
+  },
+  "poke_desert_cliff_base_c24_r26": {
+    "name": "Desert Cliff Base C24 R26",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 409,
+      "y": 443,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_desert_cliff_base_c24_r27": {
+    "name": "Desert Cliff Base C24 R27",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 409,
+      "y": 460,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_desert_cliff_edge_c24_r24": {
+    "name": "Desert Cliff Outer Edge C24 R24",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 409,
+      "y": 409,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_desert_cliff_edge_c24_r25": {
+    "name": "Desert Cliff Face C24 R25",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 409,
+      "y": 426,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_desert_cliff_edge_c25_r24": {
+    "name": "Desert Cliff Outer Edge C25 R24",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 426,
+      "y": 409,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_desert_cliff_edge_c25_r25": {
+    "name": "Desert Cliff Face C25 R25",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 426,
+      "y": 426,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_desert_cliff_edge_c26_r24": {
+    "name": "Desert Cliff Outer Edge C26 R24",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 443,
+      "y": 409,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_desert_cliff_edge_c26_r25": {
+    "name": "Desert Cliff Face C26 R25",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 443,
+      "y": 426,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_desert_crater_hole_impact": {
+    "name": "Desert Impact Crater Pit Hole (2x2)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 375,
+      "y": 545,
+      "w": 33,
+      "h": 33
+    },
+    "blacklistedReason": "Contact-sheet QA blacklist: broken desert crater tile"
+  },
+  "poke_desert_dune_slopes": {
+    "name": "Desert Sand Dune Slopes and Ridge (4x4)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 341,
+      "y": 409,
+      "w": 67,
+      "h": 67
+    }
+  },
+  "poke_desert_rocky_stairs_ridge": {
+    "name": "Desert Mountain Cliff Ridge with Wooden Stairs",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 392,
+      "y": 579,
+      "w": 67,
+      "h": 67
+    },
+    "collisionMask": [
+      [1, 1, 1, 1],
+      [1, 0, 0, 1],
+      [1, 0, 0, 1],
+      [1, 0, 0, 1]
+    ]
+  },
+  "poke_desert_sand_slope_c19_r28": {
+    "name": "Desert Sand Slope C19 R28",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 324,
+      "y": 477,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_desert_sand_slope_c20_r28": {
+    "name": "Desert Sand Slope C20 R28",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 341,
+      "y": 477,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_desert_sand_slope_c21_r28": {
+    "name": "Desert Sand Slope C21 R28",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 358,
+      "y": 477,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_desert_sand_slope_c22_r28": {
+    "name": "Desert Sand Slope C22 R28",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 375,
+      "y": 477,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_desert_sand_slope_c23_r28": {
+    "name": "Desert Sand Slope C23 R28",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 392,
+      "y": 477,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_desert_sand_slope_c24_r28": {
+    "name": "Desert Sand Slope C24 R28",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 409,
+      "y": 477,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_desert_sand_slopes_curved": {
+    "name": "Desert Curved Sand Slopes and Ridge (3x4)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 409,
+      "y": 511,
+      "w": 50,
+      "h": 67
+    }
+  },
+  "poke_dirt_path": {
+    "name": "Dirt path (Ground & Field)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 1,
+      "y": 1,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_dirt_path_c0_r22": {
+    "name": "Dirt Path Border C0 R22",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 1,
+      "y": 375,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_dock_connector_c0_r20": {
+    "name": "Dirt Path Border C0 R20",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 1,
+      "y": 341,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_dock_pier_water": {
+    "name": "Harbor Wooden Dock Pier Platform",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 154,
+      "y": 443,
+      "w": 67,
+      "h": 67
+    },
+    "collisionMask": [
+      [0, 0, 0, 0],
+      [0, 0, 0, 0],
+      [0, 0, 0, 0],
+      [1, 1, 1, 1]
+    ]
+  },
+  "poke_dock_pier_wood_small": {
+    "name": "Wooden Dock Pier Over Water Extension (3x3)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 103,
+      "y": 494,
+      "w": 50,
+      "h": 50
+    },
+    "collisionMask": [
+      [0, 0, 0],
+      [0, 0, 0],
+      [0, 0, 0]
+    ]
+  },
+  "poke_dock_pier_wood_smooth": {
+    "name": "Smooth Diagonal Plank Harbor Pier Platform",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 222,
+      "y": 443,
+      "w": 50,
+      "h": 67
+    },
+    "collisionMask": [
+      [0, 0, 0],
+      [0, 0, 0],
+      [0, 0, 0],
+      [1, 1, 1]
+    ]
+  },
+  "poke_dock_wood_center": {
+    "name": "Canonical Vermilion Dock Wooden Planks Center",
+    "sourceImage": "firered_vermilion_city.png",
+    "sourceRect": {
+      "x": 460,
+      "y": 478,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_dock_wood_corner_ne": {
+    "name": "Canonical Vermilion Dock Wooden Planks Corner NE",
+    "sourceImage": "firered_vermilion_city.png",
+    "sourceRect": {
+      "x": 476,
+      "y": 462,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_dock_wood_corner_nw": {
+    "name": "Canonical Vermilion Dock Wooden Planks Corner NW",
+    "sourceImage": "firered_vermilion_city.png",
+    "sourceRect": {
+      "x": 444,
+      "y": 462,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_dock_wood_corner_se": {
+    "name": "Canonical Vermilion Dock Wooden Planks Corner SE",
+    "sourceImage": "firered_vermilion_city.png",
+    "sourceRect": {
+      "x": 476,
+      "y": 510,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_dock_wood_corner_sw": {
+    "name": "Canonical Vermilion Dock Wooden Planks Corner SW",
+    "sourceImage": "firered_vermilion_city.png",
+    "sourceRect": {
+      "x": 444,
+      "y": 510,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_dock_wood_edge_e": {
+    "name": "Canonical Vermilion Dock Wooden Planks Edge East",
+    "sourceImage": "firered_vermilion_city.png",
+    "sourceRect": {
+      "x": 476,
+      "y": 478,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_dock_wood_edge_n": {
+    "name": "Canonical Vermilion Dock Wooden Planks Edge North",
+    "sourceImage": "firered_vermilion_city.png",
+    "sourceRect": {
+      "x": 460,
+      "y": 462,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_dock_wood_edge_s": {
+    "name": "Canonical Vermilion Dock Wooden Planks Edge South",
+    "sourceImage": "firered_vermilion_city.png",
+    "sourceRect": {
+      "x": 460,
+      "y": 510,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_dock_wood_edge_w": {
+    "name": "Canonical Vermilion Dock Wooden Planks Edge West",
+    "sourceImage": "firered_vermilion_city.png",
+    "sourceRect": {
+      "x": 444,
+      "y": 478,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_dock_wood_pier_canonical": {
+    "name": "Canonical Vermilion Port Wooden Pier",
+    "sourceImage": "firered_vermilion_city.png",
+    "sourceRect": {
+      "x": 444,
+      "y": 462,
+      "w": 48,
+      "h": 64
+    }
+  },
+  "poke_dojo": {
+    "name": "Fighting Dojo / Martial Arts Academy",
+    "sourceImage": "firered_saffron_city.png",
+    "sourceRect": {
+      "x": 601,
+      "y": 161,
+      "w": 96,
+      "h": 64
+    },
+    "doorOffsets": [
+      {
+        "dx": 3,
+        "dy": 3
+      }
+    ],
+    "collisionMask": [
+      [1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1],
+      [1, 1, 0, 0, 1, 1]
+    ]
+  },
+  "poke_fan_club": {
+    "name": "Vermilion Pokémon Fan Club",
+    "sourceImage": "firered_buildings.png",
+    "sourceRect": {
+      "x": 619,
+      "y": 235,
+      "w": 81,
+      "h": 78
+    },
+    "doorOffsets": [
+      {
+        "dx": 1,
+        "dy": 3
+      }
+    ],
+    "collisionMask": [
+      [1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1],
+      [1, 1, 0, 1, 1]
+    ]
+  },
+  "poke_fence_picket": {
+    "name": "White Picket Fence",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 103,
+      "y": 222,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_fence_white_corner_bl": {
+    "name": "White Iron Fence Corner BL",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 103,
+      "y": 222,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_fence_white_corner_br": {
+    "name": "White Iron Fence Corner BR",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 137,
+      "y": 222,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_fence_white_corner_tl": {
+    "name": "White Iron Fence Corner TL",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 103,
+      "y": 188,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_fence_white_corner_tr": {
+    "name": "White Iron Fence Corner TR",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 137,
+      "y": 188,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_fence_white_gate_cap_c7_r12": {
+    "name": "White Fence Gate Cap C7 R12",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 120,
+      "y": 205,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_fence_white_gate_post_l": {
+    "name": "White Iron Fence Gate Post L",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 103,
+      "y": 239,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_fence_white_gate_post_r": {
+    "name": "White Iron Fence Gate Post R",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 120,
+      "y": 239,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_fence_white_h_bottom": {
+    "name": "White Iron Fence Horizontal Bottom",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 120,
+      "y": 222,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_fence_white_h_mid": {
+    "name": "White Iron Fence Horizontal Mid",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 120,
+      "y": 188,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_fence_white_v_left": {
+    "name": "White Iron Fence Vertical Left",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 103,
+      "y": 205,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_fence_white_v_right": {
+    "name": "White Iron Fence Vertical Right",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 137,
+      "y": 205,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_fence_wood_h": {
+    "name": "Brown Log Fence",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 103,
+      "y": 256,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_fence_wood_posts_l": {
+    "name": "Wooden Log Fence Posts L",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 103,
+      "y": 256,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_fence_wood_posts_m": {
+    "name": "Wooden Log Fence Posts M",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 120,
+      "y": 256,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_fence_wood_posts_r": {
+    "name": "Wooden Log Fence Posts R",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 137,
+      "y": 256,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_fern_wild_bush": {
+    "name": "Wild Fern Green Bush",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 35,
+      "y": 562,
+      "w": 16,
+      "h": 16
+    },
+    "collisionMask": [[0]],
+    "blacklistedReason": "Contact-sheet QA blacklist: broken fern bush sprite"
+  },
+  "poke_flower_pot_circular": {
+    "name": "Market Circular Flower Planter",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 358,
+      "y": 52,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_flowers_red": {
+    "name": "Flowers red (Ground & Field)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 120,
+      "y": 35,
+      "w": 16,
+      "h": 16
+    },
+    "collisionMask": [[0]]
+  },
+  "poke_fountain": {
+    "name": "Celadon Stone Water Fountain with Geyser",
+    "sourceImage": "firered_celadon_city.png",
+    "sourceRect": {
+      "x": 202,
+      "y": 323,
+      "w": 48,
+      "h": 48
+    }
+  },
+  "poke_fountain_anim_1": {
+    "name": "Celadon Civic Fountain (Animation Frame 1)",
+    "sourceImage": "firered_buildings.png",
+    "sourceRect": {
+      "x": 409,
+      "y": 445,
+      "w": 40,
+      "h": 45
+    }
+  },
+  "poke_fountain_anim_2": {
+    "name": "Celadon Civic Fountain (Animation Frame 2)",
+    "sourceImage": "firered_buildings.png",
+    "sourceRect": {
+      "x": 459,
+      "y": 445,
+      "w": 40,
+      "h": 45
+    }
+  },
+  "poke_fountain_anim_3": {
+    "name": "Celadon Civic Fountain (Animation Frame 3)",
+    "sourceImage": "firered_buildings.png",
+    "sourceRect": {
+      "x": 509,
+      "y": 445,
+      "w": 40,
+      "h": 45
+    }
+  },
+  "poke_fountain_anim_4": {
+    "name": "Celadon Civic Fountain (Animation Frame 4)",
+    "sourceImage": "firered_buildings.png",
+    "sourceRect": {
+      "x": 559,
+      "y": 445,
+      "w": 40,
+      "h": 45
+    }
+  },
+  "poke_fountain_anim_5": {
+    "name": "Celadon Civic Fountain (Animation Frame 5)",
+    "sourceImage": "firered_buildings.png",
+    "sourceRect": {
+      "x": 609,
+      "y": 445,
+      "w": 40,
+      "h": 45
+    }
+  },
+  "poke_game_corner": {
+    "name": "Rocket Game Corner & Prize Exchange",
+    "sourceImage": "firered_buildings.png",
+    "sourceRect": {
+      "x": 560,
+      "y": 135,
+      "w": 112,
+      "h": 80
+    },
+    "doorOffsets": [
+      {
+        "dx": 3,
+        "dy": 4
+      }
+    ],
+    "collisionMask": [
+      [1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 0, 1, 1, 1]
+    ]
+  },
+  "poke_grass_elevated_brown": {
+    "name": "Grass elevated brown (Mt. Moon Brown)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 341,
+      "y": 273,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_grass_elevated_gray": {
+    "name": "Grass elevated gray (Highland Gray)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 341,
+      "y": 273,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_grass_field_r17_c7": {
+    "name": "Field Grass Tile R17 C7",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 120,
+      "y": 290,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_grass_lamp_base_c6_r18": {
+    "name": "Grass Under Street Lamp C6 R18",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 103,
+      "y": 307,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_grass_lamp_base_c6_r19": {
+    "name": "Grass Under Street Lamp C6 R19",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 103,
+      "y": 324,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_grass_lamp_base_c6_r20": {
+    "name": "Grass Under Street Lamp C6 R20",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 103,
+      "y": 341,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_grass_lamp_base_c7_r18": {
+    "name": "Grass Under Street Lamp C7 R18",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 120,
+      "y": 307,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_grass_lamp_base_c7_r19": {
+    "name": "Grass Under Street Lamp C7 R19",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 120,
+      "y": 324,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_grass_lamp_base_c7_r20": {
+    "name": "Grass Under Street Lamp C7 R20",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 120,
+      "y": 341,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_grass_lamp_c8_r19": {
+    "name": "Grass Lamp Base C8 R19",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 137,
+      "y": 324,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_grass_lamp_c8_r20": {
+    "name": "Grass Lamp Base C8 R20",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 137,
+      "y": 341,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_grass_meadow_center": {
+    "name": "Meadow Grass (Center Fill)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 1,
+      "y": 52,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_grass_meadow_corner_inner_ne": {
+    "name": "Meadow Grass (Inner Corner NE)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 52,
+      "y": 86,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_grass_meadow_corner_inner_nw": {
+    "name": "Meadow Grass (Inner Corner NW)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 69,
+      "y": 86,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_grass_meadow_corner_inner_se": {
+    "name": "Meadow Grass (Inner Corner SE)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 18,
+      "y": 86,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_grass_meadow_corner_inner_sw": {
+    "name": "Meadow Grass (Inner Corner SW)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 35,
+      "y": 86,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_grass_meadow_corner_outer_ne": {
+    "name": "Meadow Grass (Outer Corner NE)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 69,
+      "y": 69,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_grass_meadow_corner_outer_nw": {
+    "name": "Meadow Grass (Outer Corner NW)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 52,
+      "y": 69,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_grass_meadow_corner_outer_se": {
+    "name": "Meadow Grass (Outer Corner SE)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 35,
+      "y": 69,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_grass_meadow_corner_outer_sw": {
+    "name": "Meadow Grass (Outer Corner SW)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 18,
+      "y": 69,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_grass_meadow_edge_e": {
+    "name": "Meadow Grass (East Edge)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 35,
+      "y": 52,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_grass_meadow_edge_n": {
+    "name": "Meadow Grass (North Edge)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 52,
+      "y": 52,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_grass_meadow_edge_s": {
+    "name": "Meadow Grass (South Edge)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 69,
+      "y": 52,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_grass_meadow_edge_w": {
+    "name": "Meadow Grass (West Edge)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 18,
+      "y": 52,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_grass_mint_center": {
+    "name": "Mint Highland Grass (Center Fill)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 1,
+      "y": 154,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_grass_mint_corner_inner_ne": {
+    "name": "Mint Highland Grass (Inner Corner NE)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 52,
+      "y": 188,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_grass_mint_corner_inner_nw": {
+    "name": "Mint Highland Grass (Inner Corner NW)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 69,
+      "y": 188,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_grass_mint_corner_inner_se": {
+    "name": "Mint Highland Grass (Inner Corner SE)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 18,
+      "y": 188,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_grass_mint_corner_inner_sw": {
+    "name": "Mint Highland Grass (Inner Corner SW)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 35,
+      "y": 188,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_grass_mint_corner_outer_ne": {
+    "name": "Mint Highland Grass (Outer Corner NE)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 69,
+      "y": 171,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_grass_mint_corner_outer_nw": {
+    "name": "Mint Highland Grass (Outer Corner NW)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 52,
+      "y": 171,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_grass_mint_corner_outer_se": {
+    "name": "Mint Highland Grass (Outer Corner SE)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 35,
+      "y": 171,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_grass_mint_corner_outer_sw": {
+    "name": "Mint Highland Grass (Outer Corner SW)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 18,
+      "y": 171,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_grass_mint_edge_e": {
+    "name": "Mint Highland Grass (East Edge)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 35,
+      "y": 154,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_grass_mint_edge_n": {
+    "name": "Mint Highland Grass (North Edge)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 52,
+      "y": 154,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_grass_mint_edge_s": {
+    "name": "Mint Highland Grass (South Edge)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 69,
+      "y": 154,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_grass_mint_edge_w": {
+    "name": "Mint Highland Grass (West Edge)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 18,
+      "y": 154,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_grass_plain": {
+    "name": "Grass plain (Ground & Field)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 103,
+      "y": 1,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_grass_plain_r14_c8": {
+    "name": "Plain Field Grass Tile R14",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 137,
+      "y": 239,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_grass_single_flower_r0": {
+    "name": "Single Grass Meadow Tile with Tiny Flower",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 137,
+      "y": 1,
+      "w": 16,
+      "h": 16
+    },
+    "blacklistedReason": "Contact-sheet QA blacklist: mislabeled single flower tile"
+  },
+  "poke_grass_wild_patch_r1_c6": {
+    "name": "Wild Grass Meadow Patch Left",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 103,
+      "y": 18,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_grass_wild_patch_r1_c7": {
+    "name": "Wild Grass Meadow Patch Right",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 120,
+      "y": 18,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_grass_wild_patch_r2_c6": {
+    "name": "Wild Grass Meadow Lower Patch",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 103,
+      "y": 35,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_gym_sign": {
+    "name": "Official Pokémon Gym Signpost",
+    "sourceImage": "firered_buildings.png",
+    "sourceRect": {
+      "x": 419,
+      "y": 186,
+      "w": 15,
+      "h": 22
+    }
+  },
+  "poke_hedge_wall_block": {
+    "name": "Trimmed Hedge Labyrinth Wall (3x3 Block)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 103,
+      "y": 358,
+      "w": 50,
+      "h": 50
+    }
+  },
+  "poke_lamp_festival_post_l": {
+    "name": "Festival Lantern Post Left",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 324,
+      "y": 120,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_lamp_festival_post_r": {
+    "name": "Festival Lantern Post Right",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 358,
+      "y": 120,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_league_checkpoint_gate": {
+    "name": "Pokémon League Checkpoint Gatehouse Portico",
+    "sourceImage": "firered_tileset_1.png",
+    "sourceRect": {
+      "x": 459,
+      "y": 126,
+      "w": 96,
+      "h": 112
+    },
+    "doorOffsets": [
+      {
+        "dx": 2,
+        "dy": 6
+      },
+      {
+        "dx": 3,
+        "dy": 6
+      }
+    ],
+    "collisionMask": [
+      [1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1],
+      [1, 1, 0, 0, 1, 1],
+      [1, 1, 0, 0, 1, 1],
+      [1, 1, 0, 0, 1, 1]
+    ]
+  },
+  "poke_league_grand_staircase": {
+    "name": "Pokémon League Grand Monumental Staircase",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 324,
+      "y": 137,
+      "w": 84,
+      "h": 101
+    },
+    "collisionMask": [
+      [1, 0, 0, 0, 1],
+      [1, 0, 0, 0, 1],
+      [1, 0, 0, 0, 1],
+      [1, 0, 0, 0, 1],
+      [1, 0, 0, 0, 1],
+      [1, 0, 0, 0, 1]
+    ]
+  },
+  "poke_ledge_connector_se": {
+    "name": "Ledge Jump Connector Corner SE",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 120,
+      "y": 154,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_ledge_connector_sw": {
+    "name": "Ledge Jump Connector Corner SW",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 103,
+      "y": 154,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_ledge_connector_vert": {
+    "name": "Ledge Vertical Ridge Cap",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 137,
+      "y": 154,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_ledge_corner_ne": {
+    "name": "Ledge Outer Corner NE",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 103,
+      "y": 86,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_ledge_corner_nw": {
+    "name": "Ledge Outer Corner NW",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 120,
+      "y": 120,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_ledge_corner_se": {
+    "name": "Ledge Outer Corner SE",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 103,
+      "y": 103,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_ledge_corner_sw": {
+    "name": "Ledge Outer Corner SW",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 103,
+      "y": 120,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_ledge_edge_ne_cap": {
+    "name": "Ledge North-East Cap",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 137,
+      "y": 86,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_ledge_jump": {
+    "name": "Ledge jump (Ground & Field)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 120,
+      "y": 69,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_ledge_jump_shadow_l": {
+    "name": "Ledge Jump Down (Left with Shadow)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 103,
+      "y": 137,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_ledge_jump_shadow_m": {
+    "name": "Ledge Jump Down (Center with Shadow)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 120,
+      "y": 137,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_ledge_jump_shadow_r": {
+    "name": "Ledge Jump Down (Right with Shadow)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 137,
+      "y": 137,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_ledge_left": {
+    "name": "Ledge left (Ground & Field)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 103,
+      "y": 69,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_ledge_north_left": {
+    "name": "Ledge North Edge (Left End)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 103,
+      "y": 69,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_ledge_north_mid": {
+    "name": "Ledge North Edge (Center)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 120,
+      "y": 69,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_ledge_north_right": {
+    "name": "Ledge North Edge (Right End)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 137,
+      "y": 69,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_ledge_right": {
+    "name": "Ledge right (Ground & Field)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 137,
+      "y": 69,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_ledge_shadow_cap": {
+    "name": "Ledge Shadow Terminator Cap",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 137,
+      "y": 103,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_ledge_vertical_left": {
+    "name": "Ledge Vertical Edge Left",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 137,
+      "y": 120,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_ledge_vertical_mid": {
+    "name": "Ledge Vertical Middle Ridge",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 120,
+      "y": 103,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_ledge_vertical_right": {
+    "name": "Ledge Vertical Edge Right",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 120,
+      "y": 86,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_log_fallen_trio": {
+    "name": "Fallen Tree Trunk Logs",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 52,
+      "y": 562,
+      "w": 50,
+      "h": 16
+    },
+    "blacklistedReason": "Contact-sheet QA blacklist: broken fallen log sprite"
+  },
+  "poke_mailbox": {
+    "name": "Metal Residential Mailbox",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 26,
+      "y": 403,
+      "w": 12,
+      "h": 22
+    }
+  },
+  "poke_mailbox_post_white": {
+    "name": "Suburban White Post Mailbox",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 26,
+      "y": 403,
+      "w": 12,
+      "h": 22
+    },
+    "blacklistedReason": "Contact-sheet QA blacklist: torn white mailbox sprite"
+  },
+  "poke_market_box_top_c22_r0": {
+    "name": "Market Vegetable Crate Top",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 375,
+      "y": 1,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_market_box_top_c23_r0": {
+    "name": "Market Floral Box Top",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 392,
+      "y": 1,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_market_counter_c22_r2": {
+    "name": "Market Checkout Counter Mid",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 375,
+      "y": 35,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_market_counter_c23_r2": {
+    "name": "Market Checkout Counter Right",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 392,
+      "y": 35,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_market_tnt_post_c23_r1": {
+    "name": "Market Warning Post Small",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 392,
+      "y": 18,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_market_urn_blue_c21_r2": {
+    "name": "Market Blue Ceramic Urn",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 358,
+      "y": 35,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_mossy_stairs_base_c11_r38": {
+    "name": "Mossy Cliff Stairs Base C11",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 188,
+      "y": 647,
+      "w": 16,
+      "h": 16
+    },
+    "collisionMask": [[0]]
+  },
+  "poke_mossy_stairs_base_c12_r38": {
+    "name": "Mossy Cliff Stairs Base C12",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 205,
+      "y": 647,
+      "w": 16,
+      "h": 16
+    },
+    "collisionMask": [[0]]
+  },
+  "poke_mossy_stairs_base_c13_r38": {
+    "name": "Mossy Cliff Stairs Base C13",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 222,
+      "y": 647,
+      "w": 16,
+      "h": 16
+    },
+    "collisionMask": [[0]]
+  },
+  "poke_mossy_stairs_base_c7_r38": {
+    "name": "Mossy Cliff Stairs Base C7",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 120,
+      "y": 647,
+      "w": 16,
+      "h": 16
+    },
+    "collisionMask": [[0]]
+  },
+  "poke_mossy_stairs_base_c8_r38": {
+    "name": "Mossy Cliff Stairs Base C8",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 137,
+      "y": 647,
+      "w": 16,
+      "h": 16
+    },
+    "collisionMask": [[0]]
+  },
+  "poke_mossy_stairs_base_c9_r38": {
+    "name": "Mossy Cliff Stairs Base C9",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 154,
+      "y": 647,
+      "w": 16,
+      "h": 16
+    },
+    "collisionMask": [[0]]
+  },
+  "poke_mountain_dirt_center": {
+    "name": "Mountain Dirt Trail (Center Fill)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 1,
+      "y": 205,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_mountain_dirt_corner_inner_ne": {
+    "name": "Mountain Dirt Trail (Inner Corner NE)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 52,
+      "y": 239,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_mountain_dirt_corner_inner_nw": {
+    "name": "Mountain Dirt Trail (Inner Corner NW)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 69,
+      "y": 239,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_mountain_dirt_corner_inner_se": {
+    "name": "Mountain Dirt Trail (Inner Corner SE)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 18,
+      "y": 239,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_mountain_dirt_corner_inner_sw": {
+    "name": "Mountain Dirt Trail (Inner Corner SW)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 35,
+      "y": 239,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_mountain_dirt_corner_outer_ne": {
+    "name": "Mountain Dirt Trail (Outer Corner NE)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 69,
+      "y": 222,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_mountain_dirt_corner_outer_nw": {
+    "name": "Mountain Dirt Trail (Outer Corner NW)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 52,
+      "y": 222,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_mountain_dirt_corner_outer_se": {
+    "name": "Mountain Dirt Trail (Outer Corner SE)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 35,
+      "y": 222,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_mountain_dirt_corner_outer_sw": {
+    "name": "Mountain Dirt Trail (Outer Corner SW)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 18,
+      "y": 222,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_mountain_dirt_edge_e": {
+    "name": "Mountain Dirt Trail (East Edge)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 35,
+      "y": 205,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_mountain_dirt_edge_n": {
+    "name": "Mountain Dirt Trail (North Edge)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 52,
+      "y": 205,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_mountain_dirt_edge_s": {
+    "name": "Mountain Dirt Trail (South Edge)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 69,
+      "y": 205,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_mountain_dirt_edge_w": {
+    "name": "Mountain Dirt Trail (West Edge)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 18,
+      "y": 205,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_mountain_dirt_moss": {
+    "name": "Mountain dirt moss (Mt. Moon Brown)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 375,
+      "y": 630,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_museum": {
+    "name": "Pewter Museum of Science",
+    "sourceImage": "firered_buildings.png",
+    "sourceRect": {
+      "x": 136,
+      "y": 338,
+      "w": 256,
+      "h": 120
+    },
+    "doorOffsets": [
+      {
+        "dx": 7,
+        "dy": 7
+      },
+      {
+        "dx": 8,
+        "dy": 7
+      }
+    ],
+    "collisionMask": [
+      [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1],
+      [1, 1, 1, 1, 1, 1, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1]
+    ]
+  },
+  "poke_path_dirt_corner_inner_ne": {
+    "name": "Dirt Path (Inner Corner NE)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 52,
+      "y": 35,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_path_dirt_corner_inner_nw": {
+    "name": "Dirt Path (Inner Corner NW)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 69,
+      "y": 35,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_path_dirt_corner_inner_se": {
+    "name": "Dirt Path (Inner Corner SE)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 18,
+      "y": 35,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_path_dirt_corner_inner_sw": {
+    "name": "Dirt Path (Inner Corner SW)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 35,
+      "y": 35,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_path_dirt_corner_outer_ne": {
+    "name": "Dirt Path (Outer Corner NE)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 69,
+      "y": 18,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_path_dirt_corner_outer_nw": {
+    "name": "Dirt Path (Outer Corner NW)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 52,
+      "y": 18,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_path_dirt_corner_outer_se": {
+    "name": "Dirt Path (Outer Corner SE)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 35,
+      "y": 18,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_path_dirt_corner_outer_sw": {
+    "name": "Dirt Path (Outer Corner SW)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 18,
+      "y": 18,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_path_dirt_dual_edge_h": {
+    "name": "Dirt Path (Dual Edge Horizontal)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 52,
+      "y": 1,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_path_dirt_dual_edge_v": {
+    "name": "Dirt Path (Dual Edge Vertical)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 35,
+      "y": 1,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_path_dirt_edge_e": {
+    "name": "Dirt Path (East Edge)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 35,
+      "y": 1,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_path_dirt_edge_n": {
+    "name": "Dirt Path (North Edge)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 52,
+      "y": 1,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_path_dirt_edge_s": {
+    "name": "Dirt Path (South Edge)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 69,
+      "y": 1,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_path_dirt_edge_w": {
+    "name": "Dirt Path (West Edge)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 18,
+      "y": 1,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_pedestal_concrete_round": {
+    "name": "Round Concrete Pedestal Button",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 375,
+      "y": 103,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_pokemon_tower": {
+    "name": "Lavender Town Pokémon Tower Burial Ground",
+    "sourceImage": "firered_buildings.png",
+    "sourceRect": {
+      "x": 7,
+      "y": 130,
+      "w": 112,
+      "h": 240
+    },
+    "doorOffsets": [
+      {
+        "dx": 3,
+        "dy": 14
+      }
+    ],
+    "collisionMask": [
+      [1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 0, 1, 1, 1]
+    ]
+  },
+  "poke_pond_brick_square": {
+    "name": "Park Square Pond (Brick Border)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 18,
+      "y": 647,
+      "w": 50,
+      "h": 50
+    }
+  },
+  "poke_pond_rocky_deep": {
+    "name": "Natural Deep Water Pond (3x4)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 154,
+      "y": 69,
+      "w": 50,
+      "h": 67
+    }
+  },
+  "poke_pond_rocky_medium": {
+    "name": "Natural Water Pond (3x3 Rocky Edge)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 154,
+      "y": 1,
+      "w": 50,
+      "h": 50
+    }
+  },
+  "poke_port_bollard_chains": {
+    "name": "Port Dock Mooring Bollards and Security Chains",
+    "sourceImage": "firered_three_island_port.png",
+    "sourceRect": {
+      "x": 232,
+      "y": 216,
+      "w": 32,
+      "h": 16
+    }
+  },
+  "poke_port_cargo_crates_double": {
+    "name": "Port Dock Cargo Wooden Crates Double",
+    "sourceImage": "firered_s_s_anne.png",
+    "sourceRect": {
+      "x": 952,
+      "y": 72,
+      "w": 32,
+      "h": 16
+    }
+  },
+  "poke_port_cargo_crates_stack": {
+    "name": "Port Dock Cargo Wooden Crates Stack",
+    "sourceImage": "firered_s_s_anne.png",
+    "sourceRect": {
+      "x": 952,
+      "y": 56,
+      "w": 48,
+      "h": 32
+    }
+  },
+  "poke_port_dock_truck": {
+    "name": "Vermilion Pier Famous Cargo Pickup Truck",
+    "sourceImage": "firered_vermilion_city.png",
+    "sourceRect": {
+      "x": 113,
+      "y": 1,
+      "w": 47,
+      "h": 31
+    }
+  },
+  "poke_port_lighthouse_beacon": {
+    "name": "Vermilion Harbor Beacon Light Tower",
+    "sourceImage": "firered_vermilion_city.png",
+    "sourceRect": {
+      "x": 330,
+      "y": 526,
+      "w": 26,
+      "h": 58
+    }
+  },
+  "poke_port_pier_h_bot": {
+    "name": "Vermilion Port Stone Pier (Horizontal Bottom Edge)",
+    "sourceImage": "firered_s_s_anne.png",
+    "sourceRect": {
+      "x": 1024,
+      "y": 96,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_port_pier_h_mid": {
+    "name": "Vermilion Port Stone Pier (Horizontal Mid Stone)",
+    "sourceImage": "firered_s_s_anne.png",
+    "sourceRect": {
+      "x": 1024,
+      "y": 64,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_port_pier_h_top": {
+    "name": "Vermilion Port Stone Pier (Horizontal Top Railing)",
+    "sourceImage": "firered_s_s_anne.png",
+    "sourceRect": {
+      "x": 1024,
+      "y": 48,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_port_pier_v_left": {
+    "name": "Vermilion Port Stone Pier (Vertical Left Edge)",
+    "sourceImage": "firered_s_s_anne.png",
+    "sourceRect": {
+      "x": 912,
+      "y": 160,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_port_pier_v_mid": {
+    "name": "Vermilion Port Stone Pier (Vertical Mid Stone)",
+    "sourceImage": "firered_s_s_anne.png",
+    "sourceRect": {
+      "x": 928,
+      "y": 160,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_port_pier_v_right": {
+    "name": "Vermilion Port Stone Pier (Vertical Right Railing)",
+    "sourceImage": "firered_s_s_anne.png",
+    "sourceRect": {
+      "x": 960,
+      "y": 160,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_port_vermilion_gate": {
+    "name": "Vermilion Port Pier Entrance Gate",
+    "sourceImage": "firered_vermilion_city.png",
+    "sourceRect": {
+      "x": 330,
+      "y": 526,
+      "w": 108,
+      "h": 96
+    },
+    "doorOffsets": [
+      {
+        "dx": 3,
+        "dy": 5
+      }
+    ],
+    "collisionMask": [
+      [1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 0, 0, 0, 1, 1]
+    ]
+  },
+  "poke_port_vermilion_gate_east": {
+    "name": "Vermilion Port Pier Entrance Gate (East)",
+    "sourceImage": "firered_vermilion_city.png",
+    "sourceRect": {
+      "x": 330,
+      "y": 526,
+      "w": 96,
+      "h": 108
+    },
+    "doorOffsets": [
+      {
+        "dx": 5,
+        "dy": 3
+      }
+    ],
+    "collisionMask": [
+      [1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 0],
+      [1, 1, 1, 1, 1, 0],
+      [1, 1, 1, 1, 1, 0],
+      [1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1]
+    ]
+  },
+  "poke_port_vermilion_gate_north": {
+    "name": "Vermilion Port Pier Entrance Gate (North)",
+    "sourceImage": "firered_vermilion_city.png",
+    "sourceRect": {
+      "x": 330,
+      "y": 526,
+      "w": 108,
+      "h": 96
+    },
+    "doorOffsets": [
+      {
+        "dx": 3,
+        "dy": 0
+      }
+    ],
+    "collisionMask": [
+      [1, 1, 0, 0, 0, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1]
+    ]
+  },
+  "poke_port_vermilion_gate_west": {
+    "name": "Vermilion Port Pier Entrance Gate (West)",
+    "sourceImage": "firered_vermilion_city.png",
+    "sourceRect": {
+      "x": 330,
+      "y": 526,
+      "w": 96,
+      "h": 108
+    },
+    "doorOffsets": [
+      {
+        "dx": 0,
+        "dy": 3
+      }
+    ],
+    "collisionMask": [
+      [1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1],
+      [0, 1, 1, 1, 1, 1],
+      [0, 1, 1, 1, 1, 1],
+      [0, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1]
+    ]
+  },
+  "poke_pot_clay_urn": {
+    "name": "Traditional Clay Urn Jar",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 324,
+      "y": 69,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_road_asphalt": {
+    "name": "Kanto Authentic Slate Herringbone Cobblestone Road",
+    "sourceImage": "firered_pewter_city.png",
+    "sourceRect": {
+      "x": 248,
+      "y": 296,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_road_gravel_center": {
+    "name": "Dark Gravel Road (Center Fill)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 1,
+      "y": 460,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_road_gravel_corner_inner_ne": {
+    "name": "Dark Gravel Road (Inner Corner NE)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 52,
+      "y": 494,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_road_gravel_corner_inner_nw": {
+    "name": "Dark Gravel Road (Inner Corner NW)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 69,
+      "y": 494,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_road_gravel_corner_inner_se": {
+    "name": "Dark Gravel Road (Inner Corner SE)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 18,
+      "y": 494,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_road_gravel_corner_inner_sw": {
+    "name": "Dark Gravel Road (Inner Corner SW)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 35,
+      "y": 494,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_road_gravel_corner_outer_ne": {
+    "name": "Dark Gravel Road (Outer Corner NE)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 69,
+      "y": 477,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_road_gravel_corner_outer_nw": {
+    "name": "Dark Gravel Road (Outer Corner NW)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 52,
+      "y": 477,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_road_gravel_corner_outer_se": {
+    "name": "Dark Gravel Road (Outer Corner SE)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 35,
+      "y": 477,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_road_gravel_corner_outer_sw": {
+    "name": "Dark Gravel Road (Outer Corner SW)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 18,
+      "y": 477,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_road_gravel_edge_e": {
+    "name": "Dark Gravel Road (East Edge)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 35,
+      "y": 460,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_road_gravel_edge_n": {
+    "name": "Dark Gravel Road (North Edge)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 52,
+      "y": 460,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_road_gravel_edge_s": {
+    "name": "Dark Gravel Road (South Edge)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 69,
+      "y": 460,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_road_gravel_edge_w": {
+    "name": "Dark Gravel Road (West Edge)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 18,
+      "y": 460,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_road_paved": {
+    "name": "Pewter Light Cobblestone Sidewalk Pavement",
+    "sourceImage": "firered_pewter_city.png",
+    "sourceRect": {
+      "x": 376,
+      "y": 504,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_rock_boulder": {
+    "name": "Mountain Summit Boulder Rock",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 137,
+      "y": 35,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_rock_boulder_brown_large": {
+    "name": "Giant Field Boulder Rock Brown",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 120,
+      "y": 273,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_rock_boulder_mossy_1": {
+    "name": "Viridian Forest Mossy Boulder Rock 1",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 137,
+      "y": 630,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_rock_boulder_mossy_2": {
+    "name": "Viridian Forest Mossy Boulder Rock 2",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 154,
+      "y": 630,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_rock_rubble": {
+    "name": "Mountain Summit Rubble Stones",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 154,
+      "y": 35,
+      "w": 16,
+      "h": 16
+    },
+    "collisionMask": [[0]]
+  },
+  "poke_rock_stone_gray_medium": {
+    "name": "Mossy Field Stone Gray Medium",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 137,
+      "y": 290,
+      "w": 16,
+      "h": 16
+    },
+    "blacklistedReason": "Contact-sheet QA blacklist: opaque/broken gray rock sprite"
+  },
+  "poke_rock_stone_gray_r37_c10": {
+    "name": "Mossy Field Stone R37 C10",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 171,
+      "y": 630,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_rock_stone_gray_r37_c11": {
+    "name": "Mossy Field Stone R37 C11",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 188,
+      "y": 630,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_rock_stone_gray_r37_c12": {
+    "name": "Mossy Field Stone R37 C12",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 205,
+      "y": 630,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_rock_stone_gray_r37_c13": {
+    "name": "Mossy Field Stone R37 C13",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 222,
+      "y": 630,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_safari_zone_gate": {
+    "name": "Fuchsia City Safari Zone Entrance Gate",
+    "sourceImage": "firered_fuchsia_city.png",
+    "sourceRect": {
+      "x": 360,
+      "y": 41,
+      "w": 96,
+      "h": 80
+    },
+    "doorOffsets": [
+      {
+        "dx": 2,
+        "dy": 4
+      }
+    ],
+    "collisionMask": [
+      [1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1],
+      [1, 1, 0, 0, 1, 1]
+    ]
+  },
+  "poke_sand_center": {
+    "name": "Sand Beach Center Ground",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 1,
+      "y": 103,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_sand_corner_bl": {
+    "name": "Sand Beach Corner Bottom-Left",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 18,
+      "y": 120,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_sand_corner_br": {
+    "name": "Sand Beach Corner Bottom-Right",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 35,
+      "y": 120,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_sand_corner_tl": {
+    "name": "Sand Beach Corner Top-Left",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 52,
+      "y": 120,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_sand_corner_tr": {
+    "name": "Sand Beach Corner Top-Right",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 69,
+      "y": 120,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_sand_edge_e": {
+    "name": "Sand Beach East Edge",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 35,
+      "y": 103,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_sand_edge_n": {
+    "name": "Sand Beach North Edge",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 52,
+      "y": 103,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_sand_edge_s": {
+    "name": "Sand Beach South Edge",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 69,
+      "y": 103,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_sand_edge_w": {
+    "name": "Sand Beach West Edge",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 18,
+      "y": 103,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_sand_inner_bl": {
+    "name": "Sand Beach Inner Corner Bottom-Left",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 35,
+      "y": 137,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_sand_inner_br": {
+    "name": "Sand Beach Inner Corner Bottom-Right",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 18,
+      "y": 137,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_sand_inner_tl": {
+    "name": "Sand Beach Inner Corner Top-Left",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 69,
+      "y": 137,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_sand_inner_tr": {
+    "name": "Sand Beach Inner Corner Top-Right",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 52,
+      "y": 137,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_sand_path_center": {
+    "name": "Sand Path (Center Fill)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 1,
+      "y": 103,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_sand_path_corner_inner_ne": {
+    "name": "Sand Path (Inner Corner NE)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 52,
+      "y": 137,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_sand_path_corner_inner_nw": {
+    "name": "Sand Path (Inner Corner NW)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 69,
+      "y": 137,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_sand_path_corner_inner_se": {
+    "name": "Sand Path (Inner Corner SE)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 18,
+      "y": 137,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_sand_path_corner_inner_sw": {
+    "name": "Sand Path (Inner Corner SW)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 35,
+      "y": 137,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_sand_path_corner_outer_ne": {
+    "name": "Sand Path (Outer Corner NE)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 69,
+      "y": 120,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_sand_path_corner_outer_nw": {
+    "name": "Sand Path (Outer Corner NW)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 52,
+      "y": 120,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_sand_path_corner_outer_se": {
+    "name": "Sand Path (Outer Corner SE)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 35,
+      "y": 120,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_sand_path_corner_outer_sw": {
+    "name": "Sand Path (Outer Corner SW)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 18,
+      "y": 120,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_sand_path_edge_e": {
+    "name": "Sand Path (East Edge)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 35,
+      "y": 103,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_sand_path_edge_n": {
+    "name": "Sand Path (North Edge)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 52,
+      "y": 103,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_sand_path_edge_s": {
+    "name": "Sand Path (South Edge)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 69,
+      "y": 103,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_sand_path_edge_w": {
+    "name": "Sand Path (West Edge)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 18,
+      "y": 103,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_sand_water_center": {
+    "name": "Beach Shore Water Edge Center",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 1,
+      "y": 511,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_sand_water_corner_ne": {
+    "name": "Beach Shore Water Corner NE",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 69,
+      "y": 528,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_sand_water_corner_nw": {
+    "name": "Beach Shore Water Corner NW",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 52,
+      "y": 528,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_sand_water_corner_se": {
+    "name": "Beach Shore Water Corner SE",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 35,
+      "y": 528,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_sand_water_corner_sw": {
+    "name": "Beach Shore Water Corner SW",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 18,
+      "y": 528,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_sand_water_edge_e": {
+    "name": "Beach Shore Water Edge East",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 35,
+      "y": 511,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_sand_water_edge_n": {
+    "name": "Beach Shore Water Edge North",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 52,
+      "y": 511,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_sand_water_edge_s": {
+    "name": "Beach Shore Water Edge South",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 69,
+      "y": 511,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_sand_water_edge_w": {
+    "name": "Beach Shore Water Edge West",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 18,
+      "y": 511,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_sand_water_inner_ne": {
+    "name": "Beach Shore Water Inner Corner NE",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 52,
+      "y": 545,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_sand_water_inner_nw": {
+    "name": "Beach Shore Water Inner Corner NW",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 69,
+      "y": 545,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_sand_water_inner_se": {
+    "name": "Beach Shore Water Inner Corner SE",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 18,
+      "y": 545,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_sand_water_inner_sw": {
+    "name": "Beach Shore Water Inner Corner SW",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 35,
+      "y": 545,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_ship_ferry_docked": {
+    "name": "Seagallop Docked Passenger Ferry with Gangway",
+    "sourceImage": "firered_three_island_port.png",
+    "sourceRect": {
+      "x": 148,
+      "y": 240,
+      "w": 112,
+      "h": 72
+    },
+    "collisionMask": [
+      [0, 1, 1, 1, 1, 1, 0],
+      [1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1]
+    ]
+  },
+  "poke_ship_ferry_docked_east": {
+    "name": "Seagallop Docked Passenger Ferry with Gangway (East)",
+    "sourceImage": "firered_three_island_port.png",
+    "sourceRect": {
+      "x": 148,
+      "y": 240,
+      "w": 72,
+      "h": 112
+    },
+    "collisionMask": [
+      [0, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1],
+      [0, 1, 1, 1, 1]
+    ]
+  },
+  "poke_ship_ferry_docked_north": {
+    "name": "Seagallop Docked Passenger Ferry with Gangway (North)",
+    "sourceImage": "firered_three_island_port.png",
+    "sourceRect": {
+      "x": 148,
+      "y": 240,
+      "w": 112,
+      "h": 72
+    },
+    "collisionMask": [
+      [1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1],
+      [0, 1, 1, 1, 1, 1, 0]
+    ]
+  },
+  "poke_ship_ferry_docked_west": {
+    "name": "Seagallop Docked Passenger Ferry with Gangway (West)",
+    "sourceImage": "firered_three_island_port.png",
+    "sourceRect": {
+      "x": 148,
+      "y": 240,
+      "w": 72,
+      "h": 112
+    },
+    "collisionMask": [
+      [1, 1, 1, 1, 0],
+      [1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 0]
+    ]
+  },
+  "poke_ship_seagallop_east": {
+    "name": "Seagallop High-Speed Catamaran (Eastbound)",
+    "sourceImage": "firered_seagallop_ferry.png",
+    "sourceRect": {
+      "x": 644,
+      "y": 78,
+      "w": 72,
+      "h": 46
+    }
+  },
+  "poke_ship_seagallop_west": {
+    "name": "Seagallop High-Speed Catamaran (Westbound)",
+    "sourceImage": "firered_seagallop_ferry.png",
+    "sourceRect": {
+      "x": 642,
+      "y": 296,
+      "w": 72,
+      "h": 46
+    }
+  },
+  "poke_shrub_connector_c6_r24": {
+    "name": "Low Trimmed Shrub Connector C6 R24",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 103,
+      "y": 409,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_shrub_connector_c6_r25": {
+    "name": "Low Trimmed Shrub Connector C6 R25",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 103,
+      "y": 426,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_shrub_connector_c7_r24": {
+    "name": "Low Trimmed Shrub Connector C7 R24",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 120,
+      "y": 409,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_shrub_connector_c7_r25": {
+    "name": "Low Trimmed Shrub Connector C7 R25",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 120,
+      "y": 426,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_sign_blue_metal": {
+    "name": "Route Metal Information Sign",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 1,
+      "y": 562,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_sign_bulletin_small": {
+    "name": "Wood Notice Bulletin Board",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 375,
+      "y": 18,
+      "w": 16,
+      "h": 16
+    },
+    "blacklistedReason": "Contact-sheet QA blacklist: broken small bulletin sign"
+  },
+  "poke_sign_danger_tnt": {
+    "name": "Red Danger Warning Sign",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 375,
+      "y": 52,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_signpost": {
+    "name": "Wooden Information Signpost",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 409,
+      "y": 52,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_signpost_wood": {
+    "name": "Wooden Signpost",
+    "sourceImage": "firered_buildings.png",
+    "sourceRect": {
+      "x": 67,
+      "y": 408,
+      "w": 14,
+      "h": 16
+    }
+  },
+  "poke_signpost_wood_small": {
+    "name": "Rustic Wooden Pointing Signpost",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 392,
+      "y": 52,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_silph_radio_tower": {
+    "name": "Silph Co. Radio & Broadcast Tower Lighthouse",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 324,
+      "y": 1,
+      "w": 33,
+      "h": 50
+    }
+  },
+  "poke_stairs_connector_l_r21": {
+    "name": "Stone Stairs Side Connector Left R21",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 273,
+      "y": 358,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_stairs_connector_l_r22": {
+    "name": "Stone Stairs Side Connector Left R22",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 273,
+      "y": 375,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_stairs_connector_l_r23": {
+    "name": "Stone Stairs Side Connector Left R23",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 273,
+      "y": 392,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_stairs_connector_r_r21": {
+    "name": "Stone Stairs Side Connector Right R21",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 290,
+      "y": 358,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_stairs_connector_r_r22": {
+    "name": "Stone Stairs Side Connector Right R22",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 290,
+      "y": 375,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_stairs_connector_r_r23": {
+    "name": "Stone Stairs Side Connector Right R23",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 290,
+      "y": 392,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_stairs_wall_c16_r18": {
+    "name": "Stone Stairs Side Wall C16 R18",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 273,
+      "y": 307,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_stairs_wall_c16_r19": {
+    "name": "Stone Stairs Side Wall C16 R19",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 273,
+      "y": 324,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_stairs_wall_c17_r18": {
+    "name": "Stone Stairs Side Wall C17 R18",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 290,
+      "y": 307,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_stairs_wall_c17_r19": {
+    "name": "Stone Stairs Side Wall C17 R19",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 290,
+      "y": 324,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_statue_gym": {
+    "name": "Gym Entry Pillar Statue",
+    "sourceImage": "firered_buildings.png",
+    "sourceRect": {
+      "x": 26,
+      "y": 403,
+      "w": 12,
+      "h": 22
+    }
+  },
+  "poke_stone_plaza_center": {
+    "name": "Stone Plaza Cobblestone (Center Fill)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 1,
+      "y": 256,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_stone_plaza_corner_inner_ne": {
+    "name": "Stone Plaza Cobblestone (Inner Corner NE)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 52,
+      "y": 290,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_stone_plaza_corner_inner_nw": {
+    "name": "Stone Plaza Cobblestone (Inner Corner NW)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 69,
+      "y": 290,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_stone_plaza_corner_inner_se": {
+    "name": "Stone Plaza Cobblestone (Inner Corner SE)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 18,
+      "y": 290,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_stone_plaza_corner_inner_sw": {
+    "name": "Stone Plaza Cobblestone (Inner Corner SW)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 35,
+      "y": 290,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_stone_plaza_corner_outer_ne": {
+    "name": "Stone Plaza Cobblestone (Outer Corner NE)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 69,
+      "y": 273,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_stone_plaza_corner_outer_nw": {
+    "name": "Stone Plaza Cobblestone (Outer Corner NW)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 52,
+      "y": 273,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_stone_plaza_corner_outer_se": {
+    "name": "Stone Plaza Cobblestone (Outer Corner SE)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 35,
+      "y": 273,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_stone_plaza_corner_outer_sw": {
+    "name": "Stone Plaza Cobblestone (Outer Corner SW)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 18,
+      "y": 273,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_stone_plaza_edge_e": {
+    "name": "Stone Plaza Cobblestone (East Edge)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 35,
+      "y": 256,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_stone_plaza_edge_n": {
+    "name": "Stone Plaza Cobblestone (North Edge)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 52,
+      "y": 256,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_stone_plaza_edge_s": {
+    "name": "Stone Plaza Cobblestone (South Edge)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 69,
+      "y": 256,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_stone_plaza_edge_w": {
+    "name": "Stone Plaza Cobblestone (West Edge)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 18,
+      "y": 256,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_street_lamp": {
+    "name": "FireRed Red Street Lamp",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 103,
+      "y": 307,
+      "w": 16,
+      "h": 48
+    },
+    "collisionMask": [[0], [0], [1]]
+  },
+  "poke_street_lamp_left": {
+    "name": "FireRed Red Street Lamp (Left Facing)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 103,
+      "y": 307,
+      "w": 16,
+      "h": 48
+    },
+    "collisionMask": [[0], [0], [1]]
+  },
+  "poke_tall_grass": {
+    "name": "Tall grass (Ground & Field)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 120,
+      "y": 1,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_tanoby_ruins_red_crater_plateau": {
+    "name": "Tanoby Ruins / Mt. Ember Red Volcanic Plateau",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 273,
+      "y": 494,
+      "w": 67,
+      "h": 67
+    },
+    "blacklistedReason": "Contact-sheet QA blacklist: broken red crater plateau tile"
+  },
+  "poke_tanoby_ruins_sand_slopes": {
+    "name": "Tanoby Ruins Sand Dune Slopes Autotile (4x4)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 341,
+      "y": 494,
+      "w": 67,
+      "h": 67
+    }
+  },
+  "poke_trainer_tips_sign": {
+    "name": "Trainer Tips Bulletin Board",
+    "sourceImage": "firered_buildings.png",
+    "sourceRect": {
+      "x": 45,
+      "y": 408,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_tree_cuttable": {
+    "name": "Cuttable Tree (Árbol Corte)",
+    "sourceImage": "firered_tileset_1.png",
+    "sourceRect": {
+      "x": 16,
+      "y": 160,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_tree_oak_clean": {
+    "name": "Kanto Oak Tree (Green Canopy)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 52,
+      "y": 579,
+      "w": 50,
+      "h": 67
+    },
+    "collisionMask": [
+      [0, 0, 0],
+      [0, 0, 0],
+      [1, 1, 1],
+      [1, 1, 1]
+    ]
+  },
+  "poke_tree_oak_yellow": {
+    "name": "Kanto Oak Tree (Autumn Yellow Canopy)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 1,
+      "y": 579,
+      "w": 50,
+      "h": 67
+    },
+    "collisionMask": [
+      [0, 0, 0],
+      [0, 0, 0],
+      [1, 1, 1],
+      [1, 1, 1]
+    ]
+  },
+  "poke_tree_pine_small": {
+    "name": "Viridian Pine Tree",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 205,
+      "y": 256,
+      "w": 33,
+      "h": 50
+    },
+    "collisionMask": [
+      [0, 0],
+      [0, 0],
+      [1, 1]
+    ]
+  },
+  "poke_tree_sapling": {
+    "name": "Small Tree Sapling",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 120,
+      "y": 1,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_viridian_canopy_lip_r0": {
+    "name": "Viridian Forest Canopy Overhang Lip",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 239,
+      "y": 1,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_viridian_forest_trunk_lip": {
+    "name": "Viridian Forest Trunk Corner Lip",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 205,
+      "y": 239,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_volcanic_crater_lip_c19_r33": {
+    "name": "Volcanic Crater Lip C19 R33",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 324,
+      "y": 562,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_volcanic_crater_lip_c20_r33": {
+    "name": "Volcanic Crater Lip C20 R33",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 341,
+      "y": 562,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_volcanic_crater_lip_c21_r33": {
+    "name": "Volcanic Crater Lip C21 R33",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 358,
+      "y": 562,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_volcanic_crater_pool": {
+    "name": "Volcanic Crater Blue Spring Pool",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 324,
+      "y": 494,
+      "w": 50,
+      "h": 50
+    },
+    "blacklistedReason": "Contact-sheet QA blacklist: broken volcanic crater pool tile"
+  },
+  "poke_water": {
+    "name": "Standard Calm Water Tile",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 188,
+      "y": 18,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_water_calm": {
+    "name": "Water calm (Water & Coast)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 188,
+      "y": 18,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_water_calm_c10_r18": {
+    "name": "Calm Water Tile C10 R18",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 171,
+      "y": 307,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_water_calm_c10_r19": {
+    "name": "Calm Water Tile C10 R19",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 171,
+      "y": 324,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_water_calm_c11_r18": {
+    "name": "Calm Water Tile C11 R18",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 188,
+      "y": 307,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_water_calm_c11_r19": {
+    "name": "Calm Water Tile C11 R19",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 188,
+      "y": 324,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_water_calm_tile_r16_c10": {
+    "name": "Calm Water Tile R16 C10",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 171,
+      "y": 273,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_water_calm_tile_r16_c11": {
+    "name": "Calm Water Tile R16 C11",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 188,
+      "y": 273,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_water_calm_tile_r17_c10": {
+    "name": "Calm Water Tile R17 C10",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 171,
+      "y": 290,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_water_calm_tile_r17_c11": {
+    "name": "Calm Water Tile R17 C11",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 188,
+      "y": 290,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_water_deep": {
+    "name": "Water deep (Water & Coast)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 188,
+      "y": 86,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_water_inner_bl": {
+    "name": "Water inner bl (Water & Coast)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 205,
+      "y": 120,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_water_inner_br": {
+    "name": "Water inner br (Water & Coast)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 171,
+      "y": 120,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_water_inner_tl": {
+    "name": "Water inner tl (Water & Coast)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 205,
+      "y": 154,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_water_inner_tr": {
+    "name": "Water inner tr (Water & Coast)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 171,
+      "y": 154,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_water_island_sand": {
+    "name": "Water Island with Sand Center (3x3)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 154,
+      "y": 137,
+      "w": 50,
+      "h": 50
+    },
+    "collisionMask": [
+      [1, 1, 1],
+      [1, 0, 1],
+      [1, 1, 1]
+    ]
+  },
+  "poke_water_ocean_center": {
+    "name": "Deep Ocean Water Center Tile",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 1,
+      "y": 511,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_water_rocks_calm": {
+    "name": "Water Sea Rocks Calm (2x3)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 154,
+      "y": 222,
+      "w": 33,
+      "h": 50
+    }
+  },
+  "poke_water_shadow_corner_nw": {
+    "name": "Canonical 2.5D Lake NW Corner Water Shadow Overlay",
+    "sourceImage": "canonical_procedural",
+    "sourceRect": {
+      "x": 0,
+      "y": 0,
+      "w": 32,
+      "h": 32
+    },
+    "collisionMask": [[0]]
+  },
+  "poke_water_shadow_full": {
+    "name": "Canonical 2.5D Lake Full Water Shadow Overlay",
+    "sourceImage": "canonical_procedural",
+    "sourceRect": {
+      "x": 0,
+      "y": 0,
+      "w": 32,
+      "h": 32
+    },
+    "collisionMask": [[0]]
+  },
+  "poke_water_shadow_shore_n": {
+    "name": "Canonical 2.5D Lake North Shore Water Shadow Overlay",
+    "sourceImage": "canonical_procedural",
+    "sourceRect": {
+      "x": 0,
+      "y": 0,
+      "w": 32,
+      "h": 32
+    },
+    "collisionMask": [[0]]
+  },
+  "poke_water_shadow_shore_w": {
+    "name": "Canonical 2.5D Lake West Shore Water Shadow Overlay",
+    "sourceImage": "canonical_procedural",
+    "sourceRect": {
+      "x": 0,
+      "y": 0,
+      "w": 32,
+      "h": 32
+    },
+    "collisionMask": [[0]]
+  },
+  "poke_water_shore_b": {
+    "name": "Water shore b (Water & Coast)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 188,
+      "y": 35,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_water_shore_bl": {
+    "name": "Water shore bl (Water & Coast)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 171,
+      "y": 35,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_water_shore_br": {
+    "name": "Water shore br (Water & Coast)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 205,
+      "y": 35,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_water_shore_l": {
+    "name": "Water shore l (Water & Coast)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 171,
+      "y": 18,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_water_shore_plank_c10_r11": {
+    "name": "Water Shore Wooden Plank C10 R11",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 171,
+      "y": 188,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_water_shore_plank_c10_r12": {
+    "name": "Water Shore Wooden Plank C10 R12",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 171,
+      "y": 205,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_water_shore_plank_c11_r11": {
+    "name": "Water Shore Wooden Plank C11 R11",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 188,
+      "y": 188,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_water_shore_plank_c11_r12": {
+    "name": "Water Shore Wooden Plank C11 R12",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 188,
+      "y": 205,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_water_shore_r": {
+    "name": "Water shore r (Water & Coast)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 205,
+      "y": 18,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_water_shore_t": {
+    "name": "Water shore t (Water & Coast)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 188,
+      "y": 1,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_water_shore_tl": {
+    "name": "Water shore tl (Water & Coast)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 171,
+      "y": 1,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_water_shore_tr": {
+    "name": "Water shore tr (Water & Coast)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 205,
+      "y": 1,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "poke_waterfall_stream": {
+    "name": "Waterfall Flowing Stream (1x3)",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 188,
+      "y": 222,
+      "w": 16,
+      "h": 50
+    }
+  },
+  "pokecenter": {
+    "name": "Regional Pokémon Center",
+    "sourceImage": "firered_buildings.png",
+    "sourceRect": {
+      "x": 502,
+      "y": 235,
+      "w": 80,
+      "h": 72
+    },
+    "doorOffsets": [
+      {
+        "dx": 2,
+        "dy": 4
+      }
+    ],
+    "collisionMask": [
+      [1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1],
+      [1, 1, 0, 1, 1]
+    ]
+  },
+  "pokemart": {
+    "name": "Regional PokéMart",
+    "sourceImage": "firered_buildings.png",
+    "sourceRect": {
+      "x": 421,
+      "y": 236,
+      "w": 64,
+      "h": 64
+    },
+    "doorOffsets": [
+      {
+        "dx": 2,
+        "dy": 3
+      }
+    ],
+    "collisionMask": [
+      [1, 1, 1, 1],
+      [1, 1, 1, 1],
+      [1, 1, 1, 1],
+      [1, 1, 0, 1]
+    ]
+  },
+  "pokemon_league": {
+    "name": "Palacio de la Liga Pokémon (Meseta Añil)",
+    "sourceImage": "firered_indigo_plateau.png",
+    "sourceRect": {
+      "x": 104,
+      "y": 24,
+      "w": 176,
+      "h": 128
+    },
+    "doorOffsets": [
+      {
+        "dx": 5,
+        "dy": 7
+      }
+    ],
+    "collisionMask": [
+      [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 0, 0, 0, 1, 1, 1, 1],
+      [1, 1, 1, 1, 0, 0, 0, 1, 1, 1, 1]
+    ]
+  },
+  "power_plant": {
+    "name": "Kanto Power Plant Industrial Hall",
+    "sourceImage": "firered_route_10.png",
+    "sourceRect": {
+      "x": 40,
+      "y": 576,
+      "w": 176,
+      "h": 112
+    },
+    "doorOffsets": [
+      {
+        "dx": 5,
+        "dy": 6
+      }
+    ],
+    "collisionMask": [
+      [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1]
+    ]
+  },
+  "tree_pine_small": {
+    "name": "Viridian Forest Small Pine Tree",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 69,
+      "y": 154,
+      "w": 32,
+      "h": 48
+    },
+    "collisionMask": [
+      [0, 0],
+      [1, 1],
+      [1, 1]
+    ]
+  },
+  "tree_viridian_forest": {
+    "name": "Viridian Forest Oak Canopy Tree",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 103,
+      "y": 0,
+      "w": 48,
+      "h": 64
+    },
+    "collisionMask": [
+      [0, 0, 0],
+      [0, 0, 0],
+      [1, 1, 1],
+      [1, 1, 1]
+    ]
+  },
+  "viridian_forest_canopy_dense_block": {
+    "name": "Viridian Forest Canopy Dense Block",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 205,
+      "y": 188,
+      "w": 50,
+      "h": 50
+    }
+  },
+  "viridian_forest_canopy_e_right": {
+    "name": "Viridian Forest Canopy East Wall",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 256,
+      "y": 69,
+      "w": 16,
+      "h": 67
+    }
+  },
+  "viridian_forest_canopy_lip_r3": {
+    "name": "Viridian Forest Canopy Lip R3",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 273,
+      "y": 52,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "viridian_forest_canopy_lip_r4": {
+    "name": "Viridian Forest Canopy Lip R4",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 273,
+      "y": 69,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "viridian_forest_canopy_lip_r5": {
+    "name": "Viridian Forest Canopy Lip R5",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 273,
+      "y": 86,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "viridian_forest_canopy_lip_r6": {
+    "name": "Viridian Forest Canopy Lip R6",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 273,
+      "y": 103,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "viridian_forest_canopy_lip_r7": {
+    "name": "Viridian Forest Canopy Lip R7",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 273,
+      "y": 120,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "viridian_forest_canopy_mid": {
+    "name": "Viridian Forest Canopy Repeating Body",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 205,
+      "y": 52,
+      "w": 50,
+      "h": 50
+    }
+  },
+  "viridian_forest_canopy_overhang_l": {
+    "name": "Viridian Forest Canopy Overhang L",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 205,
+      "y": 137,
+      "w": 16,
+      "h": 50
+    }
+  },
+  "viridian_forest_canopy_overhang_r": {
+    "name": "Viridian Forest Canopy Overhang R",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 239,
+      "y": 137,
+      "w": 16,
+      "h": 50
+    }
+  },
+  "viridian_forest_canopy_shadow_lip": {
+    "name": "Viridian Forest Canopy Shadow Lip",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 205,
+      "y": 392,
+      "w": 50,
+      "h": 33
+    }
+  },
+  "viridian_forest_canopy_top": {
+    "name": "Viridian Forest Canopy Top Border",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 205,
+      "y": 18,
+      "w": 50,
+      "h": 33
+    }
+  },
+  "viridian_forest_canopy_w_left": {
+    "name": "Viridian Forest Canopy West Wall",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 256,
+      "y": 1,
+      "w": 16,
+      "h": 67
+    }
+  },
+  "viridian_forest_edge_outer_se": {
+    "name": "Viridian Forest Border Outer SE",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 239,
+      "y": 358,
+      "w": 33,
+      "h": 33
+    }
+  },
+  "viridian_forest_edge_outer_sw": {
+    "name": "Viridian Forest Border Outer SW",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 205,
+      "y": 358,
+      "w": 33,
+      "h": 33
+    }
+  },
+  "viridian_forest_lip_c15_r23": {
+    "name": "Viridian Forest Canopy Lip C15 R23",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 256,
+      "y": 392,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "viridian_forest_tree_tall_pinnacle": {
+    "name": "Viridian Tall Pine Pinnacle",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 256,
+      "y": 137,
+      "w": 16,
+      "h": 50
+    }
+  },
+  "viridian_forest_trunk_base": {
+    "name": "Viridian Forest Trunk Ground Base",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 205,
+      "y": 103,
+      "w": 50,
+      "h": 33
+    }
+  },
+  "viridian_forest_trunk_roots_left": {
+    "name": "Viridian Forest Huge Trunk Roots L",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 239,
+      "y": 239,
+      "w": 33,
+      "h": 33
+    }
+  },
+  "viridian_forest_trunk_roots_right": {
+    "name": "Viridian Forest Huge Trunk Roots R",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 239,
+      "y": 273,
+      "w": 33,
+      "h": 33
+    }
+  },
+  "viridian_forest_wall_c14_r18": {
+    "name": "Viridian Forest Wall C14 R18",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 239,
+      "y": 307,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "viridian_forest_wall_c14_r19": {
+    "name": "Viridian Forest Wall C14 R19",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 239,
+      "y": 324,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "viridian_forest_wall_c15_r11": {
+    "name": "Viridian Forest Wall Segment C15 R11",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 256,
+      "y": 188,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "viridian_forest_wall_c15_r12": {
+    "name": "Viridian Forest Wall Segment C15 R12",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 256,
+      "y": 205,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "viridian_forest_wall_c15_r13": {
+    "name": "Viridian Forest Wall Segment C15 R13",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 256,
+      "y": 222,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "viridian_forest_wall_c15_r18": {
+    "name": "Viridian Forest Wall C15 R18",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 256,
+      "y": 307,
+      "w": 16,
+      "h": 16
+    }
+  },
+  "viridian_forest_wall_c15_r19": {
+    "name": "Viridian Forest Wall C15 R19",
+    "sourceImage": "firered_tileset_2.png",
+    "sourceRect": {
+      "x": 256,
+      "y": 324,
+      "w": 16,
+      "h": 16
+    }
+  }
+}

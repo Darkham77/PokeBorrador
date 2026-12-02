@@ -1,0 +1,865 @@
+/**
+ * test_aventura/logic/map/canvasChunkedViewport.ts
+ *
+ * 60 FPS CHUNKED VIEWPORT RENDERER WITH LRU OFFSCREEN CACHE
+ *
+ * Replaces monolithic 12800x12800 (~625 MB) canvases with a viewport-sized canvas
+ * backed by an on-demand LRU cache of 16x16-tile (512x512 px) offscreen chunks.
+ *
+ * Guarantees:
+ *   1. Identical 1:1 pixel-art GBA quality across chunk borders via 8-tile overscan.
+ *   2. Zero sub-pixel hairline seams at any fractional zoom via integer-snapped dest edges.
+ *   3. Synchronous < 5ms dirty-chunk invalidation when sprites are already cached.
+ *   4. On-demand full-resolution PNG export without holding 625 MB permanently in VRAM.
+ */
+
+import { CANVAS_RENDERER } from '../../config/canvasRendererConfig.ts';
+import { RGBA_CHANNEL_COUNT } from '../../config/continentWorkerConfig.ts';
+import { CANVAS_TILE_SIZE } from '../../config/studioConstants.ts';
+import type { DirtyTileBounds } from '../../types/map/autotileHealingTypes.ts';
+import { expandDirtyBounds } from '../utils/gridGeometryUtils.ts';
+import { areAllTileImagesCached, getImageCache, preloadTileImages } from './canvasImageLoader.ts';
+import {
+  computeLodVisibleChunkRange,
+  DETAIL_CHUNK_TILES,
+  LOD_TIER_SPECS,
+  rasterizeSimplifiedLodChunk,
+  selectViewportLodTier,
+  VIEWPORT_LOD_TIERS,
+  type ViewportLodTier
+} from './canvasLodTileRasterizer.ts';
+import { buildMapBlitInstructions } from './canvasTileRenderer.ts';
+import type { DirtyRectRenderLayers } from './canvasViewportBlitter.ts';
+import type { ContinentMapResult } from './continentGenerator.ts';
+
+export const CHUNK_SIZE_TILES = DETAIL_CHUNK_TILES;
+export const CHUNK_SIZE_PX = CHUNK_SIZE_TILES * CANVAS_TILE_SIZE;
+export const CHUNK_OVERSCAN_TILES = 8 as const;
+const DEFAULT_MAX_CACHED_CHUNKS = 180 as const;
+
+const OCEAN_VOID_FILL_HEX = '#0a1428';
+const CHUNK_FRAME_BUDGET_MS = 10;
+const EXTRA_VISIBLE_CACHE_HEADROOM = 24;
+
+export interface ChunkCoord {
+  readonly cx: number;
+  readonly cy: number;
+}
+
+export interface ChunkRange {
+  readonly minCx: number;
+  readonly maxCx: number;
+  readonly minCy: number;
+  readonly maxCy: number;
+}
+
+export interface ViewportCameraState {
+  readonly panX: number;
+  readonly panY: number;
+  readonly zoom: number;
+  readonly viewportWidth: number;
+  readonly viewportHeight: number;
+}
+
+export interface ChunkDestRect {
+  readonly dx: number;
+  readonly dy: number;
+  readonly dw: number;
+  readonly dh: number;
+}
+
+export interface ViewportRenderStats {
+  readonly activeLod: ViewportLodTier;
+  readonly visibleChunks: number;
+  readonly cachedHits: number;
+  readonly rasterizedNow: number;
+  readonly pendingChunks: number;
+  readonly loadingImages: boolean;
+}
+
+interface CachedChunkEntry {
+  readonly cx: number;
+  readonly cy: number;
+  readonly tileW: number;
+  readonly tileH: number;
+  readonly canvas: HTMLCanvasElement;
+}
+
+function getChunkCacheKey(cx: number, cy: number): string {
+  return `${cx}_${cy}`;
+}
+
+/**
+ * Computes the inclusive chunk grid range intersecting the current viewport camera.
+ * Returns an inverted range (minCx > maxCx) when the map lies entirely outside the viewport.
+ */
+export function computeVisibleChunkRange(
+  camera: ViewportCameraState,
+  continentWidth: number,
+  continentHeight: number
+): ChunkRange {
+  return computeLodVisibleChunkRange(camera, continentWidth, continentHeight, CHUNK_SIZE_TILES);
+}
+
+function computeChunkCoordsForBounds(
+  bounds: DirtyTileBounds,
+  continentWidth: number,
+  continentHeight: number,
+  chunkTiles: number,
+  overscanTiles: number
+): readonly ChunkCoord[] {
+  if (continentWidth <= 0 || continentHeight <= 0 || chunkTiles <= 0) return [];
+  const expanded = expandDirtyBounds(bounds, overscanTiles, continentWidth, continentHeight);
+  if (expanded.minX > expanded.maxX || expanded.minY > expanded.maxY) return [];
+
+  const minCx = Math.floor(expanded.minX / chunkTiles);
+  const maxCx = Math.floor(expanded.maxX / chunkTiles);
+  const minCy = Math.floor(expanded.minY / chunkTiles);
+  const maxCy = Math.floor(expanded.maxY / chunkTiles);
+
+  const coords: ChunkCoord[] = [];
+  for (let cy = minCy; cy <= maxCy; cy++) {
+    for (let cx = minCx; cx <= maxCx; cx++) {
+      coords.push({ cx, cy });
+    }
+  }
+  return coords;
+}
+
+/**
+ * Computes all chunk coordinates overlapping `bounds` expanded by `overscanTiles`
+ * so tall standing sprites (roofs, tree canopies) spanning chunk borders stay 100% consistent.
+ */
+export function computeDirtyChunkCoords(
+  bounds: DirtyTileBounds,
+  continentWidth: number,
+  continentHeight: number,
+  overscanTiles: number = CHUNK_OVERSCAN_TILES
+): readonly ChunkCoord[] {
+  return computeChunkCoordsForBounds(
+    bounds,
+    continentWidth,
+    continentHeight,
+    CHUNK_SIZE_TILES,
+    overscanTiles
+  );
+}
+
+/**
+ * Computes integer-snapped destination rectangle for a chunk in CSS viewport pixels.
+ * Adjacent chunks share exact integer boundaries, eliminating hairline sub-pixel seams.
+ */
+export function computeSeamlessChunkDestRect(
+  cx: number,
+  cy: number,
+  chunkTileW: number,
+  chunkTileH: number,
+  panX: number,
+  panY: number,
+  zoom: number,
+  chunkSpanTiles: number = CHUNK_SIZE_TILES
+): ChunkDestRect {
+  const chunkSpanPx = chunkSpanTiles * CANVAS_TILE_SIZE;
+  const worldX0 = cx * chunkSpanPx;
+  const worldY0 = cy * chunkSpanPx;
+  const worldX1 = worldX0 + chunkTileW * CANVAS_TILE_SIZE;
+  const worldY1 = worldY0 + chunkTileH * CANVAS_TILE_SIZE;
+
+  const dx = Math.floor(panX + worldX0 * zoom);
+  const dy = Math.floor(panY + worldY0 * zoom);
+  const dx1 = Math.floor(panX + worldX1 * zoom);
+  const dy1 = Math.floor(panY + worldY1 * zoom);
+
+  return {
+    dx,
+    dy,
+    dw: Math.max(1, dx1 - dx),
+    dh: Math.max(1, dy1 - dy)
+  };
+}
+
+function createOffscreenChunkCanvas(pixelW: number, pixelH: number): HTMLCanvasElement {
+  const canvas = document.createElement('canvas');
+  canvas.width = pixelW;
+  canvas.height = pixelH;
+  return canvas;
+}
+
+function releaseCanvasMemory(canvas: HTMLCanvasElement): void {
+  canvas.width = 0;
+  canvas.height = 0;
+}
+
+export class ChunkedMapViewportEngine {
+  private continent: ContinentMapResult | null = null;
+  private layers: DirtyRectRenderLayers | null = null;
+  private rawPreviewBuffer: ArrayBuffer | null = null;
+  private previewScratchCanvas: HTMLCanvasElement | null = null;
+  private previewDirty = true;
+  private readonly lodChunkCaches: Record<ViewportLodTier, Map<string, CachedChunkEntry>> = {
+    detail: new Map<string, CachedChunkEntry>(),
+    regional: new Map<string, CachedChunkEntry>(),
+    continent: new Map<string, CachedChunkEntry>()
+  };
+  private readonly maxBaseCachedChunks: number;
+  private generationToken = 0;
+  private isPreloadingImages = false;
+  private readonly pendingPreloadQueue = new Set<string>();
+  private readonly onImagesReady?: () => void;
+
+  public constructor(options?: {
+    readonly maxCachedChunks?: number;
+    readonly onImagesReady?: () => void;
+  }) {
+    this.maxBaseCachedChunks = options?.maxCachedChunks ?? DEFAULT_MAX_CACHED_CHUNKS;
+    this.onImagesReady = options?.onImagesReady;
+  }
+
+  public setMapData(
+    continent: ContinentMapResult,
+    layers: DirtyRectRenderLayers,
+    rawPreviewBuffer?: ArrayBuffer | null
+  ): void {
+    this.generationToken += 1;
+    this.pendingPreloadQueue.clear();
+    this.continent = continent;
+    this.layers = layers;
+    this.rawPreviewBuffer = rawPreviewBuffer ?? null;
+    this.previewDirty = true;
+    this.clearCache();
+  }
+
+  public updateLayers(
+    continent: ContinentMapResult,
+    layers: DirtyRectRenderLayers,
+    rawPreviewBuffer?: ArrayBuffer | null
+  ): void {
+    this.continent = continent;
+    this.layers = layers;
+    if (rawPreviewBuffer !== undefined) {
+      this.rawPreviewBuffer = rawPreviewBuffer;
+      this.previewDirty = true;
+    }
+  }
+
+  public invalidateTileBounds(bounds: DirtyTileBounds): number {
+    if (!this.continent) return 0;
+    let invalidated = 0;
+    for (const tier of VIEWPORT_LOD_TIERS) {
+      const spec = LOD_TIER_SPECS[tier];
+      const overscan = tier === 'detail' ? CHUNK_OVERSCAN_TILES : 1;
+      const coords = computeChunkCoordsForBounds(
+        bounds,
+        this.continent.width,
+        this.continent.height,
+        spec.chunkTiles,
+        overscan
+      );
+      const cache = this.lodChunkCaches[tier];
+      for (const coord of coords) {
+        const key = getChunkCacheKey(coord.cx, coord.cy);
+        const existing = cache.get(key);
+        if (existing) {
+          releaseCanvasMemory(existing.canvas);
+          cache.delete(key);
+          invalidated += 1;
+        }
+      }
+    }
+    return invalidated;
+  }
+
+  public clearCache(): void {
+    for (const tier of VIEWPORT_LOD_TIERS) {
+      const cache = this.lodChunkCaches[tier];
+      for (const entry of cache.values()) {
+        releaseCanvasMemory(entry.canvas);
+      }
+      cache.clear();
+    }
+  }
+
+  public dispose(): void {
+    this.generationToken += 1;
+    this.clearCache();
+    if (this.previewScratchCanvas) {
+      releaseCanvasMemory(this.previewScratchCanvas);
+      this.previewScratchCanvas = null;
+    }
+    this.continent = null;
+    this.layers = null;
+    this.rawPreviewBuffer = null;
+  }
+
+  public getCachedChunkCount(tier?: ViewportLodTier): number {
+    if (tier) {
+      return this.lodChunkCaches[tier].size;
+    }
+    return (
+      this.lodChunkCaches.detail.size +
+      this.lodChunkCaches.regional.size +
+      this.lodChunkCaches.continent.size
+    );
+  }
+
+  private evictLruIfNeeded(tier: ViewportLodTier, minCapacity: number): void {
+    const cache = this.lodChunkCaches[tier];
+    const baseCap =
+      tier === 'detail' ? this.maxBaseCachedChunks : LOD_TIER_SPECS[tier].maxCachedChunks;
+    const cap = Math.max(baseCap, minCapacity);
+    while (cache.size > cap) {
+      const oldestKey = cache.keys().next().value;
+      if (oldestKey === undefined) break;
+      const oldest = cache.get(oldestKey);
+      if (oldest) {
+        releaseCanvasMemory(oldest.canvas);
+      }
+      cache.delete(oldestKey);
+    }
+  }
+
+  private drawPreviewBackdrop(
+    ctx: CanvasRenderingContext2D,
+    camera: ViewportCameraState,
+    continent: ContinentMapResult
+  ): void {
+    const rawBuf = this.rawPreviewBuffer;
+    const gridW = continent.width;
+    const gridH = continent.height;
+    if (
+      !rawBuf ||
+      typeof ImageData === 'undefined' ||
+      typeof document === 'undefined' ||
+      rawBuf.byteLength !== gridW * gridH * RGBA_CHANNEL_COUNT
+    ) {
+      return;
+    }
+
+    if (!this.previewScratchCanvas) {
+      this.previewScratchCanvas = document.createElement('canvas');
+    }
+    if (
+      this.previewDirty ||
+      this.previewScratchCanvas.width !== gridW ||
+      this.previewScratchCanvas.height !== gridH
+    ) {
+      this.previewScratchCanvas.width = gridW;
+      this.previewScratchCanvas.height = gridH;
+      const sCtx = this.previewScratchCanvas.getContext('2d');
+      if (sCtx) {
+        sCtx.putImageData(new ImageData(new Uint8ClampedArray(rawBuf), gridW, gridH), 0, 0);
+      }
+      this.previewDirty = false;
+    }
+
+    const worldW = gridW * CANVAS_TILE_SIZE;
+    const worldH = gridH * CANVAS_TILE_SIZE;
+    ctx.drawImage(
+      this.previewScratchCanvas,
+      Math.floor(camera.panX),
+      Math.floor(camera.panY),
+      Math.ceil(worldW * camera.zoom),
+      Math.ceil(worldH * camera.zoom)
+    );
+  }
+
+  private rasterizeChunkSync(
+    cx: number,
+    cy: number,
+    missingImagesOut: Set<string>
+  ): CachedChunkEntry | null {
+    const continent = this.continent;
+    const layers = this.layers;
+    if (!continent || !layers) return null;
+
+    const minX = cx * CHUNK_SIZE_TILES;
+    const minY = cy * CHUNK_SIZE_TILES;
+    const tileW = Math.min(CHUNK_SIZE_TILES, continent.width - minX);
+    const tileH = Math.min(CHUNK_SIZE_TILES, continent.height - minY);
+    if (tileW <= 0 || tileH <= 0) return null;
+
+    const maxX = minX + tileW - 1;
+    const maxY = minY + tileH - 1;
+    const compileBounds = expandDirtyBounds(
+      { minX, minY, maxX, maxY },
+      CHUNK_OVERSCAN_TILES,
+      continent.width,
+      continent.height
+    );
+
+    const { instructions, uniqueFilenames } = buildMapBlitInstructions(
+      continent,
+      layers.pois,
+      layers.pathGrid,
+      layers.bridgeGrid,
+      layers.wilderness,
+      {
+        bounds: compileBounds,
+        manualPathGrid: layers.manualPathGrid,
+        ledges: layers.ledges,
+        progressionObstacles: layers.progressionObstacles,
+        microVignettes: layers.microVignettes,
+        npcs: layers.npcs,
+        routeNetwork: layers.routeNetwork,
+        layerVisibility: layers.layerVisibility
+      }
+    );
+
+    if (!areAllTileImagesCached(uniqueFilenames)) {
+      const cache = getImageCache();
+      for (const name of uniqueFilenames) {
+        if (!cache.has(name)) {
+          missingImagesOut.add(name);
+        }
+      }
+      return null;
+    }
+
+    const pixelW = tileW * CANVAS_TILE_SIZE;
+    const pixelH = tileH * CANVAS_TILE_SIZE;
+    const chunkCanvas = createOffscreenChunkCanvas(pixelW, pixelH);
+    const chunkCtx = chunkCanvas.getContext('2d');
+    if (!chunkCtx) {
+      releaseCanvasMemory(chunkCanvas);
+      return null;
+    }
+
+    const originPx = minX * CANVAS_TILE_SIZE;
+    const originPy = minY * CANVAS_TILE_SIZE;
+    const pad = CANVAS_RENDERER.VIEWPORT_CULL_PADDING_PX;
+    const cullMinX = originPx - pad;
+    const cullMinY = originPy - pad;
+    const cullMaxX = originPx + pixelW + pad;
+    const cullMaxY = originPy + pixelH + pad;
+    const imgCache = getImageCache();
+
+    chunkCtx.imageSmoothingEnabled = false;
+    chunkCtx.fillStyle = OCEAN_VOID_FILL_HEX;
+    chunkCtx.fillRect(0, 0, pixelW, pixelH);
+
+    for (let i = 0; i < instructions.length; i++) {
+      const inst = instructions[i]!;
+      if (
+        inst.px + pad < cullMinX ||
+        inst.px > cullMaxX ||
+        inst.py + pad < cullMinY ||
+        inst.py > cullMaxY
+      ) {
+        continue;
+      }
+      const img = imgCache.get(inst.filename);
+      if (img) {
+        chunkCtx.drawImage(img, inst.px - originPx, inst.py - originPy);
+      }
+    }
+
+    return { cx, cy, tileW, tileH, canvas: chunkCanvas };
+  }
+
+  private triggerAsyncImagePreload(missingImages: ReadonlySet<string>): void {
+    if (missingImages.size === 0) return;
+    for (const file of missingImages) {
+      this.pendingPreloadQueue.add(file);
+    }
+    if (this.isPreloadingImages) return;
+    this.flushPendingImagePreloadQueue();
+  }
+
+  private flushPendingImagePreloadQueue(): void {
+    if (this.isPreloadingImages || this.pendingPreloadQueue.size === 0) return;
+    const batch = new Set<string>(this.pendingPreloadQueue);
+    this.pendingPreloadQueue.clear();
+    const token = this.generationToken;
+    this.isPreloadingImages = true;
+    void preloadTileImages(batch).finally(() => {
+      this.isPreloadingImages = false;
+      if (token !== this.generationToken) {
+        this.pendingPreloadQueue.clear();
+        return;
+      }
+      if (this.pendingPreloadQueue.size > 0) {
+        this.flushPendingImagePreloadQueue();
+      }
+      this.onImagesReady?.();
+    });
+  }
+
+  private prewarmDetailChunkList(coords: readonly ChunkCoord[], budgetMs: number): number {
+    if (!this.continent || !this.layers || coords.length === 0) return 0;
+    const detailCache = this.lodChunkCaches.detail;
+    const missingImages = new Set<string>();
+    const startMs = performance.now();
+    let warmed = 0;
+    let remainingCold = 0;
+
+    for (let i = 0; i < coords.length; i++) {
+      const coord = coords[i]!;
+      const key = getChunkCacheKey(coord.cx, coord.cy);
+      if (detailCache.has(key)) continue;
+
+      if (warmed > 0 && performance.now() - startMs >= budgetMs) {
+        remainingCold++;
+        continue;
+      }
+      const entry = this.rasterizeChunkSync(coord.cx, coord.cy, missingImages);
+      if (entry) {
+        detailCache.set(key, entry);
+        warmed += 1;
+      } else {
+        remainingCold += 1;
+      }
+    }
+
+    if (missingImages.size > 0) {
+      this.triggerAsyncImagePreload(missingImages);
+    }
+    return remainingCold;
+  }
+
+  /**
+   * Pre-warms a halo of chunks surrounding the visible viewport ONLY in the currently
+   * active LOD tier so zoomed-out overview pans never prewarm detail PNGs.
+   */
+  public prewarmVisibleOverscan(
+    camera: ViewportCameraState,
+    overscanChunks = 1,
+    budgetMs = 4
+  ): number {
+    const continent = this.continent;
+    const layers = this.layers;
+    if (!continent || !layers) return 0;
+
+    const tier = selectViewportLodTier(camera.zoom);
+    const spec = LOD_TIER_SPECS[tier];
+    const cache = this.lodChunkCaches[tier];
+    const range = computeLodVisibleChunkRange(
+      camera,
+      continent.width,
+      continent.height,
+      spec.chunkTiles
+    );
+    const maxChunkX = Math.max(0, Math.ceil(continent.width / spec.chunkTiles) - 1);
+    const maxChunkY = Math.max(0, Math.ceil(continent.height / spec.chunkTiles) - 1);
+    const minCx = Math.max(0, range.minCx - overscanChunks);
+    const maxCx = Math.min(maxChunkX, range.maxCx + overscanChunks);
+    const minCy = Math.max(0, range.minCy - overscanChunks);
+    const maxCy = Math.min(maxChunkY, range.maxCy + overscanChunks);
+
+    const ringCoords: ChunkCoord[] = [];
+    for (let cy = minCy; cy <= maxCy; cy++) {
+      for (let cx = minCx; cx <= maxCx; cx++) {
+        if (!cache.has(getChunkCacheKey(cx, cy))) {
+          ringCoords.push({ cx, cy });
+        }
+      }
+    }
+
+    if (tier === 'detail') {
+      return this.prewarmDetailChunkList(ringCoords, budgetMs);
+    }
+
+    const startMs = performance.now();
+    let warmed = 0;
+    for (let i = 0; i < ringCoords.length; i++) {
+      if (warmed > 0 && performance.now() - startMs >= budgetMs) {
+        return ringCoords.length - i;
+      }
+      const coord = ringCoords[i]!;
+      const fresh = rasterizeSimplifiedLodChunk({
+        cx: coord.cx,
+        cy: coord.cy,
+        spec,
+        continent,
+        layers
+      });
+      if (fresh) {
+        cache.set(getChunkCacheKey(coord.cx, coord.cy), fresh);
+        warmed += 1;
+      }
+    }
+    return 0;
+  }
+
+  /**
+   * Pre-warms detail chunks covering an ordered list of world pixel coordinates (e.g. a planned route),
+   * queuing missing PNG assets for parallel download and rasterizing cold chunks within budget.
+   */
+  public prewarmWorldPoints(
+    worldPoints: readonly { readonly x: number; readonly y: number }[],
+    budgetMs = 4
+  ): number {
+    const continent = this.continent;
+    if (!continent || worldPoints.length === 0) return 0;
+
+    const detailCache = this.lodChunkCaches.detail;
+    const maxChunkX = Math.max(0, Math.ceil(continent.width / CHUNK_SIZE_TILES) - 1);
+    const maxChunkY = Math.max(0, Math.ceil(continent.height / CHUNK_SIZE_TILES) - 1);
+    const seen = new Set<string>();
+    const coords: ChunkCoord[] = [];
+
+    for (const pt of worldPoints) {
+      const cx = Math.max(0, Math.min(maxChunkX, Math.floor(pt.x / CHUNK_SIZE_PX)));
+      const cy = Math.max(0, Math.min(maxChunkY, Math.floor(pt.y / CHUNK_SIZE_PX)));
+      const key = getChunkCacheKey(cx, cy);
+      if (seen.has(key) || detailCache.has(key)) continue;
+      seen.add(key);
+      coords.push({ cx, cy });
+    }
+
+    return this.prewarmDetailChunkList(coords, budgetMs);
+  }
+
+  private drawCoarserCachedFallback(
+    ctx: CanvasRenderingContext2D,
+    camera: ViewportCameraState,
+    continent: ContinentMapResult,
+    targetTier: ViewportLodTier
+  ): boolean {
+    const fallbackTiers: readonly ViewportLodTier[] =
+      targetTier === 'detail' ? ['regional', 'continent'] : ['continent'];
+
+    for (const fallbackTier of fallbackTiers) {
+      if (fallbackTier === targetTier) continue;
+      const cache = this.lodChunkCaches[fallbackTier];
+      if (cache.size === 0) continue;
+      const spec = LOD_TIER_SPECS[fallbackTier];
+      const range = computeLodVisibleChunkRange(
+        camera,
+        continent.width,
+        continent.height,
+        spec.chunkTiles
+      );
+      for (let cy = range.minCy; cy <= range.maxCy; cy++) {
+        for (let cx = range.minCx; cx <= range.maxCx; cx++) {
+          const entry = cache.get(getChunkCacheKey(cx, cy));
+          if (!entry) continue;
+          const dest = computeSeamlessChunkDestRect(
+            cx,
+            cy,
+            entry.tileW,
+            entry.tileH,
+            camera.panX,
+            camera.panY,
+            camera.zoom,
+            spec.chunkTiles
+          );
+          ctx.drawImage(entry.canvas, dest.dx, dest.dy, dest.dw, dest.dh);
+        }
+      }
+      return true;
+    }
+    return false;
+  }
+
+  /**
+   * Renders the visible continent viewport onto a viewport-sized canvas using
+   * the optimal 3-tier spatial LOD (`detail`, `regional`, `continent`) so drawn chunks
+   * stay bounded at ~4-28 across any zoom depth.
+   */
+  public renderViewport(
+    canvas: HTMLCanvasElement,
+    camera: ViewportCameraState,
+    dpr = 1
+  ): ViewportRenderStats {
+    const safeDpr = Math.max(1, dpr);
+    const backingW = Math.max(1, Math.round(camera.viewportWidth * safeDpr));
+    const backingH = Math.max(1, Math.round(camera.viewportHeight * safeDpr));
+
+    if (canvas.width !== backingW || canvas.height !== backingH) {
+      canvas.width = backingW;
+      canvas.height = backingH;
+    }
+
+    const activeLod = selectViewportLodTier(camera.zoom);
+    const spec = LOD_TIER_SPECS[activeLod];
+    const cache = this.lodChunkCaches[activeLod];
+
+    const ctx = canvas.getContext('2d');
+    const continent = this.continent;
+    const layers = this.layers;
+    if (!ctx || !continent || !layers) {
+      return {
+        activeLod,
+        visibleChunks: 0,
+        cachedHits: 0,
+        rasterizedNow: 0,
+        pendingChunks: 0,
+        loadingImages: false
+      };
+    }
+
+    ctx.setTransform(safeDpr, 0, 0, safeDpr, 0, 0);
+    ctx.imageSmoothingEnabled = false;
+    ctx.fillStyle = OCEAN_VOID_FILL_HEX;
+    ctx.fillRect(0, 0, camera.viewportWidth, camera.viewportHeight);
+
+    const range = computeLodVisibleChunkRange(
+      camera,
+      continent.width,
+      continent.height,
+      spec.chunkTiles
+    );
+    if (range.minCx > range.maxCx || range.minCy > range.maxCy) {
+      return {
+        activeLod,
+        visibleChunks: 0,
+        cachedHits: 0,
+        rasterizedNow: 0,
+        pendingChunks: 0,
+        loadingImages: this.isPreloadingImages
+      };
+    }
+
+    const visibleChunks = (range.maxCx - range.minCx + 1) * (range.maxCy - range.minCy + 1);
+    const missingCoords: ChunkCoord[] = [];
+    let cachedHits = 0;
+
+    let hasUncached = false;
+    for (let cy = range.minCy; cy <= range.maxCy && !hasUncached; cy++) {
+      for (let cx = range.minCx; cx <= range.maxCx; cx++) {
+        if (!cache.has(getChunkCacheKey(cx, cy))) {
+          hasUncached = true;
+          break;
+        }
+      }
+    }
+
+    if (hasUncached) {
+      this.drawPreviewBackdrop(ctx, camera, continent);
+      this.drawCoarserCachedFallback(ctx, camera, continent, activeLod);
+    }
+
+    for (let cy = range.minCy; cy <= range.maxCy; cy++) {
+      for (let cx = range.minCx; cx <= range.maxCx; cx++) {
+        const key = getChunkCacheKey(cx, cy);
+        const cached = cache.get(key);
+        if (cached) {
+          cache.delete(key);
+          cache.set(key, cached);
+          const dest = computeSeamlessChunkDestRect(
+            cx,
+            cy,
+            cached.tileW,
+            cached.tileH,
+            camera.panX,
+            camera.panY,
+            camera.zoom,
+            spec.chunkTiles
+          );
+          ctx.drawImage(cached.canvas, dest.dx, dest.dy, dest.dw, dest.dh);
+          cachedHits += 1;
+        } else {
+          missingCoords.push({ cx, cy });
+        }
+      }
+    }
+
+    const missingImages = new Set<string>();
+    const startMs = performance.now();
+    let rasterizedNow = 0;
+    let remainingMissing = missingCoords.length;
+
+    for (let i = 0; i < missingCoords.length; i++) {
+      if (rasterizedNow > 0 && performance.now() - startMs >= CHUNK_FRAME_BUDGET_MS) {
+        break;
+      }
+      const coord = missingCoords[i]!;
+      const entry =
+        activeLod === 'detail'
+          ? this.rasterizeChunkSync(coord.cx, coord.cy, missingImages)
+          : rasterizeSimplifiedLodChunk({
+              cx: coord.cx,
+              cy: coord.cy,
+              spec,
+              continent,
+              layers
+            });
+      if (entry) {
+        cache.set(getChunkCacheKey(coord.cx, coord.cy), entry);
+        const dest = computeSeamlessChunkDestRect(
+          coord.cx,
+          coord.cy,
+          entry.tileW,
+          entry.tileH,
+          camera.panX,
+          camera.panY,
+          camera.zoom,
+          spec.chunkTiles
+        );
+        ctx.drawImage(entry.canvas, dest.dx, dest.dy, dest.dw, dest.dh);
+        rasterizedNow += 1;
+        remainingMissing -= 1;
+      }
+    }
+
+    this.evictLruIfNeeded(activeLod, visibleChunks + EXTRA_VISIBLE_CACHE_HEADROOM);
+    if (activeLod === 'detail' && missingImages.size > 0) {
+      this.triggerAsyncImagePreload(missingImages);
+    }
+
+    return {
+      activeLod,
+      visibleChunks,
+      cachedHits,
+      rasterizedNow,
+      pendingChunks: remainingMissing,
+      loadingImages: activeLod === 'detail' && (missingImages.size > 0 || this.isPreloadingImages)
+    };
+  }
+
+  /**
+   * Composes the full native-resolution continent map on demand for PNG export,
+   * reusing cached detail chunks and freeing temporary canvas memory immediately after encoding.
+   */
+  public async exportFullMapToBlob(): Promise<Blob | null> {
+    const continent = this.continent;
+    const layers = this.layers;
+    if (!continent || !layers || typeof document === 'undefined') return null;
+
+    const totalW = continent.width * CANVAS_TILE_SIZE;
+    const totalH = continent.height * CANVAS_TILE_SIZE;
+    const exportCanvas = createOffscreenChunkCanvas(totalW, totalH);
+    const ctx = exportCanvas.getContext('2d');
+    if (!ctx) {
+      releaseCanvasMemory(exportCanvas);
+      return null;
+    }
+
+    ctx.imageSmoothingEnabled = false;
+    ctx.fillStyle = OCEAN_VOID_FILL_HEX;
+    ctx.fillRect(0, 0, totalW, totalH);
+
+    const detailCache = this.lodChunkCaches.detail;
+    const chunksX = Math.ceil(continent.width / CHUNK_SIZE_TILES);
+    const chunksY = Math.ceil(continent.height / CHUNK_SIZE_TILES);
+    const missingImages = new Set<string>();
+
+    for (let cy = 0; cy < chunksY; cy++) {
+      for (let cx = 0; cx < chunksX; cx++) {
+        const key = getChunkCacheKey(cx, cy);
+        const cached = detailCache.get(key);
+        if (cached) {
+          ctx.drawImage(cached.canvas, cx * CHUNK_SIZE_PX, cy * CHUNK_SIZE_PX);
+          continue;
+        }
+        let fresh = this.rasterizeChunkSync(cx, cy, missingImages);
+        if (!fresh && missingImages.size > 0) {
+          await preloadTileImages(missingImages);
+          missingImages.clear();
+          fresh = this.rasterizeChunkSync(cx, cy, missingImages);
+        }
+        if (fresh) {
+          ctx.drawImage(fresh.canvas, cx * CHUNK_SIZE_PX, cy * CHUNK_SIZE_PX);
+          releaseCanvasMemory(fresh.canvas);
+        }
+      }
+    }
+
+    return new Promise((resolve) => {
+      exportCanvas.toBlob((blob) => {
+        releaseCanvasMemory(exportCanvas);
+        resolve(blob);
+      }, 'image/png');
+    });
+  }
+}

@@ -55,7 +55,7 @@ const ORGANIC_TUNING = {
   martRightOffset: 6,
   riverMartEastInset: 8,
   riverEastDualMinSpan: 9,
-  slateHarborSouthY: 13,
+  slateHarborSouthY: 14,
   harborMidLaneGap: 6,
   fountainW: 7,
   verSouthMinH: 19,
@@ -90,20 +90,33 @@ export function composeFuchsiaBotanicalParkway(ctx: TypologyCompositionContext):
   );
   const civicEastMeta = bp.poiType === 'town' ? 'poke_daycare' : 'poke_fan_club';
   const civicEastType = bp.poiType === 'town' ? 'daycare' : 'fan_club';
-  placeSingleBuildingOnStreet(
-    ctx,
-    `${bp.id}_fuchsia_club`,
-    civicEastType,
-    civicEastMeta,
-    eastX - 5,
-    midX,
-    eastX,
-    northY
-  );
+  if (!ctx.strictCanonicalRoster || ctx.pinnedLandmarks?.includes(civicEastType)) {
+    placeSingleBuildingOnStreet(
+      ctx,
+      `${bp.id}_fuchsia_club`,
+      civicEastType,
+      civicEastMeta,
+      eastX - 5,
+      midX,
+      eastX,
+      northY
+    );
+  }
   packDistrictRowWithRoster(ctx, westX + 2, eastX, northY, [], 4, 'fuc_n');
 
-  const gymMeta = rng() > 0.5 ? 'gym_gold' : 'gym';
-  placeSingleBuildingOnStreet(ctx, `${bp.id}_gym`, 'gym', gymMeta, x + 4, westX + 2, midX, southY);
+  if (bp.hasGym) {
+    const gymMeta = rng() > 0.5 ? 'gym_gold' : 'gym';
+    placeSingleBuildingOnStreet(
+      ctx,
+      `${bp.id}_gym`,
+      'gym',
+      gymMeta,
+      x + 4,
+      westX + 2,
+      midX,
+      southY
+    );
+  }
   placeSingleBuildingOnStreet(
     ctx,
     `${bp.id}_mart`,
@@ -276,17 +289,19 @@ export function composeLavenderSacredEnclave(ctx: TypologyCompositionContext): v
   );
   packDistrictRowWithRoster(ctx, westX + 2, splitX, northY, [], 3, 'lav_n');
 
-  const gymMeta = rng() > 0.5 ? 'gym_gold' : 'gym';
-  placeSingleBuildingOnStreet(
-    ctx,
-    `${bp.id}_gym`,
-    'gym',
-    gymMeta,
-    x + 4,
-    westX + 2,
-    splitX,
-    southY
-  );
+  if (bp.hasGym) {
+    const gymMeta = rng() > 0.5 ? 'gym_gold' : 'gym';
+    placeSingleBuildingOnStreet(
+      ctx,
+      `${bp.id}_gym`,
+      'gym',
+      gymMeta,
+      x + 4,
+      westX + 2,
+      splitX,
+      southY
+    );
+  }
   placeSingleBuildingOnStreet(
     ctx,
     `${bp.id}_mart`,
@@ -365,44 +380,106 @@ export function composeSlateportSplitMarket(
     spineX,
     northY
   );
-  placeSingleBuildingOnStreet(
-    ctx,
-    `${bp.id}_fan_club`,
-    'fan_club',
-    'poke_fan_club',
-    eastX - 5,
-    spineX + 2,
-    eastX,
-    northY
-  );
+  if (!ctx.strictCanonicalRoster || ctx.pinnedLandmarks?.includes('fan_club')) {
+    placeSingleBuildingOnStreet(
+      ctx,
+      `${bp.id}_fan_club`,
+      'fan_club',
+      'poke_fan_club',
+      eastX - 5,
+      spineX + 2,
+      eastX,
+      northY
+    );
+  }
   packDistrictRowWithRoster(ctx, westX + 2, eastX, northY, [], 4, 'slp_n');
 
-  // South street: Power Plant (inland if needed) + PokéMart (West) + Gym (East) + houses
+  // South street: Power Plant (inland if needed) + PokéMart (West) + Gym (East, priority placement) + houses
   if (!isHarbor) {
     tryPlacePowerPlantOnStreet(ctx, southY, westX + 2, eastX);
   }
   const gymMeta = isHarbor ? 'gym' : rng() > 0.5 ? 'gym_gold' : 'gym';
-  placeSingleBuildingOnStreet(
-    ctx,
-    `${bp.id}_mart`,
-    'pokemart',
-    'pokemart',
-    westX + 3,
-    westX + 2,
-    spineX,
-    southY
-  );
   if (bp.hasGym) {
-    placeSingleBuildingOnStreet(
-      ctx,
-      `${bp.id}_gym`,
-      'gym',
-      gymMeta,
-      eastX - ORGANIC_TUNING.martRightOffset,
-      spineX + 2,
-      eastX,
-      southY
-    );
+    const gymPlaced =
+      placeSingleBuildingOnStreet(
+        ctx,
+        `${bp.id}_gym`,
+        'gym',
+        gymMeta,
+        eastX - ORGANIC_TUNING.martRightOffset,
+        spineX + 2,
+        eastX,
+        southY
+      ) ||
+      placeSingleBuildingOnStreet(
+        ctx,
+        `${bp.id}_gym`,
+        'gym',
+        gymMeta,
+        westX + 3,
+        westX + 2,
+        eastX,
+        southY
+      );
+    if (!gymPlaced) {
+      placeSingleBuildingOnStreet(
+        ctx,
+        `${bp.id}_gym`,
+        'gym',
+        gymMeta,
+        spineX + 2,
+        westX + 2,
+        eastX,
+        northY
+      );
+    }
+  }
+  if (!ctx.omitPokeMart) {
+    const eastGateY = bp.gateways.east !== undefined ? y + bp.gateways.east : undefined;
+    const martPlaced =
+      placeSingleBuildingOnStreet(
+        ctx,
+        `${bp.id}_mart`,
+        'pokemart',
+        'pokemart',
+        westX + 3,
+        westX + 2,
+        spineX,
+        southY
+      ) ||
+      placeSingleBuildingOnStreet(
+        ctx,
+        `${bp.id}_mart`,
+        'pokemart',
+        'pokemart',
+        spineX + 2,
+        westX + 2,
+        eastX,
+        southY
+      ) ||
+      (eastGateY !== undefined &&
+        placeSingleBuildingOnStreet(
+          ctx,
+          `${bp.id}_mart`,
+          'pokemart',
+          'pokemart',
+          spineX + 2,
+          spineX + 2,
+          eastX,
+          eastGateY
+        ));
+    if (!martPlaced) {
+      placeSingleBuildingOnStreet(
+        ctx,
+        `${bp.id}_mart`,
+        'pokemart',
+        'pokemart',
+        spineX + 2,
+        westX + 2,
+        eastX,
+        northY
+      );
+    }
   }
   packDistrictRowWithRoster(ctx, westX + 2, eastX, southY, [], 4, 'slp_s');
 
@@ -430,7 +507,6 @@ export function composeSlateportSplitMarket(
       1,
       0
     );
-    placeUrbanProp(board, layout, 'flower', 'poke_pot_clay_urn.png', wx + 3, stallY + 1, 1, 1, 0);
     placeUrbanProp(board, layout, 'bench', 'poke_bench.png', wx + 1, stallY + 2, 2, 1, 0);
   }
   const eastAvail = eastX - (spineX + 3);

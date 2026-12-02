@@ -234,7 +234,7 @@ export function generateWildernessLayer(
 
   // 6. Strict Y-Sorting Guarantee:
   // Sort trees by Y ascending so that north trees blit first, and south tree canopies overlap their bases!
-  const trees = [...rawTrees].sort((a, b) => a.y - b.y || a.x - b.x);
+  const trees = rawTrees.toSorted((a, b) => a.y - b.y || a.x - b.x);
 
   return {
     tallGrassGrid,

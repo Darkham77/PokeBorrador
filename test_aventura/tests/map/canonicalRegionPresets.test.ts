@@ -92,22 +92,123 @@ describe('canonicalRegionPresets (400x400 Parcel-First Unified Engine)', () => {
     expect(cinnabar.gridY).toBeGreaterThan(pallet.gridY);
     expect(cinnabar.gridX).toBeLessThan(fuchsia.gridX);
 
-    // Iconic pinned landmarks via Parcel-First city composer
+    // Iconic pinned landmarks & strict official FireRed city building rosters (all 8 Gyms, 0 false Gyms/duplicates)
     expect(pallet.urbanLayout?.buildings.some((b) => b.type === 'lab')).toBe(true);
     expect(pewter.urbanLayout?.buildings.some((b) => b.type === 'museum')).toBe(true);
+    expect(cerulean.urbanLayout?.buildings.some((b) => b.type === 'bike_shop')).toBe(true);
     expect(lavender.urbanLayout?.buildings.some((b) => b.type === 'tower')).toBe(true);
-    expect(saffron.urbanLayout?.buildings.some((b) => b.type === 'corp_tower')).toBe(true);
+    expect(saffron.urbanLayout?.buildings.some((b) => b.prefabFile === 'poke_corp_tower.png')).toBe(
+      true
+    );
     expect(saffron.urbanLayout?.buildings.some((b) => b.type === 'dojo')).toBe(true);
+    expect(celadon.urbanLayout?.buildings.some((b) => b.type === 'dept_store')).toBe(true);
     expect(celadon.urbanLayout?.buildings.some((b) => b.type === 'game_corner')).toBe(true);
+    expect(celadon.urbanLayout?.buildings.some((b) => b.type === 'condo')).toBe(true);
+    expect(celadon.urbanLayout?.buildings.some((b) => b.prefabFile === 'power_plant.png')).toBe(
+      false
+    );
+    expect(celadon.urbanLayout?.buildings.some((b) => b.type === 'pokemart')).toBe(false);
+    expect(vermilion.urbanLayout?.buildings.some((b) => b.type === 'fan_club')).toBe(true);
+    expect(vermilion.urbanLayout?.buildings.some((b) => b.type === 'pokemart')).toBe(true);
+    expect(fuchsia.urbanLayout?.buildings.some((b) => b.type === 'fan_club')).toBe(false);
 
-    // Authentic routes: Route 1, Viridian Forest, Silence Bridge R12, Cycling Road R17, Sea Routes R19-21
+    const billsHouse = byId.get('bills_house')!;
+    expect(billsHouse.urbanLayout?.buildings.some((b) => b.type === 'house')).toBe(true);
+    expect(billsHouse.urbanLayout?.buildings.some((b) => b.type === 'pokecenter')).toBe(false);
+
+    // Exactly the 8 canonical Kanto Gym cities have Gyms; the 5 non-Gym places have 0 Gyms
+    const expectedGymCityIds = [
+      'viridian',
+      'pewter',
+      'cerulean',
+      'vermilion',
+      'celadon',
+      'fuchsia',
+      'saffron',
+      'cinnabar'
+    ];
+    for (const id of expectedGymCityIds) {
+      expect(
+        byId.get(id)?.urbanLayout?.buildings.some((b) => b.type === 'gym'),
+        `Kanto Gym city "${id}" MUST have a Gym`
+      ).toBe(true);
+    }
+    for (const id of ['pallet', 'lavender', 'bills_house', 'power_plant', 'indigo']) {
+      expect(
+        byId.get(id)?.urbanLayout?.buildings.some((b) => b.type === 'gym'),
+        `Non-Gym Kanto location "${id}" MUST NOT have a Gym`
+      ).toBe(false);
+    }
+
+    // Urban prop anti-spam budget: <= 2 circular flower pots and <= 2 clay urns per city
+    for (const poi of result.pois) {
+      if (!poi.urbanLayout) continue;
+      const flowerPots = poi.urbanLayout.props.filter(
+        (pr) => pr.prefabFile === 'poke_flower_pot_circular.png'
+      ).length;
+      const clayUrns = poi.urbanLayout.props.filter(
+        (pr) => pr.prefabFile === 'poke_pot_clay_urn.png'
+      ).length;
+      expect(flowerPots, `${poi.id} flower pot cap`).toBeLessThanOrEqual(2);
+      expect(clayUrns, `${poi.id} clay urn cap`).toBeLessThanOrEqual(2);
+    }
+
+    // Authentic FireRed landmarks & port naming
+    expect(port.name).toBe('Puerto Carmín (S.S. Anne)');
+    expect(byId.get('cerulean_cave')?.name).toBe('Cueva Celeste (Cueva de Mewtwo)');
+    expect(byId.get('digletts_cave_entry')).toBeDefined();
+    expect(byId.get('digletts_cave_exit')).toBeDefined();
+    expect(byId.get('kanto_r4_pokecenter')).toBeDefined();
+    expect(byId.get('kanto_r5_daycare')).toBeDefined();
+    expect(byId.get('kanto_safari_zone')).toBeDefined();
+    expect(byId.get('gate_r11_r12')).toBeDefined();
+    expect(byId.get('gate_r15_fuchsia')).toBeDefined();
+    expect(byId.get('gate_league_reception')).toBeDefined();
+
+    // All 25 official FireRed routes separated + inland Surf rivers + Diglett's Cave warp
     const edgeIds = new Set(result.routeNetwork.edges.map((e) => e.id));
-    expect(edgeIds.has('kanto_r1')).toBe(true);
-    expect(edgeIds.has('kanto_viridian_forest')).toBe(true);
-    expect(edgeIds.has('kanto_r12_15')).toBe(true);
-    expect(edgeIds.has('kanto_r17_cycling')).toBe(true);
-    expect(edgeIds.has('kanto_r19_20_sea')).toBe(true);
-    expect(edgeIds.has('kanto_r21_sea')).toBe(true);
+    for (const expectedEdgeId of [
+      'kanto_r1',
+      'kanto_r2_south',
+      'kanto_viridian_forest',
+      'kanto_r2_north',
+      'kanto_r3',
+      'kanto_r4',
+      'kanto_r5',
+      'kanto_r6',
+      'kanto_r7',
+      'kanto_r8',
+      'kanto_r9',
+      'kanto_r10n',
+      'kanto_r10s',
+      'kanto_r10_river',
+      'kanto_r11',
+      'kanto_r12_north',
+      'kanto_r12_south',
+      'kanto_r13',
+      'kanto_r14',
+      'kanto_r15',
+      'kanto_r16',
+      'kanto_r17_cycling',
+      'kanto_r18',
+      'kanto_r19_sea',
+      'kanto_r20_east_sea',
+      'kanto_r20_west_sea',
+      'kanto_r21_sea',
+      'kanto_r22',
+      'kanto_r23s',
+      'kanto_r23n',
+      'kanto_r24',
+      'kanto_r25',
+      'kanto_cerulean_cave_canal',
+      'kanto_fuchsia_safari',
+      'edge_digletts_cave',
+      'edge_seafoam_islands'
+    ]) {
+      expect(edgeIds.has(expectedEdgeId), `Missing expected Kanto edge: ${expectedEdgeId}`).toBe(
+        true
+      );
+    }
     expect(result.routeNetwork.silenceBridgeKeys?.size ?? 0).toBeGreaterThan(0);
     expect(result.npcs?.length ?? 0).toBeGreaterThan(0);
   });

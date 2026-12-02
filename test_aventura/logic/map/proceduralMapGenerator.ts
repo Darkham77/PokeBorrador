@@ -77,13 +77,7 @@ import {
   stampElevationCliffsAndCones
 } from './proceduralTopographyEngine.ts';
 import { stampStructure } from './structureStamper.ts';
-export {
-  CANONICAL_PALETTES,
-  getBiomePalette,
-  type Autotile9Slice,
-  type MultitileTemplate,
-  type ThemeBiomePalette
-};
+export { getBiomePalette, type Autotile9Slice, type MultitileTemplate, type ThemeBiomePalette };
 
 /**
  * Canonical Procedural Map Generator Engine

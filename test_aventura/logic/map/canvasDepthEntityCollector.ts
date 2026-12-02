@@ -338,9 +338,14 @@ export function collectStandingDepthEntities(
   const W = continent.width;
   const scanBounds = options?.bounds ? clampDirtyBounds(options.bounds, W, H) : null;
   const standingEntities: StampedStandingEntity[] = [];
+  const vis = options?.layerVisibility;
+  const showProps = !vis || vis.props;
+  const showNpcs = !vis || vis.npcs;
+  const showBuildings = !vis || vis.buildings;
+  const showTrees = !vis || vis.trees;
 
   // 6a. Wilderness Props
-  if (wilderness?.props) {
+  if (showProps && wilderness?.props) {
     for (const prop of wilderness.props) {
       if (!isPointWithinMargin(prop.x, prop.y, scanBounds, 1, 1, 1, 1)) continue;
       if (buildingFootprintMask[prop.y]?.[prop.x]) continue;
@@ -404,7 +409,7 @@ export function collectStandingDepthEntities(
   }
 
   // 6a-2. Progression Obstacles
-  if (options?.progressionObstacles) {
+  if (showProps && options?.progressionObstacles) {
     for (const obs of options.progressionObstacles) {
       if (
         isPointWithinMargin(obs.x, obs.y, scanBounds, 1, 1, 2, 2) &&
@@ -434,7 +439,7 @@ export function collectStandingDepthEntities(
   }
 
   // 6a-3. Maritime Rock Obstacles
-  if (options?.routeNetwork?.maritimeRockObstacles) {
+  if (showProps && options?.routeNetwork?.maritimeRockObstacles) {
     for (const obs of options.routeNetwork.maritimeRockObstacles) {
       if (!isPointWithinMargin(obs.x, obs.y, scanBounds, 1, 1, 1, 1)) continue;
       standingEntities.push({
@@ -448,7 +453,7 @@ export function collectStandingDepthEntities(
   }
 
   // 6a-4. Environmental Micro-Vignettes
-  if (options?.microVignettes) {
+  if (showProps && options?.microVignettes) {
     for (const vig of options.microVignettes) {
       for (const prop of vig.props) {
         if (!isPointWithinMargin(prop.x, prop.y, scanBounds, 1, 1, 2, 2)) continue;
@@ -467,7 +472,7 @@ export function collectStandingDepthEntities(
   }
 
   // 6a-5. Context-Aware Overworld Trainers & NPCs & GBA 2x Overworld Pokemon
-  if (options?.npcs) {
+  if (showNpcs && options?.npcs) {
     const POKEMON_SPRITE_X_OFFSET_PX = 16;
     const POKEMON_SPRITE_Y_OFFSET_PX = 32;
     for (const npc of options.npcs) {
@@ -550,14 +555,16 @@ export function collectStandingDepthEntities(
   }
 
   // 6c. Architectural Buildings & Landmarks
-  const buildingsToStamp = resolvePoiLandmarksAndBuildings({
-    continent,
-    pois: nearbyPois,
-    buildingFootprintMask,
-    unifiedPathGrid,
-    bridgeGrid,
-    tileSize: CANVAS_TILE_SIZE
-  });
+  const buildingsToStamp = showBuildings
+    ? resolvePoiLandmarksAndBuildings({
+        continent,
+        pois: nearbyPois,
+        buildingFootprintMask,
+        unifiedPathGrid,
+        bridgeGrid,
+        tileSize: CANVAS_TILE_SIZE
+      })
+    : [];
 
   for (const b of buildingsToStamp) {
     if (
@@ -580,44 +587,43 @@ export function collectStandingDepthEntities(
 
   // 6d. Urban Props & Architectural Dressing
   for (const poi of nearbyPois) {
-    if (poi.urbanLayout?.props) {
-      for (const prop of poi.urbanLayout.props) {
-        if (!isPointWithinMargin(prop.x, prop.y, scanBounds, 1, 1, 1, 3)) continue;
-        if (buildingFootprintMask[prop.y]?.[prop.x]) continue;
-        const px = prop.x * CANVAS_TILE_SIZE;
-        const py = prop.y * CANVAS_TILE_SIZE;
-        const drawPx = px;
-        let drawPy = py;
-        let ySort = (prop.y + 1) * CANVAS_TILE_SIZE;
+    if (!showProps || !poi.urbanLayout?.props) continue;
+    for (const prop of poi.urbanLayout.props) {
+      if (!isPointWithinMargin(prop.x, prop.y, scanBounds, 1, 1, 1, 3)) continue;
+      if (buildingFootprintMask[prop.y]?.[prop.x]) continue;
+      const px = prop.x * CANVAS_TILE_SIZE;
+      const py = prop.y * CANVAS_TILE_SIZE;
+      const drawPx = px;
+      let drawPy = py;
+      let ySort = (prop.y + 1) * CANVAS_TILE_SIZE;
 
-        if (prop.type === 'fountain') {
-          ySort = (prop.y + CANVAS_RENDERER.HEIGHT_SPAN_FOUNTAIN) * CANVAS_TILE_SIZE;
-        } else if (prop.type === 'bench') {
-          ySort =
-            prop.prefabFile.includes('_v') || prop.prefabFile.includes('vertical')
-              ? (prop.y + 2) * CANVAS_TILE_SIZE
-              : (prop.y + 1) * CANVAS_TILE_SIZE;
-        } else if (prop.type === 'statue') {
-          drawPy = py - CANVAS_RENDERER.STATUE_Y_OFFSET_PX;
-          ySort = (prop.y + 2) * CANVAS_TILE_SIZE;
-        } else if (prop.type === 'lamp') {
-          drawPy = py - CANVAS_RENDERER.LAMP_Y_OFFSET_PX;
-        } else if (prop.type === 'crates') {
-          ySort = prop.prefabFile.includes('stack')
+      if (prop.type === 'fountain') {
+        ySort = (prop.y + CANVAS_RENDERER.HEIGHT_SPAN_FOUNTAIN) * CANVAS_TILE_SIZE;
+      } else if (prop.type === 'bench') {
+        ySort =
+          prop.prefabFile.includes('_v') || prop.prefabFile.includes('vertical')
             ? (prop.y + 2) * CANVAS_TILE_SIZE
             : (prop.y + 1) * CANVAS_TILE_SIZE;
-        } else if (prop.type === 'mailbox') {
-          drawPy = py - CANVAS_RENDERER.MAILBOX_Y_OFFSET_PX;
-        }
-
-        standingEntities.push({
-          file: prop.prefabFile,
-          px: drawPx,
-          py: drawPy,
-          ySort,
-          zPriority: CANVAS_RENDERER.Z_PRIORITY_URBAN_PROPS
-        });
+      } else if (prop.type === 'statue') {
+        drawPy = py - CANVAS_RENDERER.STATUE_Y_OFFSET_PX;
+        ySort = (prop.y + 2) * CANVAS_TILE_SIZE;
+      } else if (prop.type === 'lamp') {
+        drawPy = py - CANVAS_RENDERER.LAMP_Y_OFFSET_PX;
+      } else if (prop.type === 'crates') {
+        ySort = prop.prefabFile.includes('stack')
+          ? (prop.y + 2) * CANVAS_TILE_SIZE
+          : (prop.y + 1) * CANVAS_TILE_SIZE;
+      } else if (prop.type === 'mailbox') {
+        drawPy = py - CANVAS_RENDERER.MAILBOX_Y_OFFSET_PX;
       }
+
+      standingEntities.push({
+        file: prop.prefabFile,
+        px: drawPx,
+        py: drawPy,
+        ySort,
+        zPriority: CANVAS_RENDERER.Z_PRIORITY_URBAN_PROPS
+      });
     }
   }
 
@@ -648,7 +654,7 @@ export function collectStandingDepthEntities(
   };
 
   // 6e. Strict North-to-South Trees (Wilderness + Dungeon Forests)
-  if (wilderness?.trees) {
+  if (showTrees && wilderness?.trees) {
     for (const t of wilderness.trees) {
       const drawY = t.y - (t.height - 2);
       if (!isPointWithinMargin(t.x, drawY, scanBounds, 2, 1, 2, 1)) continue;
@@ -667,9 +673,11 @@ export function collectStandingDepthEntities(
   }
 
   // Dungeon Forest Organic Infill: irregular silhouette + varied species without rigid rectangular lattice
-  for (const poi of nearbyPois) {
-    if (poi.type !== 'dungeon_forest') continue;
-    collectOrganicForestTreesForPoi(poi, scanBounds, treeCtx, standingEntities);
+  if (showTrees) {
+    for (const poi of nearbyPois) {
+      if (poi.type !== 'dungeon_forest') continue;
+      collectOrganicForestTreesForPoi(poi, scanBounds, treeCtx, standingEntities);
+    }
   }
 
   // 6f. Master 2.5D North-to-South Y-depth sort

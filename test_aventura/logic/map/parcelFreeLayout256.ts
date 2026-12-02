@@ -657,7 +657,7 @@ export function buildFreeParcelRegion(options: FreeParcelRegionOptions): ParcelR
   );
 
   // 3. Choose Starter Town (prefer leaf), Pokémon League (graph-farthest), and scenic loops
-  const sortedByDegree = [...selectedCoords].sort(
+  const sortedByDegree = selectedCoords.toSorted(
     (a, b) =>
       adjacency.get(sectorKey(a.col, a.row))!.size - adjacency.get(sectorKey(b.col, b.row))!.size
   );
@@ -749,7 +749,7 @@ export function buildFreeParcelRegion(options: FreeParcelRegionOptions): ParcelR
   const placedBoxes: RectBox[] = [];
 
   const finalDists = computeGraphDistances(starterKey, adjacency);
-  const orderedMainland = [...selectedCoords].sort(
+  const orderedMainland = selectedCoords.toSorted(
     (a, b) =>
       (finalDists.get(sectorKey(a.col, a.row)) ?? 0) -
       (finalDists.get(sectorKey(b.col, b.row)) ?? 0)

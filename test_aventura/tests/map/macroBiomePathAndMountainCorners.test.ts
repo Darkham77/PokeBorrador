@@ -47,7 +47,7 @@ describe('Pattern 3: Macro Biome Path & Mountain Corner Transparency', () => {
     ];
 
     for (const tileName of pathTransitionTiles) {
-      const p = path.resolve(process.cwd(), 'test_aventura/assets/tiles', tileName);
+      const p = path.resolve(process.cwd(), 'test_aventura/assets/canon/terrain', tileName);
       expect(fs.existsSync(p), `Tile file should exist: ${tileName}`).toBe(true);
 
       const img = await sharp(p).raw().toBuffer({ resolveWithObject: true });
@@ -73,7 +73,7 @@ describe('Pattern 3: Macro Biome Path & Mountain Corner Transparency', () => {
     ];
 
     for (const tileName of cornerTiles) {
-      const p = path.resolve(process.cwd(), 'test_aventura/assets/tiles', tileName);
+      const p = path.resolve(process.cwd(), 'test_aventura/assets/canon/elevation', tileName);
       expect(fs.existsSync(p), `Tile file should exist: ${tileName}`).toBe(true);
 
       const img = await sharp(p).raw().toBuffer({ resolveWithObject: true });

@@ -276,7 +276,7 @@ export function generateContinent(config: ContinentGenConfig): GeneratedContinen
   }
 
   // Assign scales & amenities
-  const urbanScales: readonly UrbanScale[] = [...URBAN_SCALES].reverse();
+  const urbanScales: readonly UrbanScale[] = URBAN_SCALES.toReversed();
 
   for (let i = 0; i < placedCoords.length; i++) {
     const coord = placedCoords[i]!;

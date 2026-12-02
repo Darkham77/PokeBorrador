@@ -483,7 +483,7 @@ export function carveVariedUrbanCityPonds(
         : 0;
   if (maxPonds === 0) return pondsByCity;
 
-  const prioritized = [...cities].sort((a, b) => {
+  const prioritized = cities.toSorted((a, b) => {
     const ta = typologies.get(a.id);
     const tb = typologies.get(b.id);
     const pa = ta === 'riverside_canal_village' || ta === 'celadon_twin_avenue_lake' ? 0 : 1;

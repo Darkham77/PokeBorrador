@@ -5,6 +5,47 @@
  * Decouples matrix inversion and bounding client rect projections from Vue components.
  */
 
+export interface ViewportRectSnapshot {
+  readonly left: number;
+  readonly top: number;
+  readonly width: number;
+  readonly height: number;
+}
+
+export interface ViewportRectCache {
+  readonly measure: () => ViewportRectSnapshot | null;
+  readonly get: () => ViewportRectSnapshot | null;
+  readonly clear: () => void;
+}
+
+/**
+ * Caches an element's client bounding rect to eliminate forced synchronous layouts
+ * on high-frequency `pointermove` and `wheel` handlers.
+ */
+export function createViewportRectCache(
+  getElement: () => HTMLElement | null,
+  onMeasured?: (width: number, height: number) => void
+): ViewportRectCache {
+  let cached: ViewportRectSnapshot | null = null;
+
+  const measure = (): ViewportRectSnapshot | null => {
+    const rect = getElement()?.getBoundingClientRect();
+    if (!rect || rect.width <= 0 || rect.height <= 0) return cached;
+    cached = { left: rect.left, top: rect.top, width: rect.width, height: rect.height };
+    onMeasured?.(Math.round(rect.width), Math.round(rect.height));
+    return cached;
+  };
+
+  return {
+    measure,
+    get: (): ViewportRectSnapshot | null =>
+      cached && cached.width > 0 && cached.height > 0 ? cached : measure(),
+    clear: (): void => {
+      cached = null;
+    }
+  };
+}
+
 export interface SvgCoordinateBounds {
   readonly width: number;
   readonly height: number;
@@ -35,42 +76,6 @@ export function screenToSvgCoords(
     x: Math.max(0, Math.min(bounds.width, ((e.clientX - rect.left) / rect.width) * bounds.width)),
     y: Math.max(0, Math.min(bounds.height, ((e.clientY - rect.top) / rect.height) * bounds.height))
   };
-}
-
-export interface ViewportWheelZoomParams {
-  readonly event: WheelEvent;
-  readonly viewportElement: HTMLElement;
-  readonly currentZoom: number;
-  readonly currentPanX: number;
-  readonly currentPanY: number;
-  readonly zoomInStep: number;
-  readonly zoomOutStep: number;
-  readonly minZoom: number;
-  readonly maxZoom: number;
-}
-
-/**
- * Computes updated zoom and cursor-anchored pan offsets for scroll-wheel viewport zooming.
- */
-export function computeViewportWheelZoom(params: ViewportWheelZoomParams): {
-  readonly nextZoom: number;
-  readonly newPanX: number;
-  readonly newPanY: number;
-} {
-  const rect = params.viewportElement.getBoundingClientRect();
-  const cursorX = params.event.clientX - rect.left;
-  const cursorY = params.event.clientY - rect.top;
-
-  const zoomFactor = params.event.deltaY < 0 ? params.zoomInStep : params.zoomOutStep;
-  const nextZoom = Math.max(
-    params.minZoom,
-    Math.min(params.maxZoom, params.currentZoom * zoomFactor)
-  );
-
-  const newPanX = cursorX - (cursorX - params.currentPanX) * (nextZoom / params.currentZoom);
-  const newPanY = cursorY - (cursorY - params.currentPanY) * (nextZoom / params.currentZoom);
-
-  return { nextZoom, newPanX, newPanY };
 }
 
 const DEFAULT_PAN_EDGE_MARGIN_PX = 80;

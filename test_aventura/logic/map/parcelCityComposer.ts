@@ -17,7 +17,8 @@ import type {
   POINode,
   PortLayoutVariant,
   SettlementLayoutResult,
-  UrbanBuildingType
+  UrbanBuildingType,
+  UrbanPropPlacement
 } from '../../types/map/poiTypes.ts';
 import { getBuildingPrefabMeta } from './canonicalAssetsRegistry.ts';
 import {
@@ -86,6 +87,9 @@ export interface ComposeParcelCityOptions {
   readonly profile?: RegionalClimateProfile;
   readonly portVariant?: PortLayoutVariant;
   readonly pinnedLandmarks?: readonly UrbanBuildingType[];
+  readonly canonicalLayout?: 'bills_house';
+  readonly omitPokeMart?: boolean;
+  readonly strictCanonicalRoster?: boolean;
 }
 
 const PINNED_LANDMARK_META_IDS: Readonly<Partial<Record<UrbanBuildingType, string>>> = {
@@ -102,7 +106,8 @@ const PINNED_LANDMARK_META_IDS: Readonly<Partial<Record<UrbanBuildingType, strin
   daycare: 'poke_daycare',
   power_plant: 'power_plant',
   cinnabar_mansion: 'poke_cinnabar_mansion',
-  cinnabar_lab: 'poke_cinnabar_lab'
+  cinnabar_lab: 'poke_cinnabar_lab',
+  safari_zone_gate: 'poke_safari_zone_gate'
 };
 
 function placeMissingPinnedLandmark(
@@ -215,7 +220,16 @@ const COMPOSER_TUNING = {
   powerPlantHallOffsetX: 4,
   powerPlantStreetOffsetY: 12,
   powerPlantStreetMarginX: 4,
-  powerPlantSignOffsetX: 7
+  powerPlantSignOffsetX: 7,
+  billsStreetOffsetY: 8,
+  billsCottageOffsetX: 7,
+  billsSignOffsetX: 6,
+  maxFlowerPotsPerCity: 2,
+  maxClayUrnsPerCity: 2,
+  minSamePropSpacing: 6,
+  symmetricPairMinDx: 4,
+  symmetricPairMaxDx: 12,
+  crateExclusionRadius: 2
 } as const;
 
 const GRASS_OR_FLOOR_ALLOWED: ReadonlySet<OccupancyOwner> = new Set<OccupancyOwner>([
@@ -929,6 +943,9 @@ function composeCanonicalPowerPlant(ctx: TypologyCompositionContext): void {
     x + COMPOSER_TUNING.powerPlantHallOffsetX,
     streetY
   );
+  if (ctx.regionalFlags) {
+    ctx.regionalFlags.powerPlantPlaced = true;
+  }
   placeUrbanProp(
     board,
     layout,
@@ -936,6 +953,59 @@ function composeCanonicalPowerPlant(ctx: TypologyCompositionContext): void {
     'poke_signpost_wood.png',
     x + COMPOSER_TUNING.powerPlantSignOffsetX,
     streetY - 1,
+    1,
+    1,
+    0
+  );
+}
+
+function composeCanonicalBillsHouse(ctx: TypologyCompositionContext): void {
+  const { board, bp, layout, pathGrid } = ctx;
+  const { x, y } = bp.box;
+  const streetY = y + (bp.gateways.west ?? COMPOSER_TUNING.billsStreetOffsetY);
+  const cottageX = x + COMPOSER_TUNING.billsCottageOffsetX;
+
+  paintStreetRect(board, layout, pathGrid, x, streetY, cottageX - x + 5, 2);
+  placeCanonicalBuildingFlush(
+    board,
+    layout,
+    pathGrid,
+    bp.box,
+    `${bp.id}_sea_cottage`,
+    'house',
+    'house_green_plain',
+    cottageX,
+    streetY
+  );
+  placeUrbanProp(
+    board,
+    layout,
+    'signpost',
+    'poke_signpost_wood.png',
+    x + COMPOSER_TUNING.billsSignOffsetX,
+    streetY - 1,
+    1,
+    1,
+    0
+  );
+  placeUrbanProp(
+    board,
+    layout,
+    'flower',
+    'poke_flowers_red.png',
+    cottageX - 1,
+    streetY - 2,
+    1,
+    1,
+    0
+  );
+  placeUrbanProp(
+    board,
+    layout,
+    'flower',
+    'poke_flowers_red.png',
+    cottageX + 5,
+    streetY - 2,
     1,
     1,
     0
@@ -1235,6 +1305,10 @@ function dispatchCityTypology(
   portDockOrigin: { readonly x: number; readonly y: number }
 ): void {
   const { bp, assignment } = ctx;
+  if (ctx.canonicalLayout === 'bills_house') {
+    composeCanonicalBillsHouse(ctx);
+    return;
+  }
   if (ctx.pinnedLandmarks?.includes('power_plant')) {
     composeCanonicalPowerPlant(ctx);
     return;
@@ -1540,6 +1614,62 @@ function paveFullDistrictFloor(
   }
 }
 
+function canAcceptContainerProp(
+  prop: UrbanPropPlacement,
+  kept: readonly UrbanPropPlacement[],
+  crateProps: readonly UrbanPropPlacement[],
+  cap: number
+): boolean {
+  if (kept.length >= cap) return false;
+  const nearCrate = crateProps.some(
+    (c) => Math.abs(c.x - prop.x) + Math.abs(c.y - prop.y) <= COMPOSER_TUNING.crateExclusionRadius
+  );
+  if (nearCrate) return false;
+  for (const prev of kept) {
+    const dist = Math.abs(prev.x - prop.x) + Math.abs(prev.y - prop.y);
+    const isSymmetricPair =
+      prev.y === prop.y &&
+      Math.abs(prev.x - prop.x) >= COMPOSER_TUNING.symmetricPairMinDx &&
+      Math.abs(prev.x - prop.x) <= COMPOSER_TUNING.symmetricPairMaxDx;
+    if (dist < COMPOSER_TUNING.minSamePropSpacing && !isSymmetricPair) {
+      return false;
+    }
+  }
+  return true;
+}
+
+function sanitizeAndBudgetUrbanProps(
+  props: readonly UrbanPropPlacement[],
+  validPlazaSet: ReadonlySet<string>
+): readonly UrbanPropPlacement[] {
+  const crateProps = props.filter((p) => p.type === 'crates');
+  const keptPots: UrbanPropPlacement[] = [];
+  const keptUrns: UrbanPropPlacement[] = [];
+  const out: UrbanPropPlacement[] = [];
+
+  for (const prop of props) {
+    // Wild grass flowers never grow through stone cobblestone or beach sand plazas — drop cleanly instead of mutating into cloned pots!
+    if (
+      (prop.prefabFile === 'poke_flowers_red.png' ||
+        prop.prefabFile === 'poke_flowers_yellow.png') &&
+      validPlazaSet.has(`${prop.x}_${prop.y}`)
+    ) {
+      continue;
+    }
+    if (prop.prefabFile === 'poke_flower_pot_circular.png') {
+      if (!canAcceptContainerProp(prop, keptPots, crateProps, COMPOSER_TUNING.maxFlowerPotsPerCity))
+        continue;
+      keptPots.push(prop);
+    } else if (prop.prefabFile === 'poke_pot_clay_urn.png') {
+      if (!canAcceptContainerProp(prop, keptUrns, crateProps, COMPOSER_TUNING.maxClayUrnsPerCity))
+        continue;
+      keptUrns.push(prop);
+    }
+    out.push(prop);
+  }
+  return out;
+}
+
 /**
  * Procedurally composes a complete settlement inside its Parcel Box using its assigned
  * Block 4A.4/4A.5 urban typology, palette-governed house roster, and composable genome.
@@ -1573,20 +1703,29 @@ export function composeParcelCity(opts: ComposeParcelCityOptions): ComposedCityR
     regionalFlags,
     urbanPond,
     portVariant,
-    pinnedLandmarks: opts.pinnedLandmarks
+    pinnedLandmarks: opts.pinnedLandmarks,
+    canonicalLayout: opts.canonicalLayout,
+    omitPokeMart: opts.omitPokeMart,
+    strictCanonicalRoster: opts.strictCanonicalRoster
   };
 
   dispatchCityTypology(ctx, portDockOrigin);
   ensurePinnedLandmarksPlaced(ctx, opts.pinnedLandmarks);
-  if (bp.personality !== 'league_sanctuary' && bp.personality !== 'surf_island') {
+  if (
+    bp.personality !== 'league_sanctuary' &&
+    bp.personality !== 'surf_island' &&
+    opts.canonicalLayout !== 'bills_house'
+  ) {
     anchorUnservedStoneAvenueSegments(ctx);
   }
   closeOrPruneDeadEndStreets(board, bp, layout, pathGrid, bridgeGrid);
   placePostBuildingAccents(ctx);
 
-  const isPowerPlantLandmark = opts.pinnedLandmarks?.includes('power_plant') === true;
+  const isDedicatedLandmark =
+    opts.pinnedLandmarks?.includes('power_plant') === true ||
+    opts.canonicalLayout === 'bills_house';
   if (
-    !isPowerPlantLandmark &&
+    !isDedicatedLandmark &&
     (bp.personality === 'metropolis_square' ||
       bp.personality === 'garden_town' ||
       bp.personality === 'harbor_city' ||
@@ -1680,18 +1819,8 @@ export function composeParcelCity(opts: ComposeParcelCityOptions): ComposedCityR
             (bp.hasPort && distToPortDock(cell.x, cell.y) <= COMPOSER_TUNING.maxPlazaBuildingDist)
         );
 
-  // Hygiene Pass (10C.3): Wild grass flowers never grow through stone cobblestone or beach sand plazas
   const validPlazaSet = new Set(validPlazas.map((cell) => `${cell.x}_${cell.y}`));
-  const sanitizedProps = layout.props.map((prop) => {
-    if (
-      (prop.prefabFile === 'poke_flowers_red.png' ||
-        prop.prefabFile === 'poke_flowers_yellow.png') &&
-      validPlazaSet.has(`${prop.x}_${prop.y}`)
-    ) {
-      return { ...prop, prefabFile: 'poke_flower_pot_circular.png' };
-    }
-    return prop;
-  });
+  const sanitizedProps = sanitizeAndBudgetUrbanProps(layout.props, validPlazaSet);
 
   const curbs =
     bp.roadMaterial === 'dirt'

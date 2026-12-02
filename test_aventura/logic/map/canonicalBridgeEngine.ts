@@ -392,15 +392,22 @@ function resolveBridgeComponentStyleMap(
   bridgeGrid: readonly (readonly boolean[])[],
   W: number,
   H: number,
-  getBridgeStyle: (x: number, y: number) => BridgeStyle | undefined
+  getBridgeStyle: (x: number, y: number) => BridgeStyle | undefined,
+  scanBounds: DirtyTileBounds
 ): Map<number, BridgeStyle> {
   const componentStyle = new Map<number, BridgeStyle>();
-  const visited = new Uint8Array(W * H);
+  let visited: Uint8Array | null = null;
 
-  for (let sy = 0; sy < H; sy++) {
-    for (let sx = 0; sx < W; sx++) {
+  for (let sy = scanBounds.minY; sy <= scanBounds.maxY; sy++) {
+    const row = bridgeGrid[sy];
+    if (!row) continue;
+    for (let sx = scanBounds.minX; sx <= scanBounds.maxX; sx++) {
+      if (!row[sx]) continue;
+      if (visited === null) {
+        visited = new Uint8Array(W * H);
+      }
       const sKey = sy * W + sx;
-      if (visited[sKey] || !bridgeGrid[sy]?.[sx]) continue;
+      if (visited[sKey]) continue;
       const componentKeys = collectBridgeComponentKeys(sKey, bridgeGrid, W, H, visited);
       let winningStyle: BridgeStyle | undefined;
       for (const k of componentKeys) {
@@ -458,8 +465,22 @@ export function resolveCanonicalBridges(
     return t === 'water' || t === 'water_deep';
   };
 
+  // Fast-path: skip bridge style BFS & allocations if scanBounds has zero bridge tiles
+  let hasAnyBridgeInBounds = false;
+  for (let r = scanBounds.minY; r <= scanBounds.maxY && !hasAnyBridgeInBounds; r++) {
+    const row = bridgeGrid[r];
+    if (!row) continue;
+    for (let c = scanBounds.minX; c <= scanBounds.maxX; c++) {
+      if (row[c]) {
+        hasAnyBridgeInBounds = true;
+        break;
+      }
+    }
+  }
+  if (!hasAnyBridgeInBounds) return blits;
+
   const componentStyles = options?.getBridgeStyle
-    ? resolveBridgeComponentStyleMap(bridgeGrid, W, H, options.getBridgeStyle)
+    ? resolveBridgeComponentStyleMap(bridgeGrid, W, H, options.getBridgeStyle, scanBounds)
     : undefined;
 
   for (let r = scanBounds.minY; r <= scanBounds.maxY; r++) {

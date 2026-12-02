@@ -1348,7 +1348,7 @@ export function assignMosaicRouteColorSlots(edges: readonly RouteEdge[]): readon
   const activeEdges = edges.filter((e) => !e.isTransitCaveWarp);
   const adjacency = buildRouteAdjacencyMap(activeEdges);
 
-  const ordered = [...activeEdges].sort((a, b) => {
+  const ordered = activeEdges.toSorted((a, b) => {
     const degDiff = (adjacency.get(b.id)?.size ?? 0) - (adjacency.get(a.id)?.size ?? 0);
     if (degDiff !== 0) return degDiff;
     return (a.routeNumber ?? 0) - (b.routeNumber ?? 0);
@@ -1419,7 +1419,7 @@ export function orientAndOrthogonalizeWaypoints(
     const distReversed =
       Math.hypot(first.x - cTo.x, first.y - cTo.y) + Math.hypot(last.x - cFrom.x, last.y - cFrom.y);
     if (distReversed + 1 < distForward) {
-      ordered = [...waypoints].reverse();
+      ordered = waypoints.toReversed();
     }
   }
 

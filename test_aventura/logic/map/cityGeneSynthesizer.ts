@@ -305,7 +305,7 @@ export function synthesizeCityGenes(
   });
 
   // Shuffle and pick distinct vignettes up to budget
-  const shuffled = [...compatible].sort(() => prng() - GENE_PROBABILITIES.SHUFFLE_CENTRAL_OFFSET);
+  const shuffled = compatible.toSorted(() => prng() - GENE_PROBABILITIES.SHUFFLE_CENTRAL_OFFSET);
   const selectedVignettes = shuffled.slice(0, vignetteBudget).map((v) => v.id);
 
   return {

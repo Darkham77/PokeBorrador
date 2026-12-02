@@ -170,12 +170,13 @@ function redrawCanvas(): void {
 
   // 3. Draw Green Translucent Boxes for Registered Manifest Entries
   for (const entry of props.registeredEntries) {
+    const r = entry.sourceRect;
+    if (!r) continue;
     const isCurrent = props.selectedAssetId === entry.id;
     ctx.fillStyle = isCurrent ? 'rgba(56, 189, 248, 0.35)' : 'rgba(34, 197, 94, 0.22)';
     ctx.strokeStyle = isCurrent ? 'rgb(14, 165, 233)' : 'rgb(34, 197, 94)';
     ctx.lineWidth = isCurrent ? 2 : ENTRY_STROKE_WIDTH;
 
-    const r = entry.sourceRect;
     ctx.fillRect(r.x, r.y, r.w, r.h);
     ctx.strokeRect(r.x, r.y, r.w, r.h);
 
@@ -248,6 +249,7 @@ function handlePointerDown(e: PointerEvent): void {
     // Check if clicked an existing registered entry
     const clickedEntry = props.registeredEntries.find((entry) => {
       const r = entry.sourceRect;
+      if (!r) return false;
       return coords.x >= r.x && coords.x < r.x + r.w && coords.y >= r.y && coords.y < r.y + r.h;
     });
 

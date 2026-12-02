@@ -80,6 +80,13 @@ const COMPACT_ROUTE_LABEL_MAX_CHARS = 10 as const;
 
 const store = useRegionalContinentStudioStore();
 const svgRef = ref<SVGSVGElement | null>(null);
+const poiByIdMap = computed<ReadonlyMap<string, POINode>>(() => {
+  const map = new Map<string, POINode>();
+  for (const poi of store.pois) {
+    map.set(poi.id, poi);
+  }
+  return map;
+});
 const visiblePois = computed(() => store.pois.filter((p) => p.type !== 'route_junction'));
 const isBoxesOnlyMode = computed<boolean>(() => store.displayMode === 'boxes_only');
 const showBoxesLayer = computed<boolean>(
@@ -134,8 +141,8 @@ function screenToSvgCoords(e: PointerEvent): { x: number; y: number } {
  * Generates an SVG path data string for a route edge.
  */
 function getRoutePathD(edge: RouteEdge): string {
-  const nodeA = store.pois.find((p) => p.id === edge.fromNodeId);
-  const nodeB = store.pois.find((p) => p.id === edge.toNodeId);
+  const nodeA = poiByIdMap.value.get(edge.fromNodeId);
+  const nodeB = poiByIdMap.value.get(edge.toNodeId);
   if (!nodeA || !nodeB) return '';
 
   const centerA = getNodeCenter(nodeA);
@@ -182,6 +189,19 @@ function getRouteBranchPathD(edge: RouteEdge): string {
   return pts.join(' ');
 }
 
+const routePathsById = computed<
+  ReadonlyMap<string, { readonly mainD: string; readonly branchD: string }>
+>(() => {
+  const map = new Map<string, { readonly mainD: string; readonly branchD: string }>();
+  for (const edge of store.routes) {
+    map.set(edge.id, {
+      mainD: getRoutePathD(edge),
+      branchD: getRouteBranchPathD(edge)
+    });
+  }
+  return map;
+});
+
 function getRouteLabelPoint(edge: RouteEdge): { readonly x: number; readonly y: number } {
   if (store.displayMode !== 'pokégear' && edge.waypoints.length > 0) {
     const midWp = edge.waypoints[Math.floor(edge.waypoints.length / HALF_DIVISOR)]!;
@@ -197,8 +217,8 @@ function getRouteLabelPoint(edge: RouteEdge): { readonly x: number; readonly y: 
       y: (mainBox.y + mainBox.h / HALF_DIVISOR) * CANVAS_TILE_SIZE
     };
   }
-  const nodeA = store.pois.find((p) => p.id === edge.fromNodeId);
-  const nodeB = store.pois.find((p) => p.id === edge.toNodeId);
+  const nodeA = poiByIdMap.value.get(edge.fromNodeId);
+  const nodeB = poiByIdMap.value.get(edge.toNodeId);
   if (!nodeA || !nodeB) return { x: 0, y: 0 };
   const cA = getNodeCenter(nodeA);
   const cB = getNodeCenter(nodeB);
@@ -465,10 +485,6 @@ function handleDefectMarkerClick(filterIndex: number, e: Event): void {
           stroke-width="1"
         />
       </pattern>
-      <filter id="badge-glow" x="-20%" y="-20%" width="140%" height="140%">
-        <feGaussianBlur stdDeviation="6" result="blur" />
-        <feComposite in="SourceGraphic" in2="blur" operator="over" />
-      </filter>
     </defs>
 
     <rect
@@ -556,7 +572,7 @@ function handleDefectMarkerClick(filterIndex: number, e: Event): void {
       >
         <!-- Route outline/shadow for high visibility -->
         <path
-          :d="getRoutePathD(edge)"
+          :d="routePathsById.get(edge.id)?.mainD ?? ''"
           class="route-halo"
           fill="none"
           stroke="rgba(15, 23, 42, 0.85)"
@@ -567,7 +583,7 @@ function handleDefectMarkerClick(filterIndex: number, e: Event): void {
 
         <!-- Primary Route Stroke -->
         <path
-          :d="getRoutePathD(edge)"
+          :d="routePathsById.get(edge.id)?.mainD ?? ''"
           class="route-stroke"
           :class="[edge.routeType, { 'is-sea-route': Boolean(edge.isSeaRoute) }]"
           fill="none"
@@ -577,8 +593,8 @@ function handleDefectMarkerClick(filterIndex: number, e: Event): void {
 
         <!-- Optional Dual-Lane Branch Stroke -->
         <path
-          v-if="getRouteBranchPathD(edge)"
-          :d="getRouteBranchPathD(edge)"
+          v-if="routePathsById.get(edge.id)?.branchD"
+          :d="routePathsById.get(edge.id)!.branchD"
           class="route-branch-stroke"
           fill="none"
           stroke-linecap="round"
@@ -639,6 +655,14 @@ function handleDefectMarkerClick(filterIndex: number, e: Event): void {
           fill-opacity="0.25"
         />
 
+        <!-- Soft Vector Halo (replaces CPU feGaussianBlur filter for 60 FPS zoom/pan) -->
+        <circle
+          class="poi-pin-halo"
+          :r="getPoiBadgeTheme(poi.type).radius + 5"
+          :fill="getPoiBadgeTheme(poi.type).color"
+          fill-opacity="0.28"
+        />
+
         <!-- Base Pin Circle -->
         <circle
           class="poi-pin-badge"
@@ -646,7 +670,6 @@ function handleDefectMarkerClick(filterIndex: number, e: Event): void {
           :fill="getPoiBadgeTheme(poi.type).color"
           stroke="#ffffff"
           stroke-width="3.5"
-          filter="url(#badge-glow)"
         />
 
         <!-- Center Icon/Symbol -->

@@ -46,13 +46,13 @@ describe('Canonical Tiles Registry API (SSoT v2.0)', () => {
     const VALID_SOURCES_SET: ReadonlySet<ValidSource> = new Set(VALID_SOURCES);
 
     // Build directory cache once O(1) to avoid 116k disk stat calls
-    const tilesDir = path.resolve('test_aventura', 'assets', 'tiles');
+    const tilesDir = path.resolve('test_aventura', 'assets', 'legacy_tiles');
     const existingRelativePaths = new Set<string>();
     for (const category of fs.readdirSync(tilesDir)) {
       const catDir = path.join(tilesDir, category);
       if (fs.statSync(catDir).isDirectory()) {
         for (const file of fs.readdirSync(catDir)) {
-          existingRelativePaths.add(`/test_aventura/assets/tiles/${category}/${file}`);
+          existingRelativePaths.add(`/test_aventura/assets/legacy_tiles/${category}/${file}`);
         }
       }
     }
@@ -62,7 +62,7 @@ describe('Canonical Tiles Registry API (SSoT v2.0)', () => {
       expect(VALID_SOURCES_SET.has(tile.source as ValidSource)).toBe(true);
       expect(tile.dimensions.width).toBe(16);
       expect(tile.dimensions.height).toBe(16);
-      expect(tile.file_path.startsWith('/test_aventura/assets/tiles/')).toBe(true);
+      expect(tile.file_path.startsWith('/test_aventura/assets/legacy_tiles/')).toBe(true);
       expect(tile.tags.length).toBeGreaterThan(0);
 
       // Verify file exists on disk via cached set

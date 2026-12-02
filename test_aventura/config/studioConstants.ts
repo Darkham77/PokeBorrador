@@ -1,5 +1,3 @@
-export const STUDIO_MAX_HISTORY_STEPS = 30;
-
 /** Default seed for continental landmass generation. */
 export const CONTINENT_DEFAULT_SEED = 42;
 
@@ -36,75 +34,6 @@ export const VIEWPORT_ZOOM_IN_STEP = 1.15;
 
 /** Zoom-out multiplier step for interactive viewports. */
 export const VIEWPORT_ZOOM_OUT_STEP = 0.85;
-
-/** Minimum zoom factor clamp for interactive viewports. */
-export const MIN_VIEWPORT_ZOOM = 0.15;
-
-/** Maximum zoom factor clamp for interactive viewports. */
-export const MAX_VIEWPORT_ZOOM = 3.0;
-
-/** Default width fallback in pixels for custom placed prefabs. */
-export const DEFAULT_PREFAB_FALLBACK_WIDTH = 80;
-
-/** Default height fallback in pixels for custom placed prefabs. */
-export const DEFAULT_PREFAB_FALLBACK_HEIGHT = 60;
-
-/** Default urban clearance radius in pixels around settlements. */
-export const DEFAULT_URBAN_CLEARANCE_RADIUS_PX = 250;
-
-/** Minimum plaza clearance radius in pixels for urban maquettes. */
-export const MIN_PLAZA_CLEARANCE_RADIUS_PX = 260;
-
-/** Additional clearance margin in pixels around civic plazas. */
-export const PLAZA_MARGIN_CLEARANCE_PX = 20;
-
-/** Default structure bounding size in pixels. */
-export const DEFAULT_STRUCTURE_PX_SIZE = 128;
-
-/** Maximum search radius in tiles for spiral building placement. */
-export const MAX_PLACEMENT_SPIRAL_SEARCH_RADIUS = 12;
-
-/** Default forest coverage percentage across wild biomes. */
-export const DEFAULT_FOREST_PERCENT = 25;
-
-/** Minimum forest density multiplier clamp. */
-export const MIN_FOREST_DENSITY_MULTIPLIER = 0.1;
-
-/** Coordinate scaling factor between node positions and canvas coordinates. */
-export const WORLD_COORDINATE_SCALE_FACTOR = 2.5;
-
-/** Plaza radius in tiles for metropolis settlements. */
-export const METROPOLIS_PLAZA_RADIUS_TILES = 2;
-
-/** Plaza radius in tiles for city settlements. */
-export const CITY_PLAZA_RADIUS_TILES = 1;
-
-/** Maximum buildable elevation layer before cliffs prevent structures. */
-export const MAX_BUILDABLE_ELEVATION = 2;
-
-/** Base tree spawn probability threshold. */
-export const TREE_SPAWN_BASE_THRESHOLD = 0.6;
-
-/** Probability threshold separating pine trees from oak trees. */
-export const PINE_TREE_THRESHOLD = 0.4;
-
-/** Clearance perimeter in tiles around roads and water where trees cannot spawn. */
-export const TREE_CLEARANCE_RADIUS_TILES = 2;
-
-/** PRNG Prime X multiplier for procedural hash distribution. */
-export const HASH_PRIME_X = 374761393;
-
-/** PRNG Prime Y multiplier for procedural hash distribution. */
-export const HASH_PRIME_Y = 668265263;
-
-/** PRNG Seed Prime multiplier for procedural hash distribution. */
-export const HASH_SEED_PRIME = 91;
-
-/** LCG Prime X multiplier for vegetation styling. */
-export const LCG_PRIME_X = 1234567;
-
-/** LCG Prime Y multiplier for vegetation styling. */
-export const LCG_PRIME_Y = 7654321;
 
 /** Divisor for normalizing 32-bit unsigned PRNG integers to [0, 1). */
 export const UINT32_DIVISOR = 4294967296;

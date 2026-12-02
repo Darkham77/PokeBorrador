@@ -13,7 +13,6 @@
 
 import { describe, it, expect } from 'vitest';
 
-import { resolveAssetWebPath } from '../../logic/map/assetWebPathResolver.ts';
 import { scanContinentAutotileDefects } from '../../logic/map/autotileDefectScanner.ts';
 import {
   healAllContinentDefects,
@@ -21,6 +20,7 @@ import {
   inferCellHealingDomain,
   isValidHealingDomain
 } from '../../logic/map/autotileHealingEngine.ts';
+import { resolveCanonicalAssetUrl } from '../../logic/map/canonicalAssetsRegistry.ts';
 import {
   buildMapBlitInstructions,
   buildZeroCopyPreviewBuffer,
@@ -565,7 +565,7 @@ describe('Autotile Defect Scanner & Model-First Healing Brush v2', () => {
         );
         expect(instructions.length).toBeGreaterThan(64 * 64);
         for (const filename of uniqueFilenames) {
-          expect(resolveAssetWebPath(filename)).toBeTruthy();
+          expect(resolveCanonicalAssetUrl(filename)).toBeTruthy();
         }
       }
     );

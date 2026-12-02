@@ -4,7 +4,7 @@ import { inflateSync } from 'node:zlib';
 
 import { describe, expect, it } from 'vitest';
 
-import { ASSET_FILES_INDEX } from '../../data/map/assetFilesIndex.ts';
+import { resolveCanonicalAssetUrl } from '../../logic/map/canonicalAssetsRegistry.ts';
 import { resolveCanonicalBridges } from '../../logic/map/canonicalBridgeEngine.ts';
 import { renderBaseTerrainAndCliffs } from '../../logic/map/canvasTerrainPathBlitter.ts';
 import { generateParcelBoxWorld } from '../../logic/map/parcelBoxWorldEngine.ts';
@@ -239,25 +239,8 @@ describe('Block 8: Visual Polish — Organic >=2-Wide Lakes, Uncut Horizontal Br
   });
 
   it('8.2: poke_bridge_h_bot.png has continuous full-height planks matching poke_bridge_h_top.png with a finished lower edge and no mid-plank cut', () => {
-    const mirrorPaths = [
-      'test_aventura/assets/tiles/poke_bridge_h_bot.png',
-      'test_aventura/assets/canon/infrastructure/poke_bridge_h_bot.png',
-      'test_aventura/assets/canon/roads/poke_bridge_h_bot.png',
-      'test_aventura/assets/prefabs/poke_bridge_h_bot.png',
-      'test_aventura/assets/prefabs/infrastructure/poke_bridge_h_bot.png',
-      'test_aventura/assets/studio/kanto/prefabs/poke_bridge_h_bot.png'
-    ] as const;
-
-    const topPng = decodePngRgba('test_aventura/assets/tiles/poke_bridge_h_top.png');
-    const botPng = decodePngRgba(mirrorPaths[0]);
-    const refBuf = readFileSync(path.resolve(process.cwd(), mirrorPaths[0]));
-
-    for (const mp of mirrorPaths) {
-      expect(
-        Buffer.compare(readFileSync(path.resolve(process.cwd(), mp)), refBuf),
-        `Mirror sprite ${mp} must match tiles/poke_bridge_h_bot.png`
-      ).toBe(0);
-    }
+    const topPng = decodePngRgba('test_aventura/assets/canon/infrastructure/poke_bridge_h_top.png');
+    const botPng = decodePngRgba('test_aventura/assets/canon/infrastructure/poke_bridge_h_bot.png');
 
     // Center of a vertical plank (e.g. x=8, which is inside the 2nd full plank of 32px tile):
     // Top plank bottom rows (y=26..31) must seamlessly match bot plank upper/mid rows (y=0..18)
@@ -298,23 +281,12 @@ describe('Block 8: Visual Polish — Organic >=2-Wide Lakes, Uncut Horizontal Br
     ] as const;
 
     for (const file of deckBorderFiles) {
-      const tilesPng = decodePngRgba(`test_aventura/assets/tiles/${file}`);
+      const tilesPng = decodePngRgba(`test_aventura/assets/canon/infrastructure/${file}`);
       const bounds = getOpaqueBounds(tilesPng);
       expect(bounds.minX, `${file} minX must be full-bleed (0)`).toBe(0);
       expect(bounds.maxX, `${file} maxX must be full-bleed (31)`).toBe(31);
       expect(bounds.minY, `${file} minY must be full-bleed (0)`).toBe(0);
       expect(bounds.maxY, `${file} maxY must be full-bleed (31)`).toBe(31);
-
-      const refBuf = readFileSync(
-        path.resolve(process.cwd(), `test_aventura/assets/tiles/${file}`)
-      );
-      for (const mirrorDir of [
-        'test_aventura/assets/canon/infrastructure',
-        'test_aventura/assets/prefabs'
-      ] as const) {
-        const mp = path.resolve(process.cwd(), `${mirrorDir}/${file}`);
-        expect(Buffer.compare(readFileSync(mp), refBuf), `${mirrorDir}/${file} synced`).toBe(0);
-      }
     }
 
     // Synthetic 4x3 Silence resting deck attached north of a 2-row horizontal bridge (y=0..2 deck, y=3..4 corridor)
@@ -443,8 +415,8 @@ describe('Block 8: Visual Polish — Organic >=2-Wide Lakes, Uncut Horizontal Br
     const hSinglePath = 'test_aventura/assets/canon/props/poke_hedge_wall_h_single.png';
     expect(existsSync(path.resolve(process.cwd(), vSinglePath))).toBe(true);
     expect(existsSync(path.resolve(process.cwd(), hSinglePath))).toBe(true);
-    expect(ASSET_FILES_INDEX['poke_hedge_wall_v_single.png']).toBeDefined();
-    expect(ASSET_FILES_INDEX['poke_hedge_wall_h_single.png']).toBeDefined();
+    expect(resolveCanonicalAssetUrl('poke_hedge_wall_v_single.png')).toBeDefined();
+    expect(resolveCanonicalAssetUrl('poke_hedge_wall_h_single.png')).toBeDefined();
 
     // Verify top & bottom corners of poke_hedge_wall_v_single.png are transparent (rounded cap top & bottom)
     const vSingle = decodePngRgba(vSinglePath);
@@ -819,10 +791,10 @@ describe('Block 8: Visual Polish — Organic >=2-Wide Lakes, Uncut Horizontal Br
     // 1. Verify every halo asset exists, is indexed, and contains ONLY #b8e0a0 or transparent pixels
     for (const file of expectedHaloFiles) {
       expect(
-        ASSET_FILES_INDEX[file],
-        `${file} must be indexed in assetFilesIndex.json`
+        resolveCanonicalAssetUrl(file),
+        `${file} must be registered in canonicalAssetsManifest.ts`
       ).toBeDefined();
-      const rel = `test_aventura/assets/tiles/${file}`;
+      const rel = `test_aventura/assets/canon/roads/${file}`;
       expect(existsSync(path.resolve(process.cwd(), rel)), `${rel} must exist`).toBe(true);
       const png = decodePngRgba(rel);
       expect(png.width).toBe(32);

@@ -333,11 +333,13 @@ export function buildCanonicalSeaRouteEdges(params: BuildCanonicalSeaEdgesParams
     });
     const effectiveWps = waterWps.length > 0 ? waterWps : expanded;
 
-    surfChannelProfiles.push({
-      archetype: sea.archetype,
-      waypoints: effectiveWps
-    });
-    seaRouteBoxes.push(...sea.boxes);
+    if (!sea.isInlandRiver) {
+      surfChannelProfiles.push({
+        archetype: sea.archetype,
+        waypoints: effectiveWps
+      });
+      seaRouteBoxes.push(...sea.boxes);
+    }
 
     edges.push({
       id: sea.id,
@@ -350,7 +352,7 @@ export function buildCanonicalSeaRouteEdges(params: BuildCanonicalSeaEdgesParams
       parcelBoxes: sea.boxes,
       routeTheme: sea.archetype,
       isWaterCrossing: true,
-      isSeaRoute: true,
+      isSeaRoute: !sea.isInlandRiver,
       routeNumber: sea.routeNumber
     });
   }

@@ -19,12 +19,11 @@ Poké Vicio Development Team.
 
 ## Key Files
 
-- [`assetFilesIndex.ts`](./assetFilesIndex.ts): Auto-generated static web path index mapping sprites, tiles, and prefabs to canonical web assets.
-- [`canonicalAssetsManifest.ts`](./canonicalAssetsManifest.ts): Manifest and metadata definitions for authentic GBA tiles and building prefabs.
+- [`assetOverrides.json`](./assetOverrides.json): Hand-curated sidecar metadata (`name`, `doorOffsets`, custom `collisionMask`, raw `sourceRect`, `blacklistedReason`) merged by `npm run studio:index-assets`.
+- [`canonicalAssetsManifest.ts`](./canonicalAssetsManifest.ts): Auto-generated SSoT manifest of 100% of `test_aventura/assets/canon/` sprites with real dimensions and live generator usage metadata.
 - [`canonicalJohtoBlueprint.ts`](./canonicalJohtoBlueprint.ts): Declarative 400x400 official Johto (GSC/HGSS) Parcel-First regional blueprint, iconic landmarks, sea routes, and hydrography data.
 - [`canonicalKantoBlueprint.ts`](./canonicalKantoBlueprint.ts): Declarative 400x400 official Kanto (FireRed/LeafGreen) Parcel-First regional blueprint, iconic landmarks, sea routes, and hydrography data.
-- [`johtoAdventureMapData.ts`](./johtoAdventureMapData.ts): Canonical node topology and route connections for the Johto regional map.
-- [`regionRegistry.ts`](./regionRegistry.ts): Pure static stamping prefabs catalog with named dimension constants.
+- [`rawSheetsCatalog.ts`](./rawSheetsCatalog.ts): Auto-generated index of all untouched raw master sheets (`firered_leafgreen`, `emerald`, `ruby_sapphire`) for Atlas Inspector.
 
 ## Work Guidance
 

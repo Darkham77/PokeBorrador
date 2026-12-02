@@ -15,7 +15,7 @@ Game Mechanics / World Exploration Prototyping.
 
 ## Key Files
 
-- [`App.vue`](./App.vue): Multitool Hub and top navigation bar for the 5 sandbox tools.
+- [`App.vue`](./App.vue): Multitool Hub and top navigation bar for the 4 sandbox tools.
 - [`main.ts`](./main.ts): Application bootstrap mounting Pinia and memory router.
 
 ## Work Guidance
@@ -41,4 +41,4 @@ Game Mechanics / World Exploration Prototyping.
 - [styles/AGENTS.md](./styles/AGENTS.md): Scoped CSS animation keyframes and styles.
 - [tests/AGENTS.md](./tests/AGENTS.md): Algorithmic unit tests for autotiling and generation mechanics.
 - [types/AGENTS.md](./types/AGENTS.md): TypeScript contracts and domain models for maps.
-- [views/AGENTS.md](./views/AGENTS.md): Top-level views and editor pages for the 5 suite tools.
+- [views/AGENTS.md](./views/AGENTS.md): Top-level views and editor pages for the 4 suite tools.

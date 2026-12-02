@@ -1,58 +1,42 @@
 <script setup lang="ts">
 import { defineAsyncComponent, ref } from 'vue';
 
-const AdventureGraphStudioView = defineAsyncComponent(
-  () => import('./views/AdventureGraphStudioView.vue')
-);
+import {
+  ADVENTURE_SUITE_TOOLS,
+  type AdventureSuiteToolId
+} from './types/map/studioNavigationTypes.ts';
+
 const AssetAtlasInspectorView = defineAsyncComponent(
   () => import('./views/AssetAtlasInspectorView.vue')
 );
 const AutotileStudioView = defineAsyncComponent(() => import('./views/AutotileStudioView.vue'));
 const KantoAdventureView = defineAsyncComponent(() => import('./views/KantoAdventureView.vue'));
-const LocalTileStudioView = defineAsyncComponent(() => import('./views/LocalTileStudioView.vue'));
-const MapStudioView = defineAsyncComponent(() => import('./views/MapStudioView.vue'));
 const RegionalContinentStudioView = defineAsyncComponent(
   () => import('./views/RegionalContinentStudioView.vue')
 );
 
-type ActiveTool =
-  | 'kanto'
-  | 'continent'
-  | 'map-studio'
-  | 'graph-studio'
-  | 'cell-studio'
-  | 'autotile'
-  | 'atlas';
+const VALID_TOOLS = new Set<AdventureSuiteToolId>(ADVENTURE_SUITE_TOOLS);
 
-const VALID_TOOLS = new Set<ActiveTool>([
-  'kanto',
-  'continent',
-  'map-studio',
-  'graph-studio',
-  'cell-studio',
-  'autotile',
-  'atlas'
-]);
-
-function getInitialTool(): ActiveTool {
+function getInitialTool(): AdventureSuiteToolId {
   if (typeof globalThis.location === 'undefined') return 'kanto';
   const param =
     new URLSearchParams(globalThis.location.search).get('tool') ||
     globalThis.location.hash.replace('#', '');
-  return VALID_TOOLS.has(param as ActiveTool) ? (param as ActiveTool) : 'kanto';
+  return VALID_TOOLS.has(param as AdventureSuiteToolId) ? (param as AdventureSuiteToolId) : 'kanto';
 }
 
-const currentTool = ref<ActiveTool>(getInitialTool());
+const currentTool = ref<AdventureSuiteToolId>(getInitialTool());
 
-const tabs = [
+function navigateToTool(tool: AdventureSuiteToolId): void {
+  currentTool.value = tool;
+}
+
+const tabs: readonly { readonly id: AdventureSuiteToolId; readonly label: string }[] = [
   { id: 'kanto', label: '🗺️ Croquis Kanto' },
   { id: 'continent', label: '🌍 Continent Studio' },
-  { id: 'map-studio', label: '📐 Continental Studio' },
-  { id: 'graph-studio', label: '🕸️ Graph Studio' },
-  { id: 'cell-studio', label: '🧱 Tile Editor' },
   { id: 'autotile', label: '🧩 Autotile Studio' },
   { id: 'atlas', label: '🖼️ Atlas Inspector' }
-] as const;
+];
 </script>
 
 <template>
@@ -73,7 +57,7 @@ const tabs = [
           :key="tab.id"
           :class="[currentTool === tab.id ? 'is-active' : 'is-inactive']"
           class="tab-btn"
-          @click="currentTool = tab.id as ActiveTool"
+          @click="navigateToTool(tab.id)"
         >
           {{ tab.label }}
         </button>
@@ -84,12 +68,12 @@ const tabs = [
     <main class="suite-main">
       <KeepAlive>
         <KantoAdventureView v-if="currentTool === 'kanto'" />
-        <RegionalContinentStudioView v-else-if="currentTool === 'continent'" />
-        <MapStudioView v-else-if="currentTool === 'map-studio'" />
-        <AdventureGraphStudioView v-else-if="currentTool === 'graph-studio'" />
-        <LocalTileStudioView v-else-if="currentTool === 'cell-studio'" />
-        <AutotileStudioView v-else-if="currentTool === 'autotile'" />
-        <AssetAtlasInspectorView v-else-if="currentTool === 'atlas'" />
+        <RegionalContinentStudioView
+          v-else-if="currentTool === 'continent'"
+          @navigate="navigateToTool"
+        />
+        <AutotileStudioView v-else-if="currentTool === 'autotile'" @navigate="navigateToTool" />
+        <AssetAtlasInspectorView v-else-if="currentTool === 'atlas'" @navigate="navigateToTool" />
       </KeepAlive>
     </main>
   </div>

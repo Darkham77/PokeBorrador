@@ -10,14 +10,17 @@
  */
 
 import { ref, nextTick } from 'vue';
-import { useRouter } from 'vue-router';
 
 import AssetGalleryPanel from '../components/studio/AssetGalleryPanel.vue';
 import MasterSheetCanvas from '../components/studio/MasterSheetCanvas.vue';
 import { useAssetAtlas } from '../composables/studio/useAssetAtlas.ts';
 import type { CanonicalAssetEntry } from '../logic/map/canonicalAssetsRegistry.ts';
+import type { AdventureSuiteToolId } from '../types/map/studioNavigationTypes.ts';
 
-const router = useRouter();
+const emit = defineEmits<{
+  (e: 'navigate', tool: AdventureSuiteToolId): void;
+}>();
+
 const atlas = useAssetAtlas();
 
 const masterCanvasRef = ref<InstanceType<typeof MasterSheetCanvas> | null>(null);
@@ -26,7 +29,9 @@ async function handleSelectRegisteredAsset(asset: CanonicalAssetEntry): Promise<
   atlas.selectRegisteredAsset(asset);
   await nextTick();
   const rectToCenter = atlas.selectedRect.value ?? asset.sourceRect;
-  masterCanvasRef.value?.centerOnRect(rectToCenter);
+  if (rectToCenter) {
+    masterCanvasRef.value?.centerOnRect(rectToCenter);
+  }
 }
 
 function handleSheetChange(event: Event): void {
@@ -43,7 +48,9 @@ function handleSheetChange(event: Event): void {
     <header class="inspector-navbar">
       <div class="nav-brand-group">
         <h1 class="brand-title"><span class="icon">🎨</span> GBA Asset Atlas Inspector</h1>
-        <span class="version-tag">Kanto Canonical Suite</span>
+        <span class="version-tag">
+          {{ atlas.catalogStats.value.used }} en uso / {{ atlas.catalogStats.value.total }} canon
+        </span>
       </div>
 
       <!-- Sheet Selector & Grid Controls -->
@@ -56,9 +63,15 @@ function handleSheetChange(event: Event): void {
             class="sheet-dropdown"
             @change="handleSheetChange"
           >
-            <option v-for="sheet in atlas.availableSheets" :key="sheet.id" :value="sheet.id">
-              {{ sheet.label }} ({{ sheet.filename }})
-            </option>
+            <optgroup
+              v-for="bucket in atlas.groupedSheets"
+              :key="bucket.group"
+              :label="`${bucket.label} (${bucket.sheets.length})`"
+            >
+              <option v-for="sheet in bucket.sheets" :key="sheet.id" :value="sheet.id">
+                {{ sheet.label }} ({{ sheet.filename }})
+              </option>
+            </optgroup>
           </select>
         </div>
 
@@ -110,17 +123,17 @@ function handleSheetChange(event: Event): void {
           id="btn-atlas-link-continent"
           type="button"
           class="nav-link-btn"
-          @click="router.push('/studio/continent')"
+          @click="emit('navigate', 'continent')"
         >
-          <span class="btn-emoji">🗺️</span> Continent Studio
+          <span class="btn-emoji">🌍</span> Continent Studio
         </button>
         <button
-          id="btn-atlas-link-map"
+          id="btn-atlas-link-autotile"
           type="button"
           class="nav-link-btn"
-          @click="router.push('/studio/map')"
+          @click="emit('navigate', 'autotile')"
         >
-          <span class="btn-emoji">📐</span> Map Studio
+          <span class="btn-emoji">🧩</span> Autotile Studio
         </button>
       </nav>
     </header>

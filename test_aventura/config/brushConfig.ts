@@ -14,9 +14,6 @@ export const DEFAULT_BRUSH_SIZE = 5 as const;
 /** Padding margin in tiles around mutated cells for local autotile neighbor stabilization. */
 export const DIRTY_REBUILD_MARGIN_TILES = 4 as const;
 
-/** Overscan padding in tiles for partial dirty-rect canvas blit compilation (handles 2.5D overhangs). */
-export const DIRTY_BLIT_OVERSCAN_TILES = 4 as const;
-
 /** Vertical overhang search margin in tiles for multi-cell tree canopies and roof sprites. */
 export const CANOPY_OVERHANG_BUFFER_TILES = 4 as const;
 
@@ -37,9 +34,6 @@ export const TOUCH_RETICLE_Y_OFFSET_PX = 48 as const;
 
 /** Duration in seconds for smooth GSAP camera centering onto selected autotile defects. */
 export const CAMERA_FOCUS_ANIM_SEC = 0.35 as const;
-
-/** Duration in seconds for GSAP entrance and transition animations in RegionalBrushDock. */
-export const DOCK_ANIM_SEC = 0.22 as const;
 
 /** Minimum zoom multiplier applied when focusing camera on a defect marker. */
 export const MIN_DEFECT_FOCUS_ZOOM = 1.15 as const;

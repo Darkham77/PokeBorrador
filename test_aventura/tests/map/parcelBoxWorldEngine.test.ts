@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { resolveAssetWebPath } from '../../logic/map/assetWebPathResolver.ts';
 import { scanContinentAutotileDefects } from '../../logic/map/autotileDefectScanner.ts';
+import { resolveCanonicalAssetUrl } from '../../logic/map/canonicalAssetsRegistry.ts';
 import { resolveCanonicalBridges } from '../../logic/map/canonicalBridgeEngine.ts';
 import { executeParcelBoxWorkerJob } from '../../logic/map/continentGenerator.worker.ts';
 import {
@@ -1266,7 +1266,7 @@ describe('Parcel-First ("Cajas") 256x256 Free-Form Procedural World Engine', () 
           const npc = npcs[i]!;
           const key = `${npc.x}_${npc.y}`;
           expect(
-            resolveAssetWebPath(npc.prefabFile),
+            resolveCanonicalAssetUrl(npc.prefabFile),
             `NPC sprite ${npc.prefabFile} must resolve in ASSET_FILES_INDEX`
           ).toBeDefined();
           const isSilenceDeckNpc = npc.contextTag === 'silence_bridge_deck';
@@ -1355,7 +1355,7 @@ describe('Parcel-First ("Cajas") 256x256 Free-Form Procedural World Engine', () 
           for (const b of poi.urbanLayout?.buildings ?? []) {
             seenPrefabs.add(b.prefabFile);
             expect(
-              resolveAssetWebPath(b.prefabFile),
+              resolveCanonicalAssetUrl(b.prefabFile),
               `Building ${b.prefabFile} must resolve`
             ).toBeDefined();
             expect(BANNED_SPRITE_FILES.has(b.prefabFile)).toBe(false);
@@ -1363,7 +1363,7 @@ describe('Parcel-First ("Cajas") 256x256 Free-Form Procedural World Engine', () 
           for (const p of poi.urbanLayout?.props ?? []) {
             seenPrefabs.add(p.prefabFile);
             expect(
-              resolveAssetWebPath(p.prefabFile),
+              resolveCanonicalAssetUrl(p.prefabFile),
               `Urban prop ${p.prefabFile} must resolve`
             ).toBeDefined();
             expect(BANNED_SPRITE_FILES.has(p.prefabFile)).toBe(false);
@@ -1372,7 +1372,7 @@ describe('Parcel-First ("Cajas") 256x256 Free-Form Procedural World Engine', () 
         for (const p of world.wilderness.props) {
           seenPrefabs.add(p.prefabFile);
           expect(
-            resolveAssetWebPath(p.prefabFile),
+            resolveCanonicalAssetUrl(p.prefabFile),
             `Wilderness prop ${p.prefabFile} must resolve`
           ).toBeDefined();
           expect(BANNED_SPRITE_FILES.has(p.prefabFile)).toBe(false);
@@ -1381,7 +1381,7 @@ describe('Parcel-First ("Cajas") 256x256 Free-Form Procedural World Engine', () 
           for (const p of v.props) {
             seenPrefabs.add(p.prefabFile);
             expect(
-              resolveAssetWebPath(p.prefabFile),
+              resolveCanonicalAssetUrl(p.prefabFile),
               `Vignette prop ${p.prefabFile} must resolve`
             ).toBeDefined();
             expect(BANNED_SPRITE_FILES.has(p.prefabFile)).toBe(false);
@@ -2417,7 +2417,7 @@ describe('Parcel-First ("Cajas") 256x256 Free-Form Procedural World Engine', () 
 
         for (const mon of monEntries) {
           expect(
-            resolveAssetWebPath(mon.prefabFile),
+            resolveCanonicalAssetUrl(mon.prefabFile),
             `Pokemon sprite ${mon.prefabFile} must resolve cleanly in assetFilesIndex`
           ).toBeDefined();
           const terr = world.continent.terrainMatrix[mon.y]?.[mon.x];

@@ -16,7 +16,7 @@ import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import { CANVAS_TILE_SIZE } from '../../config/studioConstants.ts';
-import assetFilesIndex from '../../data/map/assetFilesIndex.json';
+import { resolveCanonicalAssetUrl } from '../../logic/map/canonicalAssetsRegistry.ts';
 import { resolveCanonicalBridges } from '../../logic/map/canonicalBridgeEngine.ts';
 import { collectStandingDepthEntities } from '../../logic/map/canvasDepthEntityCollector.ts';
 import { renderBaseTerrainAndCliffs } from '../../logic/map/canvasTerrainPathBlitter.ts';
@@ -43,8 +43,6 @@ const BLOCK10_AUDIT_SEEDS = [
   7777, 9001
 ] as const;
 
-const ASSET_INDEX_KEYS: ReadonlySet<string> = new Set(Object.keys(assetFilesIndex));
-
 const worldCache = new Map<number, FullWorkerGenerationOutput>();
 
 function getGeneratedWorld(seed: number): FullWorkerGenerationOutput {
@@ -58,7 +56,7 @@ function getGeneratedWorld(seed: number): FullWorkerGenerationOutput {
 function findMissingPaletteAssets(output: FullWorkerGenerationOutput): readonly string[] {
   const missing: string[] = [];
   for (const filename of output.packedBlit.palette) {
-    if (!ASSET_INDEX_KEYS.has(filename)) {
+    if (!resolveCanonicalAssetUrl(filename)) {
       missing.push(filename);
     }
   }
@@ -1010,7 +1008,7 @@ describe('Block 10 — Phase 10C: Game Freak 10/10 Urbanism, Dual Fences & Surf 
   it('10C.1: ships canonical horizontal-rail wood_rail sprites for residential yards while preserving vertical wood_post fences for wild trails', () => {
     const missingAssets: string[] = [];
     for (const file of WOOD_RAIL_REQUIRED_SPRITES) {
-      if (!ASSET_INDEX_KEYS.has(file)) {
+      if (!resolveCanonicalAssetUrl(file)) {
         missingAssets.push(`index:${file}`);
       }
       const diskPath = resolve(process.cwd(), 'test_aventura/assets/canon/props', file);

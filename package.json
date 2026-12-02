@@ -1,6 +1,6 @@
 {
   "name": "pokemon-online",
-  "version": "0.8.4-build.20261129-152629",
+  "version": "0.8.5-build.20261201-215233",
   "private": true,
   "type": "module",
   "scripts": {
@@ -64,7 +64,7 @@
     "sim:e2e:pokemon": "playwright test scripts/e2e/pokemon/",
     "sim:e2e:system": "playwright test scripts/e2e/system/",
     "sim:aventura": "npx tsx scripts/testing/test_aventura_e2e.ts",
-    "studio:index-assets": "npx tsx scripts/build/generate_test_aventura_asset_index.ts",
+    "studio:index-assets": "node --permission --experimental-strip-types --allow-fs-read=* --allow-fs-write=* scripts/assets/generate_test_aventura_asset_index.ts",
     "test:populate-inventory": "node --permission --experimental-strip-types --allow-fs-read=. --allow-fs-write=. scripts/maintenance/populate_inventory.ts",
     "test:combat:switch": "npm run test:unit tests/unit/battle/battle_switch_action_suite.spec.ts",
     "test:combat:weather": "npm run test:unit tests/unit/battle/battle_weather_and_field_suite.spec.ts",

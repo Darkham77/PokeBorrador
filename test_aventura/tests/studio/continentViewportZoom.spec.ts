@@ -111,12 +111,13 @@ describe('RegionalContinentStudioView — Viewport-Centered Zoom & Anti-Black-Sc
     const wrapper = mount(RegionalContinentStudioView, {
       global: {
         stubs: {
-          ContinentStudioControls: true,
-          POIDetailDrawer: true,
-          RegionalBrushDock: true,
           RegionalNetworkSvgOverlay: true,
-          RegionalStudioToolbar: true,
-          RegionalUrbanSvgOverlay: true
+          StudioEntitySelectionOverlay: true,
+          StudioRightPanel: true,
+          StudioStatusBar: true,
+          StudioToolOptionsBar: true,
+          StudioToolRail: true,
+          StudioTopBar: true
         },
         directives: {
           'gsap-loop': () => {}

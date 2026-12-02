@@ -209,8 +209,8 @@ function findCoastalAnchoredBoxForSector(opts: {
   if (isValidCoastalIsletBox(centeredBox, ctx, maxCoastGap)) return centeredBox;
 
   // Sort mainland boxes nearest to this coastal sector and slide the island snug off the coastline!
-  const nearestAnchors = [...ctx.mainlandBoxes]
-    .sort((a, b) => {
+  const nearestAnchors = ctx.mainlandBoxes
+    .toSorted((a, b) => {
       const da = Math.hypot(a.x + a.w / 2 - secCx, a.y + a.h / 2 - secCy);
       const db = Math.hypot(b.x + b.w / 2 - secCx, b.y + b.h / 2 - secCy);
       return da - db;

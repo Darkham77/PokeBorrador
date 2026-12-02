@@ -74,4 +74,16 @@ describe('Asset Atlas Grid Layout & Snapping', () => {
     expect(expectedX).toBe(248);
     expect(expectedY).toBe(296);
   });
+
+  it('exposes the complete SSoT catalog (NPCs, overworld Pokemon, infrastructure) and grouped raw sheets', () => {
+    const atlas = useAssetAtlas();
+    const entries = atlas.allManifestEntries.value;
+
+    expect(entries.some((e) => e.category === 'npcs')).toBe(true);
+    expect(entries.some((e) => e.category === 'pokemon')).toBe(true);
+    expect(entries.some((e) => e.category === 'infrastructure')).toBe(true);
+    expect(atlas.catalogStats.value.used).toBeGreaterThan(400);
+    expect(atlas.groupedSheets).toHaveLength(3);
+    expect(atlas.availableSheets.length).toBeGreaterThan(150);
+  });
 });

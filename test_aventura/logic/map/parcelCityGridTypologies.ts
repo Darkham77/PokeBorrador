@@ -77,12 +77,14 @@ export function composeSaffronMonumentHub(ctx: TypologyCompositionContext): void
   );
   paintStreetRect(board, layout, pathGrid, westX, centerStreetY, eastX - westX + 2, 2);
 
-  // Monumental center building (Silph Corp Tower / Battle Palace, or Dept Store on tall blocks)
+  // Monumental center building (deterministic Silph Corp Tower when pinned, else varied monument)
   const canFitDept = centerStreetY - (northY + 2) >= GRID_TUNING.monumentTallThreshold;
   const monChoices = canFitDept
     ? (['poke_corp_tower', 'poke_battle_palace', 'poke_dept_store'] as const)
     : (['poke_corp_tower', 'poke_battle_palace'] as const);
-  const monMeta = pickFrom(monChoices, rng);
+  const monMeta = ctx.pinnedLandmarks?.includes('corp_tower')
+    ? 'poke_corp_tower'
+    : pickFrom(monChoices, rng);
   const monType: UrbanBuildingType = monMeta === 'poke_dept_store' ? 'dept_store' : 'corp_tower';
   const monW = getBuildingPrefabMeta(monMeta).width;
   const monX = x + Math.floor((w - monW) / 2);
@@ -174,16 +176,18 @@ export function composeSaffronMonumentHub(ctx: TypologyCompositionContext): void
   );
   packDistrictRowWithRoster(ctx, x + 2, x + w - 2, northY, [], 3, 'saf_n');
 
-  placeSingleBuildingOnStreet(
-    ctx,
-    `${bp.id}_gym`,
-    'gym',
-    gymMeta,
-    x + w - GRID_TUNING.gymEastOffset,
-    westX + 3,
-    eastX,
-    southY
-  );
+  if (bp.hasGym) {
+    placeSingleBuildingOnStreet(
+      ctx,
+      `${bp.id}_gym`,
+      'gym',
+      gymMeta,
+      x + w - GRID_TUNING.gymEastOffset,
+      westX + 3,
+      eastX,
+      southY
+    );
+  }
   const placedPlant = tryPlacePowerPlantOnStreet(ctx, southY, westX + 2, eastX);
   packDistrictRowWithRoster(
     ctx,
@@ -244,19 +248,32 @@ export function composeCeladonTwinAvenueLake(ctx: TypologyCompositionContext): v
   packDistrictRowWithRoster(ctx, x + 2, eastX, northY, [], 4, 'cel_n');
 
   // South avenue: Gym (SW) + Power Plant (when unclaimed, before Mart splits the block) + Mart (SE)
-  const gymMeta = rng() > 0.6 ? 'gym_gold' : 'gym';
-  placeSingleBuildingOnStreet(ctx, `${bp.id}_gym`, 'gym', gymMeta, x + 4, westX + 2, midX, southY);
+  if (bp.hasGym) {
+    const gymMeta = rng() > 0.6 ? 'gym_gold' : 'gym';
+    placeSingleBuildingOnStreet(
+      ctx,
+      `${bp.id}_gym`,
+      'gym',
+      gymMeta,
+      x + 4,
+      westX + 2,
+      midX,
+      southY
+    );
+  }
   const placedPlant = tryPlacePowerPlantOnStreet(ctx, southY, westX + 2, eastX);
-  placeSingleBuildingOnStreet(
-    ctx,
-    `${bp.id}_mart`,
-    'pokemart',
-    'pokemart',
-    eastX - 4,
-    midX,
-    eastX,
-    southY
-  );
+  if (!ctx.omitPokeMart) {
+    placeSingleBuildingOnStreet(
+      ctx,
+      `${bp.id}_mart`,
+      'pokemart',
+      'pokemart',
+      eastX - 4,
+      midX,
+      eastX,
+      southY
+    );
+  }
   packDistrictRowWithRoster(
     ctx,
     westX + 2,

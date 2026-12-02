@@ -75,6 +75,8 @@ export interface CanonicalSeaRouteSpec {
   readonly boxes: readonly RectBox[];
   readonly guideWaypoints: readonly GridWaypoint[];
   readonly islets?: readonly SurfIsletFeature[];
+  /** When true, emits a freshwater Surf `water_crossing` edge without ocean maritime rocks/swimmers. */
+  readonly isInlandRiver?: boolean;
 }
 
 export interface CanonicalCityOverride {
@@ -83,6 +85,12 @@ export interface CanonicalCityOverride {
   readonly pinnedLandmarks?: readonly UrbanBuildingType[];
   readonly portVariant?: PortLayoutVariant;
   readonly urbanPondOverride?: UrbanPondPlan | 'none';
+  /** Specialized single-landmark layout (e.g. Bill's Sea Cottage without PokéCenter/Mart). */
+  readonly canonicalLayout?: 'bills_house';
+  /** Omits small PokéMart when city uses a full Department Store (e.g. Celadon). */
+  readonly omitPokeMart?: boolean;
+  /** Prevents procedural typologies from injecting non-canonical regional buildings. */
+  readonly strictCanonicalRoster?: boolean;
 }
 
 export interface CanonicalTerrainOverrides {
@@ -101,4 +109,5 @@ export interface CanonicalRegionSpec {
   readonly routeDisplayNames: ReadonlyMap<DisplayText, DisplayText>;
   readonly seaRoutes: readonly CanonicalSeaRouteSpec[];
   readonly terrainOverrides: CanonicalTerrainOverrides;
+  readonly portDisplayName?: DisplayText;
 }

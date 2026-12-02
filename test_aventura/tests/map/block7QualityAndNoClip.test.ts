@@ -4,7 +4,7 @@ import { inflateSync } from 'node:zlib';
 
 import { describe, expect, it } from 'vitest';
 
-import { ASSET_FILES_INDEX } from '../../data/map/assetFilesIndex.ts';
+import { resolveCanonicalAssetUrl } from '../../logic/map/canonicalAssetsRegistry.ts';
 import { resolveCanonicalBridges } from '../../logic/map/canonicalBridgeEngine.ts';
 import { isElongatedThinSliver } from '../../logic/map/continentMountainEngine.ts';
 import { generateParcelBoxWorld } from '../../logic/map/parcelBoxWorldEngine.ts';
@@ -198,23 +198,35 @@ describe('Block 7: No-Clip Prefabs & Bridges, Complete Deck Borders, Solid Mount
     ] as const;
 
     for (const f of reqFiles) {
-      expect(existsSync(path.resolve(process.cwd(), `test_aventura/assets/tiles/${f}`))).toBe(true);
-      expect(ASSET_FILES_INDEX[f]).toBeDefined();
+      expect(
+        existsSync(path.resolve(process.cwd(), `test_aventura/assets/canon/infrastructure/${f}`))
+      ).toBe(true);
+      expect(resolveCanonicalAssetUrl(f)).toBeDefined();
     }
 
     const platformPng = decodePngRgba(
-      'test_aventura/assets/tiles/poke_bridge_silence_deck_platform.png'
+      'test_aventura/assets/canon/infrastructure/poke_bridge_silence_deck_platform.png'
     );
-    const deckLPng = decodePngRgba('test_aventura/assets/tiles/poke_bridge_silence_deck_l.png');
-    const deckBPng = decodePngRgba('test_aventura/assets/tiles/poke_bridge_silence_deck_b.png');
-    const deckBlPng = decodePngRgba('test_aventura/assets/tiles/poke_bridge_silence_deck_bl.png');
+    const deckLPng = decodePngRgba(
+      'test_aventura/assets/canon/infrastructure/poke_bridge_silence_deck_l.png'
+    );
+    const deckBPng = decodePngRgba(
+      'test_aventura/assets/canon/infrastructure/poke_bridge_silence_deck_b.png'
+    );
+    const deckBlPng = decodePngRgba(
+      'test_aventura/assets/canon/infrastructure/poke_bridge_silence_deck_bl.png'
+    );
 
     expect(Buffer.compare(deckLPng.rgba, platformPng.rgba)).not.toBe(0);
     expect(Buffer.compare(deckBPng.rgba, platformPng.rgba)).not.toBe(0);
     expect(Buffer.compare(deckBlPng.rgba, platformPng.rgba)).not.toBe(0);
 
-    const hTopPng = decodePngRgba('test_aventura/assets/tiles/poke_bridge_h_top.png');
-    const hBotPng = decodePngRgba('test_aventura/assets/tiles/poke_bridge_h_bot.png');
+    const hTopPng = decodePngRgba(
+      'test_aventura/assets/canon/infrastructure/poke_bridge_h_top.png'
+    );
+    const hBotPng = decodePngRgba(
+      'test_aventura/assets/canon/infrastructure/poke_bridge_h_bot.png'
+    );
     expect(countOpaqueNearBlackPixels(hTopPng), 'poke_bridge_h_top.png opaque black pixels').toBe(
       0
     );

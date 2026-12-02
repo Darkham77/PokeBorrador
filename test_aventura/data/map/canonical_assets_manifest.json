@@ -840,6 +840,41 @@
     "alphaKey": "transparent"
   },
   {
+    "id": "poke_safari_zone_gate",
+    "category": "buildings",
+    "name": "Fuchsia City Safari Zone Entrance Gate",
+    "sourceImage": "firered_fuchsia_city.png",
+    "sourceRect": {
+      "x": 360,
+      "y": 41,
+      "w": 96,
+      "h": 80
+    },
+    "tileDimensions": {
+      "w": 6,
+      "h": 5
+    },
+    "pixelDimensions": {
+      "w": 192,
+      "h": 160
+    },
+    "doorOffsets": [
+      {
+        "dx": 2,
+        "dy": 4
+      }
+    ],
+    "collisionMask": [
+      [1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1],
+      [1, 1, 0, 0, 1, 1]
+    ],
+    "runtimePath": "canon/buildings/poke_safari_zone_gate.png",
+    "alphaKey": "transparent"
+  },
+  {
     "id": "poke_fountain",
     "category": "props",
     "name": "Celadon Stone Water Fountain with Geyser",

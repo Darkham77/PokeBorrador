@@ -1,7 +1,11 @@
 import { describe, it, expect } from 'vitest';
 
 import { generateContinent } from '../../logic/map/continent/continentalEngine.ts';
-import { CELL_BIOME } from '../../types/map/kantoGridModel.ts';
+
+const CELL_BIOME = {
+  GRASS: 0,
+  MOUNTAIN_DIRT: 3
+} as const;
 
 describe('Procedural Mountain Cliffs & Autotiling Integrity', () => {
   it('verifies that procedural mountain massifs have cohesive geometry and 0 invalid 1-tile cutoffs', () => {

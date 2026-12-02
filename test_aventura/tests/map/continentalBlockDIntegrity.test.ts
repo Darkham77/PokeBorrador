@@ -284,10 +284,10 @@ describe('Block D: Organic Coastal Sculpting, League Apex, Route Meanders & Mari
 
   it('D5: resolves sea-rock URLs cleanly and compiles maritime rocks into worker packedBlit + mainland port', () => {
     expect(resolveTileUrl('poke_water_rocks_calm.png')).toBe(
-      '/test_aventura/assets/prefabs/water/poke_water_rocks_calm.png'
+      '/test_aventura/assets/canon/water/poke_water_rocks_calm.png'
     );
     expect(resolveTileUrl('poke_water_rock_foam.png')).toBe(
-      '/test_aventura/assets/tiles/elevation/brown/poke_water_rock_foam.png'
+      '/test_aventura/assets/canon/water/poke_water_rock_foam.png'
     );
 
     const out = executeFullWorkerGeneration({

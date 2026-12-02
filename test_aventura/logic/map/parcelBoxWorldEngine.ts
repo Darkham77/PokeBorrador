@@ -458,6 +458,47 @@ function carveCoastalBridgeBays(
   }
 }
 
+function connectLeaguePlateauStairApproaches(
+  board: WorldOccupancyBoard,
+  bp: ParcelRegionBlueprint,
+  placedStairs: readonly MountainStairLocation[],
+  pathGrid: boolean[][]
+): void {
+  const H = pathGrid.length;
+  const W = H > 0 ? pathGrid[0]!.length : 0;
+  for (const m of bp.massifs) {
+    if (!m.isLeaguePlateau) continue;
+    const city = bp.cities.find(
+      (c) =>
+        c.box.x >= m.box.x &&
+        c.box.y >= m.box.y &&
+        c.box.x + c.box.w <= m.box.x + m.box.w &&
+        c.box.y + c.box.h <= m.box.y + m.box.h
+    );
+    if (!city) continue;
+    const stair = placedStairs.find(
+      (st) => st.x >= m.box.x && st.x < m.box.x + m.box.w && st.y === m.box.y + m.box.h - 1
+    );
+    if (!stair) continue;
+
+    const topY = city.box.y + city.box.h - 1;
+    const botY = stair.y;
+    board.markZone({ x: stair.x - 1, y: topY, w: 4, h: botY - topY + 1 }, 'route_box');
+    for (let y = topY; y <= botY; y++) {
+      for (let dx = 0; dx <= 1; dx++) {
+        const px = stair.x + dx;
+        if (px < 0 || px >= W || y < 0 || y >= H) continue;
+        if (y < botY) {
+          pathGrid[y]![px] = true;
+          board.setOwner(px, y, 'road');
+        } else {
+          board.setOwner(px, y, 'mountain_stair');
+        }
+      }
+    }
+  }
+}
+
 function openSurfIslandBeachExits(
   board: WorldOccupancyBoard,
   cities: readonly CityParcelBlueprint[],
@@ -2390,8 +2431,8 @@ function sculptOrganicRegionTerrain(
         height: H
       });
 
-      // Support split north-to-south tunnel cliffs (e.g. Kanto Rock Tunnel across Route 10)
-      if (t.exit.y > maxY) {
+      // Support split distant tunnel cliffs (e.g. Kanto Rock Tunnel & Diglett's Cave)
+      if (t.exit.y > maxY || t.exit.y < minY || t.exit.x < minX || t.exit.x > maxX) {
         stampSplitTunnelExitRidge(t.exit.x, t.exit.y);
       }
 
@@ -2447,13 +2488,16 @@ function sculptOrganicRegionTerrain(
       eastBotInset
     });
 
-    placedStairs.push({ x: stairX, y: maxY, tier: 1 });
+    if (!m.omitStairs) {
+      placedStairs.push({ x: stairX, y: maxY, tier: 1 });
+    }
     caveIndex++;
     const caveNames = ['Cueva de la Sierra', 'Túnel Rocoso', 'Gruta Granito'] as const;
     caveSites.push({
-      x: caveX,
+      id: m.caveId,
+      x: m.caveX ?? caveX,
       y: maxY,
-      name: caveNames[(caveIndex - 1) % caveNames.length]!
+      name: m.caveName ?? caveNames[(caveIndex - 1) % caveNames.length]!
     });
   }
 
@@ -5776,7 +5820,7 @@ export function compileParcelBoxWorld(
     PORT_LAYOUT_VARIANTS[Math.abs(seed) % PORT_LAYOUT_VARIANTS.length]!;
   const pois: POINode[] = [];
   const regionalFlags: RegionalUniqueLandmarkFlags = {
-    powerPlantPlaced: false,
+    powerPlantPlaced: Boolean(canonicalSpec?.terrainOverrides.strictCanonicalGeography),
     metropolisCounter: Math.floor(rng() * 4),
     townCounter: Math.floor(rng() * 3)
   };
@@ -5795,7 +5839,12 @@ export function compileParcelBoxWorld(
       urbanPond: sculpted.urbanPondsByCity.get(cityBp.id),
       profile,
       portVariant: cityBp.hasPort ? portVariant : undefined,
-      pinnedLandmarks: cityOverride?.pinnedLandmarks
+      pinnedLandmarks: cityOverride?.pinnedLandmarks,
+      canonicalLayout: cityOverride?.canonicalLayout,
+      omitPokeMart: cityOverride?.omitPokeMart,
+      strictCanonicalRoster:
+        cityOverride?.strictCanonicalRoster ??
+        Boolean(canonicalSpec?.terrainOverrides.strictCanonicalGeography)
     });
     const harborPortWingBox: ParcelBoxRect | undefined = cityBp.hasPort
       ? buildHarborPortWingBox(cityBp.box, bp.portDockOrigin, size)
@@ -5808,11 +5857,12 @@ export function compileParcelBoxWorld(
     internalTrees.push(...composed.internalTrees);
   }
   openSurfIslandBeachExits(board, bp.cities, baseContinent, pathGrid);
+  connectLeaguePlateauStairApproaches(board, bp, baseContinent.placedStairs, pathGrid);
 
   // Harbor Port Dock landmark (canonical 7x6 Vermilion Gate) merged into harbor_city orthogonal polygon
   const portDockPoi: POINode = {
     id: 'port_harbor_dock',
-    name: 'Muelle del Puerto',
+    name: canonicalSpec?.portDisplayName ?? 'Muelle del Puerto',
     type: 'port_dock',
     footprint: { width: 7, height: 6 },
     terrainPreference: 'coast_water',
@@ -5856,10 +5906,27 @@ export function compileParcelBoxWorld(
       }
     }
     // Reserve clean open grassy cave glade (for tunnel caves keep apron tight so central rock spur stays intact)
+    const CAVE_COASTAL_WATER_SCAN_ROWS = 7 as const;
+    let waterLineY: number | null = null;
+    for (let sy = site.y + 1; sy <= Math.min(H - 1, site.y + CAVE_COASTAL_WATER_SCAN_ROWS); sy++) {
+      if (baseContinent.terrainMatrix[sy]?.[site.x] === 'water') {
+        waterLineY = sy;
+        break;
+      }
+    }
+    const apronH = waterLineY !== null ? Math.max(4, waterLineY - (site.y + 1)) : 4;
     const apronBox = site.transitPairId
-      ? { x: site.x - 2, y: site.y + 1, w: 5, h: 4 }
-      : { x: site.x - 3, y: site.y + 1, w: 9, h: 4 };
+      ? { x: site.x - 2, y: site.y + 1, w: 5, h: apronH }
+      : { x: site.x - 3, y: site.y + 1, w: 9, h: apronH };
     board.markZone(apronBox, 'port_box');
+    if (waterLineY !== null) {
+      for (let sy = site.y + 1; sy < waterLineY; sy++) {
+        if (baseContinent.terrainMatrix[sy]?.[site.x] !== 'water_deep') {
+          board.setOwner(site.x, sy, 'road');
+          pathGrid[sy]![site.x] = true;
+        }
+      }
+    }
   }
 
   // Reserve canonical 7x6 dock gate flanks while keeping the central 3-cell walkway (gx+2..gx+4, gy..gy+3) open
@@ -6246,6 +6313,7 @@ export function compileParcelBoxWorld(
       bp: canonicalBp,
       continent: finalContinent,
       pois,
+      edges,
       ledges,
       pathGrid,
       bridgeGrid,

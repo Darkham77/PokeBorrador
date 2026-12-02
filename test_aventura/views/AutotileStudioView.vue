@@ -9,7 +9,6 @@
  */
 
 import { ref, computed, watch, onMounted } from 'vue';
-import { useRouter } from 'vue-router';
 
 import AutotilePatchCard from '../components/studio/AutotilePatchCard.vue';
 import AutotileReportModal from '../components/studio/AutotileReportModal.vue';
@@ -27,6 +26,11 @@ import {
   type AutotileErrorReport,
   type MountainPatchSubtype
 } from '../types/map/autotileStudioTypes.ts';
+import type { AdventureSuiteToolId } from '../types/map/studioNavigationTypes.ts';
+
+const emit = defineEmits<{
+  (e: 'navigate', tool: AdventureSuiteToolId): void;
+}>();
 
 const DEFAULT_PATCH_INSPECTION_LIMIT = 48;
 const RANDOM_SEED_RANGE = 900000;
@@ -38,7 +42,6 @@ const PATCH_RADIUS_OPTIONS = [
   { radius: 3, label: '7×7 (Gran Macizo)' }
 ] as const;
 
-const router = useRouter();
 const store = useRegionalContinentStudioStore();
 
 const patchRadius = ref<1 | 2 | 3>(1); // 1 = 3x3, 2 = 5x5, 3 = 7x7 (default: 3x3)
@@ -274,7 +277,7 @@ const categoryLabels: Record<RealPatchCategory, string> = {
           type="button"
           class="back-btn"
           title="Volver a Continent Studio"
-          @click="router.push('/studio/continent')"
+          @click="emit('navigate', 'continent')"
         >
           <span class="emoji-inline">←</span> Continent Studio
         </button>

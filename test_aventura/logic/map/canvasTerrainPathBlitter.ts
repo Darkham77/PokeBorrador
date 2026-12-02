@@ -360,7 +360,17 @@ function addPoiCoreAnchors(poi: POINode, anchorKeys: Set<string>): void {
 
 function buildClippedPathAnchorSet(ctx: ClippedPathPolishContext): ReadonlySet<string> {
   const anchorKeys = new Set<string>(ctx.urbanRoadSet);
+  const b = ctx.subBounds;
+  const pad = 2;
   for (const poi of ctx.pois) {
+    if (
+      poi.gridX + poi.footprint.width + pad < b.minX ||
+      poi.gridX - pad > b.maxX ||
+      poi.gridY + poi.footprint.height + pad < b.minY ||
+      poi.gridY - pad > b.maxY
+    ) {
+      continue;
+    }
     addPoiCoreAnchors(poi, anchorKeys);
   }
   return anchorKeys;
@@ -439,11 +449,16 @@ function collectClippedComponent(
 }
 
 function pruneUnanchoredClippedSnippets(ctx: ClippedPathPolishContext): void {
-  const anchorKeys = buildClippedPathAnchorSet(ctx);
+  let anchorKeys: ReadonlySet<string> | null = null;
   const visited = new Set<string>();
   for (let y = ctx.subBounds.minY; y <= ctx.subBounds.maxY; y++) {
+    const row = ctx.pathGrid[y];
+    if (!row) continue;
     for (let x = ctx.subBounds.minX; x <= ctx.subBounds.maxX; x++) {
-      if (!ctx.pathGrid[y]?.[x] || visited.has(`${x}_${y}`)) continue;
+      if (!row[x] || visited.has(`${x}_${y}`)) continue;
+      if (anchorKeys === null) {
+        anchorKeys = buildClippedPathAnchorSet(ctx);
+      }
       const comp = collectClippedComponent(ctx, x, y, visited, anchorKeys);
       if (!comp.anchored && comp.cells.length < MIN_CLIPPED_SNIPPET_CELLS) {
         for (const pt of comp.cells) {
@@ -1085,33 +1100,39 @@ export function renderBaseTerrainAndCliffs(ctx: TerrainPathBlitContext): void {
   }
 
   // 3. Dirt Paths & Road Network (preserve POI-connected interurban trails & manual paths; prune detached/severed stubs)
-  const poiReachablePathKeys = new Set<string>();
-  const pathSeedQueue: { readonly x: number; readonly y: number }[] = [];
+  const poiReachablePathKeys = new Set<number>();
+  const pathSeedQueue: number[] = [];
   for (const poi of pois) {
     const minPx = Math.max(allocBounds.minX, poi.gridX - 1);
     const maxPx = Math.min(allocBounds.maxX, poi.gridX + poi.footprint.width);
     const minPy = Math.max(allocBounds.minY, poi.gridY - 1);
     const maxPy = Math.min(allocBounds.maxY, poi.gridY + poi.footprint.height);
+    if (minPx > maxPx || minPy > maxPy) continue;
     for (let pr = minPy; pr <= maxPy; pr++) {
+      const uRow = unifiedPathGrid[pr];
+      const brRow = bridgeGrid?.[pr];
+      const rowBase = pr * W;
       for (let pc = minPx; pc <= maxPx; pc++) {
-        if (!unifiedPathGrid[pr]?.[pc] && !bridgeGrid?.[pr]?.[pc]) continue;
-        const key = `${pc}_${pr}`;
+        if (!uRow?.[pc] && !brRow?.[pc]) continue;
+        const key = rowBase + pc;
         if (poiReachablePathKeys.has(key)) continue;
         poiReachablePathKeys.add(key);
-        pathSeedQueue.push({ x: pc, y: pr });
+        pathSeedQueue.push(key);
       }
     }
   }
   for (let qi = 0; qi < pathSeedQueue.length; qi++) {
-    const cur = pathSeedQueue[qi]!;
+    const curKey = pathSeedQueue[qi]!;
+    const cx = curKey % W;
+    const cy = Math.floor(curKey / W);
     for (const [dx, dy] of [
       [1, 0],
       [-1, 0],
       [0, 1],
       [0, -1]
     ] as const) {
-      const nx = cur.x + dx;
-      const ny = cur.y + dy;
+      const nx = cx + dx;
+      const ny = cy + dy;
       if (
         nx < allocBounds.minX ||
         nx > allocBounds.maxX ||
@@ -1127,29 +1148,35 @@ export function renderBaseTerrainAndCliffs(ctx: TerrainPathBlitContext): void {
       ) {
         continue;
       }
-      const key = `${nx}_${ny}`;
+      const key = ny * W + nx;
       if (poiReachablePathKeys.has(key)) continue;
       poiReachablePathKeys.add(key);
-      pathSeedQueue.push({ x: nx, y: ny });
+      pathSeedQueue.push(key);
     }
   }
 
   const isPavedSector = (r: number, c: number): boolean => {
-    if (urbanRoadSet.has(`${c}_${r}`)) return true;
+    if (poiReachablePathKeys.has(r * W + c)) return true;
     if (options?.manualPathGrid?.[r]?.[c]) return true;
-    return poiReachablePathKeys.has(`${c}_${r}`);
+    return urbanRoadSet.has(`${c}_${r}`);
   };
 
   for (let r = allocBounds.minY; r <= allocBounds.maxY; r++) {
+    const uRow = unifiedPathGrid[r];
+    if (!uRow) continue;
+    const tRow = continent.terrainMatrix[r];
+    const bRow = buildingFootprintMask[r];
+    const occRow = continent.resolvedMountain.occupiedFootCells[r];
     for (let c = allocBounds.minX; c <= allocBounds.maxX; c++) {
+      if (!uRow[c]) continue;
+      const terr = tRow?.[c];
       if (
-        (continent.terrainMatrix[r]?.[c] !== 'grass' &&
-          continent.terrainMatrix[r]?.[c] !== 'sand') ||
-        buildingFootprintMask[r]?.[c] ||
-        continent.resolvedMountain.occupiedFootCells[r]?.[c] ||
+        (terr !== 'grass' && terr !== 'sand') ||
+        bRow?.[c] ||
+        occRow?.[c] ||
         !isPavedSector(r, c)
       ) {
-        if (unifiedPathGrid[r]) unifiedPathGrid[r]![c] = false;
+        uRow[c] = false;
       }
     }
   }
@@ -1428,14 +1455,17 @@ export function renderBaseTerrainAndCliffs(ctx: TerrainPathBlitContext): void {
     }
   };
 
-  for (let r = renderBounds.minY; r <= renderBounds.maxY; r++) {
-    for (let c = renderBounds.minX; c <= renderBounds.maxX; c++) {
-      renderCellCliffs(r, c);
+  const vis = options?.layerVisibility;
+  if (!vis || vis.cliffs) {
+    for (let r = renderBounds.minY; r <= renderBounds.maxY; r++) {
+      for (let c = renderBounds.minX; c <= renderBounds.maxX; c++) {
+        renderCellCliffs(r, c);
+      }
     }
   }
 
   // 4b. Procedural Jumpable Route Ledges
-  if (options?.ledges) {
+  if ((!vis || vis.paths) && options?.ledges) {
     for (const run of options.ledges) {
       for (const t of run.tiles) {
         if (isCoordInsideBounds(t.x, t.y, renderBounds) && !buildingFootprintMask[t.y]?.[t.x]) {

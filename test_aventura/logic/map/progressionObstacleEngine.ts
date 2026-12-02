@@ -126,9 +126,24 @@ export function generateProgressionObstacles(
     }
   }
 
+  const isRouteGateZone = (x: number, y: number): boolean =>
+    pois.some(
+      (p) =>
+        p.type === 'route_gate' &&
+        x >= p.gridX - 1 &&
+        x <= p.gridX + p.footprint.width &&
+        y >= p.gridY - 1 &&
+        y <= p.gridY + p.footprint.height
+    );
+
   const isCellValidGround = (x: number, y: number): boolean => {
     if (x < 3 || x >= W - 3 || y < 3 || y >= H - 3) return false;
     if (excluded[y]![x]) return false;
+    if (pathGrid[y]?.[x]) return false;
+    const pathBridgeV = Boolean(pathGrid[y - 1]?.[x] && pathGrid[y + 1]?.[x]);
+    const pathBridgeH = Boolean(pathGrid[y]?.[x - 1] && pathGrid[y]?.[x + 1]);
+    if (pathBridgeV || pathBridgeH) return false;
+    if (isRouteGateZone(x, y)) return false;
     if ((continent.heightmap[y]?.[x] ?? 0) !== 0) return false;
     if (continent.terrainMatrix[y]?.[x] !== 'grass') return false;
     if (continent.resolvedMountain.occupiedFootCells[y]?.[x]) return false;

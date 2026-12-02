@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { resolveAssetWebPath } from '../../logic/map/assetWebPathResolver.ts';
 import { scanContinentAutotileDefects } from '../../logic/map/autotileDefectScanner.ts';
+import { resolveCanonicalAssetUrl } from '../../logic/map/canonicalAssetsRegistry.ts';
 import { generateParcelBoxWorld } from '../../logic/map/parcelBoxWorldEngine.ts';
 import { resolveRegionalClimateProfile } from '../../logic/map/parcelClimateProfiles.ts';
 import { buildFreeParcelRegion } from '../../logic/map/parcelFreeLayout256.ts';
@@ -524,7 +524,7 @@ describe('Block 5 Phase A: Parcel Boxes, Named Sea Routes, Deep-Water Rocks & Wa
       for (const s of seaSwimmers) {
         expect(world.continent.terrainMatrix[s.y]?.[s.x]).toBe('water');
         expect(s.prefabFile).toContain('_water_');
-        expect(resolveAssetWebPath(s.prefabFile)).toBeDefined();
+        expect(resolveCanonicalAssetUrl(s.prefabFile)).toBeDefined();
       }
     }
   });

@@ -104,6 +104,9 @@ export function validateCanonicalRegionSpec(spec: CanonicalRegionSpec): void {
   }
   for (const massif of blueprint.massifs) {
     assertBoxInBounds(presetId, 'massif', massif.box, size, false);
+    if (massif.caveId) {
+      validNodeIds.add(massif.caveId);
+    }
     if (massif.tunnel) {
       validNodeIds.add(massif.tunnel.entry.cityId);
       validNodeIds.add(massif.tunnel.exit.cityId);
@@ -139,12 +142,12 @@ export function validateCanonicalRegionSpec(spec: CanonicalRegionSpec): void {
   }
 
   for (const sea of seaRoutes) {
-    if (!cityIds.has(sea.fromCityId)) {
+    if (!validNodeIds.has(sea.fromCityId)) {
       throw new Error(
         `[canonicalSpecValidator] Preset "${presetId}" sea route "${sea.id}" references unknown fromCityId "${sea.fromCityId}".`
       );
     }
-    if (!cityIds.has(sea.toCityId)) {
+    if (!validNodeIds.has(sea.toCityId)) {
       throw new Error(
         `[canonicalSpecValidator] Preset "${presetId}" sea route "${sea.id}" references unknown toCityId "${sea.toCityId}".`
       );

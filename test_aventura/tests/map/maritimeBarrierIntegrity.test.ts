@@ -16,7 +16,7 @@ import path from 'node:path';
 import sharp from 'sharp';
 import { describe, it, expect } from 'vitest';
 
-import { resolveAssetWebPath } from '../../logic/map/assetWebPathResolver.ts';
+import { resolveCanonicalAssetUrl } from '../../logic/map/canonicalAssetsRegistry.ts';
 import { executeRegionalGenerationJob } from '../../logic/map/continentGenerator.worker.ts';
 import { floodFillGrid, type GridPoint } from '../../logic/utils/gridBfsUtils.ts';
 
@@ -33,17 +33,12 @@ const TEST_DIMENSIONS = [128, 256, 400] as const;
 const MULTI_SEED_TEST_TIMEOUT_MS = 240_000 as const;
 
 const MARITIME_ROCK_FILES = [
-  'test_aventura/assets/prefabs/water/poke_water_rocks_calm.png',
-  'test_aventura/assets/tiles/poke_water_rocks_calm.png',
-  'test_aventura/assets/tiles/elevation/brown/poke_water_rock_foam.png',
-  'test_aventura/assets/tiles/elevation/gray/poke_water_rock_foam.png',
-  'test_aventura/assets/tiles/elevation/rock_tier/poke_water_rock_foam.png'
+  'test_aventura/assets/canon/water/poke_water_rocks_calm.png',
+  'test_aventura/assets/canon/water/poke_water_rock_foam.png'
 ] as const;
 
 const YELLOW_OAK_FILES = [
-  'test_aventura/assets/essentials/prefabs/vegetation/poke_tree_oak_yellow.png',
-  'test_aventura/assets/prefabs/poke_tree_oak_yellow.png',
-  'test_aventura/assets/prefabs/vegetation/poke_tree_oak_yellow.png'
+  'test_aventura/assets/canon/vegetation/poke_tree_oak_yellow.png'
 ] as const;
 
 function computeOceanMask(
@@ -151,17 +146,17 @@ describe('FireRed Maritime Rock Assets & Coastal Hermetic Sealing', () => {
   });
 
   it('resolves poke_fence_wood_v.png and distinct shallow/deep water tiles + transition overlays cleanly', () => {
-    const resolved = resolveAssetWebPath('poke_fence_wood_v.png');
-    expect(resolved, 'poke_fence_wood_v.png must resolve in assetFilesIndex').toBeDefined();
+    const resolved = resolveCanonicalAssetUrl('poke_fence_wood_v.png');
+    expect(resolved, 'poke_fence_wood_v.png must resolve in canonicalAssetsManifest').toBeDefined();
     const relFromRoot = resolved!.replace(/^\/+/, '');
     const diskPath = path.resolve(ROOT_DIR, relFromRoot);
     expect(fs.existsSync(diskPath), `Resolved asset missing on disk: ${diskPath}`).toBe(true);
 
     const shallowBuf = fs.readFileSync(
-      path.resolve(ROOT_DIR, 'test_aventura/assets/tiles/water/poke_water_ocean_center.png')
+      path.resolve(ROOT_DIR, 'test_aventura/assets/canon/water/poke_water_ocean_center.png')
     );
     const deepBuf = fs.readFileSync(
-      path.resolve(ROOT_DIR, 'test_aventura/assets/tiles/water/poke_water_deep.png')
+      path.resolve(ROOT_DIR, 'test_aventura/assets/canon/water/poke_water_deep.png')
     );
     expect(
       shallowBuf.equals(deepBuf),
@@ -183,7 +178,7 @@ describe('FireRed Maritime Rock Assets & Coastal Hermetic Sealing', () => {
       'poke_water_deep_inner_br.png'
     ];
     for (const overlayName of deepOverlays) {
-      const overlayUrl = resolveAssetWebPath(overlayName);
+      const overlayUrl = resolveCanonicalAssetUrl(overlayName);
       expect(overlayUrl, `${overlayName} must resolve in assetFilesIndex`).toBeDefined();
       const overlayDisk = path.resolve(ROOT_DIR, overlayUrl!.replace(/^\/+/, ''));
       expect(fs.existsSync(overlayDisk), `${overlayName} missing on disk`).toBe(true);

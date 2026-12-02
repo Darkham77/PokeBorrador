@@ -45,6 +45,7 @@ import type { TileBlitInstruction } from '../../types/map/autotileStudioTypes.ts
 import { PACKED_BLIT_STRIDE, type PackedMapBlitPayload } from '../../types/map/continentTypes.ts';
 import type { POINode, SettlementBuilding } from '../../types/map/poiTypes.ts';
 import type { GroundItemPlacement } from '../../types/map/routeDesignTypes.ts';
+import type { MapLayerVisibilityRecord } from '../../types/map/studioEditorTypes.ts';
 import { clampDirtyBounds, expandDirtyBounds } from '../utils/gridGeometryUtils.ts';
 import { collectStandingDepthEntities } from './canvasDepthEntityCollector.ts';
 import { renderBaseTerrainAndCliffs } from './canvasTerrainPathBlitter.ts';
@@ -111,7 +112,7 @@ function writeMountainPreviewPixel(
   buffer[idx + 3] = RGBA_ALPHA_OPAQUE;
 }
 
-function writeCellPreviewPixel(
+export function writeCellPreviewPixel(
   buffer: Uint8ClampedArray,
   idx: number,
   continent: ContinentMapResult,
@@ -216,6 +217,7 @@ export interface BuildMapBlitOptions {
   readonly routeNetwork?: ResolvedRouteNetworkResult;
   readonly bounds?: DirtyTileBounds;
   readonly manualPathGrid?: readonly (readonly boolean[])[];
+  readonly layerVisibility?: MapLayerVisibilityRecord;
 }
 
 type AreaReservationFn = (bx: number, by: number, bw: number, bh: number) => void;
@@ -451,11 +453,17 @@ function emitAllMapBlitLayers(ctx: EmitMapLayersContext): void {
     options
   });
 
+  const vis = options?.layerVisibility;
+
   // 4.5 Ground Decal Overlays (Cycling Road asphalt lanes beneath entities)
-  renderGroundDecalProps(continent, buildingFootprintMask, wilderness, addBlit, emitBounds);
+  if (!vis || vis.paths) {
+    renderGroundDecalProps(continent, buildingFootprintMask, wilderness, addBlit, emitBounds);
+  }
 
   // 5. Tall Grass Encounter Fields
-  renderTallGrassLayer(continent, buildingFootprintMask, wilderness, addBlit, emitBounds);
+  if (!vis || vis.trees) {
+    renderTallGrassLayer(continent, buildingFootprintMask, wilderness, addBlit, emitBounds);
+  }
 
   // 6. Unified 2.5D Depth (Y = Z) Standing Entities Pass
   const unifiedPathGrid: boolean[][] = Array.from({ length: H }, (): boolean[] => []);

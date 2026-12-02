@@ -27,6 +27,7 @@ import type {
   MountainMassifSpec,
   ParcelRegionBlueprint,
   RouteGateSpec,
+  RouteJunctionSpec,
   RouteParcelBlueprint
 } from '../../logic/map/parcelRegionLayouts.ts';
 import {
@@ -236,7 +237,7 @@ function buildKantoCities(): readonly CityParcelBlueprint[] {
       isSurfOnly: false,
       progressionIndex: 8,
       tier: 4,
-      gateways: { west: 14, east: 14, south: 18 }
+      gateways: { north: 18, west: 14, east: 14, south: 18 }
     },
     {
       id: 'cinnabar',
@@ -331,7 +332,8 @@ function buildKantoCityOverrides(): ReadonlyMap<DisplayText, CanonicalCityOverri
           'verdanturf_fork_hamlet',
           'coastal_azure',
           makeGenome({ fenceStyle: 'wood_rail' })
-        )
+        ),
+        canonicalLayout: 'bills_house'
       }
     ],
     [
@@ -385,7 +387,8 @@ function buildKantoCityOverrides(): ReadonlyMap<DisplayText, CanonicalCityOverri
             fenceStyle: 'white_picket'
           })
         ),
-        pinnedLandmarks: ['dept_store', 'game_corner', 'condo']
+        pinnedLandmarks: ['dept_store', 'game_corner', 'condo'],
+        omitPokeMart: true
       }
     ],
     [
@@ -528,6 +531,86 @@ function buildKantoGates(): readonly RouteGateSpec[] {
       width: 6,
       height: 6,
       facing: 'south'
+    },
+    {
+      id: 'gate_r11_r12',
+      name: 'Caseta Ruta 11 · Puente Silencio',
+      x: 302,
+      y: 228,
+      width: 8,
+      height: 5,
+      facing: 'east'
+    },
+    {
+      id: 'gate_r15_fuchsia',
+      name: 'Caseta Ruta 15 · Entrada Este Fucsia',
+      x: 260,
+      y: 298,
+      width: 8,
+      height: 5,
+      facing: 'east'
+    },
+    {
+      id: 'gate_league_reception',
+      name: 'Caseta Recepción Liga Pokémon (Rutas 22–23)',
+      x: 32,
+      y: 158,
+      width: 6,
+      height: 6,
+      facing: 'south'
+    }
+  ];
+}
+
+function buildKantoJunctions(): readonly RouteJunctionSpec[] {
+  return [
+    {
+      id: 'junction_r2_north',
+      name: 'Cruce Ruta 2 (Bosque Verde · Cueva Diglett)',
+      x: 94,
+      y: 82
+    },
+    {
+      id: 'junction_r9_r10',
+      name: 'Cruce Rutas 9–10 (Río Central Eléctrica)',
+      x: 316,
+      y: 66
+    },
+    {
+      id: 'junction_r11_r12',
+      name: 'Cruce Rutas 11–12 (Snorlax · Puente Silencio)',
+      x: 328,
+      y: 230
+    },
+    {
+      id: 'junction_r12_r13',
+      name: 'Cruce Rutas 12–13 (Fin Puente Silencio)',
+      x: 330,
+      y: 274
+    },
+    {
+      id: 'junction_r13_r14',
+      name: 'Cruce Rutas 13–14',
+      x: 304,
+      y: 288
+    },
+    {
+      id: 'junction_r14_r15',
+      name: 'Cruce Rutas 14–15',
+      x: 296,
+      y: 300
+    },
+    {
+      id: 'junction_r19_r20',
+      name: 'Cruce Rutas 19–20 (Mar del Sur)',
+      x: 234,
+      y: 362
+    },
+    {
+      id: 'junction_r24_r25',
+      name: 'Cruce Rutas 24–25 (Norte Puente Pepita)',
+      x: 230,
+      y: 28
     }
   ];
 }
@@ -609,11 +692,39 @@ function buildKantoMassifs(): readonly MountainMassifSpec[] {
       }
     },
     {
-      // Cerulean Cave northern ridge
+      // Cerulean Cave northern ridge (Mewtwo's Cave — Surf-only via NW Cerulean canal)
       box: { x: 192, y: 24, w: 20, h: 18 },
       stairX: 206,
       isLeaguePlateau: false,
-      massifArchetype: 'stepped_plateau'
+      massifArchetype: 'stepped_plateau',
+      caveId: 'cerulean_cave',
+      caveName: 'Cueva Celeste (Cueva de Mewtwo)',
+      caveX: 202,
+      omitStairs: true
+    },
+    {
+      // Diglett's Cave subterranean tunnel linking East Route 2 (Pewter) <-> NW Route 11 (Vermilion)
+      box: { x: 106, y: 71, w: 12, h: 9 },
+      stairX: 111,
+      isLeaguePlateau: false,
+      massifArchetype: 'stepped_plateau',
+      tunnel: {
+        pairId: 'digletts_cave',
+        entry: {
+          x: 111,
+          y: 79,
+          cityId: 'pewter',
+          label: 'Cueva Diglett (Norte · Ruta 2)'
+        },
+        exit: {
+          x: 256,
+          y: 217,
+          cityId: 'vermilion',
+          label: 'Cueva Diglett (Sur · Ruta 11)'
+        },
+        dividerMinX: 1,
+        dividerMaxX: 0
+      }
     },
     {
       // Seafoam Islands (Route 20) — Twin-peak Articuno Cave archipelago
@@ -697,18 +808,49 @@ function buildKantoRoutes(): {
     ),
     reg(
       {
-        id: 'kanto_r2_north',
+        id: 'kanto_r2_forest_exit',
         fromId: 'gate_viridian_north',
+        toId: 'junction_r2_north',
+        routeNumber: 2,
+        personality: 'classic_meadow',
+        segments: [{ x: 86, y: 80, w: 18, h: 6 }],
+        pathWaypoints: [
+          { x: 94, y: 86 },
+          { x: 94, y: 82 }
+        ]
+      },
+      'Ruta 2 (Salida Norte Bosque Verde)'
+    ),
+    reg(
+      {
+        id: 'kanto_r2_north',
+        fromId: 'junction_r2_north',
         toId: 'pewter',
         routeNumber: 2,
         personality: 'forest_fork',
-        segments: [{ x: 86, y: 66, w: 18, h: 20 }],
+        segments: [{ x: 86, y: 66, w: 18, h: 14 }],
         pathWaypoints: [
-          { x: 94, y: 86 },
+          { x: 94, y: 82 },
           { x: 94, y: 66 }
         ]
       },
       'Ruta 2 (Norte) · Acceso Plateada'
+    ),
+    reg(
+      {
+        id: 'kanto_r2_diglett',
+        fromId: 'junction_r2_north',
+        toId: 'digletts_cave_entry',
+        routeNumber: 2,
+        personality: 'classic_meadow',
+        segments: [{ x: 104, y: 80, w: 14, h: 8 }],
+        pathWaypoints: [
+          { x: 94, y: 82 },
+          { x: 111, y: 82 },
+          { x: 111, y: 80 }
+        ]
+      },
+      'Ruta 2 (Este) · Acceso Cueva Diglett'
     ),
     reg(
       {
@@ -749,22 +891,33 @@ function buildKantoRoutes(): {
     ),
     reg(
       {
-        id: 'kanto_r24_25',
+        id: 'kanto_r24',
         fromId: 'cerulean',
-        toId: 'bills_house',
+        toId: 'junction_r24_r25',
         routeNumber: 24,
         personality: 'river_crossing',
-        segments: [
-          { x: 214, y: 20, w: 28, h: 46 },
-          { x: 242, y: 20, w: 58, h: 18 }
-        ],
+        segments: [{ x: 214, y: 20, w: 28, h: 46 }],
         pathWaypoints: [
           { x: 230, y: 66 },
+          { x: 230, y: 28 }
+        ]
+      },
+      'Ruta 24 · Puente Pepita'
+    ),
+    reg(
+      {
+        id: 'kanto_r25',
+        fromId: 'junction_r24_r25',
+        toId: 'bills_house',
+        routeNumber: 25,
+        personality: 'flower_gardens',
+        segments: [{ x: 242, y: 20, w: 58, h: 18 }],
+        pathWaypoints: [
           { x: 230, y: 28 },
           { x: 300, y: 28 }
         ]
       },
-      'Rutas 24–25 · Puente Pepita y Cabo Celeste'
+      'Ruta 25 · Cabo Celeste'
     ),
     reg(
       {
@@ -773,13 +926,13 @@ function buildKantoRoutes(): {
         toId: 'gate_saffron_north',
         routeNumber: 5,
         personality: 'cascading_ledges',
-        segments: [{ x: 222, y: 92, w: 18, h: 40 }],
+        segments: [{ x: 220, y: 92, w: 22, h: 40 }],
         pathWaypoints: [
           { x: 230, y: 92 },
           { x: 230, y: 132 }
         ]
       },
-      'Ruta 5 · Guardería y Azafrán'
+      'Ruta 5 · Guardería Pokémon'
     ),
     reg(
       {
@@ -888,26 +1041,44 @@ function buildKantoRoutes(): {
     ),
     reg(
       {
-        id: 'kanto_r9_10n',
+        id: 'kanto_r9',
         fromId: 'cerulean',
-        toId: 'rock_tunnel_entry',
+        toId: 'junction_r9_r10',
         routeNumber: 9,
         personality: 'mountain_pass',
         segments: [
-          { x: 248, y: 62, w: 68, h: 20 },
-          { x: 316, y: 62, w: 28, h: 24 }
+          { x: 248, y: 66, w: 50, h: 16 },
+          { x: 292, y: 62, w: 46, h: 6 }
         ],
         pathWaypoints: [
           { x: 248, y: 78 },
           { x: 292, y: 78 },
           { x: 292, y: 66 },
-          { x: 339, y: 66 },
-          { x: 339, y: 83 },
+          { x: 316, y: 66 }
+        ]
+      },
+      'Ruta 9 · Camino Rocoso'
+    ),
+    reg(
+      {
+        id: 'kanto_r10n',
+        fromId: 'junction_r9_r10',
+        toId: 'rock_tunnel_entry',
+        routeNumber: 10,
+        personality: 'mountain_pass',
+        segments: [
+          { x: 326, y: 68, w: 12, h: 14 },
+          { x: 316, y: 81, w: 22, h: 9 }
+        ],
+        pathWaypoints: [
+          { x: 316, y: 66 },
+          { x: 334, y: 66 },
+          { x: 334, y: 83 },
           { x: 321, y: 83 },
           { x: 321, y: 81 }
         ]
       },
-      'Rutas 9–10 · Acceso Túnel Roca'
+      'Ruta 10 (Norte) · Túnel Roca'
     ),
     reg(
       {
@@ -931,16 +1102,46 @@ function buildKantoRoutes(): {
       {
         id: 'kanto_r11',
         fromId: 'vermilion',
-        toId: 'lavender',
+        toId: 'gate_r11_r12',
         routeNumber: 11,
         personality: 'classic_meadow',
-        segments: [{ x: 248, y: 222, w: 68, h: 18 }],
+        segments: [{ x: 248, y: 224, w: 54, h: 16 }],
         pathWaypoints: [
           { x: 248, y: 230 },
-          { x: 328, y: 230 }
+          { x: 302, y: 230 }
         ]
       },
       'Ruta 11 · Paseo Carmín'
+    ),
+    reg(
+      {
+        id: 'kanto_r11_diglett',
+        fromId: 'vermilion',
+        toId: 'digletts_cave_exit',
+        routeNumber: 11,
+        personality: 'classic_meadow',
+        segments: [{ x: 248, y: 218, w: 16, h: 6 }],
+        pathWaypoints: [
+          { x: 256, y: 230 },
+          { x: 256, y: 218 }
+        ]
+      },
+      'Ruta 11 (Noroeste) · Cueva Diglett'
+    ),
+    reg(
+      {
+        id: 'kanto_r11_gate_link',
+        fromId: 'gate_r11_r12',
+        toId: 'junction_r11_r12',
+        routeNumber: 11,
+        personality: 'classic_meadow',
+        segments: [{ x: 310, y: 226, w: 6, h: 10 }],
+        pathWaypoints: [
+          { x: 310, y: 230 },
+          { x: 328, y: 230 }
+        ]
+      },
+      'Acceso Ruta 11 · Puente Silencio'
     ),
     reg(
       {
@@ -959,40 +1160,29 @@ function buildKantoRoutes(): {
     ),
     reg(
       {
-        id: 'kanto_r12_15',
+        id: 'kanto_r12_north',
         fromId: 'gate_route12_north',
-        toId: 'fuchsia',
+        toId: 'junction_r11_r12',
         routeNumber: 12,
         personality: 'coastal_breeze',
-        segments: [
-          { x: 316, y: 182, w: 38, h: 98 },
-          { x: 318, y: 280, w: 36, h: 12 },
-          { x: 252, y: 292, w: 102, h: 18 }
-        ],
+        segments: [{ x: 316, y: 182, w: 38, h: 50 }],
         pathWaypoints: [
           { x: 326, y: 182 },
           { x: 326, y: 198 },
           { x: 342, y: 198 },
           { x: 342, y: 212 },
           { x: 328, y: 212 },
-          { x: 328, y: 232 },
-          { x: 344, y: 232 },
-          { x: 344, y: 254 },
-          { x: 330, y: 254 },
-          { x: 330, y: 300 },
-          { x: 252, y: 300 }
+          { x: 328, y: 230 }
         ],
         coastalBridge: {
           orientation: 'vertical',
           morphology: 'lavender_fork_t',
-          waterBox: { x: 316, y: 188, w: 38, h: 80 },
+          waterBox: { x: 316, y: 188, w: 38, h: 44 },
           oceanFlank: 'east',
           bridgeStyle: 'silence_wood',
           restingDecks: [
             { x: 344, y: 202, w: 4, h: 4, kind: 'resting_deck', anchorSide: 'east' },
-            { x: 324, y: 218, w: 4, h: 4, kind: 'resting_deck', anchorSide: 'west' },
-            { x: 346, y: 240, w: 4, h: 4, kind: 'resting_deck', anchorSide: 'east' },
-            { x: 326, y: 258, w: 4, h: 4, kind: 'resting_deck', anchorSide: 'west' }
+            { x: 324, y: 218, w: 4, h: 4, kind: 'resting_deck', anchorSide: 'west' }
           ],
           branchBridgeWaypoints: [
             { x: 328, y: 230 },
@@ -1000,7 +1190,100 @@ function buildKantoRoutes(): {
           ]
         }
       },
-      'Rutas 12–15 · Puente Silencio y Costa Este'
+      'Ruta 12 (Norte) · Puente Silencio'
+    ),
+    reg(
+      {
+        id: 'kanto_r12_south',
+        fromId: 'junction_r11_r12',
+        toId: 'junction_r12_r13',
+        routeNumber: 12,
+        personality: 'coastal_breeze',
+        segments: [{ x: 316, y: 232, w: 38, h: 42 }],
+        pathWaypoints: [
+          { x: 328, y: 230 },
+          { x: 328, y: 232 },
+          { x: 344, y: 232 },
+          { x: 344, y: 254 },
+          { x: 330, y: 254 },
+          { x: 330, y: 274 }
+        ],
+        coastalBridge: {
+          orientation: 'vertical',
+          morphology: 'zig_zag_stepped',
+          waterBox: { x: 316, y: 232, w: 38, h: 36 },
+          oceanFlank: 'east',
+          bridgeStyle: 'silence_wood',
+          restingDecks: [
+            { x: 346, y: 240, w: 4, h: 4, kind: 'resting_deck', anchorSide: 'east' },
+            { x: 326, y: 258, w: 4, h: 4, kind: 'resting_deck', anchorSide: 'west' }
+          ]
+        }
+      },
+      'Ruta 12 (Sur) · Puente Silencio'
+    ),
+    reg(
+      {
+        id: 'kanto_r13',
+        fromId: 'junction_r12_r13',
+        toId: 'junction_r13_r14',
+        routeNumber: 13,
+        personality: 'coastal_breeze',
+        segments: [{ x: 300, y: 274, w: 52, h: 14 }],
+        pathWaypoints: [
+          { x: 330, y: 274 },
+          { x: 330, y: 280 },
+          { x: 304, y: 280 },
+          { x: 304, y: 288 }
+        ]
+      },
+      'Ruta 13 · Laberinto de Cercas'
+    ),
+    reg(
+      {
+        id: 'kanto_r14',
+        fromId: 'junction_r13_r14',
+        toId: 'junction_r14_r15',
+        routeNumber: 14,
+        personality: 'coastal_breeze',
+        segments: [{ x: 296, y: 288, w: 22, h: 22 }],
+        pathWaypoints: [
+          { x: 304, y: 288 },
+          { x: 304, y: 300 },
+          { x: 296, y: 300 }
+        ]
+      },
+      'Ruta 14 · Costa Acantilada'
+    ),
+    reg(
+      {
+        id: 'kanto_r15',
+        fromId: 'junction_r14_r15',
+        toId: 'gate_r15_fuchsia',
+        routeNumber: 15,
+        personality: 'cascading_ledges',
+        segments: [{ x: 268, y: 294, w: 28, h: 16 }],
+        pathWaypoints: [
+          { x: 296, y: 300 },
+          { x: 268, y: 300 }
+        ]
+      },
+      'Ruta 15 · Camino a Fucsia'
+    ),
+    reg(
+      {
+        id: 'kanto_r15_gate_link',
+        fromId: 'gate_r15_fuchsia',
+        toId: 'fuchsia',
+        routeNumber: 15,
+        personality: 'classic_meadow',
+        segments: [{ x: 252, y: 294, w: 8, h: 16 }],
+        pathWaypoints: [
+          { x: 260, y: 300 },
+          { x: 252, y: 300 }
+        ]
+      },
+      'Acceso Este Fucsia'
     ),
     reg(
       {
@@ -1025,12 +1308,15 @@ function buildKantoRoutes(): {
         routeNumber: 17,
         personality: 'coastal_breeze',
         segments: [
+          { x: 122, y: 152, w: 4, h: 12 },
           { x: 122, y: 164, w: 16, h: 146 },
           { x: 138, y: 292, w: 48, h: 16 }
         ],
         pathWaypoints: [
-          { x: 126, y: 160 },
-          { x: 130, y: 160 },
+          { x: 125, y: 158 },
+          { x: 123, y: 158 },
+          { x: 123, y: 166 },
+          { x: 130, y: 166 },
           { x: 130, y: 300 },
           { x: 186, y: 300 }
         ],
@@ -1062,22 +1348,35 @@ function buildKantoRoutes(): {
     ),
     reg(
       {
-        id: 'kanto_r22_23s',
+        id: 'kanto_r22',
         fromId: 'viridian',
-        toId: 'victory_road_entry',
+        toId: 'gate_league_reception',
         routeNumber: 22,
         personality: 'mountain_pass',
-        segments: [
-          { x: 28, y: 162, w: 50, h: 18 },
-          { x: 28, y: 108, w: 18, h: 54 }
-        ],
+        segments: [{ x: 28, y: 164, w: 50, h: 16 }],
         pathWaypoints: [
           { x: 78, y: 170 },
           { x: 34, y: 170 },
+          { x: 34, y: 164 }
+        ]
+      },
+      'Ruta 22 · Camino a la Recepción',
+      { isLeagueAdj: true }
+    ),
+    reg(
+      {
+        id: 'kanto_r23s',
+        fromId: 'gate_league_reception',
+        toId: 'victory_road_entry',
+        routeNumber: 23,
+        personality: 'mountain_pass',
+        segments: [{ x: 26, y: 108, w: 18, h: 50 }],
+        pathWaypoints: [
+          { x: 34, y: 158 },
           { x: 34, y: 109 }
         ]
       },
-      'Rutas 22–23 · Camino a la Liga',
+      'Ruta 23 (Sur) · Control de Medallas',
       { isLeagueAdj: true }
     ),
     reg(
@@ -1087,11 +1386,16 @@ function buildKantoRoutes(): {
         toId: 'victory_road_exit',
         routeNumber: 23,
         personality: 'mountain_pass',
-        segments: [{ x: 38, y: 56, w: 22, h: 52 }],
+        segments: [
+          { x: 38, y: 56, w: 22, h: 28 },
+          { x: 60, y: 74, w: 6, h: 38 },
+          { x: 50, y: 108, w: 16, h: 4 }
+        ],
         pathWaypoints: [
           { x: 40, y: 56 },
-          { x: 40, y: 68 },
-          { x: 52, y: 68 },
+          { x: 40, y: 76 },
+          { x: 62, y: 76 },
+          { x: 62, y: 109 },
           { x: 52, y: 109 }
         ]
       },
@@ -1106,20 +1410,43 @@ function buildKantoRoutes(): {
 function buildKantoSeaRoutes(): readonly CanonicalSeaRouteSpec[] {
   return [
     {
-      id: 'kanto_r19_20_sea',
-      name: 'Rutas 19–20 · Islas Espuma',
+      id: 'kanto_r19_sea',
+      name: 'Ruta 19 · Mar de Fucsia',
       routeNumber: 19,
       fromCityId: 'fuchsia',
-      toCityId: 'cinnabar',
+      toCityId: 'junction_r19_r20',
       archetype: 'stepping_stone_islets',
-      boxes: [
-        { x: 222, y: 326, w: 24, h: 44 },
-        { x: 108, y: 344, w: 114, h: 28 }
-      ],
+      boxes: [{ x: 222, y: 326, w: 24, h: 44 }],
       guideWaypoints: [
         { x: 234, y: 328 },
-        { x: 234, y: 364 },
-        { x: 170, y: 364 },
+        { x: 234, y: 362 }
+      ]
+    },
+    {
+      id: 'kanto_r20_east_sea',
+      name: 'Ruta 20 (Este) · Islas Espuma',
+      routeNumber: 20,
+      fromCityId: 'junction_r19_r20',
+      toCityId: 'seafoam_islands_exit',
+      archetype: 'stepping_stone_islets',
+      boxes: [{ x: 180, y: 344, w: 42, h: 26 }],
+      guideWaypoints: [
+        { x: 234, y: 362 },
+        { x: 178, y: 362 },
+        { x: 178, y: 356 }
+      ]
+    },
+    {
+      id: 'kanto_r20_west_sea',
+      name: 'Ruta 20 (Oeste) · Islas Espuma–Canela',
+      routeNumber: 20,
+      fromCityId: 'seafoam_islands_entry',
+      toCityId: 'cinnabar',
+      archetype: 'stepping_stone_islets',
+      boxes: [{ x: 108, y: 344, w: 52, h: 26 }],
+      guideWaypoints: [
+        { x: 162, y: 356 },
+        { x: 162, y: 362 },
         { x: 108, y: 349 }
       ],
       islets: [
@@ -1153,6 +1480,38 @@ function buildKantoSeaRoutes(): readonly CanonicalSeaRouteSpec[] {
           contentVariant: 'wild_tall_grass'
         }
       ]
+    },
+    {
+      id: 'kanto_r10_river',
+      name: 'Ruta 10 · Río Central Eléctrica (Surf)',
+      routeNumber: 10,
+      fromCityId: 'junction_r9_r10',
+      toCityId: 'power_plant',
+      archetype: 'rock_channel_slalom',
+      isInlandRiver: true,
+      boxes: [{ x: 338, y: 62, w: 12, h: 60 }],
+      guideWaypoints: [
+        { x: 316, y: 66 },
+        { x: 344, y: 66 },
+        { x: 344, y: 118 },
+        { x: 336, y: 118 }
+      ]
+    },
+    {
+      id: 'kanto_cerulean_cave_canal',
+      name: 'Canal Cueva Celeste (Surf)',
+      routeNumber: 24,
+      fromCityId: 'cerulean',
+      toCityId: 'cerulean_cave',
+      archetype: 'rock_channel_slalom',
+      isInlandRiver: true,
+      boxes: [{ x: 198, y: 42, w: 16, h: 18 }],
+      guideWaypoints: [
+        { x: 226, y: 66 },
+        { x: 226, y: 57 },
+        { x: 202, y: 57 },
+        { x: 202, y: 43 }
+      ]
     }
   ];
 }
@@ -1164,13 +1523,14 @@ function buildKantoBayCutouts(): readonly BayCutoutSpec[] {
     // East Cycling Strait (17-tile sea strait connecting Vermilion Bay south to Southern Open Ocean; stays west of Celadon x=148)
     { minX: 138, maxX: 145, minY: 168, maxY: 332 },
     { minX: 138, maxX: 157, minY: 176, maxY: 332 },
-    // East Cycling Upper Open Sea & Vermilion Bay (unobstructed sea south of Vermilion Port & Celadon)
+    // East Cycling Upper Open Sea & Vermilion Bay (leaving smooth dry northern coast for Fuchsia Safari Zone y=274..285)
     { minX: 138, maxX: 206, minY: 176, maxY: 282 },
-    { minX: 138, maxX: 258, minY: 254, maxY: 282 },
+    { minX: 138, maxX: 258, minY: 254, maxY: 271 },
+    { minX: 138, maxX: 219, minY: 272, maxY: 282 },
     // Southern Open Ocean (Routes 19-21 around Cinnabar & Seafoam)
     { minX: 40, maxX: 370, minY: 328, maxY: 396 },
-    // Eastern Silence Bridge Sea Bay (east of Route 12)
-    { minX: 314, maxX: 396, minY: 188, maxY: 272 },
+    // Eastern Silence Bridge Sea Bay (east of Route 12; x>=316 keeps Route 11 east gate landing on solid ground)
+    { minX: 316, maxX: 396, minY: 188, maxY: 272 },
     // Cerulean Northern Bay
     { minX: 244, maxX: 298, minY: 0, maxY: 18 }
   ];
@@ -1201,6 +1561,7 @@ export function buildKantoCanonicalSpec(): CanonicalRegionSpec {
     massifs: buildKantoMassifs(),
     bayCutouts: buildKantoBayCutouts(),
     routeGates: buildKantoGates(),
+    routeJunctions: buildKantoJunctions(),
     oceanicIslets: []
   };
 
@@ -1211,6 +1572,7 @@ export function buildKantoCanonicalSpec(): CanonicalRegionSpec {
     cityOverrides: buildKantoCityOverrides(),
     routeDisplayNames: names,
     seaRoutes: buildKantoSeaRoutes(),
+    portDisplayName: 'Puerto Carmín (S.S. Anne)',
     terrainOverrides: {
       strictCanonicalGeography: true,
       explicitRivers: [
@@ -1237,12 +1599,16 @@ export function buildKantoCanonicalSpec(): CanonicalRegionSpec {
         { x: 76, y: 158, w: 32, h: 100 },
         // Elevated Cycling Road viaduct causeway (flanked by open blue sea on west & east from y=168)
         { x: 122, y: 164, w: 16, h: 144 },
-        // Central Saffron–Vermilion–Route 11 mainland peninsula
-        { x: 210, y: 144, w: 104, h: 104 },
+        // Central Saffron–Vermilion–Route 11 mainland peninsula (reaches x=315 flush with Silence Bridge west shore)
+        { x: 210, y: 144, w: 106, h: 104 },
         // Lavender northern headland above Silence Bridge Bay
         { x: 314, y: 144, w: 40, h: 42 },
         // Cerulean Cape peninsula
         { x: 214, y: 18, w: 108, h: 48 },
+        // Fuchsia northern Safari Zone parkland terrace (flush with Fuchsia City north edge y=286 & east forest)
+        { x: 220, y: 274, w: 46, h: 12 },
+        // Route 13 dry coastal corridor south of Silence Bridge Bay
+        { x: 296, y: 273, w: 58, h: 16 },
         // Route 18 + Fuchsia southern coastal peninsula (opens Route 19 North approach y=314..327)
         { x: 158, y: 284, w: 194, h: 44 },
         // Seafoam Islands sandy island base around Articuno's twin peaks

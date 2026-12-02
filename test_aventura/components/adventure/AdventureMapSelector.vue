@@ -1,0 +1,233 @@
+<script setup lang="ts">
+/**
+ * test_aventura/components/adventure/AdventureMapSelector.vue
+ *
+ * COMPACT HEADER MAP SELECTOR FOR CROQUIS KANTO
+ *
+ * Allows switching seamlessly between:
+ *   - The active map currently loaded in Continent Studio
+ *   - Any saved regional profile from localStorage (`store.savedProfiles`)
+ *   - Canonical Kanto & Johto 400x400 presets
+ *   - Imported JSON continent project files
+ */
+
+import { computed, ref } from 'vue';
+
+import { useRegionalContinentStudioStore } from '../../stores/continentStudioStore.ts';
+import type { AdventureMapSelectionPayload } from '../../types/adventure/continentAdventureTypes.ts';
+import type { CanonicalPresetId } from '../../types/map/canonicalPresetTypes.ts';
+
+const props = defineProps<{
+  readonly disabled?: boolean;
+}>();
+
+const emit = defineEmits<{
+  (e: 'select-map', payload: AdventureMapSelectionPayload): void;
+}>();
+
+const store = useRegionalContinentStudioStore();
+const jsonInputRef = ref<HTMLInputElement | null>(null);
+
+const selectedDropdownValue = computed<string>(() => {
+  if (store.activeProjectId) return `profile:${store.activeProjectId}`;
+  if (store.activeCanonicalPresetId) return `preset:${store.activeCanonicalPresetId}`;
+  return 'active_studio';
+});
+
+function handleSelectChange(event: Event): void {
+  const select = event.target as HTMLSelectElement;
+  const val = select.value;
+  if (!val || val === 'active_studio') {
+    emit('select-map', { sourceKind: 'active_studio' });
+    return;
+  }
+  if (val.startsWith('profile:')) {
+    emit('select-map', {
+      sourceKind: 'saved_profile',
+      profileId: val.slice('profile:'.length)
+    });
+    return;
+  }
+  if (val === 'preset:kanto' || val === 'preset:johto') {
+    const presetId: CanonicalPresetId = val === 'preset:johto' ? 'johto' : 'kanto';
+    emit('select-map', {
+      sourceKind: 'canonical_preset',
+      presetId
+    });
+  }
+}
+
+function selectPreset(presetId: CanonicalPresetId): void {
+  emit('select-map', {
+    sourceKind: 'canonical_preset',
+    presetId
+  });
+}
+
+function triggerJsonImport(): void {
+  jsonInputRef.value?.click();
+}
+
+function handleJsonFileChange(event: Event): void {
+  const input = event.target as HTMLInputElement;
+  const file = input.files?.[0];
+  if (!file) return;
+
+  const reader = new FileReader();
+  reader.onload = (loadEvent) => {
+    const content = loadEvent.target?.result;
+    if (typeof content === 'string') {
+      emit('select-map', {
+        sourceKind: 'imported_json',
+        jsonContent: content
+      });
+    }
+  };
+  reader.readAsText(file);
+  input.value = '';
+}
+</script>
+
+<template>
+  <div class="adventure-map-selector" role="group" aria-label="Selector de mapa del continente">
+    <select
+      id="select-adventure-world-map"
+      class="adventure-map-select"
+      aria-label="Mapa cargado en aventura"
+      :value="selectedDropdownValue"
+      :disabled="props.disabled || store.isGenerating"
+      @change="handleSelectChange"
+    >
+      <option value="active_studio">
+        🌍 {{ store.projectName || `Mapa Activo (#${store.seed})` }}
+      </option>
+      <optgroup label="Regiones Oficiales">
+        <option value="preset:kanto">🗺️ Kanto Canónico (400×400)</option>
+        <option value="preset:johto">🗺️ Johto Canónico (400×400)</option>
+      </optgroup>
+      <optgroup v-if="store.savedProfiles.length > 0" label="Guardados en Continent Studio">
+        <option
+          v-for="profile in store.savedProfiles"
+          :key="profile.id"
+          :value="`profile:${profile.id}`"
+        >
+          💾 {{ profile.name }}
+        </option>
+      </optgroup>
+    </select>
+
+    <button
+      id="btn-adventure-preset-kanto"
+      v-gsap-hover="'button'"
+      type="button"
+      class="adventure-selector-pill is-desktop-only"
+      :class="{ 'is-active': store.activeCanonicalPresetId === 'kanto' && !store.activeProjectId }"
+      :disabled="props.disabled || store.isGenerating"
+      title="Cargar Kanto canónico"
+      @click="selectPreset('kanto')"
+    >
+      Kanto
+    </button>
+
+    <button
+      id="btn-adventure-preset-johto"
+      v-gsap-hover="'button'"
+      type="button"
+      class="adventure-selector-pill is-desktop-only"
+      :class="{ 'is-active': store.activeCanonicalPresetId === 'johto' && !store.activeProjectId }"
+      :disabled="props.disabled || store.isGenerating"
+      title="Cargar Johto canónico"
+      @click="selectPreset('johto')"
+    >
+      Johto
+    </button>
+
+    <button
+      id="btn-adventure-import-json"
+      v-gsap-hover="'button'"
+      type="button"
+      class="adventure-selector-pill"
+      :disabled="props.disabled || store.isGenerating"
+      title="Importar mapa JSON desde archivo"
+      @click="triggerJsonImport"
+    >
+      📂 JSON
+    </button>
+
+    <input
+      id="input-adventure-import-json"
+      ref="jsonInputRef"
+      type="file"
+      accept=".json,application/json"
+      class="adventure-selector-file-input"
+      aria-label="Importar archivo JSON de continente"
+      @change="handleJsonFileChange"
+    />
+  </div>
+</template>
+
+<style scoped lang="scss">
+@use '@/styles/core/tools' as *;
+
+.adventure-map-selector {
+  display: inline-flex;
+  align-items: center;
+  gap: $spacing-xs;
+  padding: $spacing-2xs $spacing-xs;
+  border: 2px solid color-mix(in sRGB, var(--slate-900) 45%, transparent);
+  border-radius: $radius-xl;
+  background-color: color-mix(in sRGB, var(--slate-900) 78%, transparent);
+  backdrop-filter: Blur(6px);
+}
+
+.adventure-map-select {
+  padding: $spacing-2xs $spacing-xs;
+  border: 1px solid color-mix(in sRGB, var(--slate-400) 40%, transparent);
+  border-radius: $radius-md;
+  background-color: var(--slate-800);
+  color: var(--white);
+  font-size: var(--font-12);
+  font-weight: $font-weight-bold;
+  max-inline-size: 11rem;
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: 2px solid var(--amber-400);
+    outline-offset: 1px;
+  }
+}
+
+.adventure-selector-pill {
+  padding: $spacing-2xs $spacing-xs;
+  border: 1px solid color-mix(in sRGB, var(--slate-400) 35%, transparent);
+  border-radius: $radius-md;
+  background-color: var(--slate-800);
+  color: var(--slate-100);
+  font-size: var(--font-11);
+  font-weight: $font-weight-extrabold;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  cursor: pointer;
+
+  &:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+
+  &.is-active {
+    background-color: color-mix(in sRGB, var(--amber) 24%, transparent);
+    color: var(--amber-300);
+    border-color: var(--amber-400);
+  }
+
+  &.is-desktop-only {
+    @media (width < 768px) {
+      display: none;
+    }
+  }
+}
+
+.adventure-selector-file-input {
+  display: none;
+}
+</style>

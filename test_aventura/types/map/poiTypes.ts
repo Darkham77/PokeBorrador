@@ -76,7 +76,7 @@ export function isPrimaryNode(node: Pick<POINode, 'type'>): boolean {
 export const GEO_CARDINAL_DIRECTIONS = ['north', 'south', 'east', 'west'] as const;
 export type CardinalDirection = (typeof GEO_CARDINAL_DIRECTIONS)[number];
 
-export const SPRITE_FACING_DIRECTIONS = ['up', 'down', 'left', 'right'] as const;
+const SPRITE_FACING_DIRECTIONS = ['up', 'down', 'left', 'right'] as const;
 export type SpriteFacingDirection = (typeof SPRITE_FACING_DIRECTIONS)[number];
 
 export const TRAVEL_TERRAIN_MODES = ['land', 'water'] as const;
@@ -113,7 +113,8 @@ export const URBAN_BUILDING_TYPES = [
   'checkpoint_gate',
   'power_plant',
   'cinnabar_mansion',
-  'cinnabar_lab'
+  'cinnabar_lab',
+  'safari_zone_gate'
 ] as const;
 export type UrbanBuildingType = (typeof URBAN_BUILDING_TYPES)[number];
 

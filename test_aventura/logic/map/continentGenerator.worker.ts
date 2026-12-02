@@ -106,6 +106,7 @@ export interface GenerateMapRequest {
   readonly type: 'GENERATE_REGIONAL_MAP';
   readonly jobId: number;
   readonly options: RegionalGenerationOptions;
+  readonly skipPackedBlit?: boolean;
 }
 
 export interface LoadCanonicalPresetRequest {
@@ -113,6 +114,7 @@ export interface LoadCanonicalPresetRequest {
   readonly jobId: number;
   readonly presetId: CanonicalPresetId;
   readonly seed: number;
+  readonly skipPackedBlit?: boolean;
 }
 
 export interface LoadParcelBoxPrototypeRequest {
@@ -121,12 +123,14 @@ export interface LoadParcelBoxPrototypeRequest {
   readonly seed: number;
   readonly size?: ParcelBoxWorldSize;
   readonly params?: ParcelSliderOverrides;
+  readonly skipPackedBlit?: boolean;
 }
 
 export interface HealAllDefectsRequest {
   readonly type: 'HEAL_ALL_DEFECTS';
   readonly jobId: number;
   readonly input: HealAllWorkerJobInput;
+  readonly skipPackedBlit?: boolean;
 }
 
 export interface RerouteNodeRequest {
@@ -267,9 +271,18 @@ export function executeRegionalGenerationJob(
   };
 }
 
+function createEmptyPackedBlit(): PackedMapBlitPayload {
+  return {
+    palette: [],
+    coordsBuffer: new ArrayBuffer(0),
+    count: 0
+  };
+}
+
 function finalizeWorkerPipelineOutput(
   result: RegionalGenerationPipelineResult,
-  onProgress?: WorkerProgressCallback
+  onProgress?: WorkerProgressCallback,
+  skipPackedBlit = false
 ): FullWorkerGenerationOutput {
   onProgress?.('scanning', PROGRESS_PERCENT_SCANNING);
   const initialDefectReport = scanContinentAutotileDefects({
@@ -393,21 +406,25 @@ function finalizeWorkerPipelineOutput(
           }).defects;
   }
 
-  onProgress?.('compiling_tiles', PROGRESS_PERCENT_COMPILING_TILES);
-  const packedBlit = compilePackedMapBlitBuffer(
-    finalResult.continent,
-    finalResult.pois,
-    finalResult.routeNetwork.pathGrid,
-    finalResult.routeNetwork.bridgeGrid,
-    finalResult.wilderness,
-    {
-      ledges: finalResult.ledges,
-      progressionObstacles: finalResult.progressionObstacles,
-      microVignettes: finalResult.microVignettes,
-      npcs: finalResult.npcs,
-      routeNetwork: finalResult.routeNetwork
-    }
-  );
+  const packedBlit = skipPackedBlit
+    ? createEmptyPackedBlit()
+    : (() => {
+        onProgress?.('compiling_tiles', PROGRESS_PERCENT_COMPILING_TILES);
+        return compilePackedMapBlitBuffer(
+          finalResult.continent,
+          finalResult.pois,
+          finalResult.routeNetwork.pathGrid,
+          finalResult.routeNetwork.bridgeGrid,
+          finalResult.wilderness,
+          {
+            ledges: finalResult.ledges,
+            progressionObstacles: finalResult.progressionObstacles,
+            microVignettes: finalResult.microVignettes,
+            npcs: finalResult.npcs,
+            routeNetwork: finalResult.routeNetwork
+          }
+        );
+      })();
 
   return {
     result: finalResult,
@@ -422,11 +439,12 @@ function finalizeWorkerPipelineOutput(
  */
 export function executeFullWorkerGeneration(
   options: RegionalGenerationOptions,
-  onProgress?: WorkerProgressCallback
+  onProgress?: WorkerProgressCallback,
+  skipPackedBlit = false
 ): FullWorkerGenerationOutput {
   onProgress?.('sculpting', PROGRESS_PERCENT_SCULPTING);
   const result = executeRegionalGenerationJob(options);
-  return finalizeWorkerPipelineOutput(result, onProgress);
+  return finalizeWorkerPipelineOutput(result, onProgress, skipPackedBlit);
 }
 
 /**
@@ -436,11 +454,12 @@ export function executeFullWorkerGeneration(
 export function executePresetWorkerJob(
   presetId: CanonicalPresetId,
   _seed?: number,
-  onProgress?: WorkerProgressCallback
+  onProgress?: WorkerProgressCallback,
+  skipPackedBlit = false
 ): FullWorkerGenerationOutput {
   onProgress?.('sculpting', PROGRESS_PERCENT_SCULPTING);
   const result = buildCanonicalRegionMap(presetId);
-  return finalizeWorkerPipelineOutput(result, onProgress);
+  return finalizeWorkerPipelineOutput(result, onProgress, skipPackedBlit);
 }
 
 /**
@@ -450,17 +469,21 @@ export function executeParcelBoxWorkerJob(
   seed: number,
   onProgress?: WorkerProgressCallback,
   size: ParcelBoxWorldSize = 128,
-  params?: ParcelSliderOverrides
+  params?: ParcelSliderOverrides,
+  skipPackedBlit = false
 ): FullWorkerGenerationOutput {
   onProgress?.('sculpting', PROGRESS_PERCENT_SCULPTING);
   const result = generateParcelBoxWorld({ seed, size, ...params });
-  return finalizeWorkerPipelineOutput(result, onProgress);
+  return finalizeWorkerPipelineOutput(result, onProgress, skipPackedBlit);
 }
 
 /**
  * Executes global Auto-Sanar defect healing and recompiles packed blits off-main-thread.
  */
-export function executeHealAllWorkerJob(input: HealAllWorkerJobInput): HealAllWorkerJobOutput {
+export function executeHealAllWorkerJob(
+  input: HealAllWorkerJobInput,
+  skipPackedBlit = false
+): HealAllWorkerJobOutput {
   const mutation = healAllContinentDefects(input.continent, input.pathGrid, {
     domain: input.domain ?? 'auto',
     mountainPolicy: input.mountainPolicy,
@@ -473,32 +496,34 @@ export function executeHealAllWorkerJob(input: HealAllWorkerJobInput): HealAllWo
   const nextManualPathGrid = mutation.manualPathGrid ?? input.manualPathGrid;
   const nextBridgeGrid = mutation.bridgeGrid ?? input.bridgeGrid;
   const rawBuffer = buildZeroCopyPreviewBuffer(mutation.continent, mutation.pathGrid);
-  const packedBlit = compilePackedMapBlitBuffer(
-    mutation.continent,
-    input.pois ?? [],
-    mutation.pathGrid,
-    nextBridgeGrid,
-    nextWilderness,
-    {
-      manualPathGrid: nextManualPathGrid,
-      ledges: input.ledges,
-      progressionObstacles: input.progressionObstacles,
-      microVignettes: input.microVignettes,
-      npcs: input.npcs,
-      portDockBridgeKeys: input.portDockBridgeKeys,
-      routeNetwork:
-        input.silenceBridgeKeys || input.portDockBridgeKeys
-          ? {
-              nodes: input.pois ?? [],
-              edges: [],
-              pathGrid: mutation.pathGrid,
-              bridgeGrid: nextBridgeGrid ?? [],
-              silenceBridgeKeys: input.silenceBridgeKeys,
-              portDockBridgeKeys: input.portDockBridgeKeys
-            }
-          : undefined
-    }
-  );
+  const packedBlit = skipPackedBlit
+    ? createEmptyPackedBlit()
+    : compilePackedMapBlitBuffer(
+        mutation.continent,
+        input.pois ?? [],
+        mutation.pathGrid,
+        nextBridgeGrid,
+        nextWilderness,
+        {
+          manualPathGrid: nextManualPathGrid,
+          ledges: input.ledges,
+          progressionObstacles: input.progressionObstacles,
+          microVignettes: input.microVignettes,
+          npcs: input.npcs,
+          portDockBridgeKeys: input.portDockBridgeKeys,
+          routeNetwork:
+            input.silenceBridgeKeys || input.portDockBridgeKeys
+              ? {
+                  nodes: input.pois ?? [],
+                  edges: [],
+                  pathGrid: mutation.pathGrid,
+                  bridgeGrid: nextBridgeGrid ?? [],
+                  silenceBridgeKeys: input.silenceBridgeKeys,
+                  portDockBridgeKeys: input.portDockBridgeKeys
+                }
+              : undefined
+        }
+      );
   const defectRecords =
     mutation.summary.defectsAfter === 0
       ? []
@@ -581,14 +606,18 @@ function dispatchWorkerMessage(scope: DedicatedWorkerScope, msg: WorkerInboundMe
   };
 
   if (msg.type === 'GENERATE_REGIONAL_MAP') {
-    postGenerationOutput(scope, msg.jobId, executeFullWorkerGeneration(msg.options, emitProgress));
+    postGenerationOutput(
+      scope,
+      msg.jobId,
+      executeFullWorkerGeneration(msg.options, emitProgress, Boolean(msg.skipPackedBlit))
+    );
     return;
   }
   if (msg.type === 'LOAD_CANONICAL_PRESET') {
     postGenerationOutput(
       scope,
       msg.jobId,
-      executePresetWorkerJob(msg.presetId, msg.seed, emitProgress)
+      executePresetWorkerJob(msg.presetId, msg.seed, emitProgress, Boolean(msg.skipPackedBlit))
     );
     return;
   }
@@ -597,12 +626,18 @@ function dispatchWorkerMessage(scope: DedicatedWorkerScope, msg: WorkerInboundMe
     postGenerationOutput(
       scope,
       msg.jobId,
-      executeParcelBoxWorkerJob(msg.seed, emitProgress, msg.size ?? defaultParcelSize, msg.params)
+      executeParcelBoxWorkerJob(
+        msg.seed,
+        emitProgress,
+        msg.size ?? defaultParcelSize,
+        msg.params,
+        Boolean(msg.skipPackedBlit)
+      )
     );
     return;
   }
   if (msg.type === 'HEAL_ALL_DEFECTS') {
-    const output = executeHealAllWorkerJob(msg.input);
+    const output = executeHealAllWorkerJob(msg.input, Boolean(msg.skipPackedBlit));
     scope.postMessage(
       {
         type: 'HEAL_ALL_COMPLETE',

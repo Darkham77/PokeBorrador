@@ -1,85 +1,29 @@
-import type { DisplayText } from '@francogp/auditor';
-
-import { logger } from '@/logic/utils/logger';
 /**
- * src/logic/map/canvasImageLoader.ts
+ * test_aventura/logic/map/canvasImageLoader.ts
  *
- * CANONICAL 2D CANVAS TILE & PREFAB ASSET LOADER
- *
- * Dedicated image loading, caching, and URL resolution for the Canvas Tile Renderer.
+ * CANONICAL 2D CANVAS TILE & PREFAB ASSET LOADER (SSoT)
+ * Dedicated image loading, caching, and strict SSoT URL resolution via
+ * `CANONICAL_ASSETS_BY_ID` (zero fallback chains or legacy mirrors).
  */
 
-import { resolveAssetWebPath } from './assetWebPathResolver.ts';
-import { CANONICAL_ASSETS_BY_ID } from './canonicalAssetsRegistry.ts';
+import { logger } from '@/logic/utils/logger';
+
+import { resolveCanonicalAssetUrl } from './canonicalAssetsRegistry.ts';
 
 const imageCache = new Map<string, HTMLImageElement>();
 
-const FALLBACK_TILE_MAP: Record<DisplayText, string> = {
-  // open-record: Asset file name fallback dictionary
-  'poke_cliff_brown_inner_nw.png': 'poke_cliff_brown_edge_n.png',
-  'poke_cliff_brown_inner_ne.png': 'poke_cliff_brown_edge_n.png',
-  'poke_cliff_brown_inner_sw.png': 'poke_cliff_brown_foot.png',
-  'poke_cliff_brown_inner_se.png': 'poke_cliff_brown_foot.png',
-  'poke_cliff_gray_inner_nw.png': 'poke_cliff_gray_edge_n.png',
-  'poke_cliff_gray_inner_ne.png': 'poke_cliff_gray_edge_n.png',
-  'poke_cliff_gray_inner_sw.png': 'poke_cliff_gray_foot.png',
-  'poke_cliff_gray_inner_se.png': 'poke_cliff_gray_foot.png',
-  'poke_sand_water_corner_nw.png': 'poke_water_ocean_edge_n.png',
-  'poke_sand_water_corner_ne.png': 'poke_water_ocean_edge_n.png',
-  'poke_sand_water_corner_sw.png': 'poke_water_ocean_edge_s.png',
-  'poke_sand_water_corner_se.png': 'poke_water_ocean_edge_s.png',
-  'poke_lighthouse.png': 'poke_port_lighthouse_beacon.png',
-  'poke_item_ball.png': 'poke_signpost.png'
-};
-
-export type VegetationImageFilename =
-  | 'poke_tree_cuttable.png'
-  | 'tree_cuttable.png'
-  | 'tree_viridian_forest.png'
-  | 'poke_tree_poke.png'
-  | 'tree_poke.png';
-
-const VEGETATION_IMAGE_FILENAMES: ReadonlySet<VegetationImageFilename> =
-  new Set<VegetationImageFilename>([
-    'poke_tree_cuttable.png',
-    'tree_cuttable.png',
-    'tree_viridian_forest.png',
-    'poke_tree_poke.png',
-    'tree_poke.png'
-  ]);
-
-function isVegetationImageFilename(filename: string): filename is VegetationImageFilename {
-  return VEGETATION_IMAGE_FILENAMES.has(filename as VegetationImageFilename);
-}
-
 /**
- * Resolves public web URL for a given tile or prefab asset filename.
- * Guarantees 100% resolution via canonical Essentials / GBA assets with safe fallbacks.
+ * Resolves the canonical public web URL for a given tile or prefab asset filename/ID.
+ * Fails loudly when an asset is missing from the compiled canonical catalog.
  */
 export function resolveTileUrl(filename: string): string {
-  const baseId = filename.replace(/\.png$/, '');
-  const canonAsset = CANONICAL_ASSETS_BY_ID[baseId];
-  if (canonAsset) {
-    return `/test_aventura/assets/${canonAsset.runtimePath}`;
-  }
-
-  // Safe fallback mapping for missing geological/coastal variants
-  const fallback = FALLBACK_TILE_MAP[filename];
-  if (fallback) {
-    console.warn(
-      `[CanvasImageLoader] Warning: Asset "${filename}" unmapped in manifest, safely falling back to "${fallback}"`
+  const resolved = resolveCanonicalAssetUrl(filename);
+  if (!resolved) {
+    throw new Error(
+      `[CanvasImageLoader] Unregistered canonical asset "${filename}". Place it in test_aventura/assets/canon/<category>/ and run \`npm run studio:index-assets\`.`
     );
-    const fbBaseId = fallback.replace(/\.png$/, '');
-    const fbAsset = CANONICAL_ASSETS_BY_ID[fbBaseId];
-    if (fbAsset) {
-      return `/test_aventura/assets/${fbAsset.runtimePath}`;
-    }
   }
-
-  if (isVegetationImageFilename(filename)) {
-    return `/test_aventura/assets/prefabs/vegetation/${filename}`;
-  }
-  return resolveAssetWebPath(filename) ?? `/test_aventura/assets/prefabs/${filename}`;
+  return resolved;
 }
 
 /**
@@ -94,7 +38,15 @@ function loadTileImage(filename: string): Promise<HTMLImageElement | null> {
   }
 
   return new Promise((resolve) => {
-    const primaryUrl = resolveTileUrl(filename);
+    let primaryUrl: string;
+    try {
+      primaryUrl = resolveTileUrl(filename);
+    } catch (err: unknown) {
+      logger.error('CanvasTileRenderer', 'Failed to resolve canonical asset URL', err);
+      resolve(null);
+      return;
+    }
+
     const img = new Image();
     img.decoding = 'async';
     img.src = primaryUrl;
@@ -111,7 +63,7 @@ function loadTileImage(filename: string): Promise<HTMLImageElement | null> {
     };
     img.onerror = (): void => {
       console.error(
-        `[CanvasTileRenderer] Missing canonical Essentials asset: ${filename} (attempted ${primaryUrl})`
+        `[CanvasTileRenderer] Missing canonical asset on disk: ${filename} (attempted ${primaryUrl})`
       );
       resolve(null);
     };
@@ -119,15 +71,35 @@ function loadTileImage(filename: string): Promise<HTMLImageElement | null> {
 }
 
 /**
- * Pre-loads a collection of unique tile image filenames into the in-memory cache.
+ * Preloads a collection of tile filenames in parallel into the in-memory image cache.
  */
 export async function preloadTileImages(filenames: Iterable<string>): Promise<void> {
-  const toLoad = Array.from(filenames).filter((fn) => !imageCache.has(fn));
-  await Promise.all(toLoad.map((fn) => loadTileImage(fn)));
+  const pending: Promise<HTMLImageElement | null>[] = [];
+  for (const name of filenames) {
+    if (!imageCache.has(name)) {
+      pending.push(loadTileImage(name));
+    }
+  }
+  if (pending.length > 0) {
+    await Promise.all(pending);
+  }
 }
 
 /**
- * Returns the underlying in-memory image cache map (e.g. for testing / debugging).
+ * Returns true when every requested tile filename is already decoded in the in-memory image cache.
+ * Enables zero-await synchronous Canvas chunk and dirty-rect blitting at 60 FPS.
+ */
+export function areAllTileImagesCached(filenames: Iterable<string>): boolean {
+  for (const name of filenames) {
+    if (!imageCache.has(name)) {
+      return false;
+    }
+  }
+  return true;
+}
+
+/**
+ * Returns the shared in-memory tile image cache for synchronous Canvas blitting.
  */
 export function getImageCache(): Map<string, HTMLImageElement> {
   return imageCache;

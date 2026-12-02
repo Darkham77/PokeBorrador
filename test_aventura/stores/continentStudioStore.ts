@@ -53,13 +53,30 @@ import {
   type ContinentEditableState
 } from '../logic/map/continent/continentHistoryDelta.ts';
 import {
+  deleteProjectFromStorageAsync,
+  hydrateProfilesFromStorageAsync,
   loadProfileListFromStorage,
-  loadProjectFromStorage,
+  loadProjectFromStorageAsync,
   parseProjectJson,
-  saveProjectToStorage,
+  renameProjectInStorageAsync,
+  saveProjectToStorageAsync,
   serializeProjectJson,
-  type ContinentProjectExportPayload
+  type ContinentProjectExportPayload,
+  type SavedProfileMeta,
+  type StorageMutationResult
 } from '../logic/map/continent/regionalPersistenceHelper.ts';
+import {
+  createDefaultLayerConfig,
+  deleteMapEntity,
+  duplicateMapEntity,
+  extractLayerVisibility,
+  hitTestMapEntityAt,
+  moveMapEntity,
+  renamePoiNode,
+  rotateMapEntity,
+  stampAssetOnWorld,
+  type EntityMutationOutcome
+} from '../logic/map/continentEntityEditorEngine.ts';
 import type { ContinentMapResult } from '../logic/map/continentGenerator.ts';
 import {
   executeHealAllWorkerJob,
@@ -112,7 +129,6 @@ import {
   type BrushSizeOption,
   type CameraFocusRequest,
   type ContinentPaintMutationResult,
-  type DirtyRectHistoryDelta,
   type GridPoint2D,
   type MountainHealPolicy,
   type PaintSampleResult,
@@ -125,6 +141,21 @@ import type {
   PackedMapBlitPayload
 } from '../types/map/continentTypes.ts';
 import type { POINode, RouteEdge, UrbanElementType } from '../types/map/poiTypes.ts';
+import {
+  isEntityHistoryDelta,
+  type EditableEntityWorld,
+  type EntityHistoryDelta,
+  type EntityWorldSliceSnapshot,
+  type MapLayerConfigRecord,
+  type MapLayerId,
+  type MapLayerVisibilityRecord,
+  type RightPanelTabId,
+  type SelectedMapEntity,
+  type SerializedEntityOverrides,
+  type StampAssetSpec,
+  type StudioToolId,
+  type UnifiedStudioHistoryEntry
+} from '../types/map/studioEditorTypes.ts';
 
 const DEFAULT_DEBOUNCE_DELAY_MS = 250;
 const MAX_SEED_RANDOM_VALUE = 999999;
@@ -217,10 +248,16 @@ export const useRegionalContinentStudioStore = defineStore('regionalContinentStu
     null
   );
   const projectName = ref<string>('Kanto Regional Map');
+  const hasCustomProjectName = ref<boolean>(false);
   const activeProjectId = ref<string | null>(null);
-  const savedProfiles = ref<readonly { readonly id: string; readonly name: string }[]>(
-    loadProfileListFromStorage()
-  );
+  const activeCanonicalPresetId = ref<CanonicalPresetId | null>(null);
+  const savedProfiles = ref<readonly SavedProfileMeta[]>(loadProfileListFromStorage());
+
+  async function hydrateSavedProfiles(): Promise<void> {
+    const profiles = await hydrateProfilesFromStorageAsync();
+    savedProfiles.value = profiles;
+  }
+  void hydrateSavedProfiles();
 
   // 3. Generated Domain Data (shallowRef prevents recursive Vue Proxy wrapping)
   const continentMap = shallowRef<ContinentMapResult | null>(null);
@@ -240,11 +277,24 @@ export const useRegionalContinentStudioStore = defineStore('regionalContinentStu
   const rawPreviewBuffer = shallowRef<ArrayBuffer | null>(null);
   const packedBlit = shallowRef<PackedMapBlitPayload | null>(null);
 
-  // 4. Compact History & Creative Brush Configuration
-  const undoStack = shallowRef<DirtyRectHistoryDelta[]>([]);
-  const redoStack = shallowRef<DirtyRectHistoryDelta[]>([]);
+  // 4. Compact History, Photoshop Tool State, Layers & Creative Brush Configuration
+  const undoStack = shallowRef<UnifiedStudioHistoryEntry[]>([]);
+  const redoStack = shallowRef<UnifiedStudioHistoryEntry[]>([]);
   const canUndo = computed<boolean>(() => undoStack.value.length > 0);
   const canRedo = computed<boolean>(() => redoStack.value.length > 0);
+
+  const activeTool = ref<StudioToolId>('select');
+  const activeRightTab = ref<RightPanelTabId>('layers');
+  const isRightPanelCollapsed = ref<boolean>(false);
+  const layerConfigs = ref<MapLayerConfigRecord>(createDefaultLayerConfig());
+  const layerVisibility = computed<MapLayerVisibilityRecord>(() =>
+    extractLayerVisibility(layerConfigs.value)
+  );
+  const layerRenderVersion = ref<number>(0);
+  const selectedEntity = shallowRef<SelectedMapEntity | null>(null);
+  const activeStampAsset = shallowRef<StampAssetSpec | null>(null);
+  const hasEntityOverrides = ref<boolean>(false);
+  let pendingEntityOverrides: SerializedEntityOverrides | null = null;
 
   const isHealingBrushActive = ref<boolean>(false);
   const healingBrushDomain = ref<HealingDomain>('auto');
@@ -350,13 +400,66 @@ export const useRegionalContinentStudioStore = defineStore('regionalContinentStu
     pendingHealAllBeforeState = null;
   }
 
-  function pushDeltaToUndoStack(delta: DirtyRectHistoryDelta): void {
+  function pushDeltaToUndoStack(delta: UnifiedStudioHistoryEntry): void {
     const nextStack = [...undoStack.value, delta];
     undoStack.value =
       nextStack.length > MAX_HISTORY_SNAPSHOTS
         ? nextStack.slice(nextStack.length - MAX_HISTORY_SNAPSHOTS)
         : nextStack;
     redoStack.value = [];
+  }
+
+  function getCurrentEntityWorld(): EditableEntityWorld | null {
+    if (!continentMap.value) return null;
+    return {
+      width: continentMap.value.width,
+      height: continentMap.value.height,
+      pois: pois.value,
+      wilderness: wilderness.value,
+      npcs: npcs.value,
+      ledges: ledges.value,
+      maritimeRockObstacles: maritimeRockObstacles.value,
+      microVignettes: microVignettes.value
+    };
+  }
+
+  function applyEntitySliceSnapshot(snapshot: EntityWorldSliceSnapshot): void {
+    if (snapshot.pois !== undefined) pois.value = [...snapshot.pois];
+    if (snapshot.wilderness !== undefined) wilderness.value = snapshot.wilderness;
+    if (snapshot.npcs !== undefined) npcs.value = [...snapshot.npcs];
+    if (snapshot.ledges !== undefined) ledges.value = [...snapshot.ledges];
+    if (snapshot.maritimeRockObstacles !== undefined) {
+      maritimeRockObstacles.value = [...snapshot.maritimeRockObstacles];
+    }
+    if (snapshot.microVignettes !== undefined) microVignettes.value = [...snapshot.microVignettes];
+    packedBlit.value = null;
+  }
+
+  function commitEntityMutation(outcome: EntityMutationOutcome): void {
+    const prevSelection = selectedEntity.value;
+    applyEntitySliceSnapshot(outcome.afterSlice);
+    selectedEntity.value = outcome.nextEntity;
+    if (outcome.nextEntity?.kind === 'poi') {
+      selectedPOIId.value = outcome.nextEntity.poiId;
+    } else if (
+      outcome.nextEntity?.kind === 'building' ||
+      outcome.nextEntity?.kind === 'urban_prop'
+    ) {
+      selectedPOIId.value = outcome.nextEntity.poiId;
+    }
+    hasEntityOverrides.value = true;
+    lastHealedReport.value = outcome.description;
+    const historyDelta: EntityHistoryDelta = {
+      kind: 'entity_delta',
+      bounds: outcome.dirtyBounds,
+      description: outcome.description,
+      before: outcome.beforeSlice,
+      after: outcome.afterSlice,
+      beforeSelection: prevSelection,
+      afterSelection: outcome.nextEntity
+    };
+    pushDeltaToUndoStack(historyDelta);
+    emitDirtyRectSignal(outcome.dirtyBounds);
   }
 
   function emitDirtyRectSignal(bounds: DirtyTileBounds): void {
@@ -366,7 +469,8 @@ export const useRegionalContinentStudioStore = defineStore('regionalContinentStu
 
   function applyStateToStore(
     state: ContinentEditableState,
-    boundsForPreview?: DirtyTileBounds
+    boundsForPreview?: DirtyTileBounds,
+    deferPreviewUpdate = false
   ): void {
     packedBlit.value = null;
     continentMap.value = state.continent;
@@ -374,7 +478,7 @@ export const useRegionalContinentStudioStore = defineStore('regionalContinentStu
     manualPathGrid.value = state.manualPathGrid;
     bridgeGrid.value = state.bridgeGrid;
     wilderness.value = state.wilderness;
-    if (boundsForPreview && rawPreviewBuffer.value) {
+    if (!deferPreviewUpdate && boundsForPreview && rawPreviewBuffer.value) {
       const updatedPreview = updatePreviewBufferInBounds(
         rawPreviewBuffer.value,
         state.continent,
@@ -501,6 +605,32 @@ export const useRegionalContinentStudioStore = defineStore('regionalContinentStu
 
     resetManualEditTracker(manualEditTracker);
     clearHistoryStacks();
+    selectedEntity.value = null;
+    hasEntityOverrides.value = false;
+
+    const overridesToApply = pendingEntityOverrides;
+    pendingEntityOverrides = null;
+    if (overridesToApply) {
+      if (overridesToApply.pois) pois.value = [...overridesToApply.pois];
+      if (wilderness.value && (overridesToApply.trees || overridesToApply.wildernessProps)) {
+        wilderness.value = {
+          ...wilderness.value,
+          ...(overridesToApply.trees ? { trees: [...overridesToApply.trees] } : {}),
+          ...(overridesToApply.wildernessProps
+            ? { props: [...overridesToApply.wildernessProps] }
+            : {})
+        };
+      }
+      if (overridesToApply.npcs) npcs.value = [...overridesToApply.npcs];
+      if (overridesToApply.ledges) ledges.value = [...overridesToApply.ledges];
+      if (overridesToApply.maritimeRockObstacles) {
+        maritimeRockObstacles.value = [...overridesToApply.maritimeRockObstacles];
+      }
+      if (overridesToApply.microVignettes) {
+        microVignettes.value = [...overridesToApply.microVignettes];
+      }
+      hasEntityOverrides.value = true;
+    }
 
     const editsToApply = pendingManualMapEdits;
     pendingManualMapEdits = null;
@@ -681,6 +811,17 @@ export const useRegionalContinentStudioStore = defineStore('regionalContinentStu
       return;
     }
 
+    if (rawPreviewBuffer.value) {
+      const updatedPreview = updatePreviewBufferInBounds(
+        rawPreviewBuffer.value,
+        endState.continent,
+        endState.pathGrid,
+        bounds
+      );
+      if (updatedPreview) {
+        rawPreviewBuffer.value = updatedPreview;
+      }
+    }
     pushDeltaToUndoStack(captureDirtyRectHistoryDelta(startState, endState, bounds, summary));
     refreshDetectedDefects(bounds);
   }
@@ -804,7 +945,7 @@ export const useRegionalContinentStudioStore = defineStore('regionalContinentStu
     }
 
     recordManualEditDiff(manualEditTracker, beforeState, afterState, dirtyBounds);
-    applyStateToStore(afterState, dirtyBounds);
+    applyStateToStore(afterState, dirtyBounds, activeStrokeStartState !== null);
     emitDirtyRectSignal(dirtyBounds);
 
     if (activeStrokeStartState) {
@@ -998,7 +1139,8 @@ export const useRegionalContinentStudioStore = defineStore('regionalContinentStu
       const request: WorkerInboundMessage = {
         type: 'HEAL_ALL_DEFECTS',
         jobId: nextJobId,
-        input
+        input,
+        skipPackedBlit: true
       };
       worker.postMessage(request);
       return;
@@ -1010,7 +1152,18 @@ export const useRegionalContinentStudioStore = defineStore('regionalContinentStu
     }
   }
 
-  function executeGenerationNow(): void {
+  interface ExecuteGenerationOptions {
+    readonly preserveProjectIdentity?: boolean;
+  }
+
+  function executeGenerationNow(options?: ExecuteGenerationOptions): void {
+    activeCanonicalPresetId.value = null;
+    if (!options?.preserveProjectIdentity) {
+      activeProjectId.value = null;
+      if (!hasCustomProjectName.value) {
+        projectName.value = `Región #${seed.value}`;
+      }
+    }
     clearPendingDebounce();
     resetBusyWorkerIfNeeded();
 
@@ -1036,7 +1189,8 @@ export const useRegionalContinentStudioStore = defineStore('regionalContinentStu
         jobId: nextJobId,
         seed: seed.value,
         size: mapDimension.value,
-        params: parcelParams
+        params: parcelParams,
+        skipPackedBlit: true
       };
       worker.postMessage(request);
       return;
@@ -1156,13 +1310,31 @@ export const useRegionalContinentStudioStore = defineStore('regionalContinentStu
     const node = pois.value.find((p) => p.id === nodeId);
     if (!node?.urbanLayout) return;
     const b = node.urbanLayout.buildings.find((item) => item.id === buildingId);
-    if (b) {
-      (b as { x: number; y: number }).x = x;
-      (b as { x: number; y: number }).y = y;
-      packedBlit.value = null;
-      triggerRef(pois);
-      fullRenderVersion.value += 1;
-    }
+    if (!b || (b.x === x && b.y === y)) return;
+
+    const oldBounds: DirtyTileBounds = {
+      minX: b.x - 1,
+      minY: b.y - 2,
+      maxX: b.x + b.width + 1,
+      maxY: b.y + b.height + 1
+    };
+    const dx = x - b.x;
+    const dy = y - b.y;
+    const mutableBuilding = b as { x: number; y: number; doorX: number; doorY: number };
+    mutableBuilding.x = x;
+    mutableBuilding.y = y;
+    mutableBuilding.doorX += dx;
+    mutableBuilding.doorY += dy;
+
+    const newBounds: DirtyTileBounds = {
+      minX: x - 1,
+      minY: y - 2,
+      maxX: x + b.width + 1,
+      maxY: y + b.height + 1
+    };
+    packedBlit.value = null;
+    triggerRef(pois);
+    emitDirtyRectSignal(mergeDirtyBounds(oldBounds, newBounds) ?? newBounds);
   }
 
   function movePropInPOI(nodeId: string, propId: string, x: number, y: number): void {
@@ -1171,19 +1343,219 @@ export const useRegionalContinentStudioStore = defineStore('regionalContinentStu
     const p = node.urbanLayout.props.find(
       (item) => (item.id ?? `prop_${item.x}_${item.y}`) === propId
     );
-    if (p) {
-      (p as { x: number; y: number }).x = x;
-      (p as { x: number; y: number }).y = y;
-      packedBlit.value = null;
-      triggerRef(pois);
-      fullRenderVersion.value += 1;
+    if (!p || (p.x === x && p.y === y)) return;
+
+    const oldBounds: DirtyTileBounds = {
+      minX: p.x - 1,
+      minY: p.y - 1,
+      maxX: p.x + 1,
+      maxY: p.y + 1
+    };
+    (p as { x: number; y: number }).x = x;
+    (p as { x: number; y: number }).y = y;
+    const newBounds: DirtyTileBounds = {
+      minX: x - 1,
+      minY: y - 1,
+      maxX: x + 1,
+      maxY: y + 1
+    };
+    packedBlit.value = null;
+    triggerRef(pois);
+    emitDirtyRectSignal(mergeDirtyBounds(oldBounds, newBounds) ?? newBounds);
+  }
+
+  function setActiveTool(tool: StudioToolId): void {
+    activeTool.value = tool;
+    if (tool === 'brush') {
+      brushMode.value = 'paint';
+      isHealingBrushActive.value = true;
+    } else if (tool === 'line') {
+      brushMode.value = 'line';
+      isHealingBrushActive.value = true;
+    } else if (tool === 'fill') {
+      brushMode.value = 'fill';
+      isHealingBrushActive.value = true;
+    } else if (tool === 'eyedropper') {
+      brushMode.value = 'eyedropper';
+      isHealingBrushActive.value = true;
+    } else if (tool === 'heal') {
+      brushMode.value = 'heal';
+      isHealingBrushActive.value = true;
+      if (defectRecords.value.length === 0 && continentMap.value) {
+        refreshDetectedDefects();
+      }
+    } else if (tool === 'eraser') {
+      brushMode.value = 'paint';
+      paintTarget.value = 'eraser_overlay';
+      isHealingBrushActive.value = true;
+    } else {
+      isHealingBrushActive.value = false;
+    }
+    if (tool === 'stamp') {
+      activeRightTab.value = 'assets';
+      isRightPanelCollapsed.value = false;
+    }
+  }
+
+  function setActiveRightTab(tab: RightPanelTabId): void {
+    if (activeRightTab.value === tab && !isRightPanelCollapsed.value) {
+      isRightPanelCollapsed.value = true;
+      return;
+    }
+    activeRightTab.value = tab;
+    isRightPanelCollapsed.value = false;
+  }
+
+  function toggleLayerVisible(layerId: MapLayerId): void {
+    const cur = layerConfigs.value[layerId];
+    layerConfigs.value = {
+      ...layerConfigs.value,
+      [layerId]: { ...cur, visible: !cur.visible }
+    };
+    if (layerId !== 'network') {
+      layerRenderVersion.value += 1;
+    }
+  }
+
+  function toggleLayerLocked(layerId: MapLayerId): void {
+    const cur = layerConfigs.value[layerId];
+    layerConfigs.value = {
+      ...layerConfigs.value,
+      [layerId]: { ...cur, locked: !cur.locked }
+    };
+  }
+
+  function selectStampAsset(spec: StampAssetSpec | null): void {
+    activeStampAsset.value = spec;
+    if (spec) {
+      activeTool.value = 'stamp';
+      isHealingBrushActive.value = false;
+    }
+  }
+
+  function selectEntityAt(gridX: number, gridY: number): SelectedMapEntity | null {
+    const world = getCurrentEntityWorld();
+    if (!world) return null;
+    const hit = hitTestMapEntityAt(world, gridX, gridY, layerConfigs.value);
+    selectedEntity.value = hit;
+    if (hit) {
+      if (hit.kind === 'poi') {
+        selectedPOIId.value = hit.poiId;
+      } else if (hit.kind === 'building' || hit.kind === 'urban_prop') {
+        selectedPOIId.value = hit.poiId;
+      }
+      activeRightTab.value = 'inspector';
+      isRightPanelCollapsed.value = false;
+    }
+    return hit;
+  }
+
+  function clearEntitySelection(): void {
+    selectedEntity.value = null;
+    selectedUrbanElement.value = null;
+  }
+
+  function moveSelectedEntityTo(targetX: number, targetY: number): boolean {
+    const world = getCurrentEntityWorld();
+    const cur = selectedEntity.value;
+    if (!world || !cur) return false;
+    const outcome = moveMapEntity(world, cur, targetX, targetY);
+    if (!outcome) return false;
+    commitEntityMutation(outcome);
+    return true;
+  }
+
+  function deleteSelectedEntity(): boolean {
+    const world = getCurrentEntityWorld();
+    const cur = selectedEntity.value;
+    if (!world || !cur) return false;
+    const outcome = deleteMapEntity(world, cur);
+    if (!outcome) return false;
+    commitEntityMutation(outcome);
+    return true;
+  }
+
+  function duplicateSelectedEntity(offsetX = 1, offsetY = 1): boolean {
+    const world = getCurrentEntityWorld();
+    const cur = selectedEntity.value;
+    if (!world || !cur) return false;
+    const outcome = duplicateMapEntity(world, cur, offsetX, offsetY);
+    if (!outcome) return false;
+    commitEntityMutation(outcome);
+    return true;
+  }
+
+  function rotateSelectedEntity(): boolean {
+    const world = getCurrentEntityWorld();
+    const cur = selectedEntity.value;
+    if (!world || !cur) return false;
+    const outcome = rotateMapEntity(world, cur);
+    if (!outcome) return false;
+    commitEntityMutation(outcome);
+    return true;
+  }
+
+  function stampActiveAssetAt(gridX: number, gridY: number): boolean {
+    const world = getCurrentEntityWorld();
+    const spec = activeStampAsset.value;
+    if (!world || !spec) return false;
+    const outcome = stampAssetOnWorld(world, spec, gridX, gridY);
+    if (!outcome) return false;
+    commitEntityMutation(outcome);
+    return true;
+  }
+
+  function eraseEntityOrOverlayAt(gridX: number, gridY: number): boolean {
+    const world = getCurrentEntityWorld();
+    if (world) {
+      const hit = hitTestMapEntityAt(world, gridX, gridY, layerConfigs.value);
+      if (hit && hit.kind !== 'poi') {
+        const outcome = deleteMapEntity(world, hit);
+        if (outcome) {
+          commitEntityMutation(outcome);
+          return true;
+        }
+      }
+    }
+    paintTarget.value = 'eraser_overlay';
+    paintAt(gridX, gridY);
+    return true;
+  }
+
+  function renameSelectedPoi(nextName: string): boolean {
+    const world = getCurrentEntityWorld();
+    const poiId =
+      selectedEntity.value?.kind === 'poi' ? selectedEntity.value.poiId : selectedPOIId.value;
+    if (!world || !poiId) return false;
+    const outcome = renamePoiNode(world, poiId, nextName);
+    if (!outcome) return false;
+    commitEntityMutation(outcome);
+    return true;
+  }
+
+  function deleteRouteById(routeId: string): void {
+    routes.value = routes.value.filter((r) => r.id !== routeId);
+    if (selectedRouteId.value === routeId) {
+      selectedRouteId.value = null;
     }
   }
 
   function undo(): void {
     const delta = undoStack.value.at(-1);
+    if (!delta) return;
+
+    if (isEntityHistoryDelta(delta)) {
+      applyEntitySliceSnapshot(delta.before);
+      selectedEntity.value = delta.beforeSelection;
+      redoStack.value = [...redoStack.value, delta];
+      undoStack.value = undoStack.value.slice(0, -1);
+      lastHealedReport.value = `Deshacer: ${delta.description}`;
+      emitDirtyRectSignal(delta.bounds);
+      return;
+    }
+
     const current = getCurrentEditableState();
-    if (!delta || !current) return;
+    if (!current) return;
 
     const restored = applyDirtyRectHistoryDelta(current, delta, 'undo', pois.value);
     redoStack.value = [...redoStack.value, delta];
@@ -1197,8 +1569,20 @@ export const useRegionalContinentStudioStore = defineStore('regionalContinentStu
 
   function redo(): void {
     const delta = redoStack.value.at(-1);
+    if (!delta) return;
+
+    if (isEntityHistoryDelta(delta)) {
+      applyEntitySliceSnapshot(delta.after);
+      selectedEntity.value = delta.afterSelection;
+      undoStack.value = [...undoStack.value, delta];
+      redoStack.value = redoStack.value.slice(0, -1);
+      lastHealedReport.value = `Rehacer: ${delta.description}`;
+      emitDirtyRectSignal(delta.bounds);
+      return;
+    }
+
     const current = getCurrentEditableState();
-    if (!delta || !current) return;
+    if (!current) return;
 
     const restored = applyDirtyRectHistoryDelta(current, delta, 'redo', pois.value);
     undoStack.value = [...undoStack.value, delta];
@@ -1210,16 +1594,47 @@ export const useRegionalContinentStudioStore = defineStore('regionalContinentStu
     refreshDetectedDefects(delta.bounds);
   }
 
-  function createBlankProject(name: string): void {
-    projectName.value = name;
+  function setProjectName(nextName: string): void {
+    const trimmed = nextName.trim();
+    projectName.value = trimmed.length > 0 ? trimmed : `Región #${seed.value}`;
+    hasCustomProjectName.value = trimmed.length > 0;
   }
 
-  function buildProjectExportPayload(): ContinentProjectExportPayload {
+  function createBlankProject(name: string): void {
+    setProjectName(name);
+  }
+
+  interface SaveCurrentProjectOptions {
+    readonly saveAsNew?: boolean;
+    readonly name?: string;
+  }
+
+  function buildProjectExportPayload(
+    overrideId?: string,
+    overrideName?: string
+  ): ContinentProjectExportPayload {
     const manualMapEdits = buildSerializedManualEdits(manualEditTracker, getCurrentEditableState());
+    const entityOverrides: SerializedEntityOverrides | undefined = hasEntityOverrides.value
+      ? {
+          pois: pois.value,
+          ...(wilderness.value
+            ? { trees: wilderness.value.trees, wildernessProps: wilderness.value.props }
+            : {}),
+          npcs: npcs.value,
+          ledges: ledges.value,
+          maritimeRockObstacles: maritimeRockObstacles.value,
+          microVignettes: microVignettes.value
+        }
+      : undefined;
+    const resolvedName = (overrideName ?? projectName.value).trim() || `Región #${seed.value}`;
     return {
-      id: activeProjectId.value || `proj_${Temporal.Now.instant().epochMilliseconds}`,
-      name: projectName.value,
+      id:
+        overrideId ?? (activeProjectId.value || `proj_${Temporal.Now.instant().epochMilliseconds}`),
+      name: resolvedName,
       updatedAt: Temporal.Now.instant().epochMilliseconds,
+      ...(activeCanonicalPresetId.value
+        ? { canonicalPresetId: activeCanonicalPresetId.value }
+        : {}),
       seed: seed.value,
       mapDimension: mapDimension.value,
       oceanWaterPercentage: oceanWaterPercentage.value,
@@ -1230,18 +1645,60 @@ export const useRegionalContinentStudioStore = defineStore('regionalContinentStu
       climateArchetype: climateArchetype.value,
       pois: pois.value,
       routes: routes.value,
-      ...(manualMapEdits ? { manualMapEdits } : {})
+      ...(manualMapEdits ? { manualMapEdits } : {}),
+      ...(entityOverrides ? { entityOverrides } : {})
     };
   }
 
-  function saveCurrentProject(): void {
-    const payload = buildProjectExportPayload();
-    activeProjectId.value = payload.id;
-    savedProfiles.value = saveProjectToStorage(payload);
+  async function saveCurrentProject(
+    options?: SaveCurrentProjectOptions
+  ): Promise<StorageMutationResult> {
+    const targetId =
+      options?.saveAsNew || !activeProjectId.value
+        ? `proj_${Temporal.Now.instant().epochMilliseconds}`
+        : activeProjectId.value;
+    const payload = buildProjectExportPayload(targetId, options?.name);
+    const result = await saveProjectToStorageAsync(payload);
+    savedProfiles.value = result.profiles;
+    if (result.ok) {
+      activeProjectId.value = payload.id;
+      projectName.value = payload.name;
+      hasCustomProjectName.value = false;
+    }
+    return result;
+  }
+
+  async function renameSavedProject(id: string, nextName: string): Promise<StorageMutationResult> {
+    const result = await renameProjectInStorageAsync(id, nextName);
+    savedProfiles.value = result.profiles;
+    if (result.ok && activeProjectId.value === id) {
+      projectName.value = nextName.trim();
+      hasCustomProjectName.value = false;
+    }
+    return result;
+  }
+
+  async function deleteSavedProject(id: string): Promise<StorageMutationResult> {
+    const result = await deleteProjectFromStorageAsync(id);
+    savedProfiles.value = result.profiles;
+    if (result.ok && activeProjectId.value === id) {
+      activeProjectId.value = null;
+    }
+    return result;
   }
 
   function applyImportedProjectSettings(project: ContinentProjectExportPayload): void {
+    if (project.canonicalPresetId) {
+      loadCanonicalPreset(project.canonicalPresetId, {
+        manualMapEdits: project.manualMapEdits ?? null,
+        entityOverrides: project.entityOverrides ?? null,
+        projectNameOverride: project.name,
+        preserveActiveProjectId: true
+      });
+      return;
+    }
     projectName.value = project.name;
+    hasCustomProjectName.value = false;
     seed.value = project.seed;
     mapDimension.value = normalizeParcelWorldSize(project.mapDimension);
     oceanWaterPercentage.value = project.oceanWaterPercentage;
@@ -1253,14 +1710,16 @@ export const useRegionalContinentStudioStore = defineStore('regionalContinentStu
     pois.value = [...project.pois];
     routes.value = [...project.routes];
     pendingManualMapEdits = project.manualMapEdits ?? null;
-    executeGenerationNow();
+    pendingEntityOverrides = project.entityOverrides ?? null;
+    executeGenerationNow({ preserveProjectIdentity: true });
   }
 
-  function loadProject(id: string): void {
-    const project = loadProjectFromStorage(id);
-    if (!project) return;
+  async function loadProject(id: string): Promise<boolean> {
+    const project = await loadProjectFromStorageAsync(id);
+    if (!project) return false;
     activeProjectId.value = project.id;
     applyImportedProjectSettings(project);
+    return true;
   }
 
   function exportSvg(): string {
@@ -1278,18 +1737,36 @@ export const useRegionalContinentStudioStore = defineStore('regionalContinentStu
   function importProjectJson(content: string): boolean {
     const parsed = parseProjectJson(content);
     if (!parsed) return false;
+    activeProjectId.value = null;
     applyImportedProjectSettings(parsed);
     return true;
   }
 
-  function loadCanonicalPreset(presetId: CanonicalPresetId = 'kanto'): void {
+  interface LoadPresetOptions {
+    readonly manualMapEdits?: SerializedContinentManualEdits | null;
+    readonly entityOverrides?: SerializedEntityOverrides | null;
+    readonly projectNameOverride?: string;
+    readonly preserveActiveProjectId?: boolean;
+  }
+
+  function loadCanonicalPreset(
+    presetId: CanonicalPresetId = 'kanto',
+    options?: LoadPresetOptions
+  ): void {
     const meta = CANONICAL_PRESET_METADATA[presetId];
-    pendingManualMapEdits = null;
+    activeCanonicalPresetId.value = presetId;
+    if (!options?.preserveActiveProjectId) {
+      activeProjectId.value = null;
+    }
+    pendingManualMapEdits = options?.manualMapEdits ?? null;
+    pendingEntityOverrides = options?.entityOverrides ?? null;
     clearPendingDebounce();
     resetBusyWorkerIfNeeded();
 
+    seed.value = meta.seed;
     mapDimension.value = meta.size;
-    projectName.value = meta.displayName;
+    projectName.value = options?.projectNameOverride ?? meta.displayName;
+    hasCustomProjectName.value = false;
 
     const nextJobId = ++currentJobId.value;
     isGenerating.value = true;
@@ -1303,7 +1780,8 @@ export const useRegionalContinentStudioStore = defineStore('regionalContinentStu
         type: 'LOAD_CANONICAL_PRESET',
         jobId: nextJobId,
         presetId,
-        seed: meta.seed
+        seed: meta.seed,
+        skipPackedBlit: true
       };
       worker.postMessage(request);
       return;
@@ -1348,11 +1826,20 @@ export const useRegionalContinentStudioStore = defineStore('regionalContinentStu
     selectedUrbanElement,
     projectName,
     activeProjectId,
+    activeCanonicalPresetId,
     savedProfiles,
     undoStack,
     redoStack,
     canUndo,
     canRedo,
+    activeTool,
+    activeRightTab,
+    isRightPanelCollapsed,
+    layerConfigs,
+    layerVisibility,
+    layerRenderVersion,
+    selectedEntity,
+    activeStampAsset,
     isHealingBrushActive,
     healingBrushDomain,
     brushMode,
@@ -1413,10 +1900,29 @@ export const useRegionalContinentStudioStore = defineStore('regionalContinentStu
     selectUrbanElement,
     moveBuildingInPOI,
     movePropInPOI,
+    setActiveTool,
+    setActiveRightTab,
+    toggleLayerVisible,
+    toggleLayerLocked,
+    selectStampAsset,
+    selectEntityAt,
+    clearEntitySelection,
+    moveSelectedEntityTo,
+    deleteSelectedEntity,
+    duplicateSelectedEntity,
+    rotateSelectedEntity,
+    stampActiveAssetAt,
+    eraseEntityOrOverlayAt,
+    renameSelectedPoi,
+    deleteRouteById,
     undo,
     redo,
+    setProjectName,
     createBlankProject,
     saveCurrentProject,
+    renameSavedProject,
+    deleteSavedProject,
+    hydrateSavedProfiles,
     loadProject,
     exportSvg,
     importSvg,

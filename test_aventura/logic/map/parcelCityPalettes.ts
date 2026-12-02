@@ -654,7 +654,7 @@ export function assignRegionalCityTypologies(
         freshEligible = deckBase.filter((t) => isTypologyEligible(city, t));
       }
 
-      const bestPool = [...freshEligible].sort(
+      const bestPool = freshEligible.toSorted(
         (a, b) => scoreTypologyAffinity(city, b) - scoreTypologyAffinity(city, a)
       );
       chosen = bestPool[0] ?? 'cerulean_stepped_circuit';

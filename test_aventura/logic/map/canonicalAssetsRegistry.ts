@@ -1,64 +1,32 @@
 /**
- * src/logic/map/canonicalAssetsRegistry.ts
+ * test_aventura/logic/map/canonicalAssetsRegistry.ts
  *
- * CANONICAL GBA ASSETS REGISTRY & METADATA PROVIDER
- *
- * Single Source of Truth (SSoT) for all Kanto/FireRed buildings, props,
- * roads, and curbs. Enforces Domain-Type-First governance with O(1)
- * typed dictionary lookups, eliminating naked filenames and hardcoded paths.
+ * CANONICAL GBA ASSETS REGISTRY & METADATA PROVIDER (SSoT)
+ * Single Source of Truth for all Continent Studio canonical sprites, buildings,
+ * props, terrain, water, elevation, roads, curbs, infrastructure, vegetation,
+ * NPCs, and overworld Pokémon with O(1) dictionary lookups.
  */
 
 import type { DisplayText } from '@francogp/auditor';
 
-import { CANONICAL_ASSETS_MANIFEST as manifestJson } from '../../data/map/canonicalAssetsManifest.ts';
+import { CANONICAL_ASSETS_MANIFEST } from '../../data/map/canonicalAssetsManifest.ts';
+import type {
+  CanonicalAssetCategory,
+  CanonicalAssetEntry,
+  CanonicalDoorOffset,
+  CanonicalPixelDimensions,
+  CanonicalSourceRect,
+  CanonicalTileDimensions
+} from '../../types/map/canonicalAssetTypes.ts';
 
-const _CANONICAL_ASSET_CATEGORIES = [
-  'buildings',
-  'props',
-  'roads',
-  'curbs',
-  'elevation',
-  'water',
-  'terrain',
-  'vegetation'
-] as const;
-export type CanonicalAssetCategory = (typeof _CANONICAL_ASSET_CATEGORIES)[number];
-
-export interface CanonicalSourceRect {
-  readonly x: number;
-  readonly y: number;
-  readonly w: number;
-  readonly h: number;
-}
-
-export interface CanonicalTileDimensions {
-  readonly w: number;
-  readonly h: number;
-}
-
-export interface CanonicalPixelDimensions {
-  readonly w: number;
-  readonly h: number;
-}
-
-export interface CanonicalDoorOffset {
-  readonly dx: number;
-  readonly dy: number;
-}
-
-export interface CanonicalAssetEntry {
-  readonly id: string;
-  readonly category: CanonicalAssetCategory;
-  readonly name: string;
-  readonly sourceImage: string;
-  readonly sourceRect: CanonicalSourceRect;
-  readonly tileDimensions: CanonicalTileDimensions;
-  readonly pixelDimensions: CanonicalPixelDimensions;
-  readonly doorOffsets?: readonly CanonicalDoorOffset[];
-  readonly collisionMask: readonly (readonly number[])[];
-  readonly runtimePath: string;
-  readonly alphaKey?: string;
-}
+export type {
+  CanonicalAssetCategory,
+  CanonicalAssetEntry,
+  CanonicalDoorOffset,
+  CanonicalPixelDimensions,
+  CanonicalSourceRect,
+  CanonicalTileDimensions
+};
 
 export interface BuildingPrefabMeta {
   readonly id: string;
@@ -70,30 +38,41 @@ export interface BuildingPrefabMeta {
   readonly collisionMask: readonly (readonly number[])[];
 }
 
-// O(1) typed registries derived from the canonical manifest
-const RAW_MANIFEST = manifestJson as readonly CanonicalAssetEntry[];
+export const CANONICAL_ASSETS_BY_ID: Readonly<Record<DisplayText, CanonicalAssetEntry>> =
+  Object.freeze(
+    CANONICAL_ASSETS_MANIFEST.reduce<Record<DisplayText, CanonicalAssetEntry>>((acc, entry) => {
+      acc[entry.id as DisplayText] = entry;
+      return acc;
+    }, {})
+  );
 
-export const CANONICAL_ASSETS_BY_ID: Record<DisplayText, CanonicalAssetEntry> = Object.freeze(
-  RAW_MANIFEST.reduce<Record<DisplayText, CanonicalAssetEntry>>((acc, entry) => {
-    acc[entry.id as DisplayText] = entry;
-    return acc;
-  }, {})
-);
-
-export const CANONICAL_BUILDINGS: Record<DisplayText, CanonicalAssetEntry> = Object.freeze(
-  RAW_MANIFEST.filter((e) => e.category === 'buildings').reduce<
-    Record<DisplayText, CanonicalAssetEntry>
-  >((acc, entry) => {
-    acc[entry.id as DisplayText] = entry;
-    return acc;
-  }, {})
-);
+export const CANONICAL_BUILDINGS: Readonly<Record<DisplayText, CanonicalAssetEntry>> =
+  Object.freeze(
+    CANONICAL_ASSETS_MANIFEST.filter((e) => e.category === 'buildings').reduce<
+      Record<DisplayText, CanonicalAssetEntry>
+    >((acc, entry) => {
+      acc[entry.id as DisplayText] = entry;
+      return acc;
+    }, {})
+  );
 
 /**
- * Returns building prefab metadata suitable for cityLayoutEngine.
+ * Resolves any canonical asset ID or PNG filename to its canonical web URL (`/test_aventura/assets/canon/...`),
+ * returning `undefined` if not present in the canonical SSoT catalog.
+ */
+export function resolveCanonicalAssetUrl(nameOrId: string): string | undefined {
+  if (!nameOrId) return undefined;
+  if (nameOrId.startsWith('/test_aventura/assets/')) return nameOrId;
+  const baseId = nameOrId.replace(/\.png$/i, '');
+  const entry = CANONICAL_ASSETS_BY_ID[baseId as DisplayText];
+  return entry ? `/test_aventura/assets/${entry.runtimePath}` : undefined;
+}
+
+/**
+ * Returns building prefab metadata suitable for cityLayoutEngine & parcel composers.
  */
 export function getBuildingPrefabMeta(id: string): BuildingPrefabMeta {
-  const asset = CANONICAL_BUILDINGS[id];
+  const asset = CANONICAL_BUILDINGS[id as DisplayText];
   if (!asset) {
     throw new Error(`[canonicalAssetsRegistry] Unknown building id: "${id}".`);
   }
@@ -115,7 +94,7 @@ export function getBuildingPrefabMeta(id: string): BuildingPrefabMeta {
  * Resolves the primary sprite filename (e.g. 'poke_dept_store.png') from an asset ID.
  */
 export function getAssetFilename(id: string): string {
-  const asset = CANONICAL_ASSETS_BY_ID[id];
+  const asset = CANONICAL_ASSETS_BY_ID[id as DisplayText];
   if (!asset) {
     throw new Error(`[canonicalAssetsRegistry] Unknown asset id: "${id}".`);
   }

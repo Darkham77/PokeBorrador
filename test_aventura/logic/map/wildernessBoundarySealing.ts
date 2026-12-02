@@ -86,7 +86,7 @@ export interface WildernessSealingContext {
 }
 
 export function isMountainCliffCell(
-  continent: ContinentMapResult,
+  continent: Pick<ContinentMapResult, 'heightmap' | 'resolvedMountain'>,
   x: number,
   y: number,
   isStair: boolean

@@ -219,8 +219,8 @@ export function stampAsymmetricCaveMassif(opts: StampAsymmetricMassifOptions): C
     }
   }
 
-  // Dual-mouth tunnel divider spur (with slight organic width asymmetry while keeping >= 6 tiles)
-  if (massif.tunnel) {
+  // Dual-mouth tunnel divider spur (skipped for split distant tunnels where dividerMinX > dividerMaxX)
+  if (massif.tunnel && massif.tunnel.dividerMinX <= massif.tunnel.dividerMaxX) {
     const t = massif.tunnel;
     const spurMaxY = Math.min(H - 6, maxY + 6);
     const extraWest = archetype === 'west_spur' ? 1 : 0;

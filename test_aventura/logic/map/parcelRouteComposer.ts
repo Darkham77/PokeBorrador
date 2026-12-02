@@ -996,15 +996,51 @@ function decorateSegmentByPersonality(
   for (let cy = innerMinY; cy <= innerMaxY; cy++) {
     for (let cx = innerMinX; cx <= innerMaxX; cx++) {
       if (board.getOwner(cx, cy) !== 'grass_open') continue;
+      const isPassableTile = (tx: number, ty: number): boolean => {
+        const ow = board.getOwner(tx, ty);
+        return ow === 'road' || ow === 'bridge' || ow === 'doorstep';
+      };
+      const pinchesNorthSouthPassage = isPassableTile(cx, cy - 1) && isPassableTile(cx, cy + 1);
+      const pinchesWestEastPassage = isPassableTile(cx - 1, cy) && isPassableTile(cx + 1, cy);
+      if (pinchesNorthSouthPassage || pinchesWestEastPassage) continue;
+
       const touchesRoad =
         board.getOwner(cx - 1, cy) === 'road' ||
         board.getOwner(cx + 1, cy) === 'road' ||
         board.getOwner(cx, cy - 1) === 'road' ||
         board.getOwner(cx, cy + 1) === 'road';
 
+      const nOpen = board.getOwner(cx, cy - 1) === 'grass_open';
+      const sOpen = board.getOwner(cx, cy + 1) === 'grass_open';
+      const wOpen = board.getOwner(cx - 1, cy) === 'grass_open';
+      const eOpen = board.getOwner(cx + 1, cy) === 'grass_open';
+      const blocksSingleTileChoke =
+        (isPassableTile(cx, cy + 1) && !wOpen && !eOpen) ||
+        (isPassableTile(cx, cy - 1) && !wOpen && !eOpen) ||
+        (isPassableTile(cx + 1, cy) && !nOpen && !sOpen) ||
+        (isPassableTile(cx - 1, cy) && !nOpen && !sOpen);
+
+      const isBlockedFlank = (tx: number, ty: number): boolean =>
+        !isPassableTile(tx, ty) && board.getOwner(tx, ty) !== 'grass_open';
+      const touchesPinchedCorridor =
+        (isPassableTile(cx, cy + 1) &&
+          isBlockedFlank(cx - 1, cy + 1) &&
+          isBlockedFlank(cx + 1, cy + 1)) ||
+        (isPassableTile(cx, cy - 1) &&
+          isBlockedFlank(cx - 1, cy - 1) &&
+          isBlockedFlank(cx + 1, cy - 1)) ||
+        (isPassableTile(cx + 1, cy) &&
+          isBlockedFlank(cx + 1, cy - 1) &&
+          isBlockedFlank(cx + 1, cy + 1)) ||
+        (isPassableTile(cx - 1, cy) &&
+          isBlockedFlank(cx - 1, cy - 1) &&
+          isBlockedFlank(cx - 1, cy + 1));
+
       if (
         !state.placedSign &&
         touchesRoad &&
+        !blocksSingleTileChoke &&
+        !touchesPinchedCorridor &&
         board.tryClaimProp(cx, cy, 1, 1, 0, 'prop', ROUTE_DECOR_ALLOWED)
       ) {
         wildernessProps.push({

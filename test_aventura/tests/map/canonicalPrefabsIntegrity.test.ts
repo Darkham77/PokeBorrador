@@ -57,11 +57,7 @@ const CERTIFIED_CANONICAL_PROPS = [
 describe('Canonical Prefabs & Certified Buildings Integrity (SSoT)', () => {
   it('should verify all certified canonical buildings exist on disk with valid 32px geometry', async () => {
     for (const bldg of CERTIFIED_CANONICAL_BUILDINGS) {
-      const targetPath = path.resolve(
-        ROOT_DIR,
-        'test_aventura/assets/prefabs/buildings',
-        bldg.file
-      );
+      const targetPath = path.resolve(ROOT_DIR, 'test_aventura/assets/canon/buildings', bldg.file);
       expect(fs.existsSync(targetPath), `Missing building file: ${bldg.file}`).toBe(true);
 
       const meta = await sharp(targetPath).metadata();
@@ -83,7 +79,7 @@ describe('Canonical Prefabs & Certified Buildings Integrity (SSoT)', () => {
 
   it('should verify all certified canonical props exist on disk with valid geometry', async () => {
     for (const prop of CERTIFIED_CANONICAL_PROPS) {
-      const targetPath = path.resolve(ROOT_DIR, 'test_aventura/assets/prefabs/props', prop.file);
+      const targetPath = path.resolve(ROOT_DIR, 'test_aventura/assets/canon/props', prop.file);
       expect(fs.existsSync(targetPath), `Missing prop file: ${prop.file}`).toBe(true);
 
       const meta = await sharp(targetPath).metadata();

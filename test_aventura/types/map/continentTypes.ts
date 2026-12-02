@@ -6,7 +6,7 @@
  * bidirectional SVG routes, and unsupervised sprite pipelines.
  */
 
-import type { AssetUri, DisplayText, HexColor } from '@francogp/auditor';
+import type { DisplayText } from '@francogp/auditor';
 
 export const CONTINENT_BIOMES = [
   'ocean',
@@ -28,18 +28,6 @@ export type UrbanScale = (typeof URBAN_SCALES)[number];
 
 export const CONTINENT_RENDER_MODES = ['tiles_only', 'hybrid', 'boxes_only', 'pokégear'] as const;
 export type ContinentRenderMode = (typeof CONTINENT_RENDER_MODES)[number];
-
-export const SPRITE_CATEGORIES = [
-  'tree',
-  'mountain',
-  'water_edge',
-  'snow',
-  'building',
-  'prop',
-  'path',
-  'decor'
-] as const;
-export type SpriteCategory = (typeof SPRITE_CATEGORIES)[number];
 
 export const CANONICAL_PRESET_IDS = ['kanto', 'johto', 'archipelago', 'glacial'] as const;
 export type CanonicalPresetId = (typeof CANONICAL_PRESET_IDS)[number];
@@ -82,44 +70,10 @@ export interface ContinentNode {
 
 export type ContinentConnection = readonly [DisplayText, DisplayText];
 
-export interface PlacedCustomSprite {
-  readonly id: DisplayText;
-  readonly spriteId: DisplayText;
-  readonly x: number;
-  readonly y: number;
-  readonly width: number;
-  readonly height: number;
-  readonly category: SpriteCategory;
-}
-
-export interface ContinentProject {
-  readonly id: DisplayText;
-  readonly name: DisplayText;
-  readonly createdAt: number;
-  readonly updatedAt: number;
-  readonly config: ContinentGenConfig;
-  readonly nodes: Record<DisplayText, ContinentNode>;
-  readonly connections: readonly ContinentConnection[];
-  readonly customTerrain: Record<DisplayText, ContinentBiomeType>;
-  readonly placedSprites: readonly PlacedCustomSprite[];
-  readonly schemaVersion?: number;
-}
-
 export interface SvgImportResult {
   readonly nodes: Record<DisplayText, ContinentNode>;
   readonly connections: readonly ContinentConnection[];
   readonly dimensions?: { readonly width: number; readonly height: number };
-}
-
-export interface SlicedSpriteMetadata {
-  readonly id: DisplayText;
-  readonly name: DisplayText;
-  readonly category: SpriteCategory;
-  readonly biome?: ContinentBiomeType;
-  readonly width: number;
-  readonly height: number;
-  readonly dataUrl: AssetUri;
-  readonly dominantColors: readonly HexColor[];
 }
 
 const CONTINENT_GENERATION_PHASES = [

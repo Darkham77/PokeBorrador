@@ -20,30 +20,19 @@ Frontend Engineers / Tooling Developers.
 - [`AutotileReportModal.vue`](./AutotileReportModal.vue): Module implementation.
 - [`ContinentStudioControls.vue`](./ContinentStudioControls.vue): Reactive Continent Studio parameter sidebar, seed/size controls, and display mode selector (including `Solo Cajas` / `boxes_only`).
 - [`MasterSheetCanvas.vue`](./MasterSheetCanvas.vue): Module implementation.
-- [`POIDetailDrawer.vue`](./POIDetailDrawer.vue): Module implementation.
 - [`ProceduralMapViewer.vue`](./ProceduralMapViewer.vue): Module implementation.
 - [`RegionalBrushDock.vue`](./RegionalBrushDock.vue): Contextual floating dock and mobile bottom drawer hosting Continent Map heal/creative brush tools, parameter pills, and the Defect Inspector.
 - [`RegionalLocalMapModal.vue`](./RegionalLocalMapModal.vue): Module implementation.
 - [`RegionalNetworkSvgOverlay.vue`](./RegionalNetworkSvgOverlay.vue): Interactive SVG overlay rendering seamless orthogonal mosaic polygons, centered box labels, orthogonal walkable route paths, and cave warp connectors.
-- [`RegionalStudioToolbar.vue`](./RegionalStudioToolbar.vue): Module implementation.
-- [`RegionalUrbanSvgOverlay.vue`](./RegionalUrbanSvgOverlay.vue): Module implementation.
-- [`StudioAdventureGraphInspector.styles.scss`](./StudioAdventureGraphInspector.styles.scss): Module implementation.
-- [`StudioAdventureGraphInspector.vue`](./StudioAdventureGraphInspector.vue): Module implementation.
-- [`StudioAdventureGraphViewport.styles.scss`](./StudioAdventureGraphViewport.styles.scss): Module implementation.
-- [`StudioAdventureGraphViewport.vue`](./StudioAdventureGraphViewport.vue): Module implementation.
-- [`StudioAssetImportModal.styles.scss`](./StudioAssetImportModal.styles.scss): Module implementation.
-- [`StudioAssetImportModal.vue`](./StudioAssetImportModal.vue): Module implementation.
-- [`StudioCanvasViewport.vue`](./StudioCanvasViewport.vue): Module implementation.
-- [`StudioConfirmModal.vue`](./StudioConfirmModal.vue): Module implementation.
-- [`StudioConnectionsViewport.vue`](./StudioConnectionsViewport.vue): Module implementation.
-- [`StudioGeographicViewport.vue`](./StudioGeographicViewport.vue): Module implementation.
-- [`StudioInspector.vue`](./StudioInspector.vue): Module implementation.
-- [`StudioLayersPanel.vue`](./StudioLayersPanel.vue): Module implementation.
-- [`StudioModalShell.vue`](./StudioModalShell.vue): Reusable modal container layout shell for studio dialogs.
-- [`StudioProceduralConfigModal.vue`](./StudioProceduralConfigModal.vue): Module implementation.
-- [`StudioSpritePipelineModal.vue`](./StudioSpritePipelineModal.vue): Module implementation.
-- [`StudioTileCatalogDrawer.vue`](./StudioTileCatalogDrawer.vue): Module implementation.
-- [`StudioToolbar.vue`](./StudioToolbar.vue): Module implementation.
+- [`StudioAssetCatalogTab.vue`](./StudioAssetCatalogTab.vue): Searchable canonical asset gallery backed by `CANONICAL_ASSETS_MANIFEST` for freeform sprite stamping (`S`).
+- [`StudioEntitySelectionOverlay.vue`](./StudioEntitySelectionOverlay.vue): 60 FPS SVG selection marquee, drag ghost preview, and live stamp ghost overlay for any editable map entity.
+- [`StudioInspectorTab.vue`](./StudioInspectorTab.vue): Universal entity and POI property inspector (exact X/Y, rotate, duplicate, delete, POI rename, route list).
+- [`StudioLayersTab.vue`](./StudioLayersTab.vue): Photoshop-style map layers panel with per-layer visibility (eye), edit lock (padlock), and live entity counts.
+- [`StudioRightPanel.vue`](./StudioRightPanel.vue): Collapsible 4-tab right dock (`Capas`, `Assets`, `Propiedades`, `Generador`) maximizing canvas viewport area.
+- [`StudioStatusBar.vue`](./StudioStatusBar.vue): Thin bottom status bar displaying grid XY, terrain readout, worker status, entity counts, and zoom percentage.
+- [`StudioToolOptionsBar.vue`](./StudioToolOptionsBar.vue): Photoshop-style contextual options bar dynamically adapting to the active studio tool.
+- [`StudioToolRail.vue`](./StudioToolRail.vue): Vertical left tool rail (`V/H/B/L/G/I/S/E/J`) with keyboard shortcut badges and Spanish tooltips.
+- [`StudioTopBar.vue`](./StudioTopBar.vue): Top workspace bar hosting presets (`Kanto`/`Johto`), Undo/Redo, display modes, zoom controls, and JSON/PNG export.
 
 ## Work Guidance
 

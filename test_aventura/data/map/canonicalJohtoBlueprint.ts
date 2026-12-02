@@ -606,11 +606,15 @@ function buildJohtoRoutes(): {
         personality: 'coastal_breeze',
         segments: [
           { x: 216, y: 190, w: 18, h: 104 },
-          { x: 220, y: 318, w: 16, h: 14 }
+          { x: 222, y: 294, w: 18, h: 4 },
+          { x: 234, y: 294, w: 6, h: 32 },
+          { x: 220, y: 318, w: 20, h: 14 }
         ],
         pathWaypoints: [
           { x: 224, y: 190 },
-          { x: 224, y: 324 },
+          { x: 224, y: 295 },
+          { x: 236, y: 295 },
+          { x: 236, y: 324 },
           { x: 226, y: 324 },
           { x: 226, y: 319 }
         ]

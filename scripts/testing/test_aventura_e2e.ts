@@ -111,7 +111,7 @@ async function runTestAventuraSuite(): Promise<void> {
 
     // 1. Croquis Kanto
     currentTab = 'kanto';
-    console.log('\n--- 🗺️ [1/7] Probando pestaña: Croquis Kanto (#tab-kanto) ---');
+    console.log('\n--- 🗺️ [1/4] Probando pestaña: Croquis Kanto (#tab-kanto) ---');
     await page.waitForSelector('.adventure-suite-container', { timeout: SELECTOR_TIMEOUT_MS });
     await clickIdSafely(page, 'btn-radar', 'Radar modal toggle');
     await clickIdSafely(page, 'btn-header-inventory', 'Abrir inventario');
@@ -120,7 +120,7 @@ async function runTestAventuraSuite(): Promise<void> {
 
     // 2. Continent Studio
     currentTab = 'continent';
-    console.log('\n--- 🌍 [2/7] Probando pestaña: Continent Studio (#tab-continent) ---');
+    console.log('\n--- 🌍 [2/4] Probando pestaña: Continent Studio (#tab-continent) ---');
     await clickIdSafely(page, 'tab-continent', 'Pestaña Continent Studio');
     await page.waitForSelector('.regional-studio-container', { timeout: SELECTOR_TIMEOUT_MS });
 
@@ -186,62 +186,9 @@ async function runTestAventuraSuite(): Promise<void> {
     await page.locator('#btn-regional-center-view').waitFor({ state: 'visible' });
     await clickIdSafely(page, 'btn-regional-center-view', 'Centrar viewport regional');
 
-    // 3. Continental / Map Studio
-    currentTab = 'map-studio';
-    console.log('\n--- 📐 [3/7] Probando pestaña: Map Studio (#tab-map-studio) ---');
-    await clickIdSafely(page, 'tab-map-studio', 'Pestaña Map Studio');
-    await clickIdSafely(page, 'btn-view-connections', 'Vista Conexiones');
-    await clickIdSafely(page, 'btn-view-geographic', 'Vista Geográfica');
-    await clickIdSafely(page, 'tool-btn-terrain', 'Herramienta Pincel de Terreno');
-    await clickIdSafely(page, 'tool-btn-structures', 'Herramienta Estampador');
-    await clickIdSafely(page, 'tool-btn-pointer-geo', 'Herramienta Puntero');
-    await clickIdSafely(page, 'btn-generate-geography', 'Generar Geografía Procedural');
-    // Wait for async world baking to settle
-    await page.locator('#btn-load-kanto').waitFor({ state: 'visible' });
-    await clickIdSafely(page, 'btn-load-kanto', 'Cargar Kanto Canónico');
-    await page.locator('#tab-graph-studio').waitFor({ state: 'visible' });
-
-    // 4. Graph Studio
-    currentTab = 'graph-studio';
-    console.log('\n--- 🕸️ [4/7] Probando pestaña: Graph Studio (#tab-graph-studio) ---');
-    await clickIdSafely(page, 'tab-graph-studio', 'Pestaña Graph Studio');
-    await clickIdSafely(page, 'btn-teleport-cerulean', 'Saltar a Ciudad Celeste');
-    await clickIdSafely(page, 'btn-teleport-pallet', 'Saltar a Pueblo Paleta');
-    await clickIdSafely(page, 'btn-tab-prefabs', 'Pestaña Drawer Prefabs');
-    await clickIdSafely(page, 'chip-buildings', 'Filtro Prefabs Edificios');
-    await page.waitForFunction(
-      () => document.querySelectorAll('.prefabs-grid img.prefab-thumb').length > 0
-    );
-    const brokenPrefabs = await page.evaluate(() => {
-      const imgs = Array.from(
-        document.querySelectorAll<HTMLImageElement>('.prefabs-grid img.prefab-thumb')
-      );
-      return imgs.filter((img) => img.complete && img.naturalWidth === 0).map((img) => img.src);
-    });
-    if (brokenPrefabs.length > 0) {
-      console.error('🚨 Prefabs con imágenes rotas en Graph Studio:', brokenPrefabs);
-      issues.push({
-        type: 'failed-request',
-        message: `Broken prefabs: ${brokenPrefabs.join(', ')}`,
-        tab: 'graph-studio'
-      });
-    } else {
-      console.log('   ✅ Prefabs visibles de Graph Studio cargados sin imágenes rotas.');
-    }
-    await clickIdSafely(page, 'btn-tab-terrain', 'Pestaña Drawer Terreno');
-    await clickIdSafely(page, 'btn-brush-2', 'Brocha de terreno 2x2');
-
-    // 5. Local Cell & Tile Studio
-    currentTab = 'cell-studio';
-    console.log('\n--- 🧱 [5/7] Probando pestaña: Tile Editor (#tab-cell-studio) ---');
-    await clickIdSafely(page, 'tab-cell-studio', 'Pestaña Tile Editor');
-    await clickIdSafely(page, 'layer-row-ground', 'Seleccionar capa Ground');
-    await clickIdSafely(page, 'btn-vis-layer-ground', 'Toggle visibilidad Ground');
-    await clickIdSafely(page, 'layer-row-collision', 'Seleccionar capa Colisiones');
-
-    // 6. Autotile Studio
+    // 3. Autotile Studio
     currentTab = 'autotile';
-    console.log('\n--- 🧩 [6/7] Probando pestaña: Autotile Studio (#tab-autotile) ---');
+    console.log('\n--- 🧩 [3/4] Probando pestaña: Autotile Studio (#tab-autotile) ---');
     await clickIdSafely(page, 'tab-autotile', 'Pestaña Autotile Studio');
     await clickIdSafely(page, 'btn-autotile-randomize-seed', 'Randomizar Semilla Autotile');
     await clickIdSafely(page, 'btn-radius-2', 'Radio de inspección 5x5');
@@ -251,9 +198,9 @@ async function runTestAventuraSuite(): Promise<void> {
     await clickIdSafely(page, 'btn-autotile-report', 'Abrir reporte autotile');
     await clickIdSafely(page, 'btn-close-report', 'Cerrar reporte autotile');
 
-    // 7. GBA Asset Atlas Inspector
+    // 4. GBA Asset Atlas Inspector
     currentTab = 'atlas';
-    console.log('\n--- 🖼️ [7/7] Probando pestaña: Atlas Inspector (#tab-atlas) ---');
+    console.log('\n--- 🖼️ [4/4] Probando pestaña: Atlas Inspector (#tab-atlas) ---');
     await clickIdSafely(page, 'tab-atlas', 'Pestaña Atlas Inspector');
     await clickIdSafely(page, 'btn-atlas-toggle-grid', 'Toggle Cuadrícula Atlas');
     await clickIdSafely(page, 'btn-gallery-cat-buildings', 'Filtro Galería Edificios');

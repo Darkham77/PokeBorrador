@@ -1,29 +1,27 @@
 <script setup lang="ts">
 /**
- * src/views/studio/RegionalContinentStudioView.vue
+ * test_aventura/views/RegionalContinentStudioView.vue
  *
- * REGIONAL CONTINENT STUDIO WORKSPACE VIEW
+ * PHOTOSHOP-STYLE REGIONAL CONTINENT STUDIO WORKSPACE (60 FPS CHUNKED ENGINE)
  *
- * Orchestrates:
- *   1. Left sidebar: ContinentStudioControls with 250ms debounced sliders.
- *   2. Center viewport: Pan/zoom canvas with zero-copy buffer blitter and superimposed RegionalNetworkSvgOverlay.
- *   3. Right drawer: POIDetailDrawer for settlement architecture and route inspection.
+ * 4-Zone Pro Workspace Architecture:
+ *   1. Top Dual Bar: StudioTopBar (file/presets/zoom/export) + StudioToolOptionsBar (contextual).
+ *   2. Left Vertical Tool Rail: StudioToolRail (`V/H/B/L/G/S/E/I/J`).
+ *   3. Center Viewport: Viewport-sized 60 FPS Chunked Canvas + synchronized SVG Overlays.
+ *   4. Right Tabbed Panel: StudioRightPanel (`Capas`, `Assets`, `Inspector`, `Generador`) + StudioStatusBar.
  */
 
 import gsap from 'gsap';
-import { ref, computed, watch, onMounted, onUnmounted } from 'vue';
+import { computed, onActivated, onDeactivated, onMounted, onUnmounted, ref, watch } from 'vue';
 
-import ContinentStudioControls from '../components/studio/ContinentStudioControls.vue';
-import POIDetailDrawer from '../components/studio/POIDetailDrawer.vue';
-import RegionalBrushDock from '../components/studio/RegionalBrushDock.vue';
 import RegionalNetworkSvgOverlay from '../components/studio/RegionalNetworkSvgOverlay.vue';
-import RegionalStudioToolbar from '../components/studio/RegionalStudioToolbar.vue';
-import RegionalUrbanSvgOverlay from '../components/studio/RegionalUrbanSvgOverlay.vue';
-import {
-  CAMERA_FOCUS_ANIM_SEC,
-  DOCK_ANIM_SEC,
-  TOUCH_RETICLE_Y_OFFSET_PX
-} from '../config/brushConfig.ts';
+import StudioEntitySelectionOverlay from '../components/studio/StudioEntitySelectionOverlay.vue';
+import StudioRightPanel from '../components/studio/StudioRightPanel.vue';
+import StudioStatusBar from '../components/studio/StudioStatusBar.vue';
+import StudioToolOptionsBar from '../components/studio/StudioToolOptionsBar.vue';
+import StudioToolRail from '../components/studio/StudioToolRail.vue';
+import StudioTopBar from '../components/studio/StudioTopBar.vue';
+import { CAMERA_FOCUS_ANIM_SEC, TOUCH_RETICLE_Y_OFFSET_PX } from '../config/brushConfig.ts';
 import {
   CANVAS_TILE_SIZE,
   STUDIO_MOBILE_BREAKPOINT_PX,
@@ -31,50 +29,67 @@ import {
   VIEWPORT_ZOOM_IN_STEP,
   VIEWPORT_ZOOM_OUT_STEP
 } from '../config/studioConstants.ts';
-import { compilePackedMapBlitBuffer } from '../logic/map/canvasTileRenderer.ts';
+import { ChunkedMapViewportEngine } from '../logic/map/canvasChunkedViewport.ts';
+import { computeContinentFitZoom } from '../logic/map/canvasLodTileRasterizer.ts';
 import {
-  renderPackedContinentTilemap,
-  renderRegionalContinentDirtyRect
+  buildStudioRenderLayers,
+  type DirtyRectRenderLayers
 } from '../logic/map/canvasViewportBlitter.ts';
-import {
-  bresenhamLinePoints,
-  brushSizeToRadius,
-  mergeDirtyBounds
-} from '../logic/utils/gridGeometryUtils.ts';
+import { bresenhamLinePoints, brushSizeToRadius } from '../logic/utils/gridGeometryUtils.ts';
 import {
   clampViewportPan,
-  computeAnchoredViewportZoom
+  computeAnchoredViewportZoom,
+  createViewportRectCache
 } from '../logic/utils/svgCoordinateUtils.ts';
 import { useRegionalContinentStudioStore } from '../stores/continentStudioStore.ts';
-import type { DirtyTileBounds } from '../types/map/autotileHealingTypes.ts';
 import type { GridPoint2D } from '../types/map/continentBrushTypes.ts';
+import type { StudioToolId } from '../types/map/studioEditorTypes.ts';
+import type { AdventureSuiteToolId } from '../types/map/studioNavigationTypes.ts';
+
+const emit = defineEmits<{
+  (e: 'navigate', tool: AdventureSuiteToolId): void;
+}>();
 
 const MIN_CONTINENT_STUDIO_ZOOM = 0.15;
 const MAX_CONTINENT_STUDIO_ZOOM = 4.0;
+const FALLBACK_STUDIO_VP_W = 1280;
+const FALLBACK_STUDIO_VP_H = 720;
 const MOBILE_INITIAL_VIEWPORT_ZOOM = 0.35;
-const DOCK_ENTER_OFFSET_Y_PX = 14;
-const DOCK_ENTER_INITIAL_SCALE = 0.96;
-const DOCK_LEAVE_OFFSET_Y_PX = 10;
-const DOCK_LEAVE_SCALE = 0.97;
-const DOCK_LEAVE_DURATION_RATIO = 0.8;
+const VIEWPORT_BUTTON_ZOOM_STEP = 1.25;
 const KEYBOARD_PAN_TAP_STEP_PX = 48;
 const KEYBOARD_PAN_TICK_SPEED_PX = 12;
 const MAX_KEYBOARD_PAN_DELTA_RATIO = 3;
+const RESET_VIEWPORT_ZOOM = 0.85;
+const RESET_VIEWPORT_PAN_X = 80;
+const RESET_VIEWPORT_PAN_Y = 40;
 
 type KeyboardPanAxis = 'up' | 'down' | 'left' | 'right';
+type StudioToolShortcutKey = 'v' | 'h' | 'b' | 'l' | 'g' | 's' | 'e' | 'i' | 'j';
 
-function resolveKeyboardPanAxis(lowerKey: string): KeyboardPanAxis | null {
+const KEY_TO_STUDIO_TOOL: Readonly<Record<StudioToolShortcutKey, StudioToolId>> = {
+  v: 'select',
+  h: 'hand',
+  b: 'brush',
+  l: 'line',
+  g: 'fill',
+  s: 'stamp',
+  e: 'eraser',
+  i: 'eyedropper',
+  j: 'heal'
+};
+
+function isStudioToolShortcutKey(key: string): key is StudioToolShortcutKey {
+  return Object.hasOwn(KEY_TO_STUDIO_TOOL, key);
+}
+
+function resolveArrowPanAxis(lowerKey: string): KeyboardPanAxis | null {
   switch (lowerKey) {
-    case 'w':
     case 'arrowup':
       return 'up';
-    case 's':
     case 'arrowdown':
       return 'down';
-    case 'a':
     case 'arrowleft':
       return 'left';
-    case 'd':
     case 'arrowright':
       return 'right';
     default:
@@ -86,7 +101,8 @@ const store = useRegionalContinentStudioStore();
 
 const canvasRef = ref<HTMLCanvasElement | null>(null);
 const viewportContainerRef = ref<HTMLDivElement | null>(null);
-const isMobileControlsOpen = ref<boolean>(false);
+const viewportWidth = ref<number>(0);
+const viewportHeight = ref<number>(0);
 
 function getInitialViewportZoom(): number {
   if (
@@ -99,11 +115,11 @@ function getInitialViewportZoom(): number {
   return 1.0;
 }
 
-// Pan & Zoom viewport state
 const zoom = ref<number>(getInitialViewportZoom());
 const panX = ref<number>(0);
 const panY = ref<number>(0);
 const isPanning = ref<boolean>(false);
+const isSpacePanDown = ref<boolean>(false);
 const panStart = ref<{ x: number; y: number }>({ x: 0, y: 0 });
 
 const activePointers = new Map<number, { x: number; y: number }>();
@@ -111,26 +127,147 @@ let initialPinchDistance = 0;
 let initialPinchZoom = 1.0;
 let initialPinchWorldX = 0;
 let initialPinchWorldY = 0;
-let activeRenderAbort: AbortController | null = null;
 let activeCameraTween: gsap.core.Tween | null = null;
-let activeDockTween: gsap.core.Tween | null = null;
+let viewportResizeObserver: ResizeObserver | null = null;
+let pendingCompositeRafId: number | null = null;
+let isStudioViewActive = true;
+let globalKeyboardListenersAttached = false;
 
 const transformStyle = computed(() => ({
   transform: `translate3d(${panX.value}px, ${panY.value}px, 0) scale(${zoom.value})`,
   transformOrigin: '0 0'
 }));
 
-const VIEWPORT_BUTTON_ZOOM_STEP = 1.25;
+const viewportCursorClass = computed<string>(() => {
+  if (isSpacePanDown.value || store.activeTool === 'hand') {
+    return isPanning.value ? 'cursor-grabbing' : 'cursor-grab';
+  }
+  if (store.activeTool === 'select') return 'cursor-select';
+  if (store.activeTool === 'stamp') return 'cursor-stamp';
+  return 'cursor-crosshair';
+});
+
+function buildCurrentRenderLayers(): DirtyRectRenderLayers {
+  return buildStudioRenderLayers(store);
+}
+
+function cancelScheduledComposite(): void {
+  if (pendingCompositeRafId !== null && typeof globalThis.cancelAnimationFrame === 'function') {
+    globalThis.cancelAnimationFrame(pendingCompositeRafId);
+  }
+  pendingCompositeRafId = null;
+}
+
+const chunkEngine = new ChunkedMapViewportEngine({
+  onImagesReady: () => {
+    scheduleViewportComposite();
+  }
+});
+
+const viewportRectCache = createViewportRectCache(
+  () => viewportContainerRef.value,
+  (w, h) => {
+    viewportWidth.value = w;
+    viewportHeight.value = h;
+  }
+);
+
+function measureViewportSize(): void {
+  viewportRectCache.measure();
+}
+
+function compositeViewportNow(): void {
+  const canvas = canvasRef.value;
+  if (!canvas || !store.continentMap) {
+    store.finishTileRender();
+    return;
+  }
+
+  if (viewportWidth.value <= 0 || viewportHeight.value <= 0) {
+    measureViewportSize();
+  }
+  if (viewportWidth.value <= 0 || viewportHeight.value <= 0) {
+    return;
+  }
+
+  const dpr =
+    typeof globalThis.window !== 'undefined' ? globalThis.window.devicePixelRatio || 1 : 1;
+  const stats = chunkEngine.renderViewport(
+    canvas,
+    {
+      panX: panX.value,
+      panY: panY.value,
+      zoom: zoom.value,
+      viewportWidth: viewportWidth.value,
+      viewportHeight: viewportHeight.value
+    },
+    dpr
+  );
+
+  if (stats.pendingChunks > 0) {
+    const doneRatio =
+      stats.visibleChunks > 0
+        ? Math.round(((stats.visibleChunks - stats.pendingChunks) / stats.visibleChunks) * 100)
+        : 100;
+    if (store.isRenderingTiles) {
+      store.updateRenderProgress(doneRatio);
+    }
+    if (!stats.loadingImages) {
+      scheduleViewportComposite();
+    }
+    return;
+  }
+
+  if (!stats.loadingImages && store.isRenderingTiles) {
+    store.finishTileRender();
+  }
+}
+
+function scheduleViewportComposite(): void {
+  if (!isStudioViewActive || pendingCompositeRafId !== null) return;
+  if (typeof globalThis.requestAnimationFrame === 'function') {
+    pendingCompositeRafId = globalThis.requestAnimationFrame(() => {
+      pendingCompositeRafId = null;
+      compositeViewportNow();
+    });
+    return;
+  }
+  compositeViewportNow();
+}
+
+function syncFullMapIntoChunkEngine(): void {
+  const continent = store.continentMap;
+  if (!continent) {
+    store.finishTileRender();
+    return;
+  }
+  store.beginTileRender();
+  chunkEngine.setMapData(continent, buildCurrentRenderLayers(), store.rawPreviewBuffer);
+  scheduleViewportComposite();
+}
 
 function applyAnchoredZoom(targetZoom: number, anchorX?: number, anchorY?: number): void {
   activeCameraTween?.kill();
   activeCameraTween = null;
 
-  const rect = viewportContainerRef.value?.getBoundingClientRect();
-  const viewportWidth = rect && rect.width > 0 ? rect.width : 0;
-  const viewportHeight = rect && rect.height > 0 ? rect.height : 0;
-  const resolvedAnchorX = anchorX ?? viewportWidth / 2;
-  const resolvedAnchorY = anchorY ?? viewportHeight / 2;
+  const rect = viewportRectCache.get();
+  const vpW = rect && rect.width > 0 ? rect.width : 0;
+  const vpH = rect && rect.height > 0 ? rect.height : 0;
+  const resolvedAnchorX = anchorX ?? vpW / 2;
+  const resolvedAnchorY = anchorY ?? vpH / 2;
+
+  const cont = store.continentMap;
+  const minStudioZoom = cont
+    ? Math.min(
+        MIN_CONTINENT_STUDIO_ZOOM,
+        computeContinentFitZoom(
+          vpW || FALLBACK_STUDIO_VP_W,
+          vpH || FALLBACK_STUDIO_VP_H,
+          cont.width,
+          cont.height
+        )
+      )
+    : MIN_CONTINENT_STUDIO_ZOOM;
 
   const next = computeAnchoredViewportZoom({
     currentZoom: zoom.value,
@@ -139,18 +276,18 @@ function applyAnchoredZoom(targetZoom: number, anchorX?: number, anchorY?: numbe
     currentPanY: panY.value,
     anchorX: resolvedAnchorX,
     anchorY: resolvedAnchorY,
-    viewportWidth,
-    viewportHeight,
+    viewportWidth: vpW,
+    viewportHeight: vpH,
     worldWidth: store.widthPx,
     worldHeight: store.heightPx,
-    minZoom: MIN_CONTINENT_STUDIO_ZOOM,
+    minZoom: minStudioZoom,
     maxZoom: MAX_CONTINENT_STUDIO_ZOOM
   });
 
   zoom.value = next.zoom;
   panX.value = next.panX;
   panY.value = next.panY;
-  refreshHoverBrushFromLastPointer();
+  refreshHoverTileFromLastPointer();
 }
 
 function zoomIn(): void {
@@ -161,143 +298,29 @@ function zoomOut(): void {
   applyAnchoredZoom(zoom.value / VIEWPORT_BUTTON_ZOOM_STEP);
 }
 
-let queuedDirtyBounds: DirtyTileBounds | null = null;
-let pendingDirtyRafId: number | null = null;
-let isBlittingDirtyRect = false;
-
-function resetDirtyRectQueue(): void {
-  queuedDirtyBounds = null;
-  if (pendingDirtyRafId !== null && typeof globalThis.cancelAnimationFrame === 'function') {
-    globalThis.cancelAnimationFrame(pendingDirtyRafId);
-  }
-  pendingDirtyRafId = null;
-}
-
-async function flushDirtyRectQueue(): Promise<void> {
-  if (isBlittingDirtyRect) return;
-  isBlittingDirtyRect = true;
-  try {
-    while (queuedDirtyBounds) {
-      const nextBounds = queuedDirtyBounds;
-      queuedDirtyBounds = null;
-      const canvas = canvasRef.value;
-      const continent = store.continentMap;
-      if (!canvas || !continent) break;
-
-      const routeNetworkSnapshot = {
-        nodes: store.pois,
-        edges: store.routes,
-        pathGrid: store.pathGrid,
-        bridgeGrid: store.bridgeGrid,
-        silenceBridgeKeys: store.silenceBridgeKeys,
-        portDockBridgeKeys: store.portDockBridgeKeys,
-        maritimeRockObstacles: store.maritimeRockObstacles
-      };
-      await renderRegionalContinentDirtyRect(canvas, continent, nextBounds, {
-        pois: store.pois,
-        pathGrid: store.pathGrid,
-        manualPathGrid: store.manualPathGrid,
-        bridgeGrid: store.bridgeGrid,
-        wilderness: store.wilderness,
-        ledges: store.ledges,
-        progressionObstacles: store.progressionObstacles,
-        microVignettes: store.microVignettes,
-        npcs: store.npcs,
-        routeNetwork: routeNetworkSnapshot
-      });
-    }
-  } finally {
-    isBlittingDirtyRect = false;
-  }
-}
-
-function scheduleDirtyRectDrain(): void {
-  if (isBlittingDirtyRect || pendingDirtyRafId !== null || !queuedDirtyBounds) return;
-  if (typeof globalThis.requestAnimationFrame === 'function') {
-    pendingDirtyRafId = globalThis.requestAnimationFrame(() => {
-      pendingDirtyRafId = null;
-      void flushDirtyRectQueue();
-    });
-    return;
-  }
-  void flushDirtyRectQueue();
-}
-
-function enqueueDirtyRectRender(bounds: DirtyTileBounds): void {
-  queuedDirtyBounds = mergeDirtyBounds(queuedDirtyBounds, bounds);
-  scheduleDirtyRectDrain();
-}
-
-/**
- * Progressively renders the 32x32 GBA tilemap in <= 6ms frame slices without blocking UI input.
- */
-async function renderFullTilemap(): Promise<void> {
-  activeRenderAbort?.abort();
-  const canvas = canvasRef.value;
+function resetView(): void {
+  activeCameraTween?.kill();
+  activeCameraTween = null;
+  const z = RESET_VIEWPORT_ZOOM;
+  zoom.value = z;
+  const container = viewportContainerRef.value;
   const continent = store.continentMap;
-  if (!canvas || !continent) {
-    store.finishTileRender();
-    return;
-  }
-
-  const controller = new AbortController();
-  activeRenderAbort = controller;
-  store.beginTileRender();
-
-  try {
-    const routeNetworkSnapshot = {
-      nodes: store.pois,
-      edges: store.routes,
-      pathGrid: store.pathGrid,
-      bridgeGrid: store.bridgeGrid,
-      silenceBridgeKeys: store.silenceBridgeKeys,
-      portDockBridgeKeys: store.portDockBridgeKeys,
-      maritimeRockObstacles: store.maritimeRockObstacles
-    };
-    const activePackedBlit =
-      store.packedBlit ??
-      compilePackedMapBlitBuffer(
-        continent,
-        store.pois,
-        store.pathGrid,
-        store.bridgeGrid,
-        store.wilderness,
-        {
-          manualPathGrid: store.manualPathGrid,
-          ledges: store.ledges,
-          progressionObstacles: store.progressionObstacles,
-          microVignettes: store.microVignettes,
-          npcs: store.npcs,
-          routeNetwork: routeNetworkSnapshot
-        }
-      );
-
-    await renderPackedContinentTilemap({
-      canvas,
-      continentWidth: continent.width,
-      continentHeight: continent.height,
-      packedBlit: activePackedBlit,
-      rawPreviewBuffer: store.rawPreviewBuffer,
-      signal: controller.signal,
-      onProgress: (pct) => {
-        if (activeRenderAbort === controller) {
-          store.updateRenderProgress(pct);
-        }
-      }
-    });
-  } finally {
-    if (activeRenderAbort === controller) {
-      activeRenderAbort = null;
-      store.finishTileRender();
+  if (container && continent) {
+    const rect = container.getBoundingClientRect();
+    if (rect.width > 0 && rect.height > 0) {
+      panX.value = Math.round(rect.width / 2 - (continent.width * CANVAS_TILE_SIZE * z) / 2);
+      panY.value = Math.round(rect.height / 2 - (continent.height * CANVAS_TILE_SIZE * z) / 2);
+      return;
     }
   }
+  panX.value = RESET_VIEWPORT_PAN_X;
+  panY.value = RESET_VIEWPORT_PAN_Y;
 }
 
 let lastCenteredSignature = '';
 watch(
   () => store.fullRenderVersion,
   () => {
-    resetDirtyRectQueue();
     const continent = store.continentMap;
     if (continent) {
       const sig = `${continent.width}x${continent.height}:${store.projectName}`;
@@ -306,27 +329,41 @@ watch(
         resetView();
       }
     }
-    void renderFullTilemap();
+    syncFullMapIntoChunkEngine();
   }
 );
 
 watch(
   () => store.lastDirtyRectUpdate,
   (update) => {
-    if (update) {
-      enqueueDirtyRectRender(update.bounds);
-    }
+    if (!update || !store.continentMap) return;
+    chunkEngine.updateLayers(
+      store.continentMap,
+      buildCurrentRenderLayers(),
+      store.rawPreviewBuffer
+    );
+    chunkEngine.invalidateTileBounds(update.bounds);
+    scheduleViewportComposite();
   }
 );
 
 watch(
-  () => [store.isHealingBrushActive, store.brushMode] as const,
-  ([active, mode]) => {
-    if (!active || mode !== 'line') {
-      lineAnchorTile.value = null;
-    }
+  () => store.layerRenderVersion,
+  () => {
+    if (!store.continentMap) return;
+    chunkEngine.updateLayers(
+      store.continentMap,
+      buildCurrentRenderLayers(),
+      store.rawPreviewBuffer
+    );
+    chunkEngine.clearCache();
+    scheduleViewportComposite();
   }
 );
+
+watch([panX, panY, zoom, viewportWidth, viewportHeight], () => {
+  scheduleViewportComposite();
+});
 
 watch(
   () => store.cameraFocusRequest,
@@ -335,7 +372,7 @@ watch(
     const rect = viewportContainerRef.value.getBoundingClientRect();
     if (rect.width <= 0 || rect.height <= 0) return;
 
-    const targetZoom = Math.min(4.0, Math.max(zoom.value, req.minZoom));
+    const targetZoom = Math.min(MAX_CONTINENT_STUDIO_ZOOM, Math.max(zoom.value, req.minZoom));
     const worldCenterX = req.gridX * CANVAS_TILE_SIZE + STUDIO_TILE_SIZE;
     const worldCenterY = req.gridY * CANVAS_TILE_SIZE + STUDIO_TILE_SIZE;
     const targetPanX = rect.width / 2 - worldCenterX * targetZoom;
@@ -361,24 +398,123 @@ watch(
   }
 );
 
+// ---------------------------------------------------------------------------
+// Hover Coordinates, Brush Reticle & Universal Entity Drag State
+// ---------------------------------------------------------------------------
 const isShiftKeyDown = ref<boolean>(false);
-const activePanAxes = new Set<KeyboardPanAxis>();
-let isKeyboardPanTickerAttached = false;
+const hoverViewportTile = ref<GridPoint2D | null>(null);
+const lineAnchorTile = ref<GridPoint2D | null>(null);
+const entityDragPreviewPos = ref<GridPoint2D | null>(null);
+
+let isHealingDrag = false;
+let lastDraggedTile: GridPoint2D | null = null;
+let activeBrushPointer: { readonly pointerId: number; x: number; y: number } | null = null;
+let activeEntityDrag: {
+  readonly pointerId: number;
+  readonly offsetTilesX: number;
+  readonly offsetTilesY: number;
+  readonly startX: number;
+  readonly startY: number;
+} | null = null;
 let lastViewportPointer: { x: number; y: number; pointerType?: string } | null = null;
 
+const activePanAxes = new Set<KeyboardPanAxis>();
+let isKeyboardPanTickerAttached = false;
+
+function resolveViewportTileCoords(
+  clientX: number,
+  clientY: number,
+  pointerType?: string
+): GridPoint2D | null {
+  if (!viewportContainerRef.value || !store.continentMap) return null;
+  const rect = viewportRectCache.get();
+  if (!rect) return null;
+  const adjustedClientY = pointerType === 'touch' ? clientY - TOUCH_RETICLE_Y_OFFSET_PX : clientY;
+  const worldX = (clientX - rect.left - panX.value) / zoom.value;
+  const worldY = (adjustedClientY - rect.top - panY.value) / zoom.value;
+  const x = Math.floor(worldX / CANVAS_TILE_SIZE);
+  const y = Math.floor(worldY / CANVAS_TILE_SIZE);
+  if (x < 0 || x >= store.continentMap.width || y < 0 || y >= store.continentMap.height) {
+    return null;
+  }
+  return { x, y };
+}
+
+function setHoverViewportTileIfChanged(next: GridPoint2D | null): void {
+  const prev = hoverViewportTile.value;
+  if (prev === next) return;
+  if (prev && next && prev.x === next.x && prev.y === next.y) return;
+  hoverViewportTile.value = next;
+}
+
+function refreshHoverTileFromLastPointer(): void {
+  if (!lastViewportPointer || isHealingDrag) return;
+  setHoverViewportTileIfChanged(
+    resolveViewportTileCoords(
+      lastViewportPointer.x,
+      lastViewportPointer.y,
+      lastViewportPointer.pointerType
+    )
+  );
+}
+
+const linePreviewCoords = computed(() => {
+  if (!store.isHealingBrushActive || !hoverViewportTile.value) return null;
+  let start: GridPoint2D | null = null;
+  if (lineAnchorTile.value) {
+    start = lineAnchorTile.value;
+  } else if (
+    isShiftKeyDown.value &&
+    store.lastStrokeEndPoint &&
+    (store.brushMode === 'paint' || store.brushMode === 'line')
+  ) {
+    start = store.lastStrokeEndPoint;
+  }
+  if (!start) return null;
+  return {
+    x1: start.x * CANVAS_TILE_SIZE + STUDIO_TILE_SIZE,
+    y1: start.y * CANVAS_TILE_SIZE + STUDIO_TILE_SIZE,
+    x2: hoverViewportTile.value.x * CANVAS_TILE_SIZE + STUDIO_TILE_SIZE,
+    y2: hoverViewportTile.value.y * CANVAS_TILE_SIZE + STUDIO_TILE_SIZE
+  };
+});
+
+const reticleRadius = computed<number>(() => brushSizeToRadius(store.brushSize));
+const reticleStyle = computed(() => {
+  const tile = hoverViewportTile.value;
+  if (!tile) return {};
+  const r = reticleRadius.value;
+  return {
+    left: `${(tile.x - r) * CANVAS_TILE_SIZE}px`,
+    top: `${(tile.y - r) * CANVAS_TILE_SIZE}px`,
+    width: `${store.brushSize * CANVAS_TILE_SIZE}px`,
+    height: `${store.brushSize * CANVAS_TILE_SIZE}px`
+  };
+});
+
+const lineAnchorStyle = computed(() => {
+  const tile = lineAnchorTile.value;
+  if (!tile) return {};
+  const r = reticleRadius.value;
+  return {
+    left: `${(tile.x - r) * CANVAS_TILE_SIZE}px`,
+    top: `${(tile.y - r) * CANVAS_TILE_SIZE}px`,
+    width: `${store.brushSize * CANVAS_TILE_SIZE}px`,
+    height: `${store.brushSize * CANVAS_TILE_SIZE}px`
+  };
+});
+
+watch([() => store.activeTool, () => store.brushMode, () => store.paintTarget], () => {
+  lineAnchorTile.value = null;
+});
+
+// ---------------------------------------------------------------------------
+// Keyboard Navigation & Photoshop Tool Shortcuts
+// ---------------------------------------------------------------------------
 function isEditableKeyboardTarget(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false;
   const tag = target.tagName;
   return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target.isContentEditable;
-}
-
-function refreshHoverBrushFromLastPointer(): void {
-  if (!store.isHealingBrushActive || !lastViewportPointer || isHealingDrag) return;
-  hoverBrushTile.value = resolveViewportTileCoords(
-    lastViewportPointer.x,
-    lastViewportPointer.y,
-    lastViewportPointer.pointerType
-  );
 }
 
 function applyKeyboardPanStep(stepPx: number): void {
@@ -394,7 +530,7 @@ function applyKeyboardPanStep(stepPx: number): void {
   activeCameraTween = null;
   panX.value += dx;
   panY.value += dy;
-  refreshHoverBrushFromLastPointer();
+  refreshHoverTileFromLastPointer();
 }
 
 function stopKeyboardPanTicker(): void {
@@ -428,11 +564,8 @@ function handleKeyDown(e: KeyboardEvent): void {
 
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
     e.preventDefault();
-    if (e.shiftKey) {
-      store.redo();
-    } else {
-      store.undo();
-    }
+    if (e.shiftKey) store.redo();
+    else store.undo();
     return;
   }
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') {
@@ -440,19 +573,55 @@ function handleKeyDown(e: KeyboardEvent): void {
     store.redo();
     return;
   }
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'd') {
+    if (store.selectedEntity) {
+      e.preventDefault();
+      store.duplicateSelectedEntity();
+    }
+    return;
+  }
 
   if (isEditableKeyboardTarget(e.target) || e.ctrlKey || e.metaKey || e.altKey) {
     return;
   }
 
-  if (e.key === 'Escape' && lineAnchorTile.value) {
+  if (e.code === 'Space') {
     e.preventDefault();
-    onHealingPointerCancel();
+    isSpacePanDown.value = true;
+    return;
+  }
+
+  if (e.key === 'Escape') {
+    if (lineAnchorTile.value) {
+      e.preventDefault();
+      onHealingPointerCancel();
+    } else if (store.selectedEntity) {
+      e.preventDefault();
+      store.clearEntitySelection();
+    }
+    return;
+  }
+
+  if ((e.key === 'Delete' || e.key === 'Backspace') && store.selectedEntity) {
+    e.preventDefault();
+    store.deleteSelectedEntity();
     return;
   }
 
   const lower = e.key.toLowerCase();
-  const panAxis = resolveKeyboardPanAxis(lower);
+  if (lower === 'r' && store.selectedEntity) {
+    e.preventDefault();
+    store.rotateSelectedEntity();
+    return;
+  }
+
+  if (isStudioToolShortcutKey(lower)) {
+    e.preventDefault();
+    store.setActiveTool(KEY_TO_STUDIO_TOOL[lower]);
+    return;
+  }
+
+  const panAxis = resolveArrowPanAxis(lower);
   if (panAxis) {
     e.preventDefault();
     const isNewPress = !activePanAxes.has(panAxis);
@@ -464,13 +633,6 @@ function handleKeyDown(e: KeyboardEvent): void {
     return;
   }
 
-  if (lower === 'b') {
-    e.preventDefault();
-    store.toggleHealingBrush();
-    return;
-  }
-
-  if (!store.isHealingBrushActive) return;
   if (e.key === '[') {
     e.preventDefault();
     store.stepBrushSize(-1);
@@ -482,7 +644,10 @@ function handleKeyDown(e: KeyboardEvent): void {
 
 function handleKeyUp(e: KeyboardEvent): void {
   isShiftKeyDown.value = e.shiftKey;
-  const panAxis = resolveKeyboardPanAxis(e.key.toLowerCase());
+  if (e.code === 'Space') {
+    isSpacePanDown.value = false;
+  }
+  const panAxis = resolveArrowPanAxis(e.key.toLowerCase());
   if (panAxis) {
     activePanAxes.delete(panAxis);
     if (activePanAxes.size === 0) {
@@ -493,60 +658,17 @@ function handleKeyUp(e: KeyboardEvent): void {
 
 function handleWindowBlur(): void {
   isShiftKeyDown.value = false;
+  isSpacePanDown.value = false;
   clearKeyboardPanState();
 }
 
-function beforeDockEnter(el: Element): void {
-  gsap.set(el, { opacity: 0, y: DOCK_ENTER_OFFSET_Y_PX, scale: DOCK_ENTER_INITIAL_SCALE });
-}
-
-function onDockEnter(el: Element, done: () => void): void {
-  activeDockTween?.kill();
-  activeDockTween = gsap.to(el, {
-    opacity: 1,
-    y: 0,
-    scale: 1,
-    duration: DOCK_ANIM_SEC,
-    ease: 'power2.out',
-    onComplete: () => {
-      activeDockTween = null;
-      done();
-    }
-  });
-}
-
-function onDockLeave(el: Element, done: () => void): void {
-  activeDockTween?.kill();
-  activeDockTween = gsap.to(el, {
-    opacity: 0,
-    y: DOCK_LEAVE_OFFSET_Y_PX,
-    scale: DOCK_LEAVE_SCALE,
-    duration: DOCK_ANIM_SEC * DOCK_LEAVE_DURATION_RATIO,
-    ease: 'power2.in',
-    onComplete: () => {
-      activeDockTween = null;
-      done();
-    }
-  });
-}
-
-onMounted(() => {
-  globalThis.addEventListener('keydown', handleKeyDown);
-  globalThis.addEventListener('keyup', handleKeyUp);
-  globalThis.addEventListener('blur', handleWindowBlur);
-  // Trigger initial generation if not already present
-  if (!store.continentMap) {
-    store.executeGenerationNow();
-  } else {
-    void renderFullTilemap();
-  }
-});
-
-// Viewport Mouse Wheel Zooming
+// ---------------------------------------------------------------------------
+// Viewport Pan, Pinch & Universal Entity Dragging
+// ---------------------------------------------------------------------------
 function handleWheel(e: WheelEvent): void {
   e.preventDefault();
-  if (!viewportContainerRef.value) return;
-  const rect = viewportContainerRef.value.getBoundingClientRect();
+  const rect = viewportRectCache.get();
+  if (!rect) return;
   const zoomFactor = e.deltaY < 0 ? VIEWPORT_ZOOM_IN_STEP : VIEWPORT_ZOOM_OUT_STEP;
   applyAnchoredZoom(zoom.value * zoomFactor, e.clientX - rect.left, e.clientY - rect.top);
 }
@@ -567,7 +689,6 @@ function initPinchGesture(
   initialPinchWorldY = (midY - panY.value) / safeZoom;
 }
 
-// Viewport Pan, Pinch & Drag Controller
 function onWindowPointerMove(e: PointerEvent): void {
   if (activePointers.has(e.pointerId)) {
     activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
@@ -580,21 +701,36 @@ function onWindowPointerMove(e: PointerEvent): void {
     if (p1 && p2) {
       const currentDistance = Math.hypot(p1.x - p2.x, p1.y - p2.y);
       const factor = currentDistance / initialPinchDistance;
+      const rect = viewportContainerRef.value?.getBoundingClientRect();
+      const cont = store.continentMap;
+      const minStudioZoom = cont
+        ? Math.min(
+            MIN_CONTINENT_STUDIO_ZOOM,
+            computeContinentFitZoom(
+              rect?.width || FALLBACK_STUDIO_VP_W,
+              rect?.height || FALLBACK_STUDIO_VP_H,
+              cont.width,
+              cont.height
+            )
+          )
+        : MIN_CONTINENT_STUDIO_ZOOM;
       const nextZoom = Math.max(
-        MIN_CONTINENT_STUDIO_ZOOM,
+        minStudioZoom,
         Math.min(MAX_CONTINENT_STUDIO_ZOOM, initialPinchZoom * factor)
       );
-      const rect = viewportContainerRef.value?.getBoundingClientRect();
       const midX = (p1.x + p2.x) / 2 - (rect?.left ?? 0);
       const midY = (p1.y + p2.y) / 2 - (rect?.top ?? 0);
-      const rawPanX = midX - initialPinchWorldX * nextZoom;
-      const rawPanY = midY - initialPinchWorldY * nextZoom;
-      const clamped = clampViewportPan(rawPanX, rawPanY, nextZoom, {
-        viewportWidth: rect && rect.width > 0 ? rect.width : 0,
-        viewportHeight: rect && rect.height > 0 ? rect.height : 0,
-        worldWidth: store.widthPx,
-        worldHeight: store.heightPx
-      });
+      const clamped = clampViewportPan(
+        midX - initialPinchWorldX * nextZoom,
+        midY - initialPinchWorldY * nextZoom,
+        nextZoom,
+        {
+          viewportWidth: rect && rect.width > 0 ? rect.width : 0,
+          viewportHeight: rect && rect.height > 0 ? rect.height : 0,
+          worldWidth: store.widthPx,
+          worldHeight: store.heightPx
+        }
+      );
       zoom.value = nextZoom;
       panX.value = clamped.panX;
       panY.value = clamped.panY;
@@ -607,7 +743,6 @@ function onWindowPointerMove(e: PointerEvent): void {
 
 function onWindowPointerUp(e: PointerEvent): void {
   activePointers.delete(e.pointerId);
-
   if (activePointers.size === 1) {
     const remaining = Array.from(activePointers.values())[0];
     if (remaining) {
@@ -615,11 +750,7 @@ function onWindowPointerUp(e: PointerEvent): void {
       panStart.value = { x: remaining.x - panX.value, y: remaining.y - panY.value };
     }
   } else if (activePointers.size === 0) {
-    isPanning.value = false;
-    initialPinchDistance = 0;
-    globalThis.removeEventListener('pointermove', onWindowPointerMove);
-    globalThis.removeEventListener('pointerup', onWindowPointerUp);
-    globalThis.removeEventListener('pointercancel', onWindowPointerUp);
+    stopPanning();
   }
 }
 
@@ -632,115 +763,77 @@ function stopPanning(): void {
   globalThis.removeEventListener('pointercancel', onWindowPointerUp);
 }
 
-let isHealingDrag = false;
-let lastDraggedTile: GridPoint2D | null = null;
-let activeBrushPointer: { readonly pointerId: number; x: number; y: number } | null = null;
-const hoverBrushTile = ref<GridPoint2D | null>(null);
-const lineAnchorTile = ref<GridPoint2D | null>(null);
-
-interface LinePreviewPixels {
-  readonly x1: number;
-  readonly y1: number;
-  readonly x2: number;
-  readonly y2: number;
+function startViewportPanOrPinch(e: PointerEvent): void {
+  activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (activePointers.size === 1) {
+    activeCameraTween?.kill();
+    activeCameraTween = null;
+    isPanning.value = true;
+    panStart.value = { x: e.clientX - panX.value, y: e.clientY - panY.value };
+  } else if (activePointers.size === 2) {
+    isPanning.value = false;
+    const pts = Array.from(activePointers.values());
+    if (pts[0] && pts[1]) initPinchGesture(pts[0], pts[1]);
+  }
+  globalThis.addEventListener('pointermove', onWindowPointerMove);
+  globalThis.addEventListener('pointerup', onWindowPointerUp);
+  globalThis.addEventListener('pointercancel', onWindowPointerUp);
 }
 
-const linePreviewCoords = computed<LinePreviewPixels | null>(() => {
-  if (!store.isHealingBrushActive || !hoverBrushTile.value) return null;
-  let start: GridPoint2D | null = null;
-  if (lineAnchorTile.value) {
-    start = lineAnchorTile.value;
-  } else if (
-    isShiftKeyDown.value &&
-    store.lastStrokeEndPoint &&
-    (store.brushMode === 'paint' || store.brushMode === 'line')
-  ) {
-    start = store.lastStrokeEndPoint;
-  }
-  if (!start) return null;
-  return {
-    x1: start.x * CANVAS_TILE_SIZE + STUDIO_TILE_SIZE,
-    y1: start.y * CANVAS_TILE_SIZE + STUDIO_TILE_SIZE,
-    x2: hoverBrushTile.value.x * CANVAS_TILE_SIZE + STUDIO_TILE_SIZE,
-    y2: hoverBrushTile.value.y * CANVAS_TILE_SIZE + STUDIO_TILE_SIZE
+function detachEntityDragListeners(): void {
+  globalThis.removeEventListener('pointermove', onEntityDragMove);
+  globalThis.removeEventListener('pointerup', onEntityDragEnd);
+  globalThis.removeEventListener('pointercancel', onEntityDragCancel);
+}
+
+function onEntityDragMove(e: PointerEvent): void {
+  if (!activeEntityDrag || e.pointerId !== activeEntityDrag.pointerId) return;
+  const coords = resolveViewportTileCoords(e.clientX, e.clientY, e.pointerType);
+  if (!coords) return;
+  hoverViewportTile.value = coords;
+  entityDragPreviewPos.value = {
+    x: coords.x - activeEntityDrag.offsetTilesX,
+    y: coords.y - activeEntityDrag.offsetTilesY
   };
-});
-
-interface ReticleBoxStyle {
-  readonly left?: string;
-  readonly top?: string;
-  readonly width?: string;
-  readonly height?: string;
 }
 
-const reticleRadius = computed<number>(() => brushSizeToRadius(store.brushSize));
-const reticleStyle = computed<ReticleBoxStyle>(() => {
-  const tile = hoverBrushTile.value;
-  if (!tile) return {};
-  const r = reticleRadius.value;
-  return {
-    left: `${(tile.x - r) * CANVAS_TILE_SIZE}px`,
-    top: `${(tile.y - r) * CANVAS_TILE_SIZE}px`,
-    width: `${store.brushSize * CANVAS_TILE_SIZE}px`,
-    height: `${store.brushSize * CANVAS_TILE_SIZE}px`
-  };
-});
-
-const lineAnchorStyle = computed<ReticleBoxStyle>(() => {
-  const tile = lineAnchorTile.value;
-  if (!tile) return {};
-  const r = reticleRadius.value;
-  return {
-    left: `${(tile.x - r) * CANVAS_TILE_SIZE}px`,
-    top: `${(tile.y - r) * CANVAS_TILE_SIZE}px`,
-    width: `${store.brushSize * CANVAS_TILE_SIZE}px`,
-    height: `${store.brushSize * CANVAS_TILE_SIZE}px`
-  };
-});
-
-watch([() => store.brushMode, () => store.paintTarget, () => store.isHealingBrushActive], () => {
-  if (lineAnchorTile.value) {
-    lineAnchorTile.value = null;
-  }
-});
-
-function resolveViewportTileCoords(
-  clientX: number,
-  clientY: number,
-  pointerType?: string
-): GridPoint2D | null {
-  if (!viewportContainerRef.value || !store.continentMap) return null;
-  const rect = viewportContainerRef.value.getBoundingClientRect();
-  const adjustedClientY = pointerType === 'touch' ? clientY - TOUCH_RETICLE_Y_OFFSET_PX : clientY;
-  const worldX = (clientX - rect.left - panX.value) / zoom.value;
-  const worldY = (adjustedClientY - rect.top - panY.value) / zoom.value;
-  const x = Math.floor(worldX / CANVAS_TILE_SIZE);
-  const y = Math.floor(worldY / CANVAS_TILE_SIZE);
-  if (x < 0 || x >= store.continentMap.width || y < 0 || y >= store.continentMap.height) {
-    return null;
-  }
-  return { x, y };
-}
-
-function handleViewportPointerMove(e: PointerEvent): void {
-  lastViewportPointer = { x: e.clientX, y: e.clientY, pointerType: e.pointerType };
-  if (!store.isHealingBrushActive) {
-    if (hoverBrushTile.value) hoverBrushTile.value = null;
-    return;
-  }
-  if (!isHealingDrag) {
-    hoverBrushTile.value = resolveViewportTileCoords(e.clientX, e.clientY, e.pointerType);
+function onEntityDragEnd(e: PointerEvent): void {
+  if (!activeEntityDrag || e.pointerId !== activeEntityDrag.pointerId) return;
+  const preview = entityDragPreviewPos.value;
+  const { startX, startY } = activeEntityDrag;
+  activeEntityDrag = null;
+  entityDragPreviewPos.value = null;
+  detachEntityDragListeners();
+  if (preview && (preview.x !== startX || preview.y !== startY)) {
+    store.moveSelectedEntityTo(preview.x, preview.y);
   }
 }
 
+function onEntityDragCancel(): void {
+  activeEntityDrag = null;
+  entityDragPreviewPos.value = null;
+  detachEntityDragListeners();
+}
+
+// ---------------------------------------------------------------------------
+// Brush / Eraser / Stamp Stroke Handling
+// ---------------------------------------------------------------------------
 function applyBrushStrokeSegment(from: GridPoint2D | null, to: GridPoint2D): void {
+  const applyAtPoint = (x: number, y: number): void => {
+    if (store.activeTool === 'eraser') {
+      store.eraseEntityOrOverlayAt(x, y);
+    } else {
+      store.applyBrushToolAt(x, y);
+    }
+  };
+
   if (!from || (from.x === to.x && from.y === to.y)) {
-    store.applyBrushToolAt(to.x, to.y);
+    applyAtPoint(to.x, to.y);
   } else {
     const pts = bresenhamLinePoints(from.x, from.y, to.x, to.y);
     for (let i = 1; i < pts.length; i++) {
       const pt = pts[i]!;
-      store.applyBrushToolAt(pt.x, pt.y);
+      applyAtPoint(pt.x, pt.y);
     }
   }
   lastDraggedTile = to;
@@ -777,29 +870,52 @@ function cancelBrushDragAndStartPinch(secondEvent: PointerEvent): void {
   globalThis.addEventListener('pointercancel', onWindowPointerUp);
 }
 
+let pendingBrushTarget: GridPoint2D | null = null;
+let pendingBrushRafId: number | null = null;
+
+function flushPendingBrushStroke(): void {
+  if (pendingBrushRafId !== null && typeof globalThis.cancelAnimationFrame === 'function') {
+    globalThis.cancelAnimationFrame(pendingBrushRafId);
+  }
+  pendingBrushRafId = null;
+  const target = pendingBrushTarget;
+  pendingBrushTarget = null;
+  if (!target) return;
+  if (lastDraggedTile && lastDraggedTile.x === target.x && lastDraggedTile.y === target.y) {
+    return;
+  }
+  applyBrushStrokeSegment(lastDraggedTile, target);
+}
+
 function onHealingPointerMove(e: PointerEvent): void {
   if (!isHealingDrag || (activeBrushPointer && e.pointerId !== activeBrushPointer.pointerId)) {
     return;
   }
   activeBrushPointer = { pointerId: e.pointerId, x: e.clientX, y: e.clientY };
   const coords = resolveViewportTileCoords(e.clientX, e.clientY, e.pointerType);
-  hoverBrushTile.value = coords;
-  if (!coords) return;
-
-  if (lineAnchorTile.value) {
-    return;
-  }
-
+  setHoverViewportTileIfChanged(coords);
+  if (!coords || lineAnchorTile.value) return;
   if (lastDraggedTile && lastDraggedTile.x === coords.x && lastDraggedTile.y === coords.y) {
     return;
   }
-  applyBrushStrokeSegment(lastDraggedTile, coords);
+  pendingBrushTarget = coords;
+  if (pendingBrushRafId === null) {
+    if (typeof globalThis.requestAnimationFrame === 'function') {
+      pendingBrushRafId = globalThis.requestAnimationFrame(() => {
+        pendingBrushRafId = null;
+        flushPendingBrushStroke();
+      });
+    } else {
+      flushPendingBrushStroke();
+    }
+  }
 }
 
 function onHealingPointerUp(): void {
+  flushPendingBrushStroke();
   if (lineAnchorTile.value) {
     const start = lineAnchorTile.value;
-    const end = hoverBrushTile.value ?? start;
+    const end = hoverViewportTile.value ?? start;
     isHealingDrag = false;
     lastDraggedTile = null;
     activeBrushPointer = null;
@@ -810,7 +926,6 @@ function onHealingPointerUp(): void {
     }
     return;
   }
-
   isHealingDrag = false;
   lastDraggedTile = null;
   activeBrushPointer = null;
@@ -819,46 +934,17 @@ function onHealingPointerUp(): void {
 }
 
 function onHealingPointerCancel(): void {
+  if (pendingBrushRafId !== null && typeof globalThis.cancelAnimationFrame === 'function') {
+    globalThis.cancelAnimationFrame(pendingBrushRafId);
+  }
+  pendingBrushRafId = null;
+  pendingBrushTarget = null;
   isHealingDrag = false;
   lastDraggedTile = null;
   lineAnchorTile.value = null;
   activeBrushPointer = null;
   store.cancelActiveBrushStroke();
   detachBrushWindowListeners();
-}
-
-function shouldIgnoreViewportPointerDown(target: HTMLElement | null): boolean {
-  return Boolean(
-    target?.closest('.viewport-toolbar') ||
-    target?.closest('.poi-node-item') ||
-    (!store.isHealingBrushActive && target?.closest('.defect-marker-item')) ||
-    target?.closest('.regional-brush-dock') ||
-    target?.closest('.mobile-viewport-controls') ||
-    target?.closest('.continent-studio-controls')
-  );
-}
-
-function startViewportPanOrPinch(e: PointerEvent): void {
-  activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-
-  if (activePointers.size === 1) {
-    activeCameraTween?.kill();
-    activeCameraTween = null;
-    isPanning.value = true;
-    panStart.value = { x: e.clientX - panX.value, y: e.clientY - panY.value };
-  } else if (activePointers.size === 2) {
-    isPanning.value = false;
-    const pts = Array.from(activePointers.values());
-    const p1 = pts[0];
-    const p2 = pts[1];
-    if (p1 && p2) {
-      initPinchGesture(p1, p2);
-    }
-  }
-
-  globalThis.addEventListener('pointermove', onWindowPointerMove);
-  globalThis.addEventListener('pointerup', onWindowPointerUp);
-  globalThis.addEventListener('pointercancel', onWindowPointerUp);
 }
 
 function attachBrushWindowListeners(): void {
@@ -868,18 +954,16 @@ function attachBrushWindowListeners(): void {
 }
 
 function handleActiveBrushPointerDown(e: PointerEvent, coords: GridPoint2D): void {
-  hoverBrushTile.value = coords;
+  hoverViewportTile.value = coords;
 
   if (e.altKey || store.brushMode === 'eyedropper') {
     store.eyedropAt(coords.x, coords.y);
     return;
   }
-
   if (store.brushMode === 'fill') {
     store.floodFillAt(coords.x, coords.y);
     return;
   }
-
   if (
     e.shiftKey &&
     store.lastStrokeEndPoint &&
@@ -888,7 +972,6 @@ function handleActiveBrushPointerDown(e: PointerEvent, coords: GridPoint2D): voi
     store.paintLine(store.lastStrokeEndPoint, coords);
     return;
   }
-
   if (store.brushMode === 'line') {
     if (lineAnchorTile.value) {
       const start = lineAnchorTile.value;
@@ -916,6 +999,22 @@ function handleActiveBrushPointerDown(e: PointerEvent, coords: GridPoint2D): voi
   attachBrushWindowListeners();
 }
 
+function handleViewportPointerMove(e: PointerEvent): void {
+  lastViewportPointer = { x: e.clientX, y: e.clientY, pointerType: e.pointerType };
+  if (!isHealingDrag && !activeEntityDrag) {
+    setHoverViewportTileIfChanged(resolveViewportTileCoords(e.clientX, e.clientY, e.pointerType));
+  }
+}
+
+function shouldIgnoreViewportPointerDown(target: HTMLElement | null): boolean {
+  return Boolean(
+    target?.closest('.viewport-fab-controls') ||
+    target?.closest('.poi-node-item') ||
+    (!store.isHealingBrushActive && target?.closest('.defect-marker-item')) ||
+    target?.closest('.line-mode-hud-banner')
+  );
+}
+
 function handlePointerDown(e: PointerEvent): void {
   if (
     isHealingDrag &&
@@ -931,296 +1030,333 @@ function handlePointerDown(e: PointerEvent): void {
     return;
   }
 
-  if (store.isHealingBrushActive && (e.button === 0 || e.pointerType === 'touch')) {
-    const coords = resolveViewportTileCoords(e.clientX, e.clientY, e.pointerType);
-    if (coords) {
-      handleActiveBrushPointerDown(e, coords);
+  // Middle click, Space-pan, or Hand tool always pans
+  if (e.button === 1 || isSpacePanDown.value || store.activeTool === 'hand') {
+    startViewportPanOrPinch(e);
+    return;
+  }
+
+  const isPrimary = e.button === 0 || e.pointerType === 'touch';
+  if (!isPrimary) return;
+
+  const coords = resolveViewportTileCoords(e.clientX, e.clientY, e.pointerType);
+  if (!coords) {
+    startViewportPanOrPinch(e);
+    return;
+  }
+
+  if (e.altKey) {
+    store.eyedropAt(coords.x, coords.y);
+    return;
+  }
+
+  // Universal Select / Drag Tool (`V`)
+  if (store.activeTool === 'select') {
+    const hit = store.selectEntityAt(coords.x, coords.y);
+    if (hit) {
+      activeEntityDrag = {
+        pointerId: e.pointerId,
+        offsetTilesX: coords.x - hit.x,
+        offsetTilesY: coords.y - hit.y,
+        startX: hit.x,
+        startY: hit.y
+      };
+      entityDragPreviewPos.value = { x: hit.x, y: hit.y };
+      globalThis.addEventListener('pointermove', onEntityDragMove);
+      globalThis.addEventListener('pointerup', onEntityDragEnd);
+      globalThis.addEventListener('pointercancel', onEntityDragCancel);
       return;
     }
+    store.clearEntitySelection();
+    startViewportPanOrPinch(e);
+    return;
   }
 
-  // Primary click (0), middle click (1), or touch pan/pinch
-  if (e.button === 0 || e.button === 1 || e.pointerType === 'touch') {
-    startViewportPanOrPinch(e);
+  // Canonical Asset Stamper (`S`)
+  if (store.activeTool === 'stamp') {
+    if (store.activeStampAsset) {
+      store.stampActiveAssetAt(coords.x, coords.y);
+    } else {
+      store.activeRightTab = 'assets';
+      store.isRightPanelCollapsed = false;
+    }
+    return;
   }
+
+  // Brush / Line / Fill / Eyedropper / Heal / Eraser
+  if (store.isHealingBrushActive || store.activeTool === 'eraser') {
+    handleActiveBrushPointerDown(e, coords);
+    return;
+  }
+
+  startViewportPanOrPinch(e);
 }
 
-onUnmounted(() => {
-  activeRenderAbort?.abort();
-  activeRenderAbort = null;
-  activeCameraTween?.kill();
-  activeCameraTween = null;
-  activeDockTween?.kill();
-  activeDockTween = null;
-  clearKeyboardPanState();
-  resetDirtyRectQueue();
+async function exportPng(): Promise<void> {
+  const blob = await chunkEngine.exportFullMapToBlob();
+  if (!blob) return;
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `region_${store.seed}_${Temporal.Now.instant().epochMilliseconds}.png`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+function attachGlobalKeyboardListeners(): void {
+  if (globalKeyboardListenersAttached) return;
+  globalKeyboardListenersAttached = true;
+  globalThis.addEventListener('keydown', handleKeyDown);
+  globalThis.addEventListener('keyup', handleKeyUp);
+  globalThis.addEventListener('blur', handleWindowBlur);
+}
+
+function detachGlobalKeyboardListeners(): void {
+  if (!globalKeyboardListenersAttached) return;
+  globalKeyboardListenersAttached = false;
   globalThis.removeEventListener('keydown', handleKeyDown);
   globalThis.removeEventListener('keyup', handleKeyUp);
   globalThis.removeEventListener('blur', handleWindowBlur);
-  stopPanning();
-  onHealingPointerCancel();
+}
+
+onMounted(() => {
+  isStudioViewActive = true;
+  attachGlobalKeyboardListeners();
+  measureViewportSize();
+  if (typeof ResizeObserver !== 'undefined' && viewportContainerRef.value) {
+    viewportResizeObserver = new ResizeObserver(() => {
+      measureViewportSize();
+    });
+    viewportResizeObserver.observe(viewportContainerRef.value);
+  }
+  if (!store.continentMap) {
+    store.executeGenerationNow();
+  } else {
+    syncFullMapIntoChunkEngine();
+  }
 });
 
-const RESET_VIEWPORT_ZOOM = 0.85;
-const RESET_VIEWPORT_PAN_X = 80;
-const RESET_VIEWPORT_PAN_Y = 40;
+onActivated(() => {
+  isStudioViewActive = true;
+  attachGlobalKeyboardListeners();
+  measureViewportSize();
+  if (store.continentMap) {
+    scheduleViewportComposite();
+  }
+});
 
-function resetView(): void {
+onDeactivated(() => {
+  isStudioViewActive = false;
+  cancelScheduledComposite();
   activeCameraTween?.kill();
   activeCameraTween = null;
-  const z = RESET_VIEWPORT_ZOOM;
-  zoom.value = z;
-  const container = viewportContainerRef.value;
-  const continent = store.continentMap;
-  if (container && continent) {
-    const rect = container.getBoundingClientRect();
-    if (rect.width > 0 && rect.height > 0) {
-      panX.value = Math.round(rect.width / 2 - (continent.width * CANVAS_TILE_SIZE * z) / 2);
-      panY.value = Math.round(rect.height / 2 - (continent.height * CANVAS_TILE_SIZE * z) / 2);
-      return;
-    }
-  }
-  panX.value = RESET_VIEWPORT_PAN_X;
-  panY.value = RESET_VIEWPORT_PAN_Y;
-}
+  clearKeyboardPanState();
+  detachGlobalKeyboardListeners();
+  stopPanning();
+  onHealingPointerCancel();
+  onEntityDragCancel();
+});
 
-function exportPng(): void {
-  const canvas = canvasRef.value;
-  if (!canvas) return;
-  canvas.toBlob((blob) => {
-    if (!blob) return;
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `region_${store.seed}_${Temporal.Now.instant().epochMilliseconds}.png`;
-    a.click();
-    URL.revokeObjectURL(url);
-  }, 'image/png');
-}
+onUnmounted(() => {
+  isStudioViewActive = false;
+  cancelScheduledComposite();
+  chunkEngine.dispose();
+  viewportResizeObserver?.disconnect();
+  viewportResizeObserver = null;
+  viewportRectCache.clear();
+  activeCameraTween?.kill();
+  activeCameraTween = null;
+  clearKeyboardPanState();
+  detachGlobalKeyboardListeners();
+  stopPanning();
+  onHealingPointerCancel();
+  onEntityDragCancel();
+});
 </script>
 
 <template>
   <div class="regional-studio-container">
-    <!-- Backdrop overlay on mobile when controls drawer is open -->
-    <button
-      v-if="isMobileControlsOpen"
-      id="backdrop-mobile-controls"
-      type="button"
-      class="mobile-backdrop"
-      aria-label="Cerrar panel de controles"
-      @click="isMobileControlsOpen = false"
+    <!-- Top Photoshop Dual Header -->
+    <StudioTopBar
+      :zoom="zoom"
+      @zoom-in="zoomIn"
+      @zoom-out="zoomOut"
+      @reset-view="resetView"
+      @export-png="exportPng"
+      @navigate="(tool) => emit('navigate', tool)"
     />
+    <StudioToolOptionsBar />
 
-    <!-- Left Reactive Controls Sidebar -->
-    <ContinentStudioControls
-      :class="{ 'is-mobile-open': isMobileControlsOpen }"
-      @close="isMobileControlsOpen = false"
-    />
+    <!-- Main 3-Column Photoshop Workspace -->
+    <div class="studio-workspace-body">
+      <!-- Left Vertical Tool Rail -->
+      <StudioToolRail />
 
-    <!-- Center Workspace Viewport -->
-    <main
-      ref="viewportContainerRef"
-      class="studio-viewport-container"
-      :class="{ 'is-healing-active': store.isHealingBrushActive }"
-      @wheel="handleWheel"
-      @pointerdown="handlePointerDown"
-      @pointermove="handleViewportPointerMove"
-      @pointerleave="hoverBrushTile = null"
-    >
-      <!-- Floating Top Bar -->
-      <RegionalStudioToolbar
-        :is-rendering-tiles="store.isRenderingTiles"
-        @reset-view="resetView"
-        @export-png="exportPng"
-      />
-
-      <!-- Transformed World Canvas + SVG Stage (isolated overflow: clip prevents focus scrollTop drift) -->
-      <div class="viewport-world-stage">
-        <div class="transformed-world-layer" :style="transformStyle">
-          <!-- Layer 1: Pixelated Raster Terrain Canvas -->
+      <!-- Center Maximum-Area Map Canvas Viewport -->
+      <main
+        ref="viewportContainerRef"
+        class="studio-viewport-container"
+        :class="[viewportCursorClass, { 'is-healing-active': store.isHealingBrushActive }]"
+        @wheel="handleWheel"
+        @pointerdown="handlePointerDown"
+        @pointermove="handleViewportPointerMove"
+        @pointerleave="hoverViewportTile = null"
+      >
+        <div class="viewport-world-stage">
+          <!-- Layer 1: Viewport-Sized 60 FPS Chunked Pixel-Art Canvas (~4 MB) -->
           <canvas
-            v-show="store.displayMode !== 'pokégear' && store.displayMode !== 'boxes_only'"
+            v-show="
+              store.layerVisibility.terrain &&
+              store.displayMode !== 'pokégear' &&
+              store.displayMode !== 'boxes_only'
+            "
             id="canvas-continent-terrain"
             ref="canvasRef"
-            class="world-terrain-canvas"
-            :class="{ 'is-healing-active': store.isHealingBrushActive }"
-            :style="{
-              width: `${store.widthPx}px`,
-              height: `${store.heightPx}px`
-            }"
+            class="viewport-terrain-canvas"
           />
 
-          <!-- Layer 2: Superimposed Interactive SVG Route & POI Network Overlay -->
-          <RegionalNetworkSvgOverlay
-            class="world-svg-overlay"
-            :style="{
-              width: `${store.widthPx}px`,
-              height: `${store.heightPx}px`
-            }"
-          />
-
-          <!-- Layer 3: Interactive SVG Urban Architecture & Prop Placement Overlay -->
-          <RegionalUrbanSvgOverlay />
-
-          <!-- Layer 4: Brush Line Preview & Visual Reticle -->
-          <svg
-            aria-hidden="true"
-            v-if="linePreviewCoords"
-            class="brush-line-preview-svg"
-            :viewBox="`0 0 ${store.widthPx} ${store.heightPx}`"
-            :style="{
-              width: `${store.widthPx}px`,
-              height: `${store.heightPx}px`
-            }"
-          >
-            <line
-              :x1="linePreviewCoords.x1"
-              :y1="linePreviewCoords.y1"
-              :x2="linePreviewCoords.x2"
-              :y2="linePreviewCoords.y2"
-              :stroke-width="store.brushSize * CANVAS_TILE_SIZE"
-              class="brush-line-preview-band"
+          <div class="transformed-world-layer" :style="transformStyle">
+            <!-- Layer 2: Interactive SVG Route & POI Network Overlay -->
+            <RegionalNetworkSvgOverlay
+              v-if="store.layerVisibility.network"
+              class="world-svg-overlay"
+              :style="{
+                width: `${store.widthPx}px`,
+                height: `${store.heightPx}px`
+              }"
             />
-            <line
-              :x1="linePreviewCoords.x1"
-              :y1="linePreviewCoords.y1"
-              :x2="linePreviewCoords.x2"
-              :y2="linePreviewCoords.y2"
-              class="brush-line-preview-stroke"
-            />
-          </svg>
 
-          <div
-            v-if="store.isHealingBrushActive && lineAnchorTile"
-            id="line-anchor-reticle"
-            class="healing-brush-anchor-reticle"
-            :class="{ 'is-circle': store.brushShape === 'circle' }"
-            :style="lineAnchorStyle"
-          >
-            <span class="anchor-badge">📍 1</span>
+            <!-- Layer 3: Universal Photoshop Entity Selection, Drag Ghost & Stamp Preview -->
+            <StudioEntitySelectionOverlay
+              :hover-tile="hoverViewportTile"
+              :drag-preview-pos="entityDragPreviewPos"
+            />
+
+            <!-- Layer 4: Brush Line Preview & Visual Reticle -->
+            <svg
+              v-if="linePreviewCoords"
+              aria-hidden="true"
+              class="brush-line-preview-svg"
+              :viewBox="`0 0 ${store.widthPx} ${store.heightPx}`"
+              :style="{
+                width: `${store.widthPx}px`,
+                height: `${store.heightPx}px`
+              }"
+            >
+              <line
+                :x1="linePreviewCoords.x1"
+                :y1="linePreviewCoords.y1"
+                :x2="linePreviewCoords.x2"
+                :y2="linePreviewCoords.y2"
+                :stroke-width="store.brushSize * CANVAS_TILE_SIZE"
+                class="brush-line-preview-band"
+              />
+              <line
+                :x1="linePreviewCoords.x1"
+                :y1="linePreviewCoords.y1"
+                :x2="linePreviewCoords.x2"
+                :y2="linePreviewCoords.y2"
+                class="brush-line-preview-stroke"
+              />
+            </svg>
+
+            <div
+              v-if="store.isHealingBrushActive && lineAnchorTile"
+              id="line-anchor-reticle"
+              class="healing-brush-anchor-reticle"
+              :class="{ 'is-circle': store.brushShape === 'circle' }"
+              :style="lineAnchorStyle"
+            >
+              <span class="anchor-badge">📍 1</span>
+            </div>
+
+            <div
+              v-if="store.isHealingBrushActive && hoverViewportTile"
+              class="healing-brush-reticle"
+              :class="{
+                'is-circle': store.brushShape === 'circle',
+                'is-paint': store.brushMode !== 'heal' && store.brushMode !== 'eyedropper',
+                'is-eyedropper': store.brushMode === 'eyedropper'
+              }"
+              :style="reticleStyle"
+            />
           </div>
-
-          <div
-            v-if="store.isHealingBrushActive && hoverBrushTile"
-            class="healing-brush-reticle"
-            :class="{
-              'is-circle': store.brushShape === 'circle',
-              'is-paint': store.brushMode !== 'heal' && store.brushMode !== 'eyedropper',
-              'is-eyedropper': store.brushMode === 'eyedropper'
-            }"
-            :style="reticleStyle"
-          />
         </div>
-      </div>
 
-      <!-- Step-by-Step Banner when Line Mode is Active -->
-      <div
-        v-if="store.isHealingBrushActive && store.brushMode === 'line'"
-        id="line-mode-hud-banner"
-        class="line-mode-hud-banner"
-        :class="{ 'has-anchor': Boolean(lineAnchorTile) }"
-        @pointerdown.stop
-      >
-        <template v-if="lineAnchorTile">
-          <span class="emoji-inline">📍</span>
-          <span>
-            <strong>Punto 1 fijado ({{ lineAnchorTile.x }}, {{ lineAnchorTile.y }}):</strong>
-            Ahora haz clic en el <strong>Punto 2</strong> sobre el mapa para trazar la línea.
-          </span>
+        <!-- Step-by-Step Banner when Line Mode is Active -->
+        <div
+          v-if="store.isHealingBrushActive && store.brushMode === 'line'"
+          id="line-mode-hud-banner"
+          class="line-mode-hud-banner"
+          :class="{ 'has-anchor': Boolean(lineAnchorTile) }"
+          @pointerdown.stop
+        >
+          <template v-if="lineAnchorTile">
+            <span
+              >📍 Punto 1 ({{ lineAnchorTile.x }}, {{ lineAnchorTile.y }}): haz clic en el Punto
+              2.</span
+            >
+            <button
+              id="btn-cancel-line-anchor"
+              type="button"
+              class="line-cancel-btn"
+              @click="onHealingPointerCancel"
+            >
+              Cancelar (Esc)
+            </button>
+          </template>
+          <template v-else>
+            <span>📏 Modo Línea: haz clic en Punto 1 y luego Punto 2 (o arrastra).</span>
+          </template>
+        </div>
+
+        <!-- Non-Blocking Async Progress Pill -->
+        <div v-if="store.isBusy" id="viewport-async-status" class="viewport-async-pill">
+          <span v-gsap-loop="{ effect: 'pulse', active: store.isBusy }" class="status-dot" />
+          <span class="status-text">{{ store.statusLabel }}</span>
+        </div>
+
+        <!-- Compact Corner Zoom Controls (Touch & Quick Access) -->
+        <aside class="viewport-fab-controls">
           <button
-            id="btn-cancel-line-anchor"
+            id="btn-viewport-zoom-in"
             type="button"
-            class="line-cancel-btn"
-            @click="onHealingPointerCancel"
+            class="ctrl-fab"
+            aria-label="Acercar mapa"
+            title="Acercar"
+            @click="zoomIn"
           >
-            Cancelar (Esc)
+            ➕
           </button>
-        </template>
-        <template v-else>
-          <span class="emoji-inline">📏</span>
-          <span>
-            <strong>Modo Línea:</strong> Haz clic en el mapa para marcar el
-            <strong>Punto 1</strong> y luego clic en el <strong>Punto 2</strong> (o mantén apretado
-            y arrastra).
-          </span>
-        </template>
-      </div>
+          <button
+            id="btn-viewport-zoom-out"
+            type="button"
+            class="ctrl-fab"
+            aria-label="Alejar mapa"
+            title="Alejar"
+            @click="zoomOut"
+          >
+            ➖
+          </button>
+          <button
+            id="btn-viewport-reset"
+            type="button"
+            class="ctrl-fab"
+            aria-label="Centrar vista"
+            title="Centrar vista"
+            @click="resetView"
+          >
+            🎯
+          </button>
+        </aside>
+      </main>
 
-      <!-- Contextual Floating Brush Studio Dock -->
-      <Transition
-        :css="false"
-        @before-enter="beforeDockEnter"
-        @enter="onDockEnter"
-        @leave="onDockLeave"
-      >
-        <RegionalBrushDock v-if="store.isHealingBrushActive" />
-      </Transition>
+      <!-- Right Collapsible Tabbed Panel (Capas / Assets / Propiedades / Generador) -->
+      <StudioRightPanel />
+    </div>
 
-      <!-- Non-Blocking Background Thread Progress Pill -->
-      <div v-if="store.isBusy" id="viewport-async-status" class="viewport-async-pill">
-        <span v-gsap-loop="{ effect: 'pulse', active: store.isBusy }" class="status-dot" />
-        <span class="status-text">{{ store.statusLabel }}</span>
-      </div>
-
-      <!-- Floating Touch Viewport Controls (Bottom-Right) -->
-      <aside class="mobile-viewport-controls">
-        <button
-          id="btn-viewport-toggle-brush"
-          type="button"
-          class="ctrl-fab fab-brush"
-          :class="{ active: store.isHealingBrushActive }"
-          aria-label="Alternar taller de pincel"
-          title="Taller de Pincel (B)"
-          @click="store.toggleHealingBrush()"
-        >
-          <span class="emoji-inline">🎨</span>
-        </button>
-        <button
-          id="btn-viewport-zoom-in"
-          type="button"
-          class="ctrl-fab"
-          aria-label="Acercar mapa"
-          title="Acercar"
-          @click="zoomIn"
-        >
-          <span class="emoji-inline">➕</span>
-        </button>
-        <button
-          id="btn-viewport-zoom-out"
-          type="button"
-          class="ctrl-fab"
-          aria-label="Alejar mapa"
-          title="Alejar"
-          @click="zoomOut"
-        >
-          <span class="emoji-inline">➖</span>
-        </button>
-        <button
-          id="btn-viewport-reset"
-          type="button"
-          class="ctrl-fab"
-          aria-label="Centrar vista"
-          title="Centrar"
-          @click="resetView"
-        >
-          <span class="emoji-inline">🎯</span>
-        </button>
-        <button
-          id="btn-toggle-mobile-controls"
-          type="button"
-          class="ctrl-fab fab-highlight"
-          :class="{ active: isMobileControlsOpen }"
-          aria-label="Ajustar parámetros del continente"
-          title="Parámetros"
-          @click="isMobileControlsOpen = !isMobileControlsOpen"
-        >
-          <span class="emoji-inline">⚙️</span>
-        </button>
-      </aside>
-    </main>
-
-    <!-- Right Selected POI Drawer -->
-    <POIDetailDrawer />
+    <!-- Bottom Thin Photoshop Status Bar -->
+    <StudioStatusBar :hover-tile="hoverViewportTile" :zoom="zoom" />
   </div>
 </template>
 
@@ -1228,6 +1364,7 @@ function exportPng(): void {
 .regional-studio-container {
   position: relative;
   display: flex;
+  flex-direction: column;
   width: 100%;
   height: 100%;
   background: var(--slate-900);
@@ -1236,101 +1373,41 @@ function exportPng(): void {
   user-select: none;
 }
 
-.mobile-backdrop {
-  display: none;
-
-  @media (width <= 768px) {
-    position: fixed;
-    z-index: calc(var(--z-modal) - 1);
-    display: block;
-    padding: 0;
-    border: none;
-    background: Rgb(0 0 0 / 60%);
-    inset: 0;
-    backdrop-filter: Blur(2px);
-    cursor: pointer;
-  }
-}
-
-.mobile-viewport-controls {
-  position: absolute;
-  right: calc(16px + env(safe-area-inset-right, 0px));
-  bottom: calc(16px + env(safe-area-inset-bottom, 0px));
-  z-index: calc(var(--z-map-floor) + 15);
+.studio-workspace-body {
   display: flex;
-  flex-direction: column;
-  gap: $spacing-sm;
-
-  .ctrl-fab {
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    width: 42px;
-    height: 42px;
-    border: 1px solid Rgb(255 255 255 / 20%);
-    border-radius: $radius-full;
-    background: Rgb(15 23 42 / 90%);
-    color: var(--white);
-    font-size: var(--font-16);
-    cursor: pointer;
-    box-shadow: var(--shadow-md);
-    backdrop-filter: Blur(8px);
-
-    &:active {
-      background: Rgb(30 41 59 / 100%);
-      transform: Scale(0.92);
-    }
-
-    &.fab-brush {
-      border-color: Rgb(16 185 129 / 45%);
-
-      &.active {
-        background: Rgb(16 185 129 / 32%);
-        color: var(--emerald-400);
-        border-color: var(--emerald-400);
-      }
-    }
-
-    &.fab-highlight {
-      background: var(--sky-dark);
-      border-color: var(--sky);
-      box-shadow: var(--shadow-lg);
-
-      &.active {
-        background: var(--amber);
-        border-color: var(--amber-300);
-      }
-    }
-  }
-
-  @media (width >= 769px) {
-    .fab-brush,
-    .fab-highlight {
-      display: none;
-    }
-  }
+  min-height: 0;
+  flex: 1;
+  overflow: hidden;
 }
 
 .studio-viewport-container {
   position: relative;
+  min-width: 0;
   height: 100%;
-  background: radial-gradient(circle at center, var(--slate-900) 0%, var(--slate-900) 100%);
+  background: var(--slate-900);
   flex: 1;
   overflow: clip;
-  cursor: grab;
   user-select: none;
   touch-action: none;
 
-  &:active {
+  &.cursor-grab {
+    cursor: grab;
+  }
+
+  &.cursor-grabbing {
     cursor: grabbing;
   }
 
-  &.is-healing-active {
-    cursor: crosshair;
+  &.cursor-select {
+    cursor: default;
+  }
 
-    &:active {
-      cursor: crosshair;
-    }
+  &.cursor-stamp {
+    cursor: copy;
+  }
+
+  &.cursor-crosshair {
+    cursor: crosshair;
   }
 }
 
@@ -1341,20 +1418,21 @@ function exportPng(): void {
   pointer-events: none;
 }
 
+.viewport-terrain-canvas {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  inset: 0;
+  image-rendering: crisp-edges;
+  image-rendering: pixelated;
+  pointer-events: none;
+}
+
 .transformed-world-layer {
   position: absolute;
   top: 0;
   left: 0;
   pointer-events: none;
-
-  .world-terrain-canvas {
-    position: absolute;
-    top: 0;
-    left: 0;
-    image-rendering: crisp-edges;
-    image-rendering: pixelated;
-    pointer-events: none;
-  }
 
   .world-svg-overlay {
     position: absolute;
@@ -1392,7 +1470,6 @@ function exportPng(): void {
     border: 3px solid var(--amber);
     border-radius: $radius-sm;
     background: Rgb(251 191 36 / 28%);
-    box-shadow: var(--shadow-md);
     pointer-events: none;
 
     &.is-circle {
@@ -1400,7 +1477,7 @@ function exportPng(): void {
     }
 
     .anchor-badge {
-      padding: 2px 6px;
+      padding: $spacing-2xs $spacing-xs;
       border-radius: $radius-full;
       background: var(--slate-900);
       color: var(--amber);
@@ -1416,7 +1493,6 @@ function exportPng(): void {
     border: 2px dashed var(--emerald-400);
     border-radius: $radius-sm;
     background: Rgb(16 185 129 / 14%);
-    box-shadow: var(--shadow-md);
     pointer-events: none;
 
     &.is-paint {
@@ -1435,32 +1511,58 @@ function exportPng(): void {
   }
 }
 
+.viewport-fab-controls {
+  position: absolute;
+  right: $spacing-md;
+  bottom: $spacing-md;
+  z-index: calc(var(--z-map-floor) + 15);
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-xs;
+
+  .ctrl-fab {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    width: 34px;
+    height: 34px;
+    border: 1px solid var(--slate-700);
+    border-radius: $radius-md;
+    background: var(--slate-900);
+    color: var(--white);
+    font-size: var(--font-13);
+    cursor: pointer;
+
+    &:hover {
+      background: var(--slate-800);
+      border-color: var(--sky);
+    }
+  }
+}
+
 .line-mode-hud-banner {
   position: absolute;
-  top: 64px;
+  top: $spacing-md;
   left: 50%;
   z-index: calc(var(--z-map-floor) + 18);
   display: inline-flex;
   align-items: center;
   gap: $spacing-xs;
   padding: $spacing-xs $spacing-md;
-  border: 1px solid Rgb(56 189 248 / 55%);
+  border: 1px solid var(--sky);
   border-radius: $radius-full;
-  background: Rgb(15 23 42 / 94%);
+  background: var(--slate-900);
   color: var(--slate-50);
   font-size: var(--font-11);
   transform: Translatex(-50%);
-  box-shadow: var(--shadow-lg);
-  backdrop-filter: Blur(8px);
 
   &.has-anchor {
-    background: Rgb(30 41 59 / 96%);
     border-color: var(--amber);
   }
 
   .line-cancel-btn {
-    padding: 2px $spacing-xs;
-    border: 1px solid Rgb(251 191 36 / 55%);
+    padding: $spacing-2xs $spacing-xs;
+    border: 1px solid var(--amber);
     border-radius: $radius-sm;
     background: Rgb(251 191 36 / 18%);
     color: var(--amber);
@@ -1472,21 +1574,19 @@ function exportPng(): void {
 
 .viewport-async-pill {
   position: absolute;
-  bottom: calc(16px + env(safe-area-inset-bottom, 0px));
-  left: calc(16px + env(safe-area-inset-left, 0px));
+  bottom: $spacing-md;
+  left: $spacing-md;
   z-index: calc(var(--z-map-floor) + 15);
   display: inline-flex;
   align-items: center;
   gap: $spacing-xs;
-  padding: 6px 12px;
-  border: 1px solid Rgb(56 189 248 / 45%);
+  padding: $spacing-xs $spacing-sm;
+  border: 1px solid var(--sky);
   border-radius: $radius-full;
-  background: Rgb(15 23 42 / 90%);
+  background: var(--slate-900);
   color: var(--slate-50);
   font-size: var(--font-11);
   font-weight: $font-weight-bold;
-  box-shadow: var(--shadow-md);
-  backdrop-filter: Blur(8px);
   pointer-events: none;
 
   .status-dot {

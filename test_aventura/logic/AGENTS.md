@@ -10,6 +10,7 @@ Game Prototyping / Adventure Suite.
 
 - Logic algorithms in this subtree must remain decoupled from reactive store mutation logic.
 - Procedural generation algorithms must be fully deterministic given an integer seed.
+- **Zero Full-Continent Allocations in Per-Chunk Rasterizers & ES2023+ Copying Array Methods**: Functions invoked inside `ChunkedMapViewportEngine` 16×16 chunk rasterization (`resolvePoiLandmarksAndBuildings`, `resolveCanonicalBridges`, `renderBaseTerrainAndCliffs`) MUST NOT allocate `H × W` full-continent matrices per chunk or scan POIs/bridges outside `scanBounds`; use early-returns, bounding-box culling, and lazy numeric `Set<number>` indices (`y * W + x`). Prefer native non-mutating array methods (`.toSorted()`, `.toReversed()`, `.findLast()`) over `[...arr].sort()` / `[...arr].reverse()`.
 
 ## Key Files
 

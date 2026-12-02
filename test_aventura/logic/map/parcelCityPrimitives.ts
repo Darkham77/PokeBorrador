@@ -70,6 +70,9 @@ export interface TypologyCompositionContext {
   readonly urbanPond?: UrbanPondPlan;
   readonly portVariant?: PortLayoutVariant;
   readonly pinnedLandmarks?: readonly UrbanBuildingType[];
+  readonly canonicalLayout?: 'bills_house';
+  readonly omitPokeMart?: boolean;
+  readonly strictCanonicalRoster?: boolean;
 }
 
 const CITY_GRASS_ALLOWED: ReadonlySet<OccupancyOwner> = new Set<OccupancyOwner>([

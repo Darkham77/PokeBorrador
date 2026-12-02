@@ -27,7 +27,7 @@ function isSolidSouthCliffWall(
   );
 }
 
-function resolveSolidCaveAnchorY(
+export function resolveSolidCaveAnchorY(
   heightmap: readonly (readonly number[])[],
   anchorX: number,
   anchorY: number
@@ -98,6 +98,107 @@ const ROUTE_GATE_WIDTH = 6 as const;
 const ROUTE_GATE_HEIGHT = 7 as const;
 const ROUTE_GATE_HORIZONTAL_WIDTH = 8 as const;
 const ROUTE_GATE_HORIZONTAL_HEIGHT = 5 as const;
+const ROUTE_GATE_VERTICAL_DOOR_COL_A = 2 as const;
+const ROUTE_GATE_VERTICAL_DOOR_COL_B = 3 as const;
+const ROUTE_GATE_VERTICAL_MID_ROW = 3 as const;
+const ROUTE_GATE_HORIZONTAL_DOOR_ROW = 2 as const;
+const ROUTE_GATE_HORIZONTAL_MID_COL = 3 as const;
+
+export type RouteGateOrientation = 'vertical' | 'horizontal';
+
+export interface RouteGateTileBounds {
+  readonly minX: number;
+  readonly maxX: number;
+  readonly minY: number;
+  readonly maxY: number;
+}
+
+export interface RouteGatePortalGeometry {
+  readonly bounds: RouteGateTileBounds;
+  readonly orientation: RouteGateOrientation;
+  /** Interior doorway centerline tiles strictly inside the gatehouse bounds. */
+  readonly portalTiles: readonly { readonly x: number; readonly y: number }[];
+  /** Immediate 1-tile exterior approach/exit doorsteps outside both doorways. */
+  readonly doorstepTiles: readonly { readonly x: number; readonly y: number }[];
+  /** Canonical anchor tile inside the doorway shaft for POI anchoring prior to contraction. */
+  readonly anchorTile: { readonly x: number; readonly y: number };
+  /** Exact visual center of the doorway awning/stairs in world pixels. */
+  readonly doorCenterPixelX: number;
+  readonly doorCenterPixelY: number;
+}
+
+/**
+ * Returns the exact inclusive world tile bounds of a rendered `route_gate` building.
+ * Shared SSoT between sprite rendering and adventure `gate_pass` interior animations.
+ */
+export function resolveRouteGateTileBounds(
+  poi: Pick<POINode, 'gridX' | 'gridY' | 'footprint' | 'facing'>
+): RouteGateTileBounds {
+  const isHoriz = poi.facing === 'east' || poi.facing === 'west';
+  const gw = isHoriz ? ROUTE_GATE_HORIZONTAL_WIDTH : ROUTE_GATE_WIDTH;
+  const gh = isHoriz ? ROUTE_GATE_HORIZONTAL_HEIGHT : ROUTE_GATE_HEIGHT;
+  const gateGx = poi.gridX + Math.floor((poi.footprint.width - gw) / 2);
+  const gateGy = poi.gridY + Math.floor((poi.footprint.height - gh) / 2);
+  return {
+    minX: gateGx,
+    maxX: gateGx + gw - 1,
+    minY: gateGy,
+    maxY: gateGy + gh - 1
+  };
+}
+
+/**
+ * Resolves the authoritative interior doorway corridor, exterior doorsteps, and visual
+ * center coordinates for a `route_gate` checkpoint building.
+ */
+export function resolveRouteGatePortalGeometry(
+  poi: Pick<POINode, 'gridX' | 'gridY' | 'footprint' | 'facing'>
+): RouteGatePortalGeometry {
+  const bounds = resolveRouteGateTileBounds(poi);
+  const orientation: RouteGateOrientation =
+    poi.facing === 'east' || poi.facing === 'west' ? 'horizontal' : 'vertical';
+  const portalTiles: { readonly x: number; readonly y: number }[] = [];
+
+  if (orientation === 'horizontal') {
+    const doorY = bounds.minY + ROUTE_GATE_HORIZONTAL_DOOR_ROW;
+    for (let x = bounds.minX; x <= bounds.maxX; x++) {
+      portalTiles.push({ x, y: doorY });
+    }
+    return {
+      bounds,
+      orientation,
+      portalTiles,
+      doorstepTiles: [
+        { x: bounds.minX - 1, y: doorY },
+        { x: bounds.maxX + 1, y: doorY }
+      ],
+      anchorTile: { x: bounds.minX + ROUTE_GATE_HORIZONTAL_MID_COL, y: doorY },
+      doorCenterPixelX: (bounds.minX + ROUTE_GATE_HORIZONTAL_WIDTH / 2) * CANVAS_TILE_SIZE,
+      doorCenterPixelY: (doorY + 0.5) * CANVAS_TILE_SIZE
+    };
+  }
+
+  const doorColA = bounds.minX + ROUTE_GATE_VERTICAL_DOOR_COL_A;
+  const doorColB = bounds.minX + ROUTE_GATE_VERTICAL_DOOR_COL_B;
+  for (let y = bounds.minY; y <= bounds.maxY; y++) {
+    portalTiles.push({ x: doorColA, y }, { x: doorColB, y });
+  }
+  return {
+    bounds,
+    orientation,
+    portalTiles,
+    doorstepTiles: [
+      { x: doorColA, y: bounds.minY - 1 },
+      { x: doorColB, y: bounds.minY - 1 },
+      { x: doorColA, y: bounds.maxY + 1 },
+      { x: doorColB, y: bounds.maxY + 1 }
+    ],
+    anchorTile: { x: doorColA, y: bounds.minY + ROUTE_GATE_VERTICAL_MID_ROW },
+    doorCenterPixelX: (bounds.minX + ROUTE_GATE_WIDTH / 2) * CANVAS_TILE_SIZE,
+    doorCenterPixelY: (bounds.minY + ROUTE_GATE_HEIGHT / 2) * CANVAS_TILE_SIZE
+  };
+}
+
 const PORT_TRUCK_WIDTH = 3 as const;
 const PORT_TRUCK_HEIGHT = 2 as const;
 const PORT_CARGO_DOUBLE_WIDTH = 2 as const;
@@ -157,6 +258,30 @@ function tryStampLighthouseBeacons(
   }
 }
 
+function buildUrbanBuildingCellSet(pois: readonly POINode[], W: number, H: number): Set<number> {
+  const cellSet = new Set<number>();
+  for (const p of pois) {
+    const buildings = p.urbanLayout?.buildings;
+    if (!buildings) continue;
+    for (const b of buildings) {
+      const minY = Math.max(0, b.y);
+      const maxY = Math.min(H, b.y + b.height);
+      const minX = Math.max(0, b.x);
+      const maxX = Math.min(W, b.x + b.width);
+      for (let by = minY; by < maxY; by++) {
+        const rowBase = by * W;
+        for (let bx = minX; bx < maxX; bx++) {
+          cellSet.add(rowBase + bx);
+        }
+      }
+      if (b.doorY + 1 >= 0 && b.doorY + 1 < H && b.doorX >= 0 && b.doorX < W) {
+        cellSet.add((b.doorY + 1) * W + b.doorX);
+      }
+    }
+  }
+  return cellSet;
+}
+
 /**
  * Resolves all architectural structures, landmarks, and contextual scenic dressings
  * into Y-sorted StampedBuilding instances for canvas rendering.
@@ -165,28 +290,20 @@ export function resolvePoiLandmarksAndBuildings(
   params: LandmarkBuildingParams
 ): readonly StampedBuilding[] {
   const { continent, pois, buildingFootprintMask, unifiedPathGrid, bridgeGrid } = params;
+  if (pois.length === 0) return [];
   const tileSize = params.tileSize ?? CANVAS_TILE_SIZE;
   const H = continent.height;
   const W = continent.width;
   const buildingsToStamp: StampedBuilding[] = [];
 
-  // Parcel-First Ownership: pre-populate a unified mask of ALL city buildings & doorsteps
-  // BEFORE stamping port props (pickup truck, cargo crates, beacons) regardless of POI order.
-  const allBuildingCells: boolean[][] = Array.from({ length: H }, (_, y) =>
-    Array.from({ length: W }, (_, x) => Boolean(buildingFootprintMask[y]?.[x]))
-  );
-  for (const poi of pois) {
-    for (const b of poi.urbanLayout?.buildings ?? []) {
-      for (let by = Math.max(0, b.y); by < Math.min(H, b.y + b.height); by++) {
-        for (let bx = Math.max(0, b.x); bx < Math.min(W, b.x + b.width); bx++) {
-          allBuildingCells[by]![bx] = true;
-        }
-      }
-      if (b.doorY + 1 >= 0 && b.doorY + 1 < H && b.doorX >= 0 && b.doorX < W) {
-        allBuildingCells[b.doorY + 1]![b.doorX] = true;
-      }
-    }
-  }
+  // Parcel-First Ownership: lazily index urban building footprints & doorsteps ONLY when
+  // a `port_dock` POI is present in this slice (avoids allocating an H x W matrix per chunk).
+  let urbanBuildingCellSet: Set<number> | null = null;
+  const isOccupiedBuildingCell = (cx: number, cy: number): boolean => {
+    if (buildingFootprintMask[cy]?.[cx]) return true;
+    urbanBuildingCellSet ??= buildUrbanBuildingCellSet(pois, W, H);
+    return urbanBuildingCellSet.has(cy * W + cx);
+  };
 
   for (const poi of pois) {
     if (poi.urbanLayout && poi.urbanLayout.buildings.length > 0) {
@@ -325,7 +442,7 @@ export function resolvePoiLandmarksAndBuildings(
                 const cx = x + dx;
                 const cy = y + dy;
                 if (cx < 0 || cx >= W || cy < 0 || cy >= H) return false;
-                if (allBuildingCells[cy]?.[cx]) return false;
+                if (isOccupiedBuildingCell(cx, cy)) return false;
                 if (dy >= 0 && dy < hTiles && dx >= 0 && dx < wTiles) {
                   if (unifiedPathGrid?.[cy]?.[cx] || bridgeGrid?.[cy]?.[cx]) return false;
                   const blockedByMountain =

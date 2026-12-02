@@ -37,12 +37,15 @@ describe('Cave Entrance Mountain Integration & Plateau Integrity (Seed #777480)'
   it('guarantees cave entrance prefabs have plateau rock on top, avoiding loose wall tiles on the 2nd floor', async () => {
     // Top 32x32 of gray cave entrance must match gray plateau rock
     const grayCaveBuf = await sharp(
-      path.resolve(ROOT_DIR, 'test_aventura/assets/prefabs/elevation/poke_cave_entrance_gray.png')
+      path.resolve(ROOT_DIR, 'test_aventura/assets/canon/buildings/poke_cave_entrance_gray.png')
     )
       .raw()
       .toBuffer();
     const grayPlateauBuf = await sharp(
-      path.resolve(ROOT_DIR, 'test_aventura/assets/tiles/poke_cliff_gray_plateau_rock.png')
+      path.resolve(
+        ROOT_DIR,
+        'test_aventura/assets/canon/elevation/poke_cliff_gray_plateau_rock.png'
+      )
     )
       .raw()
       .toBuffer();
@@ -58,14 +61,14 @@ describe('Cave Entrance Mountain Integration & Plateau Integrity (Seed #777480)'
 
     // Top 32x32 of brown cave entrance must match brown plateau rock
     const brownCaveBuf = await sharp(
-      path.resolve(ROOT_DIR, 'test_aventura/assets/prefabs/elevation/poke_cave_entrance_brown.png')
+      path.resolve(ROOT_DIR, 'test_aventura/assets/canon/buildings/poke_cave_entrance_brown.png')
     )
       .raw()
       .toBuffer();
     const brownPlateauBuf = await sharp(
       path.resolve(
         ROOT_DIR,
-        'test_aventura/assets/prefabs/elevation/poke_cliff_brown_plateau_rock.png'
+        'test_aventura/assets/canon/elevation/poke_cliff_brown_plateau_rock.png'
       )
     )
       .raw()

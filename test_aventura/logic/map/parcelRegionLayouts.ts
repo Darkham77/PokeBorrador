@@ -162,6 +162,11 @@ export interface MountainMassifSpec {
   readonly isLeaguePlateau: boolean;
   readonly tunnel?: MountainTunnelSpec;
   readonly massifArchetype?: CaveMassifArchetype;
+  /** Optional explicit POI id & Spanish label for non-tunnel iconic caves (e.g. Cerulean Cave). */
+  readonly caveId?: DisplayText;
+  readonly caveName?: DisplayText;
+  readonly caveX?: number;
+  readonly omitStairs?: boolean;
 }
 
 export interface BayCutoutSpec {

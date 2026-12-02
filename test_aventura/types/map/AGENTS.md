@@ -22,16 +22,17 @@ Frontend Engineers / Map Systems Architects.
 - [`adventureWorldTypes.ts`](./adventureWorldTypes.ts): Module implementation.
 - [`autotileHealingTypes.ts`](./autotileHealingTypes.ts): Strict domain contracts and data models for autotile healing brush engine.
 - [`autotileStudioTypes.ts`](./autotileStudioTypes.ts): Module implementation.
+- [`canonicalAssetTypes.ts`](./canonicalAssetTypes.ts): Domain-Type-First SSoT contracts (`CANONICAL_ASSET_CATEGORIES`, `RAW_SHEET_GAME_GROUPS`, `ASSET_USAGE_STATUSES`, `CanonicalAssetOverride`, `CanonicalAssetEntry`, `RawSheetCatalogEntry`) shared by the asset compiler CLI, Continent Studio, and Atlas Inspector.
 - [`canonicalPresetTypes.ts`](./canonicalPresetTypes.ts): Domain-Type-First contracts (`CANONICAL_PRESET_IDS`, `CANONICAL_PRESET_METADATA`, `CanonicalRegionSpec`, `CanonicalCityOverride`, `CanonicalSeaRouteSpec`, `CanonicalTerrainOverrides`) governing 400x400 Parcel-First Kanto and Johto presets.
 - [`continentBrushTypes.ts`](./continentBrushTypes.ts): Strict domain contracts for creative brush modes/targets, `DirtyRectHistoryDelta` snapshots, eyedropper samples, and sparse manual edit patches.
 - [`continentTypes.ts`](./continentTypes.ts): Continental render modes (`tiles_only`, `hybrid`, `boxes_only`, `pokégear`), biome tuples, and regional dimension contracts.
-- [`kantoGridModel.ts`](./kantoGridModel.ts): Grid coordinates and spatial model contracts for Kanto regional map.
-- [`kantoTileEngineTypes.ts`](./kantoTileEngineTypes.ts): Canonical type contracts and interfaces for Kanto tile rendering, autotile layouts, and prefabs.
 - [`mapLenses.ts`](./mapLenses.ts): Module implementation.
 - [`poiTypes.ts`](./poiTypes.ts): POI nodes, gateways, multi-rect `parcelBoxes`, `MOSAIC_ROUTE_COLOR_SLOTS`, `PORT_LAYOUT_VARIANTS` (`PortLayoutVariant`), urban layout contracts, and composable `UrbanGenome` domain unions (`UrbanFloorStyle`, `UrbanPerimeterFrame`, `UrbanGardenFocus`, `UrbanFenceStyle`, `UrbanPerimeterWallStyle`).
 - [`pokemonGraphTypes.ts`](./pokemonGraphTypes.ts): Module implementation.
 - [`proceduralMapTypes.ts`](./proceduralMapTypes.ts): Canonical type contracts for procedural map generation, tiles, layers, collision matrices, spawns, and warps.
 - [`routeDesignTypes.ts`](./routeDesignTypes.ts): Domain-Type-First contracts for Block 4B/4C/10D route genomes (`RouteGenome`, `RouteCorridorShape`, `RouteTopoRole`), `CAVE_MASSIF_ARCHETYPES` (`CaveMassifArchetype`), `OCEANIC_ISLET_ARCHETYPES` / `OCEANIC_ISLET_SIZES` / `OCEANIC_ISLET_SUBVARIANTS` (`OceanicIsletSpec`), internal mountain reliefs, Surf route plans, and ground item placements.
+- [`studioEditorTypes.ts`](./studioEditorTypes.ts): Domain-Type-First contracts (`STUDIO_TOOL_IDS`, `MAP_LAYER_IDS`, `RIGHT_PANEL_TABS`, `EDITABLE_ENTITY_KINDS`, `SelectedMapEntity`, `StampAssetSpec`, `UnifiedStudioHistoryEntry`, `SerializedEntityOverrides`) governing the Photoshop-style Continent Studio editor.
+- [`studioNavigationTypes.ts`](./studioNavigationTypes.ts): Canonical `ADVENTURE_SUITE_TOOLS` tuple and `AdventureSuiteToolId` union governing cross-studio tab navigation.
 
 ## Work Guidance
 

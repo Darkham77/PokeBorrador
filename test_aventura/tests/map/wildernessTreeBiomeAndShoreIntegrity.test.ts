@@ -143,9 +143,9 @@ describe('wildernessTreeBiomeAndShoreIntegrity', () => {
 
     const uniqueTiles = Array.from(new Set(brushTiles));
     const searchDirs = [
-      'test_aventura/assets/tiles/water',
-      'test_aventura/assets/tiles',
-      'test_aventura/assets/tiles/elevation/brown'
+      'test_aventura/assets/canon/water',
+      'test_aventura/assets/canon/terrain',
+      'test_aventura/assets/canon/elevation'
     ];
 
     for (const tileName of uniqueTiles) {

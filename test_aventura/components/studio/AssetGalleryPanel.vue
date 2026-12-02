@@ -1,20 +1,17 @@
 <script setup lang="ts">
 /**
- * src/components/studio/assets/AssetGalleryPanel.vue
+ * test_aventura/components/studio/AssetGalleryPanel.vue
  *
- * PANEL B: REGISTERED CANONICAL ASSETS GALLERY
- *
- * Features:
- *   1. Search filter by ID or Name.
- *   2. Category pills (roads_curbs, buildings, nature, props, terrain).
- *   3. Thumbnail cards with retro checkered background for alpha transparency.
- *   4. Tile dimension metadata reporting.
- *   5. Bidirectional click-to-focus camera synchronization.
+ * PANEL B: REGISTERED CANONICAL ASSETS GALLERY (SSoT)
+ * Displays 100% of compiled canonical assets across all 11 categories,
+ * with live generator usage status filters, search, and bidirectional focus.
  */
 
 import { ref, computed } from 'vue';
 
-import type { CanonicalAssetEntry } from '../../logic/map/canonicalAssetsRegistry.ts';
+import type { AssetUsageStatus, CanonicalAssetEntry } from '../../types/map/canonicalAssetTypes.ts';
+
+type UsageFilter = 'all' | AssetUsageStatus;
 
 const props = defineProps<{
   entries: readonly CanonicalAssetEntry[];
@@ -27,6 +24,7 @@ const emit = defineEmits<{
 
 const searchQuery = ref<string>('');
 const selectedCategory = ref<string>('all');
+const selectedUsage = ref<UsageFilter>('all');
 
 const categoryPills = [
   { id: 'all', label: 'Todos' },
@@ -35,51 +33,70 @@ const categoryPills = [
   { id: 'water', label: 'Aguas & Costas' },
   { id: 'terrain', label: 'Terreno & Suelo' },
   { id: 'roads_curbs', label: 'Calzadas & Cordones' },
+  { id: 'infrastructure', label: 'Infraestructura' },
   { id: 'nature', label: 'Naturaleza (Flora)' },
-  { id: 'props', label: 'Mobiliario (Props)' }
+  { id: 'props', label: 'Mobiliario (Props)' },
+  { id: 'npcs', label: 'NPCs' },
+  { id: 'pokemon', label: 'Pokémon' }
 ] as const;
+
+const usagePills: readonly { readonly id: UsageFilter; readonly label: string }[] = [
+  { id: 'all', label: 'Todos los estados' },
+  { id: 'used', label: 'En uso' },
+  { id: 'unused', label: 'Sin usar' },
+  { id: 'blacklisted', label: 'Blacklist' }
+];
+
+function matchesCategory(entry: CanonicalAssetEntry, cat: string): boolean {
+  if (cat === 'all') return true;
+  if (cat === 'roads_curbs') return entry.category === 'roads' || entry.category === 'curbs';
+  if (cat === 'nature') {
+    return (
+      entry.category === 'vegetation' ||
+      entry.id.includes('tree') ||
+      entry.id.includes('flower') ||
+      entry.id.includes('bush')
+    );
+  }
+  return entry.category === cat;
+}
 
 const filteredEntries = computed(() => {
   const q = searchQuery.value.trim().toLowerCase();
   const cat = selectedCategory.value;
+  const usage = selectedUsage.value;
 
   return props.entries.filter((entry) => {
-    // Category match
-    if (cat === 'roads_curbs') {
-      if (entry.category !== 'roads' && entry.category !== 'curbs') return false;
-    } else if (cat === 'elevation') {
-      if (entry.category !== 'elevation') return false;
-    } else if (cat === 'water') {
-      if (entry.category !== 'water') return false;
-    } else if (cat === 'terrain') {
-      if (entry.category !== 'terrain') return false;
-    } else if (cat === 'nature') {
-      const isNature =
-        entry.category === 'vegetation' ||
-        entry.id.includes('tree') ||
-        entry.id.includes('flower') ||
-        entry.id.includes('bush');
-      if (!isNature) return false;
-    } else if (cat === 'buildings') {
-      if (entry.category !== 'buildings') return false;
-    } else if (cat === 'props') {
-      if (entry.category !== 'props') return false;
-    }
-
-    // Search query match
+    if (!matchesCategory(entry, cat)) return false;
+    if (usage !== 'all' && entry.usageStatus !== usage) return false;
     if (q) {
       const matchId = entry.id.toLowerCase().includes(q);
       const matchName = entry.name.toLowerCase().includes(q);
-      const matchSrc = entry.sourceImage.toLowerCase().includes(q);
+      const matchSrc = (entry.sourceImage ?? entry.runtimePath).toLowerCase().includes(q);
       if (!matchId && !matchName && !matchSrc) return false;
     }
-
     return true;
   });
 });
 
 function getAssetUrl(entry: CanonicalAssetEntry): string {
   return `/test_aventura/assets/${entry.runtimePath}`;
+}
+
+function getUsageLabel(entry: CanonicalAssetEntry): string {
+  if (entry.usageStatus === 'used') return `En uso (${entry.referencedIn.length})`;
+  if (entry.usageStatus === 'blacklisted') return 'Blacklist';
+  return 'Disponible';
+}
+
+function getUsageTooltip(entry: CanonicalAssetEntry): string {
+  if (entry.usageStatus === 'blacklisted') {
+    return entry.blacklistedReason ?? 'Sprite excluido por QA visual';
+  }
+  if (entry.referencedIn.length > 0) {
+    return `Usado en:\n${entry.referencedIn.join('\n')}`;
+  }
+  return 'Registrado en canon/ sin referencia directa detectada';
 }
 </script>
 
@@ -88,7 +105,7 @@ function getAssetUrl(entry: CanonicalAssetEntry): string {
     <!-- Header & Search -->
     <header class="gallery-header">
       <div class="header-top">
-        <h2 class="gallery-title">Assets Registrados</h2>
+        <h2 class="gallery-title">Assets Canónicos (SSoT)</h2>
         <span class="gallery-count-badge">{{ filteredEntries.length }} / {{ entries.length }}</span>
       </div>
 
@@ -103,8 +120,23 @@ function getAssetUrl(entry: CanonicalAssetEntry): string {
         />
       </div>
 
+      <!-- Usage Status Filter Pills -->
+      <nav class="usage-pills" aria-label="Filtrar por estado de uso en generador">
+        <button
+          v-for="pill in usagePills"
+          :id="'btn-gallery-usage-' + pill.id"
+          :key="pill.id"
+          type="button"
+          class="usage-pill-btn"
+          :class="[pill.id, { active: selectedUsage === pill.id }]"
+          @click="selectedUsage = pill.id"
+        >
+          {{ pill.label }}
+        </button>
+      </nav>
+
       <!-- Category Filter Pills -->
-      <nav class="category-pills">
+      <nav class="category-pills" aria-label="Filtrar por categoría canónica">
         <button
           v-for="pill in categoryPills"
           :id="'btn-gallery-cat-' + pill.id"
@@ -153,9 +185,18 @@ function getAssetUrl(entry: CanonicalAssetEntry): string {
           <!-- Meta Info -->
           <div class="card-info">
             <div class="card-header-row">
-              <span class="category-tag" :class="entry.category">{{ entry.category }}</span>
+              <div class="tag-group">
+                <span class="category-tag" :class="entry.category">{{ entry.category }}</span>
+                <span
+                  class="usage-badge"
+                  :class="entry.usageStatus"
+                  :title="getUsageTooltip(entry)"
+                >
+                  {{ getUsageLabel(entry) }}
+                </span>
+              </div>
               <span class="dimensions-tag"
-                >{{ entry.tileDimensions.w }}×{{ entry.tileDimensions.h }} baldosas</span
+                >{{ entry.tileDimensions.w }}×{{ entry.tileDimensions.h }}t</span
               >
             </div>
 
@@ -167,8 +208,8 @@ function getAssetUrl(entry: CanonicalAssetEntry): string {
             </p>
 
             <div class="card-footer-row">
-              <span class="sheet-source-tag" :title="entry.sourceImage">
-                <span class="icon">📄</span> {{ entry.sourceImage }}
+              <span class="sheet-source-tag" :title="entry.sourceImage ?? entry.runtimePath">
+                <span class="icon">📄</span> {{ entry.sourceImage ?? entry.runtimePath }}
               </span>
               <span class="pixel-dims-tag">
                 {{ entry.pixelDimensions.w }}×{{ entry.pixelDimensions.h }}px
@@ -195,8 +236,8 @@ function getAssetUrl(entry: CanonicalAssetEntry): string {
 .gallery-header {
   display: flex;
   flex-direction: column;
-  gap: $spacing-md-alt;
-  padding: 14px 16px;
+  gap: $spacing-sm;
+  padding: 12px 14px;
   background: var(--slate-900);
   border-bottom: 1px solid Rgb(255 255 255 / 8%);
 }
@@ -210,7 +251,7 @@ function getAssetUrl(entry: CanonicalAssetEntry): string {
 .gallery-title {
   margin: 0;
   color: var(--slate-50);
-  font-size: var(--font-14);
+  font-size: var(--font-13);
   font-weight: $font-weight-extrabold;
   text-transform: uppercase;
   letter-spacing: 0.5px;
@@ -229,7 +270,7 @@ function getAssetUrl(entry: CanonicalAssetEntry): string {
 
 .gallery-search-input {
   width: 100%;
-  padding: 8px 12px;
+  padding: 7px 11px;
   border: 1px solid var(--slate-700);
   border-radius: $radius-md;
   background: var(--slate-800);
@@ -246,12 +287,14 @@ function getAssetUrl(entry: CanonicalAssetEntry): string {
   }
 }
 
+.usage-pills,
 .category-pills {
   display: flex;
   flex-wrap: wrap;
   gap: $spacing-xs;
 }
 
+.usage-pill-btn,
 .category-pill-btn {
   padding: 3px 8px;
   border: 1px solid var(--slate-700);
@@ -275,6 +318,16 @@ function getAssetUrl(entry: CanonicalAssetEntry): string {
   }
 }
 
+.usage-pill-btn.used.active {
+  background: var(--emerald-700, var(--emerald-600));
+  border-color: var(--emerald-400);
+}
+
+.usage-pill-btn.blacklisted.active {
+  background: var(--red-700, var(--red-600));
+  border-color: var(--red-400);
+}
+
 .cards-container {
   padding: 12px;
   flex: 1;
@@ -284,7 +337,7 @@ function getAssetUrl(entry: CanonicalAssetEntry): string {
 .cards-grid {
   display: flex;
   flex-direction: column;
-  gap: $spacing-md-alt;
+  gap: $spacing-sm;
 }
 
 .asset-card {
@@ -312,9 +365,9 @@ function getAssetUrl(entry: CanonicalAssetEntry): string {
   display: flex;
   justify-content: center;
   align-items: center;
-  width: 72px;
-  min-width: 72px;
-  height: 72px;
+  width: 68px;
+  min-width: 68px;
+  height: 68px;
   border: 1px solid var(--slate-700);
   border-radius: $radius-md;
   background-color: var(--slate-900);
@@ -352,14 +405,21 @@ function getAssetUrl(entry: CanonicalAssetEntry): string {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: $spacing-sm-alt;
+  gap: $spacing-xs;
+}
+
+.tag-group {
+  display: flex;
+  align-items: center;
+  gap: $spacing-xs;
+  min-width: 0;
 }
 
 .category-tag {
   padding: 1px 6px;
   border-radius: $radius-sm;
   background: var(--slate-700);
-  color: var(--slate-300);
+  color: var(--slate-200);
   font-size: var(--font-9);
   font-weight: $font-weight-bold;
   text-transform: uppercase;
@@ -368,17 +428,39 @@ function getAssetUrl(entry: CanonicalAssetEntry): string {
     background: var(--slate-900);
     color: var(--blue-300);
   }
-  &.roads {
-    background: var(--slate-700);
-    color: var(--slate-100);
+
+  &.npcs,
+  &.pokemon {
+    background: var(--slate-900);
+    color: var(--yellow-400);
   }
-  &.curbs {
-    background: var(--slate-600);
-    color: var(--slate-200);
+
+  &.infrastructure {
+    background: var(--slate-900);
+    color: var(--sky);
   }
-  &.props {
-    background: var(--emerald-500);
+}
+
+.usage-badge {
+  padding: 1px 5px;
+  border-radius: $radius-sm;
+  font-size: var(--font-9);
+  font-weight: $font-weight-bold;
+  white-space: nowrap;
+
+  &.used {
+    background: Rgb(16 185 129 / 18%);
     color: var(--emerald-400);
+  }
+
+  &.unused {
+    background: Rgb(148 163 184 / 16%);
+    color: var(--slate-400);
+  }
+
+  &.blacklisted {
+    background: Rgb(239 68 68 / 20%);
+    color: var(--red-400);
   }
 }
 
@@ -412,14 +494,14 @@ function getAssetUrl(entry: CanonicalAssetEntry): string {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  color: var(--slate-500);
+  color: var(--slate-400);
   font-family: monospace;
   font-size: var(--font-9);
   margin-top: 4px;
 }
 
 .sheet-source-tag {
-  max-width: 140px;
+  max-width: 155px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -432,7 +514,7 @@ function getAssetUrl(entry: CanonicalAssetEntry): string {
   align-items: center;
   gap: $spacing-sm;
   padding: 40px 16px;
-  color: var(--slate-500);
+  color: var(--slate-400);
   text-align: center;
 
   .empty-icon {
