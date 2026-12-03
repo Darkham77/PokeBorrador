@@ -28,6 +28,7 @@
 import type { AssetUri } from '@francogp/auditor';
 
 import type { CardinalDirection, POINode } from '../../../types/map/poiTypes.ts';
+import type { RegionalGenerationPipelineResult } from '../canvasTileRenderer.ts';
 import type { ContinentMapResult } from '../continentGenerator.ts';
 import { resolveMountainMapGrid } from '../mountainAutotileEngine.ts';
 import type { WorldNpcArchetype, WorldNpcPlacement } from '../parcelNpcComposer.ts';
@@ -173,7 +174,6 @@ const KANTO_FEATURE_TUNING = {
   nuggetCanalWestOffset: 5,
   nuggetGrassWestOffset: 11,
   nuggetGrassW: 5,
-  nuggetEastBankW: 3,
   nuggetEastBayBaseW: 4,
   nuggetEastBayPeakExtra: 6,
   cyclingOpenSeaTopY: 168,
@@ -211,7 +211,11 @@ const KANTO_FEATURE_TUNING = {
   r13FenceMinX: 306,
   r13FenceMaxX: 326,
   r13FenceNorthY: 276,
-  r13FenceSouthY: 284
+  r13FenceSouthY: 284,
+  r16CutGapX: 144,
+  r16CutGapY: 152,
+  r16CutGapClearRadius: 1,
+  npcRelocateMaxRadius: 6
 } as const;
 
 const CYCLING_LANE_LEFT = 'poke_cycling_lane_left.png' as AssetUri;
@@ -224,6 +228,7 @@ const WHITE_FENCE_H = 'poke_fence_white_h_mid.png' as AssetUri;
 const WHITE_FENCE_V = 'poke_fence_white_v_right.png' as AssetUri;
 const WHITE_FENCE_TR = 'poke_fence_white_corner_tr.png' as AssetUri;
 const WHITE_FENCE_BR = 'poke_fence_white_corner_br.png' as AssetUri;
+const WOOD_FENCE_H = 'poke_fence_wood_h.png' as AssetUri;
 const RED_FLOWER = 'poke_flowers_red.png' as AssetUri;
 const WOOD_SIGN = 'poke_signpost_wood.png' as AssetUri;
 const BROWN_BOULDER = 'poke_rock_boulder_brown_large.png' as AssetUri;
@@ -601,6 +606,26 @@ function dressSilenceBridgeIsletsAndCottage(ctx: KantoTerrainFeatureContext): vo
       curbs: []
     }
   });
+
+  // 3. Hermetically flank Route 12 Sleeping Snorlax at the R11/R12 T-fork (328, 231)
+  // so no side bridge plank allows bypassing Snorlax without waking it
+  const northBridge = ctx.bp.routes.find((r) => r.id === 'kanto_r12_north')?.coastalBridge;
+  const tForkWp = northBridge?.branchBridgeWaypoints?.[0];
+  if (tForkWp) {
+    const snorlaxX = tForkWp.x;
+    const snorlaxY = tForkWp.y + 1;
+    for (let x = snorlaxX - 3; x <= snorlaxX + 3; x++) {
+      if (x === snorlaxX) continue;
+      if (ctx.bridgeGrid[snorlaxY]?.[x]) {
+        ctx.wildernessProps.push({
+          type: 'fence_h',
+          x,
+          y: snorlaxY,
+          prefabFile: WOOD_FENCE_H
+        });
+      }
+    }
+  }
 }
 
 function raiseBrownCliffRect(
@@ -936,10 +961,7 @@ function dressNuggetBridgeAndWestGrass(ctx: KantoTerrainFeatureContext): void {
   const canalMinX = bridgeX - KANTO_FEATURE_TUNING.nuggetCanalWestOffset;
   const bridgeMinX = bridgeX - KANTO_FEATURE_TUNING.nuggetBridgeHalfW;
   const bridgeMaxX = bridgeX + KANTO_FEATURE_TUNING.nuggetBridgeHalfW;
-  const eastBankMinX = bridgeMaxX + 1;
-  const eastBankMaxX = bridgeMaxX + KANTO_FEATURE_TUNING.nuggetEastBankW;
-  const railX = eastBankMaxX + 1;
-  const eastBayMinX = railX + 1;
+  const eastBayMinX = bridgeMaxX + 1;
   const maxBayX =
     eastBayMinX +
     KANTO_FEATURE_TUNING.nuggetEastBayBaseW +
@@ -971,7 +993,7 @@ function dressNuggetBridgeAndWestGrass(ctx: KantoTerrainFeatureContext): void {
     }
   }
 
-  // 2. Narrow 4-tile West Canal + 3-tile water channel directly beneath Nugget Bridge (zero square pool!)
+  // 2. Narrow West Canal + water channel directly beneath Nugget Bridge
   for (let y = topY; y <= botY; y++) {
     for (let x = canalMinX; x <= bridgeMaxX; x++) {
       if ((ctx.continent.heightmap[y]?.[x] ?? 0) > 0) continue;
@@ -997,13 +1019,10 @@ function dressNuggetBridgeAndWestGrass(ctx: KantoTerrainFeatureContext): void {
     }
   }
 
-  // 4. Authentic FireRed Route 24 east grass embankment + metallic railing + organic curved eastern bay
+  // 4. Organic curved eastern Cerulean bay flush directly against the east edge of Nugget Bridge
   const midY = (topY + botY) * 0.5;
   const halfSpanY = Math.max(1, (botY - topY) * 0.5);
-  for (let y = topY + 1; y <= botY - 1; y++) {
-    if (ctx.continent.terrainMatrix[y]?.[railX] === 'grass') {
-      ctx.wildernessProps.push({ type: 'fence_v', x: railX, y, prefabFile: CYCLING_RAIL_V });
-    }
+  for (let y = topY; y <= botY; y++) {
     const norm = Math.abs(y - midY) / halfSpanY;
     const curveW = Math.round(
       KANTO_FEATURE_TUNING.nuggetEastBayBaseW +
@@ -1022,14 +1041,6 @@ function dressNuggetBridgeAndWestGrass(ctx: KantoTerrainFeatureContext): void {
       (afterNextT === 'water' || afterNextT === 'water_deep')
     ) {
       setTerrainCell(ctx.continent, bayEndX, y, 'water');
-    }
-  }
-  // Keep east embankment strictly grass (touching east side of bridge cleanly)
-  for (let y = topY; y <= botY; y++) {
-    for (let x = eastBankMinX; x <= eastBankMaxX; x++) {
-      if ((ctx.continent.heightmap[y]?.[x] ?? 0) === 0) {
-        setTerrainCell(ctx.continent, x, y, 'grass');
-      }
     }
   }
 
@@ -1191,8 +1202,8 @@ function dressCyclingRoadViaduct(ctx: KantoTerrainFeatureContext): void {
 
   // 4b. Compact midpoint shoulder tall-grass strip beside east asphalt lane (zero asphalt/rail overlap)
   const shoulderGrassX = eastLaneX + KANTO_FEATURE_TUNING.cyclingLaneW;
-  const midGrassY0 = b2Start + 8;
   const CYCLING_MID_GRASS_H = 8 as const;
+  const midGrassY0 = Math.floor((y0 + y1) / 2) - Math.floor(CYCLING_MID_GRASS_H / 2);
   for (let y = midGrassY0; y < midGrassY0 + CYCLING_MID_GRASS_H; y++) {
     if (
       ctx.continent.terrainMatrix[y]?.[shoulderGrassX] === 'grass' &&
@@ -1574,25 +1585,247 @@ function populateCyclingRoadBikers(ctx: KantoNpcFeatureContext, occupiedKeys: Se
   }
 }
 
+function populateRoute16Snorlax(ctx: KantoNpcFeatureContext, occupiedKeys: Set<string>): void {
+  const r16 = ctx.bp.routes.find((r) => r.id === 'kanto_r16');
+  const endWp = r16?.pathWaypoints[r16.pathWaypoints.length - 1];
+  if (!endWp) return;
+
+  // 2nd canonical FireRed Sleeping Snorlax blocking the Route 16 dirt road bottleneck to Cycling Gate North
+  const snorlaxX = endWp.x + 4;
+  const snorlaxY = endWp.y;
+  if (ctx.continent.terrainMatrix[snorlaxY]?.[snorlaxX] !== 'grass') return;
+
+  for (let i = ctx.npcs.length - 1; i >= 0; i--) {
+    const n = ctx.npcs[i]!;
+    if (Math.abs(n.x - snorlaxX) <= 2 && Math.abs(n.y - snorlaxY) <= 2) {
+      occupiedKeys.delete(`${n.x}_${n.y}`);
+      ctx.npcs.splice(i, 1);
+    }
+  }
+
+  pushUniqueKantoNpc(ctx.npcs, occupiedKeys, {
+    id: 'kanto_r16_snorlax_sleeping',
+    archetype: 'pokemon_companion',
+    x: snorlaxX,
+    y: snorlaxY,
+    facing: 'south',
+    prefabFile: SNORLAX_SLEEPING,
+    contextTag: 'kanto_r16_snorlax',
+    minDist: 1
+  });
+}
+
 /**
  * Populates Kanto's signature narrative overworld NPCs & Sleeping Snorlax on top of the
  * standard Parcel-First NPC composer pass.
  */
 export function populateKantoIconicNpcs(ctx: KantoNpcFeatureContext): void {
   const occupiedKeys = new Set<string>(ctx.npcs.map((n) => `${n.x}_${n.y}`));
-  // Keep Route 13 horizontal fence lines 100% clear of overlapping generic route NPCs
+  // Keep Route 13 horizontal fence lines and Route 16 Cut gap 100% clear of overlapping generic route NPCs
   for (let i = ctx.npcs.length - 1; i >= 0; i--) {
     const n = ctx.npcs[i]!;
-    if (
+    const onR13Fence =
       n.x >= KANTO_FEATURE_TUNING.r13FenceMinX &&
       n.x <= KANTO_FEATURE_TUNING.r13FenceMaxX &&
-      (n.y === KANTO_FEATURE_TUNING.r13FenceNorthY || n.y === KANTO_FEATURE_TUNING.r13FenceSouthY)
-    ) {
+      (n.y === KANTO_FEATURE_TUNING.r13FenceNorthY || n.y === KANTO_FEATURE_TUNING.r13FenceSouthY);
+    const nearR16CutGap =
+      Math.abs(n.x - KANTO_FEATURE_TUNING.r16CutGapX) <=
+        KANTO_FEATURE_TUNING.r16CutGapClearRadius &&
+      Math.abs(n.y - KANTO_FEATURE_TUNING.r16CutGapY) <= KANTO_FEATURE_TUNING.r16CutGapClearRadius;
+    if (onR13Fence || nearR16CutGap) {
       occupiedKeys.delete(`${n.x}_${n.y}`);
       ctx.npcs.splice(i, 1);
     }
   }
   populateSilenceBridgeNpcsAndSnorlax(ctx, occupiedKeys);
+  populateRoute16Snorlax(ctx, occupiedKeys);
   populateNuggetBridgeTrainers(ctx, occupiedKeys);
   populateCyclingRoadBikers(ctx, occupiedKeys);
+}
+
+interface NpcCollisionSets {
+  readonly solidPropKeys: ReadonlySet<string>;
+  readonly blockedKeys: ReadonlySet<string>;
+}
+
+function isWalkablePropDecoration(type: string, prefabFile: string): boolean {
+  return type === 'flower' || prefabFile.startsWith('poke_cycling_lane_');
+}
+
+function buildCanonicalNpcCollisionSets(
+  result: RegionalGenerationPipelineResult
+): NpcCollisionSets {
+  const solidPropKeys = new Set<string>();
+  const blockedKeys = new Set<string>();
+
+  const markSolidProp = (x: number, y: number, type: string, prefabFile: string): void => {
+    if (isWalkablePropDecoration(type, prefabFile)) return;
+    const key = `${x}_${y}`;
+    solidPropKeys.add(key);
+    blockedKeys.add(key);
+  };
+
+  for (const prop of result.wilderness.props) {
+    markSolidProp(prop.x, prop.y, prop.type, prop.prefabFile);
+  }
+  for (const poi of result.pois) {
+    for (const prop of poi.urbanLayout?.props ?? []) {
+      markSolidProp(prop.x, prop.y, prop.type, prop.prefabFile);
+    }
+    for (const b of poi.urbanLayout?.buildings ?? []) {
+      for (let y = b.y; y < b.y + b.height; y++) {
+        for (let x = b.x; x < b.x + b.width; x++) {
+          blockedKeys.add(`${x}_${y}`);
+        }
+      }
+      blockedKeys.add(`${b.doorX}_${b.doorY + 1}`);
+    }
+  }
+  for (const vig of result.microVignettes ?? []) {
+    for (const prop of vig.props) {
+      markSolidProp(prop.x, prop.y, prop.type, prop.prefabFile);
+    }
+  }
+  for (const tree of result.wilderness.trees) {
+    const topY = tree.y - Math.max(0, tree.height - 2);
+    for (let y = topY; y <= tree.y + 1; y++) {
+      for (let x = tree.x; x < tree.x + tree.width; x++) {
+        blockedKeys.add(`${x}_${y}`);
+      }
+    }
+  }
+  for (const obs of result.progressionObstacles ?? []) {
+    for (let dy = 0; dy < obs.height; dy++) {
+      for (let dx = 0; dx < obs.width; dx++) {
+        blockedKeys.add(`${obs.x + dx}_${obs.y + dy}`);
+      }
+    }
+  }
+  for (const run of result.ledges ?? []) {
+    for (const c of run.cells) {
+      blockedKeys.add(`${c.x}_${c.y}`);
+    }
+  }
+
+  return { solidPropKeys, blockedKeys };
+}
+
+function isNpcStandingClean(
+  result: RegionalGenerationPipelineResult,
+  npc: WorldNpcPlacement,
+  blockedKeys: ReadonlySet<string>
+): boolean {
+  const { continent, routeNetwork } = result;
+  const { x, y } = npc;
+  if (x < 0 || y < 0 || x >= continent.width || y >= continent.height) return false;
+  if (blockedKeys.has(`${x}_${y}`)) return false;
+  if ((continent.heightmap[y]?.[x] ?? 0) !== 0) return false;
+
+  const onBridge = Boolean(routeNetwork.bridgeGrid[y]?.[x]);
+  if (onBridge) return true;
+  const terr = continent.terrainMatrix[y]?.[x];
+  if (terr === 'water_deep') return false;
+  if (terr === 'water') {
+    return npc.archetype === 'swimmer' || npc.contextTag === 'urban_pond_swim_pokemon';
+  }
+  return terr === 'grass' || terr === 'sand';
+}
+
+function hasCleanGrassClearance(
+  result: RegionalGenerationPipelineResult,
+  sets: NpcCollisionSets,
+  occupiedKeys: ReadonlySet<string>,
+  cx: number,
+  cy: number
+): boolean {
+  const { continent, routeNetwork, wilderness } = result;
+  if (cx < 2 || cy < 2 || cx >= continent.width - 2 || cy >= continent.height - 2) return false;
+  if (continent.terrainMatrix[cy]?.[cx] !== 'grass') return false;
+  if ((continent.heightmap[cy]?.[cx] ?? 0) !== 0) return false;
+  if (
+    routeNetwork.pathGrid[cy]?.[cx] ||
+    routeNetwork.bridgeGrid[cy]?.[cx] ||
+    wilderness.tallGrassGrid[cy]?.[cx]
+  ) {
+    return false;
+  }
+  const key = `${cx}_${cy}`;
+  if (sets.blockedKeys.has(key) || occupiedKeys.has(key)) return false;
+
+  for (const [dx, dy] of CARDINAL_SHORE_DELTAS) {
+    const nx = cx + dx;
+    const ny = cy + dy;
+    if (routeNetwork.pathGrid[ny]?.[nx]) return false;
+    if (sets.solidPropKeys.has(`${nx}_${ny}`)) return false;
+  }
+  return true;
+}
+
+function findNearestCleanGrassTile(
+  result: RegionalGenerationPipelineResult,
+  sets: NpcCollisionSets,
+  occupiedKeys: ReadonlySet<string>,
+  originX: number,
+  originY: number
+): { readonly x: number; readonly y: number } | null {
+  for (let r = 1; r <= KANTO_FEATURE_TUNING.npcRelocateMaxRadius; r++) {
+    for (let dy = -r; dy <= r; dy++) {
+      for (let dx = -r; dx <= r; dx++) {
+        if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
+        const cx = originX + dx;
+        const cy = originY + dy;
+        if (hasCleanGrassClearance(result, sets, occupiedKeys, cx, cy)) {
+          return { x: cx, y: cy };
+        }
+      }
+    }
+  }
+  return null;
+}
+
+/**
+ * Post-landmark NPC collision sanitizer for canonical regional presets (Kanto & Johto).
+ * Relocates any NPC overlapping a solid prop (fences, signs, boulders, lamps, Cut trees),
+ * tree canopy/trunk, building footprint/doorway, HM obstacle, ledge, cliff, or impassable
+ * water to the nearest clean walkable grass tile (>= 1 tile clear of roads/props), or removes
+ * it if no clean spot exists nearby.
+ */
+export function sanitizeCanonicalNpcCollisions(
+  result: RegionalGenerationPipelineResult
+): RegionalGenerationPipelineResult {
+  const npcs = result.npcs;
+  if (!npcs || npcs.length === 0) return result;
+
+  const sets = buildCanonicalNpcCollisionSets(result);
+  const occupiedKeys = new Set<string>();
+  const sanitized: WorldNpcPlacement[] = [];
+  let changed = false;
+
+  // Pass 1: keep all already-clean NPCs and reserve their tiles
+  const colliding: WorldNpcPlacement[] = [];
+  for (const npc of npcs) {
+    if (isNpcStandingClean(result, npc, sets.blockedKeys)) {
+      occupiedKeys.add(`${npc.x}_${npc.y}`);
+      sanitized.push(npc);
+    } else {
+      colliding.push(npc);
+      changed = true;
+    }
+  }
+
+  if (!changed) return result;
+
+  // Pass 2: relocate colliding NPCs to nearest clean walkable grass tile or prune if none nearby
+  for (const npc of colliding) {
+    const spot = findNearestCleanGrassTile(result, sets, occupiedKeys, npc.x, npc.y);
+    if (spot) {
+      occupiedKeys.add(`${spot.x}_${spot.y}`);
+      sanitized.push({ ...npc, x: spot.x, y: spot.y });
+    }
+  }
+
+  return {
+    ...result,
+    npcs: sanitized
+  };
 }

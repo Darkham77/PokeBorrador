@@ -11,6 +11,7 @@ Game Prototyping / Adventure Suite.
 - Stores in this subtree belong strictly to the `test_aventura` sandbox.
 - Mutations must follow standard Pinia Composition API action patterns.
 - Undo/redo stacks in `continentStudioStore.ts` use compact `DirtyRectHistoryDelta` snapshots.
+- **Continent Studio Safe Default Tool (`continentStudioStore.ts`)**: `activeTool` MUST initialize to `'hand'` (`Mano (H)`) rather than `'select'` so opening or panning a map never accidentally drags tiles or trees.
 
 ## Key Files
 

@@ -55,6 +55,18 @@ const MOTION_STRIDE_PX: Readonly<Record<PlayerMotionMode, number>> = {
   fly: 64
 };
 
+/**
+ * Per-mode visual scale factor so Red's character height on the bicycle matches
+ * walking 1:1 (the 96x108 bike PNGs include wheels below/beside Red, shrinking his
+ * head and torso by ~15-18% inside the shared 44px sprite box).
+ */
+export const PLAYER_SPRITE_SCALE_BY_MODE: Readonly<Record<PlayerMotionMode, number>> = {
+  walk: 1,
+  bike: 1.18,
+  surf: 1,
+  fly: 1
+};
+
 const SPRITES_BASE_URL = '/test_aventura/assets/sprites/trainers';
 
 const preloadedImageCache = new Map<string, HTMLImageElement>();
@@ -77,6 +89,13 @@ export function resolvePlayerMotionMode(input: PlayerMotionModeInput): PlayerMot
  */
 export function resolvePlayerIdleFrame(mode: PlayerMotionMode): SpriteFrameIndex {
   return MOTION_IDLE_FRAMES[mode];
+}
+
+/**
+ * Returns the visual scale multiplier for Red's sprite in the given motion mode.
+ */
+export function resolvePlayerSpriteScale(mode: PlayerMotionMode): number {
+  return PLAYER_SPRITE_SCALE_BY_MODE[mode];
 }
 
 /**

@@ -363,6 +363,11 @@ function getUsageTooltip(entry: CanonicalAssetEntry): string {
     border-color: var(--slate-600);
   }
 
+  &:nth-child(n + 13) {
+    content-visibility: auto;
+    contain-intrinsic-size: auto none auto 86px;
+  }
+
   &.selected {
     background: var(--slate-800);
     border-color: var(--sky);

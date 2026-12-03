@@ -125,7 +125,6 @@ describe('Croquis POI pin hover stability & Continent Studio Auto-Sanar visibili
         plannedRoutes: [],
         selectedPlanIndex: 0,
         buildingHotspots: [],
-        currentLocationBoxes: [{ x: 8, y: 2, w: 4, h: 4 }],
         dayNightOverlayColor: 'transparent',
         isFogActive: false
       },
@@ -143,9 +142,10 @@ describe('Croquis POI pin hover stability & Continent Studio Auto-Sanar visibili
     await palletPin.trigger('click');
     expect(wrapper.emitted('select-poi')).toEqual([['pallet']]);
 
-    const currentBox = wrapper.find('.adventure-current-box-hitbox');
-    expect(currentBox.exists()).toBe(true);
-    expect(currentBox.attributes('data-gsap-custom-hover')).toBe('true');
+    const playerFocusBtn = wrapper.find('#btn-focus-red-sprite');
+    expect(playerFocusBtn.exists()).toBe(true);
+    await playerFocusBtn.trigger('click');
+    expect(wrapper.emitted('focus-player')).toHaveLength(1);
   });
 
   it('always renders #btn-regional-heal-all ("Auto-Sanar") in StudioTopBar even with 0 defects and in StudioToolOptionsBar for Heal tool', () => {

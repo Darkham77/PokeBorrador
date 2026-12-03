@@ -274,7 +274,8 @@ describe('canonicalRegionPresets (400x400 Parcel-First Unified Engine)', () => {
     expect(edgeIds.has('johto_r29')).toBe(true);
     expect(edgeIds.has('johto_ilex_forest')).toBe(true);
     expect(edgeIds.has('johto_national_park')).toBe(true);
-    expect(edgeIds.has('johto_r40_41_sea')).toBe(true);
+    expect(edgeIds.has('johto_r40_sea')).toBe(true);
+    expect(edgeIds.has('johto_r41_sea')).toBe(true);
     expect(result.npcs?.length ?? 0).toBeGreaterThan(0);
   });
 

@@ -285,7 +285,7 @@ export const useRegionalContinentStudioStore = defineStore('regionalContinentStu
   const canUndo = computed<boolean>(() => undoStack.value.length > 0);
   const canRedo = computed<boolean>(() => redoStack.value.length > 0);
 
-  const activeTool = ref<StudioToolId>('select');
+  const activeTool = ref<StudioToolId>('hand');
   const activeRightTab = ref<RightPanelTabId>('layers');
   const isInitialMobileViewport =
     typeof globalThis.window !== 'undefined' &&

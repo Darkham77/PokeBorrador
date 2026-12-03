@@ -171,20 +171,22 @@ describe('Continent Adventure Graph & Real-Road Compiler', () => {
       expect(buttons.some((b) => b.direction === 'N' || b.direction === 'S')).toBe(true);
     });
 
-    it('anchors cave entrances on flat ground directly below the mountain mouth', () => {
-      const mtMoonWest = graph.nodesById.get('mt_moon_entry');
-      const mtMoonEast = graph.nodesById.get('mt_moon_exit');
-      expect(mtMoonWest).toBeDefined();
-      expect(mtMoonEast).toBeDefined();
+    it('anchors unified cave massif portals on flat ground directly below the mountain mouth', () => {
+      expect(graph.nodesById.get('mt_moon_entry')).toBeUndefined();
+      expect(graph.nodesById.get('mt_moon_exit')).toBeUndefined();
 
-      expect(kanto.continent.heightmap[mtMoonWest!.gridY]?.[mtMoonWest!.gridX]).toBe(0);
-      expect(
-        kanto.continent.heightmap[mtMoonWest!.gridY - 1]?.[mtMoonWest!.gridX]
-      ).toBeGreaterThanOrEqual(1);
-      expect(kanto.continent.heightmap[mtMoonEast!.gridY]?.[mtMoonEast!.gridX]).toBe(0);
-      expect(
-        kanto.continent.heightmap[mtMoonEast!.gridY - 1]?.[mtMoonEast!.gridX]
-      ).toBeGreaterThanOrEqual(1);
+      const mtMoon = graph.nodesById.get('mt_moon');
+      expect(mtMoon).toBeDefined();
+      expect(mtMoon!.isUnifiedCaveMassif).toBe(true);
+
+      const anchors = Object.values(mtMoon!.portalAnchorsByNeighbor ?? {});
+      expect(anchors.length).toBeGreaterThanOrEqual(2);
+      for (const anchor of anchors) {
+        expect(kanto.continent.heightmap[anchor.mouthY]?.[anchor.mouthX]).toBe(0);
+        expect(
+          kanto.continent.heightmap[anchor.mouthY - 1]?.[anchor.mouthX]
+        ).toBeGreaterThanOrEqual(1);
+      }
     });
 
     it('routes Cerulean north directly across Nugget Bridge tiles instead of dodging east', () => {

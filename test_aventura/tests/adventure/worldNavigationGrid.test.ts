@@ -537,6 +537,9 @@ function assertMultiWorldNavigationInvariants(cases: readonly MultiWorldSpec[]):
 
     const npcKeys = new Set<string>();
     for (const npc of world.npcs ?? []) {
+      // Canonical Sleeping Snorlax roadblocks (R12 & R16) hermetically seal their corridors
+      // until woken with the Poké Flute, so full-inventory route edges pass through their tile.
+      if (npc.prefabFile === 'poke_mon_snorlax_sleeping.png') continue;
       npcKeys.add(`${npc.x}_${npc.y}`);
     }
 

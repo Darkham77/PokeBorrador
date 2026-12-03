@@ -319,4 +319,22 @@ describe('Continent Studio Mobile & Desktop Regression Suite', () => {
     store.eyedropAt(60, 60);
     expect(store.activeTool).toBe('brush');
   });
+
+  it('initializes activeTool to hand (Mano H) by default and preserves explicit tool switches', () => {
+    const store = useRegionalContinentStudioStore();
+    expect(store.activeTool).toBe('hand');
+    expect(store.isHealingBrushActive).toBe(false);
+
+    store.setActiveTool('select');
+    expect(store.activeTool).toBe('select');
+    expect(store.isHealingBrushActive).toBe(false);
+
+    store.setActiveTool('brush');
+    expect(store.activeTool).toBe('brush');
+    expect(store.isHealingBrushActive).toBe(true);
+
+    store.setActiveTool('hand');
+    expect(store.activeTool).toBe('hand');
+    expect(store.isHealingBrushActive).toBe(false);
+  });
 });

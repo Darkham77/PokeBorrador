@@ -1,14 +1,16 @@
 /**
- * test_aventura/logic/map/continent/canonicalJohtoBlueprint.ts
+ * test_aventura/data/map/canonicalJohtoBlueprint.ts
  *
  * OFFICIAL 400x400 CANONICAL JOHTO REGION BLUEPRINT (GSC / HGSS PROPORTIONS)
  *
  * Pure declarative SSoT compiled through `compileParcelBoxWorld()`:
- *   - 11 iconic settlements + Mt. Silver highland sanctuary + Olivine Port & Lighthouse
- *   - Integrated exterior Ilex Forest labyrinth, National Park, Ruins of Alph, Lake of Rage
- *     (large northern basin with central shrine islet), and 4 Whirl Islands in Route 41
- *   - All official routes R27/28-R46 including Route 32 coastal boardwalk, Union Cave,
- *     Mt. Mortar, Ice Path, Dark Cave, and Sea Routes R40-41 to Cianwood Island.
+ *   - All 10 official Johto cities/towns (8 Gyms) + Ruins of Alph + Lake of Rage +
+ *     Indigo Plateau (Pokémon League) + Mt. Silver highland peak + Olivine Port & Lighthouse
+ *   - All 18 individual Johto routes (R29–R46) plus eastern endgame R26, R27 (Surf + Tohjo Falls),
+ *     and R28 (Mt. Silver), with zero merged route pairs
+ *   - Full canonical dungeon & tunnel network: Dark Cave (R31 ↔ R45/46), Union Cave, Slowpoke Well,
+ *     Ilex Forest, National Park, Ruins of Alph ↔ R36, Whirl Islands (R41), Mt. Mortar, Ice Path,
+ *     Dragon's Den, and Tohjo Falls.
  */
 
 import type { DisplayText } from '@francogp/auditor';
@@ -22,6 +24,7 @@ import type {
   MountainMassifSpec,
   ParcelRegionBlueprint,
   RouteGateSpec,
+  RouteJunctionSpec,
   RouteParcelBlueprint
 } from '../../logic/map/parcelRegionLayouts.ts';
 import {
@@ -88,11 +91,11 @@ function buildJohtoCities(): readonly CityParcelBlueprint[] {
       isSurfOnly: false,
       progressionIndex: 1,
       tier: 1,
-      gateways: { north: 10, east: 10 }
+      gateways: { north: 16, east: 10 }
     },
     {
       id: 'violet',
-      name: 'Ciudad Malvalona',
+      name: 'Ciudad Malva',
       box: { x: 210, y: 164, w: 32, h: 26 },
       poiType: 'city',
       personality: 'metropolis_square',
@@ -136,7 +139,7 @@ function buildJohtoCities(): readonly CityParcelBlueprint[] {
       isSurfOnly: false,
       progressionIndex: 3,
       tier: 2,
-      gateways: { west: 10, east: 10 }
+      gateways: { north: 16, west: 10, east: 10 }
     },
     {
       id: 'goldenrod',
@@ -173,7 +176,7 @@ function buildJohtoCities(): readonly CityParcelBlueprint[] {
     {
       id: 'olivine',
       name: 'Ciudad Olivo',
-      box: { x: 76, y: 126, w: 34, h: 26 },
+      box: { x: 76, y: 132, w: 34, h: 26 },
       poiType: 'city',
       personality: 'harbor_city',
       streetPattern: 't_junction',
@@ -184,7 +187,7 @@ function buildJohtoCities(): readonly CityParcelBlueprint[] {
       isSurfOnly: false,
       progressionIndex: 6,
       tier: 3,
-      gateways: { east: 12, south: 14 }
+      gateways: { north: 16, west: 12, south: 14 }
     },
     {
       id: 'cianwood',
@@ -198,10 +201,10 @@ function buildJohtoCities(): readonly CityParcelBlueprint[] {
       hasGym: true,
       hasPort: false,
       isSurfOnly: true,
-      surfCoast: 'west',
+      surfCoast: 'east',
       progressionIndex: 7,
       tier: 3,
-      gateways: { north: 10, east: 10 }
+      gateways: { east: 10 }
     },
     {
       id: 'mahogany',
@@ -220,6 +223,22 @@ function buildJohtoCities(): readonly CityParcelBlueprint[] {
       gateways: { north: 12, west: 10, east: 10 }
     },
     {
+      id: 'lake_of_rage',
+      name: 'Lago de la Furia',
+      box: { x: 258, y: 44, w: 20, h: 16 },
+      poiType: 'town',
+      personality: 'garden_town',
+      streetPattern: 't_junction',
+      roadMaterial: 'dirt',
+      elevation: 0,
+      hasGym: false,
+      hasPort: false,
+      isSurfOnly: false,
+      progressionIndex: 8,
+      tier: 4,
+      gateways: { south: 10 }
+    },
+    {
       id: 'blackthorn',
       name: 'Ciudad Endrino',
       box: { x: 332, y: 96, w: 32, h: 26 },
@@ -233,12 +252,12 @@ function buildJohtoCities(): readonly CityParcelBlueprint[] {
       isSurfOnly: false,
       progressionIndex: 9,
       tier: 4,
-      gateways: { west: 12, south: 16 }
+      gateways: { north: 4, west: 12, south: 16 }
     },
     {
-      id: 'mt_silver',
-      name: 'Monte Plateado',
-      box: { x: 342, y: 202, w: 34, h: 20 },
+      id: 'indigo_plateau',
+      name: 'Meseta Añil (Liga Pokémon)',
+      box: { x: 354, y: 146, w: 28, h: 20 },
       poiType: 'pokemon_league',
       personality: 'league_sanctuary',
       streetPattern: 't_junction',
@@ -249,7 +268,23 @@ function buildJohtoCities(): readonly CityParcelBlueprint[] {
       isSurfOnly: false,
       progressionIndex: 10,
       tier: 5,
-      gateways: { south: 16 }
+      gateways: { south: 14 }
+    },
+    {
+      id: 'mt_silver',
+      name: 'Monte Plateado',
+      box: { x: 336, y: 202, w: 24, h: 18 },
+      poiType: 'town',
+      personality: 'garden_town',
+      streetPattern: 't_junction',
+      roadMaterial: 'dirt',
+      elevation: 1,
+      hasGym: false,
+      hasPort: false,
+      isSurfOnly: false,
+      progressionIndex: 11,
+      tier: 5,
+      gateways: { south: 12 }
     }
   ];
 }
@@ -342,7 +377,8 @@ function buildJohtoCityOverrides(): ReadonlyMap<DisplayText, CanonicalCityOverri
           'twilight_lavender',
           makeGenome({ gardenFocus: 'fountain_plaza', fenceStyle: 'wood_rail' })
         ),
-        pinnedLandmarks: ['tower'],
+        // Both iconic Ecruteak towers: Torre Quemada + Torre Campana/Hojalata
+        pinnedLandmarks: ['tower', 'tower'],
         urbanPondOverride: 'none'
       }
     ],
@@ -389,6 +425,19 @@ function buildJohtoCityOverrides(): ReadonlyMap<DisplayText, CanonicalCityOverri
       }
     ],
     [
+      'lake_of_rage',
+      {
+        assignment: makeAssignment(
+          'verdanturf_fork_hamlet',
+          'coastal_azure',
+          makeGenome({ gardenFocus: 'enclosed_house_yards', fenceStyle: 'wood_rail' })
+        ),
+        omitPokeMart: true,
+        strictCanonicalRoster: true,
+        urbanPondOverride: 'none'
+      }
+    ],
+    [
       'blackthorn',
       {
         assignment: makeAssignment(
@@ -401,7 +450,7 @@ function buildJohtoCityOverrides(): ReadonlyMap<DisplayText, CanonicalCityOverri
       }
     ],
     [
-      'mt_silver',
+      'indigo_plateau',
       {
         assignment: makeAssignment(
           'saffron_monument_hub',
@@ -409,10 +458,28 @@ function buildJohtoCityOverrides(): ReadonlyMap<DisplayText, CanonicalCityOverri
           makeGenome({
             floorStyle: 'classic_lawn',
             perimeterFrame: 'open_natural',
-            gardenFocus: 'fountain_plaza',
+            gardenFocus: 'gated_pokemon_park',
             fenceStyle: 'white_picket'
           })
         ),
+        urbanPondOverride: 'none'
+      }
+    ],
+    [
+      'mt_silver',
+      {
+        assignment: makeAssignment(
+          'verdanturf_fork_hamlet',
+          'slate_granite',
+          makeGenome({
+            floorStyle: 'classic_lawn',
+            perimeterFrame: 'open_natural',
+            gardenFocus: 'gated_pokemon_park',
+            fenceStyle: 'white_picket'
+          })
+        ),
+        omitPokeMart: true,
+        strictCanonicalRoster: true,
         urbanPondOverride: 'none'
       }
     ]
@@ -465,6 +532,62 @@ function buildJohtoGates(): readonly RouteGateSpec[] {
       width: 6,
       height: 7,
       facing: 'south'
+    },
+    {
+      id: 'gate_r46_r29',
+      name: 'Caseta Ruta 46 · Ruta 29',
+      x: 280,
+      y: 264,
+      width: 6,
+      height: 7,
+      facing: 'south'
+    }
+  ];
+}
+
+function buildJohtoJunctions(): readonly RouteJunctionSpec[] {
+  return [
+    {
+      id: 'junction_r29_r46',
+      name: 'Cruce Rutas 29–46 (Caseta Montaña)',
+      x: 283,
+      y: 284
+    },
+    {
+      id: 'junction_r30_r31',
+      name: 'Cruce Rutas 30–31 (Cueva Oscura)',
+      x: 264,
+      y: 176
+    },
+    {
+      id: 'junction_r36_r37',
+      name: 'Cruce Rutas 36–37 (Sudowoodo · Ruinas Alfa)',
+      x: 184,
+      y: 176
+    },
+    {
+      id: 'junction_r38_r39',
+      name: 'Cruce Rutas 38–39 (Granja Mu-Mu)',
+      x: 92,
+      y: 108
+    },
+    {
+      id: 'junction_r40_r41',
+      name: 'Cruce Rutas 40–41 (Islas Remolino)',
+      x: 64,
+      y: 196
+    },
+    {
+      id: 'junction_r45_r46',
+      name: 'Cruce Rutas 45–46 (Cueva Oscura Este)',
+      x: 320,
+      y: 200
+    },
+    {
+      id: 'junction_r26_r28',
+      name: 'Cruce Rutas 26–27–28 (Recepción Liga)',
+      x: 374,
+      y: 252
     }
   ];
 }
@@ -472,11 +595,19 @@ function buildJohtoGates(): readonly RouteGateSpec[] {
 function buildJohtoMassifs(): readonly MountainMassifSpec[] {
   return [
     {
-      box: { x: 338, y: 194, w: 42, h: 34 },
-      stairX: 358,
+      // Indigo Plateau (Pokémon League) elevated highland sanctuary
+      box: { x: 350, y: 140, w: 36, h: 32 },
+      stairX: 368,
       isLeaguePlateau: true
     },
     {
+      // Mt. Silver iconic endgame highland peak
+      box: { x: 332, y: 196, w: 32, h: 30 },
+      stairX: 348,
+      isLeaguePlateau: true
+    },
+    {
+      // Union Cave massif between Route 32 and Route 33
       box: { x: 204, y: 294, w: 30, h: 24 },
       stairX: 218,
       isLeaguePlateau: false,
@@ -500,6 +631,18 @@ function buildJohtoMassifs(): readonly MountainMassifSpec[] {
       }
     },
     {
+      // Slowpoke Well rocky mound directly north of Azalea Town
+      box: { x: 184, y: 296, w: 14, h: 12 },
+      stairX: 190,
+      isLeaguePlateau: false,
+      massifArchetype: 'west_spur',
+      caveId: 'slowpoke_well',
+      caveName: 'Pozo Slowpoke',
+      caveX: 190,
+      omitStairs: true
+    },
+    {
+      // Mt. Mortar massif between Ecruteak and Mahogany
       box: { x: 210, y: 74, w: 38, h: 28 },
       stairX: 228,
       isLeaguePlateau: false,
@@ -523,7 +666,8 @@ function buildJohtoMassifs(): readonly MountainMassifSpec[] {
       }
     },
     {
-      box: { x: 290, y: 72, w: 34, h: 28 },
+      // Ice Path massif between Mahogany and Blackthorn
+      box: { x: 290, y: 68, w: 34, h: 28 },
       stairX: 306,
       isLeaguePlateau: false,
       massifArchetype: 'east_spur',
@@ -531,13 +675,13 @@ function buildJohtoMassifs(): readonly MountainMassifSpec[] {
         pairId: 'ice_path',
         entry: {
           x: 298,
-          y: 99,
+          y: 95,
           cityId: 'mahogany',
           label: 'Ruta Helada (Oeste)'
         },
         exit: {
           x: 316,
-          y: 99,
+          y: 95,
           cityId: 'blackthorn',
           label: 'Ruta Helada (Este)'
         },
@@ -546,11 +690,74 @@ function buildJohtoMassifs(): readonly MountainMassifSpec[] {
       }
     },
     {
-      // Dark Cave ridge east of Route 31
-      box: { x: 286, y: 158, w: 28, h: 24 },
-      stairX: 304,
+      // Dragon's Den (Guarida Dragón) sacred cave directly north of Blackthorn City (clear of terrace)
+      box: { x: 328, y: 66, w: 18, h: 16 },
+      stairX: 336,
       isLeaguePlateau: false,
-      massifArchetype: 'diagonal_ridge'
+      massifArchetype: 'east_spur',
+      caveId: 'dragons_den',
+      caveName: 'Guarida Dragón',
+      caveX: 336,
+      omitStairs: true
+    },
+    {
+      // Dark Cave dual-portal tunnel massif connecting Route 31 (West) ↔ Route 45/46 (East)
+      box: { x: 280, y: 158, w: 28, h: 24 },
+      stairX: 294,
+      isLeaguePlateau: false,
+      massifArchetype: 'diagonal_ridge',
+      tunnel: {
+        pairId: 'dark_cave',
+        entry: {
+          x: 288,
+          y: 181,
+          cityId: 'violet',
+          label: 'Cueva Oscura (Oeste · Ruta 31)'
+        },
+        exit: {
+          x: 302,
+          y: 181,
+          cityId: 'blackthorn',
+          label: 'Cueva Oscura (Este · Ruta 45)'
+        },
+        dividerMinX: 294,
+        dividerMaxX: 297
+      }
+    },
+    {
+      // Tohjo Falls dual-portal waterfall cave on Route 27 between New Bark Strait and Kanto border
+      box: { x: 340, y: 258, w: 24, h: 18 },
+      stairX: 352,
+      isLeaguePlateau: false,
+      massifArchetype: 'east_spur',
+      tunnel: {
+        pairId: 'tohjo_falls',
+        entry: {
+          x: 346,
+          y: 275,
+          cityId: 'newbark',
+          label: 'Cataratas Tohjo (Oeste)'
+        },
+        exit: {
+          x: 358,
+          y: 275,
+          cityId: 'indigo_plateau',
+          label: 'Cataratas Tohjo (Este)'
+        },
+        dividerMinX: 351,
+        dividerMaxX: 353
+      }
+    },
+    {
+      // Whirl Islands (Islas Remolino) rocky cave islet on Sea Route 41
+      box: { x: 72, y: 204, w: 12, h: 10 },
+      stairX: 78,
+      isLeaguePlateau: false,
+      massifArchetype: 'west_spur',
+      caveId: 'whirl_islands',
+      caveName: 'Islas Remolino',
+      caveX: 78,
+      omitStairs: true
     }
   ];
 }
@@ -566,13 +773,13 @@ function buildJohtoRoutes(): {
       {
         id: 'johto_r29',
         fromId: 'newbark',
-        toId: 'cherrygrove',
+        toId: 'junction_r29_r46',
         routeNumber: 29,
         personality: 'cascading_ledges',
-        segments: [{ x: 258, y: 274, w: 42, h: 18 }],
+        segments: [{ x: 283, y: 274, w: 17, h: 18 }],
         pathWaypoints: [
           { x: 300, y: 284 },
-          { x: 258, y: 284 }
+          { x: 283, y: 284 }
         ]
       },
       'Ruta 29 · Sendero Primavera',
@@ -580,22 +787,71 @@ function buildJohtoRoutes(): {
     ),
     reg(
       {
-        id: 'johto_r30_31',
+        id: 'johto_r29_west',
+        fromId: 'junction_r29_r46',
+        toId: 'cherrygrove',
+        routeNumber: 29,
+        personality: 'cascading_ledges',
+        segments: [{ x: 258, y: 274, w: 25, h: 18 }],
+        pathWaypoints: [
+          { x: 283, y: 284 },
+          { x: 258, y: 284 }
+        ]
+      },
+      'Ruta 29 (Oeste) · Camino a Cerezo',
+      { isStarterAdj: true }
+    ),
+    reg(
+      {
+        id: 'johto_r30',
         fromId: 'cherrygrove',
-        toId: 'violet',
+        toId: 'junction_r30_r31',
         routeNumber: 30,
         personality: 'classic_meadow',
         segments: [
-          { x: 236, y: 170, w: 18, h: 104 },
-          { x: 242, y: 170, w: 44, h: 18 }
+          { x: 244, y: 206, w: 18, h: 68 },
+          { x: 254, y: 170, w: 18, h: 48 }
         ],
         pathWaypoints: [
-          { x: 244, y: 274 },
-          { x: 244, y: 176 },
+          { x: 250, y: 274 },
+          { x: 250, y: 212 },
+          { x: 264, y: 212 },
+          { x: 264, y: 176 }
+        ]
+      },
+      'Ruta 30 · Casa del Sr. Pokémon'
+    ),
+    reg(
+      {
+        id: 'johto_r31',
+        fromId: 'junction_r30_r31',
+        toId: 'violet',
+        routeNumber: 31,
+        personality: 'classic_meadow',
+        segments: [{ x: 242, y: 168, w: 24, h: 18 }],
+        pathWaypoints: [
+          { x: 264, y: 176 },
           { x: 242, y: 176 }
         ]
       },
-      'Rutas 30–31 · Camino a Malvalona'
+      'Ruta 31 · Camino a Malva'
+    ),
+    reg(
+      {
+        id: 'johto_r31_dark_cave',
+        fromId: 'junction_r30_r31',
+        toId: 'dark_cave_entry',
+        routeNumber: 31,
+        personality: 'mountain_pass',
+        segments: [{ x: 264, y: 176, w: 30, h: 18 }],
+        pathWaypoints: [
+          { x: 264, y: 176 },
+          { x: 264, y: 188 },
+          { x: 288, y: 188 },
+          { x: 288, y: 183 }
+        ]
+      },
+      'Ruta 31 (Este) · Cueva Oscura'
     ),
     reg(
       {
@@ -635,7 +891,7 @@ function buildJohtoRoutes(): {
           { x: 224, y: 190 }
         ]
       },
-      'Acceso Ruinas Alfa'
+      'Acceso Ruinas Alfa (Ruta 32)'
     ),
     reg(
       {
@@ -652,6 +908,21 @@ function buildJohtoRoutes(): {
         ]
       },
       'Ruta 33 · Lluvia de Azalea'
+    ),
+    reg(
+      {
+        id: 'johto_slowpoke_well_link',
+        fromId: 'azalea',
+        toId: 'slowpoke_well',
+        routeNumber: 33,
+        personality: 'classic_meadow',
+        segments: [{ x: 184, y: 308, w: 14, h: 8 }],
+        pathWaypoints: [
+          { x: 190, y: 316 },
+          { x: 190, y: 309 }
+        ]
+      },
+      'Acceso Pozo Slowpoke'
     ),
     reg(
       {
@@ -732,14 +1003,29 @@ function buildJohtoRoutes(): {
     ),
     reg(
       {
-        id: 'johto_r36',
+        id: 'johto_r36_west',
         fromId: 'gate_park_east',
+        toId: 'junction_r36_r37',
+        routeNumber: 36,
+        personality: 'classic_meadow',
+        segments: [{ x: 154, y: 168, w: 30, h: 18 }],
+        pathWaypoints: [
+          { x: 154, y: 176 },
+          { x: 184, y: 176 }
+        ]
+      },
+      'Ruta 36 (Oeste) · Parque Nacional'
+    ),
+    reg(
+      {
+        id: 'johto_r36',
+        fromId: 'junction_r36_r37',
         toId: 'violet',
         routeNumber: 36,
         personality: 'classic_meadow',
-        segments: [{ x: 154, y: 168, w: 56, h: 18 }],
+        segments: [{ x: 184, y: 168, w: 26, h: 18 }],
         pathWaypoints: [
-          { x: 154, y: 176 },
+          { x: 184, y: 176 },
           { x: 210, y: 176 }
         ]
       },
@@ -747,8 +1033,23 @@ function buildJohtoRoutes(): {
     ),
     reg(
       {
+        id: 'johto_r36_ruins_link',
+        fromId: 'ruins_of_alph',
+        toId: 'junction_r36_r37',
+        routeNumber: 36,
+        personality: 'classic_meadow',
+        segments: [{ x: 176, y: 182, w: 16, h: 14 }],
+        pathWaypoints: [
+          { x: 184, y: 196 },
+          { x: 184, y: 176 }
+        ]
+      },
+      'Acceso Norte Ruinas Alfa (Ruta 36)'
+    ),
+    reg(
+      {
         id: 'johto_r37',
-        fromId: 'violet',
+        fromId: 'junction_r36_r37',
         toId: 'ecruteak',
         routeNumber: 37,
         personality: 'flower_gardens',
@@ -762,23 +1063,33 @@ function buildJohtoRoutes(): {
     ),
     reg(
       {
-        id: 'johto_r38_39',
+        id: 'johto_r38',
         fromId: 'ecruteak',
-        toId: 'olivine',
+        toId: 'junction_r38_r39',
         routeNumber: 38,
         personality: 'classic_meadow',
-        segments: [
-          { x: 110, y: 100, w: 58, h: 18 },
-          { x: 110, y: 118, w: 18, h: 28 }
-        ],
+        segments: [{ x: 92, y: 100, w: 76, h: 18 }],
         pathWaypoints: [
           { x: 168, y: 108 },
-          { x: 118, y: 108 },
-          { x: 118, y: 138 },
-          { x: 110, y: 138 }
+          { x: 92, y: 108 }
         ]
       },
-      'Rutas 38–39 · Granja Mu-Mu'
+      'Ruta 38 · Pradera de Iris'
+    ),
+    reg(
+      {
+        id: 'johto_r39',
+        fromId: 'junction_r38_r39',
+        toId: 'olivine',
+        routeNumber: 39,
+        personality: 'flower_gardens',
+        segments: [{ x: 84, y: 108, w: 18, h: 24 }],
+        pathWaypoints: [
+          { x: 92, y: 108 },
+          { x: 92, y: 132 }
+        ]
+      },
+      'Ruta 39 · Granja Mu-Mu'
     ),
     reg(
       {
@@ -831,13 +1142,13 @@ function buildJohtoRoutes(): {
       {
         id: 'johto_r43_north',
         fromId: 'gate_rage_south',
-        toId: 'mahogany',
+        toId: 'lake_of_rage',
         routeNumber: 43,
         personality: 'forest_fork',
-        segments: [{ x: 260, y: 54, w: 18, h: 20 }],
+        segments: [{ x: 260, y: 60, w: 18, h: 14 }],
         pathWaypoints: [
           { x: 268, y: 74 },
-          { x: 268, y: 58 }
+          { x: 268, y: 60 }
         ]
       },
       'Ruta 43 · Acceso Lago de la Furia'
@@ -849,11 +1160,11 @@ function buildJohtoRoutes(): {
         toId: 'ice_path_entry',
         routeNumber: 44,
         personality: 'mountain_pass',
-        segments: [{ x: 282, y: 100, w: 22, h: 16 }],
+        segments: [{ x: 282, y: 96, w: 22, h: 20 }],
         pathWaypoints: [
           { x: 282, y: 106 },
           { x: 298, y: 106 },
-          { x: 298, y: 101 }
+          { x: 298, y: 97 }
         ]
       },
       'Ruta 44 · Sendero Helado'
@@ -865,54 +1176,155 @@ function buildJohtoRoutes(): {
         toId: 'ice_path_exit',
         routeNumber: 44,
         personality: 'mountain_pass',
-        segments: [{ x: 310, y: 100, w: 22, h: 16 }],
+        segments: [{ x: 310, y: 96, w: 22, h: 20 }],
         pathWaypoints: [
           { x: 332, y: 108 },
           { x: 316, y: 108 },
-          { x: 316, y: 101 }
+          { x: 316, y: 97 }
         ]
       },
       'Salida Ruta Helada · Endrino'
     ),
     reg(
       {
-        id: 'johto_r45_46',
+        id: 'johto_dragons_den_link',
         fromId: 'blackthorn',
-        toId: 'newbark',
-        routeNumber: 45,
-        personality: 'cascading_ledges',
-        segments: [
-          { x: 320, y: 122, w: 18, h: 126 },
-          { x: 292, y: 248, w: 46, h: 26 }
-        ],
+        toId: 'dragons_den',
+        routeNumber: 44,
+        personality: 'river_crossing',
+        segments: [{ x: 330, y: 82, w: 14, h: 14 }],
         pathWaypoints: [
-          { x: 348, y: 122 },
-          { x: 328, y: 122 },
-          { x: 328, y: 262 },
-          { x: 300, y: 262 },
-          { x: 300, y: 274 }
+          { x: 336, y: 96 },
+          { x: 336, y: 83 }
         ]
       },
-      'Rutas 45–46 · Descenso Montañoso'
+      'Acceso Guarida Dragón'
     ),
     reg(
       {
-        id: 'johto_r27_28',
-        fromId: 'newbark',
-        toId: 'mt_silver',
-        routeNumber: 27,
-        personality: 'mountain_pass',
+        id: 'johto_r45',
+        fromId: 'blackthorn',
+        toId: 'junction_r45_r46',
+        routeNumber: 45,
+        personality: 'cascading_ledges',
         segments: [
-          { x: 322, y: 274, w: 48, h: 18 },
-          { x: 350, y: 228, w: 20, h: 46 }
+          { x: 312, y: 122, w: 44, h: 14 },
+          { x: 312, y: 136, w: 16, h: 70 }
         ],
         pathWaypoints: [
-          { x: 322, y: 284 },
-          { x: 358, y: 284 },
-          { x: 358, y: 228 }
+          { x: 348, y: 122 },
+          { x: 348, y: 128 },
+          { x: 320, y: 128 },
+          { x: 320, y: 200 }
         ]
       },
-      'Rutas 27–28 · Cataratas Tohjo y Monte Plateado',
+      'Ruta 45 · Descenso de Endrino'
+    ),
+    reg(
+      {
+        id: 'johto_dark_cave_r45_link',
+        fromId: 'dark_cave_exit',
+        toId: 'junction_r45_r46',
+        routeNumber: 45,
+        personality: 'mountain_pass',
+        segments: [{ x: 298, y: 182, w: 24, h: 24 }],
+        pathWaypoints: [
+          { x: 302, y: 183 },
+          { x: 302, y: 200 },
+          { x: 320, y: 200 }
+        ]
+      },
+      'Acceso Cueva Oscura (Ruta 45)'
+    ),
+    reg(
+      {
+        id: 'johto_r46',
+        fromId: 'junction_r45_r46',
+        toId: 'gate_r46_r29',
+        routeNumber: 46,
+        personality: 'cascading_ledges',
+        segments: [
+          { x: 312, y: 200, w: 16, h: 56 },
+          { x: 276, y: 244, w: 52, h: 20 }
+        ],
+        pathWaypoints: [
+          { x: 320, y: 200 },
+          { x: 320, y: 252 },
+          { x: 283, y: 252 },
+          { x: 283, y: 264 }
+        ]
+      },
+      'Ruta 46 · Paso de Montaña'
+    ),
+    reg(
+      {
+        id: 'johto_r46_gate_link',
+        fromId: 'gate_r46_r29',
+        toId: 'junction_r29_r46',
+        routeNumber: 46,
+        personality: 'classic_meadow',
+        segments: [{ x: 276, y: 271, w: 14, h: 14 }],
+        pathWaypoints: [
+          { x: 283, y: 271 },
+          { x: 283, y: 284 }
+        ]
+      },
+      'Acceso Sur Ruta 46'
+    ),
+    reg(
+      {
+        id: 'johto_r27_east',
+        fromId: 'tohjo_falls_exit',
+        toId: 'junction_r26_r28',
+        routeNumber: 27,
+        personality: 'coastal_breeze',
+        segments: [
+          { x: 354, y: 276, w: 28, h: 16 },
+          { x: 366, y: 252, w: 16, h: 28 }
+        ],
+        pathWaypoints: [
+          { x: 358, y: 277 },
+          { x: 358, y: 284 },
+          { x: 374, y: 284 },
+          { x: 374, y: 252 }
+        ]
+      },
+      'Ruta 27 · Cataratas Tohjo',
+      { isLeagueAdj: true }
+    ),
+    reg(
+      {
+        id: 'johto_r26',
+        fromId: 'junction_r26_r28',
+        toId: 'indigo_plateau',
+        routeNumber: 26,
+        personality: 'mountain_pass',
+        segments: [{ x: 366, y: 172, w: 18, h: 82 }],
+        pathWaypoints: [
+          { x: 374, y: 252 },
+          { x: 374, y: 184 },
+          { x: 368, y: 184 },
+          { x: 368, y: 172 }
+        ]
+      },
+      'Ruta 26 · Camino a la Meseta Añil',
+      { isLeagueAdj: true }
+    ),
+    reg(
+      {
+        id: 'johto_r28',
+        fromId: 'junction_r26_r28',
+        toId: 'mt_silver',
+        routeNumber: 28,
+        personality: 'mountain_pass',
+        segments: [{ x: 340, y: 226, w: 34, h: 28 }],
+        pathWaypoints: [
+          { x: 374, y: 252 },
+          { x: 348, y: 252 },
+          { x: 348, y: 226 }
+        ]
+      },
+      'Ruta 28 · Sendero Monte Plateado',
       { isLeagueAdj: true }
     )
   ];
@@ -923,50 +1335,82 @@ function buildJohtoRoutes(): {
 function buildJohtoSeaRoutes(): readonly CanonicalSeaRouteSpec[] {
   return [
     {
-      id: 'johto_r40_41_sea',
-      name: 'Rutas 40–41 · Islas Remolino',
+      id: 'johto_r40_sea',
+      name: 'Ruta 40 · Playa Oeste de Olivo',
       routeNumber: 40,
       fromCityId: 'olivine',
+      toCityId: 'junction_r40_r41',
+      archetype: 'rock_channel_slalom',
+      boxes: [{ x: 54, y: 136, w: 22, h: 66 }],
+      guideWaypoints: [
+        { x: 75, y: 144 },
+        { x: 64, y: 144 },
+        { x: 64, y: 196 }
+      ]
+    },
+    {
+      id: 'johto_r41_sea',
+      name: 'Ruta 41 · Islas Remolino',
+      routeNumber: 41,
+      fromCityId: 'junction_r40_r41',
       toCityId: 'cianwood',
       archetype: 'stepping_stone_islets',
-      boxes: [
-        { x: 74, y: 152, w: 24, h: 114 },
-        { x: 50, y: 242, w: 48, h: 28 }
-      ],
+      boxes: [{ x: 50, y: 196, w: 38, h: 72 }],
       guideWaypoints: [
-        { x: 86, y: 162 },
-        { x: 86, y: 256 },
-        { x: 50, y: 256 }
+        { x: 64, y: 196 },
+        { x: 64, y: 258 },
+        { x: 50, y: 258 }
       ],
       islets: [
         {
           kind: 'islet',
-          box: { x: 60, y: 196, w: 10, h: 10 },
-          grassCoreBox: { x: 62, y: 198, w: 6, h: 6 },
+          box: { x: 48, y: 202, w: 10, h: 10 },
+          grassCoreBox: { x: 50, y: 204, w: 6, h: 6 },
           silhouetteShape: 'oval_lagoon',
           contentVariant: 'rock_outcrop'
         },
         {
           kind: 'islet',
-          box: { x: 74, y: 212, w: 10, h: 10 },
-          grassCoreBox: { x: 76, y: 214, w: 6, h: 6 },
-          silhouetteShape: 'crescent_l',
-          contentVariant: 'rock_outcrop'
-        },
-        {
-          kind: 'islet',
-          box: { x: 60, y: 226, w: 10, h: 10 },
-          grassCoreBox: { x: 62, y: 228, w: 6, h: 6 },
+          box: { x: 48, y: 226, w: 10, h: 10 },
+          grassCoreBox: { x: 50, y: 228, w: 6, h: 6 },
           silhouetteShape: 'oval_lagoon',
           contentVariant: 'wild_tall_grass'
         },
         {
           kind: 'islet',
-          box: { x: 76, y: 236, w: 10, h: 8 },
-          grassCoreBox: { x: 78, y: 238, w: 6, h: 4 },
+          box: { x: 74, y: 228, w: 10, h: 10 },
+          grassCoreBox: { x: 76, y: 230, w: 6, h: 6 },
           silhouetteShape: 'twin_shoal',
           contentVariant: 'rock_outcrop'
         }
+      ]
+    },
+    {
+      id: 'johto_whirl_islands_sea',
+      name: 'Acceso Islas Remolino (Surf)',
+      routeNumber: 41,
+      fromCityId: 'junction_r40_r41',
+      toCityId: 'whirl_islands',
+      archetype: 'stepping_stone_islets',
+      boxes: [{ x: 60, y: 202, w: 22, h: 18 }],
+      guideWaypoints: [
+        { x: 64, y: 196 },
+        { x: 64, y: 215 },
+        { x: 78, y: 215 }
+      ]
+    },
+    {
+      id: 'johto_r27_surf',
+      name: 'Ruta 27 · Estrecho de Tohjo (Surf)',
+      routeNumber: 27,
+      fromCityId: 'newbark',
+      toCityId: 'tohjo_falls_entry',
+      archetype: 'rock_channel_slalom',
+      boxes: [{ x: 322, y: 276, w: 26, h: 16 }],
+      guideWaypoints: [
+        { x: 322, y: 284 },
+        { x: 346, y: 284 },
+        { x: 346, y: 277 }
       ]
     }
   ];
@@ -975,28 +1419,20 @@ function buildJohtoSeaRoutes(): readonly CanonicalSeaRouteSpec[] {
 function buildJohtoBayCutouts(): readonly BayCutoutSpec[] {
   return [
     // Western Whirl Islands Sea opening south and west around Olivine & Cianwood
-    { minX: 0, maxX: 102, minY: 162, maxY: 396 },
+    { minX: 0, maxX: 102, minY: 166, maxY: 396 },
+    // West beach sea corridor directly west of Olivine City (Sea Route 40 exit)
+    { minX: 0, maxX: 74, minY: 132, maxY: 168 },
     // Southern Tohjo Cove south of Cherrygrove & New Bark
     { minX: 224, maxX: 396, minY: 300, maxY: 396 },
+    // Tohjo Strait Surf channel separating New Bark Town from Route 27 / Tohjo Falls
+    { minX: 325, maxX: 339, minY: 274, maxY: 302 },
     // Northern ocean north of Olivine & Ecruteak
     { minX: 0, maxX: 220, minY: 0, maxY: 78 }
   ];
 }
 
 function buildJohtoOceanicIslets(): readonly OceanicIsletSpec[] {
-  return [
-    {
-      id: 'johto_whirl_outer_atoll',
-      box: { x: 46, y: 312, w: 14, h: 12 },
-      sizeTier: 'medium',
-      archetype: 'reef_arch',
-      subvariant: 'beta',
-      silhouetteShape: 'crescent_l',
-      sectorCol: 0,
-      sectorRow: 4,
-      requiresSurfChannel: false
-    }
-  ];
+  return [];
 }
 
 export function buildJohtoCanonicalSpec(): CanonicalRegionSpec {
@@ -1019,11 +1455,12 @@ export function buildJohtoCanonicalSpec(): CanonicalRegionSpec {
     mirroredX: false,
     cities,
     routes,
-    portDockOrigin: { x: 88, y: 156 },
-    portEsplanadeBox: { x: 84, y: 152, w: 14, h: 10 },
+    portDockOrigin: { x: 88, y: 162 },
+    portEsplanadeBox: { x: 84, y: 158, w: 14, h: 10 },
     massifs: buildJohtoMassifs(),
     bayCutouts: buildJohtoBayCutouts(),
     routeGates: buildJohtoGates(),
+    routeJunctions: buildJohtoJunctions(),
     oceanicIslets: buildJohtoOceanicIslets()
   };
 
@@ -1034,26 +1471,33 @@ export function buildJohtoCanonicalSpec(): CanonicalRegionSpec {
     cityOverrides: buildJohtoCityOverrides(),
     routeDisplayNames: names,
     seaRoutes: buildJohtoSeaRoutes(),
+    portDisplayName: 'Puerto Olivo (S.S. Aqua)',
     terrainOverrides: {
       strictCanonicalGeography: true,
       explicitRivers: [],
       explicitLakes: [
-        // Iconic Lake of Rage north of Mahogany with central sanctuary shrine islet
+        // Iconic Lake of Rage directly north of Lake of Rage outpost with central shrine islet
         {
           id: 'johto_lake_of_rage',
           cx: 268,
-          cy: 38,
-          radius: 15,
-          roughness: 0.3,
-          centerIslet: { rx: 4.2, ry: 3.2 }
+          cy: 28,
+          radius: 12,
+          roughness: 0.28,
+          centerIslet: { rx: 3.6, ry: 2.8 }
         }
       ],
       explicitLandFillRects: [
-        // Solid Johto mainland core (Ecruteak, Violet, Goldenrod, Mahogany, Blackthorn, Cherrygrove, New Bark)
-        { x: 108, y: 94, w: 262, h: 200 },
+        // Solid Johto mainland core (Ecruteak, Violet, Goldenrod, Mahogany, Cherrygrove, New Bark)
+        { x: 108, y: 94, w: 217, h: 200 },
+        // Olivine & Route 39 western peninsula (keeping west beach x < 74 and south harbor y >= 166 open to sea)
+        { x: 74, y: 94, w: 38, h: 64 },
         // Lake of Rage northern highland rim enclosing the freshwater basin from the northern sea
-        { x: 238, y: 16, w: 66, h: 82 },
-        // Azalea & Ilex Forest southern peninsula
+        { x: 238, y: 12, w: 66, h: 86 },
+        // Blackthorn & Dragon's Den northeastern highland
+        { x: 324, y: 58, w: 48, h: 144 },
+        // Eastern endgame landmass (Indigo Plateau, Mt. Silver, Routes 26-28, Tohjo Falls shore x >= 340)
+        { x: 340, y: 134, w: 48, h: 162 },
+        // Azalea, Slowpoke Well & Ilex Forest southern peninsula
         { x: 110, y: 280, w: 104, h: 64 }
       ]
     }

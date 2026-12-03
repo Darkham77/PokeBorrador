@@ -154,7 +154,7 @@ function buildKantoCities(): readonly CityParcelBlueprint[] {
       elevation: 0,
       hasGym: false,
       hasPort: false,
-      isSurfOnly: false,
+      isSurfOnly: true,
       progressionIndex: 6,
       tier: 3,
       gateways: { east: 12 }
@@ -189,7 +189,7 @@ function buildKantoCities(): readonly CityParcelBlueprint[] {
       isSurfOnly: false,
       progressionIndex: 5,
       tier: 3,
-      gateways: { north: 12, south: 12, west: 12, east: 12 }
+      gateways: { north: 12, south: 12, west: 12 }
     },
     {
       id: 'celadon',
@@ -571,6 +571,30 @@ function buildKantoJunctions(): readonly RouteJunctionSpec[] {
       y: 82
     },
     {
+      id: 'junction_r5_underground',
+      name: 'Cruce Ruta 5 (Vía Subterránea Norte)',
+      x: 230,
+      y: 128
+    },
+    {
+      id: 'junction_r6_underground',
+      name: 'Cruce Ruta 6 (Vía Subterránea Sur)',
+      x: 230,
+      y: 191
+    },
+    {
+      id: 'junction_r7_underground',
+      name: 'Cruce Ruta 7 (Vía Subterránea Oeste)',
+      x: 189,
+      y: 158
+    },
+    {
+      id: 'junction_r8_underground',
+      name: 'Cruce Ruta 8 (Vía Subterránea Este)',
+      x: 268,
+      y: 158
+    },
+    {
       id: 'junction_r9_r10',
       name: 'Cruce Rutas 9–10 (Río Central Eléctrica)',
       x: 316,
@@ -598,6 +622,12 @@ function buildKantoJunctions(): readonly RouteJunctionSpec[] {
       id: 'junction_r14_r15',
       name: 'Cruce Rutas 14–15',
       x: 296,
+      y: 300
+    },
+    {
+      id: 'junction_r17_r18',
+      name: 'Cruce Rutas 17–18 (Fin Camino de Bicis)',
+      x: 130,
       y: 300
     },
     {
@@ -682,13 +712,13 @@ function buildKantoMassifs(): readonly MountainMassifSpec[] {
           label: 'Calle Victoria (Sur)'
         },
         exit: {
-          x: 52,
-          y: 107,
+          x: 42,
+          y: 74,
           cityId: 'indigo',
           label: 'Calle Victoria (Norte)'
         },
-        dividerMinX: 41,
-        dividerMaxX: 45
+        dividerMinX: 1,
+        dividerMaxX: 0
       }
     },
     {
@@ -923,16 +953,31 @@ function buildKantoRoutes(): {
       {
         id: 'kanto_r5',
         fromId: 'cerulean',
-        toId: 'gate_saffron_north',
+        toId: 'junction_r5_underground',
         routeNumber: 5,
         personality: 'cascading_ledges',
-        segments: [{ x: 220, y: 92, w: 22, h: 40 }],
+        segments: [{ x: 220, y: 92, w: 22, h: 36 }],
         pathWaypoints: [
           { x: 230, y: 92 },
-          { x: 230, y: 132 }
+          { x: 230, y: 128 }
         ]
       },
       'Ruta 5 · Guardería Pokémon'
+    ),
+    reg(
+      {
+        id: 'kanto_r5_gate_approach',
+        fromId: 'junction_r5_underground',
+        toId: 'gate_saffron_north',
+        routeNumber: 5,
+        personality: 'classic_meadow',
+        segments: [{ x: 224, y: 128, w: 14, h: 4 }],
+        pathWaypoints: [
+          { x: 230, y: 128 },
+          { x: 230, y: 132 }
+        ]
+      },
+      'Ruta 5 · Acceso Caseta Azafrán'
     ),
     reg(
       {
@@ -966,14 +1011,29 @@ function buildKantoRoutes(): {
     ),
     reg(
       {
-        id: 'kanto_r6',
+        id: 'kanto_r6_gate_approach',
         fromId: 'gate_saffron_south',
+        toId: 'junction_r6_underground',
+        routeNumber: 6,
+        personality: 'classic_meadow',
+        segments: [{ x: 222, y: 186, w: 18, h: 6 }],
+        pathWaypoints: [
+          { x: 230, y: 186 },
+          { x: 230, y: 191 }
+        ]
+      },
+      'Ruta 6 · Salida Caseta Azafrán'
+    ),
+    reg(
+      {
+        id: 'kanto_r6',
+        fromId: 'junction_r6_underground',
         toId: 'vermilion',
         routeNumber: 6,
         personality: 'flower_gardens',
-        segments: [{ x: 222, y: 186, w: 18, h: 32 }],
+        segments: [{ x: 222, y: 192, w: 18, h: 26 }],
         pathWaypoints: [
-          { x: 230, y: 186 },
+          { x: 230, y: 191 },
           { x: 230, y: 218 }
         ]
       },
@@ -983,16 +1043,31 @@ function buildKantoRoutes(): {
       {
         id: 'kanto_r7',
         fromId: 'celadon',
-        toId: 'gate_saffron_west',
+        toId: 'junction_r7_underground',
         routeNumber: 7,
         personality: 'classic_meadow',
-        segments: [{ x: 184, y: 150, w: 12, h: 16 }],
+        segments: [{ x: 184, y: 150, w: 6, h: 16 }],
         pathWaypoints: [
           { x: 184, y: 158 },
-          { x: 196, y: 158 }
+          { x: 189, y: 158 }
         ]
       },
       'Ruta 7 · Enlace Azulona–Azafrán'
+    ),
+    reg(
+      {
+        id: 'kanto_r7_gate_approach',
+        fromId: 'junction_r7_underground',
+        toId: 'gate_saffron_west',
+        routeNumber: 7,
+        personality: 'classic_meadow',
+        segments: [{ x: 190, y: 150, w: 6, h: 16 }],
+        pathWaypoints: [
+          { x: 189, y: 158 },
+          { x: 196, y: 158 }
+        ]
+      },
+      'Ruta 7 · Acceso Caseta Azafrán'
     ),
     reg(
       {
@@ -1026,14 +1101,29 @@ function buildKantoRoutes(): {
     ),
     reg(
       {
-        id: 'kanto_r8',
+        id: 'kanto_r8_gate_approach',
         fromId: 'gate_saffron_east',
+        toId: 'junction_r8_underground',
+        routeNumber: 8,
+        personality: 'classic_meadow',
+        segments: [{ x: 264, y: 150, w: 8, h: 18 }],
+        pathWaypoints: [
+          { x: 264, y: 158 },
+          { x: 268, y: 158 }
+        ]
+      },
+      'Ruta 8 · Salida Caseta Azafrán'
+    ),
+    reg(
+      {
+        id: 'kanto_r8',
+        fromId: 'junction_r8_underground',
         toId: 'lavender',
         routeNumber: 8,
         personality: 'flower_gardens',
-        segments: [{ x: 264, y: 150, w: 50, h: 18 }],
+        segments: [{ x: 272, y: 150, w: 42, h: 18 }],
         pathWaypoints: [
-          { x: 264, y: 158 },
+          { x: 268, y: 158 },
           { x: 314, y: 158 }
         ]
       },
@@ -1304,19 +1394,32 @@ function buildKantoRoutes(): {
       {
         id: 'kanto_r17_cycling',
         fromId: 'gate_cycling_north',
-        toId: 'gate_cycling_south',
+        toId: 'junction_r17_r18',
         routeNumber: 17,
         personality: 'coastal_breeze',
         segments: [
           { x: 122, y: 152, w: 4, h: 12 },
-          { x: 122, y: 164, w: 16, h: 146 },
-          { x: 138, y: 292, w: 48, h: 16 }
+          { x: 122, y: 164, w: 16, h: 146 }
         ],
         pathWaypoints: [
           { x: 125, y: 158 },
           { x: 123, y: 158 },
           { x: 123, y: 166 },
           { x: 130, y: 166 },
+          { x: 130, y: 300 }
+        ]
+      },
+      'Ruta 17 · Camino de Bicis'
+    ),
+    reg(
+      {
+        id: 'kanto_r18_west',
+        fromId: 'junction_r17_r18',
+        toId: 'gate_cycling_south',
+        routeNumber: 18,
+        personality: 'coastal_breeze',
+        segments: [{ x: 138, y: 292, w: 48, h: 16 }],
+        pathWaypoints: [
           { x: 130, y: 300 },
           { x: 186, y: 300 }
         ],
@@ -1329,7 +1432,7 @@ function buildKantoRoutes(): {
           restingDecks: []
         }
       },
-      'Ruta 17 · Camino de Bicis'
+      'Ruta 18 (Oeste) · Puente Sur Camino de Bicis'
     ),
     reg(
       {
@@ -1387,16 +1490,17 @@ function buildKantoRoutes(): {
         routeNumber: 23,
         personality: 'mountain_pass',
         segments: [
-          { x: 38, y: 56, w: 22, h: 28 },
-          { x: 60, y: 74, w: 6, h: 38 },
-          { x: 50, y: 108, w: 16, h: 4 }
+          { x: 36, y: 56, w: 22, h: 12 },
+          { x: 48, y: 68, w: 10, h: 12 },
+          { x: 36, y: 75, w: 12, h: 7 }
         ],
         pathWaypoints: [
           { x: 40, y: 56 },
-          { x: 40, y: 76 },
-          { x: 62, y: 76 },
-          { x: 62, y: 109 },
-          { x: 52, y: 109 }
+          { x: 40, y: 62 },
+          { x: 52, y: 62 },
+          { x: 52, y: 78 },
+          { x: 42, y: 78 },
+          { x: 42, y: 75 }
         ]
       },
       'Ruta 23 · Meseta Añil',

@@ -10,6 +10,10 @@ Game Prototyping / Adventure Suite.
 
 - Modules here are local to `test_aventura` and decoupled from production modals.
 - All interactive controls must specify descriptive HTML ID attributes.
+- **Close-Orbit Pokédex Plates, Direct Click-on-Red, Off-Screen Pointer & Zoom-Out Labels (`AdventureLocationHud.vue`, `AdventureWorldCanvas.vue`)**:
+  1. **Close-Orbit Responsive Directional Plates**: All 4 cardinal travel groups (`N/S/E/O`) orbit closely around Red's live screen coordinates with crisp inline SVG chevrons (zero Unicode arrow emojis), live `#adventure-location-hud` height measurement via `ResizeObserver` (`useTemplateRef`), and automatic `'normal' | 'compact' | 'xs'` sizing so all 4 buttons stay 100% visible above the dock on every screen size.
+  2. **Click-on-Red Focus, Cave Beacon & Off-Screen Triangle**: Do NOT render a clickable zone-highlight box around Red's current route; re-centering triggers directly via Red's clickable sprite (`#btn-focus-red-sprite`) or the off-screen red SVG triangle (`#btn-offscreen-player-pointer`) hugging the viewport edge whenever Red pans out of view. Whenever Red is parked inside a cave/mountain (`isCaveOrMountainNode`), ALWAYS render Red's circular `is-continent-beacon` badge (even at 1:1 zoom).
+  3. **Legible Zoom-Out POI Labels (GSAP-Only)**: Apply `--poi-label-zoom-scale` counter-scaling so POI names stay legible at continental zoom, and enlarge individual label cards smoothly with GSAP on desktop hover (`scale: 1.4`) and mobile long-press (`gsap.delayedCall(0.18)` to `scale: 1.45`, zero `setTimeout`, zero CSS transitions/raw hex).
 
 ## Key Files
 

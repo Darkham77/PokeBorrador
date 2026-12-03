@@ -124,7 +124,9 @@ const BUILDING_ACTION_FEEDBACK: Readonly<
   bike_shop: (ev) => `🚲 ${ev.label} (${ev.poiName})\n🔧 Tienda de Bicicletas regional.`,
   safari_gate: (ev) => `🌿 ${ev.label} (${ev.poiName})\n🎯 Acceso a la Zona Safari regional.`,
   landmark_info: (ev) =>
-    `🏛️ ${ev.label} (${ev.poiName})\n📍 Punto de interés interactivo del asentamiento.`
+    `🏛️ ${ev.label} (${ev.poiName})\n📍 Punto de interés interactivo del asentamiento.`,
+  underground_warp: (ev) =>
+    `🚇 ${ev.label} (${ev.poiName})\n⬇️ Cruzando la Vía Subterránea hacia la ruta conectada.`
 };
 
 export function createSandboxAdventurePlayerAdapter(

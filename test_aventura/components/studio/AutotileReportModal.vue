@@ -8,7 +8,7 @@
  */
 
 import { gsap } from 'gsap';
-import { ref, computed } from 'vue';
+import { computed, nextTick, ref, useTemplateRef, watch } from 'vue';
 
 import { COPY_FEEDBACK_DELAY_SEC } from '../../config/studioConstants.ts';
 import type { AutotileErrorReport } from '../../types/map/autotileStudioTypes.ts';
@@ -25,8 +25,49 @@ const emit = defineEmits<{
   (e: 'updateNote', id: string, note: string): void;
 }>();
 
+const dialogRef = useTemplateRef<HTMLDialogElement>('dialogRef');
 const copied = ref<boolean>(false);
 const activeTab = ref<'summary' | 'json'>('summary');
+
+watch(
+  () => props.isOpen,
+  async (open) => {
+    await nextTick();
+    const dialog = dialogRef.value;
+    if (!dialog) return;
+    if (open) {
+      if (!dialog.open) {
+        dialog.showModal();
+      }
+    } else if (dialog.open) {
+      dialog.close();
+    }
+  },
+  { immediate: true }
+);
+
+function handleDialogClose(): void {
+  if (props.isOpen) {
+    emit('close');
+  }
+}
+
+function handleDialogBackdropClick(event: MouseEvent): void {
+  const dialog = dialogRef.value;
+  if (!dialog || event.target !== dialog) return;
+  if (typeof HTMLDialogElement !== 'undefined' && 'closedBy' in HTMLDialogElement.prototype) {
+    return;
+  }
+  const rect = dialog.getBoundingClientRect();
+  const isInsideDialog =
+    rect.top <= event.clientY &&
+    event.clientY <= rect.top + rect.height &&
+    rect.left <= event.clientX &&
+    event.clientX <= rect.left + rect.width;
+  if (!isInsideDialog) {
+    dialog.close();
+  }
+}
 
 const jsonPayload = computed(() => {
   return JSON.stringify(props.reports, null, 2);
@@ -67,23 +108,23 @@ async function copyToClipboard(): Promise<void> {
 </script>
 
 <template>
-  <div
-    v-if="isOpen"
-    id="autotile-report-modal-div-1"
-    class="modal-overlay"
-    role="dialog"
-    aria-modal="true"
-    tabindex="-1"
-    aria-label="Cerrar modal de reporte"
-    @click.self="emit('close')"
-    @keydown.esc="emit('close')"
+  <dialog
+    id="autotile-report-modal-dialog"
+    ref="dialogRef"
+    class="modal-dialog"
+    closedby="any"
+    aria-labelledby="autotile-report-modal-title"
+    @close="handleDialogClose"
+    @click="handleDialogBackdropClick"
   >
-    <div class="modal-card">
+    <div v-if="isOpen" class="modal-card">
       <!-- Modal Header -->
       <div class="modal-header">
         <div class="modal-title-group">
           <span class="emoji modal-icon">📋</span>
-          <h2 class="modal-title">Reporte de Errores en Continente Real</h2>
+          <h2 id="autotile-report-modal-title" class="modal-title">
+            Reporte de Errores en Continente Real
+          </h2>
           <span class="report-badge">{{ reports.length }} casos</span>
         </div>
         <button id="btn-close-report" type="button" class="close-btn" @click="emit('close')">
@@ -210,21 +251,25 @@ async function copyToClipboard(): Promise<void> {
         </button>
       </div>
     </div>
-  </div>
+  </dialog>
 </template>
 
 <style scoped lang="scss">
-.modal-overlay {
-  position: fixed;
-  z-index: calc(var(--z-overlay) - 1);
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  padding: 12px;
-  background: Rgb(0 0 0 / 75%);
-  inset: 0;
-  backdrop-filter: Blur(4px);
+.modal-dialog {
+  width: min(100% - 24px, 680px);
+  max-width: 680px;
+  max-height: 90dvh;
+  margin: auto;
+  padding: 0;
+  border: none;
+  background: transparent;
+  overflow: visible;
   touch-action: auto;
+
+  &::backdrop {
+    background: Rgb(0 0 0 / 75%);
+    backdrop-filter: Blur(4px);
+  }
 }
 
 .modal-card {

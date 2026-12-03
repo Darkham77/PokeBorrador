@@ -33,11 +33,22 @@ import {
   VIEWPORT_ZOOM_OUT_STEP
 } from '../../config/studioConstants.ts';
 import { resolveCenteredRoutePixelPoints } from '../../logic/adventure/continentAdventureGraph.ts';
+import type { HudCameraState } from '../../logic/adventure/hudOrbitPosition.ts';
+import {
+  computeOffscreenPlayerPointer,
+  type OffscreenPointerState
+} from '../../logic/adventure/offscreenPlayerPointer.ts';
 import {
   resolvePlayerMotionMode,
+  resolvePlayerSpriteScale,
   resolvePlayerSpriteUrl,
+  type PlayerMotionMode,
   type SpriteFrameIndex
 } from '../../logic/adventure/playerSpriteAnimator.ts';
+import {
+  computePoiLabelZoomScale,
+  isCaveOrMountainNode
+} from '../../logic/adventure/poiLabelScale.ts';
 import { ChunkedMapViewportEngine } from '../../logic/map/canvasChunkedViewport.ts';
 import {
   computeContinentFitZoom,
@@ -61,7 +72,7 @@ import type {
   AdventureWorldNode,
   BuildingInteractionEvent
 } from '../../types/adventure/continentAdventureTypes.ts';
-import type { ParcelBoxRect, SpriteFacingDirection } from '../../types/map/poiTypes.ts';
+import type { SpriteFacingDirection } from '../../types/map/poiTypes.ts';
 
 const HALF_TILE_PX = CANVAS_TILE_SIZE / 2;
 const MIN_ADVENTURE_ZOOM = 0.12;
@@ -76,8 +87,12 @@ const PREWARM_OVERSCAN_CHUNKS = 1;
 const FALLBACK_VIEWPORT_WIDTH_PX = 1280;
 const FALLBACK_VIEWPORT_HEIGHT_PX = 720;
 const BASE_PLAYER_SPRITE_PX = 44;
-const MAX_PIN_INVERSE_SCALE = 4.5;
-const MIN_PIN_INVERSE_SCALE = 1;
+const OFFSCREEN_POINTER_MARGIN_PX = 28;
+const POI_HOVER_SCALE = 1.4;
+const POI_LONG_PRESS_SCALE = 1.45;
+const POI_ENLARGE_DURATION_SEC = 0.18;
+const POI_RESTORE_DURATION_SEC = 0.16;
+const POI_LONG_PRESS_DELAY_SEC = 0.18;
 
 const props = defineProps<{
   readonly graph: AdventureWorldGraph | null;
@@ -101,7 +116,6 @@ const props = defineProps<{
   readonly plannedRoutes: readonly AdventurePlannedRoute[];
   readonly selectedPlanIndex: number;
   readonly buildingHotspots: readonly AdventureBuildingHotspot[];
-  readonly currentLocationBoxes: readonly ParcelBoxRect[];
   readonly dayNightOverlayColor: string;
   readonly isFogActive: boolean;
 }>();
@@ -109,7 +123,9 @@ const props = defineProps<{
 const emit = defineEmits<{
   (e: 'select-poi', poiId: DisplayText): void;
   (e: 'building-interact', payload: BuildingInteractionEvent): void;
+  (e: 'focus-player'): void;
   (e: 'user-pan-start'): void;
+  (e: 'camera-change', state: HudCameraState): void;
 }>();
 
 const store = useRegionalContinentStudioStore();
@@ -126,16 +142,20 @@ const zoom = ref<number>(1.0);
 const panX = ref<number>(0);
 const panY = ref<number>(0);
 const isPanning = ref<boolean>(false);
+const enlargedPoiId = ref<DisplayText | null>(null);
 
 let isViewActive = true;
 let activeCameraTween: gsap.core.Tween | null = null;
 let backgroundPrewarmTimer: gsap.core.Tween | null = null;
+let poiLongPressTimer: gsap.core.Tween | null = null;
+let longPressActivePoiId: DisplayText | null = null;
+let longPressActiveCardEl: HTMLElement | null = null;
+let suppressNextPoiClickId: DisplayText | null = null;
 let activeRoutePrewarmPoints: readonly { readonly x: number; readonly y: number }[] = [];
 let suppressNextCameraWatchComposite = false;
 let viewportResizeObserver: ResizeObserver | null = null;
 let pendingCompositeRafId: number | null = null;
 let didDragMove = false;
-let suppressNextBoxClick = false;
 let dragOriginX = 0;
 let dragOriginY = 0;
 let panOriginX = 0;
@@ -164,20 +184,29 @@ const playerBeaconScale = computed<number>(() =>
   computePlayerBeaconScale(zoom.value, BASE_PLAYER_SPRITE_PX)
 );
 
-const isOrbitBeaconActive = computed<boolean>(
-  () => !props.isParked && selectViewportLodTier(zoom.value) !== 'detail'
+const currentNodeObj = computed<AdventureWorldNode | null>(
+  () => props.graph?.nodesById.get(props.currentNodeId) ?? null
 );
 
-const pinInverseScale = computed<number>(() => {
-  const safeZoom = Math.max(zoom.value, effectiveMinZoom.value);
-  return Math.min(Math.max(1 / safeZoom, MIN_PIN_INVERSE_SCALE), MAX_PIN_INVERSE_SCALE);
-});
+const isInsideCaveOrMountain = computed<boolean>(
+  () => !props.isMoving && isCaveOrMountainNode(currentNodeObj.value)
+);
+
+const isOrbitBeaconActive = computed<boolean>(
+  () =>
+    isInsideCaveOrMountain.value ||
+    (!props.isParked && selectViewportLodTier(zoom.value) !== 'detail')
+);
+
+const poiLabelZoomScale = computed<number>(() =>
+  computePoiLabelZoomScale(zoom.value, effectiveMinZoom.value)
+);
 
 const worldTransformStyle = computed(() => ({
   width: `${worldWidthPx.value}px`,
   height: `${worldHeightPx.value}px`,
   transform: `translate3d(${panX.value}px, ${panY.value}px, 0) scale(${zoom.value})`,
-  '--adventure-pin-scale': String(pinInverseScale.value),
+  '--poi-label-zoom-scale': String(poiLabelZoomScale.value),
   '--adventure-player-scale': String(playerBeaconScale.value)
 }));
 
@@ -186,16 +215,23 @@ const playerTokenStyle = computed(() => ({
   opacity: props.playerOpacity
 }));
 
-const playerSpriteSrc = computed<string>(() => {
-  const mode = resolvePlayerMotionMode({
+const playerMotionMode = computed<PlayerMotionMode>(() =>
+  resolvePlayerMotionMode({
     isHunting: props.isHunting,
     isMoving: props.isMoving,
     isFlying: props.isFlying,
     isSurfing: props.isSurfing,
     hasBike: props.hasBike
-  });
-  return resolvePlayerSpriteUrl(mode, props.playerDirection, props.walkFrame);
-});
+  })
+);
+
+const playerSpriteSrc = computed<string>(() =>
+  resolvePlayerSpriteUrl(playerMotionMode.value, props.playerDirection, props.walkFrame)
+);
+
+const playerSpriteImgStyle = computed(() => ({
+  '--adventure-sprite-mode-scale': String(resolvePlayerSpriteScale(playerMotionMode.value))
+}));
 
 const playerSpriteAlt = computed<string>(() => {
   if (props.isHunting) return 'Cazando';
@@ -209,6 +245,40 @@ const visibleBuildingHotspots = computed<readonly AdventureBuildingHotspot[]>(()
   if (props.isMoving || props.isHunting || props.isPlanning) return [];
   return props.buildingHotspots;
 });
+
+const offscreenPointer = computed<OffscreenPointerState>(() => {
+  if (
+    props.isMoving ||
+    props.isHunting ||
+    !props.currentNodeId ||
+    viewportWidth.value <= 0 ||
+    viewportHeight.value <= 0
+  ) {
+    return { visible: false, screenX: 0, screenY: 0, angleDeg: 0 };
+  }
+  const playerLocalX = props.playerPixelX * zoom.value + panX.value;
+  const playerLocalY = props.playerPixelY * zoom.value + panY.value;
+  return computeOffscreenPlayerPointer(
+    playerLocalX,
+    playerLocalY,
+    {
+      left: 0,
+      top: 0,
+      width: viewportWidth.value,
+      height: viewportHeight.value
+    },
+    OFFSCREEN_POINTER_MARGIN_PX
+  );
+});
+
+const offscreenPointerAnchorStyle = computed(() => ({
+  left: `${offscreenPointer.value.screenX}px`,
+  top: `${offscreenPointer.value.screenY}px`
+}));
+
+const offscreenPointerSvgStyle = computed(() => ({
+  transform: `rotate(${offscreenPointer.value.angleDeg}deg)`
+}));
 
 function buildCurrentRenderLayers(): DirtyRectRenderLayers {
   return buildStudioRenderLayers(store);
@@ -375,7 +445,8 @@ function followWorldPoint(
   worldX: number,
   worldY: number,
   playerOpacity?: number,
-  spriteSrc?: string
+  spriteSrc?: string,
+  spriteModeScale?: number
 ): void {
   const dest = computeCenteredCamera(worldX, worldY, zoom.value);
   suppressNextCameraWatchComposite = true;
@@ -391,12 +462,16 @@ function followWorldPoint(
       playerTokenRef.value.style.opacity = String(playerOpacity);
     }
   }
-  if (
-    spriteSrc &&
-    playerSpriteImgRef.value &&
-    playerSpriteImgRef.value.getAttribute('src') !== spriteSrc
-  ) {
-    playerSpriteImgRef.value.src = spriteSrc;
+  if (playerSpriteImgRef.value) {
+    if (spriteSrc && playerSpriteImgRef.value.getAttribute('src') !== spriteSrc) {
+      playerSpriteImgRef.value.src = spriteSrc;
+    }
+    if (spriteModeScale !== undefined) {
+      playerSpriteImgRef.value.style.setProperty(
+        '--adventure-sprite-mode-scale',
+        String(spriteModeScale)
+      );
+    }
   }
 
   cancelScheduledComposite();
@@ -527,7 +602,6 @@ function handleWheel(event: WheelEvent): void {
 
 function handlePointerDown(event: PointerEvent): void {
   didDragMove = false;
-  suppressNextBoxClick = false;
   if (props.isMoving || props.isHunting) return;
   const target = event.target as HTMLElement | null;
   if (target?.closest('button') || target?.closest('#player-token')) return;
@@ -608,7 +682,6 @@ function handlePointerUp(event: PointerEvent): void {
   if (activePointers.size === 0) {
     isPanning.value = false;
     if (didDragMove) {
-      suppressNextBoxClick = true;
       queueMicrotask(() => {
         didDragMove = false;
       });
@@ -616,23 +689,99 @@ function handlePointerUp(event: PointerEvent): void {
   }
 }
 
+function findPoiCardElement(target: EventTarget | null): HTMLElement | null {
+  if (!(target instanceof HTMLElement)) return null;
+  return target.querySelector<HTMLElement>('.adventure-poi-pin-card');
+}
+
+function animatePoiCardScale(
+  card: HTMLElement | null,
+  targetScale: number,
+  enlarging: boolean
+): void {
+  if (!card) return;
+  gsap.to(card, {
+    scale: targetScale,
+    duration: enlarging ? POI_ENLARGE_DURATION_SEC : POI_RESTORE_DURATION_SEC,
+    ease: enlarging ? 'back.out(1.6)' : 'power2.out',
+    overwrite: 'auto'
+  });
+}
+
+function cancelPoiLongPress(): void {
+  poiLongPressTimer?.kill();
+  poiLongPressTimer = null;
+  if (longPressActiveCardEl) {
+    animatePoiCardScale(longPressActiveCardEl, 1, false);
+    longPressActiveCardEl = null;
+  }
+  if (longPressActivePoiId !== null && enlargedPoiId.value === longPressActivePoiId) {
+    enlargedPoiId.value = null;
+  }
+  longPressActivePoiId = null;
+}
+
+function handlePoiMouseEnter(poiId: DisplayText, event: MouseEvent): void {
+  const card = findPoiCardElement(event.currentTarget);
+  if (!card) return;
+  enlargedPoiId.value = poiId;
+  animatePoiCardScale(card, POI_HOVER_SCALE, true);
+}
+
+function handlePoiMouseLeave(poiId: DisplayText, event: MouseEvent): void {
+  const card = findPoiCardElement(event.currentTarget);
+  animatePoiCardScale(card, 1, false);
+  if (enlargedPoiId.value === poiId) {
+    enlargedPoiId.value = null;
+  }
+}
+
+function handlePoiPointerDown(poiId: DisplayText, event: PointerEvent): void {
+  if (event.pointerType !== 'touch' && event.pointerType !== 'pen') return;
+  cancelPoiLongPress();
+  const card = findPoiCardElement(event.currentTarget);
+  if (!card) return;
+  poiLongPressTimer = gsap.delayedCall(POI_LONG_PRESS_DELAY_SEC, () => {
+    poiLongPressTimer = null;
+    longPressActivePoiId = poiId;
+    longPressActiveCardEl = card;
+    enlargedPoiId.value = poiId;
+    animatePoiCardScale(card, POI_LONG_PRESS_SCALE, true);
+  });
+}
+
+function handlePoiPointerRelease(poiId: DisplayText, event: PointerEvent): void {
+  if (event.pointerType !== 'touch' && event.pointerType !== 'pen') return;
+  poiLongPressTimer?.kill();
+  poiLongPressTimer = null;
+  if (longPressActivePoiId === poiId) {
+    suppressNextPoiClickId = poiId;
+    queueMicrotask(() => {
+      if (suppressNextPoiClickId === poiId) {
+        suppressNextPoiClickId = null;
+      }
+    });
+    animatePoiCardScale(longPressActiveCardEl, 1, false);
+    longPressActiveCardEl = null;
+    longPressActivePoiId = null;
+    if (enlargedPoiId.value === poiId) {
+      enlargedPoiId.value = null;
+    }
+  }
+}
+
 function handlePoiClick(poiId: DisplayText): void {
+  if (suppressNextPoiClickId === poiId) {
+    suppressNextPoiClickId = null;
+    return;
+  }
   if (didDragMove || props.isMoving || props.isHunting) return;
   emit('select-poi', poiId);
 }
 
-function handlePlayerTokenClick(): void {
+function handleFocusPlayerClick(): void {
   if (didDragMove || props.isMoving || props.isHunting || !props.currentNodeId) return;
-  emit('select-poi', props.currentNodeId);
-}
-
-function handleCurrentLocationBoxClick(): void {
-  const wasDrag = didDragMove || suppressNextBoxClick;
-  suppressNextBoxClick = false;
-  if (wasDrag || props.isMoving || props.isHunting || props.isParked || !props.currentNodeId) {
-    return;
-  }
-  emit('select-poi', props.currentNodeId);
+  emit('focus-player');
 }
 
 function handleBuildingHotspotClick(hotspot: AdventureBuildingHotspot): void {
@@ -674,6 +823,7 @@ interface AdventureHotspotClassMap {
   readonly 'is-gym_battle': boolean;
   readonly 'is-league_challenge': boolean;
   readonly 'is-shop': boolean;
+  readonly 'is-underground_warp': boolean;
 }
 
 function getHotspotClass(hotspot: AdventureBuildingHotspot): AdventureHotspotClassMap {
@@ -681,7 +831,8 @@ function getHotspotClass(hotspot: AdventureBuildingHotspot): AdventureHotspotCla
     'is-heal': hotspot.actionKind === 'heal',
     'is-gym_battle': hotspot.actionKind === 'gym_battle',
     'is-league_challenge': hotspot.actionKind === 'league_challenge',
-    'is-shop': hotspot.actionKind === 'shop'
+    'is-shop': hotspot.actionKind === 'shop',
+    'is-underground_warp': hotspot.actionKind === 'underground_warp'
   };
 }
 
@@ -697,7 +848,22 @@ function getPinClass(node: AdventureWorldNode): AdventurePoiPinClassMap {
   };
 }
 
+function emitCameraSnapshot(): void {
+  if (viewportWidth.value <= 0 || viewportHeight.value <= 0) return;
+  const rect = viewportRectCache.get();
+  emit('camera-change', {
+    panX: panX.value,
+    panY: panY.value,
+    zoom: zoom.value,
+    viewportLeft: rect?.left ?? 0,
+    viewportTop: rect?.top ?? 0,
+    viewportWidth: viewportWidth.value,
+    viewportHeight: viewportHeight.value
+  });
+}
+
 watch([panX, panY, zoom, viewportWidth, viewportHeight], () => {
+  emitCameraSnapshot();
   if (suppressNextCameraWatchComposite) {
     suppressNextCameraWatchComposite = false;
     return;
@@ -737,12 +903,30 @@ watch(
   }
 );
 
+function handleDocumentVisibilityChange(): void {
+  if (typeof document === 'undefined') return;
+  if (document.hidden) {
+    cancelScheduledPrewarm();
+    cancelScheduledComposite();
+    return;
+  }
+  if (isViewActive && store.continentMap) {
+    scheduleViewportComposite();
+    scheduleBackgroundPrewarm();
+  }
+}
+
 onMounted(() => {
   isViewActive = true;
+  if (typeof document !== 'undefined') {
+    document.addEventListener('visibilitychange', handleDocumentVisibilityChange);
+  }
   measureViewportSize();
+  emitCameraSnapshot();
   if (typeof globalThis.ResizeObserver === 'function' && viewportRef.value) {
     viewportResizeObserver = new globalThis.ResizeObserver(() => {
       measureViewportSize();
+      emitCameraSnapshot();
       scheduleViewportComposite();
     });
     viewportResizeObserver.observe(viewportRef.value);
@@ -752,12 +936,19 @@ onMounted(() => {
 
 onActivated(() => {
   isViewActive = true;
+  if (typeof document !== 'undefined') {
+    document.addEventListener('visibilitychange', handleDocumentVisibilityChange);
+  }
   measureViewportSize();
   syncFullMapIntoChunkEngine();
 });
 
 onDeactivated(() => {
   isViewActive = false;
+  if (typeof document !== 'undefined') {
+    document.removeEventListener('visibilitychange', handleDocumentVisibilityChange);
+  }
+  cancelPoiLongPress();
   activeCameraTween?.kill();
   activeCameraTween = null;
   releaseCanvasVram();
@@ -765,6 +956,10 @@ onDeactivated(() => {
 
 onUnmounted(() => {
   isViewActive = false;
+  if (typeof document !== 'undefined') {
+    document.removeEventListener('visibilitychange', handleDocumentVisibilityChange);
+  }
+  cancelPoiLongPress();
   activeCameraTween?.kill();
   activeCameraTween = null;
   viewportResizeObserver?.disconnect();
@@ -852,38 +1047,6 @@ defineExpose({
         </template>
       </svg>
 
-      <!-- Clickable Current City / Route Box Hitbox When Zoomed Out -->
-      <div
-        v-if="
-          !props.isParked &&
-          !props.isMoving &&
-          !props.isHunting &&
-          props.currentLocationBoxes.length > 0
-        "
-        class="adventure-current-box-layer"
-      >
-        <div
-          v-for="(box, boxIdx) in props.currentLocationBoxes"
-          :id="`current-location-box-${boxIdx}`"
-          :key="`cur-box-${boxIdx}-${box.x}-${box.y}`"
-          role="button"
-          tabindex="0"
-          data-gsap-custom-hover="true"
-          class="adventure-current-box-hitbox"
-          :style="{
-            left: `${box.x * CANVAS_TILE_SIZE}px`,
-            top: `${box.y * CANVAS_TILE_SIZE}px`,
-            width: `${box.w * CANVAS_TILE_SIZE}px`,
-            height: `${box.h * CANVAS_TILE_SIZE}px`
-          }"
-          aria-label="Volver a centrar en la ubicación actual de Red"
-          title="Tocar para centrar en la ubicación actual"
-          @click="handleCurrentLocationBoxClick"
-          @keydown.enter.prevent="handleCurrentLocationBoxClick"
-          @keydown.space.prevent="handleCurrentLocationBoxClick"
-        />
-      </div>
-
       <!-- Compact POI Pins -->
       <div id="nodes-container" class="adventure-poi-layer">
         <button
@@ -894,17 +1057,25 @@ defineExpose({
           type="button"
           data-gsap-custom-hover="true"
           class="adventure-poi-pin"
-          :class="getPinClass(node)"
+          :class="[getPinClass(node), { 'is-enlarged': enlargedPoiId === node.id }]"
           :style="{ left: `${node.pixelX}px`, top: `${node.pixelY}px` }"
           @click.stop="handlePoiClick(node.id)"
+          @mouseenter="handlePoiMouseEnter(node.id, $event)"
+          @mouseleave="handlePoiMouseLeave(node.id, $event)"
+          @pointerdown="handlePoiPointerDown(node.id, $event)"
+          @pointerup="handlePoiPointerRelease(node.id, $event)"
+          @pointercancel="handlePoiPointerRelease(node.id, $event)"
+          @pointerleave="handlePoiPointerRelease(node.id, $event)"
         >
-          <span>{{ props.discoveredSet.has(node.id) ? node.name : '???' }}</span>
-          <span
-            v-if="props.discoveredSet.has(node.id) && (node.hasPokecenter || node.hasGym)"
-            class="adventure-poi-pin-services"
-          >
-            <span v-if="node.hasPokecenter" class="emoji" title="Centro Pokémon">🏥</span>
-            <span v-if="node.hasGym" class="emoji" title="Gimnasio">🏟️</span>
+          <span class="adventure-poi-pin-card" :class="getPinClass(node)">
+            <span>{{ props.discoveredSet.has(node.id) ? node.name : '???' }}</span>
+            <span
+              v-if="props.discoveredSet.has(node.id) && (node.hasPokecenter || node.hasGym)"
+              class="adventure-poi-pin-services"
+            >
+              <span v-if="node.hasPokecenter" class="emoji" title="Centro Pokémon">🏥</span>
+              <span v-if="node.hasGym" class="emoji" title="Gimnasio">🏟️</span>
+            </span>
           </span>
         </button>
       </div>
@@ -940,13 +1111,13 @@ defineExpose({
         id="player-token"
         ref="playerTokenRef"
         class="adventure-player-token"
-        :class="{ 'is-recenter-clickable': !props.isMoving && !props.isHunting && !props.isParked }"
         :style="playerTokenStyle"
-        @click.stop="handlePlayerTokenClick"
       >
         <div
           class="adventure-player-scaler"
-          :class="{ 'is-continent-beacon': isOrbitBeaconActive }"
+          :class="{
+            'is-continent-beacon': isOrbitBeaconActive
+          }"
         >
           <div
             v-if="props.activeCompanion !== 'none'"
@@ -962,19 +1133,59 @@ defineExpose({
               draggable="false"
             />
           </div>
-          <div id="player-sprite">
-            <img
-              ref="playerSpriteImgRef"
-              :src="playerSpriteSrc"
-              :alt="playerSpriteAlt"
-              class="adventure-sprite-img"
-              width="44"
-              height="44"
-              draggable="false"
-            />
-          </div>
+          <button
+            id="btn-focus-red-sprite"
+            type="button"
+            data-gsap-custom-hover="true"
+            class="adventure-player-focus-btn"
+            :class="{ 'is-interactive': !props.isMoving && !props.isHunting }"
+            title="Centrar cámara en Red"
+            aria-label="Centrar cámara en Red"
+            @click.stop="handleFocusPlayerClick"
+          >
+            <span id="player-sprite" class="adventure-player-sprite-wrap">
+              <img
+                ref="playerSpriteImgRef"
+                :src="playerSpriteSrc"
+                :alt="playerSpriteAlt"
+                :style="playerSpriteImgStyle"
+                class="adventure-sprite-img"
+                width="44"
+                height="44"
+                draggable="false"
+              />
+            </span>
+          </button>
         </div>
       </div>
+    </div>
+
+    <!-- Off-Screen Red Pointer Indicator -->
+    <div
+      v-if="offscreenPointer.visible"
+      class="adventure-offscreen-pointer-anchor"
+      :style="offscreenPointerAnchorStyle"
+    >
+      <button
+        id="btn-offscreen-player-pointer"
+        v-gsap-hover="'button'"
+        type="button"
+        class="adventure-offscreen-pointer-btn"
+        title="Volver a la ubicación de Red"
+        aria-label="Volver a la ubicación de Red"
+        @click.stop="handleFocusPlayerClick"
+      >
+        <svg
+          class="adventure-offscreen-pointer-svg"
+          :style="offscreenPointerSvgStyle"
+          viewBox="0 0 28 28"
+          width="28"
+          height="28"
+          aria-hidden="true"
+        >
+          <polygon points="26,14 4,4 9,14 4,24" />
+        </svg>
+      </button>
     </div>
 
     <!-- Atmospheric Overlays -->
@@ -1072,29 +1283,6 @@ defineExpose({
   pointer-events: none;
 }
 
-.adventure-current-box-layer {
-  position: absolute;
-  z-index: calc(var(--z-map-floor) + 1);
-  inset: 0;
-  pointer-events: none;
-}
-
-.adventure-current-box-hitbox {
-  position: absolute;
-  border: 3px dashed color-mix(in sRGB, var(--amber-400) 70%, transparent);
-  border-radius: $radius-lg;
-  background-color: color-mix(in sRGB, var(--amber-400) 10%, transparent);
-  pointer-events: auto;
-  cursor: pointer;
-
-  &:hover,
-  &:focus-visible {
-    background-color: color-mix(in sRGB, var(--amber-400) 20%, transparent);
-    border-color: var(--amber-300);
-    outline: none;
-  }
-}
-
 .adventure-poi-layer {
   position: absolute;
   z-index: calc(var(--z-map-floor) + 2);
@@ -1105,6 +1293,35 @@ defineExpose({
 .adventure-poi-pin {
   position: absolute;
   display: inline-flex;
+  padding: 0;
+  border: none;
+  background: transparent;
+  transform: translate3d(-50%, -195%, 0) Scale(var(--poi-label-zoom-scale, 1));
+  transform-origin: center bottom;
+  pointer-events: auto;
+  cursor: pointer;
+
+  &.is-route-stop {
+    transform: translate3d(-50%, -165%, 0) Scale(calc(var(--poi-label-zoom-scale, 1) * 0.9));
+  }
+
+  &.is-enlarged,
+  &:hover,
+  &:focus-visible {
+    z-index: calc(var(--z-base) + 25);
+    outline: none;
+  }
+
+  &.is-enlarged .adventure-poi-pin-card,
+  &:hover .adventure-poi-pin-card,
+  &:focus-visible .adventure-poi-pin-card {
+    filter: Brightness(1.14);
+    border-color: var(--amber-300);
+  }
+}
+
+.adventure-poi-pin-card {
+  display: inline-flex;
   align-items: center;
   gap: $spacing-2xs;
   padding: $spacing-2xs $spacing-xs;
@@ -1114,21 +1331,11 @@ defineExpose({
   color: var(--white);
   font-size: var(--font-12);
   font-weight: $font-weight-extrabold;
-  transform: translate3d(-50%, -195%, 0) Scale(var(--adventure-pin-scale, 1));
   transform-origin: center bottom;
   letter-spacing: 0.02em;
   white-space: nowrap;
-  pointer-events: auto;
-  cursor: pointer;
   box-shadow: var(--shadow-card);
-
-  &:hover,
-  &:focus-visible {
-    z-index: calc(var(--z-base) + 5);
-    filter: Brightness(1.14);
-    border-color: var(--amber-300);
-    outline: none;
-  }
+  will-change: transform;
 
   &.is-primary {
     background-color: var(--blue-500);
@@ -1139,7 +1346,6 @@ defineExpose({
     padding: 2px $spacing-xs;
     background-color: color-mix(in sRGB, var(--slate-900) 88%, transparent);
     font-size: var(--font-10);
-    transform: translate3d(-50%, -165%, 0) Scale(calc(var(--adventure-pin-scale, 1) * 0.8));
     border-color: var(--emerald-400);
   }
 
@@ -1217,6 +1423,11 @@ defineExpose({
     background-color: color-mix(in sRGB, var(--sky) 20%, transparent);
     border-color: var(--sky);
   }
+
+  &.is-underground_warp {
+    background-color: color-mix(in sRGB, var(--purple-600) 22%, transparent);
+    border-color: var(--purple-400);
+  }
 }
 
 .adventure-building-badge {
@@ -1285,11 +1496,72 @@ defineExpose({
   transform: translate3d(-50%, -65%, 0);
   pointer-events: none;
   will-change: transform;
+}
 
-  &.is-recenter-clickable {
+.adventure-player-focus-btn {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  padding: 0;
+  border: none;
+  border-radius: $radius-full;
+  background: transparent;
+  pointer-events: none;
+  cursor: default;
+
+  &:focus-visible {
+    outline: 3px solid var(--gold);
+    outline-offset: 2px;
+  }
+
+  &.is-interactive {
     pointer-events: auto;
     cursor: pointer;
   }
+}
+
+.adventure-player-sprite-wrap {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+}
+
+.adventure-offscreen-pointer-anchor {
+  position: absolute;
+  z-index: var(--z-map-ui);
+  transform: translate3d(-50%, -50%, 0);
+  pointer-events: none;
+}
+
+.adventure-offscreen-pointer-btn {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  padding: $spacing-xs;
+  border: 2px solid var(--gold);
+  border-radius: $radius-full;
+  background-color: color-mix(in sRGB, var(--slate-900) 90%, transparent);
+  inline-size: 2.75rem;
+  block-size: 2.75rem;
+  pointer-events: auto;
+  cursor: pointer;
+  box-shadow: var(--shadow-2xl);
+
+  &:focus-visible {
+    outline: 3px solid var(--white);
+    outline-offset: 2px;
+  }
+}
+
+.adventure-offscreen-pointer-svg {
+  display: block;
+  inline-size: 1.5rem;
+  block-size: 1.5rem;
+  fill: var(--red);
+  stroke: var(--gold);
+  stroke-width: 2.2;
+  stroke-linejoin: round;
+  filter: Drop-Shadow(0 2px 4px color-mix(in sRGB, var(--darker) 75%, transparent));
 }
 
 .adventure-player-scaler {
@@ -1324,6 +1596,8 @@ defineExpose({
 
 .adventure-sprite-img {
   display: block;
+  transform: Scale(var(--adventure-sprite-mode-scale, 1));
+  transform-origin: center bottom;
   inline-size: auto;
   block-size: 44px;
   aspect-ratio: 1 / 1;
@@ -1333,6 +1607,7 @@ defineExpose({
   -webkit-user-drag: none;
 
   &.is-companion {
+    transform: none;
     block-size: 30px;
   }
 }

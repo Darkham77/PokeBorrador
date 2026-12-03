@@ -57,7 +57,8 @@ const ADVENTURE_BUILDING_ACTION_KINDS = [
   'daycare',
   'bike_shop',
   'safari_gate',
-  'landmark_info'
+  'landmark_info',
+  'underground_warp'
 ] as const;
 export type AdventureBuildingActionKind = (typeof ADVENTURE_BUILDING_ACTION_KINDS)[number];
 
@@ -68,6 +69,13 @@ const ADVENTURE_HUNT_SURFACES = ['tall_grass', 'water'] as const;
 export type AdventureHuntSurface = (typeof ADVENTURE_HUNT_SURFACES)[number];
 
 export type AdventureInventoryState = Record<AdventureHmId, boolean>;
+
+export interface CavePortalAnchor {
+  readonly mouthX: number;
+  readonly mouthY: number;
+  readonly mouthPixelX: number;
+  readonly mouthPixelY: number;
+}
 
 export interface AdventureWorldNode {
   readonly id: DisplayText;
@@ -94,6 +102,9 @@ export interface AdventureWorldNode {
   readonly hasWaterHunt: boolean;
   readonly waterHuntTiles: readonly RouteWaypoint[];
   readonly urbanLayout?: SettlementLayoutResult;
+  readonly routeHotspots?: readonly AdventureBuildingHotspot[];
+  readonly portalAnchorsByNeighbor?: Readonly<Record<DisplayText, CavePortalAnchor>>;
+  readonly isUnifiedCaveMassif?: boolean;
 }
 
 export interface AdventureWorldEdge {
@@ -189,6 +200,8 @@ export interface AdventureBuildingHotspot {
   readonly pixelH: number;
   readonly doorPixelX: number;
   readonly doorPixelY: number;
+  readonly warpTargetNodeId?: DisplayText;
+  readonly requiresHm?: AdventureHmId | null;
 }
 
 export interface BuildingInteractionEvent {

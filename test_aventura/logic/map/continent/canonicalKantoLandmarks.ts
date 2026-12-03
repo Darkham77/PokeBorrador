@@ -48,11 +48,8 @@ const LANDMARK_TUNING = {
   ceruleanCanalHorizMinY: 56,
   ceruleanCanalHorizMaxY: 58,
   ceruleanCanalVertMaxX: 204,
-  ceruleanCanalVertMinY: 45,
-  ceruleanPadMinX: 200,
-  ceruleanPadMaxX: 204,
-  ceruleanPadMinY: 42,
-  ceruleanPadMaxY: 44,
+  ceruleanMoatWallWidth: 3,
+  ceruleanCliffNorthScan: 4,
   diglettNorthBoxMinX: 105,
   diglettNorthBoxMaxX: 118,
   diglettNorthBoxMinY: 70,
@@ -101,15 +98,60 @@ const LANDMARK_TUNING = {
   r15LedgeMaxX: 290,
   r15LedgeY: 297,
   r15GrassMinY: 295,
-  r15GrassMaxY: 296
+  r15GrassMaxY: 296,
+  ugHouseW: 4,
+  ugHouseH: 4,
+  ugNorthX: 236,
+  ugNorthY: 128,
+  ugSouthX: 235,
+  ugSouthY: 187,
+  ugWestX: 188,
+  ugWestY: 151,
+  ugEastX: 267,
+  ugEastY: 151,
+  r16FlyHouseX: 126,
+  r16FlyHouseY: 144,
+  r16FlyHouseW: 5,
+  r16FlyHouseH: 4,
+  r16DetourMinX: 125,
+  r16DetourMaxX: 147,
+  r16DetourMinY: 143,
+  r16DetourFenceY: 152,
+  r16DetourRoadY: 149,
+  r16DetourGapX: 144,
+  r16SnorlaxX: 138,
+  r16SnorlaxY: 158,
+  r16SnorlaxSouthBarrierMaxY: 167,
+  r16GrassMinX: 134,
+  r16GrassMaxX: 139,
+  r16GrassMinY: 145,
+  r16GrassMaxY: 147,
+  r2EastHouseW: 4,
+  r2EastHouseH: 4,
+  r2EastTrailX: 111,
+  r2MrMimeX: 112,
+  r2MrMimeY: 87,
+  r2OaksAideX: 112,
+  r2OaksAideY: 98,
+  r16CeladonBoulderStartX: 145,
+  r16RoadTrimMinX: 135,
+  r16RoadTrimMaxX: 147,
+  r16RoadPaintMinX: 134,
+  r16RoadPaintMaxX: 148,
+  r2EastTrailStartY: 82
 } as const;
 
+const CUTTABLE_TREE = 'poke_tree_cuttable.png';
+
 const WHITE_FENCE_H = 'poke_fence_white_h_mid.png';
-const WHITE_FENCE_V = 'poke_fence_white_v_right.png';
+const WHITE_FENCE_V_LEFT = 'poke_fence_white_v_left.png';
+const WHITE_FENCE_V_RIGHT = 'poke_fence_white_v_right.png';
 const WHITE_FENCE_TL = 'poke_fence_white_corner_tl.png';
 const WHITE_FENCE_TR = 'poke_fence_white_corner_tr.png';
 const WHITE_FENCE_BL = 'poke_fence_white_corner_bl.png';
 const WHITE_FENCE_BR = 'poke_fence_white_corner_br.png';
+const WHITE_FENCE_GATE_L = 'poke_fence_white_gate_post_l.png';
+const WHITE_FENCE_GATE_R = 'poke_fence_white_gate_post_r.png';
 const RED_FLOWER = 'poke_flowers_red.png';
 const WOOD_SIGN = 'poke_signpost_wood.png';
 const BROWN_BOULDER = 'poke_rock_boulder_brown_large.png';
@@ -320,19 +362,22 @@ function paintClosedWhitePen(
   );
   for (let x = minX + 1; x < maxX; x++) {
     props.push({ type: 'fence_h', x, y: minY, prefabFile: WHITE_FENCE_H });
-    const inDoorGap =
-      doorGapMinX !== undefined &&
-      doorGapMaxX !== undefined &&
-      x >= doorGapMinX &&
-      x <= doorGapMaxX;
+    const hasDoorGap = doorGapMinX !== undefined && doorGapMaxX !== undefined;
+    const inDoorGap = hasDoorGap && x >= doorGapMinX && x <= doorGapMaxX;
     if (!inDoorGap) {
-      props.push({ type: 'fence_h', x, y: maxY, prefabFile: WHITE_FENCE_H });
+      const botFile =
+        hasDoorGap && x === doorGapMinX - 1
+          ? WHITE_FENCE_GATE_L
+          : hasDoorGap && x === doorGapMaxX + 1
+            ? WHITE_FENCE_GATE_R
+            : WHITE_FENCE_H;
+      props.push({ type: 'fence_h', x, y: maxY, prefabFile: botFile });
     }
   }
   for (let y = minY + 1; y < maxY; y++) {
     props.push(
-      { type: 'fence_v', x: minX, y, prefabFile: WHITE_FENCE_V },
-      { type: 'fence_v', x: maxX, y, prefabFile: WHITE_FENCE_V }
+      { type: 'fence_v', x: minX, y, prefabFile: WHITE_FENCE_V_LEFT },
+      { type: 'fence_v', x: maxX, y, prefabFile: WHITE_FENCE_V_RIGHT }
     );
   }
 }
@@ -359,6 +404,31 @@ function dressCeruleanCaveCanalAndLanding(ctx: KantoTerrainFeatureContext): bool
   if (!cave) return false;
   const T = LANDMARK_TUNING;
 
+  // Compact 3x2 dry landing apron directly in front of Cerulean Cave's doorway
+  const apronMinX = cave.gridX - 1;
+  const apronMaxX = cave.gridX + 1;
+  const apronMinY = cave.gridY + 1;
+  const apronMaxY = cave.gridY + 2;
+  const moatMinX = apronMinX - T.ceruleanMoatWallWidth;
+  const moatMaxX = apronMaxX + T.ceruleanMoatWallWidth;
+  const moatNorthY = cave.gridY - T.ceruleanCliffNorthScan;
+
+  // Ensure the northern cliff face directly behind the 3x2 apron is solid elevated rock (zero dry-grass gap)
+  for (let y = cave.gridY - 1; y <= cave.gridY; y++) {
+    for (let x = apronMinX; x <= apronMaxX; x++) {
+      const row = ctx.continent.heightmap[y] as number[] | undefined;
+      if (row && x >= 0 && x < row.length && (row[x] ?? 0) === 0) {
+        row[x] = 1;
+      }
+      const cell = ctx.continent.cells[y]?.[x];
+      if (cell && cell.elevation === 0) {
+        (cell as { elevation: number }).elevation = 1;
+      }
+      setTerrainCell(ctx.continent, x, y, 'grass');
+      ctx.pathGrid[y]![x] = false;
+    }
+  }
+
   paintMassifPaletteRect(
     ctx,
     T.ceruleanMassifMinX,
@@ -368,13 +438,7 @@ function dressCeruleanCaveCanalAndLanding(ctx: KantoTerrainFeatureContext): bool
     'gray'
   );
 
-  pruneRectEntities(
-    ctx,
-    T.ceruleanPadMinX - 2,
-    T.ceruleanCanalEastX,
-    T.ceruleanPadMinY,
-    T.ceruleanCanalHorizMaxY + 1
-  );
+  pruneRectEntities(ctx, moatMinX, T.ceruleanCanalEastX, moatNorthY, T.ceruleanCanalHorizMaxY + 1);
 
   // Continuous U-shaped Surf canal linking Route 24 west canal -> south-west -> north around Cerulean Cave's pad
   for (let y = T.ceruleanCanalHorizMinY; y <= T.ceruleanCanalHorizMaxY; y++) {
@@ -384,43 +448,38 @@ function dressCeruleanCaveCanalAndLanding(ctx: KantoTerrainFeatureContext): bool
       ctx.pathGrid[y]![x] = false;
     }
   }
-  for (let y = T.ceruleanCanalVertMinY; y <= T.ceruleanCanalHorizMaxY; y++) {
+  for (let y = apronMaxY + 1; y <= T.ceruleanCanalHorizMaxY; y++) {
     for (let x = T.ceruleanCanalWestX; x <= T.ceruleanCanalVertMaxX; x++) {
       if ((ctx.continent.heightmap[y]?.[x] ?? 0) > 0) continue;
       setTerrainCell(ctx.continent, x, y, 'water');
       ctx.pathGrid[y]![x] = false;
     }
   }
-  for (let y = T.ceruleanCanalVertMinY; y <= T.ceruleanCanalVertMinY + 2; y++) {
-    for (let x = T.ceruleanPadMinX - 2; x <= T.ceruleanPadMaxX + 2; x++) {
+
+  // Extend west, east, and south water moat walls flush into the northern mountain cliff (zero dry grass gap!)
+  for (let y = moatNorthY; y <= apronMaxY + 3; y++) {
+    for (let x = moatMinX; x <= moatMaxX; x++) {
+      const insideApron = x >= apronMinX && x <= apronMaxX && y >= apronMinY && y <= apronMaxY;
+      if (insideApron) continue;
       if ((ctx.continent.heightmap[y]?.[x] ?? 0) === 0) {
         setTerrainCell(ctx.continent, x, y, 'water');
         ctx.pathGrid[y]![x] = false;
       }
     }
   }
-  for (let y = T.ceruleanPadMinY; y <= T.ceruleanPadMaxY; y++) {
-    for (const mx of [
-      T.ceruleanPadMinX - 2,
-      T.ceruleanPadMinX - 1,
-      T.ceruleanPadMaxX + 1,
-      T.ceruleanPadMaxX + 2
-    ]) {
-      if ((ctx.continent.heightmap[y]?.[mx] ?? 0) === 0) {
-        setTerrainCell(ctx.continent, mx, y, 'water');
-        ctx.pathGrid[y]![mx] = false;
-      }
-    }
-    for (let x = T.ceruleanPadMinX; x <= T.ceruleanPadMaxX; x++) {
+
+  // Paint the isolated 3x2 dry landing apron right in front of the cave mouth
+  for (let y = apronMinY; y <= apronMaxY; y++) {
+    for (let x = apronMinX; x <= apronMaxX; x++) {
       setTerrainCell(ctx.continent, x, y, 'grass');
-      ctx.pathGrid[y]![x] =
-        x >= cave.gridX - 1 && x <= cave.gridX + 1 && y <= T.ceruleanPadMinY + 1;
+      ctx.pathGrid[y]![x] = y === apronMinY || x === cave.gridX;
     }
   }
+
   ctx.wildernessProps.push({
     type: 'signpost',
-    x: T.ceruleanPadMaxX,
-    y: T.ceruleanPadMinY + 1,
+    x: apronMaxX,
+    y: apronMaxY,
     prefabFile: WOOD_SIGN
   });
   return true;
@@ -742,8 +801,474 @@ function dressRoute13And15CoastalFeatures(ctx: KantoTerrainFeatureContext): void
   );
 }
 
+function paintOrthogonalPathSegment(
+  ctx: KantoTerrainFeatureContext,
+  x0: number,
+  y0: number,
+  x1: number,
+  y1: number
+): void {
+  const minX = Math.min(x0, x1);
+  const maxX = Math.max(x0, x1);
+  const minY = Math.min(y0, y1);
+  const maxY = Math.max(y0, y1);
+  for (let y = minY; y <= maxY; y++) {
+    for (let x = minX; x <= maxX; x++) {
+      if ((ctx.continent.heightmap[y]?.[x] ?? 0) > 0) continue;
+      setTerrainCell(ctx.continent, x, y, 'grass');
+      ctx.pathGrid[y]![x] = true;
+      ctx.tallGrassGrid[y]![x] = false;
+    }
+  }
+}
+
+interface UndergroundPortalSpec {
+  readonly id: string;
+  readonly name: string;
+  readonly pairId: string;
+  readonly targetId: string;
+  readonly isEntry: boolean;
+  readonly x: number;
+  readonly y: number;
+  readonly junctionId: string;
+  readonly spurEdgeId: string;
+  readonly spurName: string;
+  readonly spurWaypoints: readonly { readonly x: number; readonly y: number }[];
+}
+
+function placeUndergroundPortalHouse(
+  ctx: KantoTerrainFeatureContext,
+  spec: UndergroundPortalSpec
+): { readonly anchorX: number; readonly anchorY: number } {
+  const w = LANDMARK_TUNING.ugHouseW;
+  const h = LANDMARK_TUNING.ugHouseH;
+  const doorX = spec.x + 1;
+  const doorY = spec.y + h - 1;
+  const anchorY = doorY + 1;
+
+  pruneRectEntities(ctx, spec.x - 1, spec.x + w, spec.y - 1, anchorY + 1);
+  pruneLedgesInRect(ctx.ledges, spec.x - 1, spec.x + w, spec.y - 1, anchorY + 1);
+
+  for (let y = spec.y; y <= anchorY; y++) {
+    for (let x = spec.x; x < spec.x + w; x++) {
+      if ((ctx.continent.heightmap[y]?.[x] ?? 0) > 0) continue;
+      setTerrainCell(ctx.continent, x, y, 'grass');
+      ctx.pathGrid[y]![x] = false;
+    }
+  }
+
+  for (let i = 1; i < spec.spurWaypoints.length; i++) {
+    const prev = spec.spurWaypoints[i - 1]!;
+    const curr = spec.spurWaypoints[i]!;
+    pruneRectEntities(
+      ctx,
+      Math.min(prev.x, curr.x),
+      Math.max(prev.x, curr.x),
+      Math.min(prev.y, curr.y),
+      Math.max(prev.y, curr.y)
+    );
+    paintOrthogonalPathSegment(ctx, prev.x, prev.y, curr.x, curr.y);
+  }
+  ctx.pathGrid[anchorY]![doorX] = true;
+
+  ctx.pois.push({
+    id: spec.id,
+    name: spec.name,
+    type: 'water_landmark',
+    footprint: { width: w, height: h },
+    terrainPreference: 'flat_grass',
+    gridX: spec.x,
+    gridY: spec.y,
+    elevation: 0,
+    transitPairId: spec.pairId,
+    isTransitCaveEntry: spec.isEntry,
+    isTransitCaveExit: !spec.isEntry,
+    transitTargetId: spec.targetId,
+    urbanLayout: {
+      nodeId: spec.id,
+      roadMaterial: 'dirt',
+      buildings: [
+        {
+          id: `${spec.id}_bld`,
+          type: 'house',
+          x: spec.x,
+          y: spec.y,
+          width: w,
+          height: h,
+          doorX,
+          doorY,
+          prefabFile: 'house_pewter_slate.png'
+        }
+      ],
+      props: [{ type: 'signpost', x: spec.x + w, y: doorY, prefabFile: WOOD_SIGN }],
+      internalStreets: [{ x: doorX, y: anchorY }],
+      pavedPlazaCells: [],
+      curbs: []
+    }
+  });
+
+  ctx.edges.push({
+    id: spec.spurEdgeId,
+    name: spec.spurName,
+    fromNodeId: spec.junctionId,
+    toNodeId: spec.id,
+    routeType: 'road',
+    distance: Math.max(2, spec.spurWaypoints.length * 2),
+    waypoints: [...spec.spurWaypoints]
+  });
+
+  return { anchorX: doorX, anchorY };
+}
+
+function dressSaffronUndergroundPaths(ctx: KantoTerrainFeatureContext): void {
+  const T = LANDMARK_TUNING;
+  const nsEntry = placeUndergroundPortalHouse(ctx, {
+    id: 'underground_ns_entry',
+    name: 'Vía Subterránea Norte (Ruta 5)',
+    pairId: 'underground_ns',
+    targetId: 'underground_ns_exit',
+    isEntry: true,
+    x: T.ugNorthX,
+    y: T.ugNorthY,
+    junctionId: 'junction_r5_underground',
+    spurEdgeId: 'kanto_r5_underground_link',
+    spurName: 'Acceso Vía Subterránea (Ruta 5)',
+    spurWaypoints: [
+      { x: 230, y: 128 },
+      { x: 235, y: 128 },
+      { x: 235, y: 132 },
+      { x: T.ugNorthX + 1, y: T.ugNorthY + T.ugHouseH }
+    ]
+  });
+  const nsExit = placeUndergroundPortalHouse(ctx, {
+    id: 'underground_ns_exit',
+    name: 'Vía Subterránea Sur (Ruta 6)',
+    pairId: 'underground_ns',
+    targetId: 'underground_ns_entry',
+    isEntry: false,
+    x: T.ugSouthX,
+    y: T.ugSouthY,
+    junctionId: 'junction_r6_underground',
+    spurEdgeId: 'kanto_r6_underground_link',
+    spurName: 'Acceso Vía Subterránea (Ruta 6)',
+    spurWaypoints: [
+      { x: 230, y: 191 },
+      { x: T.ugSouthX + 1, y: T.ugSouthY + T.ugHouseH }
+    ]
+  });
+  ctx.edges.push({
+    id: 'edge_underground_ns',
+    name: 'Vía Subterránea Norte–Sur (Rutas 5–6)',
+    fromNodeId: 'underground_ns_entry',
+    toNodeId: 'underground_ns_exit',
+    routeType: 'mountain_pass',
+    routeTheme: 'mountain_tunnel',
+    distance: Math.abs(nsExit.anchorY - nsEntry.anchorY),
+    waypoints: [
+      { x: nsEntry.anchorX, y: nsEntry.anchorY },
+      { x: nsExit.anchorX, y: nsExit.anchorY }
+    ],
+    isTransitCaveWarp: true
+  });
+
+  const ewEntry = placeUndergroundPortalHouse(ctx, {
+    id: 'underground_ew_entry',
+    name: 'Vía Subterránea Oeste (Ruta 7)',
+    pairId: 'underground_ew',
+    targetId: 'underground_ew_exit',
+    isEntry: true,
+    x: T.ugWestX,
+    y: T.ugWestY,
+    junctionId: 'junction_r7_underground',
+    spurEdgeId: 'kanto_r7_underground_link',
+    spurName: 'Acceso Vía Subterránea (Ruta 7)',
+    spurWaypoints: [
+      { x: 189, y: 158 },
+      { x: T.ugWestX + 1, y: T.ugWestY + T.ugHouseH }
+    ]
+  });
+  const ewExit = placeUndergroundPortalHouse(ctx, {
+    id: 'underground_ew_exit',
+    name: 'Vía Subterránea Este (Ruta 8)',
+    pairId: 'underground_ew',
+    targetId: 'underground_ew_entry',
+    isEntry: false,
+    x: T.ugEastX,
+    y: T.ugEastY,
+    junctionId: 'junction_r8_underground',
+    spurEdgeId: 'kanto_r8_underground_link',
+    spurName: 'Acceso Vía Subterránea (Ruta 8)',
+    spurWaypoints: [
+      { x: 268, y: 158 },
+      { x: T.ugEastX + 1, y: T.ugEastY + T.ugHouseH }
+    ]
+  });
+  ctx.edges.push({
+    id: 'edge_underground_ew',
+    name: 'Vía Subterránea Este–Oeste (Rutas 7–8)',
+    fromNodeId: 'underground_ew_entry',
+    toNodeId: 'underground_ew_exit',
+    routeType: 'mountain_pass',
+    routeTheme: 'mountain_tunnel',
+    distance: Math.abs(ewExit.anchorX - ewEntry.anchorX),
+    waypoints: [
+      { x: ewEntry.anchorX, y: ewEntry.anchorY },
+      { x: ewExit.anchorX, y: ewExit.anchorY }
+    ],
+    isTransitCaveWarp: true
+  });
+}
+
+function dressRoute16FlyHouse(ctx: KantoTerrainFeatureContext): void {
+  const T = LANDMARK_TUNING;
+  const hx = T.r16FlyHouseX;
+  const hy = T.r16FlyHouseY;
+  const hw = T.r16FlyHouseW;
+  const hh = T.r16FlyHouseH;
+  const doorX = hx + 2;
+  const doorY = hy + hh - 1;
+  const anchorY = doorY + 1;
+
+  pruneRectEntities(ctx, T.r16DetourMinX, T.r16DetourMaxX, T.r16DetourMinY, T.r16DetourFenceY + 1);
+  pruneLedgesInRect(
+    ctx.ledges,
+    T.r16DetourMinX,
+    T.r16DetourMaxX,
+    T.r16DetourMinY,
+    T.r16DetourFenceY + 1
+  );
+
+  for (let y = T.r16DetourMinY; y <= T.r16DetourFenceY; y++) {
+    for (let x = T.r16DetourMinX; x <= T.r16DetourMaxX; x++) {
+      if ((ctx.continent.heightmap[y]?.[x] ?? 0) > 0) continue;
+      setTerrainCell(ctx.continent, x, y, 'grass');
+      ctx.pathGrid[y]![x] = false;
+    }
+  }
+
+  // Secret north Cut-detour trail from Route 16 east opening west to the HM02 Fly House.
+  // Keep every dirt arm 2 tiles wide so the worker autotile scanner reports 0 thin-path slivers,
+  // and keep the fence row (y = r16DetourFenceY) as clean grass so the Cut tree sits on grass
+  // inside a strict 1-tile fence gap (144, 152) flanked flush by fences at (143, 152) & (145, 152).
+  paintOrthogonalPathSegment(ctx, doorX, anchorY, doorX + 1, T.r16DetourRoadY + 1);
+  paintOrthogonalPathSegment(ctx, doorX, T.r16DetourRoadY, T.r16DetourGapX, T.r16DetourRoadY + 1);
+  paintOrthogonalPathSegment(
+    ctx,
+    T.r16DetourGapX - 1,
+    T.r16DetourRoadY,
+    T.r16DetourGapX,
+    T.r16DetourFenceY - 1
+  );
+  paintOrthogonalPathSegment(
+    ctx,
+    T.r16DetourGapX - 1,
+    T.r16DetourFenceY + 1,
+    T.r16DetourGapX,
+    T.r16SnorlaxY
+  );
+
+  // Hermetic white-picket north boundary fence sealing the entire Fly House detour behind a Cut tree.
+  // Keep cells within 3 tiles of Celadon's west border (x >= 145) sealed with boulders instead of
+  // wilderness fences to satisfy Golden Rule 23 (zero double fence frames adjacent to cities).
+  for (let x: number = T.r16DetourMinX; x <= T.r16DetourMaxX; x++) {
+    if (x === T.r16DetourGapX) {
+      ctx.wildernessProps.push({
+        type: 'boulder',
+        x,
+        y: T.r16DetourFenceY,
+        prefabFile: CUTTABLE_TREE
+      });
+    } else if (x >= T.r16CeladonBoulderStartX) {
+      ctx.wildernessProps.push({
+        type: 'boulder',
+        x,
+        y: T.r16DetourFenceY,
+        prefabFile: BROWN_BOULDER
+      });
+    } else {
+      ctx.wildernessProps.push({
+        type: 'fence_h',
+        x,
+        y: T.r16DetourFenceY,
+        prefabFile: WHITE_FENCE_H
+      });
+    }
+  }
+
+  // Hermetic Route 16 Sleeping Snorlax checkpoint: keep the dirt road a clean 2-tile-wide lane
+  // along y = r16SnorlaxY..r16SnorlaxY+1 (0 autotile path-sliver defects) and flank x = r16SnorlaxX
+  // north & south down to Cycling Sea with a 1-tile opening at y = r16SnorlaxY.
+  pruneRectEntities(
+    ctx,
+    T.r16SnorlaxX,
+    T.r16SnorlaxX,
+    T.r16DetourFenceY + 1,
+    T.r16SnorlaxSouthBarrierMaxY
+  );
+  for (let x: number = T.r16RoadTrimMinX; x <= T.r16RoadTrimMaxX; x++) {
+    if (x !== T.r16DetourGapX - 1 && x !== T.r16DetourGapX) {
+      ctx.pathGrid[T.r16SnorlaxY - 1]![x] = false;
+    }
+    ctx.pathGrid[T.r16SnorlaxY + 2]![x] = false;
+  }
+  paintOrthogonalPathSegment(
+    ctx,
+    T.r16RoadPaintMinX,
+    T.r16SnorlaxY,
+    T.r16RoadPaintMaxX,
+    T.r16SnorlaxY + 1
+  );
+  for (let y = T.r16DetourFenceY + 1; y <= T.r16SnorlaxSouthBarrierMaxY; y++) {
+    if (y === T.r16SnorlaxY) {
+      setTerrainCell(ctx.continent, T.r16SnorlaxX, y, 'grass');
+      ctx.pathGrid[y]![T.r16SnorlaxX] = true;
+      continue;
+    }
+    if (y !== T.r16SnorlaxY + 1) {
+      ctx.pathGrid[y]![T.r16SnorlaxX] = false;
+    }
+    ctx.tallGrassGrid[y]![T.r16SnorlaxX] = false;
+    if (ctx.continent.terrainMatrix[y]?.[T.r16SnorlaxX] === 'grass') {
+      ctx.wildernessProps.push({
+        type: 'fence_v',
+        x: T.r16SnorlaxX,
+        y,
+        prefabFile: WHITE_FENCE_V_RIGHT,
+        ...(y === T.r16SnorlaxY + 1 ? { isManual: true } : {})
+      });
+    }
+  }
+
+  // Authentic Route 16 northern tall-grass patch east of the Fly House
+  paintTallGrassRect(ctx, T.r16GrassMinX, T.r16GrassMaxX, T.r16GrassMinY, T.r16GrassMaxY);
+
+  ctx.pois.push({
+    id: 'kanto_r16_fly_house',
+    name: 'Casa Secreta MO02 Vuelo (Ruta 16)',
+    type: 'water_landmark',
+    footprint: { width: hw, height: hh },
+    terrainPreference: 'flat_grass',
+    gridX: hx,
+    gridY: hy,
+    elevation: 0,
+    urbanLayout: {
+      nodeId: 'kanto_r16_fly_house',
+      roadMaterial: 'dirt',
+      buildings: [
+        {
+          id: 'kanto_r16_fly_house_bld',
+          type: 'house',
+          x: hx,
+          y: hy,
+          width: hw,
+          height: hh,
+          doorX,
+          doorY,
+          prefabFile: 'house_wood_flowers.png'
+        }
+      ],
+      props: [{ type: 'signpost', x: hx + hw, y: doorY, prefabFile: WOOD_SIGN }],
+      internalStreets: [{ x: doorX, y: anchorY }],
+      pavedPlazaCells: [],
+      curbs: []
+    }
+  });
+}
+
+function dressRoute2EastHouses(ctx: KantoTerrainFeatureContext): void {
+  const T = LANDMARK_TUNING;
+  const w = T.r2EastHouseW;
+  const h = T.r2EastHouseH;
+
+  pruneRectEntities(
+    ctx,
+    T.r2EastTrailX - 1,
+    T.r2OaksAideX + w + 1,
+    T.r2MrMimeY - 1,
+    T.r2OaksAideY + h + 2
+  );
+  pruneLedgesInRect(
+    ctx.ledges,
+    T.r2EastTrailX - 1,
+    T.r2OaksAideX + w + 1,
+    T.r2MrMimeY - 1,
+    T.r2OaksAideY + h + 2
+  );
+
+  // Dirt footpath descending south from Diglett's Cave apron to Mr. Mime House & Oak's Aide Gatehouse
+  paintOrthogonalPathSegment(
+    ctx,
+    T.r2EastTrailX,
+    T.r2EastTrailStartY,
+    T.r2EastTrailX,
+    T.r2OaksAideY + h
+  );
+
+  const houses = [
+    {
+      id: 'kanto_r2_mrmime_house',
+      name: 'Casa de Intercambio Mr. Mime (Ruta 2 Este)',
+      x: T.r2MrMimeX,
+      y: T.r2MrMimeY,
+      prefabFile: 'house_wood_brown.png'
+    },
+    {
+      id: 'kanto_r2_oaks_aide_house',
+      name: 'Caseta Ayudante de Oak · MO05 Destello (Ruta 2 Este)',
+      x: T.r2OaksAideX,
+      y: T.r2OaksAideY,
+      prefabFile: 'house_pewter_slate.png'
+    }
+  ] as const;
+
+  for (const house of houses) {
+    const doorX = house.x + 1;
+    const doorY = house.y + h - 1;
+    const anchorY = doorY + 1;
+    for (let y = house.y; y <= anchorY; y++) {
+      for (let x = house.x; x < house.x + w; x++) {
+        if ((ctx.continent.heightmap[y]?.[x] ?? 0) > 0) continue;
+        setTerrainCell(ctx.continent, x, y, 'grass');
+        ctx.pathGrid[y]![x] = false;
+      }
+    }
+    paintOrthogonalPathSegment(ctx, T.r2EastTrailX, anchorY, doorX, anchorY);
+    ctx.pois.push({
+      id: house.id,
+      name: house.name,
+      type: 'water_landmark',
+      footprint: { width: w, height: h },
+      terrainPreference: 'flat_grass',
+      gridX: house.x,
+      gridY: house.y,
+      elevation: 0,
+      urbanLayout: {
+        nodeId: house.id,
+        roadMaterial: 'dirt',
+        buildings: [
+          {
+            id: `${house.id}_bld`,
+            type: 'house',
+            x: house.x,
+            y: house.y,
+            width: w,
+            height: h,
+            doorX,
+            doorY,
+            prefabFile: house.prefabFile
+          }
+        ],
+        props: [{ type: 'signpost', x: house.x + w, y: doorY, prefabFile: WOOD_SIGN }],
+        internalStreets: [{ x: doorX, y: anchorY }],
+        pavedPlazaCells: [],
+        curbs: []
+      }
+    });
+  }
+}
+
 /**
- * Applies Kanto's 6 additional iconic FireRed landmark & route upgrades.
+ * Applies Kanto's iconic FireRed landmark & route upgrades.
  * Returns true if any mountain palette/heightmap changed so caller re-resolves mountain autotiles.
  */
 export function applyKantoLandmarkUpgrades(ctx: KantoTerrainFeatureContext): boolean {
@@ -753,5 +1278,8 @@ export function applyKantoLandmarkUpgrades(ctx: KantoTerrainFeatureContext): boo
   dressRoute5Daycare(ctx);
   dressFuchsiaSafariZoneEntrance(ctx);
   dressRoute13And15CoastalFeatures(ctx);
+  dressSaffronUndergroundPaths(ctx);
+  dressRoute16FlyHouse(ctx);
+  dressRoute2EastHouses(ctx);
   return ceruleanChanged || diglettChanged;
 }

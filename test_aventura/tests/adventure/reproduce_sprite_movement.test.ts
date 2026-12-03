@@ -8,14 +8,18 @@ import {
   compileAdventureTravelLegs,
   compileWildHuntEntryPlan,
   compileWildHuntReturnPlan,
+  computeTravelLegDurationSec,
   findAdventureRoutes,
   pickNextWildHuntStep,
-  resolveAdventureMapKey
+  resolveAdventureMapKey,
+  TRAVEL_LEG_SPEED_PX_PER_SEC
 } from '../../logic/adventure/continentAdventureGraph.ts';
 import {
   listAllValidPlayerSpriteUrls,
+  PLAYER_SPRITE_SCALE_BY_MODE,
   resolvePlayerIdleFrame,
   resolvePlayerMotionMode,
+  resolvePlayerSpriteScale,
   resolvePlayerSpriteUrl,
   resolvePlayerStepFrame,
   type PlayerMotionMode
@@ -75,14 +79,27 @@ describe('Sprite Movement, Direction Fidelity & Path Continuity Audit', () => {
       const firstWp = edge.waypoints[0]!;
       const lastWp = edge.waypoints[edge.waypoints.length - 1]!;
 
-      if (firstWp.x !== fromNode.gridX || firstWp.y !== fromNode.gridY) {
+      const expectedFromX = fromNode.isUnifiedCaveMassif
+        ? (fromNode.portalAnchorsByNeighbor?.[toNode.id]?.mouthX ?? fromNode.gridX)
+        : fromNode.gridX;
+      const expectedFromY = fromNode.isUnifiedCaveMassif
+        ? (fromNode.portalAnchorsByNeighbor?.[toNode.id]?.mouthY ?? fromNode.gridY)
+        : fromNode.gridY;
+      const expectedToX = toNode.isUnifiedCaveMassif
+        ? (toNode.portalAnchorsByNeighbor?.[fromNode.id]?.mouthX ?? toNode.gridX)
+        : toNode.gridX;
+      const expectedToY = toNode.isUnifiedCaveMassif
+        ? (toNode.portalAnchorsByNeighbor?.[fromNode.id]?.mouthY ?? toNode.gridY)
+        : toNode.gridY;
+
+      if (firstWp.x !== expectedFromX || firstWp.y !== expectedFromY) {
         anchorMismatches.push(
-          `START ${edge.id}: from=${fromNode.id}(${fromNode.gridX},${fromNode.gridY}) wp0=(${firstWp.x},${firstWp.y})`
+          `START ${edge.id}: from=${fromNode.id}(${expectedFromX},${expectedFromY}) wp0=(${firstWp.x},${firstWp.y})`
         );
       }
-      if (lastWp.x !== toNode.gridX || lastWp.y !== toNode.gridY) {
+      if (lastWp.x !== expectedToX || lastWp.y !== expectedToY) {
         anchorMismatches.push(
-          `END ${edge.id}: to=${toNode.id}(${toNode.gridX},${toNode.gridY}) wpEnd=(${lastWp.x},${lastWp.y})`
+          `END ${edge.id}: to=${toNode.id}(${expectedToX},${expectedToY}) wpEnd=(${lastWp.x},${lastWp.y})`
         );
       }
 
@@ -425,5 +442,50 @@ describe('Sprite Movement, Direction Fidelity & Path Continuity Audit', () => {
     expect(palletSurfEntry).not.toBeNull();
     expect(palletSurfEntry!.legs.some((l) => l.kind === 'walk')).toBe(true);
     expect(palletSurfEntry!.legs.some((l) => l.kind === 'surf')).toBe(true);
+  });
+
+  it('maintains 1:1 bike sprite scale parity and 1:1 wild-hunt vs route-travel speed parity', () => {
+    // 1. Bike sprite scale compensates for the bike wheels inside the 96x108 canvas
+    expect(resolvePlayerSpriteScale('walk')).toBe(1);
+    expect(resolvePlayerSpriteScale('surf')).toBe(1);
+    expect(resolvePlayerSpriteScale('fly')).toBe(1);
+    expect(resolvePlayerSpriteScale('bike')).toBe(PLAYER_SPRITE_SCALE_BY_MODE.bike);
+    expect(resolvePlayerSpriteScale('bike')).toBeGreaterThan(1.1);
+    expect(resolvePlayerSpriteScale('bike')).toBeLessThanOrEqual(1.25);
+
+    // 2. Wild-hunt patrol 1-tile step duration matches route-to-route travel speed 1:1
+    const oneTilePx = 32;
+    expect(computeTravelLegDurationSec(oneTilePx, 'walk')).toBeCloseTo(
+      oneTilePx / TRAVEL_LEG_SPEED_PX_PER_SEC.walk,
+      6
+    );
+    expect(computeTravelLegDurationSec(oneTilePx, 'surf')).toBeCloseTo(
+      oneTilePx / TRAVEL_LEG_SPEED_PX_PER_SEC.surf,
+      6
+    );
+    expect(computeTravelLegDurationSec(oneTilePx, 'bike')).toBeCloseTo(
+      oneTilePx / TRAVEL_LEG_SPEED_PX_PER_SEC.bike,
+      6
+    );
+
+    // 3. Wild-hunt entry & return legs use exact canonical travel speeds (zero slower override)
+    const r21 = graph.nodes.find((n) => n.id.includes('kanto_r21'))!;
+    const entry = compileWildHuntEntryPlan(graph, r21, 'tall_grass', {
+      allowSurf: true,
+      hasBike: false
+    })!;
+    expect(entry.legs.length).toBeGreaterThan(0);
+    for (const leg of entry.legs) {
+      expect(leg.durationSec).toBeCloseTo(computeTravelLegDurationSec(leg.lengthPx, leg.kind), 6);
+    }
+
+    const ret = compileWildHuntReturnPlan(graph, r21, entry.targetTile, {
+      allowSurf: true,
+      hasBike: false
+    });
+    expect(ret.legs.length).toBeGreaterThan(0);
+    for (const leg of ret.legs) {
+      expect(leg.durationSec).toBeCloseTo(computeTravelLegDurationSec(leg.lengthPx, leg.kind), 6);
+    }
   });
 });

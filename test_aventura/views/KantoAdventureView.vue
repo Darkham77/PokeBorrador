@@ -37,18 +37,25 @@ import {
   compileAdventureTravelLegs,
   compileWildHuntEntryPlan,
   compileWildHuntReturnPlan,
+  computeTravelLegDurationSec,
   extractCityBuildingHotspots,
   findAdventureRoutes,
   getAdjacentAdventureButtons,
   pickNextWildHuntStep,
   resolveAdventureMapKey,
-  resolveAdventureNodeLocationBoxes,
   resolveCenteredRoutePixelPoints
 } from '../logic/adventure/continentAdventureGraph.ts';
+import {
+  projectWorldToScreen,
+  type HudCameraState,
+  type HudViewportBounds,
+  type ScreenPoint
+} from '../logic/adventure/hudOrbitPosition.ts';
 import {
   preloadAllPlayerSprites,
   resolvePlayerIdleFrame,
   resolvePlayerMotionMode,
+  resolvePlayerSpriteScale,
   resolvePlayerSpriteUrl,
   resolvePlayerStepFrame,
   type PlayerMotionMode,
@@ -77,7 +84,6 @@ import {
   type WildHuntEncounterEvent
 } from '../types/adventure/continentAdventureTypes.ts';
 import type {
-  ParcelBoxRect,
   RouteWaypoint,
   SpriteFacingDirection,
   TravelTerrainMode
@@ -98,9 +104,10 @@ const CAVE_EXIT_DURATION_SEC = 0.26;
 const GATE_FADE_DURATION_SEC = 0.14;
 const GATE_MIN_INTERIOR_GLIDE_SEC = 0.22;
 const GATE_INTERIOR_DURATION_RATIO = 0.7;
-const HUNT_PATROL_STEP_DURATION_SEC = 0.28;
-const HUNT_PATROL_PAUSE_SEC = 0.06;
 const HUNT_ENCOUNTER_SIGNAL_INTERVAL_STEPS = 4;
+const IN_CAVE_HUNT_STEP_DURATION_SEC = 0.42;
+const IN_CAVE_PULSE_MIN_OPACITY = 0.58;
+const IN_CAVE_FACING_CYCLE: readonly SpriteFacingDirection[] = ['down', 'left', 'up', 'right'];
 
 const props = defineProps<{
   readonly adapter?: AdventurePlayerAdapter;
@@ -169,6 +176,26 @@ const walkFrame = ref<SpriteFrameIndex>(1);
 const playerPixelX = ref<number>(0);
 const playerPixelY = ref<number>(0);
 const playerOpacity = ref<number>(1);
+const liveCameraState = ref<HudCameraState | null>(null);
+
+const playerScreenPos = computed<ScreenPoint | null>(() =>
+  projectWorldToScreen(playerPixelX.value, playerPixelY.value, liveCameraState.value)
+);
+
+const hudViewportBounds = computed<HudViewportBounds | null>(() => {
+  const cam = liveCameraState.value;
+  if (!cam) return null;
+  return {
+    left: cam.viewportLeft,
+    top: cam.viewportTop,
+    width: cam.viewportWidth,
+    height: cam.viewportHeight
+  };
+});
+
+function handleCameraChange(state: HudCameraState): void {
+  liveCameraState.value = state;
+}
 
 const plannedRoutes = ref<AdventurePlannedRoute[]>([]);
 const selectedPlanIndex = ref<number>(0);
@@ -181,7 +208,6 @@ const dayNightOverlayColor = ref<string>('transparent');
 
 let activeTravelTimeline: gsap.core.Timeline | null = null;
 let activeHuntTween: gsap.core.Tween | null = null;
-let activeHuntPauseTimer: gsap.core.Tween | null = null;
 let currentHuntTile: RouteWaypoint | null = null;
 let previousHuntTile: RouteWaypoint | null = null;
 let huntCumulativeDistancePx = 0;
@@ -228,14 +254,6 @@ const currentNodeObj = computed<AdventureWorldNode | null>(() => {
   return worldGraph.value?.nodesById.get(currentNodeId.value) ?? null;
 });
 
-const currentLocationBoxes = computed<readonly ParcelBoxRect[]>(() =>
-  resolveAdventureNodeLocationBoxes({
-    node: currentNodeObj.value,
-    pois: store.pois,
-    routes: store.routes
-  })
-);
-
 const selectedPlanRoute = computed<AdventurePlannedRoute | null>(() => {
   return plannedRoutes.value[selectedPlanIndex.value] ?? null;
 });
@@ -244,6 +262,10 @@ const activeBuildingHotspots = computed<readonly AdventureBuildingHotspot[]>(() 
   if (!currentNodeObj.value) return [];
   return extractCityBuildingHotspots(currentNodeObj.value);
 });
+
+const activeBuildingHotspotsById = computed<ReadonlyMap<DisplayText, AdventureBuildingHotspot>>(
+  () => new Map(activeBuildingHotspots.value.map((hotspot) => [hotspot.id, hotspot]))
+);
 
 const adjacentButtons = computed<readonly AdventureAdjacentButtonInfo[]>(() => {
   if (!worldGraph.value || !currentNodeId.value) return [];
@@ -350,8 +372,6 @@ function syncPlayerToCurrentNode(animateCamera: boolean, targetZoom?: number): v
 function abortActiveHunt(): void {
   activeHuntTween?.kill();
   activeHuntTween = null;
-  activeHuntPauseTimer?.kill();
-  activeHuntPauseTimer = null;
   isHunting.value = false;
   activeHuntSurface.value = null;
   isStoppingHunt.value = false;
@@ -359,6 +379,7 @@ function abortActiveHunt(): void {
   currentHuntTile = null;
   previousHuntTile = null;
   huntCumulativeDistancePx = 0;
+  playerOpacity.value = 1;
 }
 
 function abortActiveTravel(): void {
@@ -542,7 +563,13 @@ function syncAnimatedSpriteFrame(
 
   if (followCamera) {
     const spriteSrc = resolvePlayerSpriteUrl(mode, direction, nextFrame);
-    worldCanvasRef.value?.followWorldPoint(x, y, opacity, spriteSrc);
+    worldCanvasRef.value?.followWorldPoint(
+      x,
+      y,
+      opacity,
+      spriteSrc,
+      resolvePlayerSpriteScale(mode)
+    );
   }
 }
 
@@ -555,6 +582,7 @@ function appendGatePassLeg(
   exitDirection: SpriteFacingDirection
 ): void {
   const mode = resolveLegMotionMode(leg);
+  const spriteScale = resolvePlayerSpriteScale(mode);
   const glideDuration = Math.max(
     GATE_MIN_INTERIOR_GLIDE_SEC,
     leg.durationSec * GATE_INTERIOR_DURATION_RATIO
@@ -574,7 +602,13 @@ function appendGatePassLeg(
       playerOpacity.value = proxy.opacity;
       if (followCamera) {
         const spriteSrc = resolvePlayerSpriteUrl(mode, leg.direction, walkFrame.value);
-        worldCanvasRef.value?.followWorldPoint(proxy.x, proxy.y, proxy.opacity, spriteSrc);
+        worldCanvasRef.value?.followWorldPoint(
+          proxy.x,
+          proxy.y,
+          proxy.opacity,
+          spriteSrc,
+          spriteScale
+        );
       }
     }
   });
@@ -609,7 +643,13 @@ function appendGatePassLeg(
       playerOpacity.value = proxy.opacity;
       if (followCamera) {
         const spriteSrc = resolvePlayerSpriteUrl(mode, exitDirection, walkFrame.value);
-        worldCanvasRef.value?.followWorldPoint(proxy.x, proxy.y, proxy.opacity, spriteSrc);
+        worldCanvasRef.value?.followWorldPoint(
+          proxy.x,
+          proxy.y,
+          proxy.opacity,
+          spriteSrc,
+          spriteScale
+        );
       }
     },
     onComplete: () => {
@@ -728,7 +768,13 @@ function appendLegToTimeline(
         const startFrame = resolvePlayerStepFrame(legMode, tracker.distancePx);
         walkFrame.value = startFrame;
         const spriteSrc = resolvePlayerSpriteUrl(legMode, leg.direction, startFrame);
-        worldCanvasRef.value?.followWorldPoint(proxy.x, proxy.y, proxy.opacity, spriteSrc);
+        worldCanvasRef.value?.followWorldPoint(
+          proxy.x,
+          proxy.y,
+          proxy.opacity,
+          spriteSrc,
+          resolvePlayerSpriteScale(legMode)
+        );
       }
     },
     onUpdate: () => {
@@ -935,8 +981,10 @@ function runNextWildHuntPatrolStep(): void {
   const targetX = nextTile.x * CANVAS_TILE_SIZE + HALF_TILE_PX;
   const targetY = nextTile.y * CANVAS_TILE_SIZE + HALF_TILE_PX;
   const proxy = { x: playerPixelX.value, y: playerPixelY.value };
+  const stepDistancePx = Math.hypot(targetX - proxy.x, targetY - proxy.y);
   const facing = resolveStepFacing(proxy.x, proxy.y, targetX, targetY);
   const patrolMode: PlayerMotionMode = surface === 'water' ? 'surf' : 'walk';
+  const stepDurationSec = computeTravelLegDurationSec(stepDistancePx, patrolMode);
   const tracker: TravelAnimTracker = {
     lastX: proxy.x,
     lastY: proxy.y,
@@ -948,8 +996,20 @@ function runNextWildHuntPatrolStep(): void {
   activeHuntTween = gsap.to(proxy, {
     x: targetX,
     y: targetY,
-    duration: HUNT_PATROL_STEP_DURATION_SEC,
+    duration: stepDurationSec,
     ease: 'none',
+    onStart: () => {
+      const startFrame = resolvePlayerStepFrame(patrolMode, tracker.distancePx);
+      walkFrame.value = startFrame;
+      const spriteSrc = resolvePlayerSpriteUrl(patrolMode, facing, startFrame);
+      worldCanvasRef.value?.followWorldPoint(
+        proxy.x,
+        proxy.y,
+        1,
+        spriteSrc,
+        resolvePlayerSpriteScale(patrolMode)
+      );
+    },
     onUpdate: () => {
       syncAnimatedSpriteFrame(tracker, proxy.x, proxy.y, 1, patrolMode, facing, true);
       huntCumulativeDistancePx = tracker.distancePx;
@@ -977,10 +1037,75 @@ function runNextWildHuntPatrolStep(): void {
         finishHuntAndReturnToRoad();
         return;
       }
-      activeHuntPauseTimer = gsap.delayedCall(HUNT_PATROL_PAUSE_SEC, () => {
-        activeHuntPauseTimer = null;
-        runNextWildHuntPatrolStep();
-      });
+      runNextWildHuntPatrolStep();
+    }
+  });
+}
+
+function isCaveDungeonNode(node: AdventureWorldNode): boolean {
+  return Boolean(node.isUnifiedCaveMassif) || node.role === 'cave' || node.type === 'cave_entrance';
+}
+
+function runNextInCaveHuntPulseStep(): void {
+  const node = currentNodeObj.value;
+  const surface = activeHuntSurface.value;
+  if (!isHunting.value || !node || !surface) return;
+  if (isStoppingHunt.value) {
+    finishHuntAndReturnToRoad();
+    return;
+  }
+
+  const patrolMode: PlayerMotionMode = surface === 'water' ? 'surf' : 'walk';
+  const facing = IN_CAVE_FACING_CYCLE[huntStepsCount.value % IN_CAVE_FACING_CYCLE.length]!;
+  const stepFrame = resolvePlayerStepFrame(patrolMode, (huntStepsCount.value + 1) * HALF_TILE_PX);
+  const spriteScale = resolvePlayerSpriteScale(patrolMode);
+  const proxy = { phase: 0 };
+
+  activeTravelTerrain.value = surface === 'water' ? 'water' : 'land';
+  playerDirection.value = facing;
+  walkFrame.value = stepFrame;
+
+  activeHuntTween = gsap.to(proxy, {
+    phase: 1,
+    duration: IN_CAVE_HUNT_STEP_DURATION_SEC,
+    ease: 'sine.inOut',
+    onUpdate: () => {
+      const pulseOpacity = 1 - (1 - IN_CAVE_PULSE_MIN_OPACITY) * Math.sin(proxy.phase * Math.PI);
+      playerPixelX.value = node.pixelX;
+      playerPixelY.value = node.pixelY;
+      playerOpacity.value = pulseOpacity;
+      const spriteSrc = resolvePlayerSpriteUrl(patrolMode, facing, stepFrame);
+      worldCanvasRef.value?.followWorldPoint(
+        node.pixelX,
+        node.pixelY,
+        pulseOpacity,
+        spriteSrc,
+        spriteScale
+      );
+    },
+    onComplete: () => {
+      activeHuntTween = null;
+      playerOpacity.value = 1;
+      huntStepsCount.value += 1;
+
+      if (huntStepsCount.value % HUNT_ENCOUNTER_SIGNAL_INTERVAL_STEPS === 0) {
+        const encounterPayload: WildHuntEncounterEvent = {
+          routeNodeId: node.id,
+          routeName: node.name,
+          surface,
+          tileX: node.gridX,
+          tileY: node.gridY,
+          stepsTaken: huntStepsCount.value
+        };
+        emit('wild-hunt-encounter', encounterPayload);
+        void playerAdapter.value.onWildHuntEncounter(encounterPayload);
+      }
+
+      if (isStoppingHunt.value) {
+        finishHuntAndReturnToRoad();
+        return;
+      }
+      runNextInCaveHuntPulseStep();
     }
   });
 }
@@ -999,7 +1124,12 @@ function startWildHunt(surface: AdventureHuntSurface): void {
     allowSurf: playerInventory.value.Surf,
     hasBike: playerInventory.value.Bicicleta
   });
-  if (!entryPlan) {
+  const canHuntInCave =
+    !entryPlan &&
+    isCaveDungeonNode(node) &&
+    (surface === 'water' ? node.hasWaterHunt : node.hasTallGrass);
+
+  if (!entryPlan && !canHuntInCave) {
     showActionAlert(
       surface === 'water'
         ? '🌊 No hay agua navegable accesible en esta zona.'
@@ -1014,12 +1144,21 @@ function startWildHunt(surface: AdventureHuntSurface): void {
   activeHuntSurface.value = surface;
   isStoppingHunt.value = false;
   huntStepsCount.value = 0;
+  huntCumulativeDistancePx = 0;
+  currentHuntTile = null;
   previousHuntTile = null;
   activeTravelTerrain.value = node.isOnWater || surface === 'water' ? 'water' : 'land';
+
+  if (canHuntInCave) {
+    setStatus(surface === 'water' ? 'Surfeando en cueva...' : 'Cazando en la cueva...', true);
+    runNextInCaveHuntPulseStep();
+    return;
+  }
+
   setStatus(surface === 'water' ? 'Cazando en agua (Surf)...' : 'Cazando en hierba alta...', true);
 
-  if (entryPlan.legs.length === 0) {
-    currentHuntTile = entryPlan.targetTile;
+  if (!entryPlan || entryPlan.legs.length === 0) {
+    currentHuntTile = entryPlan?.targetTile ?? null;
     runNextWildHuntPatrolStep();
     return;
   }
@@ -1029,9 +1168,15 @@ function startWildHunt(surface: AdventureHuntSurface): void {
     y: node.pixelY,
     opacity: 1
   };
+  const animTracker: TravelAnimTracker = {
+    lastX: proxy.x,
+    lastY: proxy.y,
+    distancePx: 0
+  };
   const tl = gsap.timeline({
     onComplete: () => {
       activeTravelTimeline = null;
+      huntCumulativeDistancePx = animTracker.distancePx;
       currentHuntTile = entryPlan.targetTile;
       if (isStoppingHunt.value) {
         finishHuntAndReturnToRoad();
@@ -1040,11 +1185,6 @@ function startWildHunt(surface: AdventureHuntSurface): void {
       }
     }
   });
-  const animTracker: TravelAnimTracker = {
-    lastX: proxy.x,
-    lastY: proxy.y,
-    distancePx: 0
-  };
   appendLegListToTimeline(tl, proxy, entryPlan.legs, true, animTracker);
   activeTravelTimeline = tl;
 }
@@ -1053,9 +1193,7 @@ function stopWildHunt(): void {
   if (!isHunting.value || isStoppingHunt.value) return;
   isStoppingHunt.value = true;
   setStatus('Volviendo al camino...', true);
-  if (activeHuntPauseTimer) {
-    activeHuntPauseTimer.kill();
-    activeHuntPauseTimer = null;
+  if (!activeHuntTween && !activeTravelTimeline) {
     finishHuntAndReturnToRoad();
   }
 }
@@ -1066,7 +1204,52 @@ function exploreZone(): void {
   void playerAdapter.value.onExploreZone(node);
 }
 
+function executeUndergroundWarp(hotspot: AdventureBuildingHotspot): void {
+  const graph = worldGraph.value;
+  const targetId = hotspot.warpTargetNodeId;
+  if (!graph || !targetId || isMoving.value || isHunting.value) return;
+
+  const sourceId = currentNodeId.value;
+  const sourceNode = graph.nodesById.get(sourceId);
+  const destNode = graph.nodesById.get(targetId);
+  if (!sourceNode || !destNode) return;
+
+  const adjEntry = (graph.adjacency.get(sourceId) ?? []).find(
+    (entry) =>
+      entry.neighborId === targetId && Boolean(graph.edgesById.get(entry.edgeId)?.isTransitCaveWarp)
+  );
+  if (!adjEntry) return;
+
+  const undergroundRoute: AdventurePlannedRoute = {
+    nodeIds: [sourceId, targetId],
+    edgeIds: [adjEntry.edgeId],
+    waypoints: [
+      { x: sourceNode.gridX, y: sourceNode.gridY },
+      { x: destNode.gridX, y: destNode.gridY }
+    ],
+    totalCost: adjEntry.cost,
+    isFly: false,
+    waterRatio: 0,
+    caveCount: 1,
+    edgeCount: 1
+  };
+  executeTravelRoute(undergroundRoute);
+}
+
 function handleBuildingInteraction(event: BuildingInteractionEvent): void {
+  const hotspot = activeBuildingHotspotsById.value.get(event.buildingId);
+  if (hotspot?.requiresHm && !playerInventory.value[hotspot.requiresHm]) {
+    const blockedMsg =
+      hotspot.requiresHm === 'Corte'
+        ? '🌳 Necesitas la MO Corte para acceder a este lugar.'
+        : `🚫 Necesitas la MO ${hotspot.requiresHm} para acceder a este lugar.`;
+    showActionAlert(blockedMsg);
+    return;
+  }
+  if (event.actionKind === 'underground_warp' && hotspot?.warpTargetNodeId) {
+    executeUndergroundWarp(hotspot);
+    return;
+  }
   void playerAdapter.value.onBuildingInteract(event);
 }
 
@@ -1279,12 +1462,13 @@ onUnmounted(() => {
       :planned-routes="plannedRoutes"
       :selected-plan-index="selectedPlanIndex"
       :building-hotspots="activeBuildingHotspots"
-      :current-location-boxes="currentLocationBoxes"
       :day-night-overlay-color="dayNightOverlayColor"
       :is-fog-active="isFogActive"
       @select-poi="planTravel"
       @building-interact="handleBuildingInteraction"
+      @focus-player="returnToCurrentLocation"
       @user-pan-start="handleUserPanStart"
+      @camera-change="handleCameraChange"
     />
 
     <!-- Floating Action Tools -->
@@ -1325,7 +1509,7 @@ onUnmounted(() => {
       </button>
     </aside>
 
-    <!-- Compact Parked Location HUD & Neighbor Arrows -->
+    <!-- Compact Parked Location HUD & Tactile Pokédex Orbit Plates -->
     <AdventureLocationHud
       :current-node="currentNodeObj"
       :adjacent-buttons="adjacentButtons"
@@ -1336,6 +1520,8 @@ onUnmounted(() => {
       :active-hunt-surface="activeHuntSurface"
       :is-stopping-hunt="isStoppingHunt"
       :hunt-steps-count="huntStepsCount"
+      :player-screen-pos="playerScreenPos"
+      :viewport-bounds="hudViewportBounds"
       @explore="exploreZone"
       @hunt-wild="startWildHunt"
       @stop-hunt="stopWildHunt"

@@ -22,7 +22,6 @@ import { CANVAS_TILE_SIZE } from '../../config/studioConstants.ts';
 import type {
   AdventureAdjacentButtonInfo,
   AdventureAdjacencyEntry,
-  AdventureBuildingActionKind,
   AdventureBuildingHotspot,
   AdventureCardinalDirection,
   AdventureCompiledTravelPlan,
@@ -48,8 +47,7 @@ import {
   type RouteWaypoint,
   type SettlementLayoutResult,
   type SpriteFacingDirection,
-  type TravelTerrainMode,
-  type UrbanBuildingType
+  type TravelTerrainMode
 } from '../../types/map/poiTypes.ts';
 import {
   resolveRouteGatePortalGeometry,
@@ -64,6 +62,12 @@ import type { LedgeRun } from '../map/routeLedgeEngine.ts';
 import type { MaritimeRockObstacle } from '../map/routeNetworkEngine.ts';
 import type { WildernessLayerResult } from '../map/wildernessVegetationEngine.ts';
 import {
+  absorbRouteLandmarksAndUnderground,
+  BUILDING_HOTSPOT_META,
+  collapseDualPortalCaves
+} from './adventureGraphConsolidation.ts';
+import { detectReachableWildHuntPatches } from './wildHuntReachability.ts';
+import {
   buildWorldNavigationGrid,
   NAV_FLAG_BLOCKED_SOLID,
   NAV_FLAG_LEDGE_LATERAL,
@@ -74,7 +78,7 @@ import {
 
 const HALF_TILE_PX = CANVAS_TILE_SIZE / 2;
 
-const LEG_SPEED_PX_PER_SEC: Readonly<Record<AdventureLegKind, number>> = {
+export const TRAVEL_LEG_SPEED_PX_PER_SEC: Readonly<Record<AdventureLegKind, number>> = {
   walk: 340,
   bike: 620,
   surf: 360,
@@ -83,10 +87,21 @@ const LEG_SPEED_PX_PER_SEC: Readonly<Record<AdventureLegKind, number>> = {
   gate_pass: 520
 };
 
-const HUNT_WALK_SPEED_PX_PER_SEC = 210;
 const MIN_LEG_DURATION_SEC = 0.04;
 const CAVE_WARP_DURATION_SEC = 0.55;
 const FLY_MIN_DURATION_SEC = 0.45;
+
+/**
+ * Computes the canonical GSAP duration (seconds) for a travel or wild-hunt step
+ * so route-to-route travel and wild-hunt entry/patrol/return share identical px/sec speed.
+ */
+export function computeTravelLegDurationSec(lengthPx: number, kind: AdventureLegKind): number {
+  if (kind === 'cave_warp') return CAVE_WARP_DURATION_SEC;
+  if (kind === 'fly') {
+    return Math.max(FLY_MIN_DURATION_SEC, lengthPx / TRAVEL_LEG_SPEED_PX_PER_SEC.fly);
+  }
+  return Math.max(MIN_LEG_DURATION_SEC, lengthPx / TRAVEL_LEG_SPEED_PX_PER_SEC[kind]);
+}
 const FLY_COST_DISTANCE_FACTOR = 0.35;
 const MAX_ALTERNATIVE_ROUTES = 3;
 const PROGRESS_STORAGE_PREFIX = 'poke_vicio_adventure_progress_';
@@ -98,7 +113,6 @@ const CARDINAL_OFFSETS: readonly (readonly [number, number])[] = [
   [1, 0]
 ];
 
-const MAX_STREET_BFS_VISITED = 2500;
 const MAX_CORRIDOR_ROAD_VISITED = 24000;
 const ROAD_CORRIDOR_MARGIN_TILES = 24;
 const BRIDGE_TILE_TRAVERSAL_COST = 0.5;
@@ -109,7 +123,7 @@ const MAX_ROAD_CLEARANCE_SCAN = 3;
 const ROAD_CENTER_JUNCTION_HALF_SPAN = 2;
 const MAX_CENTER_SHIFT_TILES = 1.5;
 const PIXEL_EPSILON = 0.01;
-const ROAD_TURN_PENALTY_COST = 0.6;
+const ROAD_TURN_PENALTY_COST = 1.5;
 const OFF_STREET_BEACH_TRAVERSAL_COST = 4.5;
 const OFF_STREET_WATER_TRAVERSAL_COST = 7;
 const SEA_CHANNEL_WATER_TRAVERSAL_COST = 2;
@@ -124,46 +138,9 @@ const START_DIRECTION_SLOT = 4;
 const INTERSECTION_SCORE_BONUS = 3.5;
 const SHORT_GATE_LINK_MAX_TILES = 14;
 const MIN_ROUTE_STOP_PROMOTION_TILES = 6;
-const TALL_GRASS_SEARCH_RADIUS_TILES = 14;
-const TALL_GRASS_FALLBACK_SCAN_RADIUS = 6;
-const MAX_TALL_GRASS_PATCH_TILES = 64;
-const WATER_HUNT_SEARCH_RADIUS_TILES = 16;
-const WATER_HUNT_FALLBACK_SCAN_RADIUS = 8;
-const MIN_WATER_HUNT_PATCH_TILES = 4;
-const MAX_WATER_HUNT_PATCH_TILES = 64;
 const HASH_STEP_PRIME_A = 73856093;
 const HASH_STEP_PRIME_B = 19349663;
 const HASH_STEP_PRIME_C = 83492791;
-
-interface BuildingHotspotMeta {
-  readonly actionKind: AdventureBuildingActionKind;
-  readonly label: DisplayText;
-  readonly icon: DisplayText;
-}
-
-const BUILDING_HOTSPOT_META: Readonly<Record<UrbanBuildingType, BuildingHotspotMeta | null>> = {
-  pokecenter: { actionKind: 'heal', label: 'Centro Pokémon', icon: '🏥' },
-  gym: { actionKind: 'gym_battle', label: 'Gimnasio Pokémon', icon: '🏟️' },
-  pokemart: { actionKind: 'shop', label: 'Tienda Pokémon', icon: '🛒' },
-  dept_store: { actionKind: 'shop', label: 'Centro Comercial', icon: '🏬' },
-  pokemon_league: { actionKind: 'league_challenge', label: 'Liga Pokémon', icon: '🏆' },
-  lab: { actionKind: 'lab_visit', label: 'Laboratorio', icon: '🔬' },
-  cinnabar_lab: { actionKind: 'lab_visit', label: 'Laboratorio Pokémon', icon: '🔬' },
-  daycare: { actionKind: 'daycare', label: 'Guardería Pokémon', icon: '🥚' },
-  bike_shop: { actionKind: 'bike_shop', label: 'Tienda de Bicis', icon: '🚲' },
-  safari_zone_gate: { actionKind: 'safari_gate', label: 'Zona Safari', icon: '🌿' },
-  museum: { actionKind: 'landmark_info', label: 'Museo', icon: '🏛️' },
-  game_corner: { actionKind: 'landmark_info', label: 'Casino', icon: '🎰' },
-  corp_tower: { actionKind: 'landmark_info', label: 'Silph S.A.', icon: '🏢' },
-  dojo: { actionKind: 'gym_battle', label: 'Dojo Karate', icon: '🥋' },
-  tower: { actionKind: 'landmark_info', label: 'Torre Pokémon', icon: '🗼' },
-  power_plant: { actionKind: 'landmark_info', label: 'Central Energía', icon: '⚡' },
-  cinnabar_mansion: { actionKind: 'landmark_info', label: 'Mansión Pokémon', icon: '🏚️' },
-  fan_club: { actionKind: 'landmark_info', label: 'Club de Fans', icon: '⭐' },
-  house: null,
-  condo: null,
-  checkpoint_gate: null
-};
 
 export interface ResolveAdventureMapKeyInput {
   readonly canonicalPresetId?: CanonicalPresetId | null;
@@ -242,6 +219,7 @@ interface MutableWorkingEdge {
   readonly fromNodeId: DisplayText;
   readonly toNodeId: DisplayText;
   readonly waypoints: readonly RouteWaypoint[];
+  readonly parcelBoxes?: readonly ParcelBoxRect[];
   readonly distance: number;
   readonly routeNumber?: number;
   readonly isSeaRoute: boolean;
@@ -263,6 +241,7 @@ interface TopologyCompilationContext {
   >;
   readonly unbridgedWaterTileIds: Set<number>;
   readonly tallGrassGrid: readonly (readonly boolean[])[] | undefined;
+  readonly undergroundPortalIds: ReadonlySet<DisplayText>;
 }
 
 function tileKey(gridX: number, gridY: number, widthTiles: number): number {
@@ -1036,6 +1015,41 @@ function stitchConnectorGuideChain(
   return densifyOrthogonalChain(stitched);
 }
 
+function tryFindDryCorridorConnectorPath(
+  start: RouteWaypoint,
+  end: RouteWaypoint,
+  bounds: CorridorTileBounds,
+  ctx: Pick<TopologyCompilationContext, 'widthTiles' | 'navGrid'>
+): readonly RouteWaypoint[] | null {
+  const { navGrid } = ctx;
+  if (navGrid.isOpenWater(start.x, start.y) || navGrid.isOpenWater(end.x, end.y)) {
+    return null;
+  }
+  for (const allowHmGate of [false, true]) {
+    for (const blockNpcs of [true, false]) {
+      const path = runDirectionalCorridorDijkstra(
+        start,
+        end,
+        bounds,
+        ctx.widthTiles,
+        (cx, cy, nx, ny, dy, nKey, endKey) => {
+          if (!isBidirectionalLedgeSafe(navGrid, cx, cy, nx, ny)) return null;
+          if (nKey !== endKey) {
+            if (isTileBlockedByNavigation(navGrid, nx, ny, allowHmGate)) return null;
+            if (blockNpcs && navGrid.hasNpc(nx, ny)) return null;
+            if (navGrid.isOpenWater(nx, ny)) return null;
+          }
+          const npcCost = navGrid.hasNpc(nx, ny) ? NPC_AVOIDANCE_PENALTY_COST : 0;
+          if (navGrid.isStreet(nx, ny)) return computeRoadStepCost(nx, ny, dy, navGrid);
+          return OFF_STREET_BEACH_TRAVERSAL_COST + npcCost;
+        }
+      );
+      if (path && path.length >= 2) return path;
+    }
+  }
+  return null;
+}
+
 function resolveRawEdgePaintedPath(
   route: RouteEdge,
   fromNode: AdventureWorldNode,
@@ -1049,7 +1063,7 @@ function resolveRawEdgePaintedPath(
     return [fromPt, toPt];
   }
 
-  if (!route.isSeaRoute && !route.isWaterCrossing) {
+  if (!route.isSeaRoute) {
     const corridor = computeEdgeCorridorBounds(
       fromPt,
       toPt,
@@ -1061,10 +1075,18 @@ function resolveRawEdgePaintedPath(
     if (painted && painted.length >= 2) {
       return painted;
     }
-    if (route.waypoints.length >= 2) {
-      return stitchConnectorGuideChain(fromPt, route.waypoints, toPt, ctx, false);
+    if (!route.isWaterCrossing) {
+      if (route.waypoints.length >= 2) {
+        return stitchConnectorGuideChain(fromPt, route.waypoints, toPt, ctx, false);
+      }
+      return densifyOrthogonalChain(findBuildingSafeConnectorPath(fromPt, toPt, ctx, false));
     }
-    return densifyOrthogonalChain(findBuildingSafeConnectorPath(fromPt, toPt, ctx, false));
+    // Bridged corridors (e.g. coastal bridges, cycling viaducts) also carry isWaterCrossing=true:
+    // prefer a continuous dry road/bridge path inside the route corridor before allowing Surf water.
+    const dryCorridorPath = tryFindDryCorridorConnectorPath(fromPt, toPt, corridor, ctx);
+    if (dryCorridorPath) {
+      return dryCorridorPath;
+    }
   }
 
   // Sea routes & inland Surf rivers: route EVERY consecutive pair (from -> wp[0] -> ... -> to)
@@ -1094,63 +1116,6 @@ function orientWorkingEdgeWaypoints(
   return edge.waypoints.toReversed();
 }
 
-function floodFillPredicatePatch(
-  seed: RouteWaypoint,
-  maxTiles: number,
-  widthTiles: number,
-  heightTiles: number,
-  isEligible: (x: number, y: number, key: number) => boolean
-): RouteWaypoint[] {
-  const startKey = tileKey(seed.x, seed.y, widthTiles);
-  if (!isEligible(seed.x, seed.y, startKey)) return [];
-  const queue: number[] = [startKey];
-  const visited = new Set<number>([startKey]);
-  const patch: RouteWaypoint[] = [];
-  let head = 0;
-
-  while (head < queue.length && patch.length < maxTiles) {
-    const curKey = queue[head++]!;
-    const cx = curKey % widthTiles;
-    const cy = Math.floor(curKey / widthTiles);
-    patch.push({ x: cx, y: cy });
-
-    for (const [dx, dy] of CARDINAL_OFFSETS) {
-      const nx = cx + dx;
-      const ny = cy + dy;
-      if (nx < 0 || ny < 0 || nx >= widthTiles || ny >= heightTiles) continue;
-      const nKey = tileKey(nx, ny, widthTiles);
-      if (visited.has(nKey) || !isEligible(nx, ny, nKey)) continue;
-      visited.add(nKey);
-      queue.push(nKey);
-    }
-  }
-
-  return patch;
-}
-
-function isCleanHuntGroundTile(
-  x: number,
-  y: number,
-  tallGrassGrid: readonly (readonly boolean[])[],
-  navGrid: WorldNavigationGrid
-): boolean {
-  return Boolean(tallGrassGrid[y]?.[x]) && !navGrid.isSolidBlocked(x, y) && !navGrid.hasNpc(x, y);
-}
-
-function floodFillTallGrassPatch(
-  seed: RouteWaypoint,
-  tallGrassGrid: readonly (readonly boolean[])[],
-  navGrid: WorldNavigationGrid
-): RouteWaypoint[] {
-  return floodFillPredicatePatch(
-    seed,
-    MAX_TALL_GRASS_PATCH_TILES,
-    navGrid.width,
-    navGrid.height,
-    (x, y) => isCleanHuntGroundTile(x, y, tallGrassGrid, navGrid)
-  );
-}
-
 function scanNearestPredicateTile(
   center: RouteWaypoint,
   radius: number,
@@ -1176,66 +1141,6 @@ function scanNearestPredicateTile(
     }
   }
   return bestSeed;
-}
-
-function scanTallGrassNearPoint(
-  center: RouteWaypoint,
-  radius: number,
-  tallGrassGrid: readonly (readonly boolean[])[],
-  navGrid: WorldNavigationGrid
-): RouteWaypoint | null {
-  return scanNearestPredicateTile(center, radius, navGrid.width, navGrid.height, (x, y) =>
-    isCleanHuntGroundTile(x, y, tallGrassGrid, navGrid)
-  );
-}
-
-function findNearestTallGrassPatchForRoute(
-  midIndex: number,
-  midWp: RouteWaypoint,
-  routePath: readonly RouteWaypoint[],
-  tallGrassGrid: readonly (readonly boolean[])[] | undefined,
-  navGrid: WorldNavigationGrid
-): RouteWaypoint[] {
-  if (!tallGrassGrid) return [];
-
-  let bestPatch: RouteWaypoint[] = [];
-  let bestDist = Infinity;
-
-  const evaluateSeed = (seed: RouteWaypoint | null): void => {
-    if (!seed) return;
-    const dist = Math.hypot(seed.x - midWp.x, seed.y - midWp.y);
-    if (dist >= bestDist) return;
-    const patch = floodFillTallGrassPatch(seed, tallGrassGrid, navGrid);
-    if (patch.length >= 2) {
-      bestDist = dist;
-      bestPatch = patch;
-    }
-  };
-
-  evaluateSeed(
-    scanTallGrassNearPoint(midWp, TALL_GRASS_SEARCH_RADIUS_TILES, tallGrassGrid, navGrid)
-  );
-  if (bestPatch.length >= 2) return bestPatch;
-
-  // Concentric outward scan along routePath from midIndex so closest reachable patch wins
-  for (let delta = 0; delta < routePath.length; delta += 3) {
-    for (const idx of delta === 0 ? [midIndex] : [midIndex - delta, midIndex + delta]) {
-      if (idx < 0 || idx >= routePath.length) continue;
-      const pt = routePath[idx]!;
-      const seed = scanTallGrassNearPoint(
-        pt,
-        TALL_GRASS_FALLBACK_SCAN_RADIUS,
-        tallGrassGrid,
-        navGrid
-      );
-      evaluateSeed(seed);
-    }
-    if (bestPatch.length >= 2 && bestDist <= delta + TALL_GRASS_FALLBACK_SCAN_RADIUS) {
-      break;
-    }
-  }
-
-  return bestPatch;
 }
 
 function detectSettlementFlags(layout: SettlementLayoutResult | undefined): {
@@ -1319,12 +1224,14 @@ function mergeShortGateLinkEdges(
     const mergedWaypoints = stitchTwoPaths(pathA, pathB);
     const requiresHm = eA.requiresHm ?? eB.requiresHm;
 
+    const combinedBoxes = [...(eA.parcelBoxes ?? []), ...(eB.parcelBoxes ?? [])];
     const merged: MutableWorkingEdge = {
       id: primaryEdge.id,
       name: primaryEdge.name,
       fromNodeId: otherA,
       toNodeId: otherB,
       waypoints: mergedWaypoints,
+      parcelBoxes: combinedBoxes.length > 0 ? combinedBoxes : undefined,
       distance: eA.distance + eB.distance,
       routeNumber: primaryEdge.routeNumber,
       isSeaRoute: eA.isSeaRoute || eB.isSeaRoute,
@@ -1342,113 +1249,14 @@ function mergeShortGateLinkEdges(
   return edges;
 }
 
-function isCleanWaterHuntCell(x: number, y: number, navGrid: WorldNavigationGrid): boolean {
-  return navGrid.isOpenWater(x, y) && !navGrid.isSolidBlocked(x, y) && !navGrid.hasNpc(x, y);
-}
-
-function floodFillWaterHuntPatch(
-  seed: RouteWaypoint,
-  navGrid: WorldNavigationGrid
-): RouteWaypoint[] {
-  return floodFillPredicatePatch(
-    seed,
-    MAX_WATER_HUNT_PATCH_TILES,
-    navGrid.width,
-    navGrid.height,
-    (x, y) => isCleanWaterHuntCell(x, y, navGrid)
-  );
-}
-
-function scanOpenWaterNearPoint(
-  center: RouteWaypoint,
-  radius: number,
-  navGrid: WorldNavigationGrid
-): RouteWaypoint | null {
-  return scanNearestPredicateTile(center, radius, navGrid.width, navGrid.height, (x, y) =>
-    isCleanWaterHuntCell(x, y, navGrid)
-  );
-}
-
-function canReachHuntSeed(
-  start: RouteWaypoint,
-  target: RouteWaypoint,
-  navGrid: WorldNavigationGrid
-): boolean {
-  if (start.x === target.x && start.y === target.y) return true;
-  const widthTiles = navGrid.width;
-  const heightTiles = navGrid.height;
-  const margin = WATER_HUNT_SEARCH_RADIUS_TILES;
-  const minX = Math.max(0, Math.min(start.x, target.x) - margin);
-  const maxX = Math.min(widthTiles - 1, Math.max(start.x, target.x) + margin);
-  const minY = Math.max(0, Math.min(start.y, target.y) - margin);
-  const maxY = Math.min(heightTiles - 1, Math.max(start.y, target.y) + margin);
-
-  const startKey = tileKey(start.x, start.y, widthTiles);
-  const endKey = tileKey(target.x, target.y, widthTiles);
-  const queue: number[] = [startKey];
-  const visited = new Set<number>([startKey]);
-  let head = 0;
-
-  while (head < queue.length && visited.size < MAX_STREET_BFS_VISITED) {
-    const curKey = queue[head++]!;
-    if (curKey === endKey) return true;
-    const cx = curKey % widthTiles;
-    const cy = Math.floor(curKey / widthTiles);
-    for (const [dx, dy] of CARDINAL_OFFSETS) {
-      const nx = cx + dx;
-      const ny = cy + dy;
-      if (nx < minX || nx > maxX || ny < minY || ny > maxY) continue;
-      const nKey = tileKey(nx, ny, widthTiles);
-      if (visited.has(nKey)) continue;
-      if (nKey !== endKey && (navGrid.isSolidBlocked(nx, ny) || navGrid.hasNpc(nx, ny))) continue;
-      visited.add(nKey);
-      queue.push(nKey);
-    }
-  }
-  return false;
-}
-
-function findNearestWaterHuntPatch(
-  anchor: RouteWaypoint,
-  midIndex: number,
-  routePath: readonly RouteWaypoint[],
-  ctx: Pick<TopologyCompilationContext, 'navGrid'>
-): RouteWaypoint[] {
-  const { navGrid } = ctx;
-  let bestSeed = scanOpenWaterNearPoint(anchor, WATER_HUNT_SEARCH_RADIUS_TILES, navGrid);
-
-  if (!bestSeed) {
-    let bestDist = Infinity;
-    for (let delta = 0; delta < routePath.length; delta += 3) {
-      for (const idx of delta === 0 ? [midIndex] : [midIndex - delta, midIndex + delta]) {
-        if (idx < 0 || idx >= routePath.length) continue;
-        const candidate = scanOpenWaterNearPoint(
-          routePath[idx]!,
-          WATER_HUNT_FALLBACK_SCAN_RADIUS,
-          navGrid
-        );
-        if (!candidate) continue;
-        const dist = Math.hypot(candidate.x - anchor.x, candidate.y - anchor.y);
-        if (dist < bestDist) {
-          bestDist = dist;
-          bestSeed = candidate;
-        }
-      }
-      if (bestSeed) break;
-    }
-  }
-
-  if (!bestSeed) return [];
-  if (!canReachHuntSeed(anchor, bestSeed, navGrid)) return [];
-  const patch = floodFillWaterHuntPatch(bestSeed, navGrid);
-  return patch.length >= MIN_WATER_HUNT_PATCH_TILES ? patch : [];
-}
-
 function resolveExteriorRouteMidpointIndex(
   waypoints: readonly RouteWaypoint[],
+  preferDryRoad: boolean,
   ctx: Pick<TopologyCompilationContext, 'widthTiles' | 'navGrid' | 'settlementInteriorKeys'>
 ): number | null {
   const exteriorIndices: number[] = [];
+  const dryIndices: number[] = [];
+  const dryRoadIndices: number[] = [];
   for (let i = 0; i < waypoints.length; i++) {
     const wp = waypoints[i]!;
     const key = tileKey(wp.x, wp.y, ctx.widthTiles);
@@ -1456,6 +1264,22 @@ function resolveExteriorRouteMidpointIndex(
       continue;
     }
     exteriorIndices.push(i);
+    if (
+      preferDryRoad &&
+      !ctx.navGrid.isOpenWater(wp.x, wp.y) &&
+      !ctx.navGrid.isSolidBlocked(wp.x, wp.y)
+    ) {
+      dryIndices.push(i);
+      if (ctx.navGrid.isStreet(wp.x, wp.y) || ctx.navGrid.isBridge(wp.x, wp.y)) {
+        dryRoadIndices.push(i);
+      }
+    }
+  }
+  if (preferDryRoad && dryRoadIndices.length > 0) {
+    return dryRoadIndices[Math.floor(dryRoadIndices.length / 2)]!;
+  }
+  if (preferDryRoad && dryIndices.length > 0) {
+    return dryIndices[Math.floor(dryIndices.length / 2)]!;
   }
   if (exteriorIndices.length > 0) {
     return exteriorIndices[Math.floor(exteriorIndices.length / 2)]!;
@@ -1471,9 +1295,16 @@ function promoteRoutesToMidpointStops(
   const outputEdges: MutableWorkingEdge[] = [];
 
   for (const edge of workingEdges) {
+    const isUndergroundAccessSpur =
+      ctx.undergroundPortalIds.has(edge.fromNodeId) || ctx.undergroundPortalIds.has(edge.toNodeId);
     const canPromote =
-      !edge.isTransitCaveWarp && edge.waypoints.length >= MIN_ROUTE_STOP_PROMOTION_TILES;
-    const midIndex = canPromote ? resolveExteriorRouteMidpointIndex(edge.waypoints, ctx) : null;
+      !edge.isTransitCaveWarp &&
+      !isUndergroundAccessSpur &&
+      edge.waypoints.length >= MIN_ROUTE_STOP_PROMOTION_TILES;
+    const preferDryRoad = !edge.isSeaRoute && edge.requiresHm !== 'Surf';
+    const midIndex = canPromote
+      ? resolveExteriorRouteMidpointIndex(edge.waypoints, preferDryRoad, ctx)
+      : null;
     if (midIndex === null) {
       outputEdges.push(edge);
       continue;
@@ -1482,15 +1313,19 @@ function promoteRoutesToMidpointStops(
     const prevWp = edge.waypoints[Math.max(0, midIndex - 1)]!;
     const nextWp = edge.waypoints[Math.min(edge.waypoints.length - 1, midIndex + 1)]!;
     const routeStopId = `route_${edge.id}` as DisplayText;
-    const grassTiles = findNearestTallGrassPatchForRoute(
-      midIndex,
-      midWp,
-      edge.waypoints,
-      ctx.tallGrassGrid,
-      ctx.navGrid
-    );
-    const waterTiles = findNearestWaterHuntPatch(midWp, midIndex, edge.waypoints, ctx);
     const anchorOnWater = ctx.navGrid.isOpenWater(midWp.x, midWp.y);
+    const huntPatches = detectReachableWildHuntPatches({
+      anchor: midWp,
+      boxes: edge.parcelBoxes ?? [],
+      routeWaypoints: edge.waypoints,
+      navGrid: ctx.navGrid,
+      tallGrassGrid: ctx.tallGrassGrid,
+      settlementInteriorKeys: ctx.settlementInteriorKeys,
+      allowSurfForGrass: edge.isSeaRoute || edge.isWaterCrossing || anchorOnWater,
+      allowCoastalWaterMargin: false
+    });
+    const grassTiles = huntPatches.tallGrassTiles;
+    const waterTiles = huntPatches.waterHuntTiles;
     const centeredAnchorPx = resolveCenteredRoadPointPixel(midWp, prevWp, nextWp, ctx.navGrid);
 
     const routeStopNode: AdventureWorldNode = {
@@ -1746,6 +1581,12 @@ export function buildAdventureWorldGraph(
   }
 
   const unbridgedWaterTileIds = new Set<number>();
+  const undergroundPortalIds = new Set<DisplayText>();
+  for (const poi of pois) {
+    if (poi.transitPairId?.startsWith('underground_')) {
+      undergroundPortalIds.add(poi.id);
+    }
+  }
 
   const ctx: TopologyCompilationContext = {
     widthTiles,
@@ -1755,7 +1596,8 @@ export function buildAdventureWorldGraph(
     settlementInteriorKeys,
     gateGeometryById,
     unbridgedWaterTileIds,
-    tallGrassGrid: wilderness?.tallGrassGrid
+    tallGrassGrid: wilderness?.tallGrassGrid,
+    undergroundPortalIds
   };
 
   const nodesById = new Map<DisplayText, AdventureWorldNode>();
@@ -1770,9 +1612,17 @@ export function buildAdventureWorldGraph(
     }
     const role = classifyPoiNodeRole(poi);
     const isPlayablePoi = poi.type !== 'route_gate' && poi.type !== 'route_junction';
-    const waterTiles = isPlayablePoi
-      ? findNearestWaterHuntPatch({ x: anchor.gridX, y: anchor.gridY }, 0, [], ctx)
-      : [];
+    const anchorOnWater = navGrid.isOpenWater(anchor.gridX, anchor.gridY);
+    const huntPatches = isPlayablePoi
+      ? detectReachableWildHuntPatches({
+          anchor: { x: anchor.gridX, y: anchor.gridY },
+          boxes: getPoiMosaicRects(poi),
+          navGrid,
+          tallGrassGrid: wilderness?.tallGrassGrid,
+          allowSurfForGrass: anchorOnWater,
+          allowCoastalWaterMargin: true
+        })
+      : { tallGrassTiles: [], waterHuntTiles: [] };
     const node: AdventureWorldNode = {
       id: poi.id,
       name: poi.name,
@@ -1791,11 +1641,11 @@ export function buildAdventureWorldGraph(
       hasGym: Boolean(poi.hasGym) || flags.hasGym,
       hasShop: flags.hasShop,
       hasPort: Boolean(poi.hasPort) || poi.type === 'port_dock',
-      isOnWater: navGrid.isOpenWater(anchor.gridX, anchor.gridY),
-      hasTallGrass: false,
-      tallGrassTiles: [],
-      hasWaterHunt: waterTiles.length > 0,
-      waterHuntTiles: waterTiles,
+      isOnWater: anchorOnWater,
+      hasTallGrass: huntPatches.tallGrassTiles.length > 0,
+      tallGrassTiles: huntPatches.tallGrassTiles,
+      hasWaterHunt: huntPatches.waterHuntTiles.length > 0,
+      waterHuntTiles: huntPatches.waterHuntTiles,
       urbanLayout: poi.urbanLayout
     };
     nodesById.set(node.id, node);
@@ -1821,6 +1671,7 @@ export function buildAdventureWorldGraph(
       fromNodeId: route.fromNodeId,
       toNodeId: route.toNodeId,
       waypoints: paintedPath,
+      parcelBoxes: route.parcelBoxes,
       distance: Math.max(1, route.distance || paintedPath.length || 1),
       routeNumber: route.routeNumber,
       isSeaRoute,
@@ -1836,20 +1687,12 @@ export function buildAdventureWorldGraph(
   const promotedEdges = promoteRoutesToMidpointStops(nodesById, gateMergedEdges, ctx);
   const finalWorkingEdges = contractPassthroughHelpers(nodesById, promotedEdges, ctx);
 
-  // 5. Build final O(1) indexed AdventureWorldGraph
-  const nodes = [...nodesById.values()];
-  const adjacencyMutable = new Map<DisplayText, AdventureAdjacencyEntry[]>();
-  for (const node of nodes) {
-    adjacencyMutable.set(node.id, []);
-  }
-
-  const edges: AdventureWorldEdge[] = [];
-  const edgesById = new Map<DisplayText, AdventureWorldEdge>();
-
+  // 5. Build initial edges & run Layer 1 (Dual-Portal Caves) + Layer 2 (Route Landmarks & Underground) consolidation
+  const rawEdges: AdventureWorldEdge[] = [];
   for (const working of finalWorkingEdges) {
     if (!nodesById.has(working.fromNodeId) || !nodesById.has(working.toNodeId)) continue;
     const hmMeta = resolveHmRequirementFromEdgeWaypoints(working, navGrid);
-    const edge: AdventureWorldEdge = {
+    rawEdges.push({
       id: working.id,
       name: working.name,
       fromNodeId: working.fromNodeId,
@@ -1862,7 +1705,38 @@ export function buildAdventureWorldGraph(
       isTransitCaveWarp: working.isTransitCaveWarp,
       requiresHm: hmMeta.requiresHm,
       blockMsg: hmMeta.blockMsg
-    };
+    });
+  }
+
+  const rawPoisById = new Map<DisplayText, POINode>();
+  for (const poi of pois) {
+    rawPoisById.set(poi.id, poi);
+  }
+  const afterCaveCollapse = collapseDualPortalCaves({
+    nodesById,
+    edges: rawEdges,
+    rawPoisById,
+    heightmap: continent.heightmap
+  });
+  const consolidated = absorbRouteLandmarksAndUnderground({
+    nodesById: afterCaveCollapse.nodesById,
+    edges: afterCaveCollapse.edges,
+    rawPoisById
+  });
+
+  // 6. Build final O(1) indexed AdventureWorldGraph
+  const finalNodesById = consolidated.nodesById;
+  const nodes = [...finalNodesById.values()];
+  const adjacencyMutable = new Map<DisplayText, AdventureAdjacencyEntry[]>();
+  for (const node of nodes) {
+    adjacencyMutable.set(node.id, []);
+  }
+
+  const edges: AdventureWorldEdge[] = [];
+  const edgesById = new Map<DisplayText, AdventureWorldEdge>();
+
+  for (const edge of consolidated.edges) {
+    if (!finalNodesById.has(edge.fromNodeId) || !finalNodesById.has(edge.toNodeId)) continue;
     edges.push(edge);
     edgesById.set(edge.id, edge);
     adjacencyMutable.get(edge.fromNodeId)!.push({
@@ -1885,7 +1759,7 @@ export function buildAdventureWorldGraph(
     heightPx: heightTiles * CANVAS_TILE_SIZE,
     nodes,
     edges,
-    nodesById,
+    nodesById: finalNodesById,
     edgesById,
     adjacency: adjacencyMutable,
     navGrid,
@@ -2010,6 +1884,10 @@ function buildPlannedRoute(
       waypoints.push({ x: fromNode.gridX, y: fromNode.gridY });
       waypoints.push({ x: toNode.gridX, y: toNode.gridY });
       continue;
+    }
+
+    if (toNode.isUnifiedCaveMassif) {
+      caveCount++;
     }
 
     const segmentPoints = orientEdgeWaypoints(edge, stepFromId);
@@ -2324,10 +2202,7 @@ function coalesceRawSegments(rawSegments: readonly RawTravelSegment[]): RawTrave
   return merged;
 }
 
-function buildFinalTravelPlan(
-  segments: readonly RawTravelSegment[],
-  walkSpeedOverridePxPerSec?: number
-): AdventureCompiledTravelPlan {
+function buildFinalTravelPlan(segments: readonly RawTravelSegment[]): AdventureCompiledTravelPlan {
   if (segments.length === 0) {
     return {
       legs: [],
@@ -2340,18 +2215,7 @@ function buildFinalTravelPlan(
   let elapsedSec = 0;
   const timedEntries = segments.map((seg) => {
     const lengthPx = Math.hypot(seg.endX - seg.startX, seg.endY - seg.startY);
-    let durationSec: number;
-    if (seg.kind === 'cave_warp') {
-      durationSec = CAVE_WARP_DURATION_SEC;
-    } else if (seg.kind === 'fly') {
-      durationSec = Math.max(FLY_MIN_DURATION_SEC, lengthPx / LEG_SPEED_PX_PER_SEC.fly);
-    } else {
-      const speed =
-        seg.kind === 'walk' && walkSpeedOverridePxPerSec
-          ? walkSpeedOverridePxPerSec
-          : LEG_SPEED_PX_PER_SEC[seg.kind];
-      durationSec = Math.max(MIN_LEG_DURATION_SEC, lengthPx / speed);
-    }
+    const durationSec = computeTravelLegDurationSec(lengthPx, seg.kind);
     const startTimeSec = elapsedSec;
     elapsedSec += durationSec;
     return { seg, lengthPx, durationSec, startTimeSec, endTimeSec: elapsedSec };
@@ -3084,6 +2948,191 @@ function compileCenteredEdgeRawSegments(
   }
 }
 
+function findUndergroundHotspot(
+  node: AdventureWorldNode,
+  targetNodeId: DisplayText
+): AdventureBuildingHotspot | undefined {
+  return node.routeHotspots?.find(
+    (h) => h.actionKind === 'underground_warp' && h.warpTargetNodeId === targetNodeId
+  );
+}
+
+function appendTilePathRawSegments(
+  rawSegments: RawTravelSegment[],
+  path: readonly RouteWaypoint[],
+  startPixel: AdventurePixelPoint,
+  endPixel: AdventurePixelPoint,
+  kind: AdventureLegKind,
+  startNodeId: DisplayText,
+  targetNodeId: DisplayText
+): void {
+  let curX = startPixel.x;
+  let curY = startPixel.y;
+  for (let i = 1; i < path.length; i++) {
+    const tile = path[i]!;
+    const isLast = i === path.length - 1;
+    const nextX = isLast ? endPixel.x : tile.x * CANVAS_TILE_SIZE + HALF_TILE_PX;
+    const nextY = isLast ? endPixel.y : tile.y * CANVAS_TILE_SIZE + HALF_TILE_PX;
+    appendOrthogonalRawSegments(
+      rawSegments,
+      curX,
+      curY,
+      nextX,
+      nextY,
+      kind,
+      'land',
+      startNodeId,
+      targetNodeId
+    );
+    curX = nextX;
+    curY = nextY;
+  }
+  if (Math.abs(curX - endPixel.x) > PIXEL_EPSILON || Math.abs(curY - endPixel.y) > PIXEL_EPSILON) {
+    appendOrthogonalRawSegments(
+      rawSegments,
+      curX,
+      curY,
+      endPixel.x,
+      endPixel.y,
+      kind,
+      'land',
+      startNodeId,
+      targetNodeId
+    );
+  }
+}
+
+function compileUndergroundTransitSegments(
+  graph: AdventureWorldGraph,
+  fromNode: AdventureWorldNode,
+  toNode: AdventureWorldNode,
+  stepFromId: DisplayText,
+  stepToId: DisplayText,
+  landKind: AdventureLegKind,
+  rawSegments: RawTravelSegment[]
+): void {
+  const entryHotspot = findUndergroundHotspot(fromNode, stepToId);
+  const exitHotspot = findUndergroundHotspot(toNode, stepFromId);
+
+  if (!entryHotspot || !exitHotspot) {
+    rawSegments.push({
+      kind: 'cave_warp',
+      terrain: 'land',
+      direction: resolveSpriteDirection(
+        toNode.pixelX - fromNode.pixelX,
+        toNode.pixelY - fromNode.pixelY
+      ),
+      startX: fromNode.pixelX,
+      startY: fromNode.pixelY,
+      endX: toNode.pixelX,
+      endY: toNode.pixelY,
+      startNodeId: stepFromId,
+      targetNodeId: stepToId
+    });
+    return;
+  }
+
+  const navCtx = {
+    navGrid: graph.navGrid,
+    widthTiles: graph.widthTiles,
+    heightTiles: graph.heightTiles
+  };
+
+  const entryDoorX = Math.floor(entryHotspot.doorPixelX / CANVAS_TILE_SIZE);
+  const entryDoorY = Math.floor(entryHotspot.doorPixelY / CANVAS_TILE_SIZE);
+  const entryDoorstep: RouteWaypoint = {
+    x: entryDoorX,
+    y: Math.min(graph.heightTiles - 1, entryDoorY + 1)
+  };
+  const entryDoorstepPixel: AdventurePixelPoint = {
+    x: entryDoorstep.x * CANVAS_TILE_SIZE + HALF_TILE_PX,
+    y: entryDoorstep.y * CANVAS_TILE_SIZE + HALF_TILE_PX
+  };
+
+  const exitDoorX = Math.floor(exitHotspot.doorPixelX / CANVAS_TILE_SIZE);
+  const exitDoorY = Math.floor(exitHotspot.doorPixelY / CANVAS_TILE_SIZE);
+  const exitDoorstep: RouteWaypoint = {
+    x: exitDoorX,
+    y: Math.min(graph.heightTiles - 1, exitDoorY + 1)
+  };
+  const exitDoorstepPixel: AdventurePixelPoint = {
+    x: exitDoorstep.x * CANVAS_TILE_SIZE + HALF_TILE_PX,
+    y: exitDoorstep.y * CANVAS_TILE_SIZE + HALF_TILE_PX
+  };
+
+  // 1. Walk along navGrid from route node to entry doorstep, then step north into entry door
+  const entryPath = findBuildingSafeConnectorPath(
+    { x: fromNode.gridX, y: fromNode.gridY },
+    entryDoorstep,
+    navCtx,
+    false
+  );
+  appendTilePathRawSegments(
+    rawSegments,
+    entryPath,
+    { x: fromNode.pixelX, y: fromNode.pixelY },
+    entryDoorstepPixel,
+    landKind,
+    stepFromId,
+    stepToId
+  );
+  appendOrthogonalRawSegments(
+    rawSegments,
+    entryDoorstepPixel.x,
+    entryDoorstepPixel.y,
+    entryHotspot.doorPixelX,
+    entryHotspot.doorPixelY,
+    landKind,
+    'land',
+    stepFromId,
+    stepToId
+  );
+
+  // 2. Underground glide (cave_warp) from entry door to exit door
+  rawSegments.push({
+    kind: 'cave_warp',
+    terrain: 'land',
+    direction: resolveSpriteDirection(
+      exitHotspot.doorPixelX - entryHotspot.doorPixelX,
+      exitHotspot.doorPixelY - entryHotspot.doorPixelY
+    ),
+    startX: entryHotspot.doorPixelX,
+    startY: entryHotspot.doorPixelY,
+    endX: exitHotspot.doorPixelX,
+    endY: exitHotspot.doorPixelY,
+    startNodeId: stepFromId,
+    targetNodeId: stepToId
+  });
+
+  // 3. Step south out of exit door onto exit doorstep, then walk along navGrid to destination node
+  appendOrthogonalRawSegments(
+    rawSegments,
+    exitHotspot.doorPixelX,
+    exitHotspot.doorPixelY,
+    exitDoorstepPixel.x,
+    exitDoorstepPixel.y,
+    landKind,
+    'land',
+    stepFromId,
+    stepToId
+  );
+  const exitPath = findBuildingSafeConnectorPath(
+    exitDoorstep,
+    { x: toNode.gridX, y: toNode.gridY },
+    navCtx,
+    false
+  );
+  appendTilePathRawSegments(
+    rawSegments,
+    exitPath,
+    exitDoorstepPixel,
+    { x: toNode.pixelX, y: toNode.pixelY },
+    landKind,
+    stepFromId,
+    stepToId
+  );
+}
+
 /**
  * Compiles a planned adventure route into orthogonal, timed GSAP travel legs
  * aligned along the true centerline of roads, bridges, and gatehouse portals.
@@ -3134,33 +3183,89 @@ export function compileAdventureTravelLegs(
     if (!edge || !fromNode || !toNode) continue;
 
     if (edge.isTransitCaveWarp) {
+      compileUndergroundTransitSegments(
+        graph,
+        fromNode,
+        toNode,
+        stepFromId,
+        stepToId,
+        landKind,
+        rawSegments
+      );
+      continue;
+    }
+
+    const fromExitAnchor = fromNode.isUnifiedCaveMassif
+      ? fromNode.portalAnchorsByNeighbor?.[stepToId]
+      : undefined;
+    const toEntryAnchor = toNode.isUnifiedCaveMassif
+      ? toNode.portalAnchorsByNeighbor?.[stepFromId]
+      : undefined;
+
+    if (fromExitAnchor) {
       rawSegments.push({
         kind: 'cave_warp',
         terrain: 'land',
         direction: resolveSpriteDirection(
-          toNode.pixelX - fromNode.pixelX,
-          toNode.pixelY - fromNode.pixelY
+          fromExitAnchor.mouthPixelX - fromNode.pixelX,
+          fromExitAnchor.mouthPixelY - fromNode.pixelY
         ),
         startX: fromNode.pixelX,
         startY: fromNode.pixelY,
-        endX: toNode.pixelX,
-        endY: toNode.pixelY,
+        endX: fromExitAnchor.mouthPixelX,
+        endY: fromExitAnchor.mouthPixelY,
         startNodeId: stepFromId,
         targetNodeId: stepToId
       });
-      continue;
     }
+
+    const effectiveFromNode: AdventureWorldNode = fromExitAnchor
+      ? {
+          ...fromNode,
+          gridX: fromExitAnchor.mouthX,
+          gridY: fromExitAnchor.mouthY,
+          pixelX: fromExitAnchor.mouthPixelX,
+          pixelY: fromExitAnchor.mouthPixelY
+        }
+      : fromNode;
+
+    const effectiveToNode: AdventureWorldNode = toEntryAnchor
+      ? {
+          ...toNode,
+          gridX: toEntryAnchor.mouthX,
+          gridY: toEntryAnchor.mouthY,
+          pixelX: toEntryAnchor.mouthPixelX,
+          pixelY: toEntryAnchor.mouthPixelY
+        }
+      : toNode;
 
     compileCenteredEdgeRawSegments(
       graph,
       edge,
       stepFromId,
       stepToId,
-      fromNode,
-      toNode,
+      effectiveFromNode,
+      effectiveToNode,
       landKind,
       rawSegments
     );
+
+    if (toEntryAnchor) {
+      rawSegments.push({
+        kind: 'cave_warp',
+        terrain: 'land',
+        direction: resolveSpriteDirection(
+          toNode.pixelX - toEntryAnchor.mouthPixelX,
+          toNode.pixelY - toEntryAnchor.mouthPixelY
+        ),
+        startX: toEntryAnchor.mouthPixelX,
+        startY: toEntryAnchor.mouthPixelY,
+        endX: toNode.pixelX,
+        endY: toNode.pixelY,
+        startNodeId: stepFromId,
+        targetNodeId: stepToId
+      });
+    }
   }
 
   return buildFinalTravelPlan(coalesceRawSegments(rawSegments));
@@ -3250,7 +3355,7 @@ function compileHuntPathToLegs(
       nodeId
     );
   }
-  return buildFinalTravelPlan(coalesceRawSegments(rawSegments), HUNT_WALK_SPEED_PX_PER_SEC);
+  return buildFinalTravelPlan(coalesceRawSegments(rawSegments));
 }
 
 /**
@@ -3359,31 +3464,35 @@ export function compileWildHuntReturnPlan(
 }
 
 /**
- * Extracts clickable urban building hotspots for a city/town POI node.
+ * Extracts clickable urban building hotspots for a city/town POI node
+ * as well as absorbed roadside/underground hotspots (`node.routeHotspots`).
  */
 export function extractCityBuildingHotspots(node: AdventureWorldNode): AdventureBuildingHotspot[] {
-  const layout = node.urbanLayout;
-  if (!layout || layout.buildings.length === 0) return [];
-
   const hotspots: AdventureBuildingHotspot[] = [];
-  for (const b of layout.buildings) {
-    const meta = BUILDING_HOTSPOT_META[b.type];
-    if (!meta) continue;
+  const layout = node.urbanLayout;
+  if (layout && layout.buildings.length > 0) {
+    for (const b of layout.buildings) {
+      const meta = BUILDING_HOTSPOT_META[b.type];
+      if (!meta) continue;
 
-    hotspots.push({
-      id: b.id,
-      poiId: node.id,
-      buildingType: b.type,
-      actionKind: meta.actionKind,
-      label: meta.label,
-      icon: meta.icon,
-      pixelX: b.x * CANVAS_TILE_SIZE + (b.pixelOffsetX ?? 0),
-      pixelY: b.y * CANVAS_TILE_SIZE + (b.pixelOffsetY ?? 0),
-      pixelW: b.width * CANVAS_TILE_SIZE,
-      pixelH: b.height * CANVAS_TILE_SIZE,
-      doorPixelX: b.doorX * CANVAS_TILE_SIZE + HALF_TILE_PX,
-      doorPixelY: b.doorY * CANVAS_TILE_SIZE + HALF_TILE_PX
-    });
+      hotspots.push({
+        id: b.id,
+        poiId: node.id,
+        buildingType: b.type,
+        actionKind: meta.actionKind,
+        label: meta.label,
+        icon: meta.icon,
+        pixelX: b.x * CANVAS_TILE_SIZE + (b.pixelOffsetX ?? 0),
+        pixelY: b.y * CANVAS_TILE_SIZE + (b.pixelOffsetY ?? 0),
+        pixelW: b.width * CANVAS_TILE_SIZE,
+        pixelH: b.height * CANVAS_TILE_SIZE,
+        doorPixelX: b.doorX * CANVAS_TILE_SIZE + HALF_TILE_PX,
+        doorPixelY: b.doorY * CANVAS_TILE_SIZE + HALF_TILE_PX
+      });
+    }
+  }
+  if (node.routeHotspots && node.routeHotspots.length > 0) {
+    hotspots.push(...node.routeHotspots);
   }
   return hotspots;
 }

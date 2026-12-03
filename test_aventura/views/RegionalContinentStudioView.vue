@@ -1151,9 +1151,24 @@ function detachGlobalKeyboardListeners(): void {
   globalThis.removeEventListener('blur', handleWindowBlur);
 }
 
+function handleStudioVisibilityChange(): void {
+  if (typeof document === 'undefined') return;
+  if (document.hidden) {
+    cancelScheduledComposite();
+    clearKeyboardPanState();
+    return;
+  }
+  if (isStudioViewActive && store.continentMap) {
+    scheduleViewportComposite();
+  }
+}
+
 onMounted(() => {
   isStudioViewActive = true;
   attachGlobalKeyboardListeners();
+  if (typeof document !== 'undefined') {
+    document.addEventListener('visibilitychange', handleStudioVisibilityChange);
+  }
   measureViewportSize();
   if (typeof ResizeObserver !== 'undefined' && viewportContainerRef.value) {
     viewportResizeObserver = new ResizeObserver(() => {
@@ -1171,6 +1186,9 @@ onMounted(() => {
 onActivated(() => {
   isStudioViewActive = true;
   attachGlobalKeyboardListeners();
+  if (typeof document !== 'undefined') {
+    document.addEventListener('visibilitychange', handleStudioVisibilityChange);
+  }
   measureViewportSize();
   if (store.continentMap) {
     scheduleViewportComposite();
@@ -1179,6 +1197,9 @@ onActivated(() => {
 
 onDeactivated(() => {
   isStudioViewActive = false;
+  if (typeof document !== 'undefined') {
+    document.removeEventListener('visibilitychange', handleStudioVisibilityChange);
+  }
   cancelScheduledComposite();
   activeCameraTween?.kill();
   activeCameraTween = null;
@@ -1191,6 +1212,9 @@ onDeactivated(() => {
 
 onUnmounted(() => {
   isStudioViewActive = false;
+  if (typeof document !== 'undefined') {
+    document.removeEventListener('visibilitychange', handleStudioVisibilityChange);
+  }
   cancelScheduledComposite();
   chunkEngine.dispose();
   viewportResizeObserver?.disconnect();

@@ -17,6 +17,8 @@ import {
 } from '../../../types/map/canonicalPresetTypes.ts';
 import type { RegionalGenerationPipelineResult } from '../canvasTileRenderer.ts';
 import { compileParcelBoxWorld } from '../parcelBoxWorldEngine.ts';
+import { applyJohtoCanonicalFeatures } from './canonicalJohtoFeatures.ts';
+import { sanitizeCanonicalNpcCollisions } from './canonicalKantoFeatures.ts';
 import { assertCanonicalPresetId, validateCanonicalRegionSpec } from './canonicalSpecValidator.ts';
 
 export { CANONICAL_PRESET_METADATA };
@@ -40,7 +42,7 @@ export function buildCanonicalRegionMap(
   presetId: CanonicalPresetId
 ): RegionalGenerationPipelineResult {
   const spec = getCanonicalRegionSpec(presetId);
-  return compileParcelBoxWorld(
+  const compiled = compileParcelBoxWorld(
     spec.blueprint,
     spec.profile,
     spec.meta.size,
@@ -48,4 +50,6 @@ export function buildCanonicalRegionMap(
     true,
     spec
   );
+  const featured = presetId === 'johto' ? applyJohtoCanonicalFeatures(compiled) : compiled;
+  return sanitizeCanonicalNpcCollisions(featured);
 }

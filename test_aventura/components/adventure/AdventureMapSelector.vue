@@ -92,6 +92,7 @@ function handleJsonFileChange(event: Event): void {
   <div class="adventure-map-selector" role="group" aria-label="Selector de mapa del continente">
     <select
       id="select-adventure-world-map"
+      name="adventure-world-map"
       class="adventure-map-select"
       aria-label="Mapa cargado en aventura"
       :value="selectedDropdownValue"
@@ -214,6 +215,43 @@ function handleJsonFileChange(event: Event): void {
   &:focus-visible {
     outline: 2px solid var(--amber-400);
     outline-offset: 1px;
+  }
+
+  @supports (appearance: base-select) {
+    appearance: base-select;
+
+    &::picker(select) {
+      padding: $spacing-xs;
+      border: 2px solid color-mix(in sRGB, var(--amber-400) 55%, transparent);
+      border-radius: $radius-lg;
+      background-color: var(--slate-900);
+      color: var(--white);
+      appearance: base-select;
+      box-shadow: var(--shadow-2xl);
+    }
+
+    &::picker-icon {
+      color: var(--amber-300);
+    }
+
+    option {
+      padding: $spacing-xs $spacing-sm;
+      border-radius: $radius-md;
+      background-color: var(--slate-900);
+      color: var(--slate-100);
+      font-weight: $font-weight-bold;
+      cursor: pointer;
+
+      &:hover,
+      &:focus-visible {
+        background-color: var(--slate-800);
+        color: var(--amber-300);
+      }
+
+      &::checkmark {
+        color: var(--amber-400);
+      }
+    }
   }
 }
 

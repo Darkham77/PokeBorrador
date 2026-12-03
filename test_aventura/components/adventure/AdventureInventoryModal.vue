@@ -284,6 +284,11 @@ const isCompanionActive = (comp: string): boolean => props.activeCompanion === c
   color: var(--slate-100);
   cursor: pointer;
 
+  &:nth-child(n + 7) {
+    content-visibility: auto;
+    contain-intrinsic-size: auto none auto 88px;
+  }
+
   &:hover {
     background: var(--slate-700);
   }

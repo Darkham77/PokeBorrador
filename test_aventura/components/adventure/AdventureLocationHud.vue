@@ -2,21 +2,31 @@
 /**
  * test_aventura/components/adventure/AdventureLocationHud.vue
  *
- * SCREEN-EDGE LARGE DIRECTIONAL ARROWS + COMPACT BOTTOM ACTION BAR + CONTINUOUS HUNT CONTROLS
+ * OPTION 3 · PLACAS POKÉDEX TÁCTILES + COMPACT BOTTOM ACTION BAR + CONTINUOUS HUNT CONTROLS
  *
- * Restores the classic Croquis Kanto ergonomics on real 32px/tile GBA worlds:
- *   - Large N / S / W / E directional buttons anchored flush against the 4 viewport edges.
- *   - Compact bottom bar showing current location, tall-grass `🌿 Cazar` button (when available),
+ * Positions all 4 directional travel plate groups (N / S / W / E) in a tight tactile
+ * orbit around Red's live screen coordinates with safe viewport clamping, paired with:
+ *   - Crisp inline SVG chevrons inside circular Pokédex directional badges.
+ *   - Compact bottom dock showing current location, tall-grass/Surf hunt triggers,
  *     `🔍 Explorar`, and city building quick shortcuts.
- *   - Dedicated active-hunt floating bar with `🛑 Detener Caza` while Red searches tall grass.
+ *   - Dedicated active-hunt floating bar with `🛑 Detener Caza` while Red searches.
  */
 
 import type { DisplayText } from '@francogp/auditor';
-import { computed } from 'vue';
+import { computed, onWatcherCleanup, ref, useTemplateRef, watch } from 'vue';
 
+import {
+  computeDirectionalOrbitPositions,
+  type HudViewportBounds,
+  type OrbitGroupPosition,
+  type OrbitLayoutResult,
+  type ScreenPoint
+} from '../../logic/adventure/hudOrbitPosition.ts';
+import { isCaveOrMountainNode } from '../../logic/adventure/poiLabelScale.ts';
 import type {
   AdventureAdjacentButtonInfo,
   AdventureBuildingHotspot,
+  AdventureCardinalDirection,
   AdventureHuntSurface,
   AdventureWorldNode,
   BuildingInteractionEvent
@@ -32,6 +42,8 @@ const props = defineProps<{
   readonly activeHuntSurface: AdventureHuntSurface | null;
   readonly isStoppingHunt: boolean;
   readonly huntStepsCount: number;
+  readonly playerScreenPos?: ScreenPoint | null;
+  readonly viewportBounds?: HudViewportBounds | null;
 }>();
 
 const emit = defineEmits<{
@@ -42,46 +54,151 @@ const emit = defineEmits<{
   (e: 'building-interact', payload: BuildingInteractionEvent): void;
 }>();
 
-interface DirectionalArrowGroup {
-  readonly className: 'north' | 'south' | 'west' | 'east';
-  readonly arrowIcon: string;
+type OrbitDirectionClass = 'north' | 'south' | 'west' | 'east';
+
+interface DirectionGroupMeta {
+  readonly direction: AdventureCardinalDirection;
+  readonly className: OrbitDirectionClass;
+  readonly chevronPath: string;
   readonly iconAfterLabel: boolean;
-  readonly buttons: readonly AdventureAdjacentButtonInfo[];
 }
 
-const DIRECTION_GROUPS_META: readonly {
-  readonly direction: 'N' | 'S' | 'W' | 'E';
-  readonly className: 'north' | 'south' | 'west' | 'east';
-  readonly arrowIcon: string;
+interface DirectionalOrbitGroup {
+  readonly direction: AdventureCardinalDirection;
+  readonly className: OrbitDirectionClass;
+  readonly chevronPath: string;
   readonly iconAfterLabel: boolean;
-}[] = [
-  { direction: 'N', className: 'north', arrowIcon: '⬆️', iconAfterLabel: false },
-  { direction: 'S', className: 'south', arrowIcon: '⬇️', iconAfterLabel: false },
-  { direction: 'W', className: 'west', arrowIcon: '⬅️', iconAfterLabel: false },
-  { direction: 'E', className: 'east', arrowIcon: '➡️', iconAfterLabel: true }
+  readonly buttons: readonly AdventureAdjacentButtonInfo[];
+  readonly style: {
+    readonly left: string;
+    readonly top: string;
+    readonly transform: string;
+  };
+}
+
+const DIRECTION_GROUPS_META: readonly DirectionGroupMeta[] = [
+  {
+    direction: 'N',
+    className: 'north',
+    chevronPath: 'M3.5 10.5L8 5.5L12.5 10.5',
+    iconAfterLabel: false
+  },
+  {
+    direction: 'S',
+    className: 'south',
+    chevronPath: 'M3.5 5.5L8 10.5L12.5 5.5',
+    iconAfterLabel: false
+  },
+  {
+    direction: 'W',
+    className: 'west',
+    chevronPath: 'M10.5 3.5L5.5 8L10.5 12.5',
+    iconAfterLabel: false
+  },
+  {
+    direction: 'E',
+    className: 'east',
+    chevronPath: 'M5.5 3.5L10.5 8L5.5 12.5',
+    iconAfterLabel: true
+  }
 ];
 
-const directionalSideGroups = computed<readonly DirectionalArrowGroup[]>(() =>
-  DIRECTION_GROUPS_META.filter((meta) => meta.direction !== 'S')
-    .map((meta) => ({
-      className: meta.className,
-      arrowIcon: meta.arrowIcon,
-      iconAfterLabel: meta.iconAfterLabel,
-      buttons: props.adjacentButtons.filter((b) => b.direction === meta.direction)
-    }))
-    .filter((g) => g.buttons.length > 0)
+const locationHudRef = useTemplateRef<HTMLElement>('locationHudRef');
+const measuredDockTopPx = ref<number | null>(null);
+
+function measureLocationHudTop(el: HTMLElement | null): void {
+  if (!el) {
+    measuredDockTopPx.value = null;
+    return;
+  }
+  const top = el.getBoundingClientRect().top;
+  measuredDockTopPx.value = Number.isFinite(top) && top > 0 ? Math.round(top) : null;
+}
+
+watch(
+  locationHudRef,
+  (el) => {
+    measureLocationHudTop(el);
+    if (!el) return;
+
+    const handleResize = (): void => {
+      measureLocationHudTop(el);
+    };
+
+    const observer =
+      typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(handleResize);
+    observer?.observe(el);
+    window.addEventListener('resize', handleResize, { passive: true });
+
+    onWatcherCleanup(() => {
+      observer?.disconnect();
+      window.removeEventListener('resize', handleResize);
+    });
+  },
+  { flush: 'post' }
 );
 
-const southDirectionGroup = computed<DirectionalArrowGroup | null>(() => {
-  const meta = DIRECTION_GROUPS_META.find((m) => m.direction === 'S')!;
-  const buttons = props.adjacentButtons.filter((b) => b.direction === 'S');
-  if (buttons.length === 0) return null;
+function formatOrbitGroupStyle(pos: OrbitGroupPosition): DirectionalOrbitGroup['style'] {
   return {
-    className: meta.className,
-    arrowIcon: meta.arrowIcon,
-    iconAfterLabel: meta.iconAfterLabel,
-    buttons
+    left: `${pos.left}px`,
+    top: `${pos.top}px`,
+    transform: pos.transform
   };
+}
+
+const adjacentBuckets = computed<Record<AdventureCardinalDirection, AdventureAdjacentButtonInfo[]>>(
+  () => {
+    const buckets: Record<AdventureCardinalDirection, AdventureAdjacentButtonInfo[]> = {
+      N: [],
+      S: [],
+      W: [],
+      E: []
+    };
+    for (const btn of props.adjacentButtons) {
+      buckets[btn.direction].push(btn);
+    }
+    return buckets;
+  }
+);
+
+const orbitLayout = computed<OrbitLayoutResult>(() => {
+  const buckets = adjacentBuckets.value;
+  return computeDirectionalOrbitPositions({
+    playerScreenPos: props.playerScreenPos ?? null,
+    viewportBounds: props.viewportBounds ?? null,
+    buttonCounts: {
+      N: buckets.N.length,
+      S: buckets.S.length,
+      W: buckets.W.length,
+      E: buckets.E.length
+    },
+    dockTopPx: measuredDockTopPx.value
+  });
+});
+
+const orbitSizeTierClass = computed<string>(() => {
+  const tier = orbitLayout.value.sizeTier;
+  return tier === 'normal' ? '' : `is-${tier}`;
+});
+
+const directionalOrbitGroups = computed<readonly DirectionalOrbitGroup[]>(() => {
+  const buckets = adjacentBuckets.value;
+  const positions = orbitLayout.value;
+
+  const groups: DirectionalOrbitGroup[] = [];
+  for (const meta of DIRECTION_GROUPS_META) {
+    const buttons = buckets[meta.direction];
+    if (buttons.length === 0) continue;
+    groups.push({
+      direction: meta.direction,
+      className: meta.className,
+      chevronPath: meta.chevronPath,
+      iconAfterLabel: meta.iconAfterLabel,
+      buttons,
+      style: formatOrbitGroupStyle(positions[meta.direction])
+    });
+  }
+  return groups;
 });
 
 function emitBuildingClick(hotspot: AdventureBuildingHotspot): void {
@@ -119,23 +236,37 @@ const canHuntWater = computed<boolean>(() => {
   return props.hasSurf;
 });
 
+const isCurrentNodeCave = computed<boolean>(() => isCaveOrMountainNode(props.currentNode));
+
 const parkedSubtitleText = computed<string>(() => {
+  if (isCurrentNodeCave.value) {
+    if (canHuntGrass.value && canHuntWater.value) {
+      return 'Cueva con Pokémon salvajes y agua · Elige Cazar, Surf o una salida';
+    }
+    if (canHuntGrass.value) {
+      return 'Pokémon salvajes en la cueva · Toca Cazar o una salida';
+    }
+    if (canHuntWater.value) {
+      return 'Agua subterránea navegable · Toca Surf o una salida';
+    }
+    return 'Estás dentro de la cueva · Toca Explorar o elige una salida';
+  }
   if (canHuntGrass.value && canHuntWater.value) {
-    return 'Hierba alta y agua cerca · Elige Hierba, Surf o una flecha';
+    return 'Hierba alta y agua cerca · Elige Hierba, Surf o una ruta';
   }
   if (canHuntGrass.value) {
-    return 'Hay hierba alta cerca · Toca Cazar o una flecha';
+    return 'Hay hierba alta cerca · Toca Cazar o una ruta';
   }
   if (canHuntWater.value && props.buildingHotspots.length > 0) {
-    return 'Toca un edificio, Surf o una flecha de borde';
+    return 'Toca un edificio, Surf o una ruta cercana';
   }
   if (canHuntWater.value) {
-    return 'Hay agua navegable cerca · Toca Surf o una flecha';
+    return 'Hay agua navegable cerca · Toca Surf o una ruta';
   }
   if (props.buildingHotspots.length > 0) {
-    return 'Toca un edificio o una flecha de borde';
+    return 'Toca un edificio o una ruta cercana';
   }
-  return 'Toca una flecha de borde o aleja el mapa para viaje largo';
+  return 'Toca una ruta cercana o aleja el mapa para viaje largo';
 });
 </script>
 
@@ -180,14 +311,15 @@ const parkedSubtitleText = computed<string>(() => {
     </section>
   </div>
 
-  <!-- Parked Mode: Screen-Edge Large Directional Arrows + Non-Overlapping Bottom Action Dock -->
+  <!-- Parked Mode: Close-Orbit Pokédex Tactile Plates + Bottom Action Dock -->
   <div v-else-if="props.visible && props.currentNode" class="adventure-parked-hud-root">
-    <nav class="fixed-navigation-arrows" aria-label="Rutas adyacentes">
+    <nav class="pokedex-orbit-nav" :class="orbitSizeTierClass" aria-label="Rutas adyacentes">
       <div
-        v-for="group in directionalSideGroups"
+        v-for="group in directionalOrbitGroups"
         :key="group.className"
-        class="nav-arrow-group"
+        class="pokedex-orbit-group"
         :class="group.className"
+        :style="group.style"
       >
         <button
           v-for="btn in group.buttons"
@@ -195,54 +327,54 @@ const parkedSubtitleText = computed<string>(() => {
           :key="btn.id"
           v-gsap-hover="'button'"
           type="button"
-          class="nav-arrow-btn"
+          class="pokedex-plate-btn"
           :class="{ 'is-sea': btn.isSeaRoute, 'is-locked': btn.isLocked }"
           :title="getButtonTitle(btn)"
+          :aria-label="getButtonTitle(btn)"
           @click="emit('travel-adjacent', btn.id)"
         >
-          <span v-if="!group.iconAfterLabel" class="emoji nav-arrow-icon">{{
-            group.arrowIcon
-          }}</span>
-          <span class="nav-arrow-label">{{
+          <span v-if="!group.iconAfterLabel" class="pokedex-plate-badge-circle" aria-hidden="true">
+            <svg
+              class="pokedex-plate-chevron"
+              viewBox="0 0 16 16"
+              width="14"
+              height="14"
+              aria-hidden="true"
+            >
+              <path :d="group.chevronPath" />
+            </svg>
+          </span>
+          <span class="pokedex-plate-label">{{
             btn.discovered ? formatCompactDestinationName(btn.name) : '???'
           }}</span>
-          <span v-if="btn.isLocked" class="emoji nav-arrow-badge">🔒</span>
-          <span v-else-if="btn.isSeaRoute" class="emoji nav-arrow-badge">🌊</span>
-          <span v-if="group.iconAfterLabel" class="emoji nav-arrow-icon">{{
-            group.arrowIcon
-          }}</span>
+          <span v-if="btn.isLocked" class="emoji pokedex-plate-status-icon" aria-hidden="true"
+            >🔒</span
+          >
+          <span
+            v-else-if="btn.isSeaRoute"
+            class="emoji pokedex-plate-status-icon"
+            aria-hidden="true"
+            >🌊</span
+          >
+          <span v-if="group.iconAfterLabel" class="pokedex-plate-badge-circle" aria-hidden="true">
+            <svg
+              class="pokedex-plate-chevron"
+              viewBox="0 0 16 16"
+              width="14"
+              height="14"
+              aria-hidden="true"
+            >
+              <path :d="group.chevronPath" />
+            </svg>
+          </span>
         </button>
       </div>
     </nav>
 
     <div class="adventure-bottom-dock">
-      <nav
-        v-if="southDirectionGroup"
-        class="nav-arrow-group south"
-        aria-label="Rutas adyacentes hacia el sur"
-      >
-        <button
-          v-for="btn in southDirectionGroup.buttons"
-          :id="`btn-neighbor-${btn.id}`"
-          :key="btn.id"
-          v-gsap-hover="'button'"
-          type="button"
-          class="nav-arrow-btn"
-          :class="{ 'is-sea': btn.isSeaRoute, 'is-locked': btn.isLocked }"
-          :title="getButtonTitle(btn)"
-          @click="emit('travel-adjacent', btn.id)"
-        >
-          <span class="emoji nav-arrow-icon">{{ southDirectionGroup.arrowIcon }}</span>
-          <span class="nav-arrow-label">{{
-            btn.discovered ? formatCompactDestinationName(btn.name) : '???'
-          }}</span>
-          <span v-if="btn.isLocked" class="emoji nav-arrow-badge">🔒</span>
-          <span v-else-if="btn.isSeaRoute" class="emoji nav-arrow-badge">🌊</span>
-        </button>
-      </nav>
-
       <section
         id="adventure-location-hud"
+        ref="locationHudRef"
         class="adventure-location-hud"
         aria-label="Panel de ubicación actual"
       >
@@ -266,8 +398,8 @@ const parkedSubtitleText = computed<string>(() => {
               class="adventure-hud-action-btn is-hunt"
               @click="emit('hunt-wild', 'tall_grass')"
             >
-              <span class="emoji">🌿</span>
-              <span>{{ canHuntWater ? 'Hierba' : 'Cazar' }}</span>
+              <span class="emoji">{{ isCurrentNodeCave ? '🪨' : '🌿' }}</span>
+              <span>{{ canHuntWater && !isCurrentNodeCave ? 'Hierba' : 'Cazar' }}</span>
             </button>
 
             <button
@@ -295,12 +427,13 @@ const parkedSubtitleText = computed<string>(() => {
             </button>
 
             <button
-              v-for="hotspot in props.buildingHotspots.slice(0, 3)"
+              v-for="hotspot in props.buildingHotspots.slice(0, 5)"
               :id="`btn-hud-building-${hotspot.id}`"
               :key="hotspot.id"
               v-gsap-hover="'button'"
               type="button"
               class="adventure-hud-action-btn is-building"
+              :class="{ 'is-underground': hotspot.actionKind === 'underground_warp' }"
               :title="`Interactuar con ${hotspot.label}`"
               @click="emitBuildingClick(hotspot)"
             >
@@ -317,8 +450,210 @@ const parkedSubtitleText = computed<string>(() => {
 <style scoped lang="scss">
 @use '@/styles/core/tools' as *;
 
+$plate-orbit-gap: 6px;
+$plate-btn-gap: 7px;
+$plate-compact-gap: 5px;
+$plate-xs-gap: 4px;
+$plate-compact-font-size: 0.68rem;
+$plate-xs-font-size: 0.62rem;
+$plate-bezel-shadow:
+  0 3px 0 var(--darker),
+  inset 0 1px 0 color-mix(in sRGB, var(--white) 14%, transparent),
+  var(--shadow-md);
+$plate-bezel-shadow-active:
+  0 1px 0 var(--darker),
+  inset 0 1px 0 color-mix(in sRGB, var(--white) 10%, transparent);
+$plate-badge-inset-shadow: inset 0 1px 0 color-mix(in sRGB, var(--white) 28%, transparent);
+
 .adventure-parked-hud-root {
   pointer-events: none;
+}
+
+.pokedex-orbit-nav {
+  position: fixed;
+  z-index: var(--z-map-spawns);
+  inset: 0;
+  pointer-events: none;
+
+  &.is-compact {
+    .pokedex-orbit-group {
+      gap: $plate-compact-gap;
+    }
+
+    .pokedex-plate-btn {
+      gap: $plate-compact-gap;
+      padding: 4px 7px;
+      border-radius: $radius-md;
+      font-size: $plate-compact-font-size;
+      min-inline-size: 36px;
+      min-block-size: 34px;
+    }
+
+    .pokedex-plate-badge-circle {
+      inline-size: 20px;
+      block-size: 20px;
+    }
+
+    .pokedex-plate-chevron {
+      inline-size: 11px;
+      block-size: 11px;
+    }
+
+    .pokedex-plate-label {
+      max-inline-size: 76px;
+    }
+  }
+
+  &.is-xs {
+    .pokedex-orbit-group {
+      gap: $plate-xs-gap;
+    }
+
+    .pokedex-plate-btn {
+      gap: $plate-xs-gap;
+      padding: 3px 6px;
+      border-radius: $radius-md;
+      font-size: $plate-xs-font-size;
+      min-inline-size: 32px;
+      min-block-size: 28px;
+    }
+
+    .pokedex-plate-badge-circle {
+      inline-size: 18px;
+      block-size: 18px;
+    }
+
+    .pokedex-plate-chevron {
+      inline-size: 10px;
+      block-size: 10px;
+    }
+
+    .pokedex-plate-label {
+      max-inline-size: 62px;
+    }
+  }
+}
+
+.pokedex-orbit-group {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: $plate-orbit-gap;
+  pointer-events: auto;
+
+  &.north,
+  &.south {
+    justify-content: center;
+    flex-flow: row wrap;
+    max-inline-size: min(92dvw, 24rem);
+  }
+
+  &.west {
+    flex-direction: column;
+    align-items: flex-end;
+  }
+
+  &.east {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
+
+.pokedex-plate-btn {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: $plate-btn-gap;
+  padding: 5px 10px;
+  border: 2px solid var(--slate-700);
+  border-radius: $radius-lg;
+  background-color: color-mix(in sRGB, var(--slate-900) 94%, transparent);
+  color: var(--slate-100);
+  font-size: clamp(0.74rem, 0.7rem + 0.2dvw, 0.86rem);
+  font-weight: $font-weight-extrabold;
+  line-height: 1.1;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  min-block-size: 38px;
+  cursor: pointer;
+  backdrop-filter: Blur(8px);
+  box-shadow: $plate-bezel-shadow;
+
+  @media (width < 640px) {
+    gap: $plate-orbit-gap;
+    padding: 6px 9px;
+    min-inline-size: 44px;
+    min-block-size: 42px;
+  }
+
+  &:active {
+    box-shadow: $plate-bezel-shadow-active;
+  }
+
+  &.is-sea {
+    background-color: color-mix(in sRGB, var(--slate-900) 90%, var(--sky-dark));
+    color: var(--blue-300);
+    border-color: var(--sky);
+
+    .pokedex-plate-badge-circle {
+      background-color: var(--blue);
+      border-color: var(--sky);
+    }
+  }
+
+  &.is-locked {
+    background-color: color-mix(in sRGB, var(--slate-900) 92%, transparent);
+    color: var(--gray);
+    border-color: var(--red-600);
+
+    .pokedex-plate-badge-circle {
+      background-color: var(--slate-800);
+      color: var(--gray);
+      border-color: var(--red-600);
+    }
+  }
+}
+
+.pokedex-plate-badge-circle {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  border: 2px solid var(--amber-400);
+  border-radius: $radius-full;
+  background-color: var(--red-600);
+  color: var(--white);
+  inline-size: 24px;
+  block-size: 24px;
+  flex-shrink: 0;
+  box-shadow: $plate-badge-inset-shadow;
+}
+
+.pokedex-plate-chevron {
+  display: block;
+  inline-size: 13px;
+  block-size: 13px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.pokedex-plate-label {
+  max-inline-size: 120px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+
+  @media (width < 640px) {
+    max-inline-size: 96px;
+  }
+}
+
+.pokedex-plate-status-icon {
+  font-size: var(--font-12);
+  line-height: 1;
+  flex-shrink: 0;
 }
 
 .adventure-bottom-dock {
@@ -446,23 +781,11 @@ const parkedSubtitleText = computed<string>(() => {
   &.is-building {
     background-color: var(--sky-dark);
     border-color: var(--sky);
-  }
-}
 
-.nav-arrow-btn {
-  @media (width < 640px) {
-    min-inline-size: 44px;
-    min-block-size: 44px;
-  }
-
-  &.is-sea {
-    color: var(--blue-300);
-    border-color: var(--sky);
-  }
-
-  &.is-locked {
-    color: var(--gray);
-    border-color: var(--red-600);
+    &.is-underground {
+      background-color: var(--purple-600);
+      border-color: var(--purple-400);
+    }
   }
 }
 </style>

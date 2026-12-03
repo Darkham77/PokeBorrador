@@ -25,6 +25,13 @@ const ALLOWED_SAND_PROP_TYPES: ReadonlySet<WildernessPropType> = new Set<Wildern
   'fence_v'
 ]);
 
+const CUTTABLE_TREE_PREFAB = 'poke_tree_cuttable.png';
+const SLEEPING_SNORLAX_PREFAB = 'poke_mon_snorlax_sleeping.png';
+
+function isProtectedProgressionPrefab(prefabFile: string): boolean {
+  return prefabFile === CUTTABLE_TREE_PREFAB || prefabFile === SLEEPING_SNORLAX_PREFAB;
+}
+
 export interface WildernessPruneInput {
   readonly wilderness: WildernessLayerResult | null | undefined;
   readonly continent: ContinentMapResult;
@@ -183,7 +190,7 @@ export function pruneWildernessInBounds(input: WildernessPruneInput): Wilderness
 
   let prunedPropCount = 0;
   const nextProps = wilderness.props.filter((p) => {
-    if (p.isManual) return true;
+    if (p.isManual || isProtectedProgressionPrefab(p.prefabFile)) return true;
     if (input.bounds && !isPointInsideBounds(p.x, p.y, activeBounds)) return true;
     const valid = isPropStillValid(p, continent, pathGrid, bridgeGrid, buildingMask);
     if (!valid) prunedPropCount += 1;

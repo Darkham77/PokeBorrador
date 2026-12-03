@@ -196,13 +196,40 @@ function bridgeGateDoorstepToStreet(
   }
 }
 
+const SHORE_CARDINAL_DELTAS: readonly (readonly [number, number])[] = [
+  [0, -1],
+  [0, 1],
+  [-1, 0],
+  [1, 0]
+];
+
+function isTallGrassOrCoastalGrassLip(
+  x: number,
+  y: number,
+  tallGrassGrid: readonly (readonly boolean[])[] | undefined,
+  terrainMatrix: readonly (readonly WaterTerrainKind[])[]
+): boolean {
+  if (!tallGrassGrid) return false;
+  if (tallGrassGrid[y]?.[x]) return true;
+  let touchesTallGrass = false;
+  let touchesShallowWater = false;
+  for (const [dx, dy] of SHORE_CARDINAL_DELTAS) {
+    const nx = x + dx;
+    const ny = y + dy;
+    if (tallGrassGrid[ny]?.[nx]) touchesTallGrass = true;
+    if (isWaterTerrain(terrainMatrix[ny]?.[nx])) touchesShallowWater = true;
+  }
+  return touchesTallGrass && touchesShallowWater;
+}
+
 function stampBaseTerrainAndStreets(
   input: BuildWorldNavigationGridInput,
   flags: Uint16Array
 ): void {
-  const { continent, pois, pathGrid, manualPathGrid, bridgeGrid } = input;
+  const { continent, pois, pathGrid, manualPathGrid, bridgeGrid, wilderness } = input;
   const { width, height } = continent;
   const transitableGrid = continent.transitableGrid;
+  const tallGrassGrid = wilderness?.tallGrassGrid;
   const stairKeys = new Set<number>();
   for (const st of continent.placedStairs ?? []) {
     if (st.x >= 0 && st.y >= 0 && st.x < width && st.y < height) {
@@ -225,7 +252,12 @@ function stampBaseTerrainAndStreets(
       const isRoadOrBridge = Boolean(bRow?.[x] || pRow?.[x] || mRow?.[x] || stairKeys.has(idx));
       const isDeepOcean = !bRow?.[x] && tRow?.[x] === 'water_deep';
       const isShallowWater = !bRow?.[x] && isWaterTerrain(tRow?.[x]);
-      const isOutsideBoxes = trRow !== undefined && !trRow[x] && !isRoadOrBridge && !isShallowWater;
+      const isTallGrassLip =
+        !isDeepOcean &&
+        !isShallowWater &&
+        isTallGrassOrCoastalGrassLip(x, y, tallGrassGrid, continent.terrainMatrix);
+      const isOutsideBoxes =
+        trRow !== undefined && !trRow[x] && !isTallGrassLip && !isRoadOrBridge && !isShallowWater;
       if (isOutsideBoxes || isDeepOcean) {
         flags[idx] = NAV_FLAG_BLOCKED_SOLID;
         continue;
@@ -268,6 +300,16 @@ function stampBaseTerrainAndStreets(
       if (c.x > 0 && c.y > 0 && c.x < width - 1 && c.y < height - 1) {
         flags[c.y * width + c.x] = flags[c.y * width + c.x]! | NAV_FLAG_STREET;
       }
+    }
+  }
+
+  for (const prop of wilderness?.props ?? []) {
+    if (!prop.prefabFile.startsWith(CYCLING_LANE_DECAL_PREFIX)) continue;
+    if (prop.x <= 0 || prop.y <= 0 || prop.x >= width - 1 || prop.y >= height - 1) continue;
+    const idx = prop.y * width + prop.x;
+    const cellFlags = flags[idx]!;
+    if ((cellFlags & (NAV_FLAG_BLOCKED_SOLID | NAV_FLAG_WATER)) === 0) {
+      flags[idx] = cellFlags | NAV_FLAG_STREET;
     }
   }
 }
