@@ -17,9 +17,7 @@ withDefaults(defineProps<Props>(), {
   clickable: false
 });
 
-const emit = defineEmits<{
-  (e: 'click'): void;
-}>();
+const emit = defineEmits<(e: 'click') => void>();
 
 const getPokemonRewardSprite = (species: string, isShiny: boolean = false): string => {
   return getAssetUrl(ASSET_TYPES.POKEMON, species, {

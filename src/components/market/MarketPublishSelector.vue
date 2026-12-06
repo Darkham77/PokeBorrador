@@ -24,9 +24,7 @@ interface Props {
 
 const props = defineProps<Props>();
 
-const emit = defineEmits<{
-  (e: 'select', item: Pokemon | InventoryItem): void;
-}>();
+const emit = defineEmits<(e: 'select', item: Pokemon | InventoryItem) => void>();
 
 const game = useGameStore();
 const gtsStore = useGTSStore();

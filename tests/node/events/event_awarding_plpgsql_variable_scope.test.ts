@@ -1,10 +1,10 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
+import { Database } from 'node:sqlite';
 
 import { describe, it, vi, beforeEach, expect } from 'vite-plus/test';
 
-let memoryDb: DatabaseSync;
+let memoryDb: Database;
 
 vi.mock('@/logic/db/sqliteEngine.ts', () => ({
   queryLocal: vi.fn(async (sql: string, params: unknown[] = []) => {
@@ -26,7 +26,7 @@ import type { SQLiteDatabase } from '@/logic/db/sqliteEngine.ts';
 
 describe('Tier 1: PL/pgSQL Variable Scope & Multi-Category Event Awarding', () => {
   beforeEach(async () => {
-    memoryDb = new DatabaseSync(':memory:');
+    memoryDb = new Database(':memory:');
 
     // Setup minimal schema for event testing
     await queryLocal(`

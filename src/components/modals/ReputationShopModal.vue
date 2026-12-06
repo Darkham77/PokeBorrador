@@ -27,9 +27,7 @@ const props = withDefaults(defineProps<Props>(), {
   show: false
 });
 
-const emit = defineEmits<{
-  (e: 'close'): void;
-}>();
+const emit = defineEmits<(e: 'close') => void>();
 
 const gameStore = useGameStore();
 const uiStore = useUIStore();

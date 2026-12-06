@@ -17,10 +17,6 @@ import type { GameState } from '../../../src/types/system/game.ts';
 
 describe('Save Serializer Enemy Team SSoT Parity', () => {
   it('serializes active battle enemyTeam without losing species or any canonical Pokemon properties', () => {
-    const rawState = JSON.parse(JSON.stringify(INITIAL_STATE)) as GameState;
-    rawState.trainer = 'Ash';
-    rawState.starterChosen = true;
-
     const playerMon = makePokemon('pikachu', 10);
     const enemyMon1 = makePokemon('rattata', 3);
     const enemyMon2 = makePokemon('pidgey', 4);
@@ -29,22 +25,29 @@ describe('Save Serializer Enemy Team SSoT Parity', () => {
     assert.ok(enemyMon1, 'enemyMon1 should be created');
     assert.ok(enemyMon2, 'enemyMon2 should be created');
 
-    rawState.team = [playerMon];
-    rawState.activeBattle = {
-      isGym: false,
-      isTrainer: true,
-      trainerName: 'Joven Chano',
-      locationId: 'route1',
-      over: false,
-      turnCount: 2,
-      player: playerMon,
-      enemy: enemyMon1,
-      enemyTeam: [enemyMon1, enemyMon2],
-      playerTeam: [playerMon],
-      playerTeamIndex: 0,
-      enemyTeamIndex: 0,
-      timestamp: Temporal.Now.instant().epochMilliseconds
-    } as unknown as GameState['activeBattle'];
+    const rawState: GameState = {
+      ...structuredClone(INITIAL_STATE),
+      trainer: 'Ash',
+      starterChosen: true,
+      team: [playerMon],
+      activeBattle: {
+        isGym: false,
+        isTrainer: true,
+        trainerName: 'Joven Chano',
+        locationId: 'route1',
+        over: false,
+        turnCount: 2,
+        participants: [],
+        weather: { type: 'none', turns: 0 },
+        escapeAttempts: 0,
+        player: playerMon,
+        enemy: enemyMon1,
+        enemyTeam: [enemyMon1, enemyMon2],
+        playerTeam: [playerMon],
+        playerTeamIndex: 0,
+        enemyTeamIndex: 0
+      }
+    };
 
     const serialized = serializeState(rawState);
 

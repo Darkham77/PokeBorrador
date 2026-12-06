@@ -42,9 +42,7 @@ withDefaults(defineProps<Props>(), {
   show: true
 });
 
-const emit = defineEmits<{
-  (e: 'close'): void;
-}>();
+const emit = defineEmits<(e: 'close') => void>();
 
 const cycleLabels: Record<DayPhase, string> = {
   morning: '🌅 Amanecer',

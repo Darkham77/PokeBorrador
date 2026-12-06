@@ -7,13 +7,13 @@
  */
 
 import assert from 'node:assert/strict';
-import { DatabaseSync } from 'node:sqlite';
+import { Database } from 'node:sqlite';
 
 import { describe, it, expect, vi } from 'vite-plus/test';
 
 import { describeWithDatabase } from '../../dbTestHelper.ts';
 
-let memoryDb: DatabaseSync;
+let memoryDb: Database;
 
 vi.mock('@/logic/db/sqliteEngine.ts', () => ({
   resetSQLite: vi.fn(),
@@ -184,7 +184,7 @@ describeWithDatabase('Battle Replays Dual Database Integration', (engine, getDb)
       }
     } else {
       // SQLite Engine test with memory db
-      memoryDb = new DatabaseSync(':memory:');
+      memoryDb = new Database(':memory:');
       memoryDb.exec(`
         CREATE TABLE IF NOT EXISTS profiles (
           id TEXT PRIMARY KEY,

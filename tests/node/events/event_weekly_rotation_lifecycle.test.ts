@@ -11,7 +11,7 @@
  */
 
 import assert from 'node:assert/strict';
-import { DatabaseSync } from 'node:sqlite';
+import { Database } from 'node:sqlite';
 
 import { describe, it } from 'vite-plus/test';
 
@@ -28,7 +28,7 @@ import {
   type EventConfig
 } from '../../../src/logic/events/eventEngine.ts';
 
-function executeMigrationStatement(db: DatabaseSync, sql: string, migrationId: string): void {
+function executeMigrationStatement(db: Database, sql: string, migrationId: string): void {
   try {
     db.exec(sql);
   } catch (err: unknown) {
@@ -45,7 +45,7 @@ function executeMigrationStatement(db: DatabaseSync, sql: string, migrationId: s
 }
 
 function applySingleMigration(
-  db: DatabaseSync,
+  db: Database,
   m: { id: string; sql: string; sqlite_sql?: string }
 ): void {
   const sqlSource = m.sqlite_sql !== undefined ? m.sqlite_sql : m.sql;
@@ -60,8 +60,8 @@ function applySingleMigration(
   }
 }
 
-function createMigratedDatabase(): DatabaseSync {
-  const db = new DatabaseSync(':memory:');
+function createMigratedDatabase(): Database {
+  const db = new Database(':memory:');
   for (const schema of TABLES_SCHEMA) {
     db.exec(`CREATE TABLE IF NOT EXISTS ${schema}`);
   }

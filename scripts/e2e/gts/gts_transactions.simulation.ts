@@ -1,4 +1,4 @@
-import { DatabaseSync } from 'node:sqlite';
+import { Database } from 'node:sqlite';
 
 import type { DisplayText } from '@francogp/auditor';
 import { test, expect, type Page } from '@playwright/test';
@@ -93,7 +93,7 @@ async function seedMockListings(dbPath: string, count: number) {
     return;
   }
 
-  using db = new DatabaseSync(dbPath, { readOnly: false });
+  using db = new Database(dbPath, { readOnly: false });
   try {
     const insertStmt = db.prepare(`
       INSERT INTO market_listings (seller_id, seller_name, listing_type, data, price, status, created_at)

@@ -15,9 +15,7 @@ interface Props {
 
 defineProps<Props>();
 
-const emit = defineEmits<{
-  (e: 'editNickname'): void;
-}>();
+const emit = defineEmits<(e: 'editNickname') => void>();
 </script>
 
 <template>

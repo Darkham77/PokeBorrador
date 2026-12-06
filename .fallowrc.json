@@ -12,7 +12,6 @@
   ],
   "entry": [
     "src/index.{ts,tsx,js,jsx}",
-    "src/main.{ts,tsx,js,jsx}",
     "scripts/**/*.{ts,js,mjs}",
     "tests/**/*.{ts,js}",
     "database/**/*.{ts,js}",
@@ -24,11 +23,11 @@
     "test_aventura/tests/**/*.{ts,js}"
   ],
   "duplicates": {
-    "nearMiss": false,
     "mode": "mild",
     "minOccurrences": 2,
     "minLines": 15,
-    "minTokens": 100
+    "minTokens": 100,
+    "near": false
   },
   "ignoreDependencies": ["postgres", "@pkmn/sim", "ws", "sql.js", "html-validate-vue"],
   "health": {

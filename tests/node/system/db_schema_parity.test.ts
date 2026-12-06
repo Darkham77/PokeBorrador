@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { DatabaseSync } from 'node:sqlite';
+import { Database } from 'node:sqlite';
 
 import { describe, it } from 'vite-plus/test';
 
@@ -13,13 +13,13 @@ import {
 describe('Database Schema and Migration Parity Validator', () => {
   it('should have all migration changes fully reflected in the static TABLES_SCHEMA', () => {
     // 1. Database A: Built using ONLY static TABLES_SCHEMA definitions
-    using dbA = new DatabaseSync(':memory:');
+    using dbA = new Database(':memory:');
     TABLES_SCHEMA.forEach((schema) => {
       dbA.exec(`CREATE TABLE IF NOT EXISTS ${schema}`);
     });
 
     // 2. Database B: Built using TABLES_SCHEMA + executing all migrations
-    using dbB = new DatabaseSync(':memory:');
+    using dbB = new Database(':memory:');
     TABLES_SCHEMA.forEach((schema) => {
       dbB.exec(`CREATE TABLE IF NOT EXISTS ${schema}`);
     });

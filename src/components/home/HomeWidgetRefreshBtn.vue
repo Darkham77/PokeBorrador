@@ -25,9 +25,7 @@ withDefaults(defineProps<Props>(), {
   variant: 'circle'
 });
 
-const emit = defineEmits<{
-  (e: 'click', event: MouseEvent): void;
-}>();
+const emit = defineEmits<(e: 'click', event: MouseEvent) => void>();
 </script>
 
 <template>

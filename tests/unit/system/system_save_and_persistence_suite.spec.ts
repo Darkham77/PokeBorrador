@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
+import { Database } from 'node:sqlite';
 
 /**
  * @vitest-environment jsdom
@@ -119,7 +119,7 @@ function createValidGameState(): GameState {
 }
 
 function seedTestGameSaves(
-  db: DatabaseSync,
+  db: Database,
   gameSaves: Array<{
     user_id: string;
     save_data: unknown;
@@ -143,7 +143,7 @@ function seedTestGameSaves(
   }
 }
 
-function applySqliteMigrationStatement(db: DatabaseSync, stmt: string): void {
+function applySqliteMigrationStatement(db: Database, stmt: string): void {
   if (!stmt.trim()) return;
   try {
     db.exec(stmt);
@@ -157,10 +157,7 @@ function applySqliteMigrationStatement(db: DatabaseSync, stmt: string): void {
   }
 }
 
-function applySingleMigration(
-  db: DatabaseSync,
-  migration: (typeof DATABASE_MIGRATIONS)[number]
-): void {
+function applySingleMigration(db: Database, migration: (typeof DATABASE_MIGRATIONS)[number]): void {
   if (migration.sqlite_sql !== undefined) {
     if (!migration.sqlite_sql.trim()) return;
     try {
@@ -197,7 +194,7 @@ function migrateBackupSaves(filePath: string): Array<{ user_id: string; save_dat
   const gameSaves = backupData.data?.game_saves || [];
   if (gameSaves.length === 0) return [];
 
-  using db = new DatabaseSync(':memory:');
+  using db = new Database(':memory:');
   seedTestGameSaves(db, gameSaves);
 
   for (const migration of DATABASE_MIGRATIONS) {

@@ -13,7 +13,7 @@
  */
 
 import assert from 'node:assert/strict';
-import { DatabaseSync } from 'node:sqlite';
+import { Database } from 'node:sqlite';
 
 import { describe, it } from 'vite-plus/test';
 
@@ -89,7 +89,7 @@ interface EventRow {
   active: number;
 }
 
-function executeMigrationStatement(db: DatabaseSync, sql: string, migrationId: string): void {
+function executeMigrationStatement(db: Database, sql: string, migrationId: string): void {
   try {
     db.exec(sql);
   } catch (err: unknown) {
@@ -106,7 +106,7 @@ function executeMigrationStatement(db: DatabaseSync, sql: string, migrationId: s
 }
 
 function applySingleMigration(
-  db: DatabaseSync,
+  db: Database,
   m: { id: string; sql: string; sqlite_sql?: string }
 ): void {
   const sqlSource = m.sqlite_sql !== undefined ? m.sqlite_sql : m.sql;
@@ -122,8 +122,8 @@ function applySingleMigration(
 }
 
 describe('Event Database Rewards & Species Integrity', () => {
-  function createMigratedDatabase(): DatabaseSync {
-    const db = new DatabaseSync(':memory:');
+  function createMigratedDatabase(): Database {
+    const db = new Database(':memory:');
 
     // 1. Initialize base tables
     for (const schema of TABLES_SCHEMA) {

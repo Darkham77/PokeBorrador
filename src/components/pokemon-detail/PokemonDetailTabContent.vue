@@ -29,9 +29,7 @@ interface Props {
 
 defineProps<Props>();
 
-const emit = defineEmits<{
-  (e: 'reorderMoves', from: number, to: number): void;
-}>();
+const emit = defineEmits<(e: 'reorderMoves', from: number, to: number) => void>();
 </script>
 
 <template>

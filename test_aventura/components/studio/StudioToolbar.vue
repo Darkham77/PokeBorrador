@@ -7,9 +7,7 @@ import type { ContinentBiomeType, ContinentProject } from '../../types/map/conti
 import StudioProceduralConfigModal from './StudioProceduralConfigModal.vue';
 import StudioSpritePipelineModal from './StudioSpritePipelineModal.vue';
 
-const emit = defineEmits<{
-  (e: 'export-png'): void;
-}>();
+const emit = defineEmits<(e: 'export-png') => void>();
 
 const store = useContinentStudioStore();
 

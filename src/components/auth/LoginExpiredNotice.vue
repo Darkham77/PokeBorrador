@@ -1,7 +1,5 @@
 <script setup lang="ts">
-const emit = defineEmits<{
-  (e: 'dismiss'): void;
-}>();
+const emit = defineEmits<(e: 'dismiss') => void>();
 </script>
 
 <template>

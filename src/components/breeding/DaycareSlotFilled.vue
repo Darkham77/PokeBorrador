@@ -27,9 +27,7 @@ interface Props {
 
 const props = defineProps<Props>();
 
-const emit = defineEmits<{
-  (e: 'withdraw'): void;
-}>();
+const emit = defineEmits<(e: 'withdraw') => void>();
 
 const gameStore = useGameStore();
 const inventoryStore = useInventoryStore();

@@ -205,13 +205,11 @@ describe('continentGenerator', () => {
       }
 
       // Verify that if stairs are placed, they connect tiers
-      if (placedStairs.length > 0) {
-        for (const st of placedStairs) {
-          const cellL = mountainResult.cellDetails[st.y]?.[st.x];
-          const cellR = mountainResult.cellDetails[st.y]?.[st.x + 1];
-          expect(cellL?.role).toBe('stairs_l');
-          expect(cellR?.role).toBe('stairs_r');
-        }
+      for (const st of placedStairs) {
+        const cellL = mountainResult.cellDetails[st.y]?.[st.x];
+        const cellR = mountainResult.cellDetails[st.y]?.[st.x + 1];
+        expect(cellL?.role).toBe('stairs_l');
+        expect(cellR?.role).toBe('stairs_r');
       }
     });
   });

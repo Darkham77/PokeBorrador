@@ -19,9 +19,7 @@ import { useRegionalContinentStudioStore } from '../../stores/continentStudioSto
 
 const store = useRegionalContinentStudioStore();
 
-const emit = defineEmits<{
-  (e: 'close'): void;
-}>();
+const emit = defineEmits<(e: 'close') => void>();
 
 const MAP_DIMENSIONS = [64, 128, 256, 400] as const;
 

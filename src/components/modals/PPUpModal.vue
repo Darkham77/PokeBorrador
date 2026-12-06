@@ -83,9 +83,7 @@ withDefaults(defineProps<Props>(), {
   show: true
 });
 
-const emit = defineEmits<{
-  (e: 'close'): void;
-}>();
+const emit = defineEmits<(e: 'close') => void>();
 
 const close = (): void => {
   emit('close');

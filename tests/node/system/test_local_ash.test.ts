@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
+import { Database } from 'node:sqlite';
 
 import { describe, it } from 'vite-plus/test';
 
@@ -15,7 +15,7 @@ import { validatePokemon } from '../../../src/logic/pokemon/pokemonFactory.ts';
 
 const DB_PATH = path.resolve(process.cwd(), 'tests/fixtures/poke_local_ash.db');
 
-function isMigrationAlreadyApplied(db: DatabaseSync, id: string): boolean {
+function isMigrationAlreadyApplied(db: Database, id: string): boolean {
   try {
     const check = db.prepare('SELECT id FROM _migrations WHERE id = ?').get(id);
     return Boolean(check);
@@ -26,7 +26,7 @@ function isMigrationAlreadyApplied(db: DatabaseSync, id: string): boolean {
 }
 
 function executeMigrationStatements(
-  db: DatabaseSync,
+  db: Database,
   migration: { id: string; sql: string; sqlite_sql?: string }
 ): void {
   const sqlSource = migration.sqlite_sql !== undefined ? migration.sqlite_sql : migration.sql;
@@ -107,7 +107,7 @@ describe('Local Ash DB Diagnostics', () => {
     fs.copyFileSync(DB_PATH, tempDbPath);
 
     try {
-      using db = new DatabaseSync(tempDbPath);
+      using db = new Database(tempDbPath);
 
       const { DATABASE_MIGRATIONS } = await import('../../../src/logic/db/migrations_data.ts');
 

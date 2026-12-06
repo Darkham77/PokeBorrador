@@ -10,3 +10,5 @@ scratch
 supabase/docker
 supabase/generated
 supabase/.env*
+
+**/.npmrc

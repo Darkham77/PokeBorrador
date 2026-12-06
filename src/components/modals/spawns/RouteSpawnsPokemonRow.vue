@@ -25,9 +25,7 @@ interface Props {
 
 const props = defineProps<Props>();
 
-const emit = defineEmits<{
-  (e: 'select-pokemon', id: PokemonSpeciesId, isSeen: boolean): void;
-}>();
+const emit = defineEmits<(e: 'select-pokemon', id: PokemonSpeciesId, isSeen: boolean) => void>();
 
 const tooltipInfo = computed(() => {
   if (!props.getStatusTooltip) return { title: '', desc: '' };

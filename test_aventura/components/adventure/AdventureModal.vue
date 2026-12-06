@@ -12,9 +12,7 @@ const props = withDefaults(defineProps<Props>(), {
   headerClass: 'bg-gradient-to-b from-blue-500 to-blue-700'
 });
 
-const emit = defineEmits<{
-  (e: 'close'): void;
-}>();
+const emit = defineEmits<(e: 'close') => void>();
 </script>
 
 <template>

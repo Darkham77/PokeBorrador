@@ -6,9 +6,7 @@ import { useCombatShadowStore } from '@/stores/battle/combatShadows';
 import DebugActionPanelQuickButtons from './DebugActionPanelQuickButtons.vue';
 import { useDebugBattleActions } from './useDebugBattleActions';
 
-const emit = defineEmits<{
-  (event: 'close'): void;
-}>();
+const emit = defineEmits<(event: 'close') => void>();
 
 const shadowStore = useCombatShadowStore();
 

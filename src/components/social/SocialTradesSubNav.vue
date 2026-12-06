@@ -8,9 +8,7 @@ defineProps<{
   claimsCount: number;
 }>();
 
-const emit = defineEmits<{
-  (e: 'switch-sub-tab', val: TradeSubTab): void;
-}>();
+const emit = defineEmits<(e: 'switch-sub-tab', val: TradeSubTab) => void>();
 </script>
 
 <template>

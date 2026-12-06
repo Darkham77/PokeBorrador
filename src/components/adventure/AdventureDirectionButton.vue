@@ -20,9 +20,7 @@ const props = withDefaults(
   }
 );
 
-const emit = defineEmits<{
-  (e: 'travel', target: AdventureNodeId): void;
-}>();
+const emit = defineEmits<(e: 'travel', target: AdventureNodeId) => void>();
 
 const dirIcon = computed(() => {
   switch (props.direction) {

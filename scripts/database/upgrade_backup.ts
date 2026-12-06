@@ -15,7 +15,7 @@ import { enableCompileCache } from 'node:module';
  *   npm run database:upgrade-backup server=server_franco
  */
 import path from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
+import { Database } from 'node:sqlite';
 import { styleText } from 'node:util';
 
 import type { DisplayText } from '@francogp/auditor';
@@ -72,7 +72,7 @@ function getPrimaryKeyClause(tableName: string, cols: readonly string[]): string
 }
 
 function loadBackupIntoMemorySqlite(
-  db: DatabaseSync,
+  db: Database,
   backupData: Record<DisplayText, Record<string, unknown>[]>
 ): void {
   db.exec('PRAGMA foreign_keys = OFF;');
@@ -119,7 +119,7 @@ function isIgnorableBackupMigrationError(error: unknown): boolean {
 }
 
 function execStatementsStrict(
-  db: DatabaseSync,
+  db: Database,
   statements: readonly string[],
   migrationUid: string
 ): void {
@@ -140,7 +140,7 @@ function execStatementsStrict(
 }
 
 function applySqliteMigrationSource(
-  db: DatabaseSync,
+  db: Database,
   sqlSource: string,
   isSqliteSpec: boolean,
   migrationUid: string
@@ -163,7 +163,7 @@ function applySqliteMigrationSource(
   execStatementsStrict(db, translatedStmts, migrationUid);
 }
 
-function applyPendingBackupMigrations(db: DatabaseSync, appliedSet: ReadonlySet<string>): number {
+function applyPendingBackupMigrations(db: Database, appliedSet: ReadonlySet<string>): number {
   let appliedCount = 0;
   for (const migration of DATABASE_MIGRATIONS) {
     if (appliedSet.has(migration.id)) continue;
@@ -215,7 +215,7 @@ function cleanTableRow(tableName: string, r: DatabaseTableRow): Record<string, u
   return clean;
 }
 
-function extractUpgradedBackupTables(db: DatabaseSync): Record<DisplayText, unknown[]> {
+function extractUpgradedBackupTables(db: Database): Record<DisplayText, unknown[]> {
   const upgradedBackupData: Record<DisplayText, unknown[]> = {};
   const tablesStmt = db.prepare(
     "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'"
@@ -274,7 +274,7 @@ export async function upgradeBackup(options?: UpgradeBackupOptions): Promise<str
     styleText('green', `📦 Respaldo detectado: ${Object.keys(backupData).length} tablas cargadas.`)
   );
 
-  using db = new DatabaseSync(':memory:');
+  using db = new Database(':memory:');
   loadBackupIntoMemorySqlite(db, backupData);
 
   const appliedRows = db.prepare('SELECT id FROM _migrations').all() as { id: string }[];

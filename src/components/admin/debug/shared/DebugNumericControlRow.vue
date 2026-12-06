@@ -43,9 +43,7 @@ const props = withDefaults(defineProps<Props>(), {
   presets: () => []
 });
 
-const emit = defineEmits<{
-  (e: 'update:modelValue', val: number | null): void;
-}>();
+const emit = defineEmits<(e: 'update:modelValue', val: number | null) => void>();
 
 function onInput(e: Event): void {
   const target = e.target as HTMLInputElement;

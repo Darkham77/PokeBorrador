@@ -16,9 +16,7 @@ const props = withDefaults(defineProps<Props>(), {
   accentColor: 'var(--yellow)'
 });
 
-const emit = defineEmits<{
-  (e: 'update:activeCategory', category: string): void;
-}>();
+const emit = defineEmits<(e: 'update:activeCategory', category: string) => void>();
 
 const categories = computed(() => {
   const allCats =

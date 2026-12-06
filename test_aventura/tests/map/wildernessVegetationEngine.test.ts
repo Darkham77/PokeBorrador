@@ -116,18 +116,14 @@ describe('wildernessVegetationEngine', () => {
         return continent.macroBiomes?.biomeGrid[t.y]?.[t.x] === 'mint_highland';
       });
 
-      if (viridianTrees.length > 0) {
-        // Viridian forest uses dense viridian canopies
-        for (const t of viridianTrees) {
-          expect(t.prefabFile).toBe('poke_tree_oak_clean.png');
-        }
+      // Viridian forest uses dense viridian canopies
+      for (const t of viridianTrees) {
+        expect(t.prefabFile).toBe('poke_tree_oak_clean.png');
       }
 
-      if (highlandTrees.length > 0) {
-        // Mint highland uses evergreen pines
-        for (const t of highlandTrees) {
-          expect(t.prefabFile).toMatch(/pine/);
-        }
+      // Mint highland uses evergreen pines
+      for (const t of highlandTrees) {
+        expect(t.prefabFile).toMatch(/pine/);
       }
     }
   });

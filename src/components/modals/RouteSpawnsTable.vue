@@ -64,9 +64,7 @@ const tableScrollClass = computed(() => {
   return '';
 });
 
-defineEmits<{
-  (e: 'select-pokemon', id: PokemonSpeciesId, isSeen: boolean): void;
-}>();
+defineEmits<(e: 'select-pokemon', id: PokemonSpeciesId, isSeen: boolean) => void>();
 </script>
 
 <template>

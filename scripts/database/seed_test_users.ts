@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
+import { Database } from 'node:sqlite';
 
 import type { DisplayText } from '@francogp/auditor';
 import { defineCommand, runMain } from 'citty';
@@ -20,7 +20,7 @@ export function seedTestUsers(customDbPath?: string): void {
     process.exit(1);
   }
 
-  using db = new DatabaseSync(dbPath);
+  using db = new Database(dbPath);
 
   const TEST_USER_LEVEL = 50;
   const TEST_INVENTORY_DEFAULT_QTY = 50;

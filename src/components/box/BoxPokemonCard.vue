@@ -61,9 +61,7 @@ const isFastActive = computed(() => {
   return uiStore.isFastMode;
 });
 
-const cardEmit = defineEmits<{
-  (e: 'click', event: MouseEvent, index: number): void;
-}>();
+const cardEmit = defineEmits<(e: 'click', event: MouseEvent, index: number) => void>();
 
 const visualBadges = computed(() => (props.pokemon ? getPokemonVisualBadges(props.pokemon) : []));
 const numBadges = computed(() => visualBadges.value.length);

@@ -97,9 +97,11 @@ describe('System Utilities & Save Services Domain Suite', () => {
 
   describe('Initial Game State Save Validation Parity', () => {
     it('serializes INITIAL_STATE into a payload that passes validateSaveData cleanly', () => {
-      const rawState = JSON.parse(JSON.stringify(INITIAL_STATE)) as GameState;
-      rawState.trainer = 'TestTrainer';
-      rawState.starterChosen = true;
+      const rawState: GameState = {
+        ...structuredClone(INITIAL_STATE),
+        trainer: 'TestTrainer',
+        starterChosen: true
+      };
 
       const serialized = serializeState(rawState);
       const res = validateSaveData(serialized);

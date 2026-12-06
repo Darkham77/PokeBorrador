@@ -83,9 +83,11 @@ describe('Save Shield Validation Lock & Auto-Unlock', () => {
   });
 
   it('hard-locks when SaveData contains corrupted schema fields (e.g. invalid level, bad types)', () => {
-    const corruptSave = JSON.parse(JSON.stringify(validBaseSave));
+    const corruptSave = structuredClone(validBaseSave);
+    const firstMon = corruptSave.team[0];
+    assert.ok(firstMon, 'team[0] must exist');
     // Violate level constraint (level > 100)
-    corruptSave.team[0].level = 999;
+    firstMon.level = 999;
 
     const result = validateAndSanitize(corruptSave);
     assert.strictEqual(result.valid, false, 'Corrupted data must fail validation');
@@ -94,8 +96,11 @@ describe('Save Shield Validation Lock & Auto-Unlock', () => {
   });
 
   it('hard-locks when SaveData contains invalid IVs (>31)', () => {
-    const corruptSave = JSON.parse(JSON.stringify(validBaseSave));
-    corruptSave.team[0].ivs.hp = 99; // Max allowed is 31
+    const corruptSave = structuredClone(validBaseSave);
+    const firstMon = corruptSave.team[0];
+    assert.ok(firstMon, 'team[0] must exist');
+    assert.ok(firstMon.ivs, 'team[0].ivs must exist');
+    firstMon.ivs.hp = 99; // Max allowed is 31
 
     const result = validateAndSanitize(corruptSave);
     assert.strictEqual(result.valid, false, 'Invalid IVs must fail validation');
@@ -103,8 +108,10 @@ describe('Save Shield Validation Lock & Auto-Unlock', () => {
   });
 
   it('hard-locks when SaveData contains invalid non-numeric types', () => {
-    const corruptSave = JSON.parse(JSON.stringify(validBaseSave));
-    corruptSave.money = 'MILLIONAIRE'; // String instead of number
+    const corruptSave = {
+      ...structuredClone(validBaseSave),
+      money: 'MILLIONAIRE' // String instead of number
+    };
 
     const parseRes = validateSaveData(corruptSave);
     assert.strictEqual(parseRes.success, false, 'Non-numeric field must fail schema parsing');
@@ -112,14 +119,16 @@ describe('Save Shield Validation Lock & Auto-Unlock', () => {
 
   it('dynamically auto-unlocks when updated/fixed data restores full schema compliance', () => {
     // 1. Start with invalid data (locked state)
-    const mutableSave = JSON.parse(JSON.stringify(validBaseSave));
-    mutableSave.team[0].hp = 'dead';
+    const mutableSave = structuredClone(validBaseSave);
+    const firstMon = mutableSave.team[0];
+    assert.ok(firstMon, 'team[0] must exist');
+    Object.assign(firstMon, { hp: 'dead' });
 
     const firstCheck = validateAndSanitize(mutableSave);
     assert.strictEqual(firstCheck.valid, false, 'Initial corrupted state must be invalid');
 
     // 2. Simulate application update or repair fixing the corrupt field
-    mutableSave.team[0].hp = 60;
+    firstMon.hp = 60;
 
     const secondCheck = validateAndSanitize(mutableSave);
     assert.strictEqual(secondCheck.valid, true, 'Repaired state must automatically unlock');

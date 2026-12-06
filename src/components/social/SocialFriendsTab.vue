@@ -99,9 +99,7 @@ watch(
   }
 );
 
-defineEmits<{
-  (e: 'search-tab'): void;
-}>();
+defineEmits<(e: 'search-tab') => void>();
 </script>
 
 <template>

@@ -10,7 +10,7 @@
 import fs from 'node:fs/promises';
 import { enableCompileCache } from 'node:module';
 import path from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
+import { Database } from 'node:sqlite';
 
 import { BaseAuditor, createRuleCapabilities, getAuditConfig } from '@francogp/auditor';
 
@@ -152,7 +152,7 @@ export class SqlMigrationAuditor extends BaseAuditor<SqlMigrationRuleId> {
   }
 
   private executeSingleMigrationStatement(
-    db: DatabaseSync,
+    db: Database,
     stmt: string,
     isSqliteSpec: boolean,
     migrationId: string
@@ -178,7 +178,7 @@ export class SqlMigrationAuditor extends BaseAuditor<SqlMigrationRuleId> {
   }
 
   private executeSingleMigration(
-    db: DatabaseSync,
+    db: Database,
     migration: (typeof DATABASE_MIGRATIONS)[number]
   ): void {
     const sqlSource = migration.sqlite_sql !== undefined ? migration.sqlite_sql : migration.sql;
@@ -191,7 +191,7 @@ export class SqlMigrationAuditor extends BaseAuditor<SqlMigrationRuleId> {
   }
 
   private executeInMemoryMigrations(): void {
-    using db = new DatabaseSync(':memory:');
+    using db = new Database(':memory:');
     initTestDatabaseSchema(db);
 
     for (const migration of DATABASE_MIGRATIONS) {

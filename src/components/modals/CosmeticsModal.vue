@@ -21,9 +21,7 @@ withDefaults(defineProps<Props>(), {
   show: true
 });
 
-const emit = defineEmits<{
-  (e: 'close'): void;
-}>();
+const emit = defineEmits<(e: 'close') => void>();
 
 const uiStore = useUIStore();
 const cosmeticsStore = useCosmeticsStore();

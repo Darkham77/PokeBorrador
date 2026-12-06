@@ -13,9 +13,7 @@ withDefaults(defineProps<Props>(), {
   opponentName: 'El oponente'
 });
 
-const emit = defineEmits<{
-  (e: 'close'): void;
-}>();
+const emit = defineEmits<(e: 'close') => void>();
 
 function handleClose(): void {
   emit('close');

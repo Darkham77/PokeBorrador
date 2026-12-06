@@ -123,8 +123,8 @@ export abstract class BaseE2ESimulation {
     const dbPath = this.getDbPath();
     const fs = await import('node:fs');
     if (fs.existsSync(dbPath)) {
-      const { DatabaseSync } = await import('node:sqlite');
-      using db = new DatabaseSync(dbPath);
+      const { Database } = await import('node:sqlite');
+      using db = new Database(dbPath);
       const stmt = db.prepare(sql);
       const isSelect = sql.trim().toUpperCase().startsWith('SELECT');
       if (isSelect) {
@@ -167,8 +167,8 @@ export abstract class BaseE2ESimulation {
     }
 
     if (this.driver === 'postgres') {
-      const { DatabaseSync } = await import('node:sqlite');
-      using fixtureDb = new DatabaseSync(fixturePath, { readOnly: true });
+      const { Database } = await import('node:sqlite');
+      using fixtureDb = new Database(fixturePath, { readOnly: true });
       let saveDataJson: string | null = null;
       const targetKey = this.username.toLowerCase();
       let stmt = fixtureDb.prepare(

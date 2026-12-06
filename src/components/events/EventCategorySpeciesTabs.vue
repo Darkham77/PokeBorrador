@@ -12,9 +12,7 @@ interface Props {
 
 defineProps<Props>();
 
-const emit = defineEmits<{
-  (e: 'select', tabId: string): void;
-}>();
+const emit = defineEmits<(e: 'select', tabId: string) => void>();
 </script>
 
 <template>

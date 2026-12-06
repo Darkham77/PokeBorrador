@@ -41,9 +41,7 @@ withDefaults(defineProps<Props>(), {
   isReady: false
 });
 
-const emit = defineEmits<{
-  (e: 'openEvent', event: GameEvent): void;
-}>();
+const emit = defineEmits<(e: 'openEvent', event: GameEvent) => void>();
 
 const eventStore = useEventStore();
 

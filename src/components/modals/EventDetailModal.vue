@@ -32,9 +32,7 @@ interface Props {
 
 const props = defineProps<Props>();
 
-const emit = defineEmits<{
-  (e: 'close'): void;
-}>();
+const emit = defineEmits<(e: 'close') => void>();
 
 const cfg = computed<ExtendedEventConfig>(() => {
   if (!props.event) return {};

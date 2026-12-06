@@ -2,7 +2,7 @@ import { defineAuditConfig } from '@francogp/auditor';
 
 export default defineAuditConfig({
   name: 'Poké Vicio',
-  auditorVersion: '10.15.14-build.20261127-105052',
+  auditorVersion: '10.20.2-build.20261205-234144',
   paths: {
     srcRoots: ['src', 'test_aventura'],
     testRoots: ['tests', 'test_aventura/tests'],
@@ -95,7 +95,17 @@ export default defineAuditConfig({
     languageExemptions: ['docs/**', 'test_aventura/**'],
     enabled: true,
     chatLanguage: 'es',
-    skillsRoots: ['.agents/skills']
+    skillsRoots: ['.agents/skills'],
+    agentsSizeBudget: {
+      safeBytes: 18000,
+      maxBytes: 24000,
+      readFileMaxBytes: 46080,
+      recommendedMaxLines: 150,
+      readFileMaxLines: 800,
+      maxEstimatedTokens: 5000,
+      modularizationSectionBytes: 6000,
+      modularizationLongLineBytes: 1000
+    }
   },
   secretLeaks: {
     enabled: true,
@@ -567,7 +577,7 @@ export default defineAuditConfig({
   },
   codeSimplification: {
     enabled: true,
-    allowMatrixLoops: true,
+    allowMatrixLoops: false,
     maxNestingDepth: 4,
     exemptPaths: []
   },
@@ -788,6 +798,10 @@ export default defineAuditConfig({
     enabled: true,
     timeoutMs: 0,
     maxStalenessMinutes: 5
+  },
+  docker: {
+    enabled: true,
+    requireComposeHealthchecks: true
   },
   supabaseDocker: {
     enabled: true,

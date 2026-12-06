@@ -15,9 +15,7 @@ defineOptions({
   inheritAttrs: false
 });
 
-defineEmits<{
-  (e: 'close'): void;
-}>();
+defineEmits<(e: 'close') => void>();
 
 const authStore = useAuthStore();
 const { beforeEnter, enter, leave } = useGsapTransition({ type: 'fade' });

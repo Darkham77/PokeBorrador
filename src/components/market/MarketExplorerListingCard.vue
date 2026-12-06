@@ -23,9 +23,7 @@ const props = defineProps<{
   currentUserUid?: string;
 }>();
 
-const emit = defineEmits<{
-  (e: 'buy', listing: MarketListing): void;
-}>();
+const emit = defineEmits<(e: 'buy', listing: MarketListing) => void>();
 
 const pokemon = computed<Pokemon | null>(() =>
   props.listing.listing_type === 'pokemon' ? props.listing.data : null

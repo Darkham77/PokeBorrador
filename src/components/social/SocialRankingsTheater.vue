@@ -12,9 +12,7 @@ import { isBattleCode, type BattleReplayRecord } from '@/types/battle/pvp';
 
 import { parseReplayRow } from './socialTheaterHelper';
 
-const emit = defineEmits<{
-  (e: 'watch-replay', replay: BattleReplayRecord): void;
-}>();
+const emit = defineEmits<(e: 'watch-replay', replay: BattleReplayRecord) => void>();
 
 const gameStore = useGameStore();
 const livePvPStore = useLivePvPStore();

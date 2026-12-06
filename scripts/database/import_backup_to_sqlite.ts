@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
+import { Database } from 'node:sqlite';
 import { styleText } from 'node:util';
 
 import { isMainModule, type AssetUri, type DisplayText } from '@francogp/auditor';
@@ -372,7 +372,7 @@ async function runImportBackupToSqlite(options: ImportBackupToSqliteOptions): Pr
   }
 
   console.log(`🔌 Creando base de datos SQLite temporal en: ${dbPath}`);
-  using db = new DatabaseSync(dbPath);
+  using db = new Database(dbPath);
 
   // 5. Crear esquemas de tablas
   console.log('⚡ Inicializando esquemas de tablas...');

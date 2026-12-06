@@ -16,9 +16,7 @@ defineProps<{
   trainerFemaleSprite: string;
 }>();
 
-const emit = defineEmits<{
-  (e: 'select-gender', gender: GenderId): void;
-}>();
+const emit = defineEmits<(e: 'select-gender', gender: GenderId) => void>();
 
 const GSAP_TRAINER_CARD_HOVER_SCALE_BOOST = 1.05;
 

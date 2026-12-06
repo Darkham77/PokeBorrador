@@ -1,4 +1,4 @@
-import { DatabaseSync } from 'node:sqlite';
+import { Database } from 'node:sqlite';
 
 import { safeParse } from 'valibot';
 import { describe, it, expect } from 'vite-plus/test';
@@ -9,7 +9,7 @@ import { saveDataSchema } from '../../../src/logic/validation/schemas.ts';
 
 describe('Fix Legacy expNeeded and Egg IDs Migration Test', () => {
   it('should fix expNeeded null on level 100 pokemon and numeric egg ids so they pass saveDataSchema validation', () => {
-    using db = new DatabaseSync(':memory:');
+    using db = new Database(':memory:');
 
     // Create tables
     for (const ddl of TABLES_SCHEMA) {

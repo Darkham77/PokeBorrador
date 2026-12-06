@@ -19,7 +19,7 @@ import { getPokemonGenerationFromDexNumber } from '@/logic/pokemon/pokemonSpecie
 function getCanonicalSpeciesMap(): Map<number, string> {
   const map = new Map<number, string>();
   for (const [speciesName, num] of Object.entries(POKEMON_SPRITE_IDS)) {
-    const dexNum = parseInt(String(num), 10);
+    const dexNum = Math.trunc(Number(num));
     if (!isNaN(dexNum) && !map.has(dexNum)) {
       map.set(dexNum, speciesName);
     }

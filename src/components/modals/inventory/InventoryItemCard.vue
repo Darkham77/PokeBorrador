@@ -32,9 +32,7 @@ const props = withDefaults(defineProps<Props>(), {
   sellMode: false
 });
 
-defineEmits<{
-  (e: 'click', event: MouseEvent): void;
-}>();
+defineEmits<(e: 'click', event: MouseEvent) => void>();
 
 const hasError = ref(false);
 const cardRef = ref<HTMLElement | null>(null);

@@ -56,7 +56,7 @@ export const useShopStore = defineStore('shop', () => {
   }
 
   function setQuantity(itemId: ItemId, val: string | number): void {
-    let q = parseInt(String(val), 10);
+    let q = Math.trunc(Number(val));
     if (isNaN(q) || q < 1) q = 1;
     if (q > MAX_ITEM_PURCHASE_QTY) q = MAX_ITEM_PURCHASE_QTY;
     quantities.value[itemId] = q;

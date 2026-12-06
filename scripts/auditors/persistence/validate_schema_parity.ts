@@ -22,7 +22,7 @@
 import fs from 'node:fs';
 import { enableCompileCache } from 'node:module';
 import path from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
+import { Database } from 'node:sqlite';
 
 import { BaseAuditor, createRuleCapabilities, getAuditConfig } from '@francogp/auditor';
 
@@ -52,10 +52,7 @@ function cleanIdentifier(id: string): string {
   return id.replace(/["'`]/g, '').trim().toLowerCase();
 }
 
-function applyMigrationToDb(
-  db: DatabaseSync,
-  migration: (typeof DATABASE_MIGRATIONS)[number]
-): void {
+function applyMigrationToDb(db: Database, migration: (typeof DATABASE_MIGRATIONS)[number]): void {
   const sqlSource = migration.sqlite_sql !== undefined ? migration.sqlite_sql : migration.sql;
   const isSqliteSpec = migration.sqlite_sql !== undefined;
   const statements = splitSQLStatements(sqlSource);
@@ -73,7 +70,7 @@ function applyMigrationToDb(
   }
 }
 
-function extractSqliteTables(db: DatabaseSync): Map<string, Set<string>> {
+function extractSqliteTables(db: Database): Map<string, Set<string>> {
   const sqliteTables = new Map<string, Set<string>>();
   const tablesResult = db
     .prepare(`
@@ -281,7 +278,7 @@ export class SchemaParityAuditor extends BaseAuditor<SchemaParityRuleId> {
   }
 
   private getSqliteSchema(): Map<string, Set<string>> {
-    using db = new DatabaseSync(':memory:');
+    using db = new Database(':memory:');
     initTestDatabaseSchema(db);
 
     for (const migration of DATABASE_MIGRATIONS) {

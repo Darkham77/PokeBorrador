@@ -26,7 +26,7 @@ import { enableCompileCache } from 'node:module';
  *   npm run database:diagnose-account user=local_ash
  */
 import path from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
+import { Database } from 'node:sqlite';
 import { styleText } from 'node:util';
 
 import type { DisplayText, FindingSeverity } from '@francogp/auditor';
@@ -270,7 +270,7 @@ function loadFromSqlite(dbPath: string, userInput: string): LoadedAccountData | 
   }
 
   console.log(styleText('cyan', `📂 Abriendo base de datos SQLite: ${targetDb}...`));
-  using db = new DatabaseSync(targetDb);
+  using db = new Database(targetDb);
 
   const profileRow = db
     .prepare('SELECT id, username, email FROM profiles WHERE id = ? OR username = ? OR email = ?')
@@ -313,7 +313,7 @@ function loadAllFromSqlite(dbPath: string): LoadedAccountData[] {
   }
 
   console.log(styleText('cyan', `📂 Abriendo base de datos SQLite: ${targetDb}...`));
-  using db = new DatabaseSync(targetDb);
+  using db = new Database(targetDb);
 
   const profiles = db.prepare('SELECT id, username, email FROM profiles').all() as Array<{
     id: string;
@@ -648,7 +648,7 @@ export function testInMemoryMigrations(
   remainingFindings: DiagnosticFinding[];
 } {
   const findings: DiagnosticFinding[] = [];
-  using db = new DatabaseSync(':memory:');
+  using db = new Database(':memory:');
   initTestDatabaseSchema(db);
 
   db.prepare(`

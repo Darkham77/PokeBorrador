@@ -17,9 +17,7 @@ const props = withDefaults(
   }
 );
 
-const emit = defineEmits<{
-  (e: 'select'): void;
-}>();
+const emit = defineEmits<(e: 'select') => void>();
 
 const hasRequirements = computed(() => {
   return Boolean(

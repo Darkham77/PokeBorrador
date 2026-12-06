@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
-import { DatabaseSync } from 'node:sqlite';
+import { Database } from 'node:sqlite';
 
 import { describe, it, vi, beforeEach } from 'vite-plus/test';
 
-let memoryDb: DatabaseSync;
+let memoryDb: Database;
 
 vi.mock('@/logic/db/sqliteEngine.ts', () => ({
   queryLocal: vi.fn(async (sql: string, params: unknown[] = []) => {
@@ -28,7 +28,7 @@ import type { SQLiteDatabase } from '@/logic/db/sqliteEngine.ts';
 
 describe('Magikarp Contest Automated Awarding & Claiming (SQLite RPC)', () => {
   beforeEach(async () => {
-    memoryDb = new DatabaseSync(':memory:');
+    memoryDb = new Database(':memory:');
 
     // 1. Create table schemas
     await queryLocal(`

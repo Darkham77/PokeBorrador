@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
+import { Database } from 'node:sqlite';
 
 import { describe, it } from 'vite-plus/test';
 
@@ -21,7 +21,7 @@ import type { AuthUser } from '../../../src/types/auth/auth.ts';
 
 const DB_PATH = path.resolve(process.cwd(), 'tests/fixtures/poke_local_ash.db');
 
-async function applyAllMigrations(db: DatabaseSync): Promise<void> {
+async function applyAllMigrations(db: Database): Promise<void> {
   const { DATABASE_MIGRATIONS } = await import('../../../src/logic/db/migrations_data.ts');
   const { translatePostgresToSqlite } = await import('../../../src/logic/db/sqlTranslator.ts');
 
@@ -64,7 +64,7 @@ function serializePayloadParams(
   });
 }
 
-function createMockDBRouter(db: DatabaseSync, existingColumnNames: Set<string>): DBRouter {
+function createMockDBRouter(db: Database, existingColumnNames: Set<string>): DBRouter {
   return {
     mode: 'offline',
     from: (table: string) => ({
@@ -123,7 +123,7 @@ describe('Profile Sync SQLite Column Parity', () => {
     fs.copyFileSync(DB_PATH, tempDbPath);
 
     try {
-      using db = new DatabaseSync(tempDbPath);
+      using db = new Database(tempDbPath);
       db.exec('PRAGMA synchronous = OFF; PRAGMA journal_mode = MEMORY;');
 
       await applyAllMigrations(db);

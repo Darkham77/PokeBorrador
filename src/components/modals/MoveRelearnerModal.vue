@@ -30,9 +30,7 @@ const props = withDefaults(defineProps<Props>(), {
   onLearned: () => {}
 });
 
-const emit = defineEmits<{
-  (e: 'close'): void;
-}>();
+const emit = defineEmits<(e: 'close') => void>();
 
 const gameStore = useGameStore();
 const uiStore = useUIStore();

@@ -10,9 +10,7 @@ defineProps<{
   item: MarketListing;
 }>();
 
-const emit = defineEmits<{
-  (e: 'cancel', listingId: string | number): void;
-}>();
+const emit = defineEmits<(e: 'cancel', listingId: string | number) => void>();
 
 function onListingItemImgError(e: Event): void {
   const target = e.target as HTMLImageElement | null;

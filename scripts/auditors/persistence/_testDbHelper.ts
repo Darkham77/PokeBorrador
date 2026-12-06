@@ -4,9 +4,9 @@
  * Shared test database setup and base schema initialization for persistence validators.
  */
 
-import { type DatabaseSync } from 'node:sqlite';
+import { type Database } from 'node:sqlite';
 
-export function initTestDatabaseSchema(db: DatabaseSync): void {
+export function initTestDatabaseSchema(db: Database): void {
   db.exec(`
     CREATE TABLE IF NOT EXISTS game_saves (
       user_id TEXT PRIMARY KEY,

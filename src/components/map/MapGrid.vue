@@ -45,9 +45,7 @@ const props = withDefaults(defineProps<Props>(), {
   dailyGuardianCaptures: () => []
 });
 
-const emit = defineEmits<{
-  (e: 'navigate', loc: MapLocation): void;
-}>();
+const emit = defineEmits<(e: 'navigate', loc: MapLocation) => void>();
 
 const eventStore = useEventStore();
 const mapStore = useMapStore();

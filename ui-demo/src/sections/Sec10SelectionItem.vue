@@ -10,9 +10,7 @@ const props = defineProps<{
   isSelected: boolean;
 }>();
 
-const emit = defineEmits<{
-  (e: 'select', item: SelectionDemoPokemon): void;
-}>();
+const emit = defineEmits<(e: 'select', item: SelectionDemoPokemon) => void>();
 
 const hpPercent = computed(() => {
   if (!props.poke.maxHp) return 0;

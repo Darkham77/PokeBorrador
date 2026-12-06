@@ -1,5 +1,5 @@
 import assert from 'node:assert';
-import { DatabaseSync } from 'node:sqlite';
+import { Database } from 'node:sqlite';
 
 import { describe, it } from 'vite-plus/test';
 
@@ -8,7 +8,7 @@ import { SQLiteQueryBuilder } from '../../../src/logic/db/sqliteQueryBuilder.ts'
 
 describe('SQLiteQueryBuilder .or() filter clause parsing & query resolution', () => {
   it('should correctly query chat messages with simple OR syntax', async () => {
-    const rawDb = new DatabaseSync(':memory:');
+    const rawDb = new Database(':memory:');
     rawDb.exec(`
       CREATE TABLE chat_messages (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -65,7 +65,7 @@ describe('SQLiteQueryBuilder .or() filter clause parsing & query resolution', ()
   });
 
   it('should correctly query friendship relations with nested and() inside or() syntax', async () => {
-    const rawDb = new DatabaseSync(':memory:');
+    const rawDb = new Database(':memory:');
     rawDb.exec(`
       CREATE TABLE friendships (
         id INTEGER PRIMARY KEY AUTOINCREMENT,

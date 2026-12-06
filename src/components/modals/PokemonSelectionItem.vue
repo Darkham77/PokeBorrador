@@ -56,9 +56,13 @@ const props = withDefaults(defineProps<Props>(), {
   seasonRules: null
 });
 
-const emit = defineEmits<{
-  (e: 'select', item: { pokemon: Pokemon; _source: PokemonSelectionSource; index: number }): void;
-}>();
+const emit =
+  defineEmits<
+    (
+      e: 'select',
+      item: { pokemon: Pokemon; _source: PokemonSelectionSource; index: number }
+    ) => void
+  >();
 
 const tierData = computed(() => getPokemonTier(props.item.pokemon));
 const ivTotal = computed(() => {

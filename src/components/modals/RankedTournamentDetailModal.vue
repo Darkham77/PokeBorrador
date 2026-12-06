@@ -32,9 +32,7 @@ const props = withDefaults(defineProps<Props>(), {
   medal: undefined
 });
 
-const emit = defineEmits<{
-  (e: 'close'): void;
-}>();
+const emit = defineEmits<(e: 'close') => void>();
 
 const resolvedTheme = computed<SeasonalThemeConfig>(() => {
   if (props.themeId && isSeasonalThemeId(props.themeId)) {

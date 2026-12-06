@@ -79,7 +79,7 @@ const modalMaxWidth = computed(() => (isSmallScreen.value ? '100dvw' : '940px'))
     :type="modalType"
     :max-width="modalMaxWidth"
     padding="standard"
-    @close="uiStore.toggleTeamManagement"
+    @close="() => uiStore.close('TeamManagement')"
   >
     <template #header>
       <TeamManagementHeaderTabs

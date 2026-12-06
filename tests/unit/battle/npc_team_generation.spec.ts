@@ -140,7 +140,7 @@ describe('getTeam() — repeated generation produces consistently valid teams', 
     it(`NPC level ${npcLevel}: 3 consecutive getTeam() calls all pass sim validation`, () => {
       // npcLevel is used as a label only — @pkmn/randoms generates competitive
       // sets at its own internal level; game scales stats separately.
-      void npcLevel;
+      npcLevel;
 
       for (let run = 0; run < 3; run++) {
         const team = generator.getTeam();

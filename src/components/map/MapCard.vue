@@ -70,9 +70,7 @@ const props = withDefaults(defineProps<Props>(), {
   forcedWeather: null
 });
 
-const emit = defineEmits<{
-  (e: 'navigate', map: MapLocation): void;
-}>();
+const emit = defineEmits<(e: 'navigate', map: MapLocation) => void>();
 
 const uiStore = useUIStore();
 const battleStore = useBattleStore();

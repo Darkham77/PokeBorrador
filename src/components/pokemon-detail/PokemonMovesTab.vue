@@ -25,9 +25,7 @@ withDefaults(defineProps<Props>(), {
   canReorder: true
 });
 
-const emit = defineEmits<{
-  (e: 'reorder-moves', fromIndex: number, toIndex: number): void;
-}>();
+const emit = defineEmits<(e: 'reorder-moves', fromIndex: number, toIndex: number) => void>();
 
 const MOBILE_VIEWPORT_MAX_WIDTH_PX = 600;
 

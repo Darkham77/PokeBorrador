@@ -25,9 +25,7 @@ withDefaults(defineProps<Props>(), {
   isFastMode: false
 });
 
-const emit = defineEmits<{
-  (e: 'pokemonClick', index: number): void;
-}>();
+const emit = defineEmits<(e: 'pokemonClick', index: number) => void>();
 </script>
 
 <template>

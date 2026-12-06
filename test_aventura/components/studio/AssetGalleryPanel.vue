@@ -21,9 +21,7 @@ const props = defineProps<{
   selectedAssetId: string | null;
 }>();
 
-const emit = defineEmits<{
-  (e: 'select-asset', entry: CanonicalAssetEntry): void;
-}>();
+const emit = defineEmits<(e: 'select-asset', entry: CanonicalAssetEntry) => void>();
 
 const searchQuery = ref<string>('');
 const selectedCategory = ref<string>('all');

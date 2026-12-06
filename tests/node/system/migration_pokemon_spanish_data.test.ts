@@ -8,7 +8,7 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
+import { Database } from 'node:sqlite';
 
 import postgres from 'postgres';
 import { describe, it, expect } from 'vite-plus/test';
@@ -54,11 +54,7 @@ describe('Exhaustive Multi-Engine & Multi-Table Data Migration Suite (2026090901
     return '';
   }
 
-  function seedSqliteTable(
-    db: DatabaseSync,
-    tableName: string,
-    rows: Record<string, unknown>[]
-  ): void {
+  function seedSqliteTable(db: Database, tableName: string, rows: Record<string, unknown>[]): void {
     if (!Array.isArray(rows) || rows.length === 0) return;
     const sample = rows[0];
     if (!sample || typeof sample !== 'object') return;
@@ -86,7 +82,7 @@ describe('Exhaustive Multi-Engine & Multi-Table Data Migration Suite (2026090901
   }
 
   function loadBackupIntoTestSqlite(
-    db: DatabaseSync,
+    db: Database,
     tables: Record<string, Record<string, unknown>[]>
   ): Set<string> {
     db.exec('PRAGMA foreign_keys = OFF;');
@@ -100,7 +96,7 @@ describe('Exhaustive Multi-Engine & Multi-Table Data Migration Suite (2026090901
     return new Set(appliedRows.map((r) => r.id));
   }
 
-  function applyPendingMigrationsSqlite(db: DatabaseSync, appliedSet: Set<string>): void {
+  function applyPendingMigrationsSqlite(db: Database, appliedSet: Set<string>): void {
     let appliedCount = 0;
     for (const migration of DATABASE_MIGRATIONS) {
       if (appliedSet.has(migration.id)) continue;
@@ -201,7 +197,7 @@ describe('Exhaustive Multi-Engine & Multi-Table Data Migration Suite (2026090901
     }
   }
 
-  function validateAllGameSaves(db: DatabaseSync): void {
+  function validateAllGameSaves(db: Database): void {
     const allSaves = db.prepare('SELECT user_id, save_data FROM game_saves').all() as {
       user_id: string;
       save_data: string;
@@ -257,7 +253,7 @@ describe('Exhaustive Multi-Engine & Multi-Table Data Migration Suite (2026090901
     }
   }
 
-  function validateAllTradeOffers(db: DatabaseSync): void {
+  function validateAllTradeOffers(db: Database): void {
     const allTrades = db
       .prepare(
         'SELECT id, offer_pokemon, request_pokemon, offer_items, request_items FROM trade_offers'
@@ -279,7 +275,7 @@ describe('Exhaustive Multi-Engine & Multi-Table Data Migration Suite (2026090901
     }
   }
 
-  function validateClaimsAndMarketSqlite(db: DatabaseSync): void {
+  function validateClaimsAndMarketSqlite(db: Database): void {
     const allClaims = db.prepare('SELECT id, asset_data FROM claim_queue').all() as {
       id: string;
       asset_data: string;
@@ -311,7 +307,7 @@ describe('Exhaustive Multi-Engine & Multi-Table Data Migration Suite (2026090901
     }
   }
 
-  function validateWarAndPassiveSqlite(db: DatabaseSync): void {
+  function validateWarAndPassiveSqlite(db: Database): void {
     const allWar = db.prepare('SELECT id, pokemon_data FROM war_defenders').all() as {
       id: number;
       pokemon_data: string;
@@ -338,7 +334,7 @@ describe('Exhaustive Multi-Engine & Multi-Table Data Migration Suite (2026090901
     }
   }
 
-  function validateCommerceAndBattleTables(db: DatabaseSync): void {
+  function validateCommerceAndBattleTables(db: Database): void {
     validateClaimsAndMarketSqlite(db);
     validateWarAndPassiveSqlite(db);
 
@@ -574,7 +570,7 @@ describe('Exhaustive Multi-Engine & Multi-Table Data Migration Suite (2026090901
     const rawBackup = JSON.parse(fs.readFileSync(backupPath, 'utf8'));
     const tables = (rawBackup.data || rawBackup) as Record<string, Record<string, unknown>[]>;
 
-    using db = new DatabaseSync(':memory:');
+    using db = new Database(':memory:');
     const appliedSet = loadBackupIntoTestSqlite(db, tables);
     expect(appliedSet.size).toBeGreaterThanOrEqual(40);
 

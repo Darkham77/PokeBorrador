@@ -21,9 +21,7 @@ const props = defineProps<{
   gtsStats?: { min: number; max: number; avg: number };
 }>();
 
-defineEmits<{
-  (e: 'select'): void;
-}>();
+defineEmits<(e: 'select') => void>();
 
 // Expose to template
 const _getAssetUrl = getAssetUrl;

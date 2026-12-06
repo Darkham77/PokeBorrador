@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
+import { Database } from 'node:sqlite';
 
 import { describe, it, expect } from 'vite-plus/test';
 
@@ -74,7 +74,7 @@ describe('Client Migrations Manifest PostgreSQL Purge Specification', () => {
     expect(fallbackCount).toBeGreaterThanOrEqual(40);
   });
 
-  function executeMigrationStatement(db: DatabaseSync, sql: string, migrationId: string): void {
+  function executeMigrationStatement(db: Database, sql: string, migrationId: string): void {
     try {
       db.exec(sql);
     } catch (err: unknown) {
@@ -91,7 +91,7 @@ describe('Client Migrations Manifest PostgreSQL Purge Specification', () => {
   }
 
   function applySingleMigration(
-    db: DatabaseSync,
+    db: Database,
     m: { id: string; sql: string; sqlite_sql?: string }
   ): void {
     const sqlSource = m.sqlite_sql !== undefined ? m.sqlite_sql : m.sql;
@@ -107,7 +107,7 @@ describe('Client Migrations Manifest PostgreSQL Purge Specification', () => {
   }
 
   it('should execute 100% of purged DATABASE_MIGRATIONS on in-memory SQLite without schema errors', () => {
-    using db = new DatabaseSync(':memory:');
+    using db = new Database(':memory:');
     initTestDatabaseSchema(db);
 
     let executedCount = 0;

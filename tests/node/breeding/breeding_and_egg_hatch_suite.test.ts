@@ -4,7 +4,7 @@
  * Consolidated Suite for Daycare Warehouse Persistence, Egg Natures, Moves Inheritance, and Debug Hatching.
  */
 
-import { DatabaseSync } from 'node:sqlite';
+import { Database } from 'node:sqlite';
 
 import { setActivePinia, createPinia } from 'pinia';
 import { describe, it, expect, beforeEach, afterEach } from 'vite-plus/test';
@@ -102,7 +102,7 @@ describe('Breeding Domain: Warehouse Persistence, Egg Natures & Hatching Suite',
     it('static SQL migration 20260907010000 normalizes legacy natures in eggs and daycareWarehouse and enables clean hatching', async () => {
       const { validateSaveData } = await import('../../../src/logic/validation/schemas.ts');
 
-      using db = new DatabaseSync(':memory:');
+      using db = new Database(':memory:');
 
       for (const ddl of TABLES_SCHEMA) {
         db.exec(`CREATE TABLE IF NOT EXISTS ${ddl}`);
@@ -483,7 +483,7 @@ describe('Breeding Domain: Warehouse Persistence, Egg Natures & Hatching Suite',
     });
 
     it('should migrate legacy Spanish natures in save_data eggs to pure Showdown NatureIds via static migration', () => {
-      using db = new DatabaseSync(':memory:');
+      using db = new Database(':memory:');
 
       for (const ddl of TABLES_SCHEMA) {
         db.exec(`CREATE TABLE IF NOT EXISTS ${ddl}`);

@@ -20,9 +20,7 @@ const props = defineProps<{
   marketFee: number;
 }>();
 
-const emit = defineEmits<{
-  (e: 'claim', claim: ClaimItem, saleName: string): void;
-}>();
+const emit = defineEmits<(e: 'claim', claim: ClaimItem, saleName: string) => void>();
 
 const soldName = computed(() => getSoldItemName(props.sale));
 const visual = computed(() => getSaleVisual(props.sale));

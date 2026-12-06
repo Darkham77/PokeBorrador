@@ -55,8 +55,13 @@ describe('Admin & Maintenance Scripts CLI Parameters & Help', () => {
   });
 
   it('auditor-supabase outputs clear usage on --help', () => {
-    const res = spawnSync('./node_modules/.bin/auditor-supabase', ['--help'], {
-      encoding: 'utf-8'
+    const binPath =
+      process.platform === 'win32'
+        ? 'node_modules\\.bin\\auditor-supabase.cmd'
+        : './node_modules/.bin/auditor-supabase';
+    const res = spawnSync(binPath, ['--help'], {
+      encoding: 'utf-8',
+      shell: process.platform === 'win32'
     });
     const output = `${res.stdout ?? ''}\n${res.stderr ?? ''}`;
     expect(output).toContain('USAGE');

@@ -8,9 +8,7 @@ interface Props {
 
 defineProps<Props>();
 
-const emit = defineEmits<{
-  (e: 'update:modelValue', value: string): void;
-}>();
+const emit = defineEmits<(e: 'update:modelValue', value: string) => void>();
 
 function handleServerTabEnter(e: MouseEvent): void {
   const tab = e.currentTarget as HTMLElement;

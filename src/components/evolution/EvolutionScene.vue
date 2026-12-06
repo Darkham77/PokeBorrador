@@ -27,9 +27,7 @@ defineOptions({
   inheritAttrs: false
 });
 
-defineEmits<{
-  (e: 'close'): void;
-}>();
+defineEmits<(e: 'close') => void>();
 
 const evolutionStore = useEvolutionStore();
 const injectedModalEntry = inject<ComputedRef<

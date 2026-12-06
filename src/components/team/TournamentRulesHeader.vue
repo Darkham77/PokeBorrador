@@ -11,9 +11,7 @@ interface Props {
 
 defineProps<Props>();
 
-const emit = defineEmits<{
-  (e: 'autoAdjust', mode: PvpTeamTab): void;
-}>();
+const emit = defineEmits<(e: 'autoAdjust', mode: PvpTeamTab) => void>();
 </script>
 
 <template>

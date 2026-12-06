@@ -16,9 +16,7 @@ withDefaults(defineProps<Props>(), {
   pokemon: null
 });
 
-defineEmits<{
-  (e: 'confirm'): void;
-}>();
+defineEmits<(e: 'confirm') => void>();
 </script>
 
 <template>

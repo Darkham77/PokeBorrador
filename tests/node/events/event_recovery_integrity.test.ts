@@ -1,4 +1,4 @@
-import { DatabaseSync } from 'node:sqlite';
+import { Database } from 'node:sqlite';
 
 import { describe, it, expect } from 'vite-plus/test';
 
@@ -65,7 +65,7 @@ describe('Event Pokémon Recovery Integrity Test (Tier 2)', () => {
   });
 
   it('repairAccountsInSqlite restores stuck Pokémon in SQLite database saves without data loss', () => {
-    const db = new DatabaseSync(':memory:');
+    const db = new Database(':memory:');
     db.exec(`
       CREATE TABLE game_saves (
         user_id TEXT PRIMARY KEY,

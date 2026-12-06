@@ -1,4 +1,4 @@
-import { DatabaseSync } from 'node:sqlite';
+import { Database } from 'node:sqlite';
 
 import { safeParse } from 'valibot';
 import { describe, it, expect } from 'vite-plus/test';
@@ -11,7 +11,7 @@ import { saveDataSchema } from '../../../src/logic/validation/schemas.ts';
 
 describe('Egg Migration and Sanitization Suite', () => {
   it('should fix egg.id and sanitize invalid/Spanish nature and egg fields across eggs and daycareWarehouse', () => {
-    using db = new DatabaseSync(':memory:');
+    using db = new Database(':memory:');
 
     // Create baseline tables
     for (const ddl of TABLES_SCHEMA) {

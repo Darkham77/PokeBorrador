@@ -22,9 +22,7 @@ const props = withDefaults(defineProps<Props>(), {
   idPrefix: ''
 });
 
-const emit = defineEmits<{
-  (e: 'click', sub: ResolvedSubCompetition): void;
-}>();
+const emit = defineEmits<(e: 'click', sub: ResolvedSubCompetition) => void>();
 
 const metricLabel = computed<string>(() => {
   const sub = props.sub;

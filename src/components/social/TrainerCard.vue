@@ -36,9 +36,7 @@ const props = withDefaults(
   }
 );
 
-const emit = defineEmits<{
-  (e: 'click-profile', userId: string): void;
-}>();
+const emit = defineEmits<(e: 'click-profile', userId: string) => void>();
 
 function onClickProfile(): void {
   emit('click-profile', props.profile.id);

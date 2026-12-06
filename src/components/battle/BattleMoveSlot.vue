@@ -50,9 +50,7 @@ const HOVER_OFFSET_NORMAL = 1;
 const HOVER_LAYER_ELEVATED = Z_LAYERS.BASE + HOVER_OFFSET_ELEVATED;
 const HOVER_LAYER_NORMAL = Z_LAYERS.BASE + HOVER_OFFSET_NORMAL;
 
-const emit = defineEmits<{
-  (e: 'use-move', index: number): void;
-}>();
+const emit = defineEmits<(e: 'use-move', index: number) => void>();
 
 const battleStore = useBattleStore();
 const rootEl = useTemplateRef<HTMLElement>('rootEl');

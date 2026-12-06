@@ -1,9 +1,11 @@
 import { setActivePinia, createPinia } from 'pinia';
 import { describe, it, expect, beforeEach, vi } from 'vite-plus/test';
 
+import { getSeasonalThemeForMonth } from '@/data/system/rankedData';
 import type { DBRouter } from '@/logic/db/dbRouter';
 import { executePassiveMatchmakingFallback } from '@/logic/pvp/passiveMatchmakingHelper';
 import { resolveDefendingTeam, createPassiveTeamSnapshot } from '@/logic/pvp/pvpTeamHelper';
+import { GAME_TIMEZONE } from '@/logic/utils/timeUtils';
 import { useAuthStore } from '@/stores/auth';
 import { useGameStore } from '@/stores/game';
 import { usePvPStore } from '@/stores/pvp';
@@ -221,22 +223,39 @@ describe('Passive Defense Eligibility & Matchmaking', () => {
     const uiStore = useUIStore();
     const notifySpy = vi.spyOn(uiStore, 'notify');
 
+    const currentTheme = getSeasonalThemeForMonth(
+      Temporal.Now.zonedDateTimeISO(GAME_TIMEZONE).month
+    );
+    const activeLevelCap = currentTheme.levelCap || 50;
+
     pvp.passiveTeamActive = true;
     pvp.currentSeasonRules = {
-      name: 'Little Cup',
-      levelCap: 5,
+      name: currentTheme.name,
+      levelCap: activeLevelCap,
       maxPokemon: 6
     };
 
-    const invalidMon = createPoke('u1', 'pikachu', 50);
+    const invalidMon = createPoke('u1', 'pikachu', activeLevelCap + 1);
     gameStore.state.team = [invalidMon];
     gameStore.state.pvpTeam6 = ['u1'];
 
-    // Mock DB returning passive defense as currently active
-    mockDb.from = vi.fn(() => ({
+    // Mock DB returning passive defense as currently active and the real current month's season rules
+    mockDb.from = vi.fn((table: string) => ({
       select: vi.fn(() => ({
         eq: vi.fn(() => ({
-          maybeSingle: vi.fn().mockResolvedValue({ data: { is_active: true } }),
+          maybeSingle: vi.fn().mockResolvedValue(
+            table === 'ranked_rules_config'
+              ? {
+                  data: {
+                    config: {
+                      name: currentTheme.name,
+                      levelCap: activeLevelCap,
+                      maxPokemon: 6
+                    }
+                  }
+                }
+              : { data: { is_active: true } }
+          ),
           single: vi.fn().mockResolvedValue({ data: { elo_rating: 1200 } }),
           order: vi.fn(() => ({ limit: vi.fn().mockResolvedValue({ data: [] }) }))
         }))

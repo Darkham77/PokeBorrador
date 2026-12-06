@@ -7,9 +7,7 @@ interface Props {
 
 defineProps<Props>();
 
-const emit = defineEmits<{
-  (e: 'update:iv', stat: PokemonStatKey, val: number): void;
-}>();
+const emit = defineEmits<(e: 'update:iv', stat: PokemonStatKey, val: number) => void>();
 </script>
 
 <template>

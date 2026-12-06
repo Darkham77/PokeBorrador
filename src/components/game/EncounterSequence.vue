@@ -24,9 +24,7 @@ const props = withDefaults(defineProps<Props>(), {
   onComplete: null
 });
 
-const emit = defineEmits<{
-  (e: 'close'): void;
-}>();
+const emit = defineEmits<(e: 'close') => void>();
 
 const FLICKER_DURATION_SEC = 0.07;
 const EXCLAMATION_DURATION_SEC = 0.2;

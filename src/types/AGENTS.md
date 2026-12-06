@@ -16,6 +16,7 @@ State & Type Architects.
 - **Prohibition on Mixed Domain Literal Unions (`noMixedDomainLiteralUnions`)**: Never combine domain union types with ad-hoc sentinel strings (e.g. `WeatherId | 'clear'`, `PokemonType | 'all'`). When creating composite filter or sentinel domains, declare a dedicated `as const` array deriving the filter type cleanly (`export const MARKET_TYPE_FILTERS = ['all', ...POKEMON_TYPES] as const; export type MarketTypeFilter = (typeof MARKET_TYPE_FILTERS)[number];`).
 - **Canonical Domain Pureness & Container Nullability**: `null` and `undefined` must NEVER be part of canonical catalogue domain unions (e.g. `WeatherId`, `PokemonSpeciesId`, `ItemId`). Nullability belongs exclusively to the container property or state variable (e.g. `weather: WeatherId | null`).
 - **Centralized Minigame Difficulties**: All minigames (Pesca, Minería / Arqueología, etc.) must consume `MinigameDifficulty` / `MINIGAME_DIFFICULTIES` from `src/types/battle/battle.ts`.
+- **Node.js SQLite Ambient Augmentation (`node-sqlite.d.ts`)**: Exposes `Database` and `Statement` from `node:sqlite` over `@types/node` `DatabaseSync`/`StatementSync` until `@types/node` 26.11+ is published.
 
 ## Work Guidance
 

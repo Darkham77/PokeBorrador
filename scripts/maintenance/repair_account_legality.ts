@@ -5,7 +5,7 @@ enableCompileCache?.();
 
 import fs from 'node:fs';
 import path from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
+import { Database } from 'node:sqlite';
 
 import { defineCommand, runMain } from 'citty';
 import postgres from 'postgres';
@@ -26,7 +26,7 @@ export interface RepairAccountOptions {
   all?: boolean;
   server?: string | null;
   dbPath?: string;
-  dbInstance?: DatabaseSync;
+  dbInstance?: Database;
   silent?: boolean;
 }
 
@@ -261,7 +261,7 @@ export function auditAndRepairSaveData(
 }
 
 function repairSqliteSingleAccount(
-  db: DatabaseSync,
+  db: Database,
   row: { user_id: string; save_data: string },
   isSilent: boolean,
   summary: RepairSummary
@@ -347,7 +347,7 @@ function filterRows<T>(rows: Iterable<unknown>, guard: (item: unknown) => item i
 
 function repairSingleClaimQueueItem(
   claimRow: ClaimQueueRow,
-  db: DatabaseSync,
+  db: Database,
   isSilent: boolean,
   summary: RepairSummary
 ): void {
@@ -384,7 +384,7 @@ function repairSingleClaimQueueItem(
   }
 }
 
-function repairSqliteClaimQueue(db: DatabaseSync, isSilent: boolean, summary: RepairSummary): void {
+function repairSqliteClaimQueue(db: Database, isSilent: boolean, summary: RepairSummary): void {
   try {
     const rawRows = db.prepare('SELECT id, asset_data FROM claim_queue').all();
     const claimRows: ClaimQueueRow[] = filterRows(rawRows, isClaimQueueRow);
@@ -399,7 +399,7 @@ function repairSqliteClaimQueue(db: DatabaseSync, isSilent: boolean, summary: Re
 
 function repairSingleMarketListingItem(
   mRow: MarketListingRow,
-  db: DatabaseSync,
+  db: Database,
   isSilent: boolean,
   summary: RepairSummary
 ): void {
@@ -433,11 +433,7 @@ function repairSingleMarketListingItem(
   }
 }
 
-function repairSqliteMarketListings(
-  db: DatabaseSync,
-  isSilent: boolean,
-  summary: RepairSummary
-): void {
+function repairSqliteMarketListings(db: Database, isSilent: boolean, summary: RepairSummary): void {
   try {
     const rawRows = db
       .prepare("SELECT id, data FROM market_listings WHERE listing_type = 'pokemon'")
@@ -452,7 +448,7 @@ function repairSqliteMarketListings(
 }
 
 function openSqliteDbForRepair(options: RepairAccountOptions): {
-  db: DatabaseSync;
+  db: Database;
   shouldClose: boolean;
 } {
   if (options.dbInstance) {
@@ -464,11 +460,11 @@ function openSqliteDbForRepair(options: RepairAccountOptions): {
       `No se encontró ninguna base de datos SQLite en "${targetDbPath || 'rutas por defecto'}".`
     );
   }
-  return { db: new DatabaseSync(targetDbPath), shouldClose: true };
+  return { db: new Database(targetDbPath), shouldClose: true };
 }
 
 function fetchSqliteSaveRows(
-  db: DatabaseSync,
+  db: Database,
   targetUserUid: string | null
 ): Array<{ user_id: string; save_data: string }> {
   let queryStr = 'SELECT user_id, save_data FROM game_saves';

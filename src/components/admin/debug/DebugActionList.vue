@@ -18,9 +18,7 @@ defineProps<{
   arrowStyle?: StyleValue;
 }>();
 
-defineEmits<{
-  (e: 'action', id: string): void;
-}>();
+defineEmits<(e: 'action', id: string) => void>();
 </script>
 
 <template>

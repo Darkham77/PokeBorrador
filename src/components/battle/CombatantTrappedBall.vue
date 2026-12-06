@@ -27,9 +27,7 @@ const props = defineProps<{
   setPokeballImgRef?: (el: HTMLImageElement | null) => void;
 }>();
 
-const emit = defineEmits<{
-  (e: 'ballError'): void;
-}>();
+const emit = defineEmits<(e: 'ballError') => void>();
 
 const pokeballImgRef = ref<HTMLImageElement | null>(null);
 

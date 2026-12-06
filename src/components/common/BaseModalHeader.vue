@@ -29,9 +29,7 @@ const props = withDefaults(
   }
 );
 
-const emit = defineEmits<{
-  (e: 'close'): void;
-}>();
+const emit = defineEmits<(e: 'close') => void>();
 
 const handleClose = (): void => {
   if (props.preventClose) return;

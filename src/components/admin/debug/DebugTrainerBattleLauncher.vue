@@ -26,9 +26,7 @@ const selectedMapId = defineModel<string>('selectedMapId', { required: true });
 const selectedGymId = defineModel<string>('selectedGymId', { required: true });
 const gymDifficulty = defineModel<'easy' | 'normal' | 'hard'>('gymDifficulty', { required: true });
 
-const emit = defineEmits<{
-  (e: 'startCombat'): void;
-}>();
+const emit = defineEmits<(e: 'startCombat') => void>();
 </script>
 
 <template>

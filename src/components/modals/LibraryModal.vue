@@ -18,9 +18,7 @@ const props = withDefaults(defineProps<Props>(), {
   initialTab: 'gimnasios'
 });
 
-const emit = defineEmits<{
-  (e: 'close'): void;
-}>();
+const emit = defineEmits<(e: 'close') => void>();
 
 // Default to 'gimnasios' if initialTab is null or not in categories
 const selectedTab = ref(props.initialTab || 'gimnasios');

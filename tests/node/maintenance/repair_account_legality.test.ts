@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
+import { Database } from 'node:sqlite';
 
 import { setActivePinia, createPinia } from 'pinia';
 import { describe, it, expect, beforeEach, afterEach } from 'vite-plus/test';
@@ -19,7 +19,7 @@ describe('repair_account_legality maintenance script test suite', () => {
       os.tmpdir(),
       `test_poke_repair_${Temporal.Now.instant().epochMilliseconds}_${Math.random().toString(36).slice(2)}.db`
     );
-    using db = new DatabaseSync(tempDbPath);
+    using db = new Database(tempDbPath);
     db.exec(`
       CREATE TABLE IF NOT EXISTS game_saves (
         user_id TEXT PRIMARY KEY,
@@ -97,7 +97,7 @@ describe('repair_account_legality maintenance script test suite', () => {
     expect(summary.accountsRepaired).toBe(1);
     expect(summary.pokemonRepaired).toBeGreaterThanOrEqual(1);
 
-    using db = new DatabaseSync(tempDbPath);
+    using db = new Database(tempDbPath);
     const row = db
       .prepare('SELECT save_data FROM game_saves WHERE user_id = ?')
       .get('user_illegal_1') as { save_data: string };
@@ -130,7 +130,7 @@ describe('repair_account_legality maintenance script test suite', () => {
     expect(summary.accountsRepaired).toBe(1);
     expect(summary.pokemonRepaired).toBeGreaterThanOrEqual(2);
 
-    using db = new DatabaseSync(tempDbPath);
+    using db = new Database(tempDbPath);
     const rows = db
       .prepare('SELECT user_id, save_data FROM game_saves ORDER BY user_id ASC')
       .all() as Array<{ user_id: string; save_data: string }>;

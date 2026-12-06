@@ -19,9 +19,7 @@ withDefaults(defineProps<Props>(), {
 });
 
 defineOptions({ inheritAttrs: false });
-const emit = defineEmits<{
-  (e: 'close'): void;
-}>();
+const emit = defineEmits<(e: 'close') => void>();
 
 const uiStore = useUIStore();
 const classStore = usePlayerClassStore();

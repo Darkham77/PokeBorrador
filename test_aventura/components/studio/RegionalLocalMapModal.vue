@@ -19,9 +19,7 @@ const props = defineProps<{
   regionalSeed: number;
 }>();
 
-const emit = defineEmits<{
-  (e: 'close'): void;
-}>();
+const emit = defineEmits<(e: 'close') => void>();
 
 const localDimensions = computed(() => {
   const scale = props.poi.urbanScale ?? 'village';

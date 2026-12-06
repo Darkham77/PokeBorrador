@@ -22,9 +22,7 @@ const podiumMedal = computed(() => PODIUM_MEDALS[props.index] || null);
 const displayRankNumber = computed(() => Number(props.index) + 1);
 const rankCardClass = computed(() => `rank-${displayRankNumber.value}`);
 
-const emit = defineEmits<{
-  (e: 'challenge', player: LeaderboardEntry): void;
-}>();
+const emit = defineEmits<(e: 'challenge', player: LeaderboardEntry) => void>();
 
 const DEFAULT_FACTION_COLOR = 'rgba(156, 163, 175, 1)';
 

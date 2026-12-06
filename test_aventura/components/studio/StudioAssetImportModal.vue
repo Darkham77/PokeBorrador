@@ -17,9 +17,7 @@ import {
 import { type TileCategory, defaultTilesRegistry } from '../../logic/map/tilesRegistry';
 import { useMapStudioStore } from '../../stores/mapStudio';
 
-const emit = defineEmits<{
-  (e: 'close'): void;
-}>();
+const emit = defineEmits<(e: 'close') => void>();
 
 const mapStudio = useMapStudioStore();
 

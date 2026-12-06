@@ -37,9 +37,7 @@ interface Props {
 
 defineProps<Props>();
 
-const emit = defineEmits<{
-  (e: 'close'): void;
-}>();
+const emit = defineEmits<(e: 'close') => void>();
 
 const shopStore = useShopStore();
 const gameStore = useGameStore();

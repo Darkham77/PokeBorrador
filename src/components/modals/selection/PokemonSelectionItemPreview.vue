@@ -8,9 +8,7 @@ defineProps<{
   pokemon: Pokemon;
 }>();
 
-defineEmits<{
-  (e: 'open-detail'): void;
-}>();
+defineEmits<(e: 'open-detail') => void>();
 </script>
 
 <template>

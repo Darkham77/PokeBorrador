@@ -21,9 +21,7 @@ const props = withDefaults(defineProps<Props>(), {
   isShiny: false
 });
 
-const emit = defineEmits<{
-  (e: 'selectSpecies', speciesId: PokemonSpeciesId): void;
-}>();
+const emit = defineEmits<(e: 'selectSpecies', speciesId: PokemonSpeciesId) => void>();
 
 const currentSpeciesIndex = ref(0);
 let cycleTween: gsap.core.Tween | null = null;

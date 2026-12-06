@@ -21,9 +21,7 @@ interface Props {
 
 defineProps<Props>();
 
-defineEmits<{
-  (e: 'select', id: PlayerClassId): void;
-}>();
+defineEmits<(e: 'select', id: PlayerClassId) => void>();
 
 const CLASS_CARD_HOVER_Y_OFFSET_PX = -10;
 const CLASS_HOVER_ROTATE_X_DEG = 2;

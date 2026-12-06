@@ -78,9 +78,7 @@ const props = withDefaults(defineProps<Props>(), {
   egg: null
 });
 
-const emit = defineEmits<{
-  (e: 'close'): void;
-}>();
+const emit = defineEmits<(e: 'close') => void>();
 
 // Force high fidelity mode for all injected components (such as PVSpriteFX)
 provide('forceHighFidelity', true);

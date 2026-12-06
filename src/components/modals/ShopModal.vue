@@ -21,9 +21,7 @@ const props = withDefaults(defineProps<Props>(), {
   initialCategory: 'todos'
 });
 
-const emit = defineEmits<{
-  (e: 'close'): void;
-}>();
+const emit = defineEmits<(e: 'close') => void>();
 
 const gameStore = useGameStore();
 

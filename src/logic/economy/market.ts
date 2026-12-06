@@ -107,7 +107,8 @@ export function buildMarketSaleLabel(listing: MarketListing): string {
   if (listing.listing_type === 'pokemon') {
     return `tu Pokémon ${listing.data?.name || ''}`.trim();
   }
-  const qty = Math.max(1, parseInt(String(listing.data?.qty || 1), 10));
+  const parsedQty = Math.trunc(Number(listing.data?.qty || 1));
+  const qty = Math.max(1, Number.isFinite(parsedQty) ? parsedQty : 1);
   const itemName = listing.data?.name || 'objeto';
   return `tu objeto ${itemName} x${qty}`;
 }

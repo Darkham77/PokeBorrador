@@ -1,11 +1,11 @@
-import { DatabaseSync } from 'node:sqlite';
+import { Database } from 'node:sqlite';
 
 import { describe, it, expect, beforeEach, vi } from 'vite-plus/test';
 
 import { emulateClaimAward } from '@/logic/db/rpcEmulations/eventRpc.ts';
 import type { SQLiteDatabase } from '@/logic/db/sqliteEngine.ts';
 
-let memoryDb: DatabaseSync;
+let memoryDb: Database;
 
 // Mock sqliteEngine for node testing of claim_award
 vi.mock('@/logic/db/sqliteEngine.ts', () => ({
@@ -26,7 +26,7 @@ import { queryLocal } from '@/logic/db/sqliteEngine.ts';
 
 describe('Ranked Season Awards Claim Lifecycle Integration', () => {
   beforeEach(async () => {
-    memoryDb = new DatabaseSync(':memory:');
+    memoryDb = new Database(':memory:');
 
     await queryLocal(`
       CREATE TABLE IF NOT EXISTS awards (

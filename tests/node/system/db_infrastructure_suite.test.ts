@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
+import { Database } from 'node:sqlite';
 
 import { describe, it, test, expect } from 'vite-plus/test';
 
@@ -12,8 +12,8 @@ import { translatePostgresToSqlite } from '@/logic/db/sqlTranslator';
 describe('Database Infrastructure & Schema Integrity Suite', () => {
   describe('Database Parallelism & Isolation Validator', () => {
     it('should guarantee absolute data isolation between multiple concurrent in-memory databases initialized from the same schema', () => {
-      using db1 = new DatabaseSync(':memory:');
-      using db2 = new DatabaseSync(':memory:');
+      using db1 = new Database(':memory:');
+      using db2 = new Database(':memory:');
 
       TABLES_SCHEMA.forEach((schema) => {
         db1.exec(`CREATE TABLE IF NOT EXISTS ${schema}`);
@@ -73,7 +73,7 @@ describe('Database Infrastructure & Schema Integrity Suite', () => {
 
   describe('sqliteSchemaIntegrity quote and comma parsing', () => {
     it('should not treat commas inside string literals as column separators (e.g. initial_seed in battle_replays)', async () => {
-      using dbSync = new DatabaseSync(':memory:');
+      using dbSync = new Database(':memory:');
 
       TABLES_SCHEMA.forEach((schema) => {
         dbSync.exec(`CREATE TABLE IF NOT EXISTS ${schema}`);
@@ -125,7 +125,7 @@ describe('Database Infrastructure & Schema Integrity Suite', () => {
 
   describe('sqliteSchemaIntegrity legacy chat migration', () => {
     it('should not throw an error when global_chat_messages does not contain legacy sender_id or sender_name columns', async () => {
-      using dbSync = new DatabaseSync(':memory:');
+      using dbSync = new Database(':memory:');
 
       TABLES_SCHEMA.forEach((schema) => {
         dbSync.exec(`CREATE TABLE IF NOT EXISTS ${schema}`);

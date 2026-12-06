@@ -20,9 +20,7 @@ const props = withDefaults(defineProps<Props>(), {
   replay: null
 });
 
-const emit = defineEmits<{
-  (e: 'close'): void;
-}>();
+const emit = defineEmits<(e: 'close') => void>();
 
 const livePvPStore = useLivePvPStore();
 const modalStore = useModalStore();

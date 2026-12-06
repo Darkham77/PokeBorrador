@@ -5,9 +5,7 @@ defineProps<{
   progressText: string;
 }>();
 
-const emit = defineEmits<{
-  (e: 'update'): void;
-}>();
+const emit = defineEmits<(e: 'update') => void>();
 </script>
 
 <template>

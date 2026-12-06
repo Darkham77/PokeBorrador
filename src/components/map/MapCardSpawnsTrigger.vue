@@ -15,9 +15,7 @@ const POKEBALL_TRIGGER_HOVER_OFFSET_PX = 1;
 const POKEBALL_TRIGGER_HOVER_SCALE = 1.15;
 const POKEBALL_TRIGGER_TRANSITION_DURATION_SEC = 0.2;
 
-const emit = defineEmits<{
-  (e: 'click'): void;
-}>();
+const emit = defineEmits<(e: 'click') => void>();
 
 const uiStore = useUIStore();
 const pokeballTriggerRef = useTemplateRef<HTMLElement>('pokeballTriggerRef');

@@ -25,9 +25,7 @@ const props = withDefaults(defineProps<Props>(), {
   bcToMoneyRate: BATTLE_COIN_TO_MONEY_RATE
 });
 
-const emit = defineEmits<{
-  (e: 'buy', itemId: ItemId): void;
-}>();
+const emit = defineEmits<(e: 'buy', itemId: ItemId) => void>();
 
 const prices = computed(() => {
   const baseMoney = (props.item.bcPrice || 0) * props.bcToMoneyRate;

@@ -9,9 +9,7 @@ defineProps<{
   isExpanded: boolean;
 }>();
 
-const emit = defineEmits<{
-  (e: 'toggle', routeId: WeatherTableRouteId): void;
-}>();
+const emit = defineEmits<(e: 'toggle', routeId: WeatherTableRouteId) => void>();
 </script>
 
 <template>

@@ -21,9 +21,7 @@ withDefaults(
   }
 );
 
-const emit = defineEmits<{
-  (e: 'select-tab', tab: TeamManagementTab): void;
-}>();
+const emit = defineEmits<(e: 'select-tab', tab: TeamManagementTab) => void>();
 </script>
 
 <template>

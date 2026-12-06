@@ -150,21 +150,21 @@ export const useModalStore = defineStore('modals', () => {
   };
 
   const isOpen = (name: string): boolean => {
-    void snapshot.value;
+    Boolean(snapshot.value);
     return stackManager.hasKind(name);
   };
 
   const getEntryByUid = (
     modalUid: string
   ): ModalStackEntry<string, PokeVicioModalMeta> | undefined => {
-    void snapshot.value;
+    Boolean(snapshot.value);
     return stackManager.getByUid(modalUid);
   };
 
   const getLatestByKind = (
     kind: string
   ): ModalStackEntry<string, PokeVicioModalMeta> | undefined => {
-    void snapshot.value;
+    Boolean(snapshot.value);
     return stackManager.getLatestByKind(kind);
   };
 

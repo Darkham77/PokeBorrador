@@ -101,6 +101,7 @@ Frontend Developers / Systems Engineers.
   - Modals designed for a fixed, small set of items (such as `BlackMarketModal.vue` with exactly 3 daily items, short forms, or small grids) MUST declare `disable-auto-grow` on `<BaseModal>`. This guarantees `height` defaults to `'auto'`, wrapping snugly around the content (header, banner, and cards) and preventing hundreds of pixels of blank, dead navy card background at the bottom.
   - The inner modal scrollable body must use `flex: 1` so that in mobile fullscreen mode (`type="fullscreen"`) the modal background gradient covers the entire screen seamlessly without color leakage.
 - **Black Market Modal Modularization (`BlackMarketModal.vue`, `BlackMarketHeader.vue`, `BlackMarketCard.vue`, `BlackMarketModal.styles.scss`)**: The Black Market modal is cleanly decomposed into `BlackMarketHeader.vue` (Rocket rank, title and currency counter) and `BlackMarketCard.vue` (individual item showcase with tier badge, sprite, discount calculations, sold stamp, and buy action), sharing modular styles via `BlackMarketModal.styles.scss`.
+- **Idempotent `@close` Binding on Hosted Modals**: Hosted modals managed by `@francogp/auditor/modals` (`ModalHost`) MUST bind `@close` to an explicit close action (e.g. `() => uiStore.close('TeamManagement')` or `emit('close')`) and NEVER to a `toggle*` helper, because `stackManager.requestClose()` transitions the entry to `'closing'` (`isOpen() === false`) before emitting `close-start` -> `@close`, which causes `toggle*` to immediately re-open the modal.
 
 ## Key Files
 

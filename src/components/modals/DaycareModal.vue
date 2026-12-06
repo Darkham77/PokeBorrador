@@ -20,9 +20,7 @@ withDefaults(defineProps<Props>(), {
   show: false
 });
 
-const emit = defineEmits<{
-  (e: 'close'): void;
-}>();
+const emit = defineEmits<(e: 'close') => void>();
 
 const breedingStore = useBreedingStore();
 const uiStore = useUIStore();

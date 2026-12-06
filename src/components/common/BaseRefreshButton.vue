@@ -26,9 +26,7 @@ const {
   ariaLabel = undefined
 } = defineProps<Props>();
 
-const emit = defineEmits<{
-  (e: 'click', event: MouseEvent): void;
-}>();
+const emit = defineEmits<(e: 'click', event: MouseEvent) => void>();
 
 const iconRef = useTemplateRef<SVGElement>('iconRef');
 

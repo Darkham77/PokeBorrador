@@ -18,9 +18,7 @@ interface Props {
 
 defineProps<Props>();
 
-defineEmits<{
-  (e: 'click', event: MouseEvent): void;
-}>();
+defineEmits<(e: 'click', event: MouseEvent) => void>();
 </script>
 
 <template>

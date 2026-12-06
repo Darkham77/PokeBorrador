@@ -9,7 +9,7 @@
  */
 
 import assert from 'node:assert/strict';
-import { DatabaseSync } from 'node:sqlite';
+import { Database } from 'node:sqlite';
 
 import { safeParse } from 'valibot';
 import { describe, it } from 'vite-plus/test';
@@ -160,7 +160,7 @@ describe('Event Competition Persistence & Valibot Validation Roundtrip', () => {
   });
 
   it('persists and retrieves competition entries with multi-species compound category IDs in SQLite', () => {
-    using db = new DatabaseSync(':memory:');
+    using db = new Database(':memory:');
 
     // Create tables from official TABLES_SCHEMA
     for (const schema of TABLES_SCHEMA) {

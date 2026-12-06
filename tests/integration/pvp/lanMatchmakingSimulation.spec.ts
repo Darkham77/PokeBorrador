@@ -1,6 +1,6 @@
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { DatabaseSync, type SQLInputValue } from 'node:sqlite';
+import { Database, type SQLInputValue } from 'node:sqlite';
 
 import { setActivePinia, createPinia } from 'pinia';
 import { describe, it, expect, beforeEach, afterEach } from 'vite-plus/test';
@@ -20,7 +20,7 @@ function parseWsMessage(raw: unknown): Record<string, unknown> {
 describe('LAN PvP & Matchmaking Integration Simulation', () => {
   let server: Server;
   let serverPort: number;
-  let db: DatabaseSync;
+  let db: Database;
   let wss: WebSocketServer;
   const channelSubscriptions = new Map<string, Set<WebSocket>>();
 
@@ -28,7 +28,7 @@ describe('LAN PvP & Matchmaking Integration Simulation', () => {
     setActivePinia(createPinia());
 
     // 1. Initialize test in-memory SQLite broker
-    db = new DatabaseSync(':memory:');
+    db = new Database(':memory:');
     db.exec(`
       CREATE TABLE IF NOT EXISTS ranked_queue (
         user_id TEXT PRIMARY KEY,

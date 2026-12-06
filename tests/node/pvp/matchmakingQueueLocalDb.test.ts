@@ -5,17 +5,17 @@
  * across real database engines (SQLite and PostgreSQL).
  */
 
-import { DatabaseSync } from 'node:sqlite';
+import { Database } from 'node:sqlite';
 
 import { describe, it, expect, beforeEach } from 'vite-plus/test';
 
 import { TABLES_SCHEMA } from '@/logic/db/schema.ts';
 
 describe('Local Ranked Matchmaking Queue Parity', () => {
-  let dbSync: DatabaseSync;
+  let dbSync: Database;
 
   beforeEach(() => {
-    dbSync = new DatabaseSync(':memory:');
+    dbSync = new Database(':memory:');
     TABLES_SCHEMA.forEach((schema) => {
       dbSync.exec(`CREATE TABLE IF NOT EXISTS ${schema}`);
     });

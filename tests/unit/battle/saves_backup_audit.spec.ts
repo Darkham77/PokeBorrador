@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
+import { Database } from 'node:sqlite';
 
 import { Dex } from '@pkmn/sim';
 import { describe, it, expect } from 'vite-plus/test';
@@ -14,8 +14,8 @@ const BACKUP_FILE = path.resolve(
   'tests/node/fixtures/server_franco_backup_fixture.json'
 );
 
-function initAuditDatabase(): DatabaseSync {
-  const db = new DatabaseSync(':memory:');
+function initAuditDatabase(): Database {
+  const db = new Database(':memory:');
   db.exec('PRAGMA synchronous = OFF; PRAGMA journal_mode = MEMORY; PRAGMA temp_store = MEMORY;');
   for (const ddl of TABLES_SCHEMA) {
     db.exec(`CREATE TABLE IF NOT EXISTS ${ddl}`);
@@ -23,7 +23,7 @@ function initAuditDatabase(): DatabaseSync {
   return db;
 }
 
-function seedRawGameSaves(db: DatabaseSync, gameSaves: Array<Record<string, unknown>>): void {
+function seedRawGameSaves(db: Database, gameSaves: Array<Record<string, unknown>>): void {
   db.exec('BEGIN TRANSACTION;');
   const insertSave = db.prepare(
     'INSERT INTO game_saves (user_id, save_data, last_save_id, updated_at) VALUES (?, ?, ?, ?)'
@@ -41,10 +41,7 @@ function seedRawGameSaves(db: DatabaseSync, gameSaves: Array<Record<string, unkn
   db.exec('COMMIT;');
 }
 
-function applySqliteMigration(
-  db: DatabaseSync,
-  migration: (typeof DATABASE_MIGRATIONS)[number]
-): void {
+function applySqliteMigration(db: Database, migration: (typeof DATABASE_MIGRATIONS)[number]): void {
   if (!migration.sqlite_sql?.trim()) return;
   try {
     db.exec(migration.sqlite_sql);
@@ -69,7 +66,7 @@ function applySqliteMigration(
   }
 }
 
-function runOfficialMigrations(db: DatabaseSync): void {
+function runOfficialMigrations(db: Database): void {
   db.exec('BEGIN TRANSACTION;');
   for (const migration of DATABASE_MIGRATIONS) {
     applySqliteMigration(db, migration);

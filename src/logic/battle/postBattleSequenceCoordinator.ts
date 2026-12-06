@@ -48,12 +48,12 @@ export class PostBattleSequenceCoordinator {
   }
 
   public isRunning(): boolean {
-    void this.stateVersion.value;
+    Boolean(this.stateVersion.value);
     return this.queue.isRunning();
   }
 
   public isBusy(): boolean {
-    void this.stateVersion.value;
+    Boolean(this.stateVersion.value);
     return this.queue.isBusy();
   }
 
@@ -62,7 +62,7 @@ export class PostBattleSequenceCoordinator {
   }
 
   public getPendingTasks(): readonly PostBattleSequenceTask[] {
-    void this.stateVersion.value;
+    Boolean(this.stateVersion.value);
     return this.queue.getPendingTasks().map((entry) => ({
       id: entry.taskUid,
       type: entry.kind,

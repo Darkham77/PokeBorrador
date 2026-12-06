@@ -445,13 +445,11 @@ export class FsmImplementationAuditor extends BaseAuditor<FsmImplementationRuleI
 
     // 8. Ciclo Level Up
     this.runSubAuditorSync('fsm-missing-level-up-cycle', () => {
-      if (
-        !(
-          allCode.includes('levelUpPokemon') &&
-          allCode.includes('CHECK_PENDING') &&
-          allCode.includes('pendingMoves')
-        )
-      ) {
+      if (!(
+        allCode.includes('levelUpPokemon') &&
+        allCode.includes('CHECK_PENDING') &&
+        allCode.includes('pendingMoves')
+      )) {
         this.addViolation({
           ruleId: 'fsm-missing-level-up-cycle',
           severity: 'error',
@@ -465,12 +463,10 @@ export class FsmImplementationAuditor extends BaseAuditor<FsmImplementationRuleI
 
     // 9. Persistencia
     this.runSubAuditorSync('fsm-missing-persistence-mode', () => {
-      if (
-        !(
-          allCode.includes('persistenceMode') &&
-          (allCode.includes("'SINGLE'") || allCode.includes('"SINGLE"'))
-        )
-      ) {
+      if (!(
+        allCode.includes('persistenceMode') &&
+        (allCode.includes("'SINGLE'") || allCode.includes('"SINGLE"'))
+      )) {
         this.addViolation({
           ruleId: 'fsm-missing-persistence-mode',
           severity: 'error',

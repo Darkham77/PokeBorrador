@@ -5,7 +5,7 @@
  */
 
 import assert from 'node:assert/strict';
-import { DatabaseSync } from 'node:sqlite';
+import { Database } from 'node:sqlite';
 
 import { describe, it } from 'vite-plus/test';
 
@@ -74,7 +74,7 @@ describeWithDatabase('Database Migration Runner Hardening & Fail-Fast Parity', (
         `system_config.db_version must not advance upon failure in PostgreSQL (got ${dbVersion})`
       );
     } else {
-      using db = new DatabaseSync(':memory:');
+      using db = new Database(':memory:');
       db.exec('CREATE TABLE _migrations (id TEXT PRIMARY KEY, applied_at TEXT);');
       db.exec('CREATE TABLE system_config (key TEXT PRIMARY KEY, value TEXT);');
       db.exec("INSERT INTO system_config (key, value) VALUES ('db_version', '20260101000000');");
@@ -169,7 +169,7 @@ describeWithDatabase('Database Migration Runner Hardening & Fail-Fast Parity', (
         'Failed constraint migration must not exist in _migrations in PostgreSQL'
       );
     } else {
-      using db = new DatabaseSync(':memory:');
+      using db = new Database(':memory:');
       db.exec('CREATE TABLE _migrations (id TEXT PRIMARY KEY, applied_at TEXT);');
       db.exec('CREATE TABLE strict_users (id INTEGER PRIMARY KEY, email TEXT NOT NULL UNIQUE);');
       db.exec("INSERT INTO strict_users (id, email) VALUES (1, 'alice@test.com');");
@@ -211,7 +211,7 @@ describeWithDatabase('Database Migration Runner Hardening & Fail-Fast Parity', (
 
 describe('SQLite Migration Execution Helper Hardening', () => {
   it('detects unignorable errors in statement-by-statement executor', () => {
-    using db = new DatabaseSync(':memory:');
+    using db = new Database(':memory:');
     db.exec('CREATE TABLE _migrations (id TEXT PRIMARY KEY, applied_at TEXT);');
     db.exec('CREATE TABLE items (id TEXT PRIMARY KEY, qty INTEGER NOT NULL);');
 

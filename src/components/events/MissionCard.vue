@@ -66,9 +66,7 @@ const props = withDefaults(
   }
 );
 
-defineEmits<{
-  (e: 'action'): void;
-}>();
+defineEmits<(e: 'action') => void>();
 
 const GSAP_HOVER_SPRITE_SCALE = 1.15;
 const GSAP_HOVER_SPRITE_Y_OFFSET_PX = -6;

@@ -41,13 +41,13 @@ describe('saveService Concurrency forceRemote Preservation', () => {
       level: 50
     });
 
-    const state1: GameState = JSON.parse(JSON.stringify(INITIAL_STATE));
+    const state1: GameState = structuredClone(INITIAL_STATE);
     state1.trainer = 'TrainerPvp';
     state1.starterChosen = true;
     state1.team = [starter];
     state1.box = [];
 
-    const state2: GameState = JSON.parse(JSON.stringify(state1));
+    const state2: GameState = structuredClone(state1);
     state2.money = 5000;
 
     let rpcCallCount = 0;

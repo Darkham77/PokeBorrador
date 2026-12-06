@@ -62,7 +62,7 @@ export function usePokedex(
       if (spriteId === undefined) {
         throw new Error(`[usePokedex] Missing sprite id for Pokemon species: ${id}`);
       }
-      const nationalNum = parseInt(String(spriteId), 10);
+      const nationalNum = Math.trunc(Number(spriteId));
 
       return {
         id,

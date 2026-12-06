@@ -10,9 +10,7 @@ const minLevel = defineModel<number>('minLevel', { required: true });
 const maxLevel = defineModel<number>('maxLevel', { required: true });
 const selectedPreset = defineModel<string>('selectedPreset', { required: true });
 
-const emit = defineEmits<{
-  (e: 'generate'): void;
-}>();
+const emit = defineEmits<(e: 'generate') => void>();
 </script>
 
 <template>

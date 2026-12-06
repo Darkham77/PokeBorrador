@@ -13,9 +13,7 @@ interface Props {
 
 const props = defineProps<Props>();
 
-const emit = defineEmits<{
-  (e: 'hatch', egg: PokemonEgg): void;
-}>();
+const emit = defineEmits<(e: 'hatch', egg: PokemonEgg) => void>();
 
 const isReady = computed(() => props.egg.ready || props.egg.steps <= 0);
 

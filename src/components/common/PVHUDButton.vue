@@ -13,9 +13,7 @@ withDefaults(defineProps<Props>(), {
   customClass: ''
 });
 
-const emit = defineEmits<{
-  (e: 'click', event: MouseEvent): void;
-}>();
+const emit = defineEmits<(e: 'click', event: MouseEvent) => void>();
 </script>
 
 <template>

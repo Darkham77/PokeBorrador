@@ -95,11 +95,23 @@ const LOCKED_SKILLS_IGNORE_PATTERNS = [
   '.agents/skills/codebase-design/**',
   '.agents/skills/context-engineering/**',
   '.agents/skills/create-adaptable-composable/**',
+  '.agents/skills/deep-research/**',
   '.agents/skills/design-motion-principles/**',
   '.agents/skills/design-taste-frontend/**',
-  '.agents/skills/docker-patterns/**',
+  '.agents/skills/docker-agent-config/**',
+  '.agents/skills/docker-agent-deploy/**',
+  '.agents/skills/docker-agent-run/**',
+  '.agents/skills/docker-build-strategies/**',
+  '.agents/skills/docker-compose-patterns/**',
+  '.agents/skills/docker-destructive-guardrails/**',
+  '.agents/skills/docker-docs/**',
+  '.agents/skills/docker-project-foundations/**',
+  '.agents/skills/docker-sandboxes-kits/**',
+  '.agents/skills/docker-sandboxes-lifecycle/**',
+  '.agents/skills/docker-sandboxes-network-credentials/**',
   '.agents/skills/domain-modeling/**',
   '.agents/skills/fallow/**',
+  '.agents/skills/fallow-mutation/**',
   '.agents/skills/fallow-review/**',
   '.agents/skills/fallow-setup/**',
   '.agents/skills/find-skills/**',
@@ -221,7 +233,6 @@ export default defineConfig({
     entries: ['index.html', 'src/**/*.{ts,tsx,vue,js,jsx}']
   },
   css: {
-    devSourcemap: true,
     preprocessorOptions: {
       scss: {
         charset: true,
@@ -623,6 +634,44 @@ export default defineConfig({
       '@francogp/domain-type/auditor-class-inheritance': 'error',
       '@francogp/domain-type/no-homebrew-file-walker': 'error',
       '@francogp/domain-type/auditor-rule-description-limit': 'error',
+      '@francogp/domain-type/no-json-clone': 'error',
+      '@francogp/domain-type/no-redundant-spread-return': 'error',
+      '@francogp/domain-type/no-async-in-computed': 'error',
+      '@francogp/domain-type/no-unrestricted-ffi': 'error',
+      '@francogp/domain-type/no-insecure-temp-file': 'error',
+      '@francogp/domain-type/no-deprecated-sqlite-sync-names': 'error',
+      '@francogp/domain-type/no-deprecated-node-apis': 'error',
+      '@francogp/domain-type/prefer-temporal-fs-stats': 'error',
+      '@francogp/domain-type/prefer-native-http-mime-validation': 'error',
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: [
+            {
+              name: 'node:domain',
+              message:
+                'node:domain is obsolete in Node.js 26+ (runtime-deprecated in Node 27). Use AsyncLocalStorage from node:async_hooks.'
+            },
+            {
+              name: 'domain',
+              message:
+                'domain is obsolete in Node.js 26+ (runtime-deprecated in Node 27). Use AsyncLocalStorage from node:async_hooks.'
+            },
+            {
+              name: 'node:util',
+              importNames: ['TextEncoder', 'TextDecoder'],
+              message:
+                'util.TextEncoder and util.TextDecoder are superseded by global TextEncoder and TextDecoder.'
+            },
+            {
+              name: 'util',
+              importNames: ['TextEncoder', 'TextDecoder'],
+              message:
+                'util.TextEncoder and util.TextDecoder are superseded by global TextEncoder and TextDecoder.'
+            }
+          ]
+        }
+      ],
       '@francogp/domain-type/no-dom-intersection-reveal': 'error',
       '@francogp/domain-type/no-scroll-mousemove-style-mutation': 'error',
       '@francogp/domain-type/no-smooth-scroll-into-view': 'error',
@@ -726,6 +775,7 @@ export default defineConfig({
           '@francogp/domain-type/no-literal-suffix-constant': 'off',
           '@francogp/domain-type/no-raw-html-injection': 'off',
           '@francogp/domain-type/no-tautological-integration-mocks': 'off',
+          '@francogp/domain-type/no-insecure-temp-file': 'off',
           'unicorn/no-thenable': 'off',
           '@francogp/domain-type/no-dom-intersection-reveal': 'off',
           '@francogp/domain-type/no-scroll-mousemove-style-mutation': 'off',
@@ -836,5 +886,10 @@ export default defineConfig({
   },
   run: {
     cache: true
+  },
+  dev: {
+    sourcemap: {
+      css: true
+    }
   }
 });

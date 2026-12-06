@@ -19,9 +19,7 @@ const props = withDefaults(defineProps<Props>(), {
   moveId: undefined
 });
 
-const emit = defineEmits<{
-  (e: 'close'): void;
-}>();
+const emit = defineEmits<(e: 'close') => void>();
 
 const md = computed(() => {
   if (!props.moveId || !isPokemonMoveId(props.moveId)) return null;

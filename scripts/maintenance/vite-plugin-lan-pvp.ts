@@ -1,5 +1,5 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { DatabaseSync, type SQLInputValue } from 'node:sqlite';
+import { Database, type SQLInputValue } from 'node:sqlite';
 
 /**
  * VITE PLUGIN: LAN PvP & Matchmaking Bridge
@@ -51,8 +51,8 @@ export function lanPvPPlugin(): Plugin {
     name: 'vite-plugin-lan-pvp',
     configureServer(server: ViteDevServer) {
       // 1. Shared in-memory SQLite database across Vite server lifecycle
-      let db: DatabaseSync | null = null;
-      db = new DatabaseSync(':memory:');
+      let db: Database | null = null;
+      db = new Database(':memory:');
 
       db.exec(`
         CREATE TABLE IF NOT EXISTS ranked_queue (

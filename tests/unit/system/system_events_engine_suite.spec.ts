@@ -592,11 +592,9 @@ describe('System Events Engine Domain Suite', () => {
 
         expect(() => {
           const fSpawns = fishingState.fishingSpawns.value;
-          if (fSpawns.length > 0) {
-            for (const sp of fSpawns) {
-              const tooltip = fishingState.getFishingSpawnTooltip(sp);
-              expect(tooltip.title).toBeDefined();
-            }
+          for (const sp of fSpawns) {
+            const tooltip = fishingState.getFishingSpawnTooltip(sp);
+            expect(tooltip.title).toBeDefined();
           }
         }).not.toThrow();
       }

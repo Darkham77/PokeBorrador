@@ -34,9 +34,7 @@ withDefaults(defineProps<Props>(), {
   positionMode: null
 });
 
-const emit = defineEmits<{
-  (e: 'close'): void;
-}>();
+const emit = defineEmits<(e: 'close') => void>();
 </script>
 
 <template>

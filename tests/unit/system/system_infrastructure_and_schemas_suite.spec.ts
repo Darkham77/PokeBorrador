@@ -272,7 +272,7 @@ describe('System Infrastructure, Database & Schemas Suite', () => {
     beforeEach(() => {
       setActivePinia(createPinia());
       const gameStore = useGameStore();
-      gameStore.state = JSON.parse(JSON.stringify(INITIAL_STATE));
+      gameStore.state = structuredClone(INITIAL_STATE);
       gameStore.state.trainerLevel = 25;
     });
 

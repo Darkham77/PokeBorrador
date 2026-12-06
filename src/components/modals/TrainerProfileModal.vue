@@ -36,9 +36,7 @@ const props = withDefaults(defineProps<Props>(), {
   userId: null
 });
 
-const emit = defineEmits<{
-  (e: 'close'): void;
-}>();
+const emit = defineEmits<(e: 'close') => void>();
 
 const modalStore = useModalStore();
 

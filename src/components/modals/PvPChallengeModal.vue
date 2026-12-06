@@ -34,9 +34,7 @@ const props = withDefaults(defineProps<Props>(), {
   opponentName: 'Rival'
 });
 
-const emit = defineEmits<{
-  (e: 'close'): void;
-}>();
+const emit = defineEmits<(e: 'close') => void>();
 
 const gameStore = useGameStore();
 const livePvPStore = useLivePvPStore();
