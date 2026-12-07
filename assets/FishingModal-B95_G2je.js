@@ -1,1 +1,0 @@
-export{t as default}from"./FishingModal-BC8Atlux.js";
