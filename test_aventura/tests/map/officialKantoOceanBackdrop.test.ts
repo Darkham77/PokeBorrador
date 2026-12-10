@@ -82,6 +82,8 @@ const TREE_SPRITE_SIZES: ReadonlyMap<string, readonly [number, number]> = new Ma
 /** Boulders keep more than this Chebyshev distance from each other (no rows of rocks). */
 const MIN_BOULDER_GAP_TILES = 5 as const;
 /** Engine plateau may touch water only this close to a kept official mountain (the seam). */
+/** Floor band (tiles) every engine terrace keeps from the next drop. */
+const TERRACE_FLOOR_TILES = 3;
 const SEAM_PLATEAU_TILES = 2 as const;
 /** Share of the ocean margin the continued land covers (west, north and east shores). */
 const MIN_MARGIN_LAND_SHARE = 0.1 as const;
@@ -509,6 +511,27 @@ describe('Official Kanto organic filler placement rules (nothing overlaps)', () 
         expect(keptMountainNear(x, y), `engine cliff in the water at (${wx},${wy})`).toBe(true);
       }
     }
+  });
+
+  it('terraces engine mountains Game Freak style: single steps, wide floors, several tiers', () => {
+    const heightmap = filler.backdrop.continent.heightmap;
+    const tiers = new Set<number>();
+    for (let y = 1; y < heightmap.length - 1; y++) {
+      for (let x = 1; x < bw - 1; x++) {
+        const h = heightmap[y]![x]!;
+        tiers.add(h);
+        if (h < 2) continue;
+        // Every upper tier sits on the tier below with a visible floor band around it.
+        for (let dy = -TERRACE_FLOOR_TILES; dy <= TERRACE_FLOOR_TILES; dy++) {
+          for (let dx = -TERRACE_FLOOR_TILES; dx <= TERRACE_FLOOR_TILES; dx++) {
+            const n = heightmap[y + dy]?.[x + dx];
+            if (n === undefined) continue;
+            expect(n, `cramped terrace at (${x - M},${y - M})`).toBeGreaterThanOrEqual(h - 1);
+          }
+        }
+      }
+    }
+    expect(Math.max(...tiers)).toBeGreaterThanOrEqual(3);
   });
 });
 

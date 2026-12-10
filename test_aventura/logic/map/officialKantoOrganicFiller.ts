@@ -70,12 +70,12 @@ const TREE_RASTER_SETBACK = 0 as const;
 const BEACH_NOISE_SCALE = 0.11 as const;
 const BEACH_WIDE_THRESHOLD = 0.54 as const;
 
-const MOUNTAIN_TIER_NOISE_SCALE = 0.07 as const;
-const MOUNTAIN_TIER_NOISE_AMP = 2.5 as const;
+const MOUNTAIN_TIER_NOISE_SCALE = 0.06 as const;
+const MOUNTAIN_TIER_NOISE_AMP = 3.5 as const;
 const MOUNTAIN_TIER_NOISE_OFFSET = 97 as const;
 /** Minimum depth (tiles from the mountain edge) where Tier 2 / Tier 3 terraces start. */
-const MOUNTAIN_TIER_DEPTHS: readonly number[] = [0, 1, 4, 9];
-const MOUNTAIN_MAX_TIER = 3 as const;
+const MOUNTAIN_TIER_DEPTHS: readonly number[] = [0, 1, 4, 8, 12];
+const MOUNTAIN_MAX_TIER = 4 as const;
 const MOUNTAIN_UPPER_TIER = 2 as const;
 
 const TREE_CANOPY_W = 2 as const;
@@ -409,10 +409,18 @@ function dilateMaskChebyshev(sourceMask: Uint8Array, radius: number): Uint8Array
   return out;
 }
 
-function resolveMountainTier(depth: number, jitter: number): number {
+/**
+ * Tier from the depth inside the erased mountain, pushed by low-frequency noise per tier: terraces
+ * swell into lobes and pinch into saddles instead of repeating the seam's outline as rings.
+ */
+function resolveOrganicTier(noise: SimplexNoise, x: number, y: number, depth: number): number {
   let tier = 1;
   for (let t = 2; t <= MOUNTAIN_MAX_TIER; t++) {
-    if (depth >= MOUNTAIN_TIER_DEPTHS[t]! + jitter) tier = t;
+    const n = fbm2DNormalized(noise, x + MOUNTAIN_TIER_NOISE_OFFSET * t, y, {
+      octaves: 3,
+      scale: MOUNTAIN_TIER_NOISE_SCALE
+    });
+    if (depth + (n - 0.5) * 2 * MOUNTAIN_TIER_NOISE_AMP >= MOUNTAIN_TIER_DEPTHS[t]!) tier = t;
   }
   return tier;
 }
@@ -470,8 +478,6 @@ const SEAM_PLATEAU_TILES = 2 as const;
 /** Erased tiles this close to the seam stay on the original plateau level (Tier 1). */
 const SEAM_TIER1_ONLY_TILES = 3 as const;
 const STITCH_SEAM_DIST_CAP = 32 as const;
-/** Terrace outlines move by whole tiles only every this many tiles (straight FireRed runs). */
-const TERRACE_BLOCK_TILES = 4 as const;
 
 /**
  * Continues the original mountain into the erased region: the plateau stays at the original level
@@ -494,17 +500,7 @@ function synthesizeStitchedMountains(
     for (let x = 0; x < W; x++) {
       const idx = y * W + x;
       if (erase[idx] === 1) {
-        // Jitter sampled per block: terrace edges run straight and step only at block borders.
-        const bx = Math.floor(x / TERRACE_BLOCK_TILES) * TERRACE_BLOCK_TILES;
-        const by = Math.floor(y / TERRACE_BLOCK_TILES) * TERRACE_BLOCK_TILES;
-        const n = fbm2DNormalized(mountainNoise, bx + MOUNTAIN_TIER_NOISE_OFFSET, by, {
-          octaves: 2,
-          scale: MOUNTAIN_TIER_NOISE_SCALE
-        });
-        row[x] = resolveMountainTier(
-          seamDist[idx]!,
-          Math.round((n - 0.5) * 2 * MOUNTAIN_TIER_NOISE_AMP)
-        );
+        row[x] = resolveOrganicTier(mountainNoise, x, y, seamDist[idx]!);
       } else if (
         distToErase[idx]! <= SEAM_PLATEAU_TILES &&
         materials[idx] === OFFICIAL_TILE_MATERIAL_CODES.mountain
@@ -524,9 +520,12 @@ function synthesizeStitchedMountains(
 }
 
 /** Visible lower-tier floor kept around every terrace (north, west, east). */
-const TERRACE_MIN_BAND_TILES = 2 as const;
+const TERRACE_MIN_BAND_TILES = 3 as const;
 /** Extra floor south of a terrace: its cliff foot covers the first tile. */
-const TERRACE_SOUTH_BAND_TILES = 3 as const;
+const TERRACE_SOUTH_BAND_TILES = 4 as const;
+/** Terrace edges are smoothed by a majority vote of this radius, this many times. */
+const TERRACE_SMOOTH_RADIUS = 2 as const;
+const TERRACE_SMOOTH_PASSES = 2 as const;
 /** Terraces smaller than this read as stray knobs and are flattened. */
 const TERRACE_MIN_AREA_TILES = 36 as const;
 
@@ -545,14 +544,36 @@ function refineTerraces(heightmap: number[][], base: Uint8Array): void {
     for (let i = 0; i < BACKDROP_TOTAL_TILES; i++) {
       if (allowed[i] === 1 && heightmap[Math.floor(i / W)]![i % W]! >= tier) region[i] = 1;
     }
+    for (let pass = 0; pass < TERRACE_SMOOTH_PASSES; pass++) smoothTerraceRegion(region, allowed);
     const opened = dilateWindow(erodeWindow(region, 1, 1), 1);
     for (let i = 0; i < BACKDROP_TOTAL_TILES; i++) opened[i] = opened[i]! & region[i]!;
     dropSmallRegions(opened, TERRACE_MIN_AREA_TILES);
     for (let i = 0; i < BACKDROP_TOTAL_TILES; i++) {
       const row = heightmap[Math.floor(i / W)]!;
       if (row[i % W]! >= tier && opened[i] !== 1) row[i % W] = tier - 1;
+      // Smoothing also fills notches: one tier up, never past the floor band of the tier below.
+      else if (row[i % W] === tier - 1 && opened[i] === 1) row[i % W] = tier;
     }
     allowedBase = opened;
+  }
+}
+
+/** Majority vote over a (2r+1)^2 window: removes 1-tile teeth and notches along terrace edges. */
+function smoothTerraceRegion(region: Uint8Array, allowed: Uint8Array): void {
+  const r = TERRACE_SMOOTH_RADIUS;
+  const area = (2 * r + 1) * (2 * r + 1);
+  const src = region.slice();
+  for (let y = r; y < H - r; y++) {
+    for (let x = r; x < W - r; x++) {
+      const i = y * W + x;
+      if (allowed[i] !== 1) continue;
+      let sum = 0;
+      for (let dy = -r; dy <= r; dy++) {
+        const rowStart = (y + dy) * W + x;
+        for (let dx = -r; dx <= r; dx++) sum += src[rowStart + dx]!;
+      }
+      region[i] = sum * 2 > area ? 1 : 0;
+    }
   }
 }
 
