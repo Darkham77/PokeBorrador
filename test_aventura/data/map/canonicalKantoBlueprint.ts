@@ -30,6 +30,7 @@ import type {
   RouteJunctionSpec,
   RouteParcelBlueprint
 } from '../../logic/map/parcelRegionLayouts.ts';
+import type { RouteGateRule } from '../../types/adventure/routeGateTypes.ts';
 import {
   CANONICAL_PRESET_METADATA,
   type CanonicalCityOverride,
@@ -41,6 +42,141 @@ import type { UrbanGenome } from '../../types/map/poiTypes.ts';
 const KANTO_META = CANONICAL_PRESET_METADATA.kanto;
 const KANTO_SIZE = KANTO_META.size;
 const KANTO_SEED = KANTO_META.seed;
+
+const SNORLAX_R12_GATE: RouteGateRule = {
+  mode: 'any',
+  conditions: [
+    { kind: 'item', itemId: 'pokeflauta' },
+    { kind: 'story_flag', flagId: 'snorlax_despierto' }
+  ],
+  blockMessage: '¡Un Snorlax gigante duerme en el Puente Silencio! Necesitas la Pokéflauta.',
+  obstaclePosition: { x: 328, y: 230 }
+};
+
+const SNORLAX_R16_GATE: RouteGateRule = {
+  mode: 'any',
+  scope: 'from_to_route',
+  conditions: [
+    { kind: 'item', itemId: 'pokeflauta' },
+    { kind: 'story_flag', flagId: 'snorlax_despierto' }
+  ],
+  blockMessage: '¡Un Snorlax gigante bloquea la Ruta 16! Necesitas la Pokéflauta para despertarlo.',
+  obstaclePosition: { x: 138, y: 158 }
+};
+
+const SAFFRON_GUARD_GATE: RouteGateRule = {
+  mode: 'all',
+  conditions: [{ kind: 'story_flag', flagId: 'guardia_azafran_agua' }],
+  blockMessage: 'El guardia de Ciudad Azafrán está sediento. Dale Té o una bebida para pasar.'
+};
+
+const SAFFRON_GUARD_NORTH_GATE: RouteGateRule = {
+  ...SAFFRON_GUARD_GATE,
+  obstaclePosition: { x: 230, y: 134 }
+};
+
+const SAFFRON_GUARD_SOUTH_GATE: RouteGateRule = {
+  ...SAFFRON_GUARD_GATE,
+  obstaclePosition: { x: 230, y: 182 }
+};
+
+const SAFFRON_GUARD_WEST_GATE: RouteGateRule = {
+  ...SAFFRON_GUARD_GATE,
+  obstaclePosition: { x: 199, y: 158 }
+};
+
+const SAFFRON_GUARD_EAST_GATE: RouteGateRule = {
+  ...SAFFRON_GUARD_GATE,
+  obstaclePosition: { x: 259, y: 158 }
+};
+
+const CYCLING_ROAD_GATE: RouteGateRule = {
+  mode: 'all',
+  conditions: [{ kind: 'hm', hmId: 'Bicicleta' }],
+  blockMessage: '¡Alto! Necesitas una Bicicleta para entrar al Camino de Bicis.'
+};
+
+const CYCLING_ROAD_SOUTH_GATE: RouteGateRule = {
+  ...CYCLING_ROAD_GATE,
+  obstaclePosition: { x: 130, y: 300 }
+};
+
+const PEWTER_EAST_GUIDE_GATE: RouteGateRule = {
+  mode: 'all',
+  conditions: [{ kind: 'min_badges', count: 1 }],
+  blockMessage:
+    '¡Espera! Aún no has desafiado al Gimnasio de Ciudad Plateada. Necesitas la Medalla Roca (1 medalla) para avanzar a la Ruta 3.'
+};
+
+const CUT_ROUTE9_GATE: RouteGateRule = {
+  mode: 'all',
+  conditions: [{ kind: 'hm', hmId: 'Corte' }],
+  blockMessage: 'Un arbusto bloquea la entrada a la Ruta 9. Necesitas MO01 Corte.',
+  obstaclePosition: { x: 249, y: 78 }
+};
+
+const CUT_ROUTE2_DIGLETT_GATE: RouteGateRule = {
+  mode: 'all',
+  conditions: [{ kind: 'hm', hmId: 'Corte' }],
+  blockMessage:
+    'Un arbusto cierra el paso hacia Ruta 2 Este y Cueva Diglett. Necesitas MO01 Corte.',
+  obstaclePosition: { x: 104, y: 82 }
+};
+
+const LEAGUE_RECEPTION_R23_GATE: RouteGateRule = {
+  mode: 'all',
+  conditions: [
+    { kind: 'min_badges', count: 8 },
+    { kind: 'hm', hmId: 'Surf' }
+  ],
+  blockMessage:
+    '¡Solo entrenadores con las 8 Medallas de Kanto y MO03 Surf pueden cruzar la Ruta 23!',
+  obstaclePosition: { x: 34, y: 108 }
+};
+
+const VICTORY_ROAD_STRENGTH_GATE: RouteGateRule = {
+  mode: 'all',
+  conditions: [{ kind: 'hm', hmId: 'Fuerza' }],
+  blockMessage: 'Grandes rocas bloquean la Calle Victoria. Necesitas MO04 Fuerza.',
+  obstaclePosition: { x: 42, y: 75 }
+};
+
+const CERULEAN_CAVE_GATE: RouteGateRule = {
+  mode: 'all',
+  conditions: [
+    { kind: 'hm', hmId: 'Surf' },
+    { kind: 'story_flag', flagId: 'liga_desbloqueada' }
+  ],
+  blockMessage:
+    'La Cueva Celeste exige MO03 Surf y haber conquistado la Liga Pokémon (Campeón de Kanto).',
+  obstaclePosition: { x: 202, y: 42 }
+};
+
+const SURF_SEA_ROUTE_GATE: RouteGateRule = {
+  mode: 'all',
+  conditions: [{ kind: 'hm', hmId: 'Surf' }],
+  blockMessage: 'Aguas profundas del Mar de Kanto. Necesitas MO03 Surf para navegar.'
+};
+
+const SURF_R10_RIVER_GATE: RouteGateRule = {
+  mode: 'all',
+  conditions: [{ kind: 'hm', hmId: 'Surf' }],
+  blockMessage: 'El río hacia la Central Eléctrica requiere MO03 Surf.'
+};
+
+const SAFARI_ZONE_GATE: RouteGateRule = {
+  mode: 'all',
+  conditions: [{ kind: 'item', itemId: 'pase_safari' }],
+  blockMessage: 'Necesitas el Pase Safari para entrar a la Zona Safari de Ciudad Fucsia.',
+  obstaclePosition: { x: 233, y: 281 }
+};
+
+const VERMILION_PORT_GATE: RouteGateRule = {
+  mode: 'all',
+  conditions: [{ kind: 'item', itemId: 'ticket_ss_anne' }],
+  blockMessage: '¡Alto! Necesitas el Ticket S.S. Anne para abordar el crucero en Puerto Carmín.',
+  obstaclePosition: { x: 229, y: 251 }
+};
 
 function makeGenome(overrides: Partial<UrbanGenome> = {}): UrbanGenome {
   return {
@@ -295,7 +431,20 @@ function buildKantoCityOverrides(): ReadonlyMap<DisplayText, CanonicalCityOverri
           'cerulean_stepped_circuit',
           'botanical_emerald',
           makeGenome({ floorStyle: 'classic_lawn', fenceStyle: 'white_picket' })
-        )
+        ),
+        fishingOverride: 'allow',
+        buildingGates: {
+          gym: {
+            mode: 'all',
+            conditions: [
+              { kind: 'min_badges', count: 7 },
+              { kind: 'story_flag', flagId: 'silph_co_liberada' }
+            ],
+            blockMessage:
+              'El Gimnasio de Ciudad Verde está cerrado. El Líder regresará cuando tengas 7 medallas y liberes Silph S.A.',
+            obstaclePosition: { x: 83, y: 181 }
+          }
+        }
       }
     ],
     [
@@ -311,7 +460,9 @@ function buildKantoCityOverrides(): ReadonlyMap<DisplayText, CanonicalCityOverri
             terraceStreetY: 49
           }
         ),
-        pinnedLandmarks: ['museum']
+        pinnedLandmarks: ['museum'],
+        urbanPondOverride: 'none',
+        fishingOverride: 'deny'
       }
     ],
     [
@@ -322,7 +473,8 @@ function buildKantoCityOverrides(): ReadonlyMap<DisplayText, CanonicalCityOverri
           'coastal_azure',
           makeGenome({ floorStyle: 'classic_lawn', fenceStyle: 'white_picket' })
         ),
-        pinnedLandmarks: ['bike_shop']
+        pinnedLandmarks: ['bike_shop'],
+        fishingOverride: 'allow'
       }
     ],
     [
@@ -344,7 +496,8 @@ function buildKantoCityOverrides(): ReadonlyMap<DisplayText, CanonicalCityOverri
           'slate_granite',
           makeGenome({ fenceStyle: 'white_picket' })
         ),
-        pinnedLandmarks: ['power_plant']
+        pinnedLandmarks: ['power_plant'],
+        fishingOverride: 'allow'
       }
     ],
     [
@@ -360,7 +513,16 @@ function buildKantoCityOverrides(): ReadonlyMap<DisplayText, CanonicalCityOverri
           })
         ),
         pinnedLandmarks: ['fan_club'],
-        portVariant: 'classic_promenade'
+        portVariant: 'classic_promenade',
+        buildingGates: {
+          gym: {
+            mode: 'all',
+            conditions: [{ kind: 'hm', hmId: 'Corte' }],
+            blockMessage:
+              'Un arbusto bloquea la entrada al Gimnasio de Ciudad Carmín. Necesitas MO01 Corte.',
+            obstaclePosition: { x: 222, y: 232 }
+          }
+        }
       }
     ],
     [
@@ -371,7 +533,18 @@ function buildKantoCityOverrides(): ReadonlyMap<DisplayText, CanonicalCityOverri
           'twilight_lavender',
           makeGenome({ fenceStyle: 'white_picket' })
         ),
-        pinnedLandmarks: ['tower']
+        pinnedLandmarks: ['tower'],
+        urbanPondOverride: 'none',
+        fishingOverride: 'deny',
+        buildingGates: {
+          tower: {
+            mode: 'all',
+            conditions: [{ kind: 'item', itemId: 'silph_scope' }],
+            blockMessage:
+              'Un fantasma impide subir por la Torre Pokémon. Necesitas el Visor Silph para identificarlo.',
+            obstaclePosition: { x: 335, y: 169 }
+          }
+        }
       }
     ],
     [
@@ -388,7 +561,17 @@ function buildKantoCityOverrides(): ReadonlyMap<DisplayText, CanonicalCityOverri
           })
         ),
         pinnedLandmarks: ['dept_store', 'game_corner', 'condo'],
-        omitPokeMart: true
+        omitPokeMart: true,
+        fishingOverride: 'allow',
+        buildingGates: {
+          gym: {
+            mode: 'all',
+            conditions: [{ kind: 'hm', hmId: 'Corte' }],
+            blockMessage:
+              'Un arbusto bloquea el acceso al Gimnasio de Ciudad Azulona. Necesitas MO01 Corte.',
+            obstaclePosition: { x: 150, y: 163 }
+          }
+        }
       }
     ],
     [
@@ -404,7 +587,25 @@ function buildKantoCityOverrides(): ReadonlyMap<DisplayText, CanonicalCityOverri
             fenceStyle: 'white_picket'
           })
         ),
-        pinnedLandmarks: ['corp_tower', 'dojo']
+        pinnedLandmarks: ['corp_tower', 'dojo'],
+        urbanPondOverride: 'none',
+        fishingOverride: 'deny',
+        buildingGates: {
+          corp_tower: {
+            mode: 'all',
+            conditions: [{ kind: 'story_flag', flagId: 'torre_pokemon_libre' }],
+            blockMessage:
+              'Un recluta del Team Rocket bloquea Silph S.A. Libera primero la Torre Pokémon en Pueblo Lavanda.',
+            obstaclePosition: { x: 230, y: 162 }
+          },
+          gym: {
+            mode: 'all',
+            conditions: [{ kind: 'story_flag', flagId: 'silph_co_liberada' }],
+            blockMessage:
+              'Un recluta del Team Rocket impide entrar al Gimnasio de Ciudad Azafrán. Libera primero Silph S.A.',
+            obstaclePosition: { x: 243, y: 171 }
+          }
+        }
       }
     ],
     [
@@ -418,7 +619,8 @@ function buildKantoCityOverrides(): ReadonlyMap<DisplayText, CanonicalCityOverri
             gardenFocus: 'gated_pokemon_park',
             fenceStyle: 'white_picket'
           })
-        )
+        ),
+        fishingOverride: 'allow'
       }
     ],
     [
@@ -429,7 +631,16 @@ function buildKantoCityOverrides(): ReadonlyMap<DisplayText, CanonicalCityOverri
           'terracotta_warm',
           makeGenome({ fenceStyle: 'white_picket' })
         ),
-        pinnedLandmarks: ['cinnabar_mansion', 'cinnabar_lab']
+        pinnedLandmarks: ['cinnabar_mansion', 'cinnabar_lab'],
+        buildingGates: {
+          gym: {
+            mode: 'all',
+            conditions: [{ kind: 'item', itemId: 'llave_secreta' }],
+            blockMessage:
+              'La puerta del Gimnasio de Isla Canela está cerrada con llave. Necesitas la Llave Secreta de la Mansión Pokémon.',
+            obstaclePosition: { x: 101, y: 341 }
+          }
+        }
       }
     ],
     [
@@ -443,7 +654,9 @@ function buildKantoCityOverrides(): ReadonlyMap<DisplayText, CanonicalCityOverri
             perimeterFrame: 'open_natural',
             fenceStyle: 'white_picket'
           })
-        )
+        ),
+        urbanPondOverride: 'none',
+        fishingOverride: 'deny'
       }
     ]
   ]);
@@ -878,7 +1091,8 @@ function buildKantoRoutes(): {
           { x: 94, y: 82 },
           { x: 111, y: 82 },
           { x: 111, y: 80 }
-        ]
+        ],
+        gate: CUT_ROUTE2_DIGLETT_GATE
       },
       'Ruta 2 (Este) · Acceso Cueva Diglett'
     ),
@@ -899,7 +1113,8 @@ function buildKantoRoutes(): {
           { x: 132, y: 64 },
           { x: 150, y: 64 },
           { x: 150, y: 61 }
-        ]
+        ],
+        gate: PEWTER_EAST_GUIDE_GATE
       },
       'Ruta 3 · Ladera Monte Moon'
     ),
@@ -915,7 +1130,8 @@ function buildKantoRoutes(): {
           { x: 178, y: 61 },
           { x: 178, y: 78 },
           { x: 214, y: 78 }
-        ]
+        ],
+        fishingOverride: 'allow'
       },
       'Ruta 4 · Descenso a Celeste'
     ),
@@ -945,7 +1161,8 @@ function buildKantoRoutes(): {
         pathWaypoints: [
           { x: 230, y: 28 },
           { x: 300, y: 28 }
-        ]
+        ],
+        fishingOverride: 'allow'
       },
       'Ruta 25 · Cabo Celeste'
     ),
@@ -990,7 +1207,8 @@ function buildKantoRoutes(): {
         pathWaypoints: [
           { x: 230, y: 138 },
           { x: 230, y: 144 }
-        ]
+        ],
+        gate: SAFFRON_GUARD_NORTH_GATE
       },
       'Acceso Norte Azafrán'
     ),
@@ -1005,7 +1223,8 @@ function buildKantoRoutes(): {
         pathWaypoints: [
           { x: 230, y: 174 },
           { x: 230, y: 180 }
-        ]
+        ],
+        gate: SAFFRON_GUARD_SOUTH_GATE
       },
       'Acceso Sur Azafrán'
     ),
@@ -1035,7 +1254,8 @@ function buildKantoRoutes(): {
         pathWaypoints: [
           { x: 230, y: 191 },
           { x: 230, y: 218 }
-        ]
+        ],
+        fishingOverride: 'allow'
       },
       'Ruta 6 · Camino a Carmín'
     ),
@@ -1080,7 +1300,8 @@ function buildKantoRoutes(): {
         pathWaypoints: [
           { x: 204, y: 158 },
           { x: 212, y: 158 }
-        ]
+        ],
+        gate: SAFFRON_GUARD_WEST_GATE
       },
       'Acceso Oeste Azafrán'
     ),
@@ -1095,7 +1316,8 @@ function buildKantoRoutes(): {
         pathWaypoints: [
           { x: 250, y: 158 },
           { x: 256, y: 158 }
-        ]
+        ],
+        gate: SAFFRON_GUARD_EAST_GATE
       },
       'Acceso Este Azafrán'
     ),
@@ -1145,7 +1367,8 @@ function buildKantoRoutes(): {
           { x: 292, y: 78 },
           { x: 292, y: 66 },
           { x: 316, y: 66 }
-        ]
+        ],
+        gate: CUT_ROUTE9_GATE
       },
       'Ruta 9 · Camino Rocoso'
     ),
@@ -1199,7 +1422,8 @@ function buildKantoRoutes(): {
         pathWaypoints: [
           { x: 248, y: 230 },
           { x: 302, y: 230 }
-        ]
+        ],
+        fishingOverride: 'allow'
       },
       'Ruta 11 · Paseo Carmín'
     ),
@@ -1229,7 +1453,8 @@ function buildKantoRoutes(): {
         pathWaypoints: [
           { x: 310, y: 230 },
           { x: 328, y: 230 }
-        ]
+        ],
+        gate: SNORLAX_R12_GATE
       },
       'Acceso Ruta 11 · Puente Silencio'
     ),
@@ -1308,7 +1533,8 @@ function buildKantoRoutes(): {
             { x: 346, y: 240, w: 4, h: 4, kind: 'resting_deck', anchorSide: 'east' },
             { x: 326, y: 258, w: 4, h: 4, kind: 'resting_deck', anchorSide: 'west' }
           ]
-        }
+        },
+        gate: SNORLAX_R12_GATE
       },
       'Ruta 12 (Sur) · Puente Silencio'
     ),
@@ -1325,7 +1551,8 @@ function buildKantoRoutes(): {
           { x: 330, y: 280 },
           { x: 304, y: 280 },
           { x: 304, y: 288 }
-        ]
+        ],
+        fishingOverride: 'allow'
       },
       'Ruta 13 · Laberinto de Cercas'
     ),
@@ -1386,7 +1613,8 @@ function buildKantoRoutes(): {
         pathWaypoints: [
           { x: 148, y: 158 },
           { x: 134, y: 158 }
-        ]
+        ],
+        gate: SNORLAX_R16_GATE
       },
       'Ruta 16 · Acceso Camino de Bicis'
     ),
@@ -1407,7 +1635,8 @@ function buildKantoRoutes(): {
           { x: 123, y: 166 },
           { x: 130, y: 166 },
           { x: 130, y: 300 }
-        ]
+        ],
+        gate: CYCLING_ROAD_GATE
       },
       'Ruta 17 · Camino de Bicis'
     ),
@@ -1430,7 +1659,8 @@ function buildKantoRoutes(): {
           oceanFlank: 'south',
           bridgeStyle: 'golden_wood',
           restingDecks: []
-        }
+        },
+        gate: CYCLING_ROAD_SOUTH_GATE
       },
       'Ruta 18 (Oeste) · Puente Sur Camino de Bicis'
     ),
@@ -1461,7 +1691,8 @@ function buildKantoRoutes(): {
           { x: 78, y: 170 },
           { x: 34, y: 170 },
           { x: 34, y: 164 }
-        ]
+        ],
+        fishingOverride: 'allow'
       },
       'Ruta 22 · Camino a la Recepción',
       { isLeagueAdj: true }
@@ -1477,7 +1708,9 @@ function buildKantoRoutes(): {
         pathWaypoints: [
           { x: 34, y: 158 },
           { x: 34, y: 109 }
-        ]
+        ],
+        gate: LEAGUE_RECEPTION_R23_GATE,
+        fishingOverride: 'allow'
       },
       'Ruta 23 (Sur) · Control de Medallas',
       { isLeagueAdj: true }
@@ -1501,7 +1734,8 @@ function buildKantoRoutes(): {
           { x: 52, y: 78 },
           { x: 42, y: 78 },
           { x: 42, y: 75 }
-        ]
+        ],
+        gate: VICTORY_ROAD_STRENGTH_GATE
       },
       'Ruta 23 · Meseta Añil',
       { isLeagueAdj: true }
@@ -1524,7 +1758,8 @@ function buildKantoSeaRoutes(): readonly CanonicalSeaRouteSpec[] {
       guideWaypoints: [
         { x: 234, y: 328 },
         { x: 234, y: 362 }
-      ]
+      ],
+      gate: SURF_SEA_ROUTE_GATE
     },
     {
       id: 'kanto_r20_east_sea',
@@ -1538,7 +1773,8 @@ function buildKantoSeaRoutes(): readonly CanonicalSeaRouteSpec[] {
         { x: 234, y: 362 },
         { x: 178, y: 362 },
         { x: 178, y: 356 }
-      ]
+      ],
+      gate: SURF_SEA_ROUTE_GATE
     },
     {
       id: 'kanto_r20_west_sea',
@@ -1553,6 +1789,7 @@ function buildKantoSeaRoutes(): readonly CanonicalSeaRouteSpec[] {
         { x: 162, y: 362 },
         { x: 108, y: 349 }
       ],
+      gate: SURF_SEA_ROUTE_GATE,
       islets: [
         {
           kind: 'sandbar',
@@ -1575,6 +1812,7 @@ function buildKantoSeaRoutes(): readonly CanonicalSeaRouteSpec[] {
         { x: 94, y: 334 },
         { x: 94, y: 252 }
       ],
+      gate: SURF_SEA_ROUTE_GATE,
       islets: [
         {
           kind: 'sandbar',
@@ -1599,7 +1837,8 @@ function buildKantoSeaRoutes(): readonly CanonicalSeaRouteSpec[] {
         { x: 344, y: 66 },
         { x: 344, y: 118 },
         { x: 336, y: 118 }
-      ]
+      ],
+      gate: SURF_R10_RIVER_GATE
     },
     {
       id: 'kanto_cerulean_cave_canal',
@@ -1615,7 +1854,8 @@ function buildKantoSeaRoutes(): readonly CanonicalSeaRouteSpec[] {
         { x: 226, y: 57 },
         { x: 202, y: 57 },
         { x: 202, y: 43 }
-      ]
+      ],
+      gate: CERULEAN_CAVE_GATE
     }
   ];
 }
@@ -1677,6 +1917,10 @@ export function buildKantoCanonicalSpec(): CanonicalRegionSpec {
     routeDisplayNames: names,
     seaRoutes: buildKantoSeaRoutes(),
     portDisplayName: 'Puerto Carmín (S.S. Anne)',
+    routeGates: {
+      kanto_fuchsia_safari: SAFARI_ZONE_GATE,
+      kanto_vermilion_port_link: VERMILION_PORT_GATE
+    },
     terrainOverrides: {
       strictCanonicalGeography: true,
       explicitRivers: [

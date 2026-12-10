@@ -44,7 +44,9 @@ export interface BoxHuntReachabilityInput {
   readonly routeWaypoints?: readonly RouteWaypoint[];
   readonly navGrid: WorldNavigationGrid;
   readonly tallGrassGrid?: readonly (readonly boolean[])[];
+  readonly tallGrassTileIds?: ReadonlySet<number>;
   readonly settlementInteriorKeys?: ReadonlySet<number>;
+  readonly blockedTileKeys?: ReadonlySet<number>;
   readonly allowSurfForGrass: boolean;
   readonly allowCoastalWaterMargin?: boolean;
 }
@@ -52,6 +54,8 @@ export interface BoxHuntReachabilityInput {
 export interface BoxHuntReachabilityResult {
   readonly tallGrassTiles: readonly RouteWaypoint[];
   readonly waterHuntTiles: readonly RouteWaypoint[];
+  readonly touchedBlockedGrassKeys?: ReadonlySet<number>;
+  readonly touchedBlockedWaterKeys?: ReadonlySet<number>;
 }
 
 function tileKey(x: number, y: number, widthTiles: number): number {
@@ -70,16 +74,41 @@ function isBidirectionalLedgeSafe(
   );
 }
 
+function isTallGrassAt(
+  x: number,
+  y: number,
+  widthTiles: number,
+  tallGrassGrid: readonly (readonly boolean[])[] | undefined,
+  tallGrassTileIds: ReadonlySet<number> | undefined
+): boolean {
+  if (tallGrassGrid) return Boolean(tallGrassGrid[y]?.[x]);
+  if (tallGrassTileIds) return tallGrassTileIds.has(tileKey(x, y, widthTiles));
+  return false;
+}
+
 function isCleanHuntGroundTile(
   x: number,
   y: number,
-  tallGrassGrid: readonly (readonly boolean[])[],
-  navGrid: WorldNavigationGrid
+  tallGrassGrid: readonly (readonly boolean[])[] | undefined,
+  tallGrassTileIds: ReadonlySet<number> | undefined,
+  navGrid: WorldNavigationGrid,
+  blockedTileKeys: ReadonlySet<number> | undefined
 ): boolean {
-  return Boolean(tallGrassGrid[y]?.[x]) && !navGrid.isSolidBlocked(x, y) && !navGrid.hasNpc(x, y);
+  if (blockedTileKeys?.has(tileKey(x, y, navGrid.width))) return false;
+  return (
+    isTallGrassAt(x, y, navGrid.width, tallGrassGrid, tallGrassTileIds) &&
+    !navGrid.isSolidBlocked(x, y) &&
+    !navGrid.hasNpc(x, y)
+  );
 }
 
-function isCleanWaterHuntCell(x: number, y: number, navGrid: WorldNavigationGrid): boolean {
+function isCleanWaterHuntCell(
+  x: number,
+  y: number,
+  navGrid: WorldNavigationGrid,
+  blockedTileKeys: ReadonlySet<number> | undefined
+): boolean {
+  if (blockedTileKeys?.has(tileKey(x, y, navGrid.width))) return false;
   return navGrid.isOpenWater(x, y) && !navGrid.isSolidBlocked(x, y) && !navGrid.hasNpc(x, y);
 }
 
@@ -189,6 +218,8 @@ interface BoundedBfsPatchSearchParams {
   readonly isTargetTile: (x: number, y: number) => boolean;
   readonly minPatchTiles: number;
   readonly maxPatchTiles: number;
+  readonly blockedTileKeys?: ReadonlySet<number>;
+  readonly touchedBlockedOut?: Set<number>;
 }
 
 function computeMinDistanceToAnchor(
@@ -204,8 +235,17 @@ function computeMinDistanceToAnchor(
 }
 
 function runBoundedBfsPatchSearch(params: BoundedBfsPatchSearchParams): RouteWaypoint[] {
-  const { anchor, bounds, navGrid, canTraverseTile, isTargetTile, minPatchTiles, maxPatchTiles } =
-    params;
+  const {
+    anchor,
+    bounds,
+    navGrid,
+    canTraverseTile,
+    isTargetTile,
+    minPatchTiles,
+    maxPatchTiles,
+    blockedTileKeys,
+    touchedBlockedOut
+  } = params;
   const spanW = bounds.maxX - bounds.minX + 1;
   const spanH = bounds.maxY - bounds.minY + 1;
   const totalCells = spanW * spanH;
@@ -260,6 +300,11 @@ function runBoundedBfsPatchSearch(params: BoundedBfsPatchSearchParams): RouteWay
       const nLocal = (ny - bounds.minY) * spanW + (nx - bounds.minX);
       if (visited[nLocal] !== 0) continue;
       if (!canTraverseTile(cx, cy, nx, ny)) continue;
+      const nKey = tileKey(nx, ny, navGrid.width);
+      if (blockedTileKeys?.has(nKey)) {
+        touchedBlockedOut?.add(nKey);
+        continue;
+      }
       if (visitedCount >= MAX_BOX_REACHABILITY_VISITED) continue;
       visited[nLocal] = 1;
       visitedCount++;
@@ -302,10 +347,20 @@ function isNearRouteWaypoint(
 
 function findReachableTallGrassInBox(
   input: BoxHuntReachabilityInput,
-  waypointKeys: ReadonlySet<number> | null
+  waypointKeys: ReadonlySet<number> | null,
+  touchedBlockedOut?: Set<number>
 ): RouteWaypoint[] {
-  const { anchor, boxes, routeWaypoints, navGrid, tallGrassGrid, settlementInteriorKeys } = input;
-  if (!tallGrassGrid) return [];
+  const {
+    anchor,
+    boxes,
+    routeWaypoints,
+    navGrid,
+    tallGrassGrid,
+    tallGrassTileIds,
+    settlementInteriorKeys,
+    blockedTileKeys
+  } = input;
+  if (!tallGrassGrid && !tallGrassTileIds) return [];
 
   const isPoi = Boolean(input.allowCoastalWaterMargin);
   if (isPoi && boxes.length === 0) return [];
@@ -336,6 +391,8 @@ function findReachableTallGrassInBox(
     navGrid,
     minPatchTiles: MIN_TALL_GRASS_PATCH_TILES,
     maxPatchTiles: MAX_TALL_GRASS_PATCH_TILES,
+    blockedTileKeys,
+    touchedBlockedOut,
     canTraverseTile: (cx, cy, nx, ny) => {
       if (!isInsideScope(nx, ny)) return false;
       if (navGrid.isSolidBlocked(nx, ny) || navGrid.hasNpc(nx, ny)) return false;
@@ -344,15 +401,17 @@ function findReachableTallGrassInBox(
       return true;
     },
     isTargetTile: (x, y) =>
-      isInsideScope(x, y) && isCleanHuntGroundTile(x, y, tallGrassGrid, navGrid)
+      isInsideScope(x, y) &&
+      isCleanHuntGroundTile(x, y, tallGrassGrid, tallGrassTileIds, navGrid, blockedTileKeys)
   });
 }
 
 function findReachableWaterInBox(
   input: BoxHuntReachabilityInput,
-  waypointKeys: ReadonlySet<number> | null
+  waypointKeys: ReadonlySet<number> | null,
+  touchedBlockedOut?: Set<number>
 ): RouteWaypoint[] {
-  const { anchor, boxes, routeWaypoints, navGrid, settlementInteriorKeys } = input;
+  const { anchor, boxes, routeWaypoints, navGrid, settlementInteriorKeys, blockedTileKeys } = input;
   const isPoi = Boolean(input.allowCoastalWaterMargin);
   const pad = isPoi ? POI_COASTAL_WATER_MARGIN_TILES : BOX_BORDER_SHORE_PAD_TILES;
   const bounds = resolveSearchBounds(
@@ -380,13 +439,16 @@ function findReachableWaterInBox(
     navGrid,
     minPatchTiles: MIN_WATER_HUNT_PATCH_TILES,
     maxPatchTiles: MAX_WATER_HUNT_PATCH_TILES,
+    blockedTileKeys,
+    touchedBlockedOut,
     canTraverseTile: (cx, cy, nx, ny) => {
       if (!isInsideScope(nx, ny)) return false;
       if (navGrid.isSolidBlocked(nx, ny) || navGrid.hasNpc(nx, ny)) return false;
       if (!isBidirectionalLedgeSafe(navGrid, cx, cy, nx, ny)) return false;
       return true;
     },
-    isTargetTile: (x, y) => isInsideScope(x, y) && isCleanWaterHuntCell(x, y, navGrid)
+    isTargetTile: (x, y) =>
+      isInsideScope(x, y) && isCleanWaterHuntCell(x, y, navGrid, blockedTileKeys)
   });
 }
 
@@ -401,9 +463,14 @@ export function detectReachableWildHuntPatches(
     input.settlementInteriorKeys,
     input.navGrid.width
   );
+  const trackBlocked = Boolean(input.blockedTileKeys && input.blockedTileKeys.size > 0);
+  const touchedBlockedGrassKeys = trackBlocked ? new Set<number>() : undefined;
+  const touchedBlockedWaterKeys = trackBlocked ? new Set<number>() : undefined;
 
   return {
-    tallGrassTiles: findReachableTallGrassInBox(input, waypointKeys),
-    waterHuntTiles: findReachableWaterInBox(input, waypointKeys)
+    tallGrassTiles: findReachableTallGrassInBox(input, waypointKeys, touchedBlockedGrassKeys),
+    waterHuntTiles: findReachableWaterInBox(input, waypointKeys, touchedBlockedWaterKeys),
+    ...(touchedBlockedGrassKeys ? { touchedBlockedGrassKeys } : {}),
+    ...(touchedBlockedWaterKeys ? { touchedBlockedWaterKeys } : {})
   };
 }

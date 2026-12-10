@@ -32,23 +32,30 @@ import {
   VIEWPORT_ZOOM_IN_STEP,
   VIEWPORT_ZOOM_OUT_STEP
 } from '../../config/studioConstants.ts';
+import type { PlayerSkinId } from '../../data/adventure/playerSkins.ts';
 import { resolveCenteredRoutePixelPoints } from '../../logic/adventure/continentAdventureGraph.ts';
 import type { HudCameraState } from '../../logic/adventure/hudOrbitPosition.ts';
 import {
   computeOffscreenPlayerPointer,
+  computeOffscreenPointerMarginPx,
+  computeOffscreenPointerSizePx,
   type OffscreenPointerState
 } from '../../logic/adventure/offscreenPlayerPointer.ts';
 import {
+  buildSpritesheetImgStyle,
+  resolvePlayerSkinPreviewFrame,
   resolvePlayerMotionMode,
-  resolvePlayerSpriteScale,
-  resolvePlayerSpriteUrl,
+  resolvePlayerSpriteFrame,
   type PlayerMotionMode,
+  type ResolvedPlayerSpriteFrame,
   type SpriteFrameIndex
 } from '../../logic/adventure/playerSpriteAnimator.ts';
 import {
   computePoiLabelZoomScale,
   isCaveOrMountainNode
 } from '../../logic/adventure/poiLabelScale.ts';
+import type { DynamicGateObstacle } from '../../logic/adventure/routeGateObstacleResolver.ts';
+import { resolveCanonicalAssetUrl } from '../../logic/map/canonicalAssetsRegistry.ts';
 import { ChunkedMapViewportEngine } from '../../logic/map/canvasChunkedViewport.ts';
 import {
   computeContinentFitZoom,
@@ -57,7 +64,7 @@ import {
 } from '../../logic/map/canvasLodTileRasterizer.ts';
 import {
   buildStudioRenderLayers,
-  type DirtyRectRenderLayers
+  createOfficialRasterImageLoader
 } from '../../logic/map/canvasViewportBlitter.ts';
 import {
   clampViewportPan,
@@ -87,12 +94,30 @@ const PREWARM_OVERSCAN_CHUNKS = 1;
 const FALLBACK_VIEWPORT_WIDTH_PX = 1280;
 const FALLBACK_VIEWPORT_HEIGHT_PX = 720;
 const BASE_PLAYER_SPRITE_PX = 44;
-const OFFSCREEN_POINTER_MARGIN_PX = 28;
 const POI_HOVER_SCALE = 1.4;
 const POI_LONG_PRESS_SCALE = 1.45;
 const POI_ENLARGE_DURATION_SEC = 0.18;
 const POI_RESTORE_DURATION_SEC = 0.16;
 const POI_LONG_PRESS_DELAY_SEC = 0.18;
+const FISHING_BOBBER_CYCLE_SEC = 0.75;
+const FISHING_RIPPLE_CYCLE_SEC = 1.25;
+const FISHING_BOBBER_BOB_OFFSET_PX = 2.5;
+const FISHING_RIPPLE_START_RADIUS_PX = 3;
+const FISHING_RIPPLE_MAX_RADIUS_PX = 12;
+
+interface FishingRodAnchor {
+  readonly handX: number;
+  readonly handY: number;
+  readonly tipX: number;
+  readonly tipY: number;
+}
+
+const FISHING_ROD_ANCHORS: Readonly<Record<SpriteFacingDirection, FishingRodAnchor>> = {
+  down: { handX: 9, handY: -3, tipX: 16, tipY: 12 },
+  up: { handX: 9, handY: -5, tipX: 15, tipY: -26 },
+  left: { handX: -5, handY: -2, tipX: -22, tipY: -15 },
+  right: { handX: 5, handY: -2, tipX: 22, tipY: -15 }
+};
 
 const props = defineProps<{
   readonly graph: AdventureWorldGraph | null;
@@ -111,6 +136,7 @@ const props = defineProps<{
   readonly playerPixelX: number;
   readonly playerPixelY: number;
   readonly playerOpacity: number;
+  readonly activeSkin: PlayerSkinId;
   readonly activeCompanion: string;
   readonly companionSpriteUrl: string;
   readonly plannedRoutes: readonly AdventurePlannedRoute[];
@@ -118,15 +144,34 @@ const props = defineProps<{
   readonly buildingHotspots: readonly AdventureBuildingHotspot[];
   readonly dayNightOverlayColor: string;
   readonly isFogActive: boolean;
+  readonly isFishing?: boolean;
+  readonly fishingBobberWorldPos?: { readonly x: number; readonly y: number } | null;
+  readonly isFishingBite?: boolean;
+  readonly gateObstacles?: readonly DynamicGateObstacle[];
 }>();
 
 const emit = defineEmits<{
   (e: 'select-poi', poiId: DisplayText): void;
   (e: 'building-interact', payload: BuildingInteractionEvent): void;
+  (e: 'gate-obstacle-click', obstacle: DynamicGateObstacle): void;
   (e: 'focus-player'): void;
   (e: 'user-pan-start'): void;
   (e: 'camera-change', state: HudCameraState): void;
 }>();
+
+const renderedGateObstacles = computed(() =>
+  (props.gateObstacles ?? [])
+    .map((obs) => {
+      const skinFrame = obs.trainerSkinId ? resolvePlayerSkinPreviewFrame(obs.trainerSkinId) : null;
+      return {
+        ...obs,
+        spriteUrl: resolveCanonicalAssetUrl(obs.prefabFile) ?? '',
+        skinSheetUrl: skinFrame?.sheetUrl ?? '',
+        skinImgStyle: skinFrame ? buildSpritesheetImgStyle(skinFrame) : null
+      };
+    })
+    .filter((obs) => obs.skinSheetUrl.length > 0 || obs.spriteUrl.length > 0)
+);
 
 const store = useRegionalContinentStudioStore();
 
@@ -134,7 +179,11 @@ const viewportRef = useTemplateRef<HTMLElement>('viewportRef');
 const canvasRef = useTemplateRef<HTMLCanvasElement>('canvasRef');
 const worldOverlayRef = useTemplateRef<HTMLElement>('worldOverlayRef');
 const playerTokenRef = useTemplateRef<HTMLElement>('playerTokenRef');
+const playerRiderLayerRef = useTemplateRef<HTMLElement>('playerRiderLayerRef');
 const playerSpriteImgRef = useTemplateRef<HTMLImageElement>('playerSpriteImgRef');
+const fishingBobberGroupRef = useTemplateRef<SVGGElement>('fishingBobberGroupRef');
+const fishingRippleRef = useTemplateRef<SVGCircleElement>('fishingRippleRef');
+let fishingAnimTimeline: gsap.core.Timeline | null = null;
 const viewportWidth = ref<number>(0);
 const viewportHeight = ref<number>(0);
 
@@ -193,9 +242,7 @@ const isInsideCaveOrMountain = computed<boolean>(
 );
 
 const isOrbitBeaconActive = computed<boolean>(
-  () =>
-    isInsideCaveOrMountain.value ||
-    (!props.isParked && selectViewportLodTier(zoom.value) !== 'detail')
+  () => isInsideCaveOrMountain.value || selectViewportLodTier(zoom.value) !== 'detail'
 );
 
 const poiLabelZoomScale = computed<number>(() =>
@@ -225,13 +272,84 @@ const playerMotionMode = computed<PlayerMotionMode>(() =>
   })
 );
 
-const playerSpriteSrc = computed<string>(() =>
-  resolvePlayerSpriteUrl(playerMotionMode.value, props.playerDirection, props.walkFrame)
+const playerSpriteFrame = computed<ResolvedPlayerSpriteFrame>(() =>
+  resolvePlayerSpriteFrame(
+    props.activeSkin,
+    playerMotionMode.value,
+    props.playerDirection,
+    props.walkFrame
+  )
 );
 
-const playerSpriteImgStyle = computed(() => ({
-  '--adventure-sprite-mode-scale': String(resolvePlayerSpriteScale(playerMotionMode.value))
+const playerRiderLayerStyle = computed(() => ({
+  '--adventure-sprite-cell-w': `${playerSpriteFrame.value.viewportWidthPx}px`,
+  '--adventure-sprite-cell-h': `${playerSpriteFrame.value.viewportHeightPx}px`,
+  '--adventure-sprite-mode-scale': String(playerSpriteFrame.value.visualScale),
+  '--adventure-rider-offset-y': `${playerSpriteFrame.value.riderOffsetYPx}px`
 }));
+
+const playerSpriteImgStyle = computed(() => buildSpritesheetImgStyle(playerSpriteFrame.value));
+
+const fishingOverlayGeometry = computed(() => {
+  if (!props.isFishing || !props.fishingBobberWorldPos) return null;
+  const anchor = FISHING_ROD_ANCHORS[props.playerDirection];
+  const handX = props.playerPixelX + anchor.handX;
+  const handY = props.playerPixelY + anchor.handY;
+  const rodTipX = props.playerPixelX + anchor.tipX;
+  const rodTipY = props.playerPixelY + anchor.tipY;
+  const bobberX = props.fishingBobberWorldPos.x;
+  const bobberY = props.fishingBobberWorldPos.y;
+  const lineMidX = (rodTipX + bobberX) / 2;
+  const lineMidY = Math.min(rodTipY, bobberY) - 4;
+  return {
+    handX,
+    handY,
+    rodTipX,
+    rodTipY,
+    bobberX,
+    bobberY,
+    isBehindPlayer: props.playerDirection === 'up',
+    linePath: `M ${rodTipX} ${rodTipY} Q ${lineMidX} ${lineMidY} ${bobberX} ${bobberY}`
+  };
+});
+
+watch(
+  () => [props.isFishing, props.fishingBobberWorldPos?.x, props.fishingBobberWorldPos?.y] as const,
+  ([active]) => {
+    fishingAnimTimeline?.kill();
+    fishingAnimTimeline = null;
+    if (!active) return;
+    const tl = gsap.timeline({ repeat: -1 });
+    if (fishingBobberGroupRef.value) {
+      tl.to(
+        fishingBobberGroupRef.value,
+        {
+          y: FISHING_BOBBER_BOB_OFFSET_PX,
+          duration: FISHING_BOBBER_CYCLE_SEC,
+          yoyo: true,
+          repeat: 1,
+          ease: 'sine.inOut'
+        },
+        0
+      );
+    }
+    if (fishingRippleRef.value) {
+      tl.fromTo(
+        fishingRippleRef.value,
+        { attr: { r: FISHING_RIPPLE_START_RADIUS_PX }, opacity: 0.85 },
+        {
+          attr: { r: FISHING_RIPPLE_MAX_RADIUS_PX },
+          opacity: 0,
+          duration: FISHING_RIPPLE_CYCLE_SEC,
+          ease: 'power1.out'
+        },
+        0
+      );
+    }
+    fishingAnimTimeline = tl;
+  },
+  { flush: 'post' }
+);
 
 const playerSpriteAlt = computed<string>(() => {
   if (props.isHunting) return 'Cazando';
@@ -258,6 +376,10 @@ const offscreenPointer = computed<OffscreenPointerState>(() => {
   }
   const playerLocalX = props.playerPixelX * zoom.value + panX.value;
   const playerLocalY = props.playerPixelY * zoom.value + panY.value;
+  const dynamicMarginPx = computeOffscreenPointerMarginPx(
+    viewportWidth.value,
+    viewportHeight.value
+  );
   return computeOffscreenPlayerPointer(
     playerLocalX,
     playerLocalY,
@@ -267,22 +389,29 @@ const offscreenPointer = computed<OffscreenPointerState>(() => {
       width: viewportWidth.value,
       height: viewportHeight.value
     },
-    OFFSCREEN_POINTER_MARGIN_PX
+    dynamicMarginPx
   );
 });
 
+const offscreenPointerSizePx = computed<number>(() =>
+  computeOffscreenPointerSizePx(viewportWidth.value, viewportHeight.value)
+);
+
 const offscreenPointerAnchorStyle = computed(() => ({
   left: `${offscreenPointer.value.screenX}px`,
-  top: `${offscreenPointer.value.screenY}px`
+  top: `${offscreenPointer.value.screenY}px`,
+  '--offscreen-pointer-size': `${offscreenPointerSizePx.value}px`
 }));
 
 const offscreenPointerSvgStyle = computed(() => ({
   transform: `rotate(${offscreenPointer.value.angleDeg}deg)`
 }));
 
-function buildCurrentRenderLayers(): DirtyRectRenderLayers {
-  return buildStudioRenderLayers(store);
-}
+const officialRasterLoader = createOfficialRasterImageLoader(() => {
+  if (isViewActive && store.continentMap) {
+    syncFullMapIntoChunkEngine();
+  }
+});
 
 function cancelScheduledComposite(): void {
   if (pendingCompositeRafId !== null && typeof globalThis.cancelAnimationFrame === 'function') {
@@ -392,7 +521,11 @@ function syncFullMapIntoChunkEngine(): void {
   const continent = store.continentMap;
   if (!continent) return;
   cancelScheduledPrewarm();
-  chunkEngine.setMapData(continent, buildCurrentRenderLayers(), store.rawPreviewBuffer);
+  chunkEngine.setMapData(
+    continent,
+    buildStudioRenderLayers(store, officialRasterLoader),
+    store.rawPreviewBuffer
+  );
   scheduleViewportComposite();
 }
 
@@ -445,8 +578,7 @@ function followWorldPoint(
   worldX: number,
   worldY: number,
   playerOpacity?: number,
-  spriteSrc?: string,
-  spriteModeScale?: number
+  spriteFrame?: ResolvedPlayerSpriteFrame
 ): void {
   const dest = computeCenteredCamera(worldX, worldY, zoom.value);
   suppressNextCameraWatchComposite = true;
@@ -462,15 +594,37 @@ function followWorldPoint(
       playerTokenRef.value.style.opacity = String(playerOpacity);
     }
   }
-  if (playerSpriteImgRef.value) {
-    if (spriteSrc && playerSpriteImgRef.value.getAttribute('src') !== spriteSrc) {
-      playerSpriteImgRef.value.src = spriteSrc;
-    }
-    if (spriteModeScale !== undefined) {
-      playerSpriteImgRef.value.style.setProperty(
-        '--adventure-sprite-mode-scale',
-        String(spriteModeScale)
+  if (spriteFrame) {
+    if (playerRiderLayerRef.value) {
+      playerRiderLayerRef.value.style.setProperty(
+        '--adventure-sprite-cell-w',
+        `${spriteFrame.viewportWidthPx}px`
       );
+      playerRiderLayerRef.value.style.setProperty(
+        '--adventure-sprite-cell-h',
+        `${spriteFrame.viewportHeightPx}px`
+      );
+      playerRiderLayerRef.value.style.setProperty(
+        '--adventure-sprite-mode-scale',
+        String(spriteFrame.visualScale)
+      );
+      playerRiderLayerRef.value.style.setProperty(
+        '--adventure-rider-offset-y',
+        `${spriteFrame.riderOffsetYPx}px`
+      );
+    }
+    if (playerSpriteImgRef.value) {
+      const imgStyle = buildSpritesheetImgStyle(spriteFrame);
+      if (playerSpriteImgRef.value.getAttribute('src') !== spriteFrame.sheetUrl) {
+        playerSpriteImgRef.value.src = spriteFrame.sheetUrl;
+      }
+      if (playerSpriteImgRef.value.style.width !== imgStyle.width) {
+        playerSpriteImgRef.value.style.width = imgStyle.width;
+      }
+      if (playerSpriteImgRef.value.style.height !== imgStyle.height) {
+        playerSpriteImgRef.value.style.height = imgStyle.height;
+      }
+      playerSpriteImgRef.value.style.transform = imgStyle.transform;
     }
   }
 
@@ -582,7 +736,6 @@ function zoomIn(): void {
 
 function zoomOut(): void {
   if (props.isMoving || props.isHunting) return;
-  emit('user-pan-start');
   applyAnchoredZoom(zoom.value / BUTTON_ZOOM_FACTOR);
 }
 
@@ -593,9 +746,6 @@ function handleWheel(event: WheelEvent): void {
   const anchorX = rect ? event.clientX - rect.left : viewportWidth.value / 2;
   const anchorY = rect ? event.clientY - rect.top : viewportHeight.value / 2;
   const isZoomingOut = event.deltaY > 0;
-  if (isZoomingOut) {
-    emit('user-pan-start');
-  }
   const factor = isZoomingOut ? VIEWPORT_ZOOM_OUT_STEP : VIEWPORT_ZOOM_IN_STEP;
   applyAnchoredZoom(zoom.value * factor, anchorX, anchorY);
 }
@@ -621,7 +771,6 @@ function handlePointerDown(event: PointerEvent): void {
     initialPinchWorldX = (midX - panX.value) / zoom.value;
     initialPinchWorldY = (midY - panY.value) / zoom.value;
     isPanning.value = false;
-    emit('user-pan-start');
     return;
   }
 
@@ -871,6 +1020,14 @@ watch([panX, panY, zoom, viewportWidth, viewportHeight], () => {
   scheduleViewportComposite();
 });
 
+watch(
+  () => store.officialRasterImageUrl,
+  (url) => {
+    officialRasterLoader.loadUrl(url);
+  },
+  { immediate: true }
+);
+
 watch([() => store.fullRenderVersion, () => store.continentMap], () => {
   syncFullMapIntoChunkEngine();
 });
@@ -881,7 +1038,7 @@ watch(
     if (!isViewActive || !update || !store.continentMap) return;
     chunkEngine.updateLayers(
       store.continentMap,
-      buildCurrentRenderLayers(),
+      buildStudioRenderLayers(store, officialRasterLoader),
       store.rawPreviewBuffer
     );
     chunkEngine.invalidateTileBounds(update.bounds);
@@ -895,7 +1052,7 @@ watch(
     if (!isViewActive || !store.continentMap) return;
     chunkEngine.updateLayers(
       store.continentMap,
-      buildCurrentRenderLayers(),
+      buildStudioRenderLayers(store, officialRasterLoader),
       store.rawPreviewBuffer
     );
     chunkEngine.clearCache();
@@ -940,6 +1097,7 @@ onActivated(() => {
     document.addEventListener('visibilitychange', handleDocumentVisibilityChange);
   }
   measureViewportSize();
+  officialRasterLoader.loadUrl(store.officialRasterImageUrl);
   syncFullMapIntoChunkEngine();
 });
 
@@ -948,6 +1106,7 @@ onDeactivated(() => {
   if (typeof document !== 'undefined') {
     document.removeEventListener('visibilitychange', handleDocumentVisibilityChange);
   }
+  officialRasterLoader.clear();
   cancelPoiLongPress();
   activeCameraTween?.kill();
   activeCameraTween = null;
@@ -959,6 +1118,7 @@ onUnmounted(() => {
   if (typeof document !== 'undefined') {
     document.removeEventListener('visibilitychange', handleDocumentVisibilityChange);
   }
+  officialRasterLoader.clear();
   cancelPoiLongPress();
   activeCameraTween?.kill();
   activeCameraTween = null;
@@ -1106,6 +1266,107 @@ defineExpose({
         </button>
       </div>
 
+      <!-- Dynamic Locked Route-Gate Obstacles Overlay -->
+      <div
+        v-if="renderedGateObstacles.length > 0"
+        id="adventure-gate-obstacles-layer"
+        class="adventure-gate-obstacles-layer"
+      >
+        <button
+          v-for="obs in renderedGateObstacles"
+          :id="
+            obs.extraObstacleIndex !== undefined
+              ? `gate-obstacle-${obs.baseEdgeId}__extra_${obs.extraObstacleIndex}`
+              : `gate-obstacle-${obs.baseEdgeId}`
+          "
+          :key="obs.id"
+          type="button"
+          class="adventure-gate-obstacle-btn"
+          :class="{ 'adventure-gate-obstacle-btn--indoor': obs.isInsideStructure }"
+          :style="{ left: `${obs.pixelX}px`, top: `${obs.pixelY}px` }"
+          :title="obs.reason"
+          :aria-label="obs.reason"
+          @click.stop="emit('gate-obstacle-click', obs)"
+        >
+          <span
+            v-if="obs.skinImgStyle"
+            class="adventure-gate-trainer-box"
+            :style="{ height: `${obs.sizePx}px` }"
+          >
+            <img
+              :src="obs.skinSheetUrl"
+              :style="obs.skinImgStyle"
+              :alt="obs.label"
+              class="adventure-gate-trainer-sheet"
+              width="144"
+              height="192"
+              decoding="async"
+              draggable="false"
+            />
+          </span>
+          <img
+            v-else
+            :src="obs.spriteUrl"
+            :alt="obs.label"
+            class="adventure-gate-obstacle-img"
+            :style="{ height: `${obs.sizePx}px` }"
+            :width="obs.sizePx"
+            :height="obs.sizePx"
+            decoding="async"
+            draggable="false"
+          />
+        </button>
+      </div>
+
+      <!-- Shared GSAP Fishing Rod + Line + Animated Bobber Overlay -->
+      <svg
+        v-if="fishingOverlayGeometry && props.graph"
+        id="adventure-fishing-overlay"
+        class="adventure-fishing-svg"
+        :class="{ 'is-behind-player': fishingOverlayGeometry.isBehindPlayer }"
+        :viewBox="`0 0 ${props.graph.widthPx} ${props.graph.heightPx}`"
+        :width="props.graph.widthPx"
+        :height="props.graph.heightPx"
+        aria-hidden="true"
+      >
+        <circle
+          ref="fishingRippleRef"
+          :cx="fishingOverlayGeometry.bobberX"
+          :cy="fishingOverlayGeometry.bobberY"
+          r="5"
+          class="fishing-water-ripple"
+        />
+        <line
+          :x1="fishingOverlayGeometry.handX"
+          :y1="fishingOverlayGeometry.handY"
+          :x2="fishingOverlayGeometry.rodTipX"
+          :y2="fishingOverlayGeometry.rodTipY"
+          class="fishing-rod-shaft"
+        />
+        <path :d="fishingOverlayGeometry.linePath" class="fishing-line-curve" />
+        <g ref="fishingBobberGroupRef">
+          <circle
+            :cx="fishingOverlayGeometry.bobberX"
+            :cy="fishingOverlayGeometry.bobberY"
+            r="4"
+            class="fishing-bobber-white"
+          />
+          <path
+            :d="`M ${fishingOverlayGeometry.bobberX - 4} ${fishingOverlayGeometry.bobberY} A 4 4 0 0 1 ${fishingOverlayGeometry.bobberX + 4} ${fishingOverlayGeometry.bobberY} Z`"
+            class="fishing-bobber-red"
+          />
+        </g>
+        <text
+          v-if="props.isFishingBite"
+          :x="fishingOverlayGeometry.bobberX"
+          :y="fishingOverlayGeometry.bobberY - 12"
+          text-anchor="middle"
+          class="fishing-bite-exclaim"
+        >
+          ❗
+        </text>
+      </svg>
+
       <!-- Player & Companion Token -->
       <div
         id="player-token"
@@ -1144,16 +1405,23 @@ defineExpose({
             @click.stop="handleFocusPlayerClick"
           >
             <span id="player-sprite" class="adventure-player-sprite-wrap">
-              <img
-                ref="playerSpriteImgRef"
-                :src="playerSpriteSrc"
-                :alt="playerSpriteAlt"
-                :style="playerSpriteImgStyle"
-                class="adventure-sprite-img"
-                width="44"
-                height="44"
-                draggable="false"
-              />
+              <span class="adventure-mount-layer" aria-hidden="true" />
+              <span
+                ref="playerRiderLayerRef"
+                class="adventure-rider-layer"
+                :style="playerRiderLayerStyle"
+              >
+                <img
+                  ref="playerSpriteImgRef"
+                  :src="playerSpriteFrame.sheetUrl"
+                  :alt="playerSpriteAlt"
+                  :style="playerSpriteImgStyle"
+                  class="adventure-spritesheet-img"
+                  width="144"
+                  height="192"
+                  draggable="false"
+                />
+              </span>
             </span>
           </button>
         </div>
@@ -1237,6 +1505,14 @@ defineExpose({
 
 <style scoped lang="scss">
 @use '@/styles/core/tools' as *;
+
+$offscreen-pointer-shadow:
+  0 0 0 2px color-mix(in sRGB, var(--red) 55%, transparent),
+  var(--shadow-2xl);
+$continent-beacon-shadow:
+  0 0 0 2px color-mix(in sRGB, var(--black) 85%, transparent),
+  0 0 12px color-mix(in sRGB, var(--red) 65%, transparent),
+  var(--shadow-2xl);
 
 .adventure-world-viewport {
   position: relative;
@@ -1506,6 +1782,8 @@ defineExpose({
   border: none;
   border-radius: $radius-full;
   background: transparent;
+  inline-size: 48px;
+  block-size: 48px;
   pointer-events: none;
   cursor: default;
 
@@ -1521,9 +1799,45 @@ defineExpose({
 }
 
 .adventure-player-sprite-wrap {
+  position: relative;
   display: inline-flex;
   justify-content: center;
-  align-items: center;
+  align-items: flex-end;
+  inline-size: 48px;
+  block-size: 48px;
+}
+
+.adventure-mount-layer {
+  position: absolute;
+  z-index: calc(var(--z-base) + 1);
+  transform: translate3d(-50%, 0, 0);
+  inset-block-end: 0;
+  inset-inline-start: 50%;
+  pointer-events: none;
+}
+
+.adventure-rider-layer {
+  position: absolute;
+  z-index: calc(var(--z-base) + 2);
+  transform: translate3d(-50%, var(--adventure-rider-offset-y, 0), 0)
+    Scale(var(--adventure-sprite-mode-scale, 1));
+  transform-origin: center bottom;
+  inset-block-end: 0;
+  inset-inline-start: 50%;
+  inline-size: var(--adventure-sprite-cell-w, 48px);
+  block-size: var(--adventure-sprite-cell-h, 48px);
+  overflow: hidden;
+  will-change: transform;
+}
+
+.adventure-spritesheet-img {
+  display: block;
+  max-inline-size: none;
+  max-block-size: none;
+  image-rendering: pixelated;
+  user-select: none;
+  -webkit-user-drag: none;
+  will-change: transform;
 }
 
 .adventure-offscreen-pointer-anchor {
@@ -1537,15 +1851,15 @@ defineExpose({
   display: inline-flex;
   justify-content: center;
   align-items: center;
-  padding: $spacing-xs;
-  border: 2px solid var(--gold);
+  padding: 0;
+  border: 4px solid var(--gold);
   border-radius: $radius-full;
-  background-color: color-mix(in sRGB, var(--slate-900) 90%, transparent);
-  inline-size: 2.75rem;
-  block-size: 2.75rem;
+  background-color: color-mix(in sRGB, var(--darker) 88%, transparent);
+  inline-size: var(--offscreen-pointer-size, clamp(4.5rem, 13vmin, 8rem));
+  block-size: var(--offscreen-pointer-size, clamp(4.5rem, 13vmin, 8rem));
   pointer-events: auto;
   cursor: pointer;
-  box-shadow: var(--shadow-2xl);
+  box-shadow: $offscreen-pointer-shadow;
 
   &:focus-visible {
     outline: 3px solid var(--white);
@@ -1555,13 +1869,13 @@ defineExpose({
 
 .adventure-offscreen-pointer-svg {
   display: block;
-  inline-size: 1.5rem;
-  block-size: 1.5rem;
+  inline-size: 62%;
+  block-size: 62%;
   fill: var(--red);
   stroke: var(--gold);
   stroke-width: 2.2;
   stroke-linejoin: round;
-  filter: Drop-Shadow(0 2px 4px color-mix(in sRGB, var(--darker) 75%, transparent));
+  filter: Drop-Shadow(0 3px 6px color-mix(in sRGB, var(--darker) 85%, transparent));
 }
 
 .adventure-player-scaler {
@@ -1575,9 +1889,13 @@ defineExpose({
 
   &.is-continent-beacon {
     padding: $spacing-2xs;
-    border: 2px solid var(--amber-300);
-    background-color: color-mix(in sRGB, var(--slate-900) 80%, transparent);
-    box-shadow: var(--shadow-2xl);
+    border: 3px solid var(--red);
+    border-radius: $radius-full;
+    background-color: var(--black);
+    inline-size: 72px;
+    block-size: 72px;
+    aspect-ratio: 1 / 1;
+    box-shadow: $continent-beacon-shadow;
   }
 }
 
@@ -1630,5 +1948,109 @@ defineExpose({
     background-color: color-mix(in sRGB, var(--purple-600) 24%, transparent);
     opacity: 1;
   }
+}
+
+.adventure-fishing-svg {
+  position: absolute;
+  z-index: calc(var(--z-map-ui) + 1);
+  inset: 0;
+  overflow: visible;
+  pointer-events: none;
+
+  &.is-behind-player {
+    z-index: calc(var(--z-map-ui) - 1);
+  }
+}
+
+.fishing-rod-shaft {
+  stroke: var(--amber-600, #d97706);
+  stroke-width: 2.5;
+  stroke-linecap: round;
+}
+
+.fishing-line-curve {
+  opacity: 0.9;
+  fill: none;
+  stroke: var(--white);
+  stroke-width: 1.25;
+  stroke-dasharray: 2 1;
+}
+
+.fishing-bobber-white {
+  fill: var(--white);
+  stroke: var(--slate-950);
+  stroke-width: 1;
+}
+
+.fishing-bobber-red {
+  fill: var(--red-500, #ef4444);
+}
+
+.fishing-water-ripple {
+  fill: none;
+  stroke: var(--cyan-300, #67e8f9);
+  stroke-width: 1.5;
+}
+
+.fishing-bite-exclaim {
+  font-size: var(--font-16);
+}
+
+.adventure-gate-obstacles-layer {
+  position: absolute;
+  z-index: calc(var(--z-map-floor) - 4);
+  inset: 0;
+  pointer-events: none;
+}
+
+.adventure-gate-obstacle-btn {
+  position: absolute;
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  padding: 0;
+  border: none;
+  background: transparent;
+  transform: Translate(-50%, -50%);
+  cursor: pointer;
+  pointer-events: auto;
+
+  &--indoor {
+    width: 54px;
+    height: 54px;
+    border: 2px solid Rgb(186 230 253 / 95%);
+    border-radius: $radius-full;
+    background: Radial-Gradient(circle at 35% 30%, Rgb(56 189 248 / 90%), Rgb(29 78 216 / 92%));
+    box-shadow: var(--shadow-card);
+    overflow: hidden;
+  }
+}
+
+.adventure-gate-obstacle-img {
+  display: block;
+  width: auto;
+  height: 32px;
+  object-fit: contain;
+  image-rendering: pixelated;
+  filter: Drop-Shadow(0 2px 3px Rgb(0 0 0 / 55%));
+}
+
+.adventure-gate-trainer-box {
+  position: relative;
+  display: block;
+  width: 32px;
+  height: 48px;
+  overflow: hidden;
+  filter: Drop-Shadow(0 2px 3px Rgb(0 0 0 / 55%));
+}
+
+.adventure-gate-trainer-sheet {
+  position: absolute;
+  top: 0;
+  left: 0;
+  max-width: none;
+  max-height: none;
+  image-rendering: pixelated;
+  pointer-events: none;
 }
 </style>

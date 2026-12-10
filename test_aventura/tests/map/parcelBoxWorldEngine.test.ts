@@ -340,16 +340,16 @@ describe('Parcel-First ("Cajas") 256x256 Free-Form Procedural World Engine', () 
       oceanWaterPercentage: 0.2,
       mountainPercentage: 0.45,
       lakeCount: 2,
-      poiTargetCount: 8
+      poiTargetCount: 11
     });
     const coastalOut = executeParcelBoxWorkerJob(100, undefined, 256, {
       oceanWaterPercentage: 0.55,
       mountainPercentage: 0.12,
       lakeCount: 6,
-      poiTargetCount: 8
+      poiTargetCount: 11
     });
     const compactCitiesOut = executeParcelBoxWorkerJob(100, undefined, 256, {
-      poiTargetCount: 6
+      poiTargetCount: 8
     });
 
     expect(alpineOut.detectedDefectCount).toBe(0);
@@ -1056,17 +1056,17 @@ describe('Parcel-First ("Cajas") 256x256 Free-Form Procedural World Engine', () 
       }
     });
 
-    it('respects allowBridges: false on both 128x128 and 400x400 without Silence Bridges', () => {
+    it('respects allowBridges: false on both 256x256 and 400x400 without Silence Bridges', () => {
       const world400 = generateParcelBoxWorld({ seed: 2026, size: 400, allowBridges: false });
       expect(world400.routeNetwork.silenceBridgeKeys?.size ?? 0).toBe(0);
 
-      const world128 = generateParcelBoxWorld({ seed: 100, size: 128, allowBridges: false });
-      expect(world128.routeNetwork.silenceBridgeKeys?.size ?? 0).toBe(0);
-      const portKeys = world128.routeNetwork.portDockBridgeKeys ?? new Set<string>();
+      const world256 = generateParcelBoxWorld({ seed: 100, size: 256, allowBridges: false });
+      expect(world256.routeNetwork.silenceBridgeKeys?.size ?? 0).toBe(0);
+      const portKeys = world256.routeNetwork.portDockBridgeKeys ?? new Set<string>();
       let nonPortBridges = 0;
-      for (let y = 0; y < 128; y++) {
-        for (let x = 0; x < 128; x++) {
-          if (world128.routeNetwork.bridgeGrid[y]?.[x] && !portKeys.has(`${x}_${y}`)) {
+      for (let y = 0; y < 256; y++) {
+        for (let x = 0; x < 256; x++) {
+          if (world256.routeNetwork.bridgeGrid[y]?.[x] && !portKeys.has(`${x}_${y}`)) {
             nonPortBridges++;
           }
         }
@@ -1074,15 +1074,15 @@ describe('Parcel-First ("Cajas") 256x256 Free-Form Procedural World Engine', () 
       expect(nonPortBridges).toBe(0);
     });
 
-    it('respects climateArchetype override in 128x128 mode', () => {
+    it('respects climateArchetype override in 256x256 mode', () => {
       const alpine = generateParcelBoxWorld({
         seed: 100,
-        size: 128,
+        size: 256,
         climateArchetype: 'alpine_cordillera'
       });
       const woodland = generateParcelBoxWorld({
         seed: 100,
-        size: 128,
+        size: 256,
         climateArchetype: 'emerald_woodland'
       });
       const countElevated = (hm: readonly (readonly number[])[]): number => {
@@ -1103,7 +1103,6 @@ describe('Parcel-First ("Cajas") 256x256 Free-Form Procedural World Engine', () 
   describe('Block 3B: Surf Channel Both-Flank Rocks, Iconic Sub-Zones, Contextual NPCs & 2nd-Batch Kanto Prefabs', () => {
     it('frames ocean Surf channels with sea rocks flanking the navigable shallow-water corridor while keeping every Surf island 100% reachable', () => {
       for (const { seed, size } of [
-        { seed: 42, size: 128 as const },
         { seed: 2026, size: 256 as const },
         { seed: 777, size: 400 as const }
       ]) {
@@ -1207,7 +1206,6 @@ describe('Parcel-First ("Cajas") 256x256 Free-Form Procedural World Engine', () 
       };
 
       for (const { seed, size, minNpcs } of [
-        { seed: 42, size: 128 as const, minNpcs: 4 },
         { seed: 2026, size: 256 as const, minNpcs: 10 },
         { seed: 777, size: 400 as const, minNpcs: 16 }
       ]) {

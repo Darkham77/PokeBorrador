@@ -138,10 +138,21 @@ const LANDMARK_TUNING = {
   r16RoadTrimMaxX: 147,
   r16RoadPaintMinX: 134,
   r16RoadPaintMaxX: 148,
-  r2EastTrailStartY: 82
+  r2EastTrailStartY: 82,
+  celadonGymFenceMinX: 149,
+  celadonGymFenceEastX: 158,
+  celadonGymFenceY: 163,
+  celadonGymFenceGapX: 150,
+  celadonGymFenceSouthStartY: 164,
+  celadonGymFenceSouthEndY: 170,
+  r9FenceX: 249,
+  r9FenceNorthStartY: 72,
+  r9FenceNorthEndY: 76,
+  r9FenceSouthStartY: 79,
+  r9FenceSouthEndY: 80,
+  r2EastBoulderX: 104,
+  r2EastBoulderY: 83
 } as const;
-
-const CUTTABLE_TREE = 'poke_tree_cuttable.png';
 
 const WHITE_FENCE_H = 'poke_fence_white_h_mid.png';
 const WHITE_FENCE_V_LEFT = 'poke_fence_white_v_left.png';
@@ -897,7 +908,7 @@ function placeUndergroundPortalHouse(
           height: h,
           doorX,
           doorY,
-          prefabFile: 'house_pewter_slate.png'
+          prefabFile: 'underground_path_entrance.png'
         }
       ],
       props: [{ type: 'signpost', x: spec.x + w, y: doorY, prefabFile: WOOD_SIGN }],
@@ -1067,17 +1078,13 @@ function dressRoute16FlyHouse(ctx: KantoTerrainFeatureContext): void {
     T.r16SnorlaxY
   );
 
-  // Hermetic white-picket north boundary fence sealing the entire Fly House detour behind a Cut tree.
+  // Hermetic white-picket north boundary fence sealing the entire Fly House detour behind a
+  // dynamic HM01 Cut obstacle anchored on `kanto_r16_fly_house_bld.gate` at (144, 152).
   // Keep cells within 3 tiles of Celadon's west border (x >= 145) sealed with boulders instead of
   // wilderness fences to satisfy Golden Rule 23 (zero double fence frames adjacent to cities).
   for (let x: number = T.r16DetourMinX; x <= T.r16DetourMaxX; x++) {
     if (x === T.r16DetourGapX) {
-      ctx.wildernessProps.push({
-        type: 'boulder',
-        x,
-        y: T.r16DetourFenceY,
-        prefabFile: CUTTABLE_TREE
-      });
+      continue;
     } else if (x >= T.r16CeladonBoulderStartX) {
       ctx.wildernessProps.push({
         type: 'boulder',
@@ -1164,7 +1171,14 @@ function dressRoute16FlyHouse(ctx: KantoTerrainFeatureContext): void {
           height: hh,
           doorX,
           doorY,
-          prefabFile: 'house_wood_flowers.png'
+          prefabFile: 'house_wood_flowers.png',
+          gate: {
+            mode: 'all',
+            conditions: [{ kind: 'hm', hmId: 'Corte' }],
+            blockMessage:
+              'Un arbusto bloquea el acceso a la Casa de Vuelo en Ruta 16. Necesitas MO01 Corte.',
+            obstaclePosition: { x: T.r16DetourGapX, y: T.r16DetourFenceY }
+          }
         }
       ],
       props: [{ type: 'signpost', x: hx + hw, y: doorY, prefabFile: WOOD_SIGN }],
@@ -1281,5 +1295,129 @@ export function applyKantoLandmarkUpgrades(ctx: KantoTerrainFeatureContext): boo
   dressSaffronUndergroundPaths(ctx);
   dressRoute16FlyHouse(ctx);
   dressRoute2EastHouses(ctx);
+  dressKantoCanonicalGateFencesAndBoulders(ctx);
+  connectVermilionPortDock(ctx);
   return ceruleanChanged || diglettChanged;
+}
+
+const MOSSY_BOULDER = 'poke_rock_boulder_mossy_1.png';
+
+function dressKantoCanonicalGateFencesAndBoulders(ctx: KantoTerrainFeatureContext): void {
+  const T = LANDMARK_TUNING;
+  // 1. Celadon Gym white-picket enclosure (x=149..158, y=163..170) with 1-tile Cut gap at (150, 163).
+  // Use `isManual: true` so the road sanitizer preserves `(158, 169)` & `(158, 170)` flush to the south hedge at y=171.
+  prunePropsInRect(
+    ctx.wildernessProps,
+    T.celadonGymFenceMinX,
+    T.celadonGymFenceEastX,
+    T.celadonGymFenceY,
+    T.celadonGymFenceY
+  );
+  prunePropsInRect(
+    ctx.wildernessProps,
+    T.celadonGymFenceEastX,
+    T.celadonGymFenceEastX,
+    T.celadonGymFenceSouthStartY,
+    T.celadonGymFenceSouthEndY
+  );
+  for (let x: number = T.celadonGymFenceMinX; x < T.celadonGymFenceEastX; x++) {
+    if (x === T.celadonGymFenceGapX) continue;
+    ctx.wildernessProps.push({
+      type: 'fence_h',
+      x,
+      y: T.celadonGymFenceY,
+      prefabFile: WHITE_FENCE_H,
+      isManual: true
+    });
+  }
+  ctx.wildernessProps.push({
+    type: 'fence_h',
+    x: T.celadonGymFenceEastX,
+    y: T.celadonGymFenceY,
+    prefabFile: WHITE_FENCE_TR,
+    isManual: true
+  });
+  for (let y: number = T.celadonGymFenceSouthStartY; y <= T.celadonGymFenceSouthEndY; y++) {
+    ctx.wildernessProps.push({
+      type: 'fence_v',
+      x: T.celadonGymFenceEastX,
+      y,
+      prefabFile: WHITE_FENCE_V_RIGHT,
+      isManual: true
+    });
+  }
+
+  // 2. Route 9 Entrance / East of Cerulean vertical white-picket fence flanking Cut tree at (249, 78)
+  prunePropsInRect(
+    ctx.wildernessProps,
+    T.r9FenceX,
+    T.r9FenceX,
+    T.r9FenceNorthStartY,
+    T.r9FenceNorthEndY
+  );
+  prunePropsInRect(
+    ctx.wildernessProps,
+    T.r9FenceX,
+    T.r9FenceX,
+    T.r9FenceSouthStartY,
+    T.r9FenceSouthEndY
+  );
+  for (let y: number = T.r9FenceNorthStartY; y <= T.r9FenceNorthEndY; y++) {
+    ctx.wildernessProps.push({
+      type: 'fence_v',
+      x: T.r9FenceX,
+      y,
+      prefabFile: WHITE_FENCE_V_LEFT
+    });
+  }
+  for (let y: number = T.r9FenceSouthStartY; y <= T.r9FenceSouthEndY; y++) {
+    ctx.wildernessProps.push({
+      type: 'fence_v',
+      x: T.r9FenceX,
+      y,
+      prefabFile: WHITE_FENCE_V_LEFT
+    });
+  }
+
+  // 3. Route 2 East mossy boulder flanking the south side of the Diglett's Cave Cut tree at (104, 82)
+  prunePropsInRect(
+    ctx.wildernessProps,
+    T.r2EastBoulderX,
+    T.r2EastBoulderX,
+    T.r2EastBoulderY,
+    T.r2EastBoulderY
+  );
+  ctx.wildernessProps.push({
+    type: 'boulder',
+    x: T.r2EastBoulderX,
+    y: T.r2EastBoulderY,
+    prefabFile: MOSSY_BOULDER
+  });
+}
+
+function connectVermilionPortDock(ctx: KantoTerrainFeatureContext): void {
+  const vermilion = ctx.bp.cities.find((c) => c.id === 'vermilion');
+  const portPoi = ctx.pois.find((p) => p.id === 'port_harbor_dock');
+  if (!vermilion || !portPoi) return;
+  const hasPortEdge = ctx.edges.some(
+    (e) =>
+      (e.fromNodeId === 'vermilion' && e.toNodeId === 'port_harbor_dock') ||
+      (e.fromNodeId === 'port_harbor_dock' && e.toNodeId === 'vermilion')
+  );
+  if (hasPortEdge) return;
+
+  const anchorX = vermilion.box.x + (vermilion.gateways.south ?? Math.floor(vermilion.box.w / 2));
+  const anchorY = vermilion.box.y + vermilion.box.h;
+  ctx.edges.push({
+    id: 'kanto_vermilion_port_link',
+    name: 'Puerto Carmín (S.S. Anne)',
+    fromNodeId: 'vermilion',
+    toNodeId: 'port_harbor_dock',
+    routeType: 'secondary',
+    distance: Math.max(4, Math.abs(portPoi.gridY - anchorY) + Math.abs(portPoi.gridX - anchorX)),
+    waypoints: [
+      { x: anchorX, y: anchorY },
+      { x: portPoi.gridX + 3, y: portPoi.gridY }
+    ]
+  });
 }

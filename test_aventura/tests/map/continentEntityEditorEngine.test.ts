@@ -61,7 +61,7 @@ describe('Universal Continent Entity Editor, Layers, Stamper & Persistence', () 
 
   it('hits trees, NPCs, buildings, and respects layer locks and visibility', () => {
     const store = useRegionalContinentStudioStore();
-    store.mapDimension = 128;
+    store.mapDimension = 256;
     store.executeGenerationNow();
 
     const world = getStoreWorld(store);
@@ -108,7 +108,7 @@ describe('Universal Continent Entity Editor, Layers, Stamper & Persistence', () 
 
   it('moves, duplicates, rotates, and deletes trees and NPCs with bounded dirty rects', () => {
     const store = useRegionalContinentStudioStore();
-    store.mapDimension = 128;
+    store.mapDimension = 256;
     store.executeGenerationNow();
 
     const world = getStoreWorld(store);
@@ -151,7 +151,7 @@ describe('Universal Continent Entity Editor, Layers, Stamper & Persistence', () 
 
   it('supports unified Undo/Redo on stamped & moved entities without bumping fullRenderVersion and persists via JSON', () => {
     const store = useRegionalContinentStudioStore();
-    store.mapDimension = 128;
+    store.mapDimension = 256;
     store.executeGenerationNow();
 
     const fullVerBefore = store.fullRenderVersion;
@@ -268,7 +268,7 @@ describe('Universal Continent Entity Editor, Layers, Stamper & Persistence', () 
 
   it('stamps with flipX/flipY, flips selected entities on X and Y, and restores flip state via Undo/Redo', () => {
     const store = useRegionalContinentStudioStore();
-    store.mapDimension = 128;
+    store.mapDimension = 256;
     store.executeGenerationNow();
 
     const fullVerBefore = store.fullRenderVersion;

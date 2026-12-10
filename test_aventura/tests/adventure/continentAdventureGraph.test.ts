@@ -14,6 +14,7 @@ import {
   resolveAdventureMapKey,
   resolveAdventureNodeLocationBoxes
 } from '../../logic/adventure/continentAdventureGraph.ts';
+import { buildDefaultGateContext } from '../../logic/adventure/routeGateEvaluator.ts';
 import { buildCanonicalRegionMap } from '../../logic/map/continent/canonicalRegionPresets.ts';
 import {
   parseProjectJson,
@@ -29,6 +30,9 @@ function createInventory(
   return {
     Corte: false,
     Surf: false,
+    Fuerza: false,
+    Torbellino: false,
+    Cascada: false,
     Flauta: false,
     Medallas: false,
     Vuelo: false,
@@ -118,8 +122,15 @@ describe('Continent Adventure Graph & Real-Road Compiler', () => {
       expect(allowedResult.routes.some((r) => !r.isFly && r.waterRatio > 0)).toBe(true);
       expect(allowedResult.routes.some((r) => r.isFly)).toBe(true);
 
-      // Vermilion -> Lavender / Fuchsia bridge routes must not require Surf
-      const bridgeResult = findAdventureRoutes(graph, 'vermilion', 'fuchsia', noSurf, allIds);
+      // Vermilion -> Lavender / Fuchsia bridge routes must not require Surf (only Pokéflauta for Snorlax)
+      const noSurfWithFlute = createInventory({ Bicicleta: true, Surf: false, Flauta: true });
+      const bridgeResult = findAdventureRoutes(
+        graph,
+        'vermilion',
+        'fuchsia',
+        noSurfWithFlute,
+        allIds
+      );
       expect(bridgeResult.routes.length).toBeGreaterThanOrEqual(1);
     });
 
@@ -230,9 +241,20 @@ describe('Continent Adventure Graph & Real-Road Compiler', () => {
       expect(r1NeighborIds.has('pallet')).toBe(true);
       expect(r1NeighborIds.has('viridian')).toBe(true);
 
-      // Cerulean -> Saffron must pass smoothly through gate_saffron_north with Ruta 5 stop in between
+      // Cerulean -> Saffron must pass smoothly through gate_saffron_north once guard has tea/water
       const allIds = new Set(graph.nodes.map((n) => n.id));
-      const r5Plan = findAdventureRoutes(graph, 'cerulean', 'saffron', createInventory(), allIds);
+      const saffronGateCtx = {
+        ...buildDefaultGateContext(createInventory()),
+        storyFlags: new Set(['guardia_azafran_agua'] as const)
+      };
+      const r5Plan = findAdventureRoutes(
+        graph,
+        'cerulean',
+        'saffron',
+        saffronGateCtx.inventory,
+        allIds,
+        saffronGateCtx
+      );
       expect(r5Plan.routes.length).toBeGreaterThanOrEqual(1);
       expect(r5Plan.routes[0]!.nodeIds.some((id) => id.includes('kanto_r5'))).toBe(true);
 
@@ -275,13 +297,13 @@ describe('Continent Adventure Graph & Real-Road Compiler', () => {
     });
   });
 
-  describe('Procedural 128x128 World Integration', () => {
+  describe('Procedural 256x256 World Integration', () => {
     it('picks deterministic start POI and compiles valid legs on procedural worlds', () => {
-      const world = generateParcelBoxWorld({ seed: 2026, size: 128 });
+      const world = generateParcelBoxWorld({ seed: 2026, size: 256 });
       const graph = buildAdventureWorldGraph({
         mapKey: resolveAdventureMapKey({
           seed: 2026,
-          dimension: 128,
+          dimension: 256,
           projectName: 'Procedural 2026'
         }),
         continent: world.continent,

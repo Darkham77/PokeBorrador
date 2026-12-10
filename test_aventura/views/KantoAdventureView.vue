@@ -32,6 +32,7 @@ import AdventureLocationHud from '../components/adventure/AdventureLocationHud.v
 import AdventureMapSelector from '../components/adventure/AdventureMapSelector.vue';
 import AdventureWorldCanvas from '../components/adventure/AdventureWorldCanvas.vue';
 import { CANVAS_TILE_SIZE } from '../config/studioConstants.ts';
+import { resolveSafePlayerSkinId, type PlayerSkinId } from '../data/adventure/playerSkins.ts';
 import {
   buildAdventureWorldGraph,
   compileAdventureTravelLegs,
@@ -43,24 +44,33 @@ import {
   getAdjacentAdventureButtons,
   pickNextWildHuntStep,
   resolveAdventureMapKey,
-  resolveCenteredRoutePixelPoints
+  resolveCenteredRoutePixelPoints,
+  resolveLiveNodeWildHuntState,
+  type LiveNodeWildHuntState
 } from '../logic/adventure/continentAdventureGraph.ts';
 import {
-  projectWorldToScreen,
+  projectPlayerVisualCenterToScreen,
   type HudCameraState,
   type HudViewportBounds,
+  type PlayerSpriteScreenMetrics,
   type ScreenPoint
 } from '../logic/adventure/hudOrbitPosition.ts';
 import {
-  preloadAllPlayerSprites,
+  preloadPlayerSkinSprites,
   resolvePlayerIdleFrame,
   resolvePlayerMotionMode,
-  resolvePlayerSpriteScale,
-  resolvePlayerSpriteUrl,
+  resolvePlayerSpriteFrame,
   resolvePlayerStepFrame,
   type PlayerMotionMode,
   type SpriteFrameIndex
 } from '../logic/adventure/playerSpriteAnimator.ts';
+import { evaluateRouteGate } from '../logic/adventure/routeGateEvaluator.ts';
+import {
+  buildActiveObstacleBlockedTileKeys,
+  resolveActiveRouteGateObstacles,
+  type DynamicGateObstacle
+} from '../logic/adventure/routeGateObstacleResolver.ts';
+import { computePlayerBeaconScale } from '../logic/map/canvasLodTileRasterizer.ts';
 import { useRegionalContinentStudioStore } from '../stores/continentStudioStore.ts';
 import {
   createSandboxAdventurePlayerAdapter,
@@ -84,11 +94,18 @@ import {
   type WildHuntEncounterEvent
 } from '../types/adventure/continentAdventureTypes.ts';
 import type {
+  AdventureGateContext,
+  RouteGateDayPhase,
+  RouteGateKeyItemId,
+  RouteGateStoryFlagId
+} from '../types/adventure/routeGateTypes.ts';
+import type {
   RouteWaypoint,
   SpriteFacingDirection,
   TravelTerrainMode
 } from '../types/map/poiTypes.ts';
 
+const BASE_PLAYER_BEACON_SPRITE_PX = 44;
 const HALF_TILE_PX = CANVAS_TILE_SIZE / 2;
 const PARKED_CAMERA_ZOOM_DESKTOP = 1.25;
 const PARKED_CAMERA_ZOOM_MOBILE = 0.92;
@@ -107,6 +124,8 @@ const GATE_INTERIOR_DURATION_RATIO = 0.7;
 const HUNT_ENCOUNTER_SIGNAL_INTERVAL_STEPS = 4;
 const IN_CAVE_HUNT_STEP_DURATION_SEC = 0.42;
 const IN_CAVE_PULSE_MIN_OPACITY = 0.58;
+const FISHING_CAST_WAIT_SEC = 2.4;
+const FISHING_BITE_FLASH_SEC = 0.65;
 const IN_CAVE_FACING_CYCLE: readonly SpriteFacingDirection[] = ['down', 'left', 'up', 'right'];
 
 const props = defineProps<{
@@ -157,6 +176,44 @@ const playerInventory = computed<AdventureInventoryState>(
 const activeCompanion = computed<AdventureCompanionId>(
   () => playerAdapter.value.activeCompanion.value
 );
+const activeSkin = computed<PlayerSkinId>(() => playerAdapter.value.activeSkin.value);
+const playerBadgeCount = computed<number>(() => playerAdapter.value.badgeCount.value);
+const playerKeyItems = computed<ReadonlySet<RouteGateKeyItemId>>(
+  () => playerAdapter.value.keyItems.value
+);
+const playerStoryFlags = computed<ReadonlySet<RouteGateStoryFlagId>>(
+  () => playerAdapter.value.storyFlags.value
+);
+const hasFishingRod = computed<boolean>(() => playerKeyItems.value.has('cana_pescar'));
+const currentDayPhase = ref<RouteGateDayPhase>('day');
+
+const activeGateContext = computed<AdventureGateContext>(() => ({
+  inventory: playerInventory.value,
+  badgeCount: playerBadgeCount.value,
+  keyItems: playerKeyItems.value,
+  storyFlags: playerStoryFlags.value,
+  dayPhase: currentDayPhase.value
+}));
+
+const EMPTY_OBSTACLE_BLOCKED_KEYS: ReadonlySet<number> = new Set();
+
+const activeGateObstacles = computed<readonly DynamicGateObstacle[]>(() =>
+  resolveActiveRouteGateObstacles(worldGraph.value, activeGateContext.value, store.pois)
+);
+
+const activeObstacleBlockedKeys = computed<ReadonlySet<number>>(() => {
+  const graph = worldGraph.value;
+  if (!graph || activeGateObstacles.value.length === 0) return EMPTY_OBSTACLE_BLOCKED_KEYS;
+  return buildActiveObstacleBlockedTileKeys(
+    activeGateObstacles.value,
+    graph.widthTiles,
+    graph.heightTiles
+  );
+});
+
+function handleGateObstacleClick(obstacle: DynamicGateObstacle): void {
+  showActionAlert(`🔒 ${obstacle.reason}`);
+}
 const currentNodeId = ref<DisplayText>('');
 const discoveredNodeIds = ref<DisplayText[]>([]);
 const currentSwarmNodeId = ref<DisplayText | null>(null);
@@ -167,6 +224,12 @@ const isHunting = ref<boolean>(false);
 const activeHuntSurface = ref<AdventureHuntSurface | null>(null);
 const isStoppingHunt = ref<boolean>(false);
 const huntStepsCount = ref<number>(0);
+const fishingBobberWorldPos = ref<{ readonly x: number; readonly y: number } | null>(null);
+const isFishingBite = ref<boolean>(false);
+const isActivelyFishing = computed<boolean>(
+  () =>
+    isHunting.value && activeHuntSurface.value === 'fishing' && fishingBobberWorldPos.value !== null
+);
 const isPlanning = ref<boolean>(false);
 const isParked = ref<boolean>(true);
 const isFogActive = ref<boolean>(false);
@@ -177,10 +240,6 @@ const playerPixelX = ref<number>(0);
 const playerPixelY = ref<number>(0);
 const playerOpacity = ref<number>(1);
 const liveCameraState = ref<HudCameraState | null>(null);
-
-const playerScreenPos = computed<ScreenPoint | null>(() =>
-  projectWorldToScreen(playerPixelX.value, playerPixelY.value, liveCameraState.value)
-);
 
 const hudViewportBounds = computed<HudViewportBounds | null>(() => {
   const cam = liveCameraState.value;
@@ -208,6 +267,9 @@ const dayNightOverlayColor = ref<string>('transparent');
 
 let activeTravelTimeline: gsap.core.Timeline | null = null;
 let activeHuntTween: gsap.core.Tween | null = null;
+let fishingCastTimer: gsap.core.Tween | null = null;
+let fishingBiteTimer: gsap.core.Tween | null = null;
+let activeFishingWaterTile: RouteWaypoint | null = null;
 let currentHuntTile: RouteWaypoint | null = null;
 let previousHuntTile: RouteWaypoint | null = null;
 let huntCumulativeDistancePx = 0;
@@ -254,6 +316,15 @@ const currentNodeObj = computed<AdventureWorldNode | null>(() => {
   return worldGraph.value?.nodesById.get(currentNodeId.value) ?? null;
 });
 
+const liveWildHuntState = computed<LiveNodeWildHuntState | null>(() => {
+  const graph = worldGraph.value;
+  const node = currentNodeObj.value;
+  if (!graph || !node) return null;
+  return resolveLiveNodeWildHuntState(graph, node, activeGateObstacles.value, {
+    allowSurf: playerInventory.value.Surf
+  });
+});
+
 const selectedPlanRoute = computed<AdventurePlannedRoute | null>(() => {
   return plannedRoutes.value[selectedPlanIndex.value] ?? null;
 });
@@ -273,7 +344,8 @@ const adjacentButtons = computed<readonly AdventureAdjacentButtonInfo[]>(() => {
     worldGraph.value,
     currentNodeId.value,
     discoveredSet.value,
-    playerInventory.value
+    playerInventory.value,
+    activeGateContext.value
   );
 });
 
@@ -290,6 +362,40 @@ const isSurfing = computed<boolean>(() => {
 const isFlying = computed<boolean>(() => {
   return Boolean(isMoving.value && selectedPlanRoute.value?.isFly);
 });
+
+const activePlayerMotionMode = computed<PlayerMotionMode>(() =>
+  resolvePlayerMotionMode({
+    isHunting: isHunting.value,
+    isMoving: isMoving.value,
+    isFlying: isFlying.value,
+    isSurfing: isSurfing.value,
+    hasBike: playerInventory.value.Bicicleta
+  })
+);
+
+const playerVisualMetrics = computed<PlayerSpriteScreenMetrics | null>(() => {
+  const cam = liveCameraState.value;
+  if (!cam) return null;
+  const frame = resolvePlayerSpriteFrame(
+    activeSkin.value,
+    activePlayerMotionMode.value,
+    playerDirection.value,
+    walkFrame.value
+  );
+  const beaconScale = computePlayerBeaconScale(cam.zoom, BASE_PLAYER_BEACON_SPRITE_PX);
+  return projectPlayerVisualCenterToScreen(
+    playerPixelX.value,
+    playerPixelY.value,
+    cam,
+    frame.viewportWidthPx,
+    frame.viewportHeightPx,
+    beaconScale
+  );
+});
+
+const playerScreenPos = computed<ScreenPoint | null>(
+  () => playerVisualMetrics.value?.center ?? null
+);
 
 const companionSpriteUrl = computed<string>(() => {
   if (activeCompanion.value === 'none') return '';
@@ -491,7 +597,8 @@ function planTravel(targetId: DisplayText): void {
     currentNodeId.value,
     targetId,
     playerInventory.value,
-    discoveredSet.value
+    discoveredSet.value,
+    activeGateContext.value
   );
 
   if (search.routes.length === 0) {
@@ -562,14 +669,8 @@ function syncAnimatedSpriteFrame(
   }
 
   if (followCamera) {
-    const spriteSrc = resolvePlayerSpriteUrl(mode, direction, nextFrame);
-    worldCanvasRef.value?.followWorldPoint(
-      x,
-      y,
-      opacity,
-      spriteSrc,
-      resolvePlayerSpriteScale(mode)
-    );
+    const spriteFrame = resolvePlayerSpriteFrame(activeSkin.value, mode, direction, nextFrame);
+    worldCanvasRef.value?.followWorldPoint(x, y, opacity, spriteFrame);
   }
 }
 
@@ -582,7 +683,6 @@ function appendGatePassLeg(
   exitDirection: SpriteFacingDirection
 ): void {
   const mode = resolveLegMotionMode(leg);
-  const spriteScale = resolvePlayerSpriteScale(mode);
   const glideDuration = Math.max(
     GATE_MIN_INTERIOR_GLIDE_SEC,
     leg.durationSec * GATE_INTERIOR_DURATION_RATIO
@@ -601,14 +701,13 @@ function appendGatePassLeg(
     onUpdate: () => {
       playerOpacity.value = proxy.opacity;
       if (followCamera) {
-        const spriteSrc = resolvePlayerSpriteUrl(mode, leg.direction, walkFrame.value);
-        worldCanvasRef.value?.followWorldPoint(
-          proxy.x,
-          proxy.y,
-          proxy.opacity,
-          spriteSrc,
-          spriteScale
+        const spriteFrame = resolvePlayerSpriteFrame(
+          activeSkin.value,
+          mode,
+          leg.direction,
+          walkFrame.value
         );
+        worldCanvasRef.value?.followWorldPoint(proxy.x, proxy.y, proxy.opacity, spriteFrame);
       }
     }
   });
@@ -642,14 +741,13 @@ function appendGatePassLeg(
     onUpdate: () => {
       playerOpacity.value = proxy.opacity;
       if (followCamera) {
-        const spriteSrc = resolvePlayerSpriteUrl(mode, exitDirection, walkFrame.value);
-        worldCanvasRef.value?.followWorldPoint(
-          proxy.x,
-          proxy.y,
-          proxy.opacity,
-          spriteSrc,
-          spriteScale
+        const spriteFrame = resolvePlayerSpriteFrame(
+          activeSkin.value,
+          mode,
+          exitDirection,
+          walkFrame.value
         );
+        worldCanvasRef.value?.followWorldPoint(proxy.x, proxy.y, proxy.opacity, spriteFrame);
       }
     },
     onComplete: () => {
@@ -767,14 +865,13 @@ function appendLegToTimeline(
       if (followCamera) {
         const startFrame = resolvePlayerStepFrame(legMode, tracker.distancePx);
         walkFrame.value = startFrame;
-        const spriteSrc = resolvePlayerSpriteUrl(legMode, leg.direction, startFrame);
-        worldCanvasRef.value?.followWorldPoint(
-          proxy.x,
-          proxy.y,
-          proxy.opacity,
-          spriteSrc,
-          resolvePlayerSpriteScale(legMode)
+        const spriteFrame = resolvePlayerSpriteFrame(
+          activeSkin.value,
+          legMode,
+          leg.direction,
+          startFrame
         );
+        worldCanvasRef.value?.followWorldPoint(proxy.x, proxy.y, proxy.opacity, spriteFrame);
       }
     },
     onUpdate: () => {
@@ -886,7 +983,8 @@ function travelToAdjacent(targetId: DisplayText): void {
     currentNodeId.value,
     targetId,
     playerInventory.value,
-    discoveredSet.value
+    discoveredSet.value,
+    activeGateContext.value
   );
   const direct = search.routes.find((r) => !r.isFly) ?? search.routes[0];
   if (!direct) {
@@ -926,7 +1024,8 @@ function finishHuntAndReturnToRoad(): void {
 
   const returnPlan = compileWildHuntReturnPlan(graph, node, currentHuntTile, {
     allowSurf: playerInventory.value.Surf,
-    hasBike: playerInventory.value.Bicicleta
+    hasBike: playerInventory.value.Bicicleta,
+    blockedTileKeys: activeObstacleBlockedKeys.value
   });
   if (returnPlan.legs.length === 0) {
     abortActiveHunt();
@@ -966,12 +1065,18 @@ function runNextWildHuntPatrolStep(): void {
     return;
   }
 
+  const liveHunt = liveWildHuntState.value;
   const nextTile = pickNextWildHuntStep(
     node,
     surface,
     currentHuntTile,
     previousHuntTile,
-    huntStepsCount.value
+    huntStepsCount.value,
+    {
+      blockedTileKeys: activeObstacleBlockedKeys.value,
+      widthTiles: worldGraph.value?.widthTiles,
+      tilesOverride: surface === 'water' ? liveHunt?.waterHuntTiles : liveHunt?.tallGrassTiles
+    }
   );
   if (!nextTile) {
     finishHuntAndReturnToRoad();
@@ -1001,14 +1106,13 @@ function runNextWildHuntPatrolStep(): void {
     onStart: () => {
       const startFrame = resolvePlayerStepFrame(patrolMode, tracker.distancePx);
       walkFrame.value = startFrame;
-      const spriteSrc = resolvePlayerSpriteUrl(patrolMode, facing, startFrame);
-      worldCanvasRef.value?.followWorldPoint(
-        proxy.x,
-        proxy.y,
-        1,
-        spriteSrc,
-        resolvePlayerSpriteScale(patrolMode)
+      const spriteFrame = resolvePlayerSpriteFrame(
+        activeSkin.value,
+        patrolMode,
+        facing,
+        startFrame
       );
+      worldCanvasRef.value?.followWorldPoint(proxy.x, proxy.y, 1, spriteFrame);
     },
     onUpdate: () => {
       syncAnimatedSpriteFrame(tracker, proxy.x, proxy.y, 1, patrolMode, facing, true);
@@ -1058,7 +1162,6 @@ function runNextInCaveHuntPulseStep(): void {
   const patrolMode: PlayerMotionMode = surface === 'water' ? 'surf' : 'walk';
   const facing = IN_CAVE_FACING_CYCLE[huntStepsCount.value % IN_CAVE_FACING_CYCLE.length]!;
   const stepFrame = resolvePlayerStepFrame(patrolMode, (huntStepsCount.value + 1) * HALF_TILE_PX);
-  const spriteScale = resolvePlayerSpriteScale(patrolMode);
   const proxy = { phase: 0 };
 
   activeTravelTerrain.value = surface === 'water' ? 'water' : 'land';
@@ -1074,14 +1177,8 @@ function runNextInCaveHuntPulseStep(): void {
       playerPixelX.value = node.pixelX;
       playerPixelY.value = node.pixelY;
       playerOpacity.value = pulseOpacity;
-      const spriteSrc = resolvePlayerSpriteUrl(patrolMode, facing, stepFrame);
-      worldCanvasRef.value?.followWorldPoint(
-        node.pixelX,
-        node.pixelY,
-        pulseOpacity,
-        spriteSrc,
-        spriteScale
-      );
+      const spriteFrame = resolvePlayerSpriteFrame(activeSkin.value, patrolMode, facing, stepFrame);
+      worldCanvasRef.value?.followWorldPoint(node.pixelX, node.pixelY, pulseOpacity, spriteFrame);
     },
     onComplete: () => {
       activeHuntTween = null;
@@ -1110,6 +1207,60 @@ function runNextInCaveHuntPulseStep(): void {
   });
 }
 
+function clearFishingTimers(): void {
+  fishingCastTimer?.kill();
+  fishingCastTimer = null;
+  fishingBiteTimer?.kill();
+  fishingBiteTimer = null;
+  fishingBobberWorldPos.value = null;
+  isFishingBite.value = false;
+  activeFishingWaterTile = null;
+}
+
+function runNextFishingCastCycle(): void {
+  const node = currentNodeObj.value;
+  const waterTile = activeFishingWaterTile;
+  if (!isHunting.value || activeHuntSurface.value !== 'fishing' || !node || !waterTile) return;
+  if (isStoppingHunt.value) {
+    clearFishingTimers();
+    finishHuntAndReturnToRoad();
+    return;
+  }
+
+  fishingBobberWorldPos.value = {
+    x: waterTile.x * CANVAS_TILE_SIZE + HALF_TILE_PX,
+    y: waterTile.y * CANVAS_TILE_SIZE + HALF_TILE_PX
+  };
+  isFishingBite.value = false;
+  setStatus('Pescando en la orilla...', true);
+
+  fishingCastTimer = gsap.delayedCall(FISHING_CAST_WAIT_SEC, () => {
+    fishingCastTimer = null;
+    if (!isHunting.value || isStoppingHunt.value || activeHuntSurface.value !== 'fishing') return;
+
+    isFishingBite.value = true;
+    huntStepsCount.value += 1;
+    setStatus('¡Algo ha picado!', true);
+
+    const encounterPayload: WildHuntEncounterEvent = {
+      routeNodeId: node.id,
+      routeName: node.name,
+      surface: 'fishing',
+      tileX: waterTile.x,
+      tileY: waterTile.y,
+      stepsTaken: huntStepsCount.value
+    };
+    emit('wild-hunt-encounter', encounterPayload);
+    void playerAdapter.value.onWildHuntEncounter(encounterPayload);
+
+    fishingBiteTimer = gsap.delayedCall(FISHING_BITE_FLASH_SEC, () => {
+      fishingBiteTimer = null;
+      isFishingBite.value = false;
+      runNextFishingCastCycle();
+    });
+  });
+}
+
 function startWildHunt(surface: AdventureHuntSurface): void {
   const graph = worldGraph.value;
   const node = currentNodeObj.value;
@@ -1119,26 +1270,48 @@ function startWildHunt(surface: AdventureHuntSurface): void {
     showActionAlert('🌊 Necesitas la MO Surf para cazar Pokémon acuáticos.');
     return;
   }
+  if (surface === 'fishing' && !hasFishingRod.value) {
+    showActionAlert('🎣 Necesitas la Caña de Pescar en tu equipo para pescar.');
+    return;
+  }
 
-  const entryPlan = compileWildHuntEntryPlan(graph, node, surface, {
-    allowSurf: playerInventory.value.Surf,
-    hasBike: playerInventory.value.Bicicleta
-  });
+  const liveHunt = liveWildHuntState.value;
+  if (surface === 'tall_grass' && liveHunt?.blockedTallGrassReason) {
+    showActionAlert(`🔒 ${liveHunt.blockedTallGrassReason}`);
+    return;
+  }
+  if ((surface === 'water' || surface === 'fishing') && liveHunt?.blockedWaterReason) {
+    showActionAlert(`🔒 ${liveHunt.blockedWaterReason}`);
+    return;
+  }
+
+  const isCaveNode = isCaveDungeonNode(node);
   const canHuntInCave =
-    !entryPlan &&
-    isCaveDungeonNode(node) &&
-    (surface === 'water' ? node.hasWaterHunt : node.hasTallGrass);
+    isCaveNode &&
+    (surface === 'water' || surface === 'fishing' ? node.hasWaterHunt : node.hasTallGrass);
+  const entryPlan = canHuntInCave
+    ? null
+    : compileWildHuntEntryPlan(graph, node, surface, {
+        allowSurf: playerInventory.value.Surf,
+        hasBike: playerInventory.value.Bicicleta,
+        blockedTileKeys: activeObstacleBlockedKeys.value,
+        tallGrassTilesOverride: liveHunt?.tallGrassTiles,
+        waterHuntTilesOverride: liveHunt?.waterHuntTiles
+      });
 
   if (!entryPlan && !canHuntInCave) {
     showActionAlert(
-      surface === 'water'
-        ? '🌊 No hay agua navegable accesible en esta zona.'
-        : '🌿 No hay hierba alta accesible en esta zona.'
+      surface === 'fishing'
+        ? '🎣 No hay una orilla con agua accesible para pescar en esta zona.'
+        : surface === 'water'
+          ? '🌊 No hay agua navegable accesible en esta zona.'
+          : '🌿 No hay hierba alta accesible en esta zona.'
     );
     return;
   }
 
   cancelPlanning();
+  clearFishingTimers();
   isParked.value = false;
   isHunting.value = true;
   activeHuntSurface.value = surface;
@@ -1150,16 +1323,60 @@ function startWildHunt(surface: AdventureHuntSurface): void {
   activeTravelTerrain.value = node.isOnWater || surface === 'water' ? 'water' : 'land';
 
   if (canHuntInCave) {
-    setStatus(surface === 'water' ? 'Surfeando en cueva...' : 'Cazando en la cueva...', true);
+    setStatus(
+      surface === 'fishing'
+        ? 'Pescando en la cueva...'
+        : surface === 'water'
+          ? 'Surfeando en cueva...'
+          : 'Cazando en la cueva...',
+      true
+    );
     runNextInCaveHuntPulseStep();
     return;
   }
 
-  setStatus(surface === 'water' ? 'Cazando en agua (Surf)...' : 'Cazando en hierba alta...', true);
+  setStatus(
+    surface === 'fishing'
+      ? 'Acercándose al agua...'
+      : surface === 'water'
+        ? 'Cazando en agua (Surf)...'
+        : 'Cazando en hierba alta...',
+    true
+  );
+
+  const beginAfterApproach = (): void => {
+    currentHuntTile = entryPlan?.targetTile ?? null;
+    if (isStoppingHunt.value) {
+      clearFishingTimers();
+      finishHuntAndReturnToRoad();
+      return;
+    }
+    if (surface === 'fishing' && entryPlan?.waterTile) {
+      activeFishingWaterTile = entryPlan.waterTile;
+      const facing = entryPlan.facing ?? 'down';
+      const fishMode: PlayerMotionMode = node.isOnWater ? 'surf' : 'walk';
+      activeTravelTerrain.value = node.isOnWater ? 'water' : 'land';
+      playerDirection.value = facing;
+      walkFrame.value = resolvePlayerIdleFrame(fishMode);
+      const standX = entryPlan.targetTile.x * CANVAS_TILE_SIZE + HALF_TILE_PX;
+      const standY = entryPlan.targetTile.y * CANVAS_TILE_SIZE + HALF_TILE_PX;
+      playerPixelX.value = standX;
+      playerPixelY.value = standY;
+      const idleFrame = resolvePlayerSpriteFrame(
+        activeSkin.value,
+        fishMode,
+        facing,
+        walkFrame.value
+      );
+      worldCanvasRef.value?.followWorldPoint(standX, standY, 1, idleFrame);
+      runNextFishingCastCycle();
+      return;
+    }
+    runNextWildHuntPatrolStep();
+  };
 
   if (!entryPlan || entryPlan.legs.length === 0) {
-    currentHuntTile = entryPlan?.targetTile ?? null;
-    runNextWildHuntPatrolStep();
+    beginAfterApproach();
     return;
   }
 
@@ -1177,12 +1394,7 @@ function startWildHunt(surface: AdventureHuntSurface): void {
     onComplete: () => {
       activeTravelTimeline = null;
       huntCumulativeDistancePx = animTracker.distancePx;
-      currentHuntTile = entryPlan.targetTile;
-      if (isStoppingHunt.value) {
-        finishHuntAndReturnToRoad();
-      } else {
-        runNextWildHuntPatrolStep();
-      }
+      beginAfterApproach();
     }
   });
   appendLegListToTimeline(tl, proxy, entryPlan.legs, true, animTracker);
@@ -1192,6 +1404,7 @@ function startWildHunt(surface: AdventureHuntSurface): void {
 function stopWildHunt(): void {
   if (!isHunting.value || isStoppingHunt.value) return;
   isStoppingHunt.value = true;
+  clearFishingTimers();
   setStatus('Volviendo al camino...', true);
   if (!activeHuntTween && !activeTravelTimeline) {
     finishHuntAndReturnToRoad();
@@ -1238,6 +1451,15 @@ function executeUndergroundWarp(hotspot: AdventureBuildingHotspot): void {
 
 function handleBuildingInteraction(event: BuildingInteractionEvent): void {
   const hotspot = activeBuildingHotspotsById.value.get(event.buildingId);
+  if (hotspot?.gate) {
+    const gateVerdict = evaluateRouteGate(hotspot.gate, activeGateContext.value);
+    if (!gateVerdict.allowed) {
+      showActionAlert(
+        `🔒 ${gateVerdict.reason ?? 'Este lugar está bloqueado por requisitos de progresión.'}`
+      );
+      return;
+    }
+  }
   if (hotspot?.requiresHm && !playerInventory.value[hotspot.requiresHm]) {
     const blockedMsg =
       hotspot.requiresHm === 'Corte'
@@ -1257,6 +1479,24 @@ function setCompanion(companionRaw: string): void {
   const next: AdventureCompanionId = isAdventureCompanionId(companionRaw) ? companionRaw : 'none';
   playerAdapter.value.setCompanion(next);
   updatePlayerIdleFrame();
+}
+
+function setSkin(skinRaw: PlayerSkinId): void {
+  const next = resolveSafePlayerSkinId(skinRaw);
+  playerAdapter.value.setSkin(next);
+  void preloadPlayerSkinSprites(next);
+}
+
+function setBadgeCount(count: number): void {
+  playerAdapter.value.setBadgeCount(count);
+}
+
+function toggleKeyItem(itemId: RouteGateKeyItemId): void {
+  playerAdapter.value.toggleKeyItem(itemId);
+}
+
+function toggleStoryFlag(flagId: RouteGateStoryFlagId): void {
+  playerAdapter.value.toggleStoryFlag(flagId);
 }
 
 function updateInventory(itemRaw: string, value: boolean): void {
@@ -1291,6 +1531,9 @@ function debugGiveAllMOs(): void {
   playerAdapter.value.setAllInventoryFlags({
     Corte: true,
     Surf: true,
+    Fuerza: true,
+    Torbellino: true,
+    Cascada: true,
     Flauta: true,
     Medallas: true,
     Vuelo: true,
@@ -1355,7 +1598,7 @@ watch(
 );
 
 onMounted(() => {
-  void preloadAllPlayerSprites();
+  void preloadPlayerSkinSprites(activeSkin.value);
   updateDayNightCycle();
   scheduleDayNightTick();
   if (!store.continentMap && !store.isGenerating) {
@@ -1374,6 +1617,7 @@ onDeactivated(() => {
 onUnmounted(() => {
   isViewActive.value = false;
   cachedWorldGraph = null;
+  clearFishingTimers();
   abortActiveTravel();
   dayNightTimer?.kill();
   dayNightTimer = null;
@@ -1457,6 +1701,7 @@ onUnmounted(() => {
       :player-pixel-x="playerPixelX"
       :player-pixel-y="playerPixelY"
       :player-opacity="playerOpacity"
+      :active-skin="activeSkin"
       :active-companion="activeCompanion"
       :companion-sprite-url="companionSpriteUrl"
       :planned-routes="plannedRoutes"
@@ -1464,8 +1709,13 @@ onUnmounted(() => {
       :building-hotspots="activeBuildingHotspots"
       :day-night-overlay-color="dayNightOverlayColor"
       :is-fog-active="isFogActive"
+      :is-fishing="isActivelyFishing"
+      :fishing-bobber-world-pos="fishingBobberWorldPos"
+      :is-fishing-bite="isFishingBite"
+      :gate-obstacles="activeGateObstacles"
       @select-poi="planTravel"
       @building-interact="handleBuildingInteraction"
+      @gate-obstacle-click="handleGateObstacleClick"
       @focus-player="returnToCurrentLocation"
       @user-pan-start="handleUserPanStart"
       @camera-change="handleCameraChange"
@@ -1516,12 +1766,20 @@ onUnmounted(() => {
       :building-hotspots="activeBuildingHotspots"
       :visible="isParked && !isMoving && !isPlanning && !isHunting"
       :has-surf="playerInventory.Surf"
+      :has-fishing-rod="hasFishingRod"
+      :has-tall-grass-override="liveWildHuntState?.hasTallGrass"
+      :has-water-hunt-override="liveWildHuntState?.hasWaterHunt"
+      :tall-grass-blocked-reason="liveWildHuntState?.blockedTallGrassReason ?? null"
+      :water-blocked-reason="liveWildHuntState?.blockedWaterReason ?? null"
       :is-hunting="isHunting"
       :active-hunt-surface="activeHuntSurface"
       :is-stopping-hunt="isStoppingHunt"
       :hunt-steps-count="huntStepsCount"
       :player-screen-pos="playerScreenPos"
       :viewport-bounds="hudViewportBounds"
+      :camera-zoom="liveCameraState?.zoom ?? null"
+      :player-half-width-px="playerVisualMetrics?.halfWidthPx ?? null"
+      :player-half-height-px="playerVisualMetrics?.halfHeightPx ?? null"
       @explore="exploreZone"
       @hunt-wild="startWildHunt"
       @stop-hunt="stopWildHunt"
@@ -1679,10 +1937,18 @@ onUnmounted(() => {
     <!-- Inventory Modal -->
     <AdventureInventoryModal
       :show="showInventoryModal"
+      :active-skin="activeSkin"
       :active-companion="activeCompanion"
       :player-inventory="playerInventory"
+      :badge-count="playerBadgeCount"
+      :key-items="playerKeyItems"
+      :story-flags="playerStoryFlags"
+      @update-skin="setSkin"
       @update-companion="setCompanion"
       @update-inventory="updateInventory"
+      @update-badge-count="setBadgeCount"
+      @toggle-key-item="toggleKeyItem"
+      @toggle-story-flag="toggleStoryFlag"
       @close="toggleInventoryModal"
     />
 

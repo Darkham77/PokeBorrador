@@ -9,6 +9,7 @@ import {
   findAdventureRoutes,
   resolveAdventureMapKey
 } from '../../logic/adventure/continentAdventureGraph.ts';
+import { buildDefaultGateContext } from '../../logic/adventure/routeGateEvaluator.ts';
 import { resolveRouteGatePortalGeometry } from '../../logic/map/canvasLandmarkRenderer.ts';
 import { buildCanonicalRegionMap } from '../../logic/map/continent/canonicalRegionPresets.ts';
 import { getPoiMosaicRects } from '../../logic/map/parcelBoxMosaicEngine.ts';
@@ -120,10 +121,10 @@ describe('WorldNavigationGrid Global Multi-Region Collision Invariants', () => {
     expect(res.ledgeReverseViolations).toEqual([]);
   });
 
-  it('guarantees zero building or maritime-rock crossings on procedural 128x128 worlds', () => {
-    const world = generateParcelBoxWorld({ seed: 2026, size: 128 });
+  it('guarantees zero building or maritime-rock crossings on procedural 256x256 worlds', () => {
+    const world = generateParcelBoxWorld({ seed: 314, size: 256 });
     const graph = buildAdventureWorldGraph({
-      mapKey: resolveAdventureMapKey({ seed: 2026, dimension: 128, projectName: 'Proc2026' }),
+      mapKey: resolveAdventureMapKey({ seed: 314, dimension: 256, projectName: 'Proc314' }),
       continent: world.continent,
       pois: world.pois,
       routes: world.routeNetwork.edges,
@@ -173,6 +174,9 @@ describe('WorldNavigationGrid Global Multi-Region Collision Invariants', () => {
     const fullInv: AdventureInventoryState = {
       Corte: true,
       Surf: true,
+      Fuerza: true,
+      Torbellino: true,
+      Cascada: true,
       Flauta: true,
       Medallas: true,
       Vuelo: false,
@@ -187,11 +191,15 @@ describe('WorldNavigationGrid Global Multi-Region Collision Invariants', () => {
       ['vermilion', 'fuchsia']
     ] as const;
 
+    const fullGateCtx = {
+      ...buildDefaultGateContext(fullInv),
+      storyFlags: new Set(['guardia_azafran_agua'] as const)
+    };
     const offCenterLegs: string[] = [];
     let checkedStraightRoadTiles = 0;
 
     for (const [fromId, toId] of pairs) {
-      const search = findAdventureRoutes(graph, fromId, toId, fullInv, allIds);
+      const search = findAdventureRoutes(graph, fromId, toId, fullInv, allIds, fullGateCtx);
       const route = search.routes.find((r) => !r.isFly);
       expect(route).toBeDefined();
       const compiled = compileAdventureTravelLegs(graph, route!, true);
@@ -346,6 +354,9 @@ describe('WorldNavigationGrid Global Multi-Region Collision Invariants', () => {
         const inv: AdventureInventoryState = {
           Corte: true,
           Surf: true,
+          Fuerza: true,
+          Torbellino: true,
+          Cascada: true,
           Flauta: true,
           Medallas: true,
           Vuelo: false,
@@ -398,14 +409,12 @@ describe('WorldNavigationGrid Global Multi-Region Collision Invariants', () => {
     }
   });
 
-  it('enforces playable mosaic boxes, forbids water_deep surfing, and blocks ALL props/vignettes/obstacles/NPCs across Kanto, Johto & 128x128 procedural worlds', () => {
+  it('enforces playable mosaic boxes, forbids water_deep surfing, and blocks ALL props/vignettes/obstacles/NPCs across Kanto, Johto & 256x256 procedural worlds', () => {
     assertMultiWorldNavigationInvariants([
       { kind: 'preset', label: 'kanto', presetId: 'kanto' },
       { kind: 'preset', label: 'johto', presetId: 'johto' },
-      { kind: 'proc', label: 'proc_128_101', seed: 101, size: 128 },
-      { kind: 'proc', label: 'proc_128_2026', seed: 2026, size: 128 },
-      { kind: 'proc', label: 'proc_128_4099', seed: 4099, size: 128 },
-      { kind: 'proc', label: 'proc_128_7777', seed: 7777, size: 128 }
+      { kind: 'proc', label: 'proc_256_101', seed: 101, size: 256 },
+      { kind: 'proc', label: 'proc_256_2026', seed: 2026, size: 256 }
     ]);
   });
 
@@ -430,7 +439,7 @@ type MultiWorldSpec =
       readonly kind: 'proc';
       readonly label: string;
       readonly seed: number;
-      readonly size: 128 | 256 | 400;
+      readonly size: 256 | 400;
     };
 
 function assertMultiWorldNavigationInvariants(cases: readonly MultiWorldSpec[]): void {
@@ -444,6 +453,9 @@ function assertMultiWorldNavigationInvariants(cases: readonly MultiWorldSpec[]):
   const fullInv: AdventureInventoryState = {
     Corte: true,
     Surf: true,
+    Fuerza: true,
+    Torbellino: true,
+    Cascada: true,
     Flauta: true,
     Medallas: true,
     Vuelo: false,

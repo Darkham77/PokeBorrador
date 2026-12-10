@@ -14,9 +14,6 @@ function isPointInsideRects(x: number, y: number, rects: readonly ParcelBoxRect[
 
 describe('Block 9: Continuous Orthogonal Box Mosaic & Flush Adjacency', () => {
   const TEST_WORLDS = [
-    { size: 128 as const, seed: 42 },
-    { size: 128 as const, seed: 100 },
-    { size: 128 as const, seed: 777 },
     { size: 256 as const, seed: 42 },
     { size: 256 as const, seed: 100 },
     { size: 256 as const, seed: 777 },
@@ -62,7 +59,7 @@ describe('Block 9: Continuous Orthogonal Box Mosaic & Flush Adjacency', () => {
       ).toBe(0);
 
       // Zero tiny route segment rectangles
-      const minRouteDim = size === 128 ? 8 : 10;
+      const minRouteDim = 10;
       for (const edge of world.routeNetwork.edges) {
         if (edge.isTransitCaveWarp) continue;
         const boxes = edge.parcelBoxes ?? [];
@@ -591,7 +588,6 @@ describe('Block 9: Continuous Orthogonal Box Mosaic & Flush Adjacency', () => {
 
   it('9.11 enforces Vermilion City coastal rock aesthetic: clean poke_water_rocks_calm boulders on water_deep, zero 4-connected rock walls, and zero lake/river rocks', () => {
     const checkWorlds = [
-      { size: 128 as const, seed: 42 },
       { size: 256 as const, seed: 42 },
       { size: 400 as const, seed: 2026 }
     ] as const;

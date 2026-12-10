@@ -15,6 +15,9 @@ function createInventory(
   return {
     Corte: true,
     Surf: true,
+    Fuerza: true,
+    Torbellino: true,
+    Cascada: true,
     Flauta: true,
     Medallas: true,
     Vuelo: false,

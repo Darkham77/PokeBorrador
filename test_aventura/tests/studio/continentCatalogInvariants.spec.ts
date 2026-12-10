@@ -35,7 +35,7 @@ import type {
   StampAssetSpec
 } from '../../types/map/studioEditorTypes.ts';
 
-const TEST_MAP_DIM = 128 as const;
+const TEST_MAP_DIM = 256 as const;
 const FAR_STAMP_X = 100 as const;
 const FAR_STAMP_Y = 100 as const;
 const DIRTY_PAD_MIN = 6 as const;

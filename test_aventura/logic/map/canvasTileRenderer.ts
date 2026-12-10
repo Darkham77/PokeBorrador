@@ -219,6 +219,8 @@ export interface BuildMapBlitOptions {
   readonly bounds?: DirtyTileBounds;
   readonly manualPathGrid?: readonly (readonly boolean[])[];
   readonly layerVisibility?: MapLayerVisibilityRecord;
+  /** `false` hides the procedural summit boulders (FireRed-faithful plain plateaus). */
+  readonly summitRubble?: boolean;
 }
 
 type AreaReservationFn = (bx: number, by: number, bw: number, bh: number) => void;

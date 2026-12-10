@@ -26,11 +26,13 @@ Poké Vicio Development Team.
 
 - [`audit_item_assets.ts`](./audit_item_assets.ts): Compares database items against physical images in `public/assets/sprites/` to ensure zero missing assets (`npm run assets:audit:items`).
 - [`audit_item_sprite_collisions.ts`](./audit_item_sprite_collisions.ts): Scans `items.json` to detect duplicate sprite usages across items and emits structured warnings.
+- [`compile_official_kanto_map.ts`](./compile_official_kanto_map.ts): Compiles `test_aventura/assets/raw/kanto_full_official.png` + `officialKantoTileSemantics.ts` into the 410x400 binary collision grid `kanto_official_grid.bin` plus the per-tile visual material grid `kanto_official_material.bin` (`classifyOfficialTileMaterial`) and the unique tile id grid `kanto_official_tile_ids.bin` (little-endian Uint16, first-occurrence order), and verifies directed BFS corridor reachability. Run with `node --experimental-strip-types scripts/assets/compile_official_kanto_map.ts`.
 - [`convert_and_sync_item_sprites.ts`](./convert_and_sync_item_sprites.ts): Item sprite conversion and JSON path synchronization (`npm run assets:convert:items`).
 - [`convert_assets.ts`](./convert_assets.ts): Zero-config, multi-core WebP conversion pipeline reading `_raw-assets` and generating asset databases (`npm run assets:convert`).
 - [`download_assets.ts`](./download_assets.ts): Downloads missing official sprites from CDN/Bulbapedia/Serebii (`npm run assets:download [items | pokemon | all]`).
 - [`download_badges.ts`](./download_badges.ts): Downloads gym badge illustrations and maps them into raw assets directory.
 - [`download_ranked_medals.ts`](./download_ranked_medals.ts): Downloads the 6 official rank medals from Bulbapedia Archives into `_raw-assets/public/assets/sprites/ranked_medals/` (`npm run assets:download:medals`).
+- [`extract_official_kanto_tiles.ts`](./extract_official_kanto_tiles.ts): Offline FNV-1a 64-bit RGB tile extractor for `kanto_full_official.png` generating numbered visual contact sheets and frequency indices in `scratch/`.
 - [`fetch_sprites.ts`](./fetch_sprites.ts): Batch sprite downloader fetching animated and static Pokemon battle sprites.
 - [`generate_test_aventura_asset_index.ts`](./generate_test_aventura_asset_index.ts): Native Node.js CLI compiling `test_aventura/assets/canon/` and `raw/` sheets into SSoT catalogs (`npm run studio:index-assets`).
 - [`init_shadow_overrides.ts`](./init_shadow_overrides.ts): Initializes baseline shadow override configurations for sprite rendering.

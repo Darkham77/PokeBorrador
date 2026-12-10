@@ -124,7 +124,7 @@ describe('useRegionalContinentStudioStore', () => {
 
   it('executes generation and populates domain state with zero-copy buffer', () => {
     const store = useRegionalContinentStudioStore();
-    store.mapDimension = 128; // Fast generation for unit test
+    store.mapDimension = 256; // Fast generation for unit test
 
     store.executeGenerationNow();
 
@@ -132,13 +132,13 @@ describe('useRegionalContinentStudioStore', () => {
     expect(store.pois.length).toBeGreaterThan(0);
     expect(store.routes.length).toBeGreaterThan(0);
     expect(store.rawPreviewBuffer).toBeDefined();
-    expect(store.rawPreviewBuffer!.byteLength).toBe(128 * 128 * 4);
+    expect(store.rawPreviewBuffer!.byteLength).toBe(256 * 256 * 4);
     expect(store.isGenerating).toBe(false);
   });
 
   it('updates visual position at 60 FPS during drag without mutating grid data (Directive 3)', () => {
     const store = useRegionalContinentStudioStore();
-    store.mapDimension = 128;
+    store.mapDimension = 256;
     store.executeGenerationNow();
 
     const firstPoi = store.pois[0]!;
@@ -167,7 +167,7 @@ describe('useRegionalContinentStudioStore', () => {
   describe('Block A Store Upgrades: Delta Undo, No-Op Suppression, Defect Inspector & Stroke Cancel', () => {
     it('suppresses undo stack growth when a healing stroke produces zero mutations', () => {
       const store = useRegionalContinentStudioStore();
-      store.mapDimension = 128;
+      store.mapDimension = 256;
       store.executeGenerationNow();
 
       // First heal entire map so (2, 2) neighborhood has 0 defects
@@ -184,7 +184,7 @@ describe('useRegionalContinentStudioStore', () => {
 
     it('records compact DirtyRectHistoryDelta and restores wilderness + bridgeGrid across undo/redo without bumping fullRenderVersion', () => {
       const store = useRegionalContinentStudioStore();
-      store.mapDimension = 128;
+      store.mapDimension = 256;
       store.executeGenerationNow();
 
       const continent = store.continentMap!;
@@ -240,7 +240,7 @@ describe('useRegionalContinentStudioStore', () => {
 
     it('retains defectRecords, filters by domain, and emits cameraFocusRequest on stepToDefect', () => {
       const store = useRegionalContinentStudioStore();
-      store.mapDimension = 128;
+      store.mapDimension = 256;
       store.executeGenerationNow();
 
       const continent = store.continentMap!;
@@ -275,7 +275,7 @@ describe('useRegionalContinentStudioStore', () => {
 
     it('rolls back uncommitted mutations on cancelActiveBrushStroke without touching undo history', () => {
       const store = useRegionalContinentStudioStore();
-      store.mapDimension = 128;
+      store.mapDimension = 256;
       store.executeGenerationNow();
 
       const continent = store.continentMap!;
@@ -297,7 +297,7 @@ describe('useRegionalContinentStudioStore', () => {
 
     it('heals all domains across the entire map on healEntireMapDefects even when healingBrushDomain is filtered to mountain', () => {
       const store = useRegionalContinentStudioStore();
-      store.mapDimension = 128;
+      store.mapDimension = 256;
       store.executeGenerationNow();
       expect(store.detectedDefectCount).toBe(0);
 
@@ -332,17 +332,62 @@ describe('useRegionalContinentStudioStore', () => {
       const store = useRegionalContinentStudioStore();
       expect(store.climateArchetype).toBe('auto');
 
-      store.mapDimension = 128;
+      store.mapDimension = 256;
       store.seed = 2026;
       store.climateArchetype = 'emerald_woodland';
       store.executeGenerationNow();
 
-      expect(store.continentMap?.width).toBe(128);
-      expect(store.continentMap?.height).toBe(128);
+      expect(store.continentMap?.width).toBe(256);
+      expect(store.continentMap?.height).toBe(256);
       expect(store.detectedDefectCount).toBe(0);
       const portDock = store.pois.find((p) => p.id === 'port_harbor_dock');
       expect(portDock).toBeDefined();
       expect(portDock!.footprint).toEqual({ width: 7, height: 6 });
+    });
+  });
+
+  describe('Route connection creation, deletion, undo/redo, and persistence', () => {
+    it('adds and deletes POI route connections with full undo/redo and duplicate rejection', () => {
+      const store = useRegionalContinentStudioStore();
+      store.mapDimension = 256;
+      store.executeGenerationNow();
+
+      expect(store.routes.length).toBeGreaterThan(0);
+      const initialRouteCount = store.routes.length;
+      const targetRoute = store.routes[0]!;
+
+      // Delete existing route and verify undo/redo restores & re-deletes it
+      store.deleteRouteById(targetRoute.id);
+      expect(store.routes).toHaveLength(initialRouteCount - 1);
+      expect(store.routes.some((r) => r.id === targetRoute.id)).toBe(false);
+      expect(store.canUndo).toBe(true);
+
+      store.undo();
+      expect(store.routes).toHaveLength(initialRouteCount);
+      expect(store.routes.some((r) => r.id === targetRoute.id)).toBe(true);
+
+      store.redo();
+      expect(store.routes).toHaveLength(initialRouteCount - 1);
+
+      // Re-add the connection between the same two POIs
+      const created = store.addRouteConnection(targetRoute.fromNodeId, targetRoute.toNodeId, {
+        name: 'Camino Restaurado',
+        routeType: 'road'
+      });
+      expect(created).not.toBeNull();
+      expect(created!.name).toBe('Camino Restaurado');
+      expect(store.routes).toHaveLength(initialRouteCount);
+
+      // Duplicate & self-loop connections are rejected
+      expect(store.addRouteConnection(targetRoute.toNodeId, targetRoute.fromNodeId)).toBeNull();
+      expect(store.addRouteConnection(targetRoute.fromNodeId, targetRoute.fromNodeId)).toBeNull();
+
+      // Undo removes the newly added connection; redo brings it back
+      store.undo();
+      expect(store.routes).toHaveLength(initialRouteCount - 1);
+      store.redo();
+      expect(store.routes).toHaveLength(initialRouteCount);
+      expect(store.routes.some((r) => r.id === created!.id)).toBe(true);
     });
   });
 });

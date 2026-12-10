@@ -4,7 +4,10 @@ import { describe, it } from 'vitest';
 
 import {
   computeDirectionalOrbitPositions,
+  ORBIT_BUTTONS_MIN_ZOOM,
+  projectPlayerVisualCenterToScreen,
   projectWorldToScreen,
+  shouldShowOrbitTravelButtons,
   type HudCameraState,
   type HudViewportBounds
 } from '../../logic/adventure/hudOrbitPosition.ts';
@@ -240,6 +243,69 @@ describe('hudOrbitPosition (Option 3 Pokédex Tactile Plates)', () => {
       assert.ok(orbit.S.top + 28 <= safeBottom);
       assert.ok(orbit.N.top - 28 >= safeTop);
       assert.ok(orbit.N.top < orbit.S.top);
+    });
+
+    it('projects Red true visual center accounting for -65% anchor and active walk (48px) vs bike (64px) cell height', () => {
+      const camera: HudCameraState = {
+        panX: 140,
+        panY: 80,
+        zoom: 2,
+        viewportLeft: 0,
+        viewportTop: 70,
+        viewportWidth: 1280,
+        viewportHeight: 720
+      };
+      // Anchor screen point = (940, 790)
+      const walkMetrics = projectPlayerVisualCenterToScreen(400, 320, camera, 48, 48, 1);
+      assert.ok(walkMetrics !== null);
+      assert.strictEqual(walkMetrics.center.x, 940);
+      // bottomOffset = 0.35 * 48 = 16.8; visualCenterOffset = 16.8 - 24 = -7.2; * 2 = -14.4
+      assert.ok(Math.abs(walkMetrics.center.y - (790 - 14.4)) < 1e-6);
+      assert.strictEqual(walkMetrics.halfWidthPx, 48);
+      assert.strictEqual(walkMetrics.halfHeightPx, 48);
+
+      const bikeMetrics = projectPlayerVisualCenterToScreen(400, 320, camera, 64, 64, 1);
+      assert.ok(bikeMetrics !== null);
+      // visualCenterOffset = 16.8 - 32 = -15.2; * 2 = -30.4
+      assert.ok(Math.abs(bikeMetrics.center.y - (790 - 30.4)) < 1e-6);
+      assert.strictEqual(bikeMetrics.halfWidthPx, 64);
+      assert.strictEqual(bikeMetrics.halfHeightPx, 64);
+    });
+
+    it('expands N/S/W/E offsets dynamically at high zoom so buttons stay symmetric and clear of Red sprite', () => {
+      const center = { x: 640, y: 400 };
+      const highZoomHalfH = 80; // e.g. 64px bike sprite at zoom 2.5
+      const highZoomHalfW = 80;
+      const orbit = computeDirectionalOrbitPositions({
+        playerScreenPos: center,
+        viewportBounds: desktopViewport,
+        spriteHalfWidthPx: highZoomHalfW,
+        spriteHalfHeightPx: highZoomHalfH
+      });
+
+      const northGap = center.y - orbit.N.top;
+      const southGap = orbit.S.top - center.y;
+      const westGap = center.x - orbit.W.left;
+      const eastGap = orbit.E.left - center.x;
+
+      assert.strictEqual(northGap, southGap);
+      assert.strictEqual(westGap, eastGap);
+      assert.ok(
+        northGap > highZoomHalfH,
+        `Expected N gap (${northGap}) > spriteHalfH (${highZoomHalfH})`
+      );
+      assert.ok(
+        westGap > highZoomHalfW,
+        `Expected W gap (${westGap}) > spriteHalfW (${highZoomHalfW})`
+      );
+    });
+
+    it('hides orbit travel buttons below ORBIT_BUTTONS_MIN_ZOOM and shows them at or above threshold', () => {
+      assert.strictEqual(shouldShowOrbitTravelButtons(ORBIT_BUTTONS_MIN_ZOOM - 0.01), false);
+      assert.strictEqual(shouldShowOrbitTravelButtons(0.25), false);
+      assert.strictEqual(shouldShowOrbitTravelButtons(ORBIT_BUTTONS_MIN_ZOOM), true);
+      assert.strictEqual(shouldShowOrbitTravelButtons(1.25), true);
+      assert.strictEqual(shouldShowOrbitTravelButtons(null), true);
     });
   });
 });

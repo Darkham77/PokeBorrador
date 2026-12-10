@@ -11,6 +11,8 @@
 
 import type { AssetUri, DisplayText } from '@francogp/auditor';
 
+import type { FishingOverrideMode } from '../adventure/continentAdventureTypes.ts';
+import type { RouteGateRule } from '../adventure/routeGateTypes.ts';
 import type { UrbanScale } from './continentTypes.ts';
 
 export const POI_TYPES = [
@@ -136,6 +138,7 @@ export interface UrbanBuildingPlacement {
   readonly flipY?: boolean;
   readonly rotationDeg?: AssetRotationDeg;
   readonly isManual?: boolean;
+  readonly gate?: RouteGateRule;
 }
 
 export type SettlementBuilding = UrbanBuildingPlacement;
@@ -307,6 +310,7 @@ export interface POINode {
   readonly urbanGenome?: UrbanGenome;
   readonly parcelBox?: ParcelBoxRect;
   readonly parcelBoxes?: readonly ParcelBoxRect[];
+  readonly fishingOverride?: FishingOverrideMode;
 }
 
 export interface RouteWaypoint {
@@ -321,6 +325,7 @@ export interface RouteEdge {
   readonly toNodeId: DisplayText;
   readonly routeType: RouteType;
   readonly distance: number;
+  readonly anchor?: RouteWaypoint;
   readonly waypoints: readonly RouteWaypoint[];
   readonly branchWaypoints?: readonly RouteWaypoint[];
   readonly parcelBoxes?: readonly ParcelBoxRect[];
@@ -330,6 +335,9 @@ export interface RouteEdge {
   readonly isSeaRoute?: boolean;
   readonly routeNumber?: number; // Sequential numbering for primary chain edges (1, 2, 3...)
   readonly isTransitCaveWarp?: boolean;
+  readonly isOneWayForward?: boolean;
+  readonly gate?: RouteGateRule;
+  readonly fishingOverride?: FishingOverrideMode;
 }
 
 export interface RegionalSettlementNetwork {

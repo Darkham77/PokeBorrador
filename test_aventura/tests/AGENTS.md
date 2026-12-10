@@ -15,7 +15,7 @@ Game Prototyping / Adventure Suite.
 
 ## Key Files
 
-(No top-level code files)
+- [`officialKantoWorld.test.ts`](./officialKantoWorld.test.ts): End-to-end verification suite for the official 410x400 FireRed Kanto world (grid invariants, full graph pathfinding, progression gates, wild hunt/fishing/surfing reachability, clickable building hotspots, dual-portal caves, and NPC placement safety).
 
 ## Work Guidance
 

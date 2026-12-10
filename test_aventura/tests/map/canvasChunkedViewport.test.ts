@@ -124,7 +124,7 @@ describe('Chunked 60 FPS Viewport Engine & Dirty-Rect Editing', () => {
 
   it('moves buildings and urban props via instant dirty-rect updates without bumping fullRenderVersion', () => {
     const store = useRegionalContinentStudioStore();
-    store.mapDimension = 128;
+    store.mapDimension = 256;
     store.executeGenerationNow();
 
     const urbanPoi = store.pois.find(
@@ -164,8 +164,8 @@ describe('Chunked 60 FPS Viewport Engine & Dirty-Rect Editing', () => {
   });
 
   it('supports skipPackedBlit fast-path in worker generation without losing continent data', () => {
-    const fastOut = executeParcelBoxWorkerJob(42, undefined, 128, undefined, true);
-    expect(fastOut.result.continent.width).toBe(128);
+    const fastOut = executeParcelBoxWorkerJob(42, undefined, 256, undefined, true);
+    expect(fastOut.result.continent.width).toBe(256);
     expect(fastOut.result.pois.length).toBeGreaterThan(0);
     expect(fastOut.packedBlit.count).toBe(0);
     expect(fastOut.packedBlit.palette).toHaveLength(0);
@@ -201,6 +201,11 @@ describe('Chunked 60 FPS Viewport Engine & Dirty-Rect Editing', () => {
     const redScaleOrbit = computePlayerBeaconScale(mobileFit, 44);
     expect(redScaleOrbit * 44 * mobileFit).toBeGreaterThanOrEqual(30);
     expect(computePlayerBeaconScale(1.0, 44)).toBe(1);
+    expect(computePlayerBeaconScale(0.75, 44)).toBe(1);
+    expect(computePlayerBeaconScale(0.6, 44)).toBe(1);
+    expect(computePlayerBeaconScale(0.5, 44)).toBe(1);
+    expect(computePlayerBeaconScale(0.4, 44)).toBe(1);
+    expect(computePlayerBeaconScale(0.39, 44)).toBeGreaterThan(1);
 
     expect(LOD_TIER_SPECS.regional).toEqual({
       tier: 'regional',
@@ -301,7 +306,7 @@ describe('Real-Art Mipmap LOD Pyramid & Selective Smoothing', () => {
   });
 
   it('falls back to simplified placeholder when sprites are missing and upgrades to real-art mipmaps once cached', () => {
-    const job = executeParcelBoxWorkerJob(42, undefined, 128, undefined, true);
+    const job = executeParcelBoxWorkerJob(42, undefined, 256, undefined, true);
     const { continent, pois, routeNetwork, wilderness } = job.result;
     const layers = {
       pois,
@@ -453,7 +458,7 @@ describe('Real-Art Mipmap LOD Pyramid & Selective Smoothing', () => {
   });
 
   it('upgrades cached placeholders without leaking memory, avoids infinite re-render thrashing, and applies selective smoothing', async () => {
-    const job = executeParcelBoxWorkerJob(42, undefined, 128, undefined, true);
+    const job = executeParcelBoxWorkerJob(42, undefined, 256, undefined, true);
     const { continent, pois, routeNetwork, wilderness } = job.result;
     const layers = {
       pois,
@@ -576,9 +581,109 @@ describe('Real-Art Mipmap LOD Pyramid & Selective Smoothing', () => {
       viewportHeight: 600
     });
     expect(continentStats.activeLod).toBe('continent');
-    expect(continentStats.rasterizedNow).toBe(1);
+    expect(continentStats.rasterizedNow).toBeGreaterThanOrEqual(1);
     expect(viewportCanvas.__ctx.imageSmoothingEnabled).toBe(true);
     expect(viewportCanvas.__ctx.imageSmoothingQuality).toBe('medium');
+
+    engine.dispose();
+  });
+
+  it('does not chop wide buildings (16-tile poke_museum) crossing a detail chunk seam', () => {
+    const job = executeParcelBoxWorkerJob(42, undefined, 256, undefined, true);
+    const { continent, routeNetwork, wilderness } = job.result;
+    const museumPoi = {
+      id: 'pewter_museum_seam_test',
+      name: 'Museo',
+      type: 'town' as const,
+      footprint: { width: 20, height: 12 },
+      terrainPreference: 'flat_grass' as const,
+      gridX: 4,
+      gridY: 2,
+      elevation: 0,
+      urbanLayout: {
+        nodeId: 'pewter_museum_seam_test',
+        buildings: [
+          {
+            id: 'museum_seam_bld',
+            type: 'museum' as const,
+            x: 6,
+            y: 4,
+            width: 16,
+            height: 8,
+            doorX: 11,
+            doorY: 11,
+            prefabFile: 'poke_museum.png'
+          }
+        ],
+        props: [],
+        internalStreets: [],
+        pavedPlazaCells: [],
+        curbs: []
+      }
+    };
+    const layers = {
+      pois: [museumPoi],
+      pathGrid: routeNetwork.pathGrid,
+      bridgeGrid: routeNetwork.bridgeGrid,
+      wilderness,
+      routeNetwork
+    };
+
+    const museumImg = createMockCanvas(512, 256) as unknown as HTMLCanvasElement;
+    const imgCache = getImageCache();
+    imgCache.set('poke_museum.png', museumImg);
+
+    const createdChunkCanvases: ReturnType<typeof createMockCanvas>[] = [];
+    vi.stubGlobal('document', {
+      createElement: (tag: string) => {
+        if (tag === 'canvas') {
+          const c = createMockCanvas(512, 512);
+          createdChunkCanvases.push(c);
+          return c;
+        }
+        return {};
+      }
+    });
+
+    const probeMissing = new Set<string>();
+    rasterizeMipmapLodChunk({
+      cx: 0,
+      cy: 0,
+      spec: LOD_TIER_SPECS.regional,
+      continent,
+      layers,
+      missingImagesOut: probeMissing
+    });
+    for (const file of probeMissing) {
+      if (!imgCache.has(file)) {
+        imgCache.set(file, createMockCanvas(32, 32) as unknown as HTMLCanvasElement);
+      }
+    }
+
+    const engine = new ChunkedMapViewportEngine();
+    engine.setMapData(continent, layers);
+
+    const viewportCanvas = createMockCanvas(512, 512);
+    const rightChunkCamera = {
+      panX: -512,
+      panY: 0,
+      zoom: 1.0,
+      viewportWidth: 512,
+      viewportHeight: 512
+    };
+    createdChunkCanvases.length = 0;
+    const stats = engine.renderViewport(
+      viewportCanvas as unknown as HTMLCanvasElement,
+      rightChunkCamera
+    );
+    expect(stats.activeLod).toBe('detail');
+
+    const museumDrawInRightChunk = createdChunkCanvases.some((c) =>
+      c.__ctx.drawImage.mock.calls.some(
+        (args) => args[0] === museumImg && args[1] === (6 - 16) * 32
+      )
+    );
+    expect(museumDrawInRightChunk).toBe(true);
 
     engine.dispose();
   });

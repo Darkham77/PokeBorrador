@@ -34,7 +34,7 @@ import { useRegionalContinentStudioStore } from '../../stores/continentStudioSto
 import type { AssetRotationDeg } from '../../types/map/canonicalAssetTypes.ts';
 import type { EditableEntityWorld, StampAssetSpec } from '../../types/map/studioEditorTypes.ts';
 
-const TEST_MAP_DIM = 128 as const;
+const TEST_MAP_DIM = 256 as const;
 const FAR_BUILDING_X = 80 as const;
 const FAR_BUILDING_Y = 80 as const;
 const DIRTY_PAD = 6 as const;

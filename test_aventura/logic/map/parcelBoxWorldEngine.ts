@@ -106,8 +106,10 @@ import {
 } from './parcelClimateProfiles.ts';
 import { buildFreeParcelRegion } from './parcelFreeLayout256.ts';
 import {
+  assertRegionalSettlementAndGymInvariants,
   FREE_LAYOUT_SCALE_CONFIGS,
-  isFreeLayoutWorldSize,
+  normalizeParcelWorldSize,
+  PARCEL_SIZE_MEDIUM,
   type ParcelBoxWorldSize
 } from './parcelFreeLayoutScale.ts';
 import { composeParcelWorldNpcs } from './parcelNpcComposer.ts';
@@ -119,7 +121,6 @@ import {
   sculptSecondaryOceanicIslets
 } from './parcelOceanicIslets.ts';
 import {
-  buildParcelRegionBlueprint,
   createParcelRng,
   PARCEL_LEAGUE_STYLES,
   REGION_MACRO_ARCHETYPES,
@@ -165,8 +166,6 @@ import type {
 
 export { PARCEL_LEAGUE_STYLES, REGION_CLIMATE_ARCHETYPES, REGION_MACRO_ARCHETYPES };
 export type { ParcelLeagueStyle, RegionClimateArchetype, RegionMacroArchetype };
-
-const PARCEL_BOX_DEFAULT_SIZE: ParcelBoxWorldSize = 128;
 
 export interface ParcelBoxWorldOptions extends ParcelSliderOverrides {
   readonly seed?: number;
@@ -3352,14 +3351,29 @@ function clearOverlappingTreeTrunk(board: WorldOccupancyBoard, t: TreePlacement)
   }
 }
 
+function doesTreeOverlapMountainFoot(
+  tree: TreePlacement,
+  occupiedFootCells: readonly (readonly boolean[])[]
+): boolean {
+  for (let dy = 0; dy < tree.height; dy++) {
+    for (let dx = 0; dx < tree.width; dx++) {
+      if (occupiedFootCells[tree.y + dy]?.[tree.x + dx]) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
 function pruneOverlappingInternalTrees(
   board: WorldOccupancyBoard,
   extraInternalTrees: readonly TreePlacement[],
-  pathGrid: readonly (readonly boolean[])[]
+  pathGrid: readonly (readonly boolean[])[],
+  occupiedFootCells: readonly (readonly boolean[])[]
 ): TreePlacement[] {
   const valid: TreePlacement[] = [];
   for (const t of extraInternalTrees) {
-    if (doesTreeOverlapPath(t, pathGrid)) {
+    if (doesTreeOverlapPath(t, pathGrid) || doesTreeOverlapMountainFoot(t, occupiedFootCells)) {
       clearOverlappingTreeTrunk(board, t);
       continue;
     }
@@ -3380,7 +3394,12 @@ function fillWildernessWithEcologicalForest(
   const H = board.height;
   const autumnNoise = new SimplexNoise(seed + 777);
   const alpineNoise = new SimplexNoise(seed + 911);
-  const trees: TreePlacement[] = pruneOverlappingInternalTrees(board, extraInternalTrees, pathGrid);
+  const trees: TreePlacement[] = pruneOverlappingInternalTrees(
+    board,
+    extraInternalTrees,
+    pathGrid,
+    continent.resolvedMountain.occupiedFootCells
+  );
 
   const isNearPlayableBox = (x: number, y: number, radius: number): boolean => {
     for (let dy = -radius; dy <= radius; dy++) {
@@ -3614,7 +3633,8 @@ function placeParcelObstaclesAndVignettes(
   gatedRouteNumbers: ReadonlySet<number>,
   internalTrees: TreePlacement[],
   wildernessProps: WildernessPropPlacement[],
-  rng: () => number
+  rng: () => number,
+  skipProceduralRouteGates = false
 ): {
   readonly progressionObstacles: readonly ProgressionObstacle[];
   readonly microVignettes: readonly MicroVignette[];
@@ -3624,7 +3644,7 @@ function placeParcelObstaclesAndVignettes(
   const microVignettes: MicroVignette[] = [];
   const isXLarge400 = bp.width >= PARCEL_ENGINE_TUNING.xlargeMapSize;
   const isLarge256 = bp.width >= PARCEL_ENGINE_TUNING.largeMapSize;
-  const maxRouteGates = isXLarge400 ? 2 : 1;
+  const maxRouteGates = skipProceduralRouteGates ? 0 : isXLarge400 ? 2 : 1;
   const maxSecretAlcoves = isXLarge400 ? 2 : isLarge256 ? 2 : 1;
   const maxVignettes = isXLarge400
     ? PARCEL_ENGINE_TUNING.xlargeVignetteMax
@@ -3706,10 +3726,13 @@ function placeParcelObstaclesAndVignettes(
 
   // Try ranked Metroidvania plans (single cut-edge routes first, then 2-route late-game wing pairs)
   // until one real mainland zone/wing is cleanly sealed by natural pine + wooden-fence HM gates!
-  const metroidvaniaPlans = findMetroidvaniaHmGateRoutePlans({
-    bp,
-    eligibleRoutes: gateCandidates
-  });
+  const metroidvaniaPlans =
+    maxRouteGates > 0
+      ? findMetroidvaniaHmGateRoutePlans({
+          bp,
+          eligibleRoutes: gateCandidates
+        })
+      : [];
   let gatedWingComplete = false;
   for (const plan of metroidvaniaPlans) {
     if (gatedWingComplete || routeGateCount >= maxRouteGates) break;
@@ -5439,24 +5462,22 @@ function ensureCaveMouthRoadAlignment(
   }
 }
 
-const HARBOR_PIER_WING_EXTRA_H_SMALL = 2 as const;
 const HARBOR_PIER_WING_EXTRA_H_LARGE = 4 as const;
-const MOSAIC_OVERLAP_MIN_DIM_SMALL = 8 as const;
 const MOSAIC_OVERLAP_MIN_DIM_LARGE = 10 as const;
 
 function buildHarborPortWingBox(
   cityBox: RectBox,
-  portDockOrigin: { readonly x: number; readonly y: number },
-  size: ParcelBoxWorldSize
+  portDockOrigin: { readonly x: number; readonly y: number }
 ): ParcelBoxRect {
-  const extraH = isFreeLayoutWorldSize(size)
-    ? HARBOR_PIER_WING_EXTRA_H_LARGE
-    : HARBOR_PIER_WING_EXTRA_H_SMALL;
   return {
     x: portDockOrigin.x - 2,
     y: cityBox.y + cityBox.h,
     w: PARCEL_ENGINE_TUNING.portDockW + 4,
-    h: portDockOrigin.y + PARCEL_ENGINE_TUNING.portDockH + extraH - (cityBox.y + cityBox.h)
+    h:
+      portDockOrigin.y +
+      PARCEL_ENGINE_TUNING.portDockH +
+      HARBOR_PIER_WING_EXTRA_H_LARGE -
+      (cityBox.y + cityBox.h)
   };
 }
 
@@ -5518,18 +5539,15 @@ function resolveCaveRouteTargetNodeId(
 
 function preNormalizeBlueprintLandRoutes(
   bp: ParcelRegionBlueprint,
-  caveSites: readonly SculptedCaveSite[],
-  size: ParcelBoxWorldSize
+  caveSites: readonly SculptedCaveSite[]
 ): readonly ParcelRegionBlueprint['routes'][number][] {
   const W = bp.width;
   const H = bp.height;
-  const minDim = isFreeLayoutWorldSize(size)
-    ? MOSAIC_OVERLAP_MIN_DIM_LARGE
-    : MOSAIC_OVERLAP_MIN_DIM_SMALL;
+  const minDim = MOSAIC_OVERLAP_MIN_DIM_LARGE;
 
   const stubPois: POINode[] = [];
   for (const c of bp.cities) {
-    const wing = c.hasPort ? buildHarborPortWingBox(c.box, bp.portDockOrigin, size) : undefined;
+    const wing = c.hasPort ? buildHarborPortWingBox(c.box, bp.portDockOrigin) : undefined;
     stubPois.push({
       id: c.id,
       name: c.name,
@@ -5643,25 +5661,18 @@ function buildUrbanBuildingObstacleMask(
 export function generateParcelBoxWorld(
   options: ParcelBoxWorldOptions = {}
 ): RegionalGenerationPipelineResult {
-  const size: ParcelBoxWorldSize = options.size ?? PARCEL_BOX_DEFAULT_SIZE;
-  const W = size;
-  const H = size;
+  const size: ParcelBoxWorldSize = normalizeParcelWorldSize(options.size ?? PARCEL_SIZE_MEDIUM);
   const seed = options.seed ?? 100;
 
   // Step 1: Resolve Seed-Driven Regional Climate Profile & Build Free-Form Blueprint
   const profile = resolveRegionalClimateProfile(seed, options);
-  const bp = isFreeLayoutWorldSize(size)
-    ? buildFreeParcelRegion({
-        size,
-        seed,
-        explicitLeagueStyle: options.leagueStyle,
-        params: options,
-        precomputedProfile: profile
-      })
-    : buildParcelRegionBlueprint(W, H, seed, options.leagueStyle, options.archetype, {
-        allowBridges: options.allowBridges,
-        climateArchetype: options.climateArchetype
-      });
+  const bp = buildFreeParcelRegion({
+    size,
+    seed,
+    explicitLeagueStyle: options.leagueStyle,
+    params: options,
+    precomputedProfile: profile
+  });
 
   return compileParcelBoxWorld(bp, profile, size, seed, options.allowBridges !== false);
 }
@@ -5678,6 +5689,12 @@ export function compileParcelBoxWorld(
   allowBridges: boolean,
   canonicalSpec?: CanonicalRegionSpec
 ): RegionalGenerationPipelineResult {
+  assertRegionalSettlementAndGymInvariants(
+    bp.cities,
+    canonicalSpec
+      ? `Preset "${canonicalSpec.meta.id}"`
+      : `ParcelBoxWorld ${size}x${size} (seed=${seed})`
+  );
   const W = size;
   const H = size;
   const rng = createParcelRng(seed * 3571 + 909);
@@ -5765,7 +5782,7 @@ export function compileParcelBoxWorld(
 
   // Pre-normalize land route boxes BEFORE board registration & route composition so every
   // tall-grass patch, ledge, trainer, prop, and exterior forest border matches the final mosaic 1:1.
-  const canonicalLandRoutes = preNormalizeBlueprintLandRoutes(bp, sculpted.caveSites, size);
+  const canonicalLandRoutes = preNormalizeBlueprintLandRoutes(bp, sculpted.caveSites);
   const canonicalBp: ParcelRegionBlueprint = { ...bp, routes: canonicalLandRoutes };
 
   // Initialize Single Master Occupancy Board & register all City, Route & Port Zones
@@ -5847,12 +5864,25 @@ export function compileParcelBoxWorld(
         Boolean(canonicalSpec?.terrainOverrides.strictCanonicalGeography)
     });
     const harborPortWingBox: ParcelBoxRect | undefined = cityBp.hasPort
-      ? buildHarborPortWingBox(cityBp.box, bp.portDockOrigin, size)
+      ? buildHarborPortWingBox(cityBp.box, bp.portDockOrigin)
       : undefined;
+    const buildingGates = cityOverride?.buildingGates;
+    const urbanLayoutWithGates =
+      buildingGates && composed.poi.urbanLayout
+        ? {
+            ...composed.poi.urbanLayout,
+            buildings: composed.poi.urbanLayout.buildings.map((b) => {
+              const bGate = buildingGates[b.type];
+              return bGate ? { ...b, gate: bGate } : b;
+            })
+          }
+        : composed.poi.urbanLayout;
     pois.push({
       ...composed.poi,
+      urbanLayout: urbanLayoutWithGates,
       parcelBox: cityBp.box,
-      parcelBoxes: harborPortWingBox ? [cityBp.box, harborPortWingBox] : undefined
+      parcelBoxes: harborPortWingBox ? [cityBp.box, harborPortWingBox] : undefined,
+      ...(cityOverride?.fishingOverride ? { fishingOverride: cityOverride.fishingOverride } : {})
     });
     internalTrees.push(...composed.internalTrees);
   }
@@ -6044,12 +6074,11 @@ export function compileParcelBoxWorld(
     }
     const targetCavePoi = cavePois.find((cp) => cp.id === resolvedToNodeId);
     if (targetCavePoi?.parcelBox) {
-      const caveRouteMinDimSmall = 8 as const;
       const caveRouteMinDimLarge = 10 as const;
       edgeParcelBoxes = normalizeCaveRouteBoxes(
         edgeParcelBoxes,
         targetCavePoi.parcelBox,
-        isFreeLayoutWorldSize(size) ? caveRouteMinDimLarge : caveRouteMinDimSmall,
+        caveRouteMinDimLarge,
         W,
         H
       );
@@ -6062,15 +6091,15 @@ export function compileParcelBoxWorld(
       routeType: rSpec.coastalBridge
         ? 'water_crossing'
         : ROUTE_PERSONALITY_TYPES[rSpec.personality],
-      distance: isFreeLayoutWorldSize(size)
-        ? FREE_LAYOUT_SCALE_CONFIGS[size].routeDistanceEstimate
-        : PARCEL_ENGINE_TUNING.smallRouteDist,
+      distance: FREE_LAYOUT_SCALE_CONFIGS[size].routeDistanceEstimate,
       waypoints: actualWaypoints,
       branchWaypoints: rSpec.branchWaypoints,
       parcelBoxes: edgeParcelBoxes,
       routeTheme: rSpec.personality,
       isWaterCrossing: Boolean(rSpec.coastalBridge),
-      routeNumber: rSpec.routeNumber
+      routeNumber: rSpec.routeNumber,
+      ...(rSpec.gate ? { gate: rSpec.gate } : {}),
+      ...(rSpec.fishingOverride ? { fishingOverride: rSpec.fishingOverride } : {})
     });
   }
 
@@ -6258,7 +6287,8 @@ export function compileParcelBoxWorld(
     gatedRouteNumbers,
     internalTrees,
     wildernessProps,
-    rng
+    rng,
+    canonicalSpec?.terrainOverrides.strictCanonicalGeography === true
   );
   const microVignettes: MicroVignette[] = [...baseVignettes];
 
@@ -6389,7 +6419,6 @@ export function compileParcelBoxWorld(
         surf.box.x + surf.box.w / 2 - anchor.startX,
         surf.box.y + surf.box.h / 2 - anchor.startY
       );
-      const smallSeaMinWidth = 14 as const;
       const largeSeaMinWidth = 14 as const;
       const resolvedSea = resolveObstacleFreeSeaRoutePlan({
         defaultAnchorId: defaultAnchorPoi.id,
@@ -6402,7 +6431,7 @@ export function compileParcelBoxWorld(
         mapWidth: W,
         mapHeight: H,
         splitIntoTwoLegs: approxSpan >= splitThreshold,
-        minWidth: !isFreeLayoutWorldSize(size) ? smallSeaMinWidth : largeSeaMinWidth,
+        minWidth: largeSeaMinWidth,
         isWaterCell: isOceanWaterAt,
         canDepartFromPoi: (cand, boxes) => {
           const launch = findCoastalLaunchPointForPoi({
@@ -6529,9 +6558,7 @@ export function compileParcelBoxWorld(
             fromNodeId: resolvedSeaFromNodeId,
             toNodeId: seaJunctionId,
             routeType: 'water_crossing',
-            distance: isFreeLayoutWorldSize(size)
-              ? FREE_LAYOUT_SCALE_CONFIGS[size].routeDistanceEstimate
-              : PARCEL_ENGINE_TUNING.smallRouteDist,
+            distance: FREE_LAYOUT_SCALE_CONFIGS[size].routeDistanceEstimate,
             waypoints: leg1Wps,
             parcelBoxes: flushSea.leg1Boxes,
             routeTheme: seaArchetype,
@@ -6545,9 +6572,7 @@ export function compileParcelBoxWorld(
             fromNodeId: seaJunctionId,
             toNodeId: surf.id,
             routeType: 'water_crossing',
-            distance: isFreeLayoutWorldSize(size)
-              ? FREE_LAYOUT_SCALE_CONFIGS[size].routeDistanceEstimate
-              : PARCEL_ENGINE_TUNING.smallRouteDist,
+            distance: FREE_LAYOUT_SCALE_CONFIGS[size].routeDistanceEstimate,
             waypoints: leg2Wps,
             parcelBoxes: flushSea.leg2Boxes,
             routeTheme: seaArchetype,
@@ -6570,9 +6595,7 @@ export function compileParcelBoxWorld(
         fromNodeId: resolvedSeaFromNodeId,
         toNodeId: surf.id,
         routeType: 'water_crossing',
-        distance: isFreeLayoutWorldSize(size)
-          ? FREE_LAYOUT_SCALE_CONFIGS[size].routeDistanceEstimate
-          : PARCEL_ENGINE_TUNING.smallRouteDist,
+        distance: FREE_LAYOUT_SCALE_CONFIGS[size].routeDistanceEstimate,
         waypoints: channelWps,
         parcelBoxes: combinedSeaBoxes,
         routeTheme: seaArchetype,
@@ -6682,10 +6705,14 @@ export function compileParcelBoxWorld(
     }
   }
 
-  // Sanitize pines on sand & enforce post-forest ledge anchor + HM roadblock BFS seals BEFORE NPC placement
-  const sanitizedTrees: TreePlacement[] = [
-    ...filterPinesOnSand(trees, finalContinent.terrainMatrix, pois)
-  ];
+  // Sanitize pines on sand & mountain south-foot overlaps before HM/ledge seals & NPC placement
+  const sanitizedTrees: TreePlacement[] = filterPinesOnSand(
+    trees,
+    finalContinent.terrainMatrix,
+    pois
+  ).filter(
+    (t) => !doesTreeOverlapMountainFoot(t, finalContinent.resolvedMountain.occupiedFootCells)
+  );
   const mutableProgressionObstacles = [...progressionObstacles];
   enforcePostForestLedgeAnchorsAndHmSeals({
     board,
@@ -6701,9 +6728,19 @@ export function compileParcelBoxWorld(
     progressionObstacles: mutableProgressionObstacles,
     wildernessProps
   });
+  for (let i = sanitizedTrees.length - 1; i >= 0; i--) {
+    if (
+      doesTreeOverlapMountainFoot(
+        sanitizedTrees[i]!,
+        finalContinent.resolvedMountain.occupiedFootCells
+      )
+    ) {
+      sanitizedTrees.splice(i, 1);
+    }
+  }
 
   const shipOccupiedKeys = new Set<string>();
-  const isLargeWorld = isFreeLayoutWorldSize(size);
+  const isLargeWorld = true;
   tryAnchorHarborSeagallopShip(
     finalContinent.terrainMatrix,
     bridgeGrid,
@@ -6768,9 +6805,7 @@ export function compileParcelBoxWorld(
     );
     return orientedWps === edge.waypoints ? edge : { ...edge, waypoints: orientedWps };
   });
-  const overlapMinDim = isFreeLayoutWorldSize(size)
-    ? MOSAIC_OVERLAP_MIN_DIM_LARGE
-    : MOSAIC_OVERLAP_MIN_DIM_SMALL;
+  const overlapMinDim = MOSAIC_OVERLAP_MIN_DIM_LARGE;
   const disjointEdges = eliminateMosaicBoxOverlaps(orientedEdges, pois, overlapMinDim);
   const coloredEdges = assignMosaicRouteColorSlots(disjointEdges);
   const allPlayableMosaicBoxes: ParcelBoxRect[] = [

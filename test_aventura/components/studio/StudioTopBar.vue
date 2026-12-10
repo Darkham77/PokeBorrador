@@ -100,6 +100,10 @@ async function handleDeleteActiveProject(): Promise<void> {
     : (res.errorMessage ?? 'Error al eliminar el proyecto');
 }
 
+function toggleOfficialFillerMode(): void {
+  store.setOfficialFillerMode(store.officialFillerMode === 'organic' ? 'original' : 'organic');
+}
+
 function handleExportJson(): void {
   const jsonStr = store.exportProjectJson();
   const blob = new Blob([jsonStr], { type: 'application/json' });
@@ -147,13 +151,28 @@ function handleJsonImport(e: Event): void {
           @keydown.enter.prevent="($event.target as HTMLInputElement).blur()"
         />
       </div>
-      <span class="dim-badge">{{ store.mapDimension }}×{{ store.mapDimension }}</span>
+      <span class="dim-badge"
+        >{{ store.continentMap?.width ?? store.mapDimension }}×{{
+          store.continentMap?.height ?? store.mapDimension
+        }}</span
+      >
 
       <div class="preset-pills">
+        <button
+          id="btn-topbar-preset-kanto-official"
+          type="button"
+          class="bar-btn"
+          :class="{ active: store.activeCanonicalPresetId === 'kanto_official' }"
+          title="Cargar Kanto Oficial FireRed (410×400)"
+          @click="store.loadCanonicalPreset('kanto_official')"
+        >
+          FireRed
+        </button>
         <button
           id="btn-topbar-preset-kanto"
           type="button"
           class="bar-btn"
+          :class="{ active: store.activeCanonicalPresetId === 'kanto' }"
           title="Cargar mapa canónico de Kanto"
           @click="store.loadCanonicalPreset('kanto')"
         >
@@ -163,10 +182,44 @@ function handleJsonImport(e: Event): void {
           id="btn-topbar-preset-johto"
           type="button"
           class="bar-btn"
+          :class="{ active: store.activeCanonicalPresetId === 'johto' }"
           title="Cargar mapa canónico de Johto"
           @click="store.loadCanonicalPreset('johto')"
         >
           Johto
+        </button>
+      </div>
+
+      <div v-if="store.activeCanonicalPresetId === 'kanto_official'" class="preset-pills">
+        <button
+          id="btn-topbar-filler-mode"
+          type="button"
+          class="bar-btn"
+          :class="{ active: store.officialFillerMode === 'organic' }"
+          :disabled="store.isGenerating"
+          :title="
+            store.officialFillerMode === 'organic'
+              ? 'Cambiar entorno exterior a FireRed Original'
+              : 'Cambiar entorno exterior a Kanto Orgánico'
+          "
+          @click="toggleOfficialFillerMode"
+        >
+          <span class="emoji" aria-hidden="true">{{
+            store.officialFillerMode === 'organic' ? '🌿' : '🗺️'
+          }}</span>
+          {{ store.officialFillerMode === 'organic' ? 'Orgánico' : 'Original' }}
+        </button>
+        <button
+          v-if="store.officialFillerMode === 'organic'"
+          id="btn-topbar-filler-reroll"
+          type="button"
+          class="bar-btn"
+          :disabled="store.isGenerating"
+          aria-label="Nueva semilla de entorno orgánico"
+          :title="`Regenerar paisaje orgánico (semilla #${store.officialFillerSeed})`"
+          @click="store.rerollOfficialFillerSeed()"
+        >
+          🎲
         </button>
       </div>
 
@@ -498,6 +551,11 @@ function handleJsonImport(e: Event): void {
     color: var(--slate-300);
     font-family: monospace;
     border-color: transparent;
+  }
+
+  &.active {
+    color: var(--sky);
+    border-color: var(--sky);
   }
 
   &.primary {

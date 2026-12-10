@@ -27,15 +27,43 @@ import {
   getCanonicalRegionSpec
 } from '../../logic/map/continent/canonicalRegionPresets.ts';
 import type { AdventureInventoryState } from '../../types/adventure/continentAdventureTypes.ts';
+import type { AdventureGateContext } from '../../types/adventure/routeGateTypes.ts';
 
 function createFullInventory(): AdventureInventoryState {
   return {
     Corte: true,
     Surf: true,
+    Fuerza: true,
+    Torbellino: true,
+    Cascada: true,
     Flauta: true,
     Medallas: true,
     Vuelo: false,
     Bicicleta: true
+  };
+}
+
+function createFullGateContext(inventory: AdventureInventoryState): AdventureGateContext {
+  return {
+    inventory,
+    badgeCount: 8,
+    keyItems: new Set([
+      'cana_pescar',
+      'regadera',
+      'pocion_secreta',
+      'ticket_ss_aqua',
+      'tarjeta_radio'
+    ]),
+    storyFlags: new Set([
+      'pozo_slowpoke_libre',
+      'sudowoodo_despejado',
+      'faro_olivo_curado',
+      'lago_furia_liberado',
+      'torre_radio_liberada',
+      'guarida_dragon_aprobada',
+      'campeon_johto'
+    ]),
+    dayPhase: 'day'
   };
 }
 
@@ -283,6 +311,7 @@ describe('Canonical Johto 400x400 Parity & Full Graph Walkability', () => {
     // Verify explicit ground/Surf routes from New Bark to key destinations
     const allIds = new Set(graph.nodes.map((n) => n.id));
     const fullInv = createFullInventory();
+    const fullGateCtx = createFullGateContext(fullInv);
     for (const targetId of [
       'violet',
       'ruins_of_alph',
@@ -297,7 +326,7 @@ describe('Canonical Johto 400x400 Parity & Full Graph Walkability', () => {
       'route_johto_r34',
       'route_johto_r39'
     ]) {
-      const plan = findAdventureRoutes(graph, 'newbark', targetId, fullInv, allIds);
+      const plan = findAdventureRoutes(graph, 'newbark', targetId, fullInv, allIds, fullGateCtx);
       expect(
         plan.routes.length,
         `Expected valid route from newbark to ${targetId}`

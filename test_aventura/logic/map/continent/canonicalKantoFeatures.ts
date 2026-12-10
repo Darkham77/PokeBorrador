@@ -232,7 +232,6 @@ const WOOD_FENCE_H = 'poke_fence_wood_h.png' as AssetUri;
 const RED_FLOWER = 'poke_flowers_red.png' as AssetUri;
 const WOOD_SIGN = 'poke_signpost_wood.png' as AssetUri;
 const BROWN_BOULDER = 'poke_rock_boulder_brown_large.png' as AssetUri;
-const SNORLAX_SLEEPING = 'poke_mon_snorlax_sleeping.png' as AssetUri;
 
 function setHeightCell(continent: ContinentMapResult, x: number, y: number, elev: number): void {
   const row = continent.heightmap[y] as number[] | undefined;
@@ -1356,6 +1355,45 @@ function unifyKantoCoastalLandmassShores(ctx: KantoTerrainFeatureContext): void 
   }
 }
 
+const CERULEAN_BASIN_WATER_BANDS = [
+  { minY: 37, maxY: 37, minX: 212, maxX: 228 },
+  { minY: 38, maxY: 41, minX: 212, maxX: 224 },
+  { minY: 42, maxY: 46, minX: 207, maxX: 224 },
+  { minY: 47, maxY: 55, minX: 205, maxX: 224 }
+] as const;
+
+const CERULEAN_BASIN_NORTH_GRASS_BANDS = [
+  { minY: 30, maxY: 31, minX: 218, maxX: 220 },
+  { minY: 32, maxY: 32, minX: 217, maxX: 220 },
+  { minY: 33, maxY: 33, minX: 217, maxX: 221 },
+  { minY: 34, maxY: 34, minX: 220, maxX: 221 },
+  { minY: 35, maxY: 36, minX: 215, maxX: 216 },
+  { minY: 35, maxY: 36, minX: 220, maxX: 221 }
+] as const;
+
+function dressCeruleanCaveBasinAndNorthGrass(ctx: KantoTerrainFeatureContext): void {
+  // 1. Expand the Cerulean Cave / Route 24 west canal into a wide Surf basin
+  for (const band of CERULEAN_BASIN_WATER_BANDS) {
+    pruneTreesInRect(ctx.trees, band.minX - 1, band.maxX + 1, band.minY - 1, band.maxY + 1);
+    prunePropsInRect(ctx.wildernessProps, band.minX, band.maxX, band.minY, band.maxY);
+    clearTallGrassInRect(ctx.tallGrassGrid, band.minX, band.maxX, band.minY, band.maxY);
+    for (let y = band.minY; y <= band.maxY; y++) {
+      for (let x = band.minX; x <= band.maxX; x++) {
+        if ((ctx.continent.heightmap[y]?.[x] ?? 0) > 0 || ctx.bridgeGrid[y]?.[x]) continue;
+        setTerrainCell(ctx.continent, x, y, 'water');
+        ctx.pathGrid[y]![x] = false;
+      }
+    }
+  }
+
+  // 2. Paint wild tall grass along the northern shore above the expanded Cerulean basin
+  for (const band of CERULEAN_BASIN_NORTH_GRASS_BANDS) {
+    pruneTreesInRect(ctx.trees, band.minX, band.maxX, band.minY, band.maxY);
+    prunePropsInRect(ctx.wildernessProps, band.minX, band.maxX, band.minY, band.maxY);
+    paintTallGrassRect(ctx, band.minX, band.maxX, band.minY, band.maxY);
+  }
+}
+
 /**
  * Applies all 8 Kanto-exclusive FireRed landmark & terrain upgrades, then re-resolves
  * mountain & coastal water autotiling so autotile defects stay strictly at 0.
@@ -1370,6 +1408,7 @@ export function applyKantoTerrainAndPropFeatures(ctx: KantoTerrainFeatureContext
   dressNuggetBridgeAndWestGrass(ctx);
   dressCyclingRoadViaduct(ctx);
   const landmarkMountainChanged = applyKantoLandmarkUpgrades(ctx);
+  dressCeruleanCaveBasinAndNorthGrass(ctx);
   unifyKantoCoastalLandmassShores(ctx);
 
   if (seafoamMountainChanged || route10MountainChanged || landmarkMountainChanged) {
@@ -1429,7 +1468,7 @@ function populateSilenceBridgeNpcsAndSnorlax(
   const northBridge = r12Routes.find((r) => r.id === 'kanto_r12_north')?.coastalBridge;
   if (!northBridge) return;
 
-  // 1. Sleeping Snorlax blocking the iconic Route 12 / Route 11 T-junction deck
+  // 1. Keep Route 12 / Route 11 T-junction deck clear for the dynamic Sleeping Snorlax gate obstacle
   const tForkWp = northBridge.branchBridgeWaypoints?.[0];
   if (tForkWp) {
     const snorlaxX = tForkWp.x;
@@ -1442,16 +1481,6 @@ function populateSilenceBridgeNpcsAndSnorlax(
           ctx.npcs.splice(i, 1);
         }
       }
-      pushUniqueKantoNpc(ctx.npcs, occupiedKeys, {
-        id: 'kanto_r12_snorlax_sleeping',
-        archetype: 'pokemon_companion',
-        x: snorlaxX,
-        y: snorlaxY,
-        facing: 'south',
-        prefabFile: SNORLAX_SLEEPING,
-        contextTag: 'kanto_silence_bridge_snorlax',
-        minDist: 1
-      });
     }
   }
 
@@ -1585,16 +1614,14 @@ function populateCyclingRoadBikers(ctx: KantoNpcFeatureContext, occupiedKeys: Se
   }
 }
 
-function populateRoute16Snorlax(ctx: KantoNpcFeatureContext, occupiedKeys: Set<string>): void {
+function clearRoute16SnorlaxArea(ctx: KantoNpcFeatureContext, occupiedKeys: Set<string>): void {
   const r16 = ctx.bp.routes.find((r) => r.id === 'kanto_r16');
   const endWp = r16?.pathWaypoints[r16.pathWaypoints.length - 1];
   if (!endWp) return;
 
-  // 2nd canonical FireRed Sleeping Snorlax blocking the Route 16 dirt road bottleneck to Cycling Gate North
+  // Keep the Route 16 bottleneck clear for the dynamic Sleeping Snorlax gate obstacle
   const snorlaxX = endWp.x + 4;
   const snorlaxY = endWp.y;
-  if (ctx.continent.terrainMatrix[snorlaxY]?.[snorlaxX] !== 'grass') return;
-
   for (let i = ctx.npcs.length - 1; i >= 0; i--) {
     const n = ctx.npcs[i]!;
     if (Math.abs(n.x - snorlaxX) <= 2 && Math.abs(n.y - snorlaxY) <= 2) {
@@ -1602,21 +1629,10 @@ function populateRoute16Snorlax(ctx: KantoNpcFeatureContext, occupiedKeys: Set<s
       ctx.npcs.splice(i, 1);
     }
   }
-
-  pushUniqueKantoNpc(ctx.npcs, occupiedKeys, {
-    id: 'kanto_r16_snorlax_sleeping',
-    archetype: 'pokemon_companion',
-    x: snorlaxX,
-    y: snorlaxY,
-    facing: 'south',
-    prefabFile: SNORLAX_SLEEPING,
-    contextTag: 'kanto_r16_snorlax',
-    minDist: 1
-  });
 }
 
 /**
- * Populates Kanto's signature narrative overworld NPCs & Sleeping Snorlax on top of the
+ * Populates Kanto's signature narrative overworld NPCs on top of the
  * standard Parcel-First NPC composer pass.
  */
 export function populateKantoIconicNpcs(ctx: KantoNpcFeatureContext): void {
@@ -1638,7 +1654,7 @@ export function populateKantoIconicNpcs(ctx: KantoNpcFeatureContext): void {
     }
   }
   populateSilenceBridgeNpcsAndSnorlax(ctx, occupiedKeys);
-  populateRoute16Snorlax(ctx, occupiedKeys);
+  clearRoute16SnorlaxArea(ctx, occupiedKeys);
   populateNuggetBridgeTrainers(ctx, occupiedKeys);
   populateCyclingRoadBikers(ctx, occupiedKeys);
 }

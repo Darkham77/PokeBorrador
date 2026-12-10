@@ -236,7 +236,7 @@ function buildJohtoCities(): readonly CityParcelBlueprint[] {
       isSurfOnly: false,
       progressionIndex: 8,
       tier: 4,
-      gateways: { south: 10 }
+      gateways: { north: 10, south: 10 }
     },
     {
       id: 'blackthorn',
@@ -300,7 +300,8 @@ function buildJohtoCityOverrides(): ReadonlyMap<DisplayText, CanonicalCityOverri
           makeGenome({ fenceStyle: 'white_picket' })
         ),
         pinnedLandmarks: ['lab'],
-        urbanPondOverride: 'none'
+        urbanPondOverride: 'none',
+        fishingOverride: 'allow'
       }
     ],
     [
@@ -311,7 +312,8 @@ function buildJohtoCityOverrides(): ReadonlyMap<DisplayText, CanonicalCityOverri
           'coastal_azure',
           makeGenome({ fenceStyle: 'white_picket' })
         ),
-        urbanPondOverride: 'none'
+        urbanPondOverride: 'none',
+        fishingOverride: 'allow'
       }
     ],
     [
@@ -322,7 +324,8 @@ function buildJohtoCityOverrides(): ReadonlyMap<DisplayText, CanonicalCityOverri
           'botanical_emerald',
           makeGenome({ gardenFocus: 'pond_sanctuary', fenceStyle: 'wood_rail' })
         ),
-        pinnedLandmarks: ['tower']
+        pinnedLandmarks: ['tower'],
+        fishingOverride: 'allow'
       }
     ],
     [
@@ -337,7 +340,8 @@ function buildJohtoCityOverrides(): ReadonlyMap<DisplayText, CanonicalCityOverri
             fenceStyle: 'white_picket'
           })
         ),
-        urbanPondOverride: 'none'
+        urbanPondOverride: 'none',
+        fishingOverride: 'allow'
       }
     ],
     [
@@ -348,7 +352,16 @@ function buildJohtoCityOverrides(): ReadonlyMap<DisplayText, CanonicalCityOverri
           'botanical_emerald',
           makeGenome({ gardenFocus: 'enclosed_house_yards', fenceStyle: 'wood_rail' })
         ),
-        urbanPondOverride: 'none'
+        urbanPondOverride: 'none',
+        fishingOverride: 'deny',
+        buildingGates: {
+          gym: {
+            mode: 'all',
+            conditions: [{ kind: 'story_flag', flagId: 'pozo_slowpoke_libre' }],
+            blockMessage:
+              'Un recluta del Team Rocket bloquea el Gimnasio de Pueblo Azalea. Libera primero el Pozo Slowpoke.'
+          }
+        }
       }
     ],
     [
@@ -366,7 +379,16 @@ function buildJohtoCityOverrides(): ReadonlyMap<DisplayText, CanonicalCityOverri
           })
         ),
         pinnedLandmarks: ['corp_tower', 'dept_store', 'game_corner', 'bike_shop'],
-        urbanPondOverride: 'none'
+        urbanPondOverride: 'none',
+        fishingOverride: 'deny',
+        buildingGates: {
+          corp_tower: {
+            mode: 'all',
+            conditions: [{ kind: 'story_flag', flagId: 'lago_furia_liberado' }],
+            blockMessage:
+              'El Team Rocket ha tomado la Torre Radio de Ciudad Trigal tras el incidente del Lago de la Furia.'
+          }
+        }
       }
     ],
     [
@@ -379,7 +401,7 @@ function buildJohtoCityOverrides(): ReadonlyMap<DisplayText, CanonicalCityOverri
         ),
         // Both iconic Ecruteak towers: Torre Quemada + Torre Campana/Hojalata
         pinnedLandmarks: ['tower', 'tower'],
-        urbanPondOverride: 'none'
+        fishingOverride: 'allow'
       }
     ],
     [
@@ -395,7 +417,16 @@ function buildJohtoCityOverrides(): ReadonlyMap<DisplayText, CanonicalCityOverri
           })
         ),
         portVariant: 'lighthouse_harbor',
-        urbanPondOverride: 'none'
+        urbanPondOverride: 'none',
+        fishingOverride: 'allow',
+        buildingGates: {
+          gym: {
+            mode: 'all',
+            conditions: [{ kind: 'story_flag', flagId: 'faro_olivo_curado' }],
+            blockMessage:
+              'Yasmina está cuidando a Amphy en el Faro de Ciudad Olivo. Consigue la Poción Secreta en Orquídea para abrir el gimnasio.'
+          }
+        }
       }
     ],
     [
@@ -410,7 +441,8 @@ function buildJohtoCityOverrides(): ReadonlyMap<DisplayText, CanonicalCityOverri
             fenceStyle: 'wood_rail'
           })
         ),
-        urbanPondOverride: 'none'
+        urbanPondOverride: 'none',
+        fishingOverride: 'allow'
       }
     ],
     [
@@ -421,7 +453,16 @@ function buildJohtoCityOverrides(): ReadonlyMap<DisplayText, CanonicalCityOverri
           'terracotta_warm',
           makeGenome({ gardenFocus: 'enclosed_house_yards', fenceStyle: 'wood_rail' })
         ),
-        urbanPondOverride: 'none'
+        urbanPondOverride: 'none',
+        fishingOverride: 'deny',
+        buildingGates: {
+          gym: {
+            mode: 'all',
+            conditions: [{ kind: 'story_flag', flagId: 'lago_furia_liberado' }],
+            blockMessage:
+              'Un anciano impide entrar al Gimnasio de Pueblo Caoba hasta resolver el incidente del Lago de la Furia.'
+          }
+        }
       }
     ],
     [
@@ -434,7 +475,8 @@ function buildJohtoCityOverrides(): ReadonlyMap<DisplayText, CanonicalCityOverri
         ),
         omitPokeMart: true,
         strictCanonicalRoster: true,
-        urbanPondOverride: 'none'
+        urbanPondOverride: 'none',
+        fishingOverride: 'allow'
       }
     ],
     [
@@ -446,7 +488,7 @@ function buildJohtoCityOverrides(): ReadonlyMap<DisplayText, CanonicalCityOverri
           makeGenome({ gardenFocus: 'fountain_plaza', fenceStyle: 'white_picket' }),
           { box: { x: 338, y: 98, w: 20, h: 9 }, stairX: 348, terraceStreetY: 104 }
         ),
-        urbanPondOverride: 'none'
+        fishingOverride: 'allow'
       }
     ],
     [
@@ -462,7 +504,8 @@ function buildJohtoCityOverrides(): ReadonlyMap<DisplayText, CanonicalCityOverri
             fenceStyle: 'white_picket'
           })
         ),
-        urbanPondOverride: 'none'
+        urbanPondOverride: 'none',
+        fishingOverride: 'deny'
       }
     ],
     [
@@ -480,7 +523,8 @@ function buildJohtoCityOverrides(): ReadonlyMap<DisplayText, CanonicalCityOverri
         ),
         omitPokeMart: true,
         strictCanonicalRoster: true,
-        urbanPondOverride: 'none'
+        urbanPondOverride: 'none',
+        fishingOverride: 'allow'
       }
     ]
   ]);
@@ -808,6 +852,7 @@ function buildJohtoRoutes(): {
         toId: 'junction_r30_r31',
         routeNumber: 30,
         personality: 'classic_meadow',
+        fishingOverride: 'allow',
         segments: [
           { x: 244, y: 206, w: 18, h: 68 },
           { x: 254, y: 170, w: 18, h: 48 }
@@ -828,6 +873,7 @@ function buildJohtoRoutes(): {
         toId: 'violet',
         routeNumber: 31,
         personality: 'classic_meadow',
+        fishingOverride: 'allow',
         segments: [{ x: 242, y: 168, w: 24, h: 18 }],
         pathWaypoints: [
           { x: 264, y: 176 },
@@ -860,6 +906,7 @@ function buildJohtoRoutes(): {
         toId: 'union_cave_entry',
         routeNumber: 32,
         personality: 'coastal_breeze',
+        fishingOverride: 'allow',
         segments: [
           { x: 216, y: 190, w: 18, h: 104 },
           { x: 222, y: 294, w: 18, h: 4 },
@@ -946,6 +993,16 @@ function buildJohtoRoutes(): {
         toId: 'gate_ilex_north',
         routeNumber: 34,
         personality: 'forest_fork',
+        fishingOverride: 'allow',
+        gate: {
+          mode: 'all',
+          conditions: [
+            { kind: 'hm', hmId: 'Corte' },
+            { kind: 'min_badges', count: 2 }
+          ],
+          blockMessage:
+            'Un arbusto bloquea el Bosque Encinar. Necesitas MO01 Corte y al menos 2 medallas.'
+        },
         segments: [{ x: 112, y: 288, w: 42, h: 48 }],
         pathWaypoints: [
           { x: 154, y: 326 },
@@ -962,6 +1019,7 @@ function buildJohtoRoutes(): {
         toId: 'goldenrod',
         routeNumber: 34,
         personality: 'coastal_breeze',
+        fishingOverride: 'allow',
         segments: [{ x: 118, y: 254, w: 18, h: 28 }],
         pathWaypoints: [
           { x: 126, y: 282 },
@@ -977,6 +1035,7 @@ function buildJohtoRoutes(): {
         toId: 'gate_park_south',
         routeNumber: 35,
         personality: 'classic_meadow',
+        fishingOverride: 'allow',
         segments: [{ x: 118, y: 198, w: 18, h: 24 }],
         pathWaypoints: [
           { x: 126, y: 222 },
@@ -1008,6 +1067,15 @@ function buildJohtoRoutes(): {
         toId: 'junction_r36_r37',
         routeNumber: 36,
         personality: 'classic_meadow',
+        gate: {
+          mode: 'any',
+          conditions: [
+            { kind: 'item', itemId: 'regadera' },
+            { kind: 'story_flag', flagId: 'sudowoodo_despejado' }
+          ],
+          blockMessage:
+            'Un árbol extraño (Sudowoodo) bloquea la Ruta 36. Necesitas la Regadera Squirtle.'
+        },
         segments: [{ x: 154, y: 168, w: 30, h: 18 }],
         pathWaypoints: [
           { x: 154, y: 176 },
@@ -1053,6 +1121,15 @@ function buildJohtoRoutes(): {
         toId: 'ecruteak',
         routeNumber: 37,
         personality: 'flower_gardens',
+        gate: {
+          mode: 'any',
+          conditions: [
+            { kind: 'item', itemId: 'regadera' },
+            { kind: 'story_flag', flagId: 'sudowoodo_despejado' }
+          ],
+          blockMessage:
+            'Un árbol extraño (Sudowoodo) bloquea el paso hacia Ciudad Iris. Necesitas la Regadera Squirtle.'
+        },
         segments: [{ x: 176, y: 122, w: 18, h: 46 }],
         pathWaypoints: [
           { x: 184, y: 176 },
@@ -1098,6 +1175,12 @@ function buildJohtoRoutes(): {
         toId: 'mt_mortar_entry',
         routeNumber: 42,
         personality: 'river_crossing',
+        fishingOverride: 'allow',
+        gate: {
+          mode: 'all',
+          conditions: [{ kind: 'hm', hmId: 'Surf' }],
+          blockMessage: 'El lago de la Ruta 42 bloquea el paso. Necesitas MO03 Surf para cruzarlo.'
+        },
         segments: [{ x: 202, y: 102, w: 22, h: 16 }],
         pathWaypoints: [
           { x: 202, y: 108 },
@@ -1114,6 +1197,12 @@ function buildJohtoRoutes(): {
         toId: 'mt_mortar_exit',
         routeNumber: 42,
         personality: 'mountain_pass',
+        fishingOverride: 'allow',
+        gate: {
+          mode: 'all',
+          conditions: [{ kind: 'hm', hmId: 'Surf' }],
+          blockMessage: 'El lago de la Ruta 42 bloquea el paso. Necesitas MO03 Surf para cruzarlo.'
+        },
         segments: [{ x: 234, y: 102, w: 22, h: 16 }],
         pathWaypoints: [
           { x: 256, y: 106 },
@@ -1130,6 +1219,7 @@ function buildJohtoRoutes(): {
         toId: 'gate_rage_south',
         routeNumber: 43,
         personality: 'forest_fork',
+        fishingOverride: 'allow',
         segments: [{ x: 260, y: 80, w: 18, h: 16 }],
         pathWaypoints: [
           { x: 268, y: 96 },
@@ -1145,6 +1235,7 @@ function buildJohtoRoutes(): {
         toId: 'lake_of_rage',
         routeNumber: 43,
         personality: 'forest_fork',
+        fishingOverride: 'allow',
         segments: [{ x: 260, y: 60, w: 18, h: 14 }],
         pathWaypoints: [
           { x: 268, y: 74 },
@@ -1160,6 +1251,16 @@ function buildJohtoRoutes(): {
         toId: 'ice_path_entry',
         routeNumber: 44,
         personality: 'mountain_pass',
+        fishingOverride: 'allow',
+        gate: {
+          mode: 'all',
+          conditions: [
+            { kind: 'min_badges', count: 7 },
+            { kind: 'story_flag', flagId: 'torre_radio_liberada' }
+          ],
+          blockMessage:
+            'Un vendedor de Caramelo Furia bloquea la Ruta 44. Libera la Torre Radio y consigue 7 medallas.'
+        },
         segments: [{ x: 282, y: 96, w: 22, h: 20 }],
         pathWaypoints: [
           { x: 282, y: 106 },
@@ -1176,6 +1277,11 @@ function buildJohtoRoutes(): {
         toId: 'ice_path_exit',
         routeNumber: 44,
         personality: 'mountain_pass',
+        gate: {
+          mode: 'all',
+          conditions: [{ kind: 'hm', hmId: 'Fuerza' }],
+          blockMessage: 'Las rocas de la Ruta Helada bloquean el paso. Necesitas MO04 Fuerza.'
+        },
         segments: [{ x: 310, y: 96, w: 22, h: 20 }],
         pathWaypoints: [
           { x: 332, y: 108 },
@@ -1192,6 +1298,15 @@ function buildJohtoRoutes(): {
         toId: 'dragons_den',
         routeNumber: 44,
         personality: 'river_crossing',
+        gate: {
+          mode: 'all',
+          conditions: [
+            { kind: 'hm', hmId: 'Surf' },
+            { kind: 'hm', hmId: 'Torbellino' },
+            { kind: 'min_badges', count: 7 }
+          ],
+          blockMessage: 'La Guarida Dragón exige MO03 Surf, MO06 Torbellino y al menos 7 medallas.'
+        },
         segments: [{ x: 330, y: 82, w: 14, h: 14 }],
         pathWaypoints: [
           { x: 336, y: 96 },
@@ -1207,6 +1322,7 @@ function buildJohtoRoutes(): {
         toId: 'junction_r45_r46',
         routeNumber: 45,
         personality: 'cascading_ledges',
+        fishingOverride: 'allow',
         segments: [
           { x: 312, y: 122, w: 44, h: 14 },
           { x: 312, y: 136, w: 16, h: 70 }
@@ -1278,6 +1394,16 @@ function buildJohtoRoutes(): {
         toId: 'junction_r26_r28',
         routeNumber: 27,
         personality: 'coastal_breeze',
+        fishingOverride: 'allow',
+        gate: {
+          mode: 'all',
+          conditions: [
+            { kind: 'hm', hmId: 'Surf' },
+            { kind: 'hm', hmId: 'Cascada' }
+          ],
+          blockMessage:
+            'Las Cataratas Tohjo requieren MO03 Surf y MO07 Cascada para continuar hacia la Liga.'
+        },
         segments: [
           { x: 354, y: 276, w: 28, h: 16 },
           { x: 366, y: 252, w: 16, h: 28 }
@@ -1299,6 +1425,13 @@ function buildJohtoRoutes(): {
         toId: 'indigo_plateau',
         routeNumber: 26,
         personality: 'mountain_pass',
+        fishingOverride: 'allow',
+        gate: {
+          mode: 'all',
+          conditions: [{ kind: 'min_badges', count: 8 }],
+          blockMessage:
+            'Control de la Liga Pokémon: necesitas las 8 medallas de Johto para acceder a la Meseta Añil.'
+        },
         segments: [{ x: 366, y: 172, w: 18, h: 82 }],
         pathWaypoints: [
           { x: 374, y: 252 },
@@ -1317,6 +1450,16 @@ function buildJohtoRoutes(): {
         toId: 'mt_silver',
         routeNumber: 28,
         personality: 'mountain_pass',
+        fishingOverride: 'allow',
+        gate: {
+          mode: 'all',
+          conditions: [
+            { kind: 'min_badges', count: 8 },
+            { kind: 'story_flag', flagId: 'campeon_johto' }
+          ],
+          blockMessage:
+            'Solo un Campeón de Johto con las 8 medallas puede cruzar la Ruta 28 hacia el Monte Plateado.'
+        },
         segments: [{ x: 340, y: 226, w: 34, h: 28 }],
         pathWaypoints: [
           { x: 374, y: 252 },
@@ -1341,6 +1484,12 @@ function buildJohtoSeaRoutes(): readonly CanonicalSeaRouteSpec[] {
       fromCityId: 'olivine',
       toCityId: 'junction_r40_r41',
       archetype: 'rock_channel_slalom',
+      fishingOverride: 'allow',
+      gate: {
+        mode: 'all',
+        conditions: [{ kind: 'hm', hmId: 'Surf' }],
+        blockMessage: 'Necesitas MO03 Surf para navegar por la Ruta 40.'
+      },
       boxes: [{ x: 54, y: 136, w: 22, h: 66 }],
       guideWaypoints: [
         { x: 75, y: 144 },
@@ -1355,6 +1504,12 @@ function buildJohtoSeaRoutes(): readonly CanonicalSeaRouteSpec[] {
       fromCityId: 'junction_r40_r41',
       toCityId: 'cianwood',
       archetype: 'stepping_stone_islets',
+      fishingOverride: 'allow',
+      gate: {
+        mode: 'all',
+        conditions: [{ kind: 'hm', hmId: 'Surf' }],
+        blockMessage: 'Necesitas MO03 Surf para navegar hacia Ciudad Orquídea.'
+      },
       boxes: [{ x: 50, y: 196, w: 38, h: 72 }],
       guideWaypoints: [
         { x: 64, y: 196 },
@@ -1392,6 +1547,16 @@ function buildJohtoSeaRoutes(): readonly CanonicalSeaRouteSpec[] {
       fromCityId: 'junction_r40_r41',
       toCityId: 'whirl_islands',
       archetype: 'stepping_stone_islets',
+      fishingOverride: 'allow',
+      gate: {
+        mode: 'all',
+        conditions: [
+          { kind: 'hm', hmId: 'Surf' },
+          { kind: 'hm', hmId: 'Torbellino' }
+        ],
+        blockMessage:
+          'Los remolinos rodean las Islas Remolino. Necesitas MO03 Surf y MO06 Torbellino.'
+      },
       boxes: [{ x: 60, y: 202, w: 22, h: 18 }],
       guideWaypoints: [
         { x: 64, y: 196 },
@@ -1406,6 +1571,12 @@ function buildJohtoSeaRoutes(): readonly CanonicalSeaRouteSpec[] {
       fromCityId: 'newbark',
       toCityId: 'tohjo_falls_entry',
       archetype: 'rock_channel_slalom',
+      fishingOverride: 'allow',
+      gate: {
+        mode: 'all',
+        conditions: [{ kind: 'hm', hmId: 'Surf' }],
+        blockMessage: 'Necesitas MO03 Surf para cruzar el Estrecho de Tohjo.'
+      },
       boxes: [{ x: 322, y: 276, w: 26, h: 16 }],
       guideWaypoints: [
         { x: 322, y: 284 },
@@ -1472,6 +1643,17 @@ export function buildJohtoCanonicalSpec(): CanonicalRegionSpec {
     routeDisplayNames: names,
     seaRoutes: buildJohtoSeaRoutes(),
     portDisplayName: 'Puerto Olivo (S.S. Aqua)',
+    routeGates: {
+      johto_olivine_port_link: {
+        mode: 'any',
+        conditions: [
+          { kind: 'item', itemId: 'ticket_ss_aqua' },
+          { kind: 'story_flag', flagId: 'campeon_johto' }
+        ],
+        blockMessage:
+          'El S.S. Aqua en Puerto Olivo requiere el Ticket S.S. Aqua o ser Campeón de Johto.'
+      }
+    },
     terrainOverrides: {
       strictCanonicalGeography: true,
       explicitRivers: [],
@@ -1484,7 +1666,14 @@ export function buildJohtoCanonicalSpec(): CanonicalRegionSpec {
           radius: 12,
           roughness: 0.28,
           centerIslet: { rx: 3.6, ry: 2.8 }
-        }
+        },
+        // Canonical freshwater fishing ponds along Johto routes
+        { id: 'johto_r30_pond', cx: 264, cy: 244, radius: 4.5, roughness: 0.24 },
+        { id: 'johto_r32_pond', cx: 208, cy: 244, radius: 5, roughness: 0.25 },
+        { id: 'johto_ilex_pond', cx: 142, cy: 304, radius: 4.2, roughness: 0.24 },
+        { id: 'johto_r42_lake', cx: 228, cy: 124, radius: 5.5, roughness: 0.25 },
+        { id: 'johto_r44_pond', cx: 294, cy: 124, radius: 4.5, roughness: 0.24 },
+        { id: 'johto_r45_pond', cx: 334, cy: 176, radius: 4.2, roughness: 0.24 }
       ],
       explicitLandFillRects: [
         // Solid Johto mainland core (Ecruteak, Violet, Goldenrod, Mahogany, Cherrygrove, New Bark)

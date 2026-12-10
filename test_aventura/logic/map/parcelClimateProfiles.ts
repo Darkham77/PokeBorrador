@@ -13,7 +13,12 @@
  *   - 'grand_mosaic':      Balanced classic Pokémon region combining mountains, rivers, lakes, coast & forest
  */
 
-import { PARCEL_SIZE_MEDIUM, type FreeLayoutScaleConfig } from './parcelFreeLayoutScale.ts';
+import {
+  MIN_ELIGIBLE_REGIONAL_CITIES,
+  MIN_TOTAL_REGIONAL_SETTLEMENTS,
+  PARCEL_SIZE_MEDIUM,
+  type FreeLayoutScaleConfig
+} from './parcelFreeLayoutScale.ts';
 import { createParcelRng } from './parcelRegionLayouts.ts';
 
 export const REGION_CLIMATE_ARCHETYPES = [
@@ -328,7 +333,7 @@ export function resolveRegionalClimateProfile(
 
   const targetMainlandCities =
     overrides.poiTargetCount !== undefined
-      ? clamp(Math.round(overrides.poiTargetCount), 6, 11)
+      ? clamp(Math.round(overrides.poiTargetCount), MIN_ELIGIBLE_REGIONAL_CITIES, 11)
       : 8 + (rng() > 0.5 ? 1 : 0);
 
   return {
@@ -370,9 +375,20 @@ export function resolveScaledClimateTargets(
   overrides: ParcelSliderOverrides,
   availableMainlandCount: number
 ): ScaledClimateTargets {
+  const surfIslandCount: 1 | 2 | 3 =
+    profile.surfIslandCount < scale.minSurfIslands
+      ? scale.minSurfIslands
+      : profile.surfIslandCount > scale.maxSurfIslands
+        ? scale.maxSurfIslands
+        : profile.surfIslandCount;
+
+  const minRequiredMainland = Math.max(
+    scale.minMainlandCities,
+    MIN_TOTAL_REGIONAL_SETTLEMENTS - surfIslandCount
+  );
   const maxAllowedCities = Math.min(
     scale.maxMainlandCities,
-    Math.max(scale.minMainlandCities, availableMainlandCount - 2)
+    Math.max(minRequiredMainland, availableMainlandCount - 2)
   );
   let desiredCities: number;
   if (scale.size === PARCEL_SIZE_MEDIUM) {
@@ -385,20 +401,14 @@ export function resolveScaledClimateTargets(
       1
     );
     desiredCities = Math.round(
-      scale.minMainlandCities + t * (scale.maxMainlandCities - scale.minMainlandCities)
+      minRequiredMainland + t * (scale.maxMainlandCities - minRequiredMainland)
     );
   } else {
     const seedDelta = profile.targetMainlandCities - SCALED_CLIMATE_TUNING.smallMapCityBias;
     desiredCities = SCALED_CLIMATE_TUNING.defaultLargeMainlandBase + seedDelta;
   }
 
-  const targetMainlandCities = clamp(desiredCities, scale.minMainlandCities, maxAllowedCities);
-  const surfIslandCount: 1 | 2 | 3 =
-    profile.surfIslandCount < scale.minSurfIslands
-      ? scale.minSurfIslands
-      : profile.surfIslandCount > scale.maxSurfIslands
-        ? scale.maxSurfIslands
-        : profile.surfIslandCount;
+  const targetMainlandCities = clamp(desiredCities, minRequiredMainland, maxAllowedCities);
 
   const maxSectorMassifs =
     profile.maxMountainTier === 0 ? 0 : profile.maxSectorMassifs + scale.maxSectorMassifsBonus;

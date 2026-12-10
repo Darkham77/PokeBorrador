@@ -20,11 +20,16 @@ import {
   optional,
   picklist,
   pipe,
+  record,
   safeParse,
   string
 } from 'valibot';
 
-import { CANONICAL_PRESET_IDS } from '../../../types/map/canonicalPresetTypes.ts';
+import { FISHING_OVERRIDE_MODES } from '../../../types/adventure/continentAdventureTypes.ts';
+import {
+  CANONICAL_PRESET_IDS,
+  OFFICIAL_KANTO_FILLER_MODES
+} from '../../../types/map/canonicalPresetTypes.ts';
 import type { ContinentProjectExportPayload } from './regionalPersistenceHelper.ts';
 
 const ROTATION_DEG_OPTIONS = [0, 90, 180, 270] as const;
@@ -42,6 +47,21 @@ const CLIMATE_ARCHETYPE_OPTIONS = [
 const finiteNumberSchema = pipe(number(), finite());
 const rotationDegSchema = optional(picklist(ROTATION_DEG_OPTIONS));
 const optionalBoolSchema = optional(boolean());
+const fishingOverrideSchema = optional(picklist(FISHING_OVERRIDE_MODES));
+
+const routeGateObstaclePositionSchema = object({
+  x: finiteNumberSchema,
+  y: finiteNumberSchema
+});
+
+const routeGateRuleSchema = object({
+  mode: picklist(['all', 'any']),
+  scope: optional(picklist(['both', 'from_to_route', 'route_to_to'])),
+  conditions: array(looseObject({ kind: string() })),
+  blockMessage: optional(string()),
+  obstaclePosition: optional(routeGateObstaclePositionSchema),
+  extraObstaclePositions: optional(array(routeGateObstaclePositionSchema))
+});
 
 const urbanBuildingSchema = looseObject({
   id: string(),
@@ -53,7 +73,8 @@ const urbanBuildingSchema = looseObject({
   flipX: optionalBoolSchema,
   flipY: optionalBoolSchema,
   rotationDeg: rotationDegSchema,
-  isManual: optionalBoolSchema
+  isManual: optionalBoolSchema,
+  gate: optional(routeGateRuleSchema)
 });
 
 const urbanPropSchema = looseObject({
@@ -78,13 +99,15 @@ const poiNodeSchema = looseObject({
   type: string(),
   gridX: finiteNumberSchema,
   gridY: finiteNumberSchema,
-  urbanLayout: optional(urbanLayoutSchema)
+  urbanLayout: optional(urbanLayoutSchema),
+  fishingOverride: fishingOverrideSchema
 });
 
 const routeEdgeSchema = looseObject({
   id: string(),
   fromNodeId: string(),
-  toNodeId: string()
+  toNodeId: string(),
+  fishingOverride: fishingOverrideSchema
 });
 
 const treePlacementSchema = looseObject({
@@ -144,7 +167,11 @@ const entityOverridesSchema = object({
   maritimeRockObstacles: optional(
     array(looseObject({ x: finiteNumberSchema, y: finiteNumberSchema, prefabFile: string() }))
   ),
-  microVignettes: optional(array(looseObject({ id: string(), kind: string() })))
+  microVignettes: optional(array(looseObject({ id: string(), kind: string() }))),
+  routes: optional(array(routeEdgeSchema)),
+  routeGates: optional(record(string(), routeGateRuleSchema)),
+  buildingGates: optional(record(string(), routeGateRuleSchema)),
+  poiFishingOverrides: optional(record(string(), picklist(FISHING_OVERRIDE_MODES)))
 });
 
 const continentProjectExportSchema = object({
@@ -152,6 +179,8 @@ const continentProjectExportSchema = object({
   name: string(),
   updatedAt: finiteNumberSchema,
   canonicalPresetId: optional(picklist(CANONICAL_PRESET_IDS)),
+  officialFillerMode: optional(picklist(OFFICIAL_KANTO_FILLER_MODES)),
+  officialFillerSeed: optional(finiteNumberSchema),
   seed: finiteNumberSchema,
   mapDimension: finiteNumberSchema,
   oceanWaterPercentage: finiteNumberSchema,

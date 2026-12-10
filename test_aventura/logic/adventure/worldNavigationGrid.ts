@@ -71,6 +71,7 @@ export interface BuildWorldNavigationGridInput {
     readonly resolvedMountain?: ContinentMapResult['resolvedMountain'];
     readonly placedStairs?: readonly { readonly x: number; readonly y: number }[];
     readonly transitableGrid?: ContinentMapResult['transitableGrid'];
+    readonly strictTransitableMask?: ContinentMapResult['strictTransitableMask'];
   };
   readonly pois: readonly POINode[];
   readonly pathGrid?: readonly (readonly boolean[])[];
@@ -252,6 +253,10 @@ function stampBaseTerrainAndStreets(
       const isRoadOrBridge = Boolean(bRow?.[x] || pRow?.[x] || mRow?.[x] || stairKeys.has(idx));
       const isDeepOcean = !bRow?.[x] && tRow?.[x] === 'water_deep';
       const isShallowWater = !bRow?.[x] && isWaterTerrain(tRow?.[x]);
+      if (continent.strictTransitableMask && trRow !== undefined && !trRow[x]) {
+        flags[idx] = NAV_FLAG_BLOCKED_SOLID;
+        continue;
+      }
       const isTallGrassLip =
         !isDeepOcean &&
         !isShallowWater &&

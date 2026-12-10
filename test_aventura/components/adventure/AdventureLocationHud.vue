@@ -17,6 +17,7 @@ import { computed, onWatcherCleanup, ref, useTemplateRef, watch } from 'vue';
 
 import {
   computeDirectionalOrbitPositions,
+  shouldShowOrbitTravelButtons,
   type HudViewportBounds,
   type OrbitGroupPosition,
   type OrbitLayoutResult,
@@ -38,12 +39,20 @@ const props = defineProps<{
   readonly buildingHotspots: readonly AdventureBuildingHotspot[];
   readonly visible: boolean;
   readonly hasSurf: boolean;
+  readonly hasFishingRod: boolean;
+  readonly hasTallGrassOverride?: boolean;
+  readonly hasWaterHuntOverride?: boolean;
+  readonly tallGrassBlockedReason?: DisplayText | null;
+  readonly waterBlockedReason?: DisplayText | null;
   readonly isHunting: boolean;
   readonly activeHuntSurface: AdventureHuntSurface | null;
   readonly isStoppingHunt: boolean;
   readonly huntStepsCount: number;
   readonly playerScreenPos?: ScreenPoint | null;
   readonly viewportBounds?: HudViewportBounds | null;
+  readonly cameraZoom?: number | null;
+  readonly playerHalfWidthPx?: number | null;
+  readonly playerHalfHeightPx?: number | null;
 }>();
 
 const emit = defineEmits<{
@@ -161,6 +170,8 @@ const adjacentBuckets = computed<Record<AdventureCardinalDirection, AdventureAdj
   }
 );
 
+const showOrbitNav = computed<boolean>(() => shouldShowOrbitTravelButtons(props.cameraZoom));
+
 const orbitLayout = computed<OrbitLayoutResult>(() => {
   const buckets = adjacentBuckets.value;
   return computeDirectionalOrbitPositions({
@@ -172,7 +183,9 @@ const orbitLayout = computed<OrbitLayoutResult>(() => {
       W: buckets.W.length,
       E: buckets.E.length
     },
-    dockTopPx: measuredDockTopPx.value
+    dockTopPx: measuredDockTopPx.value,
+    spriteHalfWidthPx: props.playerHalfWidthPx ?? null,
+    spriteHalfHeightPx: props.playerHalfHeightPx ?? null
   });
 });
 
@@ -224,17 +237,43 @@ function getButtonTitle(btn: AdventureAdjacentButtonInfo): string {
   return `Viajar hacia ${btn.discovered ? btn.name : 'Zona Desconocida'}`;
 }
 
+const effectiveHasTallGrass = computed<boolean>(
+  () => props.hasTallGrassOverride ?? Boolean(props.currentNode?.hasTallGrass)
+);
+
+const effectiveHasWaterHunt = computed<boolean>(
+  () => props.hasWaterHuntOverride ?? Boolean(props.currentNode?.hasWaterHunt)
+);
+
 const canHuntGrass = computed<boolean>(() => {
   const node = props.currentNode;
-  if (!node || !node.hasTallGrass) return false;
+  if (!node || !effectiveHasTallGrass.value) return false;
   return !node.isOnWater || props.hasSurf;
 });
 
+const isGrassHuntBlocked = computed<boolean>(
+  () => !canHuntGrass.value && Boolean(props.tallGrassBlockedReason)
+);
+
 const canHuntWater = computed<boolean>(() => {
   const node = props.currentNode;
-  if (!node || !node.hasWaterHunt) return false;
+  if (!node || !effectiveHasWaterHunt.value) return false;
   return props.hasSurf;
 });
+
+const isWaterHuntBlocked = computed<boolean>(
+  () => !canHuntWater.value && props.hasSurf && Boolean(props.waterBlockedReason)
+);
+
+const canFish = computed<boolean>(() => {
+  const node = props.currentNode;
+  if (!props.hasFishingRod || !node) return false;
+  return effectiveHasWaterHunt.value || node.isOnWater;
+});
+
+const isFishBlocked = computed<boolean>(
+  () => !canFish.value && props.hasFishingRod && Boolean(props.waterBlockedReason)
+);
 
 const isCurrentNodeCave = computed<boolean>(() => isCaveOrMountainNode(props.currentNode));
 
@@ -281,9 +320,21 @@ const parkedSubtitleText = computed<string>(() => {
     >
       <div class="adventure-hud-identity">
         <h2 class="adventure-hud-title">
-          <span class="emoji">{{ props.activeHuntSurface === 'water' ? '🌊' : '🌿' }}</span>
+          <span class="emoji">{{
+            props.activeHuntSurface === 'fishing'
+              ? '🎣'
+              : props.activeHuntSurface === 'water'
+                ? '🌊'
+                : '🌿'
+          }}</span>
           <span>
-            {{ props.activeHuntSurface === 'water' ? 'Surfeando en' : 'Cazando en' }}
+            {{
+              props.activeHuntSurface === 'fishing'
+                ? 'Pescando en'
+                : props.activeHuntSurface === 'water'
+                  ? 'Surfeando en'
+                  : 'Cazando en'
+            }}
             {{ props.currentNode.name }}
           </span>
         </h2>
@@ -291,9 +342,11 @@ const parkedSubtitleText = computed<string>(() => {
           {{
             props.isStoppingHunt
               ? 'Volviendo al punto de partida...'
-              : props.activeHuntSurface === 'water'
-                ? `Buscando Pokémon acuáticos (${props.huntStepsCount} pasos)`
-                : `Buscando Pokémon salvajes (${props.huntStepsCount} pasos)`
+              : props.activeHuntSurface === 'fishing'
+                ? `Esperando picada en la orilla (${props.huntStepsCount} lanzamientos)`
+                : props.activeHuntSurface === 'water'
+                  ? `Buscando Pokémon acuáticos (${props.huntStepsCount} pasos)`
+                  : `Buscando Pokémon salvajes (${props.huntStepsCount} pasos)`
           }}
         </p>
       </div>
@@ -306,14 +359,19 @@ const parkedSubtitleText = computed<string>(() => {
         @click="emit('stop-hunt')"
       >
         <span class="emoji">🛑</span>
-        <span>Detener Caza</span>
+        <span>{{ props.activeHuntSurface === 'fishing' ? 'Detener Pesca' : 'Detener Caza' }}</span>
       </button>
     </section>
   </div>
 
   <!-- Parked Mode: Close-Orbit Pokédex Tactile Plates + Bottom Action Dock -->
   <div v-else-if="props.visible && props.currentNode" class="adventure-parked-hud-root">
-    <nav class="pokedex-orbit-nav" :class="orbitSizeTierClass" aria-label="Rutas adyacentes">
+    <nav
+      v-if="showOrbitNav"
+      class="pokedex-orbit-nav"
+      :class="orbitSizeTierClass"
+      aria-label="Rutas adyacentes"
+    >
       <div
         v-for="group in directionalOrbitGroups"
         :key="group.className"
@@ -391,31 +449,59 @@ const parkedSubtitleText = computed<string>(() => {
 
           <div class="adventure-hud-actions">
             <button
-              v-if="canHuntGrass"
+              v-if="canHuntGrass || isGrassHuntBlocked"
               id="btn-hud-hunt"
               v-gsap-hover="'button'"
               type="button"
               class="adventure-hud-action-btn is-hunt"
+              :class="{ 'is-locked': isGrassHuntBlocked }"
+              :title="isGrassHuntBlocked ? (props.tallGrassBlockedReason ?? undefined) : undefined"
               @click="emit('hunt-wild', 'tall_grass')"
             >
               <span class="emoji">{{ isCurrentNodeCave ? '🪨' : '🌿' }}</span>
               <span>{{ canHuntWater && !isCurrentNodeCave ? 'Hierba' : 'Cazar' }}</span>
+              <span v-if="isGrassHuntBlocked" class="emoji" aria-hidden="true">🔒</span>
             </button>
 
             <button
-              v-if="canHuntWater"
+              v-if="canHuntWater || isWaterHuntBlocked"
               id="btn-hud-hunt-water"
               v-gsap-hover="'button'"
               type="button"
               class="adventure-hud-action-btn is-hunt-water"
+              :class="{ 'is-locked': isWaterHuntBlocked }"
+              :title="isWaterHuntBlocked ? (props.waterBlockedReason ?? undefined) : undefined"
               @click="emit('hunt-wild', 'water')"
             >
               <span class="emoji">🌊</span>
               <span>Surf</span>
+              <span v-if="isWaterHuntBlocked" class="emoji" aria-hidden="true">🔒</span>
             </button>
 
             <button
-              v-if="!canHuntGrass && !canHuntWater"
+              v-if="canFish || isFishBlocked"
+              id="btn-hud-fish"
+              v-gsap-hover="'button'"
+              type="button"
+              class="adventure-hud-action-btn is-fish"
+              :class="{ 'is-locked': isFishBlocked }"
+              :title="isFishBlocked ? (props.waterBlockedReason ?? undefined) : undefined"
+              @click="emit('hunt-wild', 'fishing')"
+            >
+              <span class="emoji">🎣</span>
+              <span>Pescar</span>
+              <span v-if="isFishBlocked" class="emoji" aria-hidden="true">🔒</span>
+            </button>
+
+            <button
+              v-if="
+                !canHuntGrass &&
+                !isGrassHuntBlocked &&
+                !canHuntWater &&
+                !isWaterHuntBlocked &&
+                !canFish &&
+                !isFishBlocked
+              "
               id="btn-hud-explore"
               v-gsap-hover="'button'"
               type="button"
@@ -771,6 +857,19 @@ $plate-badge-inset-shadow: inset 0 1px 0 color-mix(in sRGB, var(--white) 28%, tr
     background-color: var(--sky);
     color: var(--darker);
     border-color: var(--blue-300);
+  }
+
+  &.is-fish {
+    background-color: var(--cyan-500, #06b6d4);
+    color: var(--darker);
+    border-color: var(--cyan-300, #67e8f9);
+  }
+
+  &.is-locked {
+    background-color: var(--slate-800);
+    color: var(--slate-200);
+    opacity: 0.88;
+    border-color: var(--amber-500, #f59e0b);
   }
 
   &.is-stop-hunt {

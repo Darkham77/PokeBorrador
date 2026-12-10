@@ -22,7 +22,7 @@ import { resolveStampSpecFromManifestEntry } from '../../logic/map/continentEnti
 import { useRegionalContinentStudioStore } from '../../stores/continentStudioStore.ts';
 import type { StampAssetSpec } from '../../types/map/studioEditorTypes.ts';
 
-const TEST_MAP_DIM = 128 as const;
+const TEST_MAP_DIM = 256 as const;
 const BUILDING_X = 96 as const;
 const BUILDING_Y = 96 as const;
 const TREE_X = 104 as const;

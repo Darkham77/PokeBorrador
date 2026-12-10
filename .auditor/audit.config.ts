@@ -404,7 +404,7 @@ export default defineAuditConfig({
   },
   fallow: {
     enabled: true,
-    ignoreGlobs: ['.agents/**', 'src/**/*.scss', 'test_aventura/**/*.scss'],
+    ignoreGlobs: ['.agents/**', '.claude/**', 'src/**/*.scss', 'test_aventura/**/*.scss'],
     ignoreDependencies: [
       'postgres',
       '@pkmn/sim',

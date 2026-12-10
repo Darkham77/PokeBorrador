@@ -17,8 +17,15 @@ import { CANVAS_RENDERER } from '../../config/canvasRendererConfig.ts';
 import { RGBA_CHANNEL_COUNT } from '../../config/continentWorkerConfig.ts';
 import { CANVAS_TILE_SIZE } from '../../config/studioConstants.ts';
 import type { DirtyTileBounds } from '../../types/map/autotileHealingTypes.ts';
+import type { TileBlitInstruction } from '../../types/map/autotileStudioTypes.ts';
 import { expandDirtyBounds } from '../utils/gridGeometryUtils.ts';
-import { areAllTileImagesCached, getImageCache, preloadTileImages } from './canvasImageLoader.ts';
+import {
+  areAllTileImagesCached,
+  encodeFlippedSpriteKey,
+  getImageCache,
+  preloadTileImages,
+  type CachedTileDrawable
+} from './canvasImageLoader.ts';
 import {
   computeLodVisibleChunkRange,
   DETAIL_CHUNK_TILES,
@@ -33,6 +40,13 @@ import {
 import { buildMapBlitInstructions } from './canvasTileRenderer.ts';
 import type { DirtyRectRenderLayers } from './canvasViewportBlitter.ts';
 import type { ContinentMapResult } from './continentGenerator.ts';
+import type { OfficialKantoVisualBackdrop } from './officialKantoOrganicFiller.ts';
+import type { WorldNpcPlacement } from './parcelNpcComposer.ts';
+import type {
+  TreePlacement,
+  WildernessLayerResult,
+  WildernessPropPlacement
+} from './wildernessVegetationEngine.ts';
 
 export const CHUNK_SIZE_TILES = DETAIL_CHUNK_TILES;
 export const CHUNK_SIZE_PX = CHUNK_SIZE_TILES * CANVAS_TILE_SIZE;
@@ -42,6 +56,403 @@ const DEFAULT_MAX_CACHED_CHUNKS = 180 as const;
 const OCEAN_VOID_FILL_HEX = '#0a1428';
 const CHUNK_FRAME_BUDGET_MS = 10;
 const EXTRA_VISIBLE_CACHE_HEADROOM = 24;
+const NPC_RASTER_OVERSCAN_TILES = 2;
+const TREE_RASTER_OVERSCAN_TILES = 4;
+const TREE_BASE_HEIGHT_TILES = 2;
+const EMPTY_BOOL_GRID: readonly (readonly boolean[])[] = [];
+const POKEMON_SPRITE_X_OFFSET_PX = 16;
+const POKEMON_SPRITE_Y_OFFSET_PX = 32;
+const WATER_NPC_VISIBLE_HEIGHT_RATIO = 0.68;
+const WATER_NPC_SINK_OFFSET_PX = 8;
+const WATER_POKEMON_CLIP_BOTTOM_PX = 10;
+const WATER_POKEMON_SINK_OFFSET_PX = 4;
+const WATER_RIPPLE_SHADOW_FILL = 'rgba(22, 82, 168, 0.38)';
+const WATER_RIPPLE_FOAM_FILL = 'rgba(224, 246, 255, 0.85)';
+const WATER_RIPPLE_HUMAN_HALF_W_PX = 11;
+const WATER_RIPPLE_POKEMON_HALF_W_PX = 14;
+const WATER_RIPPLE_DASH_W_PX = 4;
+const WATER_RIPPLE_LINE_H_PX = 2;
+
+interface StandingOverlayBlitInstruction {
+  readonly key: string;
+  readonly px: number;
+  readonly py: number;
+  readonly ySort: number;
+  readonly submergedInWater: boolean;
+  readonly isPokemonCompanion: boolean;
+  readonly drawSizePx?: number;
+}
+
+function drawSubmergedWaterNpc(
+  ctx: CanvasRenderingContext2D,
+  img: CachedTileDrawable,
+  destX: number,
+  destY: number,
+  isPokemonCompanion: boolean
+): void {
+  const srcH = isPokemonCompanion
+    ? Math.max(1, img.height - WATER_POKEMON_CLIP_BOTTOM_PX)
+    : Math.max(1, Math.round(img.height * WATER_NPC_VISIBLE_HEIGHT_RATIO));
+  const sinkPx = isPokemonCompanion ? WATER_POKEMON_SINK_OFFSET_PX : WATER_NPC_SINK_OFFSET_PX;
+  const drawY = destY + sinkPx;
+  const waterlineY = drawY + srcH;
+  const centerX = Math.round(destX + img.width / 2);
+  const halfW = isPokemonCompanion ? WATER_RIPPLE_POKEMON_HALF_W_PX : WATER_RIPPLE_HUMAN_HALF_W_PX;
+
+  ctx.fillStyle = WATER_RIPPLE_SHADOW_FILL;
+  ctx.fillRect(centerX - halfW, waterlineY, halfW * 2, WATER_RIPPLE_LINE_H_PX * 2);
+
+  ctx.drawImage(img, 0, 0, img.width, srcH, destX, drawY, img.width, srcH);
+
+  ctx.fillStyle = WATER_RIPPLE_FOAM_FILL;
+  ctx.fillRect(
+    centerX - halfW,
+    waterlineY - WATER_RIPPLE_LINE_H_PX,
+    WATER_RIPPLE_DASH_W_PX,
+    WATER_RIPPLE_LINE_H_PX
+  );
+  ctx.fillRect(
+    centerX + halfW - WATER_RIPPLE_DASH_W_PX,
+    waterlineY - WATER_RIPPLE_LINE_H_PX,
+    WATER_RIPPLE_DASH_W_PX,
+    WATER_RIPPLE_LINE_H_PX
+  );
+  ctx.fillRect(
+    centerX - halfW + WATER_RIPPLE_LINE_H_PX,
+    waterlineY,
+    (halfW - WATER_RIPPLE_LINE_H_PX) * 2,
+    WATER_RIPPLE_LINE_H_PX
+  );
+}
+
+function isReadyOfficialRasterImage(
+  img: HTMLImageElement | null | undefined
+): img is HTMLImageElement {
+  if (!img) return false;
+  const w = img.naturalWidth || img.width;
+  const h = img.naturalHeight || img.height;
+  return w > 0 && h > 0 && img.complete !== false;
+}
+
+function appendWildernessPropBlits(
+  draws: StandingOverlayBlitInstruction[],
+  uniqueKeys: Set<string>,
+  props: readonly WildernessPropPlacement[] | undefined,
+  scanMinX: number,
+  scanMinY: number,
+  scanMaxX: number,
+  scanMaxY: number
+): void {
+  if (!props || props.length === 0) return;
+  for (let i = 0; i < props.length; i++) {
+    const prop = props[i]!;
+    if (prop.x < scanMinX || prop.x > scanMaxX || prop.y < scanMinY || prop.y > scanMaxY) {
+      continue;
+    }
+    const key = encodeFlippedSpriteKey(prop.prefabFile, prop);
+    uniqueKeys.add(key);
+    draws.push({
+      key,
+      px: prop.x * CANVAS_TILE_SIZE,
+      py: prop.y * CANVAS_TILE_SIZE,
+      ySort: (prop.y + 1) * CANVAS_TILE_SIZE,
+      submergedInWater: false,
+      isPokemonCompanion: false,
+      drawSizePx: CANVAS_TILE_SIZE
+    });
+  }
+}
+
+function appendFillerTreeBlits(
+  draws: StandingOverlayBlitInstruction[],
+  uniqueKeys: Set<string>,
+  trees: readonly TreePlacement[] | undefined,
+  minX: number,
+  minY: number,
+  maxX: number,
+  maxY: number
+): void {
+  if (!trees || trees.length === 0) return;
+  const scanMinX = minX - TREE_RASTER_OVERSCAN_TILES;
+  const scanMaxX = maxX + TREE_RASTER_OVERSCAN_TILES;
+  const scanMinY = minY - TREE_RASTER_OVERSCAN_TILES;
+  const scanMaxY = maxY + TREE_RASTER_OVERSCAN_TILES;
+
+  for (let i = 0; i < trees.length; i++) {
+    const t = trees[i]!;
+    const drawY = t.y - (t.height - TREE_BASE_HEIGHT_TILES);
+    if (t.x < scanMinX || t.x > scanMaxX || drawY < scanMinY || drawY > scanMaxY) {
+      continue;
+    }
+    const key = encodeFlippedSpriteKey(t.prefabFile, t);
+    uniqueKeys.add(key);
+    draws.push({
+      key,
+      px: t.x * CANVAS_TILE_SIZE,
+      py: drawY * CANVAS_TILE_SIZE,
+      ySort: (t.y + TREE_BASE_HEIGHT_TILES) * CANVAS_TILE_SIZE,
+      submergedInWater: false,
+      isPokemonCompanion: false
+    });
+  }
+}
+
+function collectOfficialRasterOverlayBlitsForChunk(
+  npcs: readonly WorldNpcPlacement[] | undefined,
+  wildernessProps: readonly WildernessPropPlacement[] | undefined,
+  fillerTrees: readonly TreePlacement[] | undefined,
+  fillerProps: readonly WildernessPropPlacement[] | undefined,
+  continent: ContinentMapResult,
+  bridgeGrid: readonly (readonly boolean[])[] | undefined,
+  minX: number,
+  minY: number,
+  maxX: number,
+  maxY: number
+): {
+  readonly draws: readonly StandingOverlayBlitInstruction[];
+  readonly uniqueKeys: ReadonlySet<string>;
+} {
+  const uniqueKeys = new Set<string>();
+  const draws: StandingOverlayBlitInstruction[] = [];
+  const scanMinX = minX - NPC_RASTER_OVERSCAN_TILES;
+  const scanMaxX = maxX + NPC_RASTER_OVERSCAN_TILES;
+  const scanMinY = minY - NPC_RASTER_OVERSCAN_TILES;
+  const scanMaxY = maxY + NPC_RASTER_OVERSCAN_TILES;
+
+  appendFillerTreeBlits(draws, uniqueKeys, fillerTrees, minX, minY, maxX, maxY);
+  appendWildernessPropBlits(draws, uniqueKeys, fillerProps, scanMinX, scanMinY, scanMaxX, scanMaxY);
+  appendWildernessPropBlits(
+    draws,
+    uniqueKeys,
+    wildernessProps,
+    scanMinX,
+    scanMinY,
+    scanMaxX,
+    scanMaxY
+  );
+
+  if (npcs && npcs.length > 0) {
+    for (let i = 0; i < npcs.length; i++) {
+      const npc = npcs[i]!;
+      if (npc.x < scanMinX || npc.x > scanMaxX || npc.y < scanMinY || npc.y > scanMaxY) {
+        continue;
+      }
+      const isPokemonCompanion = npc.archetype === 'pokemon_companion';
+      const isWideSideSprite =
+        npc.archetype === 'biker' && (npc.facing === 'east' || npc.facing === 'west');
+      const px = isPokemonCompanion
+        ? npc.x * CANVAS_TILE_SIZE - POKEMON_SPRITE_X_OFFSET_PX
+        : npc.x * CANVAS_TILE_SIZE - (isWideSideSprite ? CANVAS_RENDERER.NPC_WIDE_X_OFFSET_PX : 0);
+      const py = isPokemonCompanion
+        ? npc.y * CANVAS_TILE_SIZE - POKEMON_SPRITE_Y_OFFSET_PX
+        : npc.y * CANVAS_TILE_SIZE - CANVAS_RENDERER.NPC_Y_OFFSET_PX;
+      const submergedInWater =
+        continent.terrainMatrix[npc.y]?.[npc.x] === 'water' && !bridgeGrid?.[npc.y]?.[npc.x];
+      const key = encodeFlippedSpriteKey(npc.prefabFile, npc);
+      uniqueKeys.add(key);
+      draws.push({
+        key,
+        px,
+        py,
+        ySort: (npc.y + 1) * CANVAS_TILE_SIZE,
+        submergedInWater,
+        isPokemonCompanion
+      });
+    }
+  }
+
+  draws.sort((a, b) => (a.ySort !== b.ySort ? a.ySort - b.ySort : a.px - b.px));
+  return { draws, uniqueKeys };
+}
+
+function collectMissingImagesIfUncached(
+  requiredKeys: ReadonlySet<string>,
+  missingImagesOut: Set<string>
+): boolean {
+  if (requiredKeys.size === 0 || areAllTileImagesCached(requiredKeys)) {
+    return false;
+  }
+  const cache = getImageCache();
+  for (const key of requiredKeys) {
+    if (!cache.has(key)) {
+      missingImagesOut.add(key);
+    }
+  }
+  return true;
+}
+
+/**
+ * Allocates a transparent offscreen chunk surface. Used by the official organic layer, which
+ * composites on top of the padded ocean backdrop and must leave non-preserved tiles see-through.
+ */
+function createTransparentChunkSurface(
+  tileW: number,
+  tileH: number,
+  pixelsPerTile: number
+): {
+  readonly canvas: HTMLCanvasElement;
+  readonly ctx: CanvasRenderingContext2D;
+  readonly pixelW: number;
+  readonly pixelH: number;
+} | null {
+  const pixelW = tileW * pixelsPerTile;
+  const pixelH = tileH * pixelsPerTile;
+  const canvas = createOffscreenChunkCanvas(pixelW, pixelH);
+  const ctx = canvas.getContext('2d');
+  if (!ctx) {
+    releaseCanvasMemory(canvas);
+    return null;
+  }
+  ctx.imageSmoothingEnabled = false;
+  return { canvas, ctx, pixelW, pixelH };
+}
+
+function renderTileBlitsToOffscreenChunk(
+  instructions: readonly TileBlitInstruction[],
+  minX: number,
+  minY: number,
+  tileW: number,
+  tileH: number
+): {
+  readonly canvas: HTMLCanvasElement;
+  readonly ctx: CanvasRenderingContext2D;
+  readonly pixelW: number;
+  readonly pixelH: number;
+} | null {
+  const pixelW = tileW * CANVAS_TILE_SIZE;
+  const pixelH = tileH * CANVAS_TILE_SIZE;
+  const canvas = createOffscreenChunkCanvas(pixelW, pixelH);
+  const ctx = canvas.getContext('2d');
+  if (!ctx) {
+    releaseCanvasMemory(canvas);
+    return null;
+  }
+
+  const originPx = minX * CANVAS_TILE_SIZE;
+  const originPy = minY * CANVAS_TILE_SIZE;
+  const maxPx = originPx + pixelW;
+  const maxPy = originPy + pixelH;
+  const imgCache = getImageCache();
+
+  ctx.imageSmoothingEnabled = false;
+  ctx.fillStyle = OCEAN_VOID_FILL_HEX;
+  ctx.fillRect(0, 0, pixelW, pixelH);
+  for (let i = 0; i < instructions.length; i++) {
+    const inst = instructions[i]!;
+    if (inst.px >= maxPx || inst.py >= maxPy) continue;
+    const img = imgCache.get(inst.filename);
+    if (!img) continue;
+    if (inst.px + img.width <= originPx || inst.py + img.height <= originPy) continue;
+    ctx.drawImage(img, inst.px - originPx, inst.py - originPy);
+  }
+
+  return { canvas, ctx, pixelW, pixelH };
+}
+
+/**
+ * Copies official FireRed tiles per the closure remap: identity runs are copied as spans, closure
+ * tiles (`remap[i] !== i`) copy their learned source tile, and `-1` stays transparent for the engine.
+ */
+function blitOfficialRasterRemap(
+  ctx: CanvasRenderingContext2D,
+  officialImg: HTMLImageElement,
+  remap: Int32Array,
+  continentW: number,
+  continentH: number,
+  minX: number,
+  minY: number,
+  tileW: number,
+  tileH: number,
+  pixelsPerTile: number,
+  smoothDownsample: boolean
+): void {
+  const srcTileW = (officialImg.naturalWidth || officialImg.width) / continentW;
+  const srcTileH = (officialImg.naturalHeight || officialImg.height) / continentH;
+  ctx.imageSmoothingEnabled = smoothDownsample;
+  if (smoothDownsample) {
+    ctx.imageSmoothingQuality = 'high';
+  }
+
+  for (let dy = 0; dy < tileH; dy++) {
+    const ty = minY + dy;
+    const rowOffset = ty * continentW + minX;
+    let dx = 0;
+    while (dx < tileW) {
+      const src = remap[rowOffset + dx]!;
+      if (src < 0) {
+        dx++;
+        continue;
+      }
+      if (src !== rowOffset + dx) {
+        ctx.drawImage(
+          officialImg,
+          (src % continentW) * srcTileW,
+          Math.floor(src / continentW) * srcTileH,
+          srcTileW,
+          srcTileH,
+          dx * pixelsPerTile,
+          dy * pixelsPerTile,
+          pixelsPerTile,
+          pixelsPerTile
+        );
+        dx++;
+        continue;
+      }
+      const runStart = dx;
+      while (dx < tileW && remap[rowOffset + dx] === rowOffset + dx) {
+        dx++;
+      }
+      const runLen = dx - runStart;
+      ctx.drawImage(
+        officialImg,
+        (minX + runStart) * srcTileW,
+        ty * srcTileH,
+        runLen * srcTileW,
+        srcTileH,
+        runStart * pixelsPerTile,
+        dy * pixelsPerTile,
+        runLen * pixelsPerTile,
+        pixelsPerTile
+      );
+    }
+  }
+}
+
+function drawStandingOverlayBlits(
+  ctx: CanvasRenderingContext2D,
+  draws: readonly StandingOverlayBlitInstruction[],
+  minX: number,
+  minY: number,
+  pixelW: number,
+  pixelH: number
+): void {
+  if (draws.length === 0) return;
+  const originPx = minX * CANVAS_TILE_SIZE;
+  const originPy = minY * CANVAS_TILE_SIZE;
+  const maxPx = originPx + pixelW;
+  const maxPy = originPy + pixelH;
+  const imgCache = getImageCache();
+
+  ctx.imageSmoothingEnabled = false;
+  for (let i = 0; i < draws.length; i++) {
+    const inst = draws[i]!;
+    if (inst.px >= maxPx || inst.py >= maxPy) continue;
+    const img = imgCache.get(inst.key);
+    if (!img) continue;
+    const drawW = inst.drawSizePx ?? img.width;
+    const drawH = inst.drawSizePx ?? img.height;
+    if (inst.px + drawW <= originPx || inst.py + drawH <= originPy) continue;
+    const destX = inst.px - originPx;
+    const destY = inst.py - originPy;
+    if (inst.submergedInWater) {
+      drawSubmergedWaterNpc(ctx, img, destX, destY, inst.isPokemonCompanion);
+    } else if (inst.drawSizePx !== undefined) {
+      ctx.drawImage(img, destX, destY, drawW, drawH);
+    } else {
+      ctx.drawImage(img, destX, destY);
+    }
+  }
+}
 
 export interface ChunkCoord {
   readonly cx: number;
@@ -214,6 +625,10 @@ export class ChunkedMapViewportEngine {
   private readonly pendingPreloadQueue = new Set<string>();
   private readonly attemptedPreloadFiles = new Set<string>();
   private readonly onImagesReady?: () => void;
+  /** Child engine painting the padded official ocean backdrop beneath this engine's layer. */
+  private backdropEngine: ChunkedMapViewportEngine | null = null;
+  private backdropSource: OfficialKantoVisualBackdrop | null = null;
+  private backdropWilderness: WildernessLayerResult | null = null;
 
   public constructor(options?: {
     readonly maxCachedChunks?: number;
@@ -236,6 +651,7 @@ export class ChunkedMapViewportEngine {
     this.rawPreviewBuffer = rawPreviewBuffer ?? null;
     this.previewDirty = true;
     this.clearCache();
+    this.syncOfficialBackdrop(layers);
   }
 
   public updateLayers(
@@ -249,6 +665,46 @@ export class ChunkedMapViewportEngine {
       this.rawPreviewBuffer = rawPreviewBuffer;
       this.previewDirty = true;
     }
+    this.syncOfficialBackdrop(layers);
+  }
+
+  /**
+   * Keeps the child backdrop engine in step with `layers.officialBackdrop`: created on demand,
+   * re-seeded only when the backdrop object changes, disposed when the backdrop goes away.
+   */
+  private syncOfficialBackdrop(layers: DirtyRectRenderLayers): void {
+    const backdrop = layers.officialBackdrop ?? null;
+    if (!backdrop) {
+      this.backdropEngine?.dispose();
+      this.backdropEngine = null;
+      this.backdropSource = null;
+      this.backdropWilderness = null;
+      return;
+    }
+
+    if (this.backdropSource !== backdrop || !this.backdropWilderness) {
+      this.backdropWilderness = {
+        tallGrassGrid: [],
+        tallGrassPatches: [],
+        trees: [...backdrop.trees],
+        props: [...backdrop.props]
+      };
+    }
+    const backdropLayers: DirtyRectRenderLayers = {
+      pois: [],
+      pathGrid: EMPTY_BOOL_GRID,
+      wilderness: this.backdropWilderness,
+      layerVisibility: layers.layerVisibility,
+      summitRubble: false
+    };
+
+    this.backdropEngine ??= new ChunkedMapViewportEngine({ onImagesReady: this.onImagesReady });
+    if (this.backdropSource !== backdrop) {
+      this.backdropSource = backdrop;
+      this.backdropEngine.setMapData(backdrop.continent, backdropLayers, backdrop.previewBuffer);
+      return;
+    }
+    this.backdropEngine.updateLayers(backdrop.continent, backdropLayers);
   }
 
   public invalidateTileBounds(bounds: DirtyTileBounds): number {
@@ -286,6 +742,7 @@ export class ChunkedMapViewportEngine {
       }
       cache.clear();
     }
+    this.backdropEngine?.clearCache();
   }
 
   public dispose(): void {
@@ -297,6 +754,10 @@ export class ChunkedMapViewportEngine {
       releaseCanvasMemory(this.previewScratchCanvas);
       this.previewScratchCanvas = null;
     }
+    this.backdropEngine?.dispose();
+    this.backdropEngine = null;
+    this.backdropSource = null;
+    this.backdropWilderness = null;
     this.continent = null;
     this.layers = null;
     this.rawPreviewBuffer = null;
@@ -334,9 +795,24 @@ export class ChunkedMapViewportEngine {
     camera: ViewportCameraState,
     continent: ContinentMapResult
   ): void {
-    const rawBuf = this.rawPreviewBuffer;
     const gridW = continent.width;
     const gridH = continent.height;
+    const worldW = gridW * CANVAS_TILE_SIZE;
+    const worldH = gridH * CANVAS_TILE_SIZE;
+
+    const officialImg = this.layers?.officialRasterImage;
+    if (isReadyOfficialRasterImage(officialImg) && !this.layers?.officialBackdrop) {
+      ctx.drawImage(
+        officialImg,
+        Math.floor(camera.panX),
+        Math.floor(camera.panY),
+        Math.ceil(worldW * camera.zoom),
+        Math.ceil(worldH * camera.zoom)
+      );
+      return;
+    }
+
+    const rawBuf = this.rawPreviewBuffer;
     if (
       !rawBuf ||
       typeof ImageData === 'undefined' ||
@@ -363,8 +839,6 @@ export class ChunkedMapViewportEngine {
       this.previewDirty = false;
     }
 
-    const worldW = gridW * CANVAS_TILE_SIZE;
-    const worldH = gridH * CANVAS_TILE_SIZE;
     ctx.drawImage(
       this.previewScratchCanvas,
       Math.floor(camera.panX),
@@ -372,6 +846,234 @@ export class ChunkedMapViewportEngine {
       Math.ceil(worldW * camera.zoom),
       Math.ceil(worldH * camera.zoom)
     );
+  }
+
+  private sliceOfficialRasterChunkCanvas(
+    officialImg: HTMLImageElement,
+    minX: number,
+    minY: number,
+    tileW: number,
+    tileH: number,
+    pixelsPerTile: number,
+    smoothDownsample: boolean
+  ): {
+    readonly canvas: HTMLCanvasElement;
+    readonly ctx: CanvasRenderingContext2D;
+    readonly pixelW: number;
+    readonly pixelH: number;
+  } | null {
+    const continent = this.continent;
+    if (!continent || typeof document === 'undefined' || tileW <= 0 || tileH <= 0) return null;
+
+    const pixelW = tileW * pixelsPerTile;
+    const pixelH = tileH * pixelsPerTile;
+    const canvas = createOffscreenChunkCanvas(pixelW, pixelH);
+    const ctx = canvas.getContext('2d');
+    if (!ctx) {
+      releaseCanvasMemory(canvas);
+      return null;
+    }
+
+    const srcTileW = (officialImg.naturalWidth || officialImg.width) / continent.width;
+    const srcTileH = (officialImg.naturalHeight || officialImg.height) / continent.height;
+
+    ctx.fillStyle = OCEAN_VOID_FILL_HEX;
+    ctx.fillRect(0, 0, pixelW, pixelH);
+    ctx.imageSmoothingEnabled = smoothDownsample;
+    if (smoothDownsample) {
+      ctx.imageSmoothingQuality = 'high';
+    }
+    ctx.drawImage(
+      officialImg,
+      minX * srcTileW,
+      minY * srcTileH,
+      tileW * srcTileW,
+      tileH * srcTileH,
+      0,
+      0,
+      pixelW,
+      pixelH
+    );
+
+    return { canvas, ctx, pixelW, pixelH };
+  }
+
+  private rasterizeOfficialHybridDetailChunk(
+    cx: number,
+    cy: number,
+    officialImg: HTMLImageElement,
+    rasterTileRemap: Int32Array,
+    missingImagesOut: Set<string>
+  ): CachedChunkEntry | null {
+    const continent = this.continent;
+    const layers = this.layers;
+    if (!continent || !layers || typeof document === 'undefined') return null;
+
+    const minX = cx * CHUNK_SIZE_TILES;
+    const minY = cy * CHUNK_SIZE_TILES;
+    const tileW = Math.min(CHUNK_SIZE_TILES, continent.width - minX);
+    const tileH = Math.min(CHUNK_SIZE_TILES, continent.height - minY);
+    if (tileW <= 0 || tileH <= 0) return null;
+
+    const maxX = minX + tileW - 1;
+    const maxY = minY + tileH - 1;
+
+    const showNpcs = layers.layerVisibility?.npcs !== false;
+    const showProps = layers.layerVisibility?.props !== false;
+    const showTrees = layers.layerVisibility?.trees !== false;
+    const { draws: overlayDraws, uniqueKeys: overlayKeys } =
+      collectOfficialRasterOverlayBlitsForChunk(
+        showNpcs ? layers.npcs : undefined,
+        showProps ? layers.wilderness?.props : undefined,
+        showTrees ? layers.officialFillerTrees : undefined,
+        showProps ? layers.officialFillerProps : undefined,
+        continent,
+        layers.bridgeGrid,
+        minX,
+        minY,
+        maxX,
+        maxY
+      );
+
+    if (collectMissingImagesIfUncached(overlayKeys, missingImagesOut)) {
+      return null;
+    }
+
+    // Pass 1: Transparent surface; the padded ocean backdrop engine paints organic terrain beneath.
+    const surface = createTransparentChunkSurface(tileW, tileH, CANVAS_TILE_SIZE);
+    if (!surface) return null;
+
+    // Pass 2: Official FireRed tiles (intact playable region + its FireRed closure ring)
+    blitOfficialRasterRemap(
+      surface.ctx,
+      officialImg,
+      rasterTileRemap,
+      continent.width,
+      continent.height,
+      minX,
+      minY,
+      tileW,
+      tileH,
+      CANVAS_TILE_SIZE,
+      false
+    );
+
+    // Pass 3: Unified North-to-South Y-sorted trees, props, static Cut bushes, and NPCs/Pokémon
+    drawStandingOverlayBlits(surface.ctx, overlayDraws, minX, minY, surface.pixelW, surface.pixelH);
+
+    return { cx, cy, tileW, tileH, canvas: surface.canvas };
+  }
+
+  private rasterizeOfficialRasterDetailChunk(
+    cx: number,
+    cy: number,
+    officialImg: HTMLImageElement,
+    missingImagesOut: Set<string>
+  ): CachedChunkEntry | null {
+    const continent = this.continent;
+    const layers = this.layers;
+    if (!continent || !layers) return null;
+
+    if (layers.officialBackdrop && layers.officialPreservationMask) {
+      return this.rasterizeOfficialHybridDetailChunk(
+        cx,
+        cy,
+        officialImg,
+        layers.officialBackdrop.rasterTileRemap,
+        missingImagesOut
+      );
+    }
+
+    const minX = cx * CHUNK_SIZE_TILES;
+    const minY = cy * CHUNK_SIZE_TILES;
+    const tileW = Math.min(CHUNK_SIZE_TILES, continent.width - minX);
+    const tileH = Math.min(CHUNK_SIZE_TILES, continent.height - minY);
+    if (tileW <= 0 || tileH <= 0) return null;
+
+    const showNpcs = layers.layerVisibility?.npcs !== false;
+    const showProps = layers.layerVisibility?.props !== false;
+    const { draws, uniqueKeys } = collectOfficialRasterOverlayBlitsForChunk(
+      showNpcs ? layers.npcs : undefined,
+      showProps ? layers.wilderness?.props : undefined,
+      undefined,
+      undefined,
+      continent,
+      layers.bridgeGrid,
+      minX,
+      minY,
+      minX + tileW - 1,
+      minY + tileH - 1
+    );
+
+    if (collectMissingImagesIfUncached(uniqueKeys, missingImagesOut)) {
+      return null;
+    }
+
+    const surface = this.sliceOfficialRasterChunkCanvas(
+      officialImg,
+      minX,
+      minY,
+      tileW,
+      tileH,
+      CANVAS_TILE_SIZE,
+      false
+    );
+    if (!surface) return null;
+
+    drawStandingOverlayBlits(surface.ctx, draws, minX, minY, surface.pixelW, surface.pixelH);
+
+    return { cx, cy, tileW, tileH, canvas: surface.canvas };
+  }
+
+  private rasterizeOfficialRasterLodChunk(
+    tier: Exclude<ViewportLodTier, 'detail'>,
+    cx: number,
+    cy: number,
+    officialImg: HTMLImageElement
+  ): CachedChunkEntry | null {
+    const continent = this.continent;
+    const layers = this.layers;
+    if (!continent || !layers) return null;
+
+    const spec = LOD_TIER_SPECS[tier];
+    const minX = cx * spec.chunkTiles;
+    const minY = cy * spec.chunkTiles;
+    const tileW = Math.min(spec.chunkTiles, continent.width - minX);
+    const tileH = Math.min(spec.chunkTiles, continent.height - minY);
+    if (tileW <= 0 || tileH <= 0) return null;
+
+    if (layers.officialBackdrop && layers.officialPreservationMask) {
+      // Transparent official layer: the padded ocean backdrop engine paints organic terrain beneath.
+      const overlay = createTransparentChunkSurface(tileW, tileH, spec.pixelsPerTile);
+      if (!overlay) return null;
+      blitOfficialRasterRemap(
+        overlay.ctx,
+        officialImg,
+        layers.officialBackdrop.rasterTileRemap,
+        continent.width,
+        continent.height,
+        minX,
+        minY,
+        tileW,
+        tileH,
+        spec.pixelsPerTile,
+        true
+      );
+      return { cx, cy, tileW, tileH, canvas: overlay.canvas, isPlaceholder: false };
+    }
+
+    const surface = this.sliceOfficialRasterChunkCanvas(
+      officialImg,
+      minX,
+      minY,
+      tileW,
+      tileH,
+      spec.pixelsPerTile,
+      true
+    );
+    if (!surface) return null;
+
+    return { cx, cy, tileW, tileH, canvas: surface.canvas, isPlaceholder: false };
   }
 
   private rasterizeChunkSync(
@@ -382,6 +1084,18 @@ export class ChunkedMapViewportEngine {
     const continent = this.continent;
     const layers = this.layers;
     if (!continent || !layers) return null;
+
+    if (isReadyOfficialRasterImage(layers.officialRasterImage)) {
+      return this.rasterizeOfficialRasterDetailChunk(
+        cx,
+        cy,
+        layers.officialRasterImage,
+        missingImagesOut
+      );
+    }
+    if (layers.isOfficialRasterMode) {
+      return null;
+    }
 
     const minX = cx * CHUNK_SIZE_TILES;
     const minY = cy * CHUNK_SIZE_TILES;
@@ -412,59 +1126,19 @@ export class ChunkedMapViewportEngine {
         microVignettes: layers.microVignettes,
         npcs: layers.npcs,
         routeNetwork: layers.routeNetwork,
-        layerVisibility: layers.layerVisibility
+        layerVisibility: layers.layerVisibility,
+        summitRubble: layers.summitRubble
       }
     );
 
-    if (!areAllTileImagesCached(uniqueFilenames)) {
-      const cache = getImageCache();
-      for (const name of uniqueFilenames) {
-        if (!cache.has(name)) {
-          missingImagesOut.add(name);
-        }
-      }
+    if (collectMissingImagesIfUncached(uniqueFilenames, missingImagesOut)) {
       return null;
     }
 
-    const pixelW = tileW * CANVAS_TILE_SIZE;
-    const pixelH = tileH * CANVAS_TILE_SIZE;
-    const chunkCanvas = createOffscreenChunkCanvas(pixelW, pixelH);
-    const chunkCtx = chunkCanvas.getContext('2d');
-    if (!chunkCtx) {
-      releaseCanvasMemory(chunkCanvas);
-      return null;
-    }
+    const surface = renderTileBlitsToOffscreenChunk(instructions, minX, minY, tileW, tileH);
+    if (!surface) return null;
 
-    const originPx = minX * CANVAS_TILE_SIZE;
-    const originPy = minY * CANVAS_TILE_SIZE;
-    const pad = CANVAS_RENDERER.VIEWPORT_CULL_PADDING_PX;
-    const cullMinX = originPx - pad;
-    const cullMinY = originPy - pad;
-    const cullMaxX = originPx + pixelW + pad;
-    const cullMaxY = originPy + pixelH + pad;
-    const imgCache = getImageCache();
-
-    chunkCtx.imageSmoothingEnabled = false;
-    chunkCtx.fillStyle = OCEAN_VOID_FILL_HEX;
-    chunkCtx.fillRect(0, 0, pixelW, pixelH);
-
-    for (let i = 0; i < instructions.length; i++) {
-      const inst = instructions[i]!;
-      if (
-        inst.px + pad < cullMinX ||
-        inst.px > cullMaxX ||
-        inst.py + pad < cullMinY ||
-        inst.py > cullMaxY
-      ) {
-        continue;
-      }
-      const img = imgCache.get(inst.filename);
-      if (img) {
-        chunkCtx.drawImage(img, inst.px - originPx, inst.py - originPy);
-      }
-    }
-
-    return { cx, cy, tileW, tileH, canvas: chunkCanvas };
+    return { cx, cy, tileW, tileH, canvas: surface.canvas };
   }
 
   private getLodUpgradeVersionKey(): string {
@@ -533,6 +1207,13 @@ export class ChunkedMapViewportEngine {
       if (downsampled) {
         return downsampled;
       }
+    }
+
+    if (isReadyOfficialRasterImage(layers.officialRasterImage)) {
+      return this.rasterizeOfficialRasterLodChunk(tier, cx, cy, layers.officialRasterImage);
+    }
+    if (layers.isOfficialRasterMode) {
+      return null;
     }
 
     const rasterized = rasterizeMipmapLodChunk({
@@ -821,6 +1502,39 @@ export class ChunkedMapViewportEngine {
     camera: ViewportCameraState,
     dpr = 1
   ): ViewportRenderStats {
+    const backdropEngine = this.backdropEngine;
+    const backdropSource = this.backdropSource;
+    if (!backdropEngine || !backdropSource) {
+      return this.renderOwnLayer(canvas, camera, dpr, true);
+    }
+
+    const offsetPx = backdropSource.originOffsetTiles * CANVAS_TILE_SIZE * camera.zoom;
+    const backdropStats = backdropEngine.renderViewport(
+      canvas,
+      { ...camera, panX: camera.panX - offsetPx, panY: camera.panY - offsetPx },
+      dpr
+    );
+    const ownStats = this.renderOwnLayer(canvas, camera, dpr, false);
+    return {
+      activeLod: ownStats.activeLod,
+      visibleChunks: ownStats.visibleChunks + backdropStats.visibleChunks,
+      cachedHits: ownStats.cachedHits + backdropStats.cachedHits,
+      rasterizedNow: ownStats.rasterizedNow + backdropStats.rasterizedNow,
+      pendingChunks: ownStats.pendingChunks + backdropStats.pendingChunks,
+      loadingImages: ownStats.loadingImages || backdropStats.loadingImages
+    };
+  }
+
+  /**
+   * Renders this engine's own chunk layer. With `clearBackground: false` it composites on top of
+   * what the padded ocean backdrop engine already painted into the same canvas this frame.
+   */
+  private renderOwnLayer(
+    canvas: HTMLCanvasElement,
+    camera: ViewportCameraState,
+    dpr: number,
+    clearBackground: boolean
+  ): ViewportRenderStats {
     const safeDpr = Math.max(1, dpr);
     const backingW = Math.max(1, Math.round(camera.viewportWidth * safeDpr));
     const backingH = Math.max(1, Math.round(camera.viewportHeight * safeDpr));
@@ -854,8 +1568,10 @@ export class ChunkedMapViewportEngine {
     if (enableSmoothing) {
       ctx.imageSmoothingQuality = 'medium';
     }
-    ctx.fillStyle = OCEAN_VOID_FILL_HEX;
-    ctx.fillRect(0, 0, camera.viewportWidth, camera.viewportHeight);
+    if (clearBackground) {
+      ctx.fillStyle = OCEAN_VOID_FILL_HEX;
+      ctx.fillRect(0, 0, camera.viewportWidth, camera.viewportHeight);
+    }
 
     const range = computeLodVisibleChunkRange(
       camera,
@@ -876,7 +1592,9 @@ export class ChunkedMapViewportEngine {
 
     const visibleChunks = (range.maxCx - range.minCx + 1) * (range.maxCy - range.minCy + 1);
     if (this.hasUncachedChunksInRange(cache, range)) {
-      this.drawPreviewBackdrop(ctx, camera, continent);
+      if (clearBackground) {
+        this.drawPreviewBackdrop(ctx, camera, continent);
+      }
       this.drawCoarserCachedFallback(ctx, camera, continent, activeLod);
     }
 
@@ -954,6 +1672,29 @@ export class ChunkedMapViewportEngine {
     ctx.fillStyle = OCEAN_VOID_FILL_HEX;
     ctx.fillRect(0, 0, totalW, totalH);
 
+    if (this.backdropEngine && this.backdropSource) {
+      const offsetPx = this.backdropSource.originOffsetTiles * CANVAS_TILE_SIZE;
+      await this.backdropEngine.composeDetailChunksInto(ctx, -offsetPx, -offsetPx);
+    }
+    await this.composeDetailChunksInto(ctx, 0, 0);
+
+    return new Promise((resolve) => {
+      exportCanvas.toBlob((blob) => {
+        releaseCanvasMemory(exportCanvas);
+        resolve(blob);
+      }, 'image/png');
+    });
+  }
+
+  /** Draws every native-resolution detail chunk into `ctx`, shifted by `(offsetPx, offsetPy)`. */
+  private async composeDetailChunksInto(
+    ctx: CanvasRenderingContext2D,
+    offsetPx: number,
+    offsetPy: number
+  ): Promise<void> {
+    const continent = this.continent;
+    if (!continent) return;
+
     const detailCache = this.lodChunkCaches.detail;
     const chunksX = Math.ceil(continent.width / CHUNK_SIZE_TILES);
     const chunksY = Math.ceil(continent.height / CHUNK_SIZE_TILES);
@@ -961,10 +1702,11 @@ export class ChunkedMapViewportEngine {
 
     for (let cy = 0; cy < chunksY; cy++) {
       for (let cx = 0; cx < chunksX; cx++) {
-        const key = getChunkCacheKey(cx, cy);
-        const cached = detailCache.get(key);
+        const destX = offsetPx + cx * CHUNK_SIZE_PX;
+        const destY = offsetPy + cy * CHUNK_SIZE_PX;
+        const cached = detailCache.get(getChunkCacheKey(cx, cy));
         if (cached) {
-          ctx.drawImage(cached.canvas, cx * CHUNK_SIZE_PX, cy * CHUNK_SIZE_PX);
+          ctx.drawImage(cached.canvas, destX, destY);
           continue;
         }
         let fresh = this.rasterizeChunkSync(cx, cy, missingImages);
@@ -974,17 +1716,10 @@ export class ChunkedMapViewportEngine {
           fresh = this.rasterizeChunkSync(cx, cy, missingImages);
         }
         if (fresh) {
-          ctx.drawImage(fresh.canvas, cx * CHUNK_SIZE_PX, cy * CHUNK_SIZE_PX);
+          ctx.drawImage(fresh.canvas, destX, destY);
           releaseCanvasMemory(fresh.canvas);
         }
       }
     }
-
-    return new Promise((resolve) => {
-      exportCanvas.toBlob((blob) => {
-        releaseCanvasMemory(exportCanvas);
-        resolve(blob);
-      }, 'image/png');
-    });
   }
 }

@@ -17,11 +17,16 @@ import type { POINode, RouteEdge } from '../../types/map/poiTypes.ts';
 import type { MapLayerVisibilityRecord } from '../../types/map/studioEditorTypes.ts';
 import { getImageCache, preloadTileImages } from './canvasImageLoader.ts';
 import type { MicroVignette } from './microVignetteEngine.ts';
+import type { OfficialKantoVisualBackdrop } from './officialKantoOrganicFiller.ts';
 import type { WorldNpcPlacement } from './parcelNpcComposer.ts';
 import type { ProgressionObstacle } from './progressionObstacleEngine.ts';
 import type { LedgeRun } from './routeLedgeEngine.ts';
 import type { ResolvedRouteNetworkResult } from './routeNetworkEngine.ts';
-import type { WildernessLayerResult } from './wildernessVegetationEngine.ts';
+import type {
+  TreePlacement,
+  WildernessLayerResult,
+  WildernessPropPlacement
+} from './wildernessVegetationEngine.ts';
 
 const OCEAN_VOID_FILL_HEX = '#0a1428';
 const FRAME_BLIT_BUDGET_MS = 6;
@@ -199,6 +204,14 @@ export interface DirtyRectRenderLayers {
   readonly npcs?: readonly WorldNpcPlacement[];
   readonly routeNetwork?: ResolvedRouteNetworkResult;
   readonly layerVisibility?: MapLayerVisibilityRecord;
+  readonly officialRasterImage?: HTMLImageElement | null;
+  readonly isOfficialRasterMode?: boolean;
+  readonly officialPreservationMask?: Uint8Array | null;
+  readonly officialBackdrop?: OfficialKantoVisualBackdrop | null;
+  readonly officialFillerTrees?: readonly TreePlacement[];
+  readonly officialFillerProps?: readonly WildernessPropPlacement[];
+  /** `false` hides the procedural summit boulders (FireRed-faithful plain plateaus). */
+  readonly summitRubble?: boolean;
 }
 
 export interface StudioRenderLayersSource {
@@ -216,13 +229,22 @@ export interface StudioRenderLayersSource {
   readonly microVignettes: readonly MicroVignette[];
   readonly npcs: readonly WorldNpcPlacement[];
   readonly layerVisibility: MapLayerVisibilityRecord;
+  readonly officialRasterImageUrl?: string | null;
+  readonly officialPreservationMask?: Uint8Array | null;
+  readonly officialBackdrop?: OfficialKantoVisualBackdrop | null;
+  readonly officialFillerTrees?: readonly TreePlacement[];
+  readonly officialFillerProps?: readonly WildernessPropPlacement[];
 }
 
 /**
  * Builds a DirtyRectRenderLayers snapshot from Continent Studio store state
  * shared across both RegionalContinentStudioView and AdventureWorldCanvas.
  */
-export function buildStudioRenderLayers(source: StudioRenderLayersSource): DirtyRectRenderLayers {
+export function buildStudioRenderLayers(
+  source: StudioRenderLayersSource,
+  officialRasterLoader?: OfficialRasterImageLoader
+): DirtyRectRenderLayers {
+  const rasterUrl = source.officialRasterImageUrl ?? null;
   return {
     pois: source.pois,
     pathGrid: source.pathGrid,
@@ -242,6 +264,80 @@ export function buildStudioRenderLayers(source: StudioRenderLayersSource): Dirty
       portDockBridgeKeys: source.portDockBridgeKeys,
       maritimeRockObstacles: source.maritimeRockObstacles
     },
-    layerVisibility: source.layerVisibility
+    layerVisibility: source.layerVisibility,
+    ...(officialRasterLoader
+      ? {
+          officialRasterImage: officialRasterLoader.getImage(rasterUrl),
+          isOfficialRasterMode: Boolean(rasterUrl),
+          officialPreservationMask: source.officialPreservationMask ?? null,
+          officialBackdrop: source.officialBackdrop ?? null,
+          officialFillerTrees: source.officialFillerTrees,
+          officialFillerProps: source.officialFillerProps
+        }
+      : {})
+  };
+}
+
+export interface OfficialRasterImageLoader {
+  getImage(url: string | null): HTMLImageElement | null;
+  loadUrl(url: string | null): void;
+  clear(): void;
+}
+
+/**
+ * Shared token-guarded async HTMLImageElement loader for the official FireRed Kanto raster,
+ * reused identically by AdventureWorldCanvas and RegionalContinentStudioView.
+ */
+export function createOfficialRasterImageLoader(onReady: () => void): OfficialRasterImageLoader {
+  let currentImage: HTMLImageElement | null = null;
+  let loadedUrl: string | null = null;
+  let loadToken = 0;
+
+  return {
+    getImage(url: string | null): HTMLImageElement | null {
+      return url && loadedUrl === url ? currentImage : null;
+    },
+    loadUrl(url: string | null): void {
+      loadToken += 1;
+      const token = loadToken;
+
+      if (!url || typeof Image === 'undefined') {
+        currentImage = null;
+        loadedUrl = null;
+        return;
+      }
+
+      if (
+        loadedUrl === url &&
+        currentImage &&
+        currentImage.complete &&
+        currentImage.naturalWidth > 0
+      ) {
+        return;
+      }
+
+      currentImage = null;
+      loadedUrl = null;
+
+      const img = new Image();
+      img.decoding = 'async';
+      img.onload = (): void => {
+        if (token !== loadToken) return;
+        currentImage = img;
+        loadedUrl = url;
+        onReady();
+      };
+      img.onerror = (): void => {
+        if (token !== loadToken) return;
+        currentImage = null;
+        loadedUrl = null;
+      };
+      img.src = url;
+    },
+    clear(): void {
+      loadToken += 1;
+      currentImage = null;
+      loadedUrl = null;
+    }
   };
 }

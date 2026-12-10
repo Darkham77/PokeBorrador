@@ -6,7 +6,6 @@ import { generateParcelBoxWorld } from '../../logic/map/parcelBoxWorldEngine.ts'
 import { resolveRegionalClimateProfile } from '../../logic/map/parcelClimateProfiles.ts';
 import { buildFreeParcelRegion } from '../../logic/map/parcelFreeLayout256.ts';
 import { WorldOccupancyBoard } from '../../logic/map/parcelOccupancyBoard.ts';
-import { buildParcelRegionBlueprint } from '../../logic/map/parcelRegionLayouts.ts';
 import {
   composeCoherentRouteFences,
   composeForestLabyrinthSegment
@@ -224,16 +223,12 @@ describe('Block 4B: Route Genome, Morphable Envelopes, Land Archetypes & Marine 
     expect(hasCornersOrPosts).toBe(true);
   });
 
-  it('produces varied corridor shapes, <=1 signpost per route, and 0 autotile defects across 128/256/400', () => {
+  it('produces varied corridor shapes, <=1 signpost per route, and 0 autotile defects across 256/400', () => {
     for (const [size, seed] of [
-      [128, 100],
-      [256, 777],
+      [256, 100],
       [400, 2026]
     ] as const) {
-      const bp =
-        size === 128
-          ? buildParcelRegionBlueprint(128, 128, seed)
-          : buildFreeParcelRegion({ size, seed });
+      const bp = buildFreeParcelRegion({ size, seed });
       const shapes = new Set<RouteCorridorShape>(
         bp.routes
           .map((r) => r.genome?.corridorShape)
@@ -338,7 +333,6 @@ describe('Block 4C: Tactical Route Trainers & Exploration Ground Items', () => {
     };
 
     for (const [size, seed] of [
-      [128, 100],
       [256, 777],
       [400, 2026]
     ] as const) {
@@ -348,7 +342,7 @@ describe('Block 4C: Tactical Route Trainers & Exploration Ground Items', () => {
       expect(
         tacticalTrainers.length,
         `size=${size} must generate tactical route trainers`
-      ).toBeGreaterThanOrEqual(size === 128 ? 3 : 8);
+      ).toBeGreaterThanOrEqual(8);
 
       const treeTrunkKeys = new Set(world.wilderness.trees.map((t) => `${t.x}_${t.y + 1}`));
       for (const trainer of tacticalTrainers) {
@@ -377,7 +371,6 @@ describe('Block 4C: Tactical Route Trainers & Exploration Ground Items', () => {
 
   it('places BFS-verified off-road, HM, and Surf islet GroundItemPlacements without blocking walkable tiles', () => {
     for (const [size, seed] of [
-      [128, 42],
       [256, 777],
       [400, 2026]
     ] as const) {
@@ -389,7 +382,7 @@ describe('Block 4C: Tactical Route Trainers & Exploration Ground Items', () => {
       expect(
         items.length,
         `size=${size} must place ground exploration items`
-      ).toBeGreaterThanOrEqual(size === 128 ? 3 : 6);
+      ).toBeGreaterThanOrEqual(6);
 
       const npcKeys = new Set((worldA.npcs ?? []).map((n) => `${n.x}_${n.y}`));
       const ledgeKeys = new Set(
@@ -429,7 +422,6 @@ describe('Block 4C: Tactical Route Trainers & Exploration Ground Items', () => {
 describe('Block 5 Phase A: Parcel Boxes, Named Sea Routes, Deep-Water Rocks & Water Swimmers', () => {
   it('exposes parcelBox on POIs, parcelBoxes & names on land/sea routes, deep water under rocks, and submerged sea swimmers', () => {
     for (const [size, seed] of [
-      [128, 42],
       [256, 777],
       [400, 2026]
     ] as const) {

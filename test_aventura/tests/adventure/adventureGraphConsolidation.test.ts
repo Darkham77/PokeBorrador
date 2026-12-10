@@ -21,6 +21,7 @@ import { describe, expect, it } from 'vitest';
 import {
   buildAdventureWorldGraph,
   compileAdventureTravelLegs,
+  compileWildHuntEntryPlan,
   extractCityBuildingHotspots,
   findAdventureRoutes,
   resolveAdventureMapKey
@@ -36,6 +37,9 @@ function createFullInventory(): AdventureInventoryState {
   return {
     Corte: true,
     Surf: true,
+    Fuerza: true,
+    Torbellino: true,
+    Cascada: true,
     Flauta: true,
     Medallas: true,
     Vuelo: false,
@@ -474,22 +478,35 @@ describe('Layer 1 & Layer 2 Macro Graph Consolidation', () => {
         expect(cave, `Expected Johto water cave "${id}"`).toBeDefined();
         expect(cave!.hasTallGrass, `${id} must allow Cazar`).toBe(true);
         expect(cave!.hasWaterHunt, `${id} must allow Surf`).toBe(true);
+        expect(cave!.waterHuntTiles.length, `${id} must expose waterHuntTiles`).toBeGreaterThan(0);
+        const fishingPlan = compileWildHuntEntryPlan(graph, cave!, 'fishing', {
+          allowSurf: false,
+          hasBike: false
+        });
+        expect(fishingPlan, `${id} must compile a valid cave fishing plan`).not.toBeNull();
+        expect(fishingPlan!.waterTile).toBeDefined();
       }
 
       const icePath = graph.nodesById.get('ice_path');
       expect(icePath).toBeDefined();
       expect(icePath!.hasTallGrass).toBe(true);
       expect(icePath!.hasWaterHunt).toBe(false);
+      expect(
+        compileWildHuntEntryPlan(graph, icePath!, 'fishing', {
+          allowSurf: false,
+          hasBike: false
+        })
+      ).toBeNull();
     });
   });
 
-  describe('Procedural 128x128 World', () => {
+  describe('Procedural 256x256 World', () => {
     it('collapses any procedural dual-portal tunnels into unified massif nodes with valid portal anchors', () => {
-      const world = generateParcelBoxWorld({ seed: 2026, size: 128 });
+      const world = generateParcelBoxWorld({ seed: 2026, size: 256 });
       const graph = buildAdventureWorldGraph({
         mapKey: resolveAdventureMapKey({
           seed: 2026,
-          dimension: 128,
+          dimension: 256,
           projectName: 'Procedural Consolidation Test'
         }),
         continent: world.continent,

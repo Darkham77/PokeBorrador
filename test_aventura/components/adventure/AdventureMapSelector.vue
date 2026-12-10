@@ -48,8 +48,13 @@ function handleSelectChange(event: Event): void {
     });
     return;
   }
-  if (val === 'preset:kanto' || val === 'preset:johto') {
-    const presetId: CanonicalPresetId = val === 'preset:johto' ? 'johto' : 'kanto';
+  if (val === 'preset:kanto' || val === 'preset:johto' || val === 'preset:kanto_official') {
+    const presetId: CanonicalPresetId =
+      val === 'preset:kanto_official'
+        ? 'kanto_official'
+        : val === 'preset:johto'
+          ? 'johto'
+          : 'kanto';
     emit('select-map', {
       sourceKind: 'canonical_preset',
       presetId
@@ -62,6 +67,10 @@ function selectPreset(presetId: CanonicalPresetId): void {
     sourceKind: 'canonical_preset',
     presetId
   });
+}
+
+function toggleOfficialFillerMode(): void {
+  store.setOfficialFillerMode(store.officialFillerMode === 'organic' ? 'original' : 'organic');
 }
 
 function triggerJsonImport(): void {
@@ -103,6 +112,7 @@ function handleJsonFileChange(event: Event): void {
         🌍 {{ store.projectName || `Mapa Activo (#${store.seed})` }}
       </option>
       <optgroup label="Regiones Oficiales">
+        <option value="preset:kanto_official">🗺️ Kanto Oficial FireRed (410×400)</option>
         <option value="preset:kanto">🗺️ Kanto Canónico (400×400)</option>
         <option value="preset:johto">🗺️ Johto Canónico (400×400)</option>
       </optgroup>
@@ -116,6 +126,21 @@ function handleJsonFileChange(event: Event): void {
         </option>
       </optgroup>
     </select>
+
+    <button
+      id="btn-adventure-preset-kanto-official"
+      v-gsap-hover="'button'"
+      type="button"
+      class="adventure-selector-pill is-desktop-only"
+      :class="{
+        'is-active': store.activeCanonicalPresetId === 'kanto_official' && !store.activeProjectId
+      }"
+      :disabled="props.disabled || store.isGenerating"
+      title="Cargar Kanto Oficial FireRed (410×400)"
+      @click="selectPreset('kanto_official')"
+    >
+      FireRed
+    </button>
 
     <button
       id="btn-adventure-preset-kanto"
@@ -142,6 +167,42 @@ function handleJsonFileChange(event: Event): void {
     >
       Johto
     </button>
+
+    <template v-if="store.activeCanonicalPresetId === 'kanto_official'">
+      <button
+        id="btn-adventure-filler-mode"
+        v-gsap-hover="'button'"
+        type="button"
+        class="adventure-selector-pill"
+        :class="{ 'is-active': store.officialFillerMode === 'organic' }"
+        :disabled="props.disabled || store.isGenerating"
+        :title="
+          store.officialFillerMode === 'organic'
+            ? 'Cambiar entorno exterior a FireRed Original'
+            : 'Cambiar entorno exterior a Kanto Orgánico'
+        "
+        @click="toggleOfficialFillerMode"
+      >
+        <span class="emoji">{{ store.officialFillerMode === 'organic' ? '🌿' : '🗺️' }}</span>
+        <span class="adventure-selector-pill-label">{{
+          store.officialFillerMode === 'organic' ? 'Orgánico' : 'Original'
+        }}</span>
+      </button>
+
+      <button
+        v-if="store.officialFillerMode === 'organic'"
+        id="btn-adventure-filler-reroll"
+        v-gsap-hover="'button'"
+        type="button"
+        class="adventure-selector-pill"
+        :disabled="props.disabled || store.isGenerating"
+        aria-label="Nueva semilla de entorno orgánico"
+        :title="`Regenerar paisaje orgánico (semilla #${store.officialFillerSeed})`"
+        @click="store.rerollOfficialFillerSeed()"
+      >
+        <span class="emoji">🎲</span>
+      </button>
+    </template>
 
     <button
       id="btn-adventure-import-json"

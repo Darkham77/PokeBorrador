@@ -39,7 +39,7 @@ import { reclaimInteriorSandToGrass } from './continentSculptingEngine.ts';
 import type { MicroVignette } from './microVignetteEngine.ts';
 import { generateParcelBoxWorld } from './parcelBoxWorldEngine.ts';
 import type { ParcelSliderOverrides } from './parcelClimateProfiles.ts';
-import type { ParcelBoxWorldSize } from './parcelFreeLayoutScale.ts';
+import { PARCEL_SIZE_MEDIUM, type ParcelBoxWorldSize } from './parcelFreeLayoutScale.ts';
 import type { WorldNpcPlacement } from './parcelNpcComposer.ts';
 import { placeRegionalPOIs, type POIPlacementOptions } from './poiPlacementEngine.ts';
 import type { ProgressionObstacle } from './progressionObstacleEngine.ts';
@@ -479,12 +479,12 @@ export function executePresetWorkerJob(
 }
 
 /**
- * Executes the clean Parcel-First ("Cajas") generator (128x128, 256x256, or 400x400) off-main-thread.
+ * Executes the clean Parcel-First ("Cajas") generator (256x256 or 400x400) off-main-thread.
  */
 export function executeParcelBoxWorkerJob(
   seed: number,
   onProgress?: WorkerProgressCallback,
-  size: ParcelBoxWorldSize = 128,
+  size: ParcelBoxWorldSize = PARCEL_SIZE_MEDIUM,
   params?: ParcelSliderOverrides,
   skipPackedBlit = false
 ): FullWorkerGenerationOutput {
@@ -638,14 +638,13 @@ function dispatchWorkerMessage(scope: DedicatedWorkerScope, msg: WorkerInboundMe
     return;
   }
   if (msg.type === 'LOAD_PARCEL_BOX_PROTOTYPE') {
-    const defaultParcelSize = 128 as const;
     postGenerationOutput(
       scope,
       msg.jobId,
       executeParcelBoxWorkerJob(
         msg.seed,
         emitProgress,
-        msg.size ?? defaultParcelSize,
+        msg.size ?? PARCEL_SIZE_MEDIUM,
         msg.params,
         Boolean(msg.skipPackedBlit)
       )

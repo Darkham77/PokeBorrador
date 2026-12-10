@@ -17,6 +17,7 @@ import {
   type CanonicalPresetId,
   type CanonicalRegionSpec
 } from '../../../types/map/canonicalPresetTypes.ts';
+import { assertRegionalSettlementAndGymInvariants } from '../parcelFreeLayoutScale.ts';
 import type { RectBox } from '../parcelOccupancyBoard.ts';
 
 const CANONICAL_PRESET_ID_SET: ReadonlySet<string> = new Set(CANONICAL_PRESET_IDS);
@@ -95,6 +96,8 @@ export function validateCanonicalRegionSpec(spec: CanonicalRegionSpec): void {
       }
     }
   }
+
+  assertRegionalSettlementAndGymInvariants(blueprint.cities, `Preset "${presetId}"`);
 
   for (const gate of blueprint.routeGates ?? []) {
     validNodeIds.add(gate.id);

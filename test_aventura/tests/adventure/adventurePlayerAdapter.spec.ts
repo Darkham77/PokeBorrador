@@ -13,6 +13,7 @@ import { ref } from 'vue';
 
 import { safeStorage } from '@/logic/utils/storage';
 
+import { DEFAULT_PLAYER_SKIN_ID, type PlayerSkinId } from '../../data/adventure/playerSkins.ts';
 import {
   createSandboxAdventurePlayerAdapter,
   DEFAULT_SANDBOX_INVENTORY,
@@ -25,6 +26,10 @@ import type {
   BuildingInteractionEvent,
   WildHuntEncounterEvent
 } from '../../types/adventure/continentAdventureTypes.ts';
+import type {
+  RouteGateKeyItemId,
+  RouteGateStoryFlagId
+} from '../../types/adventure/routeGateTypes.ts';
 import KantoAdventureView from '../../views/KantoAdventureView.vue';
 
 function makeSampleNode(): AdventureWorldNode {
@@ -65,22 +70,26 @@ describe('AdventurePlayerAdapter — Sandbox & Host-Injected Contracts', () => {
 
     expect(adapter.inventory.value).toEqual(DEFAULT_SANDBOX_INVENTORY);
     expect(adapter.activeCompanion.value).toBe('none');
+    expect(adapter.activeSkin.value).toBe(DEFAULT_PLAYER_SKIN_ID);
     expect(adapter.hasHealthyTeam.value).toBe(true);
     expect(adapter.badgeCount.value).toBe(0);
 
     adapter.setInventoryFlag('Surf', true);
     adapter.setInventoryFlag('Medallas', true);
     adapter.setCompanion('pikachu');
+    adapter.setSkin('rocket_h');
 
     expect(adapter.inventory.value.Surf).toBe(true);
     expect(adapter.badgeCount.value).toBe(8);
     expect(adapter.activeCompanion.value).toBe('pikachu');
+    expect(adapter.activeSkin.value).toBe('rocket_h');
 
     // Fresh sandbox adapter restores persisted state from safeStorage
     const restored = createSandboxAdventurePlayerAdapter();
     expect(restored.inventory.value.Surf).toBe(true);
     expect(restored.inventory.value.Medallas).toBe(true);
     expect(restored.activeCompanion.value).toBe('pikachu');
+    expect(restored.activeSkin.value).toBe('rocket_h');
   });
 
   it('delegates sandbox onExploreZone and onBuildingInteract feedback callbacks', () => {
@@ -111,6 +120,7 @@ describe('AdventurePlayerAdapter — Sandbox & Host-Injected Contracts', () => {
       Surf: true
     });
     const hostCompanion = ref<AdventureCompanionId>('squirtle');
+    const hostSkin = ref<PlayerSkinId>('criador_m');
     const setInventoryFlag = vi.fn((hm, enabled) => {
       hostInventory.value = { ...hostInventory.value, [hm]: enabled };
     });
@@ -120,6 +130,9 @@ describe('AdventurePlayerAdapter — Sandbox & Host-Injected Contracts', () => {
     const setCompanion = vi.fn((comp) => {
       hostCompanion.value = comp;
     });
+    const setSkin = vi.fn((skin: PlayerSkinId) => {
+      hostSkin.value = skin;
+    });
     const onExploreZone = vi.fn();
     const onWildHuntEncounter = vi.fn((_ev: WildHuntEncounterEvent) => {});
     const onBuildingInteract = vi.fn();
@@ -127,11 +140,18 @@ describe('AdventurePlayerAdapter — Sandbox & Host-Injected Contracts', () => {
     const customAdapter: AdventurePlayerAdapter = {
       inventory: hostInventory,
       activeCompanion: hostCompanion,
+      activeSkin: hostSkin,
       hasHealthyTeam: ref(true),
       badgeCount: ref(4),
+      keyItems: ref<ReadonlySet<RouteGateKeyItemId>>(new Set()),
+      storyFlags: ref<ReadonlySet<RouteGateStoryFlagId>>(new Set()),
       setInventoryFlag,
       setAllInventoryFlags,
       setCompanion,
+      setSkin,
+      setBadgeCount: vi.fn(),
+      toggleKeyItem: vi.fn(),
+      toggleStoryFlag: vi.fn(),
       loadMapProgress: (graph) => ({
         currentNodeId: graph.startNodeId,
         discoveredNodeIds: graph.startNodeId ? [graph.startNodeId] : []

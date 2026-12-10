@@ -15,6 +15,7 @@ Game Prototyping / Adventure Suite.
 
 - [`adventurePlayerAdapter.ts`](./adventurePlayerAdapter.ts): Decoupled player state and gameplay hook adapter interface plus default `safeStorage` sandbox implementation for Croquis Kanto.
 - [`continentAdventureTypes.ts`](./continentAdventureTypes.ts): Canonical adventure graph, waypoint travel plan, map selection, and building interaction event contracts.
+- [`routeGateTypes.ts`](./routeGateTypes.ts): Domain-Type-First contracts and O(1) catalogs for composable route gate conditions (HMs, gym badges, key items, story flags, day phases).
 
 ## Work Guidance
 

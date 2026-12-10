@@ -15,14 +15,38 @@ import {
   resolveCanonicalAssetUrl
 } from '../../logic/map/canonicalAssetsRegistry.ts';
 import { useRegionalContinentStudioStore } from '../../stores/continentStudioStore.ts';
-import type { RouteEdge } from '../../types/map/poiTypes.ts';
-import RegionalLocalMapModal from './RegionalLocalMapModal.vue';
+import type { FishingOverrideMode } from '../../types/adventure/continentAdventureTypes.ts';
+import type { RouteGateScope } from '../../types/adventure/routeGateTypes.ts';
+import {
+  ROUTE_TYPES,
+  type POINode,
+  type RouteEdge,
+  type RouteType
+} from '../../types/map/poiTypes.ts';
+import StudioRouteGateEditor from './StudioRouteGateEditor.vue';
 
 const store = useRegionalContinentStudioStore();
-const showLocalMapModal = ref<boolean>(false);
 const inputX = ref<number>(0);
 const inputY = ref<number>(0);
 const poiNameInput = ref<string>('');
+const expandedGateRouteId = ref<string | null>(null);
+const showAddRouteForm = ref<boolean>(false);
+const newRouteTargetId = ref<string>('');
+const newRouteName = ref<string>('');
+const newRouteType = ref<RouteType>('road');
+
+const ROUTE_TYPE_LABELS: Readonly<Record<RouteType, string>> = {
+  road: 'Camino',
+  forest_path: 'Senda Bosque',
+  mountain_pass: 'Paso Montaña',
+  water_crossing: 'Ruta Marítima',
+  trail: 'Sendero',
+  secondary: 'Secundaria'
+};
+
+function toggleGateEditor(routeId: string): void {
+  expandedGateRouteId.value = expandedGateRouteId.value === routeId ? null : routeId;
+}
 
 const entity = computed(() => store.selectedEntity);
 const currentPoi = computed(() => store.selectedPOI);
@@ -51,6 +75,40 @@ const incidentRoutes = computed<readonly RouteEdge[]>(() => {
   return store.routes.filter((r) => r.fromNodeId === id || r.toNodeId === id);
 });
 
+const connectablePois = computed<readonly POINode[]>(() => {
+  if (!currentPoi.value) return [];
+  const currentId = currentPoi.value.id;
+  const connectedIds = new Set<string>([currentId]);
+  for (const edge of incidentRoutes.value) {
+    connectedIds.add(edge.fromNodeId);
+    connectedIds.add(edge.toNodeId);
+  }
+  return store.pois.filter((poi) => !connectedIds.has(poi.id));
+});
+
+function toggleAddRouteForm(): void {
+  showAddRouteForm.value = !showAddRouteForm.value;
+  if (!showAddRouteForm.value) {
+    newRouteTargetId.value = '';
+    newRouteName.value = '';
+    newRouteType.value = 'road';
+  }
+}
+
+function submitAddRoute(): void {
+  if (!currentPoi.value || !newRouteTargetId.value) return;
+  const created = store.addRouteConnection(currentPoi.value.id, newRouteTargetId.value, {
+    name: newRouteName.value,
+    routeType: newRouteType.value
+  });
+  if (created) {
+    newRouteTargetId.value = '';
+    newRouteName.value = '';
+    newRouteType.value = 'road';
+    showAddRouteForm.value = false;
+  }
+}
+
 watch(
   entity,
   (sel) => {
@@ -66,6 +124,10 @@ watch(
   currentPoi,
   (poi) => {
     poiNameInput.value = poi?.name ?? '';
+    showAddRouteForm.value = false;
+    newRouteTargetId.value = '';
+    newRouteName.value = '';
+    newRouteType.value = 'road';
   },
   { immediate: true }
 );
@@ -78,6 +140,13 @@ function applyExactPosition(): void {
 function applyPoiRename(): void {
   if (!currentPoi.value) return;
   store.renameSelectedPoi(poiNameInput.value);
+}
+
+function handlePoiFishingOverrideChange(e: Event): void {
+  if (!currentPoi.value) return;
+  const raw = (e.target as HTMLSelectElement).value;
+  const mode: FishingOverrideMode | undefined = raw === 'allow' || raw === 'deny' ? raw : undefined;
+  store.updatePoiFishingOverride(currentPoi.value.id, mode);
 }
 
 const POI_FOCUS_MIN_ZOOM = 1.1;
@@ -97,10 +166,67 @@ function handleCityDropdown(e: Event): void {
   }
 }
 
-function getDestinationName(edge: RouteEdge): string {
-  if (!currentPoi.value) return '';
-  const targetId = edge.fromNodeId === currentPoi.value.id ? edge.toNodeId : edge.fromNodeId;
-  return store.pois.find((p) => p.id === targetId)?.name ?? targetId;
+interface RouteConnectionDisplay {
+  readonly arrow: string;
+  readonly primaryLabel: string;
+  readonly destinationLabel: string | null;
+  readonly fromNodeLabel: string;
+  readonly toNodeLabel: string;
+  readonly defaultScope: RouteGateScope;
+}
+
+function getRouteDisplayInfo(edge: RouteEdge): RouteConnectionDisplay {
+  const routeName =
+    edge.name?.trim() || (edge.routeNumber !== undefined ? `Ruta ${edge.routeNumber}` : '');
+  const fromPoi = store.pois.find((p) => p.id === edge.fromNodeId);
+  const toPoi = store.pois.find((p) => p.id === edge.toNodeId);
+  const fromNodeLabel = fromPoi ? fromPoi.name : 'Origen';
+  const toNodeLabel = toPoi ? toPoi.name : 'Destino';
+
+  if (!currentPoi.value) {
+    return {
+      arrow: '→',
+      primaryLabel: routeName || 'Conexión',
+      destinationLabel: null,
+      fromNodeLabel,
+      toNodeLabel,
+      defaultScope: 'from_to_route'
+    };
+  }
+  const isFromCurrent = edge.fromNodeId === currentPoi.value.id;
+  const targetPoi = isFromCurrent ? toPoi : fromPoi;
+  const destName = targetPoi ? targetPoi.name : '';
+  const defaultScope: RouteGateScope = isFromCurrent ? 'from_to_route' : 'route_to_to';
+
+  let arrow = '→';
+  if (targetPoi) {
+    const dx = targetPoi.gridX - currentPoi.value.gridX;
+    const dy = targetPoi.gridY - currentPoi.value.gridY;
+    if (Math.abs(dx) >= Math.abs(dy)) {
+      arrow = dx >= 0 ? '→' : '←';
+    } else {
+      arrow = dy >= 0 ? '↓' : '↑';
+    }
+  }
+
+  if (routeName) {
+    return {
+      arrow,
+      primaryLabel: routeName,
+      destinationLabel: destName || null,
+      fromNodeLabel,
+      toNodeLabel,
+      defaultScope
+    };
+  }
+  return {
+    arrow,
+    primaryLabel: destName || 'Conexión',
+    destinationLabel: null,
+    fromNodeLabel,
+    toNodeLabel,
+    defaultScope
+  };
 }
 </script>
 
@@ -261,40 +387,132 @@ function getDestinationName(edge: RouteEdge): string {
         <span>Edificios: {{ currentPoi.urbanLayout?.buildings.length ?? 0 }}</span>
       </div>
 
-      <div v-if="incidentRoutes.length > 0" class="routes-section">
-        <span class="block-label">Conexiones ({{ incidentRoutes.length }})</span>
-        <ul class="route-list">
-          <li v-for="edge in incidentRoutes" :key="edge.id" class="route-row">
-            <span class="route-dest">→ {{ getDestinationName(edge) }}</span>
-            <button
-              :id="`btn-inspector-del-route-${edge.id}`"
-              type="button"
-              class="route-del-btn"
-              title="Desconectar ruta"
-              @click="store.deleteRouteById(edge.id)"
-            >
-              ✕
-            </button>
-          </li>
-        </ul>
+      <div class="poi-fishing-row">
+        <label for="select-inspector-poi-fishing" class="block-label">🎣 Pesca en POI</label>
+        <select
+          id="select-inspector-poi-fishing"
+          class="inspector-select"
+          :value="currentPoi.fishingOverride ?? ''"
+          aria-label="Política de pesca en POI"
+          @change="handlePoiFishingOverrideChange"
+        >
+          <option value="">Auto (según agua cercana)</option>
+          <option value="allow">Permitir pesca</option>
+          <option value="deny">Bloquear pesca</option>
+        </select>
       </div>
 
-      <button
-        id="btn-inspector-local-map"
-        type="button"
-        class="insp-btn full-width"
-        @click="showLocalMapModal = true"
-      >
-        <span class="emoji">🔍</span> Ver Croquis Local
-      </button>
-    </div>
+      <div class="routes-section">
+        <div class="routes-header">
+          <span class="block-label">Conexiones ({{ incidentRoutes.length }})</span>
+          <button
+            v-if="connectablePois.length > 0"
+            id="btn-inspector-toggle-add-route"
+            type="button"
+            class="route-add-toggle-btn"
+            :class="{ active: showAddRouteForm }"
+            @click="toggleAddRouteForm"
+          >
+            {{ showAddRouteForm ? 'Cancelar' : '+ Conectar' }}
+          </button>
+        </div>
 
-    <RegionalLocalMapModal
-      v-if="showLocalMapModal && currentPoi"
-      :poi="currentPoi"
-      :regional-seed="store.seed"
-      @close="showLocalMapModal = false"
-    />
+        <div v-if="showAddRouteForm" class="add-route-form">
+          <select
+            id="select-inspector-new-route-target"
+            v-model="newRouteTargetId"
+            class="inspector-select"
+            aria-label="POI de destino"
+          >
+            <option value="">-- Elegir destino --</option>
+            <option v-for="poi in connectablePois" :key="poi.id" :value="poi.id">
+              {{ poi.name }} ({{ poi.type }})
+            </option>
+          </select>
+          <input
+            id="input-inspector-new-route-name"
+            v-model="newRouteName"
+            type="text"
+            class="inspector-input"
+            placeholder="Nombre de ruta (opcional)"
+            aria-label="Nombre de la nueva ruta"
+            @keydown.enter="submitAddRoute"
+          />
+          <div class="add-route-footer">
+            <select
+              id="select-inspector-new-route-type"
+              v-model="newRouteType"
+              class="inspector-select"
+              aria-label="Tipo de ruta"
+            >
+              <option v-for="rt in ROUTE_TYPES" :key="rt" :value="rt">
+                {{ ROUTE_TYPE_LABELS[rt] }}
+              </option>
+            </select>
+            <button
+              id="btn-inspector-add-route"
+              type="button"
+              class="insp-btn primary"
+              :disabled="!newRouteTargetId"
+              @click="submitAddRoute"
+            >
+              Agregar
+            </button>
+          </div>
+        </div>
+
+        <ul v-if="incidentRoutes.length > 0" class="route-list">
+          <li v-for="edge in incidentRoutes" :key="edge.id" class="route-item">
+            <div class="route-row">
+              <div class="route-info">
+                <span class="route-dest">
+                  <span class="route-dir-arrow">{{ getRouteDisplayInfo(edge).arrow }}</span>
+                  {{ getRouteDisplayInfo(edge).primaryLabel }}
+                </span>
+                <span v-if="getRouteDisplayInfo(edge).destinationLabel" class="route-sub-dest">
+                  hacia {{ getRouteDisplayInfo(edge).destinationLabel }}
+                </span>
+              </div>
+              <div class="route-actions">
+                <button
+                  :id="`btn-inspector-gate-route-${edge.id}`"
+                  type="button"
+                  class="route-gate-btn"
+                  :class="{ 'has-gate': Boolean(edge.gate?.conditions.length) }"
+                  title="Configurar bloqueos de esta ruta"
+                  @click="toggleGateEditor(edge.id)"
+                >
+                  <span class="emoji">🔒</span>
+                  <span v-if="edge.gate?.conditions.length" class="route-gate-count">{{
+                    edge.gate.conditions.length
+                  }}</span>
+                </button>
+                <button
+                  :id="`btn-inspector-del-route-${edge.id}`"
+                  type="button"
+                  class="route-del-btn"
+                  title="Desconectar ruta (deshacer con Ctrl+Z)"
+                  @click="store.deleteRouteById(edge.id)"
+                >
+                  ✕
+                </button>
+              </div>
+            </div>
+            <StudioRouteGateEditor
+              v-if="expandedGateRouteId === edge.id"
+              :route-id="edge.id"
+              :route-label="getRouteDisplayInfo(edge).primaryLabel"
+              :from-node-label="getRouteDisplayInfo(edge).fromNodeLabel"
+              :to-node-label="getRouteDisplayInfo(edge).toNodeLabel"
+              :default-scope="getRouteDisplayInfo(edge).defaultScope"
+              :gate="edge.gate"
+              @update="store.updateRouteGate(edge.id, $event)"
+            />
+          </li>
+        </ul>
+        <p v-else class="routes-empty-hint">Sin conexiones activas.</p>
+      </div>
+    </div>
   </section>
 </template>
 
@@ -457,8 +675,19 @@ function getDestinationName(edge: RouteEdge): string {
     background: var(--slate-700);
   }
 
+  &:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+
   &.active {
     background: Rgb(56 189 248 / 20%);
+    color: var(--sky);
+    border-color: var(--sky);
+  }
+
+  &.primary {
+    background: color-mix(in sRGB, var(--sky) 22%, var(--slate-900));
     color: var(--sky);
     border-color: var(--sky);
   }
@@ -467,10 +696,6 @@ function getDestinationName(edge: RouteEdge): string {
     background: Rgb(239 68 68 / 18%);
     color: var(--red-300);
     border-color: var(--red-light);
-  }
-
-  &.full-width {
-    width: 100%;
   }
 }
 
@@ -483,6 +708,65 @@ function getDestinationName(edge: RouteEdge): string {
   font-size: var(--font-10);
 }
 
+.poi-fishing-row {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-2xs;
+}
+
+.routes-section {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-xs;
+}
+
+.routes-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: $spacing-xs;
+}
+
+.route-add-toggle-btn {
+  padding: $spacing-2xs $spacing-xs;
+  border: 1px solid var(--sky);
+  border-radius: $radius-sm;
+  background: color-mix(in sRGB, var(--sky) 15%, var(--dark));
+  color: var(--sky);
+  font-size: var(--font-10);
+  font-weight: $font-weight-bold;
+  cursor: pointer;
+
+  &.active {
+    background: var(--dark);
+    color: var(--slate-300);
+    border-color: var(--slate-700);
+  }
+}
+
+.add-route-form {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-xs;
+  padding: $spacing-xs;
+  border: 1px solid var(--slate-700);
+  border-radius: $radius-sm;
+  background: var(--slate-900);
+}
+
+.add-route-footer {
+  display: grid;
+  align-items: center;
+  gap: $spacing-xs;
+  grid-template-columns: 1fr auto;
+}
+
+.routes-empty-hint {
+  margin: 0;
+  color: var(--slate-400);
+  font-size: var(--font-10);
+}
+
 .route-list {
   display: flex;
   flex-direction: column;
@@ -492,15 +776,76 @@ function getDestinationName(edge: RouteEdge): string {
   list-style: none;
 }
 
+.route-item {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-2xs;
+}
+
 .route-row {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: $spacing-xs;
   padding: $spacing-xs $spacing-xs;
   border-radius: $radius-sm;
   background: var(--dark);
   color: var(--slate-300);
   font-size: var(--font-11);
+}
+
+.route-info {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-2xs;
+  min-inline-size: 0;
+}
+
+.route-dest {
+  color: var(--slate-100);
+  font-weight: $font-weight-bold;
+}
+
+.route-dir-arrow {
+  color: var(--sky);
+}
+
+.route-sub-dest {
+  color: var(--slate-400);
+  font-size: var(--font-10);
+}
+
+.route-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: $spacing-2xs;
+}
+
+.route-gate-btn {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: $spacing-2xs;
+  padding: 0 $spacing-2xs;
+  border: 1px solid var(--slate-700);
+  border-radius: $radius-sm;
+  background: var(--slate-800);
+  color: var(--slate-300);
+  font-size: var(--font-10);
+  font-weight: $font-weight-bold;
+  min-inline-size: 28px;
+  min-block-size: 28px;
+  cursor: pointer;
+
+  &.has-gate {
+    background: color-mix(in sRGB, var(--amber-400) 20%, var(--slate-800));
+    color: var(--amber-300);
+    border-color: var(--amber-400);
+  }
+}
+
+.route-gate-count {
+  font-size: var(--font-10);
 }
 
 .route-del-btn {

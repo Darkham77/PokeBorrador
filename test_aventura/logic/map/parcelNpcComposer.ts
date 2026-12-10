@@ -28,36 +28,27 @@ import type {
 } from '../../types/map/routeDesignTypes.ts';
 import type { ContinentMapResult } from './continentGenerator.ts';
 import type { MicroVignette } from './microVignetteEngine.ts';
+import {
+  NPC_ARCHETYPE_REGISTRY,
+  pickBiomeWeightedNpcArchetype,
+  resolveBiomeQuotaMultiplier,
+  resolveMacroBiomeAt,
+  type WorldNpcArchetype
+} from './npcBiomeRegistry.ts';
 import type { OccupancyOwner, RectBox, WorldOccupancyBoard } from './parcelOccupancyBoard.ts';
 import {
   placeUrbanHabitatPokemon,
   placeUrbanRemainingPokemon,
   type PokemonComposerInput
 } from './parcelPokemonComposer.ts';
-import type { ParcelRegionBlueprint } from './parcelRegionLayouts.ts';
+import type { BridgeRestingDeckSpec, ParcelRegionBlueprint } from './parcelRegionLayouts.ts';
 import { shuffleDeterministic } from './parcelRngUtils.ts';
 import { composeTacticalRouteTrainers } from './parcelRouteEncounters.ts';
 import type { ProgressionObstacle } from './progressionObstacleEngine.ts';
 import type { LedgeRun } from './routeLedgeEngine.ts';
 import type { TreePlacement, WildernessPropPlacement } from './wildernessVegetationEngine.ts';
 
-const WORLD_NPC_ARCHETYPES = [
-  'fisherman',
-  'hiker',
-  'bug_catcher',
-  'biker',
-  'sailor',
-  'swimmer',
-  'camper',
-  'picnicker',
-  'blackbelt',
-  'ace_trainer',
-  'youngster',
-  'lass',
-  'scientist',
-  'pokemon_companion'
-] as const;
-export type WorldNpcArchetype = (typeof WORLD_NPC_ARCHETYPES)[number];
+export type { WorldNpcArchetype };
 
 export interface WorldNpcPlacement {
   readonly id: DisplayText;
@@ -494,20 +485,32 @@ function placeWaterfrontFishermenAndSwimmers(
   }
 }
 
-function findOpenWaterFacingFromBridge(
+const DECK_FISHERMAN_SCORING = {
+  anchorSideBonus: 6,
+  openWaterDepthBonus: 3,
+  centerRailingBonus: 2,
+  topTierTolerance: 2
+} as const;
+
+function collectOpenWaterFacingsFromBridge(
   continent: ContinentMapResult,
   bridgeGrid: readonly (readonly boolean[])[],
   x: number,
   y: number
-): CardinalDirection | null {
+): readonly { readonly dir: CardinalDirection; readonly deepOpenWater: boolean }[] {
+  const dirs: { readonly dir: CardinalDirection; readonly deepOpenWater: boolean }[] = [];
   for (const [dir, dx, dy] of CARDINAL_DIRS) {
     const nx = x + dx;
     const ny = y + dy;
     if (bridgeGrid[ny]?.[nx]) continue;
     const t = continent.terrainMatrix[ny]?.[nx];
-    if (t === 'water' || t === 'water_deep') return dir;
+    if (t !== 'water' && t !== 'water_deep') continue;
+    const t2 = continent.terrainMatrix[ny + dy]?.[nx + dx];
+    const deepOpenWater =
+      !bridgeGrid[ny + dy]?.[nx + dx] && (t2 === 'water' || t2 === 'water_deep');
+    dirs.push({ dir, deepOpenWater });
   }
-  return null;
+  return dirs;
 }
 
 function countBridgeNeighbors(
@@ -522,11 +525,35 @@ function countBridgeNeighbors(
   return count;
 }
 
+function scoreDeckFishermanSpot(
+  deck: BridgeRestingDeckSpec,
+  dx: number,
+  dy: number,
+  dir: CardinalDirection,
+  deepOpenWater: boolean
+): number {
+  let score = 0;
+  if (dir === deck.anchorSide) score += DECK_FISHERMAN_SCORING.anchorSideBonus;
+  if (deepOpenWater) score += DECK_FISHERMAN_SCORING.openWaterDepthBonus;
+  const isCenteredAlongEdge =
+    ((dir === 'west' || dir === 'east') && dy > 0 && dy < deck.h - 1) ||
+    ((dir === 'north' || dir === 'south') && dx > 0 && dx < deck.w - 1);
+  if (isCenteredAlongEdge) score += DECK_FISHERMAN_SCORING.centerRailingBonus;
+  return score;
+}
+
 function tryPlaceFishermanOnRestingDeck(
   state: NpcPlacementState,
-  deck: { readonly x: number; readonly y: number; readonly w: number; readonly h: number }
+  deck: BridgeRestingDeckSpec
 ): void {
-  const { bridgeGrid, continent, board } = state.input;
+  const { bridgeGrid, continent, board, rng } = state.input;
+  const candidates: {
+    readonly x: number;
+    readonly y: number;
+    readonly facing: CardinalDirection;
+    readonly score: number;
+  }[] = [];
+
   for (let dy = 0; dy < deck.h; dy++) {
     for (let dx = 0; dx < deck.w; dx++) {
       const isOuter = dx === 0 || dx === deck.w - 1 || dy === 0 || dy === deck.h - 1;
@@ -534,22 +561,41 @@ function tryPlaceFishermanOnRestingDeck(
       const cx = deck.x + dx;
       const cy = deck.y + dy;
       if (!bridgeGrid[cy]?.[cx] || board.getOwner(cx, cy) !== 'bridge') continue;
-      const waterDir = findOpenWaterFacingFromBridge(continent, bridgeGrid, cx, cy);
-      if (!waterDir) continue;
       if (countBridgeNeighbors(bridgeGrid, cx, cy) < 2) continue;
       if (!isFarEnoughFromNpcs(state.placed, cx, cy)) continue;
-      state.placed.push({
-        id: `npc_fisherman_${state.placed.length + 1}`,
-        archetype: 'fisherman',
-        x: cx,
-        y: cy,
-        facing: waterDir,
-        prefabFile: resolveNpcPrefabFile('fisherman', waterDir),
-        contextTag: 'silence_bridge_deck'
-      });
-      return;
+
+      const waterFacings = collectOpenWaterFacingsFromBridge(continent, bridgeGrid, cx, cy);
+      for (const wf of waterFacings) {
+        candidates.push({
+          x: cx,
+          y: cy,
+          facing: wf.dir,
+          score: scoreDeckFishermanSpot(deck, dx, dy, wf.dir, wf.deepOpenWater)
+        });
+      }
     }
   }
+
+  if (candidates.length === 0) return;
+  let bestScore = -Infinity;
+  for (const c of candidates) {
+    if (c.score > bestScore) bestScore = c.score;
+  }
+  const topCandidates = candidates.filter(
+    (c) => c.score >= bestScore - DECK_FISHERMAN_SCORING.topTierTolerance
+  );
+  const chosen = shuffleDeterministic(topCandidates, rng)[0];
+  if (!chosen) return;
+
+  state.placed.push({
+    id: `npc_fisherman_${state.placed.length + 1}`,
+    archetype: 'fisherman',
+    x: chosen.x,
+    y: chosen.y,
+    facing: chosen.facing,
+    prefabFile: resolveNpcPrefabFile('fisherman', chosen.facing),
+    contextTag: 'silence_bridge_deck'
+  });
 }
 
 function placeBridgeDeckFishermen(state: NpcPlacementState): void {
@@ -830,14 +876,21 @@ function placeForestCampersAndRouteTrainers(
     }
   }
 
-  let generalCount = 0;
   for (const c of shuffleDeterministic(generalCandidates, rng)) {
     if (state.placed.length >= state.maxTotal) break;
-    const archetype: WorldNpcArchetype = generalCount % 2 === 0 ? 'youngster' : 'lass';
-    const facing = computeRoadFacing(pathGrid, c.x, c.y, 'south');
-    if (tryCommitNpc(state, archetype, c.x, c.y, facing, 'route_or_plaza')) {
-      generalCount++;
-    }
+    const biome = resolveMacroBiomeAt(state.input.continent, c.x, c.y);
+    const waterDir = findWaterFacing(state.input.continent, c.x, c.y);
+    const archetype = pickBiomeWeightedNpcArchetype(
+      'meadow',
+      { biome, hasWaterFacing: Boolean(waterDir) },
+      rng,
+      'youngster'
+    );
+    const facing =
+      NPC_ARCHETYPE_REGISTRY[archetype].requiresWaterFacing && waterDir
+        ? waterDir
+        : computeRoadFacing(pathGrid, c.x, c.y, 'south');
+    tryCommitNpc(state, archetype, c.x, c.y, facing, 'route_or_plaza');
   }
 }
 
@@ -922,13 +975,6 @@ function isNearRoadTile(pathGrid: readonly (readonly boolean[])[], x: number, y:
   return false;
 }
 
-const URBAN_CITIZEN_POOL: readonly WorldNpcArchetype[] = [
-  'youngster',
-  'lass',
-  'picnicker',
-  'camper'
-] as const;
-
 /**
  * Populates towns, cities, and metropolises with lively, context-authentic citizens
  * (e.g. 3+ in large Metropolises, lakeside Fishermen at urban ponds, boulevard walkers)
@@ -979,22 +1025,39 @@ function placeUrbanCitizens(state: NpcPlacementState): void {
       }
     }
 
-    // 2. Fill remaining citizen slots along city sidewalks, plazas, and parks
+    // 2. Fill remaining citizen slots along city sidewalks, plazas, and parks weighted by MacroBiome
     const orderedCandidates = [
       ...shuffleDeterministic(boulevardSpots, rng),
       ...shuffleDeterministic(lawnSpots, rng)
     ];
-    let pickOffset = Math.floor(rng() * URBAN_CITIZEN_POOL.length);
     for (const c of orderedCandidates) {
       if (current >= target || state.placed.length >= state.maxTotal) break;
-      const archetype = URBAN_CITIZEN_POOL[pickOffset % URBAN_CITIZEN_POOL.length]!;
+      const biome = resolveMacroBiomeAt(continent, c.x, c.y);
+      const archetype = pickBiomeWeightedNpcArchetype('urban_citizen', { biome }, rng, 'youngster');
       const facing = computeRoadFacing(pathGrid, c.x, c.y, 'south');
       if (tryCommitNpc(state, archetype, c.x, c.y, facing, 'urban_citizen')) {
         current++;
-        pickOffset++;
       }
     }
   }
+}
+
+function resolveBiomeAdjustedQuota(
+  base: NpcScaleQuota,
+  continent: ContinentMapResult
+): NpcScaleQuota {
+  const forestScale = resolveBiomeQuotaMultiplier(continent, ['viridian_forest']);
+  const mountainScale = resolveBiomeQuotaMultiplier(continent, [
+    'mint_highland',
+    'volcanic_plateau',
+    'arid_desert'
+  ]);
+  return {
+    ...base,
+    hikers: Math.max(1, Math.round(base.hikers * mountainScale)),
+    bugs: Math.max(1, Math.round(base.bugs * forestScale)),
+    campers: Math.max(1, Math.round(base.campers * forestScale))
+  };
 }
 
 /**
@@ -1005,7 +1068,10 @@ export function composeParcelWorldNpcs(
   input: ComposeParcelNpcsInput
 ): readonly WorldNpcPlacement[] {
   const dim = Math.max(input.continent.width, input.continent.height);
-  const quota = NPC_QUOTA_BY_TIER[resolveNpcScaleTier(dim)];
+  const quota = resolveBiomeAdjustedQuota(
+    NPC_QUOTA_BY_TIER[resolveNpcScaleTier(dim)],
+    input.continent
+  );
   const pokemonQuota =
     dim >= NPC_TUNING.largeSizeThreshold
       ? NPC_TUNING.cityPokemonQuotaLarge
@@ -1084,15 +1150,6 @@ const SEA_SWIMMER_TUNING = {
   maxShoreNpcsPerCorridorBox: 4,
   femaleRollThreshold: 0.5
 } as const;
-
-const SEA_ISLET_VARIETY_ARCHETYPES: readonly WorldNpcArchetype[] = [
-  'fisherman',
-  'sailor',
-  'picnicker',
-  'camper',
-  'youngster',
-  'lass'
-] as const;
 
 function countOpenWaterNeighbors(continent: ContinentMapResult, x: number, y: number): number {
   let count = 0;
@@ -1247,11 +1304,17 @@ function placeSeaRouteSwimmers(state: NpcPlacementState): void {
     );
     for (const sc of shoreCandidates) {
       if (shorePlacedInBox >= SEA_SWIMMER_TUNING.maxShoreNpcsPerCorridorBox) break;
-      const arch =
-        SEA_ISLET_VARIETY_ARCHETYPES[
-          (state.placed.length + shorePlacedInBox) % SEA_ISLET_VARIETY_ARCHETYPES.length
-        ]!;
-      if (tryCommitNpc(state, arch, sc.x, sc.y, sc.facing, 'sea_islet_shore')) {
+      const biome = resolveMacroBiomeAt(state.input.continent, sc.x, sc.y);
+      const waterDir = findWaterFacing(state.input.continent, sc.x, sc.y);
+      const arch = pickBiomeWeightedNpcArchetype(
+        'islet_shore',
+        { biome, hasWaterFacing: Boolean(waterDir) },
+        state.input.rng,
+        'sailor'
+      );
+      const facing =
+        NPC_ARCHETYPE_REGISTRY[arch].requiresWaterFacing && waterDir ? waterDir : sc.facing;
+      if (tryCommitNpc(state, arch, sc.x, sc.y, facing, 'sea_islet_shore')) {
         shorePlacedInBox++;
       }
     }

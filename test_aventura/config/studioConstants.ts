@@ -21,13 +21,9 @@ export const CANVAS_TILE_SIZE = 32;
 
 /** Canonical tile size in pixels for studio canvas viewports and tile processors. */
 export const STUDIO_TILE_SIZE = 16;
-export const TILE_CENTER_OFFSET = 8 as const;
 
 /** Default debounce timeout in ms for interactive slider inputs. */
 export const SLIDER_DEBOUNCE_DELAY_MS = 250;
-
-/** Maximum boundary for random procedural seeds. */
-export const MAX_RANDOM_SEED = 999999;
 
 /** Zoom-in multiplier step for interactive viewports. */
 export const VIEWPORT_ZOOM_IN_STEP = 1.15;
@@ -37,9 +33,6 @@ export const VIEWPORT_ZOOM_OUT_STEP = 0.85;
 
 /** Divisor for normalizing 32-bit unsigned PRNG integers to [0, 1). */
 export const UINT32_DIVISOR = 4294967296;
-
-/** Inner rendering dimension in pixels for a 9-slice subtile preview. */
-export const SUBTILE_INNER_SIZE = 14;
 
 /** Maximum viewport width in pixels treated as a mobile screen in studio views. */
 export const STUDIO_MOBILE_BREAKPOINT_PX = 768 as const;

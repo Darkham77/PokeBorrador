@@ -23,6 +23,12 @@ import type {
   SurfRoutePlan
 } from '../../types/map/routeDesignTypes.ts';
 import type { ContinentMapResult } from './continentGenerator.ts';
+import {
+  NPC_ARCHETYPE_REGISTRY,
+  pickBiomeWeightedNpcArchetype,
+  resolveMacroBiomeAt,
+  type WorldNpcArchetype
+} from './npcBiomeRegistry.ts';
 import type { WorldNpcPlacement } from './parcelNpcComposer.ts';
 import type { OccupancyOwner, RectBox, WorldOccupancyBoard } from './parcelOccupancyBoard.ts';
 import type { ParcelRegionBlueprint, RouteParcelBlueprint } from './parcelRegionLayouts.ts';
@@ -30,21 +36,12 @@ import type { GridWaypoint } from './parcelRngUtils.ts';
 import type { ProgressionObstacle } from './progressionObstacleEngine.ts';
 import type { LedgeRun } from './routeLedgeEngine.ts';
 
-const TACTICAL_TRAINER_ARCHETYPES = [
-  'bug_catcher',
-  'camper',
-  'youngster',
-  'lass',
-  'hiker'
-] as const;
-export type TacticalTrainerArchetype = (typeof TACTICAL_TRAINER_ARCHETYPES)[number];
-
 export interface TacticalRouteTrainerSpec {
   readonly routeId: DisplayText;
   readonly x: number;
   readonly y: number;
   readonly facing: CardinalDirection;
-  readonly archetype: TacticalTrainerArchetype;
+  readonly archetype: WorldNpcArchetype;
   readonly contextTag: DisplayText;
 }
 
@@ -127,11 +124,6 @@ const ENCOUNTER_TUNING = {
   fallbackSightScore: 1,
   scoreJitter: 0.75,
   hikerMountainRadius: 5,
-  hikerProbThreshold: 0.5,
-  forestCamperProbThreshold: 0.45,
-  flowerLassProbThreshold: 0.5,
-  meadowYoungsterThreshold: 0.38,
-  meadowLassThreshold: 0.72,
   defaultTargetTrainers: 2,
   routeAreaSmall: 320,
   routeAreaMedium: 480,
@@ -278,24 +270,39 @@ function evaluateTacticalFacing(
   return { facing: bestFacing, score: bestScore };
 }
 
+function findAdjacentWaterDirection(
+  continent: ContinentMapResult,
+  x: number,
+  y: number
+): CardinalDirection | null {
+  for (const { dir, dx, dy } of CARDINAL_DIRS) {
+    const t = continent.terrainMatrix[y + dy]?.[x + dx];
+    if (t === 'water' || t === 'water_deep') return dir;
+  }
+  return null;
+}
+
 function pickRouteTrainerArchetype(
+  continent: ContinentMapResult,
+  x: number,
+  y: number,
   personality: RoutePersonality,
   nearMountain: boolean,
+  waterFacing: CardinalDirection | null,
   rng: () => number
-): TacticalTrainerArchetype {
-  if (nearMountain && (personality === 'mountain_pass' || personality === 'cascading_ledges')) {
-    return rng() > ENCOUNTER_TUNING.hikerProbThreshold ? 'hiker' : 'camper';
-  }
-  if (personality === 'forest_fork') {
-    return rng() > ENCOUNTER_TUNING.forestCamperProbThreshold ? 'bug_catcher' : 'camper';
-  }
-  if (personality === 'flower_gardens' || personality === 'coastal_breeze') {
-    return rng() > ENCOUNTER_TUNING.flowerLassProbThreshold ? 'lass' : 'youngster';
-  }
-  const roll = rng();
-  if (roll < ENCOUNTER_TUNING.meadowYoungsterThreshold) return 'youngster';
-  if (roll < ENCOUNTER_TUNING.meadowLassThreshold) return 'lass';
-  return 'camper';
+): WorldNpcArchetype {
+  const biome = resolveMacroBiomeAt(continent, x, y);
+  return pickBiomeWeightedNpcArchetype(
+    'route_tactical',
+    {
+      biome,
+      personality,
+      nearMountain,
+      hasWaterFacing: Boolean(waterFacing)
+    },
+    rng,
+    'youngster'
+  );
 }
 
 function isPointInsideBoxes(x: number, y: number, boxes: readonly RectBox[]): boolean {
@@ -369,13 +376,21 @@ function placeSurfIsletTrainers(
     const candidates = collectBoxTrainerCandidates(ctx, isletBoxes, rng);
     for (const cand of candidates) {
       if (!isFarFromAllNpcs(cand.x, cand.y, placed)) continue;
-      const archetype: TacticalTrainerArchetype =
-        rng() > ENCOUNTER_TUNING.flowerLassProbThreshold ? 'lass' : 'youngster';
+      const biome = resolveMacroBiomeAt(ctx.continent, cand.x, cand.y);
+      const waterDir = findAdjacentWaterDirection(ctx.continent, cand.x, cand.y);
+      const archetype = pickBiomeWeightedNpcArchetype(
+        'islet_shore',
+        { biome, hasWaterFacing: Boolean(waterDir) },
+        rng,
+        'youngster'
+      );
+      const facing =
+        NPC_ARCHETYPE_REGISTRY[archetype].requiresWaterFacing && waterDir ? waterDir : cand.facing;
       const ok = tryPlaceTrainer({
         routeId: plan.id,
         x: cand.x,
         y: cand.y,
-        facing: cand.facing,
+        facing,
         archetype,
         contextTag: 'surf_islet_tactical'
       });
@@ -467,12 +482,23 @@ export function composeTacticalRouteTrainers(opts: ComposeTacticalTrainersOption
         cand.y,
         ENCOUNTER_TUNING.hikerMountainRadius
       );
-      const archetype = pickRouteTrainerArchetype(spec.personality, nearMountain, rng);
+      const waterDir = findAdjacentWaterDirection(continent, cand.x, cand.y);
+      const archetype = pickRouteTrainerArchetype(
+        continent,
+        cand.x,
+        cand.y,
+        spec.personality,
+        nearMountain,
+        waterDir,
+        rng
+      );
+      const facing =
+        NPC_ARCHETYPE_REGISTRY[archetype].requiresWaterFacing && waterDir ? waterDir : cand.facing;
       const ok = tryPlaceTrainer({
         routeId: spec.id,
         x: cand.x,
         y: cand.y,
-        facing: cand.facing,
+        facing,
         archetype,
         contextTag: `${spec.personality}_tactical` as DisplayText
       });

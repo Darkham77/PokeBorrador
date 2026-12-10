@@ -11,6 +11,8 @@
  *   - Canonical Asset Stamper payloads and unified Undo/Redo history entries.
  */
 
+import type { DisplayText } from '@francogp/auditor';
+
 import type { MicroVignette } from '../../logic/map/microVignetteEngine.ts';
 import type { WorldNpcPlacement } from '../../logic/map/parcelNpcComposer.ts';
 import type { LedgeRun } from '../../logic/map/routeLedgeEngine.ts';
@@ -20,10 +22,12 @@ import type {
   WildernessLayerResult,
   WildernessPropPlacement
 } from '../../logic/map/wildernessVegetationEngine.ts';
+import type { FishingOverrideMode } from '../adventure/continentAdventureTypes.ts';
+import type { RouteGateRule } from '../adventure/routeGateTypes.ts';
 import type { DirtyTileBounds } from './autotileHealingTypes.ts';
 import type { AssetRotationDeg, CanonicalAssetCategory } from './canonicalAssetTypes.ts';
 import type { DirtyRectHistoryDelta } from './continentBrushTypes.ts';
-import type { CardinalDirection, POINode } from './poiTypes.ts';
+import type { CardinalDirection, POINode, RouteEdge } from './poiTypes.ts';
 
 const STUDIO_TOOL_IDS = [
   'select',
@@ -179,6 +183,10 @@ export interface EntityWorldSliceSnapshot {
   readonly ledges?: readonly LedgeRun[];
   readonly maritimeRockObstacles?: readonly MaritimeRockObstacle[];
   readonly microVignettes?: readonly MicroVignette[];
+  readonly routes?: readonly RouteEdge[];
+  readonly routeGates?: Readonly<Record<DisplayText, RouteGateRule>>;
+  readonly buildingGates?: Readonly<Record<DisplayText, RouteGateRule>>;
+  readonly poiFishingOverrides?: Readonly<Record<DisplayText, FishingOverrideMode>>;
 }
 
 export interface EntityHistoryDelta {
@@ -207,4 +215,8 @@ export interface SerializedEntityOverrides {
   readonly ledges?: readonly LedgeRun[];
   readonly maritimeRockObstacles?: readonly MaritimeRockObstacle[];
   readonly microVignettes?: readonly MicroVignette[];
+  readonly routes?: readonly RouteEdge[];
+  readonly routeGates?: Readonly<Record<DisplayText, RouteGateRule>>;
+  readonly buildingGates?: Readonly<Record<DisplayText, RouteGateRule>>;
+  readonly poiFishingOverrides?: Readonly<Record<DisplayText, FishingOverrideMode>>;
 }

@@ -353,7 +353,9 @@ export function buildCanonicalSeaRouteEdges(params: BuildCanonicalSeaEdgesParams
       routeTheme: sea.archetype,
       isWaterCrossing: true,
       isSeaRoute: !sea.isInlandRiver,
-      routeNumber: sea.routeNumber
+      routeNumber: sea.routeNumber,
+      ...(sea.gate ? { gate: sea.gate } : {}),
+      ...(sea.fishingOverride ? { fishingOverride: sea.fishingOverride } : {})
     });
   }
 }

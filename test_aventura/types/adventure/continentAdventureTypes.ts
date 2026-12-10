@@ -13,6 +13,7 @@ import type { DisplayText } from '@francogp/auditor';
 import type { WorldNavigationGrid } from '../../logic/adventure/worldNavigationGrid.ts';
 import type { CanonicalPresetId } from '../map/canonicalPresetTypes.ts';
 import type {
+  ParcelBoxRect,
   POIType,
   RouteWaypoint,
   SettlementLayoutResult,
@@ -20,6 +21,7 @@ import type {
   TravelTerrainMode,
   UrbanBuildingType
 } from '../map/poiTypes.ts';
+import type { RouteGateRule } from './routeGateTypes.ts';
 
 const ADVENTURE_MAP_SOURCE_KINDS = [
   'active_studio',
@@ -32,12 +34,18 @@ export type AdventureMapSourceKind = (typeof ADVENTURE_MAP_SOURCE_KINDS)[number]
 export const ADVENTURE_HM_IDS = [
   'Corte',
   'Surf',
+  'Fuerza',
+  'Torbellino',
+  'Cascada',
   'Flauta',
   'Medallas',
   'Vuelo',
   'Bicicleta'
 ] as const;
 export type AdventureHmId = (typeof ADVENTURE_HM_IDS)[number];
+
+export const FISHING_OVERRIDE_MODES = ['allow', 'deny'] as const;
+export type FishingOverrideMode = (typeof FISHING_OVERRIDE_MODES)[number];
 
 const ADVENTURE_LEG_KINDS = ['walk', 'bike', 'surf', 'fly', 'cave_warp', 'gate_pass'] as const;
 export type AdventureLegKind = (typeof ADVENTURE_LEG_KINDS)[number];
@@ -65,7 +73,7 @@ export type AdventureBuildingActionKind = (typeof ADVENTURE_BUILDING_ACTION_KIND
 const ADVENTURE_NODE_ROLES = ['settlement', 'route_stop', 'landmark', 'cave'] as const;
 export type AdventureNodeRole = (typeof ADVENTURE_NODE_ROLES)[number];
 
-const ADVENTURE_HUNT_SURFACES = ['tall_grass', 'water'] as const;
+const ADVENTURE_HUNT_SURFACES = ['tall_grass', 'water', 'fishing'] as const;
 export type AdventureHuntSurface = (typeof ADVENTURE_HUNT_SURFACES)[number];
 
 export type AdventureInventoryState = Record<AdventureHmId, boolean>;
@@ -101,6 +109,12 @@ export interface AdventureWorldNode {
   readonly tallGrassTiles: readonly RouteWaypoint[];
   readonly hasWaterHunt: boolean;
   readonly waterHuntTiles: readonly RouteWaypoint[];
+  readonly hasManualFishingOverride?: boolean;
+  readonly fishingOverride?: FishingOverrideMode;
+  readonly huntParcelBoxes?: readonly ParcelBoxRect[];
+  readonly huntRouteWaypoints?: readonly RouteWaypoint[];
+  readonly huntAllowSurfForGrass?: boolean;
+  readonly huntAllowCoastalWaterMargin?: boolean;
   readonly urbanLayout?: SettlementLayoutResult;
   readonly routeHotspots?: readonly AdventureBuildingHotspot[];
   readonly portalAnchorsByNeighbor?: Readonly<Record<DisplayText, CavePortalAnchor>>;
@@ -113,13 +127,17 @@ export interface AdventureWorldEdge {
   readonly fromNodeId: DisplayText;
   readonly toNodeId: DisplayText;
   readonly waypoints: readonly RouteWaypoint[];
+  readonly reverseWaypoints?: readonly RouteWaypoint[];
   readonly distance: number;
   readonly routeNumber?: number;
   readonly isSeaRoute: boolean;
   readonly isWaterCrossing: boolean;
   readonly isTransitCaveWarp: boolean;
+  readonly isOneWayForward?: boolean;
   readonly requiresHm: AdventureHmId | null;
   readonly blockMsg: DisplayText | null;
+  readonly gate?: RouteGateRule | null;
+  readonly isCompositeStitchedGate?: boolean;
 }
 
 export interface AdventureAdjacencyEntry {
@@ -143,6 +161,7 @@ export interface AdventureWorldGraph {
   readonly tallGrassTileIds: ReadonlySet<number>;
   readonly unbridgedWaterTileIds: ReadonlySet<number>;
   readonly gateInteriorTileIds: ReadonlySet<number>;
+  readonly settlementInteriorKeys?: ReadonlySet<number>;
   readonly startNodeId: DisplayText;
 }
 
@@ -202,6 +221,7 @@ export interface AdventureBuildingHotspot {
   readonly doorPixelY: number;
   readonly warpTargetNodeId?: DisplayText;
   readonly requiresHm?: AdventureHmId | null;
+  readonly gate?: RouteGateRule;
 }
 
 export interface BuildingInteractionEvent {

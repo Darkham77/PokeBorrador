@@ -57,7 +57,37 @@ export interface DirectionalOrbitParams {
   readonly dockHeightPx?: number | null;
   /** Exact measured viewport-client Y coordinate of the top edge of `#adventure-location-hud`. */
   readonly dockTopPx?: number | null;
+  /** Live rendered half-width of Red's sprite in screen px (zoom-scaled). */
+  readonly spriteHalfWidthPx?: number | null;
+  /** Live rendered half-height of Red's sprite in screen px (zoom-scaled). */
+  readonly spriteHalfHeightPx?: number | null;
 }
+
+export interface PlayerSpriteScreenMetrics {
+  readonly center: ScreenPoint;
+  readonly halfWidthPx: number;
+  readonly halfHeightPx: number;
+}
+
+/**
+ * SSoT zoom floor below which directional orbit travel buttons hide automatically
+ * and reappear seamlessly when zooming back in.
+ */
+export const ORBIT_BUTTONS_MIN_ZOOM = 0.55;
+const PLAYER_TOKEN_WRAP_HEIGHT_PX = 48;
+const PLAYER_TOKEN_ANCHOR_Y_RATIO = 0.65;
+
+const ORBIT_SPRITE_BREATHING_GAP_Y_BY_TIER: Readonly<Record<OrbitSizeTier, number>> = {
+  normal: 20,
+  compact: 14,
+  xs: 10
+};
+
+const ORBIT_SPRITE_BREATHING_GAP_X_BY_TIER: Readonly<Record<OrbitSizeTier, number>> = {
+  normal: 24,
+  compact: 16,
+  xs: 12
+};
 
 interface OrbitTierMetrics {
   readonly offsetY: number;
@@ -274,6 +304,56 @@ export function projectWorldToScreen(
 }
 
 /**
+ * Returns true when the camera zoom is close enough to show cardinal orbit travel buttons.
+ * Hides buttons automatically when zoomed out past `ORBIT_BUTTONS_MIN_ZOOM`.
+ */
+export function shouldShowOrbitTravelButtons(zoom: number | null | undefined): boolean {
+  if (typeof zoom !== 'number' || !Number.isFinite(zoom)) return true;
+  return zoom >= ORBIT_BUTTONS_MIN_ZOOM;
+}
+
+/**
+ * Projects Red's true visual center and rendered screen half-extents, accounting for
+ * `#player-token`'s `-65%` vertical anchor on the 48px wrapper and the active sprite
+ * cell height (`48px` walk vs `64px` bike/surf/fly) scaled by `zoom * playerBeaconScale`.
+ */
+export function projectPlayerVisualCenterToScreen(
+  worldX: number,
+  worldY: number,
+  camera: HudCameraState | null,
+  spriteCellWidthPx = PLAYER_TOKEN_WRAP_HEIGHT_PX,
+  spriteCellHeightPx = PLAYER_TOKEN_WRAP_HEIGHT_PX,
+  playerBeaconScale = 1
+): PlayerSpriteScreenMetrics | null {
+  const anchor = projectWorldToScreen(worldX, worldY, camera);
+  if (!anchor || !camera) return null;
+
+  const safeBeaconScale =
+    Number.isFinite(playerBeaconScale) && playerBeaconScale > 0 ? playerBeaconScale : 1;
+  const safeCellW =
+    Number.isFinite(spriteCellWidthPx) && spriteCellWidthPx > 0
+      ? spriteCellWidthPx
+      : PLAYER_TOKEN_WRAP_HEIGHT_PX;
+  const safeCellH =
+    Number.isFinite(spriteCellHeightPx) && spriteCellHeightPx > 0
+      ? spriteCellHeightPx
+      : PLAYER_TOKEN_WRAP_HEIGHT_PX;
+
+  const effectiveScale = camera.zoom * safeBeaconScale;
+  const bottomOffsetWorldY = (1 - PLAYER_TOKEN_ANCHOR_Y_RATIO) * PLAYER_TOKEN_WRAP_HEIGHT_PX;
+  const visualCenterOffsetWorldY = bottomOffsetWorldY - safeCellH / 2;
+
+  return {
+    center: {
+      x: anchor.x,
+      y: anchor.y + visualCenterOffsetWorldY * effectiveScale
+    },
+    halfWidthPx: (safeCellW / 2) * effectiveScale,
+    halfHeightPx: (safeCellH / 2) * effectiveScale
+  };
+}
+
+/**
  * Computes tightly-orbited, viewport-clamped anchor positions for all 4
  * cardinal directional groups (`N`, `S`, `W`, `E`) around Red, together with
  * the adaptive `sizeTier` (`'normal' | 'compact' | 'xs'`).
@@ -328,12 +408,27 @@ export function computeDirectionalOrbitPositions(
   const eastHalfH =
     computeVerticalStackHeight(params.buttonCounts?.E, metrics.plateH, metrics.stackGap) / 2;
 
+  const breathingGapY = ORBIT_SPRITE_BREATHING_GAP_Y_BY_TIER[sizeTier];
+  const breathingGapX = ORBIT_SPRITE_BREATHING_GAP_X_BY_TIER[sizeTier];
+  const desiredOffsetY =
+    typeof params.spriteHalfHeightPx === 'number' &&
+    Number.isFinite(params.spriteHalfHeightPx) &&
+    params.spriteHalfHeightPx > 0
+      ? Math.max(metrics.offsetY, Math.ceil(params.spriteHalfHeightPx + breathingGapY))
+      : metrics.offsetY;
+  const desiredOffsetX =
+    typeof params.spriteHalfWidthPx === 'number' &&
+    Number.isFinite(params.spriteHalfWidthPx) &&
+    params.spriteHalfWidthPx > 0
+      ? Math.max(metrics.offsetX, Math.ceil(params.spriteHalfWidthPx + breathingGapX))
+      : metrics.offsetX;
+
   const minGapHalf = Math.ceil(metrics.stackGap / 2);
   const maxFitOffsetY = Math.max(minGapHalf, Math.floor((safeHeight - northH - southH) / 2));
-  const effectiveOffsetY = Math.min(metrics.offsetY, maxFitOffsetY);
+  const effectiveOffsetY = Math.min(desiredOffsetY, maxFitOffsetY);
 
   const maxFitOffsetX = Math.max(minGapHalf, Math.floor((safeWidth - 2 * metrics.plateW) / 2));
-  const effectiveOffsetX = Math.min(metrics.offsetX, maxFitOffsetX);
+  const effectiveOffsetX = Math.min(desiredOffsetX, maxFitOffsetX);
 
   const hasNorth = hasDirectionButtons(params.buttonCounts, 'N');
   const hasSouth = hasDirectionButtons(params.buttonCounts, 'S');

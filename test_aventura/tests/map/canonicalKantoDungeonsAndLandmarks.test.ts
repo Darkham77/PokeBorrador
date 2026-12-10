@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
+import { buildAdventureWorldGraph } from '../../logic/adventure/continentAdventureGraph.ts';
+import { buildDefaultGateContext } from '../../logic/adventure/routeGateEvaluator.ts';
+import { resolveActiveRouteGateObstacles } from '../../logic/adventure/routeGateObstacleResolver.ts';
 import {
   buildWorldNavigationGrid,
   type WorldNavigationGrid
@@ -10,6 +13,7 @@ import {
   getCanonicalRegionSpec
 } from '../../logic/map/continent/canonicalRegionPresets.ts';
 import { executePresetWorkerJob } from '../../logic/map/continentGenerator.worker.ts';
+import { DEFAULT_SANDBOX_INVENTORY } from '../../types/adventure/adventurePlayerAdapter.ts';
 import { PACKED_BLIT_STRIDE } from '../../types/map/continentTypes.ts';
 
 function canReachByBfs(
@@ -183,16 +187,33 @@ describe('Canonical Kanto Dungeons and Landmarks Architecture (400x400 Parcel-Fi
     }
   });
 
-  it('places Route 16 Sleeping Snorlax, HM02 Fly Secret House, and Route 2 East houses', () => {
-    const { pois, npcs } = buildCanonicalRegionMap('kanto');
+  it('places Route 16 Sleeping Snorlax (dynamic gate obstacle), HM02 Fly Secret House, and Route 2 East houses', () => {
+    const kanto = buildCanonicalRegionMap('kanto');
+    const { pois, npcs } = kanto;
     const byId = new Map(pois.map((p) => [p.id, p]));
 
     expect(byId.get('kanto_r16_fly_house')).toBeDefined();
     expect(byId.get('kanto_r2_mrmime_house')).toBeDefined();
     expect(byId.get('kanto_r2_oaks_aide_house')).toBeDefined();
 
-    const r16Snorlax = npcs?.find((n) => n.id === 'kanto_r16_snorlax_sleeping');
-    expect(r16Snorlax, 'Route 16 Sleeping Snorlax must exist').toBeDefined();
+    // Snorlax is rendered dynamically via RouteEdge.gate (no duplicate static NPC baked in map)
+    expect(npcs?.find((n) => n.id === 'kanto_r16_snorlax_sleeping')).toBeUndefined();
+    const graph = buildAdventureWorldGraph({
+      mapKey: 'kanto_r16_snorlax_check',
+      continent: kanto.continent,
+      pois: kanto.pois,
+      routes: kanto.routeNetwork.edges,
+      bridgeGrid: kanto.routeNetwork.bridgeGrid,
+      pathGrid: kanto.routeNetwork.pathGrid,
+      wilderness: kanto.wilderness
+    });
+    const obstacles = resolveActiveRouteGateObstacles(
+      graph,
+      buildDefaultGateContext({ ...DEFAULT_SANDBOX_INVENTORY }),
+      kanto.pois
+    );
+    const r16Snorlax = obstacles.find((o) => o.baseEdgeId === 'kanto_r16');
+    expect(r16Snorlax, 'Route 16 dynamic Sleeping Snorlax obstacle must exist').toBeDefined();
     expect(r16Snorlax!.prefabFile).toBe('poke_mon_snorlax_sleeping.png');
   });
 
@@ -380,7 +401,7 @@ describe('Canonical Kanto Dungeons and Landmarks Architecture (400x400 Parcel-Fi
     }
   });
 
-  it('uses compact gray slate utility buildings and pure dirt paths (0 cobblestone) for all 4 Saffron Underground Paths', () => {
+  it('uses canonical Underground Path entrance gatehouse and pure dirt paths (0 cobblestone) for all 4 Saffron Underground Paths', () => {
     const kanto = buildCanonicalRegionMap('kanto');
     const byId = new Map(kanto.pois.map((p) => [p.id, p]));
 
@@ -395,8 +416,8 @@ describe('Canonical Kanto Dungeons and Landmarks Architecture (400x400 Parcel-Fi
       const layout = poi!.urbanLayout;
       expect(layout, `${id} must have urbanLayout`).toBeDefined();
       const bld = layout!.buildings[0];
-      expect(bld?.prefabFile, `${id} must use compact gray slate building`).toBe(
-        'house_pewter_slate.png'
+      expect(bld?.prefabFile, `${id} must use canonical Underground Path entrance gatehouse`).toBe(
+        'underground_path_entrance.png'
       );
       expect(layout!.pavedPlazaCells, `${id} must have 0 cobblestone plaza cells`).toHaveLength(0);
       expect(
@@ -427,16 +448,30 @@ describe('Canonical Kanto Dungeons and Landmarks Architecture (400x400 Parcel-Fi
       npcs
     });
 
-    const r16Snorlax = npcs?.find((n) => n.id === 'kanto_r16_snorlax_sleeping');
-    expect(r16Snorlax, 'Route 16 Snorlax must exist').toBeDefined();
+    const graph = buildAdventureWorldGraph({
+      mapKey: 'kanto_snorlax_corridor_check',
+      continent,
+      pois,
+      routes: routeNetwork.edges,
+      bridgeGrid: routeNetwork.bridgeGrid,
+      pathGrid: routeNetwork.pathGrid,
+      wilderness
+    });
+    const dynamicObstacles = resolveActiveRouteGateObstacles(
+      graph,
+      buildDefaultGateContext({ ...DEFAULT_SANDBOX_INVENTORY }),
+      pois
+    );
+    const r16Snorlax = dynamicObstacles.find((o) => o.baseEdgeId === 'kanto_r16');
+    expect(r16Snorlax, 'Route 16 dynamic Snorlax must exist').toBeDefined();
     expect(
-      routeNetwork.pathGrid[r16Snorlax!.y]?.[r16Snorlax!.x],
+      routeNetwork.pathGrid[r16Snorlax!.gridY]?.[r16Snorlax!.gridX],
       'Route 16 Snorlax must sit squarely on the Route 16 dirt road'
     ).toBe(true);
 
     const celadonWestExit = { x: 148, y: 158 };
     const cyclingGateEastDoor = { x: 134, y: 158 };
-    const r16SnorlaxBlocked = new Set([r16Snorlax!.y * navGrid.width + r16Snorlax!.x]);
+    const r16SnorlaxBlocked = new Set([r16Snorlax!.gridY * navGrid.width + r16Snorlax!.gridX]);
     const r16Bounds = { minX: 125, maxX: 149, minY: 140, maxY: 170 };
 
     const r16WithSnorlax = canReachByBfs(
@@ -467,12 +502,20 @@ describe('Canonical Kanto Dungeons and Landmarks Architecture (400x400 Parcel-Fi
       'Dry-land BFS from Celadon MUST reach Cycling Gate North once Route 16 Snorlax is woken'
     ).toBe(true);
 
-    // Also verify Route 12 Silence Bridge Sleeping Snorlax blocks its corridor hermetically
-    const r12Snorlax = npcs?.find((n) => n.id === 'kanto_r12_snorlax_sleeping');
-    expect(r12Snorlax, 'Route 12 Snorlax must exist').toBeDefined();
+    // Also verify Route 12 Silence Bridge dynamic Sleeping Snorlax blocks its corridor hermetically
+    const r12Snorlax = dynamicObstacles.find(
+      (o) =>
+        o.prefabFile === 'poke_mon_snorlax_sleeping.png' &&
+        o.baseEdgeId !== 'kanto_r11' &&
+        o.gridX >= 327 &&
+        o.gridX <= 335 &&
+        o.gridY >= 200 &&
+        o.gridY <= 265
+    );
+    expect(r12Snorlax, 'Route 12 dynamic Snorlax must exist').toBeDefined();
     const r12North = { x: 326, y: 183 };
     const r12South = { x: 330, y: 273 };
-    const r12SnorlaxBlocked = new Set([r12Snorlax!.y * navGrid.width + r12Snorlax!.x]);
+    const r12SnorlaxBlocked = new Set([r12Snorlax!.gridY * navGrid.width + r12Snorlax!.gridX]);
     const r12Bounds = { minX: 300, maxX: 360, minY: 175, maxY: 280 };
 
     const r12WithSnorlax = canReachByBfs(
@@ -496,7 +539,7 @@ describe('Canonical Kanto Dungeons and Landmarks Architecture (400x400 Parcel-Fi
 
     expect(
       r12WithSnorlax,
-      'Dry-land BFS along Route 12 Silence Bridge MUST NOT pass Sleeping Snorlax'
+      `Dry-land BFS along Route 12 Silence Bridge MUST NOT pass Sleeping Snorlax at (${r12Snorlax!.gridX},${r12Snorlax!.gridY}) throat=${r12Snorlax!.throatWidth} edge=${r12Snorlax!.edgeId}`
     ).toBe(false);
     expect(
       r12WithoutSnorlax,
@@ -530,16 +573,19 @@ describe('Canonical Kanto Dungeons and Landmarks Architecture (400x400 Parcel-Fi
       }
     );
 
-    const cutTreeBlit = instructions.find(
-      (ins) =>
-        ins.filename === 'poke_tree_cuttable.png' &&
-        ins.px === gapX * CANVAS_TILE_SIZE &&
-        ins.py === fenceY * CANVAS_TILE_SIZE
+    const flyHouseBuilding = flyHouse!.urbanLayout?.buildings.find(
+      (b) => b.id === 'kanto_r16_fly_house_bld'
     );
     expect(
-      cutTreeBlit,
-      `Expected rendered poke_tree_cuttable.png blit at (${gapX}, ${fenceY}) in Route 16 Fly House fence gap`
-    ).toBeDefined();
+      flyHouseBuilding?.gate?.obstaclePosition,
+      `Expected dynamic HM01 Cut gate on kanto_r16_fly_house_bld at (${gapX}, ${fenceY})`
+    ).toEqual({ x: gapX, y: fenceY });
+
+    // No static poke_tree_cuttable.png prop should remain at the gap (rendered dynamically by routeGateObstacleResolver)
+    const staticCutTree = wilderness.props.find(
+      (p) => p.x === gapX && p.y === fenceY && p.prefabFile === 'poke_tree_cuttable.png'
+    );
+    expect(staticCutTree).toBeUndefined();
 
     // Fence must be flush on BOTH left (gapX - 1) and right (gapX + 1) of the 1-tile Cut gap
     const leftFence = instructions.find(
@@ -566,8 +612,8 @@ describe('Canonical Kanto Dungeons and Landmarks Architecture (400x400 Parcel-Fi
       `Found stray NPC ${strayGapNpc?.id} at (${strayGapNpc?.x}, ${strayGapNpc?.y}) blocking Route 16 Fly House Cut gap`
     ).toBeUndefined();
 
-    // Dry-land BFS without Cut from Celadon/Route 16 CANNOT reach the Fly House doorway
-    const navGridWithCut = buildWorldNavigationGrid({
+    // Dry-land BFS with dynamic Cut obstacle blocking (gapX, fenceY) CANNOT reach the Fly House doorway
+    const navGrid = buildWorldNavigationGrid({
       continent,
       pois,
       pathGrid: routeNetwork.pathGrid,
@@ -583,42 +629,26 @@ describe('Canonical Kanto Dungeons and Landmarks Architecture (400x400 Parcel-Fi
     const r16FlyBounds = { minX: 120, maxX: 150, minY: 140, maxY: 162 };
 
     const reachableWithoutCut = canReachByBfs(
-      navGridWithCut,
+      navGrid,
       continent.terrainMatrix,
       continent.heightmap,
       routeNetwork.bridgeGrid,
       celadonWest,
       flyDoorway,
-      { allowSurf: false, bounds: r16FlyBounds }
+      {
+        allowSurf: false,
+        bounds: r16FlyBounds,
+        extraBlockedKeys: new Set([fenceY * continent.width + gapX])
+      }
     );
     expect(
       reachableWithoutCut,
       'Dry-land BFS without HM01 Cut MUST NOT reach kanto_r16_fly_house doorway'
     ).toBe(false);
 
-    // With Cut (removing the Cut tree at (gapX, fenceY)), dry-land BFS CAN reach the Fly House doorway
-    const navGridAfterCut = buildWorldNavigationGrid({
-      continent,
-      pois,
-      pathGrid: routeNetwork.pathGrid,
-      bridgeGrid: routeNetwork.bridgeGrid,
-      maritimeRockObstacles: routeNetwork.maritimeRockObstacles,
-      wilderness: {
-        ...wilderness,
-        props: wilderness.props.filter(
-          (p) => !(p.x === gapX && p.y === fenceY && p.prefabFile === 'poke_tree_cuttable.png')
-        )
-      },
-      ledges: kanto.ledges,
-      progressionObstacles: (kanto.progressionObstacles ?? []).filter(
-        (obs) => !(obs.x === gapX && obs.y === fenceY)
-      ),
-      microVignettes: kanto.microVignettes,
-      npcs
-    });
-
+    // With Cut unlocked (dynamic Cut obstacle cleared at (gapX, fenceY)), dry-land BFS CAN reach the Fly House doorway
     const reachableWithCut = canReachByBfs(
-      navGridAfterCut,
+      navGrid,
       continent.terrainMatrix,
       continent.heightmap,
       routeNetwork.bridgeGrid,
@@ -754,13 +784,14 @@ describe('Canonical Kanto Dungeons and Landmarks Architecture (400x400 Parcel-Fi
       `Expected 0 autotile defects in Canonical Kanto worker output, got ${detectedDefectCount}: ${JSON.stringify(defectRecords?.slice(0, 10))}`
     ).toBe(0);
 
-    const cutTreeProp = result.wilderness.props.find(
-      (p) => p.x === gapX && p.y === fenceY && p.prefabFile === 'poke_tree_cuttable.png'
+    const flyHousePoi = result.pois.find((p) => p.id === 'kanto_r16_fly_house');
+    const flyHouseBld = flyHousePoi?.urbanLayout?.buildings.find(
+      (b) => b.id === 'kanto_r16_fly_house_bld'
     );
     expect(
-      cutTreeProp,
-      `Expected poke_tree_cuttable.png in worker wilderness.props at (${gapX}, ${fenceY})`
-    ).toBeDefined();
+      flyHouseBld?.gate?.obstaclePosition,
+      `Expected dynamic Cut gate on kanto_r16_fly_house_bld at (${gapX}, ${fenceY})`
+    ).toEqual({ x: gapX, y: fenceY });
 
     const leftFenceProp = result.wilderness.props.find(
       (p) => p.x === gapX - 1 && p.y === fenceY && p.prefabFile === 'poke_fence_white_h_mid.png'
@@ -801,8 +832,8 @@ describe('Canonical Kanto Dungeons and Landmarks Architecture (400x400 Parcel-Fi
 
     expect(
       hasPackedBlitAt('poke_tree_cuttable.png', gapX, fenceY),
-      `Expected poke_tree_cuttable.png in worker packedBlit at (${gapX}, ${fenceY})`
-    ).toBe(true);
+      `Expected NO static poke_tree_cuttable.png in worker packedBlit at (${gapX}, ${fenceY})`
+    ).toBe(false);
     expect(
       hasPackedBlitAt('poke_fence_white_h_mid.png', gapX - 1, fenceY),
       `Expected poke_fence_white_h_mid.png in worker packedBlit at (${gapX - 1}, ${fenceY})`
@@ -813,19 +844,9 @@ describe('Canonical Kanto Dungeons and Landmarks Architecture (400x400 Parcel-Fi
       `Expected flank blocker in worker packedBlit at (${gapX + 1}, ${fenceY})`
     ).toBe(true);
 
-    // Confirm Route 16 Sleeping Snorlax survives worker pipeline and still blocks hermetically
-    const r16Snorlax = result.npcs?.find((n) => n.id === 'kanto_r16_snorlax_sleeping');
-    expect(r16Snorlax, 'Route 16 Snorlax must exist in worker output').toBeDefined();
-    expect(r16Snorlax!.x).toBe(snorlaxX);
-    expect(r16Snorlax!.y).toBe(snorlaxY);
-    expect(
-      hasPackedBlitAtPx(
-        'poke_mon_snorlax_sleeping.png',
-        snorlaxX * CANVAS_TILE_SIZE - 16,
-        snorlaxY * CANVAS_TILE_SIZE - 32
-      ),
-      `Expected poke_mon_snorlax_sleeping.png in worker packedBlit anchored at (${snorlaxX}, ${snorlaxY})`
-    ).toBe(true);
+    // Confirm Route 16 Sleeping Snorlax is NOT baked statically in worker NPCs (now dynamic SSoT)
+    expect(result.npcs?.find((n) => n.id === 'kanto_r16_snorlax_sleeping')).toBeUndefined();
+    expect(result.routeNetwork.pathGrid[snorlaxY]?.[snorlaxX]).toBe(true);
 
     const navGrid = buildWorldNavigationGrid({
       continent: result.continent,

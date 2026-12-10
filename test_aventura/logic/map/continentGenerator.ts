@@ -126,6 +126,7 @@ export interface ContinentMapResult {
   readonly geologicalClusters?: GeologicalClusterResult;
   readonly archipelagoIslands?: readonly ArchipelagoIslandSpec[];
   readonly transitableGrid?: readonly (readonly boolean[])[];
+  readonly strictTransitableMask?: boolean;
   readonly riverDrainage?: ProceduralRiverDrainageResult;
 }
 

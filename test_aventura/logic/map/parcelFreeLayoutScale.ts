@@ -3,26 +3,69 @@
  *
  * CANONICAL REGIONAL SCALE CONFIGURATIONS FOR PARCEL-FIRST ("CAJAS") GENERATOR
  *
- * Defines the single source of truth for supported Parcel-First world dimensions (128, 256, 400)
- * and parameterized N×M asymmetric macro-sector layouts for 256x256 (4x4) and 400x400 (6x6).
+ * Defines the single source of truth for supported Parcel-First world dimensions (256, 400),
+ * parameterized N×M asymmetric macro-sector layouts for 256x256 (4x4) and 400x400 (6x6),
+ * and mandatory regional city/gym invariants (>=8 eligible cities, exactly 8 gyms).
  */
 
-const PARCEL_SIZE_SMALL = 128 as const;
 export const PARCEL_SIZE_MEDIUM = 256 as const;
 const PARCEL_SIZE_LARGE = 400 as const;
 
-export const PARCEL_BOX_WORLD_SIZES = [
-  PARCEL_SIZE_SMALL,
-  PARCEL_SIZE_MEDIUM,
-  PARCEL_SIZE_LARGE
-] as const;
+export const REQUIRED_REGIONAL_GYM_COUNT = 8 as const;
+export const MIN_ELIGIBLE_REGIONAL_CITIES = REQUIRED_REGIONAL_GYM_COUNT;
+export const MIN_TOTAL_REGIONAL_SETTLEMENTS = MIN_ELIGIBLE_REGIONAL_CITIES + 2;
+
+export const PARCEL_BOX_WORLD_SIZES = [PARCEL_SIZE_MEDIUM, PARCEL_SIZE_LARGE] as const;
 export type ParcelBoxWorldSize = (typeof PARCEL_BOX_WORLD_SIZES)[number];
 
-const FREE_LAYOUT_WORLD_SIZES = [PARCEL_SIZE_MEDIUM, PARCEL_SIZE_LARGE] as const;
-export type FreeLayoutWorldSize = (typeof FREE_LAYOUT_WORLD_SIZES)[number];
+export interface RegionalSettlementLike {
+  readonly id: string;
+  readonly poiType: string;
+  readonly personality: string;
+  readonly hasGym: boolean;
+}
+
+export function isEligibleRegionalGymCity(city: RegionalSettlementLike): boolean {
+  return (
+    city.personality !== 'starter' &&
+    city.personality !== 'league_sanctuary' &&
+    city.poiType !== 'pokemon_league'
+  );
+}
+
+/**
+ * Fail-loud invariant check ensuring every Continent Studio region has:
+ *   - At least 8 eligible cities/islands (excluding Starter Town & Pokémon League)
+ *   - Exactly 8 gyms (1 per city, never on Starter Town or Pokémon League)
+ */
+export function assertRegionalSettlementAndGymInvariants(
+  cities: readonly RegionalSettlementLike[],
+  contextLabel: string
+): void {
+  const eligibleCities = cities.filter((city) => isEligibleRegionalGymCity(city));
+  if (eligibleCities.length < MIN_ELIGIBLE_REGIONAL_CITIES) {
+    throw new Error(
+      `[regionalInvariants] ${contextLabel} has only ${eligibleCities.length} eligible cities; minimum required is ${MIN_ELIGIBLE_REGIONAL_CITIES}.`
+    );
+  }
+
+  const invalidGymHost = cities.find((city) => city.hasGym && !isEligibleRegionalGymCity(city));
+  if (invalidGymHost) {
+    throw new Error(
+      `[regionalInvariants] ${contextLabel} assigns a gym to non-eligible settlement "${invalidGymHost.id}".`
+    );
+  }
+
+  const gymCount = cities.filter((city) => city.hasGym).length;
+  if (gymCount !== REQUIRED_REGIONAL_GYM_COUNT) {
+    throw new Error(
+      `[regionalInvariants] ${contextLabel} has ${gymCount} gyms; exactly ${REQUIRED_REGIONAL_GYM_COUNT} gyms are required.`
+    );
+  }
+}
 
 export interface FreeLayoutScaleConfig {
-  readonly size: FreeLayoutWorldSize;
+  readonly size: ParcelBoxWorldSize;
   readonly gridCols: number;
   readonly gridRows: number;
   readonly bandOrigin: number;
@@ -60,7 +103,7 @@ const SCALE_256_VALUES = {
   bandMaxSize: 62,
   bandRawBase: 48,
   bandRawJitter: 14,
-  minMainlandCities: 6,
+  minMainlandCities: 8,
   maxMainlandCities: 11,
   maxMetropolisCount: 2,
   maxRusticTownCount: 2,
@@ -109,18 +152,13 @@ const SCALE_400_VALUES = {
 } as const satisfies FreeLayoutScaleConfig;
 
 export const FREE_LAYOUT_SCALE_CONFIGS: Readonly<
-  Record<FreeLayoutWorldSize, FreeLayoutScaleConfig>
+  Record<ParcelBoxWorldSize, FreeLayoutScaleConfig>
 > = {
   256: SCALE_256_VALUES,
   400: SCALE_400_VALUES
 };
 
-export function isFreeLayoutWorldSize(size: ParcelBoxWorldSize): size is FreeLayoutWorldSize {
-  return size === PARCEL_SIZE_MEDIUM || size === PARCEL_SIZE_LARGE;
-}
-
 export function normalizeParcelWorldSize(raw: number): ParcelBoxWorldSize {
   if (raw === PARCEL_SIZE_LARGE) return PARCEL_SIZE_LARGE;
-  if (raw === PARCEL_SIZE_MEDIUM) return PARCEL_SIZE_MEDIUM;
-  return PARCEL_SIZE_SMALL;
+  return PARCEL_SIZE_MEDIUM;
 }

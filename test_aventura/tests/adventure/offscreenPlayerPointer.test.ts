@@ -3,7 +3,14 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'vitest';
 
 import type { HudViewportBounds } from '../../logic/adventure/hudOrbitPosition.ts';
-import { computeOffscreenPlayerPointer } from '../../logic/adventure/offscreenPlayerPointer.ts';
+import {
+  computeOffscreenPlayerPointer,
+  computeOffscreenPointerMarginPx,
+  computeOffscreenPointerSizePx,
+  OFFSCREEN_POINTER_EDGE_GAP_PX,
+  OFFSCREEN_POINTER_MAX_SIZE_PX,
+  OFFSCREEN_POINTER_MIN_SIZE_PX
+} from '../../logic/adventure/offscreenPlayerPointer.ts';
 
 const EPSILON = 1e-6;
 
@@ -148,6 +155,55 @@ describe('computeOffscreenPlayerPointer', () => {
       assertApprox(state.screenX, 380);
       assertApprox(state.screenY, 380);
       assertApprox(state.angleDeg, 45);
+    });
+  });
+
+  describe('responsive button sizing and dynamic edge margin', () => {
+    it('scales pointer size cleanly between mobile floor and desktop ~3x cap', () => {
+      const mobileSize = computeOffscreenPointerSizePx(390, 844);
+      const desktopSize = computeOffscreenPointerSizePx(1440, 900);
+      const largeDesktopSize = computeOffscreenPointerSizePx(1920, 1080);
+
+      assert.strictEqual(mobileSize, OFFSCREEN_POINTER_MIN_SIZE_PX);
+      assert.ok(desktopSize >= 100 && desktopSize <= OFFSCREEN_POINTER_MAX_SIZE_PX);
+      assert.strictEqual(largeDesktopSize, OFFSCREEN_POINTER_MAX_SIZE_PX);
+      assert.strictEqual(computeOffscreenPointerSizePx(0, 0), OFFSCREEN_POINTER_MIN_SIZE_PX);
+    });
+
+    it('computes dynamic margin that prevents enlarged circle from clipping on desktop and mobile', () => {
+      const viewports: readonly HudViewportBounds[] = [
+        { left: 0, top: 0, width: 1440, height: 900 },
+        { left: 0, top: 0, width: 390, height: 844 },
+        { left: 0, top: 0, width: 844, height: 390 }
+      ];
+
+      for (const vp of viewports) {
+        const sizePx = computeOffscreenPointerSizePx(vp.width, vp.height);
+        const halfSize = sizePx / 2;
+        const dynamicMargin = computeOffscreenPointerMarginPx(vp.width, vp.height);
+        assert.ok(dynamicMargin >= halfSize + OFFSCREEN_POINTER_EDGE_GAP_PX);
+
+        const targets: readonly (readonly [number, number])[] = [
+          [vp.width + 500, vp.height / 2],
+          [-500, vp.height / 2],
+          [vp.width / 2, -500],
+          [vp.width / 2, vp.height + 500],
+          [vp.width + 500, vp.height + 500]
+        ];
+
+        for (const [px, py] of targets) {
+          const state = computeOffscreenPlayerPointer(px, py, vp, dynamicMargin);
+          assert.strictEqual(state.visible, true);
+          assert.ok(state.screenX - halfSize >= vp.left + OFFSCREEN_POINTER_EDGE_GAP_PX - 1);
+          assert.ok(
+            state.screenX + halfSize <= vp.left + vp.width - OFFSCREEN_POINTER_EDGE_GAP_PX + 1
+          );
+          assert.ok(state.screenY - halfSize >= vp.top + OFFSCREEN_POINTER_EDGE_GAP_PX - 1);
+          assert.ok(
+            state.screenY + halfSize <= vp.top + vp.height - OFFSCREEN_POINTER_EDGE_GAP_PX + 1
+          );
+        }
+      }
     });
   });
 });

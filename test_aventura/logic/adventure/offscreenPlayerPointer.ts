@@ -28,8 +28,51 @@ const HIDDEN_POINTER_STATE: OffscreenPointerState = {
 const RAD_TO_DEG = 180 / Math.PI;
 const DEFAULT_POINTER_MARGIN_PX = 28;
 
+export const OFFSCREEN_POINTER_MIN_SIZE_PX = 72;
+export const OFFSCREEN_POINTER_MAX_SIZE_PX = 128;
+const OFFSCREEN_POINTER_VMIN_RATIO = 0.13;
+export const OFFSCREEN_POINTER_EDGE_GAP_PX = 12;
+
 function clamp(value: number, min: number, max: number): number {
   return Math.min(Math.max(value, min), max);
+}
+
+/**
+ * Computes the responsive rendered diameter (in CSS px) of `#btn-offscreen-player-pointer`,
+ * mirroring `clamp(4.5rem, 13vmin, 8rem)` so desktop gets ~3x size while mobile stays crisp.
+ */
+export function computeOffscreenPointerSizePx(
+  viewportWidth: number,
+  viewportHeight: number
+): number {
+  if (
+    !Number.isFinite(viewportWidth) ||
+    !Number.isFinite(viewportHeight) ||
+    viewportWidth <= 0 ||
+    viewportHeight <= 0
+  ) {
+    return OFFSCREEN_POINTER_MIN_SIZE_PX;
+  }
+  const vmin = Math.min(viewportWidth, viewportHeight);
+  return Math.round(
+    clamp(
+      vmin * OFFSCREEN_POINTER_VMIN_RATIO,
+      OFFSCREEN_POINTER_MIN_SIZE_PX,
+      OFFSCREEN_POINTER_MAX_SIZE_PX
+    )
+  );
+}
+
+/**
+ * Computes the minimum safe viewport edge margin (in px) so the enlarged circular
+ * off-screen pointer never clips outside viewport boundaries on desktop or mobile.
+ */
+export function computeOffscreenPointerMarginPx(
+  viewportWidth: number,
+  viewportHeight: number
+): number {
+  const sizePx = computeOffscreenPointerSizePx(viewportWidth, viewportHeight);
+  return Math.ceil(sizePx / 2) + OFFSCREEN_POINTER_EDGE_GAP_PX;
 }
 
 /**

@@ -3,6 +3,7 @@ import path from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
+import { DEFAULT_PLAYER_SKIN_ID, PLAYER_SKIN_IDS } from '../../data/adventure/playerSkins.ts';
 import {
   buildAdventureWorldGraph,
   compileAdventureTravelLegs,
@@ -15,15 +16,16 @@ import {
   TRAVEL_LEG_SPEED_PX_PER_SEC
 } from '../../logic/adventure/continentAdventureGraph.ts';
 import {
-  listAllValidPlayerSpriteUrls,
+  listPlayerSkinSheetUrls,
   PLAYER_SPRITE_SCALE_BY_MODE,
   resolvePlayerIdleFrame,
   resolvePlayerMotionMode,
+  resolvePlayerSpriteFrame,
   resolvePlayerSpriteScale,
-  resolvePlayerSpriteUrl,
   resolvePlayerStepFrame,
   type PlayerMotionMode
 } from '../../logic/adventure/playerSpriteAnimator.ts';
+import { buildDefaultGateContext } from '../../logic/adventure/routeGateEvaluator.ts';
 import { resolveRouteGateTileBounds } from '../../logic/map/canvasLandmarkRenderer.ts';
 import { buildCanonicalRegionMap } from '../../logic/map/continent/canonicalRegionPresets.ts';
 import type { AdventureInventoryState } from '../../types/adventure/continentAdventureTypes.ts';
@@ -43,6 +45,9 @@ const OPPOSITE_DIRECTION: Readonly<Record<SpriteFacingDirection, SpriteFacingDir
 const FULL_INVENTORY: AdventureInventoryState = {
   Corte: true,
   Surf: true,
+  Fuerza: true,
+  Torbellino: true,
+  Cascada: true,
   Flauta: true,
   Medallas: true,
   Vuelo: true,
@@ -189,12 +194,12 @@ describe('Sprite Movement, Direction Fidelity & Path Continuity Audit', () => {
     expect(staircaseTurns).toBeLessThanOrEqual(4);
   });
 
-  it('verifies every trainer sprite URL from playerSpriteAnimator exists on disk and never uses invalid frames', () => {
-    const urls = listAllValidPlayerSpriteUrls();
-    expect(urls).toHaveLength(40);
-    for (const url of urls) {
-      const filename = url.split('/').pop()!;
-      expect(fs.existsSync(path.join(TRAINERS_SPRITES_DIR, filename))).toBe(true);
+  it('verifies every trainer spritesheet URL from playerSpriteAnimator exists on disk and never uses invalid frames', () => {
+    const allUrls = PLAYER_SKIN_IDS.flatMap((skinId) => listPlayerSkinSheetUrls(skinId));
+    expect(allUrls).toHaveLength(PLAYER_SKIN_IDS.length * 3);
+    for (const url of allUrls) {
+      const relPath = url.replace('/test_aventura/assets/sprites/trainers/', '');
+      expect(fs.existsSync(path.join(TRAINERS_SPRITES_DIR, relPath))).toBe(true);
     }
 
     const modes: readonly PlayerMotionMode[] = ['walk', 'bike', 'surf', 'fly'];
@@ -204,21 +209,21 @@ describe('Sprite Movement, Direction Fidelity & Path Continuity Audit', () => {
         const frame = resolvePlayerStepFrame(mode, dist);
         framesSeen.add(frame);
         for (const dir of ALL_DIRECTIONS) {
-          const url = resolvePlayerSpriteUrl(mode, dir, frame);
-          const filename = url.split('/').pop()!;
-          expect(fs.existsSync(path.join(TRAINERS_SPRITES_DIR, filename))).toBe(true);
+          const resolved = resolvePlayerSpriteFrame(DEFAULT_PLAYER_SKIN_ID, mode, dir, frame);
+          const relPath = resolved.sheetUrl.replace('/test_aventura/assets/sprites/trainers/', '');
+          expect(fs.existsSync(path.join(TRAINERS_SPRITES_DIR, relPath))).toBe(true);
         }
       }
       if (mode === 'surf' || mode === 'fly') {
-        // Surf & Fly must strictly cycle riding frames [0, 1], never dismount frame 2
-        expect([...framesSeen].sort()).toEqual([0, 1]);
+        // Surf & Fly use single-frame seated rider poses (mount renders underneath)
+        expect([...framesSeen].sort()).toEqual([0]);
       } else {
         expect([...framesSeen].sort()).toEqual([0, 1, 2]);
       }
     }
 
     expect(resolvePlayerIdleFrame('walk')).toBe(1);
-    expect(resolvePlayerIdleFrame('bike')).toBe(0);
+    expect(resolvePlayerIdleFrame('bike')).toBe(1);
     expect(resolvePlayerIdleFrame('surf')).toBe(0);
     expect(resolvePlayerIdleFrame('fly')).toBe(0);
 
@@ -332,6 +337,10 @@ describe('Sprite Movement, Direction Fidelity & Path Continuity Audit', () => {
       }
     }
 
+    const fullGateCtx = {
+      ...buildDefaultGateContext(FULL_INVENTORY),
+      storyFlags: new Set(['guardia_azafran_agua'] as const)
+    };
     const wallViolations: string[] = [];
     for (const [src, dst] of [
       ['viridian', 'pewter'],
@@ -340,7 +349,7 @@ describe('Sprite Movement, Direction Fidelity & Path Continuity Audit', () => {
       ['celadon', 'saffron'],
       ['lavender', 'saffron']
     ] as const) {
-      const plan = findAdventureRoutes(graph, src, dst, FULL_INVENTORY, allIds);
+      const plan = findAdventureRoutes(graph, src, dst, FULL_INVENTORY, allIds, fullGateCtx);
       const route = plan.routes.find((r) => !r.isFly)!;
       for (const wp of route.waypoints) {
         if (solidGateWallKeys.has(`${wp.x}_${wp.y}`)) {
@@ -445,13 +454,12 @@ describe('Sprite Movement, Direction Fidelity & Path Continuity Audit', () => {
   });
 
   it('maintains 1:1 bike sprite scale parity and 1:1 wild-hunt vs route-travel speed parity', () => {
-    // 1. Bike sprite scale compensates for the bike wheels inside the 96x108 canvas
+    // 1. Unified 1:1 native texel density across all traversal modes (matches overworld NPCs)
     expect(resolvePlayerSpriteScale('walk')).toBe(1);
-    expect(resolvePlayerSpriteScale('surf')).toBe(1);
-    expect(resolvePlayerSpriteScale('fly')).toBe(1);
+    expect(resolvePlayerSpriteScale('surf')).toBe(PLAYER_SPRITE_SCALE_BY_MODE.surf);
+    expect(resolvePlayerSpriteScale('fly')).toBe(PLAYER_SPRITE_SCALE_BY_MODE.fly);
     expect(resolvePlayerSpriteScale('bike')).toBe(PLAYER_SPRITE_SCALE_BY_MODE.bike);
-    expect(resolvePlayerSpriteScale('bike')).toBeGreaterThan(1.1);
-    expect(resolvePlayerSpriteScale('bike')).toBeLessThanOrEqual(1.25);
+    expect(resolvePlayerSpriteScale('bike')).toBe(1);
 
     // 2. Wild-hunt patrol 1-tile step duration matches route-to-route travel speed 1:1
     const oneTilePx = 32;

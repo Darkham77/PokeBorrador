@@ -63,7 +63,7 @@ describe('Continent Studio Save, Rename & Quota Resilience', () => {
     expect(store.projectName).toBe('Kanto Regional Map');
 
     store.seed = 4242;
-    store.mapDimension = 128;
+    store.mapDimension = 256;
     store.executeGenerationNow();
 
     expect(store.projectName).not.toBe('Kanto Regional Map');
@@ -74,7 +74,7 @@ describe('Continent Studio Save, Rename & Quota Resilience', () => {
   it('supports pre-save custom naming, post-save renaming, save-as-copy, and deletion', async () => {
     const store = useRegionalContinentStudioStore();
     store.seed = 777;
-    store.mapDimension = 128;
+    store.mapDimension = 256;
     store.executeGenerationNow();
 
     store.setProjectName('Islas Naranja Custom');
@@ -117,7 +117,7 @@ describe('Continent Studio Save, Rename & Quota Resilience', () => {
       name: 'Mapa Existente',
       updatedAt: 1000,
       seed: 123,
-      mapDimension: 128,
+      mapDimension: 256,
       oceanWaterPercentage: 30,
       mountainPercentage: 20,
       lakeCount: 2,

@@ -28,6 +28,7 @@ import {
   DEFAULT_MOUNTAIN_PALETTE,
   STUDIO_MOBILE_BREAKPOINT_PX
 } from '../config/studioConstants.ts';
+import type { OfficialKantoRasterLayers } from '../data/map/officialKantoTileSemantics.ts';
 import { scanContinentAutotileDefects } from '../logic/map/autotileDefectScanner.ts';
 import {
   healContinentAt,
@@ -99,6 +100,19 @@ import {
 import type { MicroVignette } from '../logic/map/microVignetteEngine.ts';
 import type { MountainPalette } from '../logic/map/mountainAutotileEngine.ts';
 import type {
+  OfficialKantoOrganicFillerResult,
+  OfficialKantoVisualBackdrop
+} from '../logic/map/officialKantoOrganicFiller.ts';
+import {
+  compileOfficialKantoOrganicFillerOnly,
+  compileOfficialKantoWorld,
+  DEFAULT_OFFICIAL_KANTO_FILLER_MODE,
+  DEFAULT_OFFICIAL_KANTO_FILLER_SEED,
+  loadAndCompileOfficialKantoWorld,
+  loadAndSynthesizeOfficialKantoOrganicFiller,
+  OFFICIAL_KANTO_RASTER_IMAGE_URL
+} from '../logic/map/officialRasterWorldCompiler.ts';
+import type {
   ClimateArchetypeSelection,
   ParcelSliderOverrides
 } from '../logic/map/parcelClimateProfiles.ts';
@@ -110,12 +124,18 @@ import type { WorldNpcPlacement } from '../logic/map/parcelNpcComposer.ts';
 import type { ProgressionObstacle } from '../logic/map/progressionObstacleEngine.ts';
 import type { LedgeRun } from '../logic/map/routeLedgeEngine.ts';
 import type { MaritimeRockObstacle } from '../logic/map/routeNetworkEngine.ts';
-import type { WildernessLayerResult } from '../logic/map/wildernessVegetationEngine.ts';
+import type {
+  TreePlacement,
+  WildernessLayerResult,
+  WildernessPropPlacement
+} from '../logic/map/wildernessVegetationEngine.ts';
 import {
   brushSizeToRadius,
   expandDirtyBounds,
   mergeDirtyBounds
 } from '../logic/utils/gridGeometryUtils.ts';
+import type { FishingOverrideMode } from '../types/adventure/continentAdventureTypes.ts';
+import type { RouteGateRule } from '../types/adventure/routeGateTypes.ts';
 import type {
   AutotileDefectRecord,
   ContinentHealingSummary,
@@ -123,6 +143,7 @@ import type {
   HealingDomain
 } from '../types/map/autotileHealingTypes.ts';
 import type { AssetRotationDeg, FlipAxis } from '../types/map/canonicalAssetTypes.ts';
+import type { OfficialKantoFillerMode } from '../types/map/canonicalPresetTypes.ts';
 import {
   BRUSH_SIZE_OPTIONS,
   type BrushConfigState,
@@ -142,7 +163,7 @@ import type {
   ContinentRenderMode,
   PackedMapBlitPayload
 } from '../types/map/continentTypes.ts';
-import type { POINode, RouteEdge, UrbanElementType } from '../types/map/poiTypes.ts';
+import type { POINode, RouteEdge, RouteType, UrbanElementType } from '../types/map/poiTypes.ts';
 import {
   isEntityHistoryDelta,
   type EditableEntityWorld,
@@ -162,7 +183,7 @@ import {
 const DEFAULT_DEBOUNCE_DELAY_MS = 250;
 const MAX_SEED_RANDOM_VALUE = 999999;
 const DEFAULT_MAP_DIMENSION = 400;
-const MOBILE_DEFAULT_MAP_DIMENSION = 128;
+const MOBILE_DEFAULT_MAP_DIMENSION = 256;
 const DEFAULT_OCEAN_WATER_PERCENTAGE = 0.35;
 const DEFAULT_MOUNTAIN_PERCENTAGE = 0.22;
 const MAX_HISTORY_SNAPSHOTS = 25 as const;
@@ -253,7 +274,91 @@ export const useRegionalContinentStudioStore = defineStore('regionalContinentStu
   const hasCustomProjectName = ref<boolean>(false);
   const activeProjectId = ref<string | null>(null);
   const activeCanonicalPresetId = ref<CanonicalPresetId | null>(null);
+  const officialRasterImageUrl = ref<string | null>(null);
+  const officialFillerMode = ref<OfficialKantoFillerMode>(DEFAULT_OFFICIAL_KANTO_FILLER_MODE);
+  const officialFillerSeed = ref<number>(DEFAULT_OFFICIAL_KANTO_FILLER_SEED);
+  const officialPreservationMask = shallowRef<Uint8Array | null>(null);
+  const officialBackdrop = shallowRef<OfficialKantoVisualBackdrop | null>(null);
+  const officialFillerTrees = shallowRef<readonly TreePlacement[]>([]);
+  const officialFillerProps = shallowRef<readonly WildernessPropPlacement[]>([]);
+  let cachedOfficialOriginalPreviewBuffer: ArrayBuffer | null = null;
+  let cachedOfficialRasterLayers: OfficialKantoRasterLayers | null = null;
+  let officialFillerRequestToken = 0;
   const savedProfiles = ref<readonly SavedProfileMeta[]>(loadProfileListFromStorage());
+
+  const OFFICIAL_FILLER_SEED_STEP = 137;
+  const OFFICIAL_FILLER_SEED_SPAN = 8999;
+  const OFFICIAL_FILLER_SEED_MODULUS = 99999;
+
+  function applyOfficialOrganicFillerResult(filler: OfficialKantoOrganicFillerResult | null): void {
+    officialPreservationMask.value = filler ? filler.preservationMask : null;
+    officialBackdrop.value = filler ? filler.backdrop : null;
+    officialFillerTrees.value = filler ? filler.fillerTrees : [];
+    officialFillerProps.value = filler ? filler.fillerProps : [];
+    if (activeCanonicalPresetId.value === 'kanto_official') {
+      rawPreviewBuffer.value = filler
+        ? filler.rawPreviewBuffer
+        : cachedOfficialOriginalPreviewBuffer;
+    }
+  }
+
+  function clearOfficialOrganicFillerState(): void {
+    officialFillerRequestToken += 1;
+    cachedOfficialOriginalPreviewBuffer = null;
+    cachedOfficialRasterLayers = null;
+    applyOfficialOrganicFillerResult(null);
+  }
+
+  function refreshOfficialOrganicFillerVisuals(): void {
+    if (activeCanonicalPresetId.value !== 'kanto_official') return;
+    if (officialFillerMode.value !== 'organic') {
+      officialFillerRequestToken += 1;
+      applyOfficialOrganicFillerResult(null);
+      fullRenderVersion.value += 1;
+      return;
+    }
+
+    const reqToken = ++officialFillerRequestToken;
+    const targetSeed = officialFillerSeed.value;
+    if (cachedOfficialRasterLayers) {
+      const filler = compileOfficialKantoOrganicFillerOnly(cachedOfficialRasterLayers, targetSeed);
+      applyOfficialOrganicFillerResult(filler);
+      fullRenderVersion.value += 1;
+      return;
+    }
+
+    void loadAndSynthesizeOfficialKantoOrganicFiller(targetSeed)
+      .then((filler) => {
+        if (
+          reqToken !== officialFillerRequestToken ||
+          activeCanonicalPresetId.value !== 'kanto_official' ||
+          officialFillerMode.value !== 'organic'
+        ) {
+          return;
+        }
+        applyOfficialOrganicFillerResult(filler);
+        fullRenderVersion.value += 1;
+      })
+      .catch((err: unknown) => {
+        console.error('[RegionalContinentStudio] Failed to synthesize organic filler:', err);
+      });
+  }
+
+  function setOfficialFillerMode(mode: OfficialKantoFillerMode): void {
+    if (officialFillerMode.value === mode) return;
+    officialFillerMode.value = mode;
+    refreshOfficialOrganicFillerVisuals();
+  }
+
+  function rerollOfficialFillerSeed(): void {
+    const jitter = Math.floor(Math.random() * OFFICIAL_FILLER_SEED_SPAN);
+    officialFillerSeed.value =
+      ((officialFillerSeed.value + OFFICIAL_FILLER_SEED_STEP + jitter) %
+        OFFICIAL_FILLER_SEED_MODULUS) +
+      1;
+    officialFillerMode.value = 'organic';
+    refreshOfficialOrganicFillerVisuals();
+  }
 
   async function hydrateSavedProfiles(): Promise<void> {
     const profiles = await hydrateProfilesFromStorageAsync();
@@ -438,6 +543,15 @@ export const useRegionalContinentStudioStore = defineStore('regionalContinentStu
       maritimeRockObstacles.value = [...snapshot.maritimeRockObstacles];
     }
     if (snapshot.microVignettes !== undefined) microVignettes.value = [...snapshot.microVignettes];
+    if (snapshot.routes !== undefined) {
+      routes.value = [...snapshot.routes];
+      if (
+        selectedRouteId.value &&
+        !snapshot.routes.some((edge) => edge.id === selectedRouteId.value)
+      ) {
+        selectedRouteId.value = null;
+      }
+    }
     packedBlit.value = null;
   }
 
@@ -634,6 +748,39 @@ export const useRegionalContinentStudioStore = defineStore('regionalContinentStu
       }
       if (overridesToApply.microVignettes) {
         microVignettes.value = [...overridesToApply.microVignettes];
+      }
+      if (overridesToApply.routes) {
+        routes.value = [...overridesToApply.routes];
+      }
+      if (overridesToApply.routeGates) {
+        const gatesById = overridesToApply.routeGates;
+        routes.value = routes.value.map((edge) => {
+          const savedGate = gatesById[edge.id];
+          return savedGate ? { ...edge, gate: savedGate } : edge;
+        });
+      }
+      if (overridesToApply.poiFishingOverrides) {
+        const fishingById = overridesToApply.poiFishingOverrides;
+        pois.value = pois.value.map((poi) => {
+          const savedMode = fishingById[poi.id];
+          return savedMode ? { ...poi, fishingOverride: savedMode } : poi;
+        });
+      }
+      if (overridesToApply.buildingGates) {
+        const buildingGatesByKey = overridesToApply.buildingGates;
+        pois.value = pois.value.map((poi) => {
+          if (!poi.urbanLayout) return poi;
+          let changed = false;
+          const nextBuildings = poi.urbanLayout.buildings.map((b) => {
+            const savedGate = buildingGatesByKey[`${poi.id}::${b.id}`] ?? buildingGatesByKey[b.id];
+            if (!savedGate) return b;
+            changed = true;
+            return { ...b, gate: savedGate };
+          });
+          return changed
+            ? { ...poi, urbanLayout: { ...poi.urbanLayout, buildings: nextBuildings } }
+            : poi;
+        });
       }
       hasEntityOverrides.value = true;
     }
@@ -1167,6 +1314,8 @@ export const useRegionalContinentStudioStore = defineStore('regionalContinentStu
 
   function executeGenerationNow(options?: ExecuteGenerationOptions): void {
     activeCanonicalPresetId.value = null;
+    officialRasterImageUrl.value = null;
+    clearOfficialOrganicFillerState();
     if (!options?.preserveProjectIdentity) {
       activeProjectId.value = null;
       if (!hasCustomProjectName.value) {
@@ -1605,11 +1754,174 @@ export const useRegionalContinentStudioStore = defineStore('regionalContinentStu
     return true;
   }
 
+  function resolveRouteDirtyBounds(edge: RouteEdge): DirtyTileBounds {
+    if (edge.waypoints.length > 0) {
+      let minX = edge.waypoints[0]!.x;
+      let maxX = edge.waypoints[0]!.x;
+      let minY = edge.waypoints[0]!.y;
+      let maxY = edge.waypoints[0]!.y;
+      for (const wp of edge.waypoints) {
+        if (wp.x < minX) minX = wp.x;
+        if (wp.x > maxX) maxX = wp.x;
+        if (wp.y < minY) minY = wp.y;
+        if (wp.y > maxY) maxY = wp.y;
+      }
+      return { minX, minY, maxX, maxY };
+    }
+    return { minX: 0, minY: 0, maxX: 0, maxY: 0 };
+  }
+
+  function addRouteConnection(
+    fromNodeId: string,
+    toNodeId: string,
+    options?: {
+      readonly name?: string;
+      readonly routeType?: RouteType;
+    }
+  ): RouteEdge | null {
+    if (!fromNodeId || !toNodeId || fromNodeId === toNodeId) return null;
+    const fromPoi = pois.value.find((p) => p.id === fromNodeId);
+    const toPoi = pois.value.find((p) => p.id === toNodeId);
+    if (!fromPoi || !toPoi) return null;
+
+    const alreadyConnected = routes.value.some(
+      (r) =>
+        (r.fromNodeId === fromNodeId && r.toNodeId === toNodeId) ||
+        (r.fromNodeId === toNodeId && r.toNodeId === fromNodeId)
+    );
+    if (alreadyConnected) return null;
+
+    const fromX = fromPoi.gridX + Math.floor(fromPoi.footprint.width / 2);
+    const fromY = fromPoi.gridY + Math.floor(fromPoi.footprint.height / 2);
+    const toX = toPoi.gridX + Math.floor(toPoi.footprint.width / 2);
+    const toY = toPoi.gridY + Math.floor(toPoi.footprint.height / 2);
+    const distance = Math.max(1, Math.round(Math.hypot(toX - fromX, toY - fromY)));
+    const routeType: RouteType = options?.routeType ?? 'road';
+    const trimmedName = options?.name?.trim();
+    const routeId = `route_manual_${fromPoi.id}_${toPoi.id}_${Temporal.Now.instant().epochMilliseconds}`;
+
+    const newEdge: RouteEdge = {
+      id: routeId,
+      ...(trimmedName ? { name: trimmedName } : {}),
+      fromNodeId: fromPoi.id,
+      toNodeId: toPoi.id,
+      routeType,
+      distance,
+      waypoints: [
+        { x: fromX, y: fromY },
+        { x: toX, y: toY }
+      ],
+      ...(routeType === 'water_crossing' ? { isWaterCrossing: true, isSeaRoute: true } : {})
+    };
+
+    const beforeRoutes = [...routes.value];
+    const afterRoutes = [...beforeRoutes, newEdge];
+    routes.value = afterRoutes;
+    hasEntityOverrides.value = true;
+
+    const bounds = resolveRouteDirtyBounds(newEdge);
+    const description = `Conectar ${fromPoi.name} ↔ ${toPoi.name}`;
+    lastHealedReport.value = description;
+    pushDeltaToUndoStack({
+      kind: 'entity_delta',
+      bounds,
+      description,
+      before: { routes: beforeRoutes },
+      after: { routes: afterRoutes },
+      beforeSelection: selectedEntity.value,
+      afterSelection: selectedEntity.value
+    });
+    return newEdge;
+  }
+
   function deleteRouteById(routeId: string): void {
-    routes.value = routes.value.filter((r) => r.id !== routeId);
+    const target = routes.value.find((r) => r.id === routeId);
+    if (!target) return;
+
+    const beforeRoutes = [...routes.value];
+    const afterRoutes = beforeRoutes.filter((r) => r.id !== routeId);
+    routes.value = afterRoutes;
     if (selectedRouteId.value === routeId) {
       selectedRouteId.value = null;
     }
+    hasEntityOverrides.value = true;
+
+    const bounds = resolveRouteDirtyBounds(target);
+    const description = target.name ? `Desconectar ruta: ${target.name}` : 'Desconectar ruta';
+    lastHealedReport.value = description;
+    pushDeltaToUndoStack({
+      kind: 'entity_delta',
+      bounds,
+      description,
+      before: { routes: beforeRoutes },
+      after: { routes: afterRoutes },
+      beforeSelection: selectedEntity.value,
+      afterSelection: selectedEntity.value
+    });
+  }
+
+  function normalizeRouteGateRule(gate: RouteGateRule | undefined): RouteGateRule | undefined {
+    if (!gate || gate.conditions.length === 0) return undefined;
+    const trimmedMsg = gate.blockMessage?.trim();
+    const normalizedExtras =
+      gate.extraObstaclePositions && gate.extraObstaclePositions.length > 0
+        ? gate.extraObstaclePositions.map((pos) => ({
+            x: Math.round(pos.x),
+            y: Math.round(pos.y)
+          }))
+        : undefined;
+    return {
+      mode: gate.mode,
+      ...(gate.scope ? { scope: gate.scope } : {}),
+      conditions: [...gate.conditions],
+      ...(trimmedMsg ? { blockMessage: trimmedMsg } : {}),
+      ...(gate.obstaclePosition
+        ? {
+            obstaclePosition: {
+              x: Math.round(gate.obstaclePosition.x),
+              y: Math.round(gate.obstaclePosition.y)
+            }
+          }
+        : {}),
+      ...(normalizedExtras ? { extraObstaclePositions: normalizedExtras } : {})
+    };
+  }
+
+  function updateRouteGate(routeId: string, gate: RouteGateRule | undefined): void {
+    const normalizedGate = normalizeRouteGateRule(gate);
+    routes.value = routes.value.map((edge) => {
+      if (edge.id !== routeId) return edge;
+      const { gate: _prevGate, ...rest } = edge;
+      return normalizedGate ? { ...rest, gate: normalizedGate } : rest;
+    });
+    hasEntityOverrides.value = true;
+  }
+
+  function updatePoiFishingOverride(poiId: string, mode: FishingOverrideMode | undefined): void {
+    pois.value = pois.value.map((poi) => {
+      if (poi.id !== poiId) return poi;
+      const { fishingOverride: _prevMode, ...rest } = poi;
+      return mode ? { ...rest, fishingOverride: mode } : rest;
+    });
+    hasEntityOverrides.value = true;
+  }
+
+  function updateBuildingGate(
+    poiId: string,
+    buildingId: string,
+    gate: RouteGateRule | undefined
+  ): void {
+    const normalizedGate = normalizeRouteGateRule(gate);
+    pois.value = pois.value.map((poi) => {
+      if (poi.id !== poiId || !poi.urbanLayout) return poi;
+      const nextBuildings = poi.urbanLayout.buildings.map((b) => {
+        if (b.id !== buildingId) return b;
+        const { gate: _prevGate, ...rest } = b;
+        return normalizedGate ? { ...rest, gate: normalizedGate } : rest;
+      });
+      return { ...poi, urbanLayout: { ...poi.urbanLayout, buildings: nextBuildings } };
+    });
+    hasEntityOverrides.value = true;
   }
 
   function undo(): void {
@@ -1686,18 +1998,47 @@ export const useRegionalContinentStudioStore = defineStore('regionalContinentStu
     overrideName?: string
   ): ContinentProjectExportPayload {
     const manualMapEdits = buildSerializedManualEdits(manualEditTracker, getCurrentEditableState());
-    const entityOverrides: SerializedEntityOverrides | undefined = hasEntityOverrides.value
-      ? {
-          pois: pois.value,
-          ...(wilderness.value
-            ? { trees: wilderness.value.trees, wildernessProps: wilderness.value.props }
-            : {}),
-          npcs: npcs.value,
-          ledges: ledges.value,
-          maritimeRockObstacles: maritimeRockObstacles.value,
-          microVignettes: microVignettes.value
+    const collectedRouteGates: Record<DisplayText, RouteGateRule> = {};
+    let hasRouteGates = false;
+    for (const edge of routes.value) {
+      if (edge.gate && edge.gate.conditions.length > 0) {
+        collectedRouteGates[edge.id] = edge.gate;
+        hasRouteGates = true;
+      }
+    }
+    const collectedPoiFishingOverrides: Record<DisplayText, FishingOverrideMode> = {};
+    let hasPoiFishingOverrides = false;
+    const collectedBuildingGates: Record<DisplayText, RouteGateRule> = {};
+    let hasBuildingGates = false;
+    for (const poi of pois.value) {
+      if (poi.fishingOverride) {
+        collectedPoiFishingOverrides[poi.id] = poi.fishingOverride;
+        hasPoiFishingOverrides = true;
+      }
+      for (const b of poi.urbanLayout?.buildings ?? []) {
+        if (b.gate && b.gate.conditions.length > 0) {
+          collectedBuildingGates[`${poi.id}::${b.id}`] = b.gate;
+          hasBuildingGates = true;
         }
-      : undefined;
+      }
+    }
+    const entityOverrides: SerializedEntityOverrides | undefined =
+      hasEntityOverrides.value || hasRouteGates || hasPoiFishingOverrides || hasBuildingGates
+        ? {
+            pois: pois.value,
+            routes: routes.value,
+            ...(wilderness.value
+              ? { trees: wilderness.value.trees, wildernessProps: wilderness.value.props }
+              : {}),
+            npcs: npcs.value,
+            ledges: ledges.value,
+            maritimeRockObstacles: maritimeRockObstacles.value,
+            microVignettes: microVignettes.value,
+            ...(hasRouteGates ? { routeGates: collectedRouteGates } : {}),
+            ...(hasBuildingGates ? { buildingGates: collectedBuildingGates } : {}),
+            ...(hasPoiFishingOverrides ? { poiFishingOverrides: collectedPoiFishingOverrides } : {})
+          }
+        : undefined;
     const resolvedName = (overrideName ?? projectName.value).trim() || `Región #${seed.value}`;
     return {
       id:
@@ -1706,6 +2047,12 @@ export const useRegionalContinentStudioStore = defineStore('regionalContinentStu
       updatedAt: Temporal.Now.instant().epochMilliseconds,
       ...(activeCanonicalPresetId.value
         ? { canonicalPresetId: activeCanonicalPresetId.value }
+        : {}),
+      ...(activeCanonicalPresetId.value === 'kanto_official'
+        ? {
+            officialFillerMode: officialFillerMode.value,
+            officialFillerSeed: officialFillerSeed.value
+          }
         : {}),
       seed: seed.value,
       mapDimension: mapDimension.value,
@@ -1761,6 +2108,10 @@ export const useRegionalContinentStudioStore = defineStore('regionalContinentStu
 
   function applyImportedProjectSettings(project: ContinentProjectExportPayload): void {
     if (project.canonicalPresetId) {
+      if (project.canonicalPresetId === 'kanto_official') {
+        officialFillerMode.value = project.officialFillerMode ?? DEFAULT_OFFICIAL_KANTO_FILLER_MODE;
+        officialFillerSeed.value = project.officialFillerSeed ?? DEFAULT_OFFICIAL_KANTO_FILLER_SEED;
+      }
       loadCanonicalPreset(project.canonicalPresetId, {
         manualMapEdits: project.manualMapEdits ?? null,
         entityOverrides: project.entityOverrides ?? null,
@@ -1819,6 +2170,7 @@ export const useRegionalContinentStudioStore = defineStore('regionalContinentStu
     readonly entityOverrides?: SerializedEntityOverrides | null;
     readonly projectNameOverride?: string;
     readonly preserveActiveProjectId?: boolean;
+    readonly officialRasterLayers?: OfficialKantoRasterLayers;
   }
 
   function loadCanonicalPreset(
@@ -1827,6 +2179,8 @@ export const useRegionalContinentStudioStore = defineStore('regionalContinentStu
   ): void {
     const meta = CANONICAL_PRESET_METADATA[presetId];
     activeCanonicalPresetId.value = presetId;
+    officialRasterImageUrl.value =
+      presetId === 'kanto_official' ? OFFICIAL_KANTO_RASTER_IMAGE_URL : null;
     if (!options?.preserveActiveProjectId) {
       activeProjectId.value = null;
     }
@@ -1844,7 +2198,52 @@ export const useRegionalContinentStudioStore = defineStore('regionalContinentStu
     isGenerating.value = true;
     generationPhase.value = 'sculpting';
     generationProgressPercent.value = 0;
-    statusLabel.value = `${PHASE_STATUS_LABELS.sculpting}...`;
+    statusLabel.value =
+      presetId === 'kanto_official'
+        ? 'Cargando Kanto Oficial FireRed...'
+        : `${PHASE_STATUS_LABELS.sculpting}...`;
+
+    if (presetId === 'kanto_official') {
+      const compileOpts = {
+        fillerMode: officialFillerMode.value,
+        fillerSeed: officialFillerSeed.value
+      };
+      if (options?.officialRasterLayers) {
+        try {
+          cachedOfficialRasterLayers = options.officialRasterLayers;
+          const genOut = compileOfficialKantoWorld(options.officialRasterLayers, compileOpts);
+          if (currentJobId.value === nextJobId) {
+            cachedOfficialOriginalPreviewBuffer = genOut.originalPreviewBuffer;
+            applyOfficialOrganicFillerResult(genOut.organicFiller);
+            applyGenerationOutput(genOut, false);
+          }
+        } finally {
+          if (currentJobId.value === nextJobId) {
+            isGenerating.value = false;
+          }
+        }
+        return;
+      }
+
+      void loadAndCompileOfficialKantoWorld(compileOpts)
+        .then((genOut) => {
+          if (currentJobId.value === nextJobId) {
+            cachedOfficialOriginalPreviewBuffer = genOut.originalPreviewBuffer;
+            applyOfficialOrganicFillerResult(genOut.organicFiller);
+            applyGenerationOutput(genOut, false);
+          }
+        })
+        .catch((err: unknown) => {
+          console.error('[RegionalContinentStudio] Failed to load official Kanto map:', err);
+          if (currentJobId.value === nextJobId) {
+            isGenerating.value = false;
+            statusLabel.value = 'Listo';
+          }
+        });
+      return;
+    }
+
+    clearOfficialOrganicFillerState();
 
     const worker = ensureWorker();
     if (worker) {
@@ -1899,6 +2298,13 @@ export const useRegionalContinentStudioStore = defineStore('regionalContinentStu
     projectName,
     activeProjectId,
     activeCanonicalPresetId,
+    officialRasterImageUrl,
+    officialFillerMode,
+    officialFillerSeed,
+    officialPreservationMask,
+    officialBackdrop,
+    officialFillerTrees,
+    officialFillerProps,
     savedProfiles,
     undoStack,
     redoStack,
@@ -1991,7 +2397,11 @@ export const useRegionalContinentStudioStore = defineStore('regionalContinentStu
     stampActiveAssetAt,
     eraseEntityOrOverlayAt,
     renameSelectedPoi,
+    addRouteConnection,
     deleteRouteById,
+    updateRouteGate,
+    updatePoiFishingOverride,
+    updateBuildingGate,
     undo,
     redo,
     setProjectName,
@@ -2006,6 +2416,8 @@ export const useRegionalContinentStudioStore = defineStore('regionalContinentStu
     exportProjectJson,
     importProjectJson,
     loadCanonicalPreset,
+    setOfficialFillerMode,
+    rerollOfficialFillerSeed,
     toggleHealingBrush,
     setHealingBrushDomain,
     setDefectFilterDomain,

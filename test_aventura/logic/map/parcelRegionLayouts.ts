@@ -17,6 +17,8 @@
 
 import type { DisplayText } from '@francogp/auditor';
 
+import type { FishingOverrideMode } from '../../types/adventure/continentAdventureTypes.ts';
+import type { RouteGateRule } from '../../types/adventure/routeGateTypes.ts';
 import type { BridgeStyle, CardinalDirection } from '../../types/map/poiTypes.ts';
 import type {
   CaveMassifArchetype,
@@ -138,6 +140,8 @@ export interface RouteParcelBlueprint {
     readonly bridgeCoord: number;
   };
   readonly coastalBridge?: CoastalBridgeSpec;
+  readonly gate?: RouteGateRule;
+  readonly fishingOverride?: FishingOverrideMode;
 }
 
 export interface TunnelMouthSpec {

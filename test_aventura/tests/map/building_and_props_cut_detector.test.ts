@@ -184,8 +184,8 @@ describe('building_and_props_cut_detector', () => {
       'poke_market_yellow_awning',
       'pokemon_league',
       'gatehouse_route',
-      'gatehouse_route',
-      'gatehouse_route_horizontal'
+      'gatehouse_route_horizontal',
+      'underground_path_entrance'
     ] as const;
     const NON_ROOF_STRUCTURE_IDS_SET: ReadonlySet<string> = new Set(NON_ROOF_STRUCTURE_IDS);
 

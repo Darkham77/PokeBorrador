@@ -212,7 +212,7 @@ test.describe('Croquis Kanto Adventure E2E (Desktop + Mobile Portrait & Landscap
 
       // 2. Adjacent zone travel updates #travel-floating-progress & #btn-header-location
       const northNeighbor = page
-        .locator('.nav-arrow-group.north button[id^="btn-neighbor-"]')
+        .locator('.pokedex-orbit-group.north button[id^="btn-neighbor-"]')
         .first();
       await expect(northNeighbor).toBeVisible({ timeout: ACTION_TIMEOUT_MS });
       await northNeighbor.click();
@@ -326,7 +326,7 @@ test.describe('Croquis Kanto Adventure E2E (Desktop + Mobile Portrait & Landscap
       expect(invBtnRect!.height).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
 
       const headerRect = await readElementRect(page, '.kanto-header');
-      const northRect = await readElementRect(page, '.nav-arrow-group.north');
+      const northRect = await readElementRect(page, '.pokedex-orbit-group.north');
       expect(headerRect).not.toBeNull();
       if (northRect) {
         expect(doRectsOverlap(headerRect!, northRect)).toBe(false);
@@ -334,7 +334,7 @@ test.describe('Croquis Kanto Adventure E2E (Desktop + Mobile Portrait & Landscap
 
       if (options.checkToolsVsEastArrows) {
         const toolsRect = await readElementRect(page, '#floating-tools');
-        const eastRect = await readElementRect(page, '.nav-arrow-group.east');
+        const eastRect = await readElementRect(page, '.pokedex-orbit-group.east');
         expect(toolsRect).not.toBeNull();
         if (eastRect) {
           expect(doRectsOverlap(toolsRect!, eastRect)).toBe(false);
@@ -403,5 +403,140 @@ test.describe('Croquis Kanto Adventure E2E (Desktop + Mobile Portrait & Landscap
       captureInsideInventoryModal: false,
       checkToolsVsEastArrows: true
     });
+  });
+
+  async function verifyOffscreenArrowNoClip(
+    page: Page,
+    minExpectedPx: number,
+    maxExpectedPx: number
+  ): Promise<void> {
+    const viewportRect = await readElementRect(page, '#map-viewport');
+    expect(viewportRect).not.toBeNull();
+
+    // Drag canvas inside viewport bounds far enough to move Red completely off-screen
+    const dragStartX = viewportRect!.x + viewportRect!.width * 0.8;
+    const dragEndX = viewportRect!.x + viewportRect!.width * 0.1;
+    const dragStartY = viewportRect!.y + viewportRect!.height * 0.35;
+    const dragEndY = viewportRect!.y + viewportRect!.height * 0.75;
+    for (let i = 0; i < 4; i++) {
+      await page.mouse.move(dragStartX, dragStartY);
+      await page.mouse.down();
+      await page.mouse.move(dragEndX, dragEndY, { steps: 6 });
+      await page.mouse.up();
+    }
+
+    const pointerBtn = page.locator('#btn-offscreen-player-pointer');
+    await expect(pointerBtn).toBeVisible({ timeout: ACTION_TIMEOUT_MS });
+    const btnRect = await readElementRect(page, '#btn-offscreen-player-pointer');
+    expect(btnRect).not.toBeNull();
+    expect(btnRect!.width).toBeGreaterThanOrEqual(minExpectedPx);
+    expect(btnRect!.width).toBeLessThanOrEqual(maxExpectedPx);
+    expect(btnRect!.x).toBeGreaterThanOrEqual(viewportRect!.x - VIEWPORT_CLIP_TOLERANCE_PX);
+    expect(btnRect!.right).toBeLessThanOrEqual(viewportRect!.right + VIEWPORT_CLIP_TOLERANCE_PX);
+    expect(btnRect!.y).toBeGreaterThanOrEqual(viewportRect!.y - VIEWPORT_CLIP_TOLERANCE_PX);
+    expect(btnRect!.bottom).toBeLessThanOrEqual(viewportRect!.bottom + VIEWPORT_CLIP_TOLERANCE_PX);
+
+    // Click indicator to re-center on Red
+    await pointerBtn.click();
+    await expect(pointerBtn).toBeHidden({ timeout: ACTION_TIMEOUT_MS });
+  }
+
+  test('Desktop & Mobile: enlarged off-screen arrow, centered/zoom-toggled travel buttons, red/black beacon', async ({
+    browser
+  }) => {
+    // 1. Desktop (1440x900) verification
+    const desktopCtx = await browser.newContext({ viewport: DESKTOP_VIEWPORT });
+    const desktopPage = await desktopCtx.newPage();
+    const desktopGuards = attachNetworkAndErrorGuards(desktopPage);
+
+    try {
+      await desktopPage.goto(CROQUIS_KANTO_PATH, { waitUntil: 'domcontentloaded' });
+      await waitForCroquisReady(desktopPage);
+
+      // Assert symmetric N/S travel button centering around .adventure-rider-layer without overlap
+      const assertButtonsCenteredAroundPlayer = async (): Promise<void> => {
+        const playerRect = await readElementRect(desktopPage, '.adventure-rider-layer');
+        const northRect = await readElementRect(desktopPage, '.pokedex-orbit-group.north');
+        const southRect = await readElementRect(desktopPage, '.pokedex-orbit-group.south');
+        expect(playerRect).not.toBeNull();
+        expect(northRect).not.toBeNull();
+        expect(southRect).not.toBeNull();
+        expect(doRectsOverlap(playerRect!, northRect!)).toBe(false);
+        expect(doRectsOverlap(playerRect!, southRect!)).toBe(false);
+        const northGap = playerRect!.y - northRect!.bottom;
+        const southGap = southRect!.y - playerRect!.bottom;
+        expect(northGap).toBeGreaterThanOrEqual(0);
+        expect(southGap).toBeGreaterThanOrEqual(0);
+        expect(Math.abs(northGap - southGap)).toBeLessThanOrEqual(18);
+      };
+
+      await assertButtonsCenteredAroundPlayer();
+
+      // Zoom in 3x and verify travel buttons stay centered and never overlap Red
+      for (let i = 0; i < 3; i++) {
+        await desktopPage.locator('#btn-adventure-zoom-in').click();
+      }
+      await assertButtonsCenteredAroundPlayer();
+
+      // Zoom out past ORBIT_BUTTONS_MIN_ZOOM & LOD detail threshold -> travel buttons hide & red/black beacon activates
+      for (let i = 0; i < 10; i++) {
+        await desktopPage.locator('#btn-adventure-zoom-out').click();
+      }
+      await expect(desktopPage.locator('.pokedex-orbit-nav')).toBeHidden({
+        timeout: ACTION_TIMEOUT_MS
+      });
+      await expect(desktopPage.locator('.adventure-player-scaler.is-continent-beacon')).toBeVisible(
+        { timeout: ACTION_TIMEOUT_MS }
+      );
+
+      const beaconStyle = await desktopPage.evaluate(() => {
+        const el = document.querySelector('.adventure-player-scaler.is-continent-beacon');
+        if (!el) return null;
+        const cs = getComputedStyle(el);
+        return {
+          backgroundColor: cs.backgroundColor,
+          borderTopColor: cs.borderTopColor,
+          borderRadius: cs.borderRadius
+        };
+      });
+      expect(beaconStyle).not.toBeNull();
+      expect(beaconStyle!.backgroundColor).toBe('rgb(0, 0, 0)');
+      expect(beaconStyle!.borderTopColor).toMatch(/^rgb\(255,\s*69,\s*58\)$/);
+
+      // Zoom back in -> travel buttons reappear seamlessly
+      for (let i = 0; i < 8; i++) {
+        await desktopPage.locator('#btn-adventure-zoom-in').click();
+      }
+      await expect(desktopPage.locator('.pokedex-orbit-nav')).toBeVisible({
+        timeout: ACTION_TIMEOUT_MS
+      });
+
+      // Off-screen player arrow (~3x on desktop, unclipped)
+      await verifyOffscreenArrowNoClip(desktopPage, 96, 136);
+
+      expect(desktopGuards.tailwindRequests).toEqual([]);
+      expect(desktopGuards.errors).toEqual([]);
+    } finally {
+      await desktopCtx.close();
+    }
+
+    // 2. Mobile Portrait (390x844) off-screen arrow responsive sizing & zero edge clipping
+    const mobileCtx = await browser.newContext({
+      viewport: MOBILE_PORTRAIT_VIEWPORT,
+      hasTouch: true,
+      isMobile: true
+    });
+    const mobilePage = await mobileCtx.newPage();
+    const mobileGuards = attachNetworkAndErrorGuards(mobilePage);
+
+    try {
+      await mobilePage.goto(CROQUIS_KANTO_PATH, { waitUntil: 'domcontentloaded' });
+      await waitForCroquisReady(mobilePage);
+      await verifyOffscreenArrowNoClip(mobilePage, 68, 84);
+      expect(mobileGuards.tailwindRequests).toEqual([]);
+      expect(mobileGuards.errors).toEqual([]);
+    } finally {
+      await mobileCtx.close();
+    }
   });
 });

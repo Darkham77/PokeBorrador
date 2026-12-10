@@ -10,7 +10,10 @@
 
 import { cloneReactive } from '@/logic/utils/cloneUtils.ts';
 
-import type { CanonicalPresetId } from '../../../types/map/canonicalPresetTypes.ts';
+import type {
+  CanonicalPresetId,
+  OfficialKantoFillerMode
+} from '../../../types/map/canonicalPresetTypes.ts';
 import type { SerializedContinentManualEdits } from '../../../types/map/continentBrushTypes.ts';
 import type { POINode, RouteEdge } from '../../../types/map/poiTypes.ts';
 import type { SerializedEntityOverrides } from '../../../types/map/studioEditorTypes.ts';
@@ -41,6 +44,8 @@ export interface ContinentProjectExportPayload {
   readonly name: string;
   readonly updatedAt: number;
   readonly canonicalPresetId?: CanonicalPresetId;
+  readonly officialFillerMode?: OfficialKantoFillerMode;
+  readonly officialFillerSeed?: number;
   readonly seed: number;
   readonly mapDimension: number;
   readonly oceanWaterPercentage: number;

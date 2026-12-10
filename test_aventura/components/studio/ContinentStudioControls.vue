@@ -7,7 +7,7 @@
  * Enforces:
  *   - 250ms debounce on sliders via Pinia store.
  *   - 3-Way display mode toggle via RegionalDisplayMode.
- *   - Dimension presets (64x64, 128x128, 256x256).
+ *   - Dimension presets (256x256, 400x400).
  */
 
 import { computed } from 'vue';
@@ -180,9 +180,20 @@ function handleSliderChange(): void {
         <label>Presets Canónicos</label>
         <div class="dimension-preset-group is-two-col">
           <button
+            id="btn-preset-kanto-official"
+            type="button"
+            class="dim-btn is-full-span"
+            :class="{ active: store.activeCanonicalPresetId === 'kanto_official' }"
+            title="Cargar Kanto Oficial FireRed (410×400)"
+            @click="store.loadCanonicalPreset('kanto_official')"
+          >
+            Kanto Oficial FireRed (410×400)
+          </button>
+          <button
             id="btn-preset-kanto"
             type="button"
             class="dim-btn"
+            :class="{ active: store.activeCanonicalPresetId === 'kanto' }"
             title="Cargar mapa canónico de Kanto"
             @click="store.loadCanonicalPreset('kanto')"
           >
@@ -192,6 +203,7 @@ function handleSliderChange(): void {
             id="btn-preset-johto"
             type="button"
             class="dim-btn"
+            :class="{ active: store.activeCanonicalPresetId === 'johto' }"
             title="Cargar mapa canónico de Johto"
             @click="store.loadCanonicalPreset('johto')"
           >
@@ -527,6 +539,10 @@ function handleSliderChange(): void {
         background: var(--sky-dark);
         color: var(--white);
         border-color: var(--sky);
+      }
+
+      &.is-full-span {
+        grid-column: 1 / -1;
       }
     }
   }

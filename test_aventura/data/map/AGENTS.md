@@ -23,6 +23,8 @@ Poké Vicio Development Team.
 - [`canonicalAssetsManifest.ts`](./canonicalAssetsManifest.ts): Auto-generated SSoT manifest of 100% of `test_aventura/assets/canon/` sprites with real dimensions and live generator usage metadata.
 - [`canonicalJohtoBlueprint.ts`](./canonicalJohtoBlueprint.ts): Declarative 400x400 official Johto (GSC/HGSS) Parcel-First regional blueprint, iconic landmarks, sea routes, and hydrography data.
 - [`canonicalKantoBlueprint.ts`](./canonicalKantoBlueprint.ts): Declarative 400x400 official Kanto (FireRed/LeafGreen) Parcel-First regional blueprint, iconic landmarks, sea routes, and hydrography data.
+- [`officialKantoMetadata.ts`](./officialKantoMetadata.ts): Visually verified 410x400 Official FireRed Kanto metadata SSoT (`OFFICIAL_KANTO_METADATA`) covering all 13 settlements, clickable building footprints, 7 caves/tunnels, 4 Saffron Underground gatehouses, 13 route gatehouses, 5 roadside landmarks, all 25 routes (R1–R25), and canonical `RouteGateRule` progression chokepoints.
+- [`officialKantoTileSemantics.ts`](./officialKantoTileSemantics.ts): Domain-Type-First tile semantic table (`OFFICIAL_TILE_SEMANTIC_KINDS`, `OFFICIAL_KANTO_TILE_SEMANTICS`) and binary grid decoding constants for the 410x400 FireRed Kanto map.
 - [`rawSheetsCatalog.ts`](./rawSheetsCatalog.ts): Auto-generated index of all untouched raw master sheets (`firered_leafgreen`, `emerald`, `ruby_sapphire`) for Atlas Inspector.
 
 ## Work Guidance

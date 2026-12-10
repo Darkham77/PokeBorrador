@@ -17,6 +17,7 @@ import { computed, onActivated, onDeactivated, onMounted, onUnmounted, ref, watc
 import RegionalNetworkSvgOverlay from '../components/studio/RegionalNetworkSvgOverlay.vue';
 import StudioEntitySelectionOverlay from '../components/studio/StudioEntitySelectionOverlay.vue';
 import StudioRightPanel from '../components/studio/StudioRightPanel.vue';
+import StudioRouteGateObstaclesOverlay from '../components/studio/StudioRouteGateObstaclesOverlay.vue';
 import StudioStatusBar from '../components/studio/StudioStatusBar.vue';
 import StudioToolOptionsBar from '../components/studio/StudioToolOptionsBar.vue';
 import StudioToolRail from '../components/studio/StudioToolRail.vue';
@@ -33,7 +34,7 @@ import { ChunkedMapViewportEngine } from '../logic/map/canvasChunkedViewport.ts'
 import { computeContinentFitZoom } from '../logic/map/canvasLodTileRasterizer.ts';
 import {
   buildStudioRenderLayers,
-  type DirtyRectRenderLayers
+  createOfficialRasterImageLoader
 } from '../logic/map/canvasViewportBlitter.ts';
 import { bresenhamLinePoints, brushSizeToRadius } from '../logic/utils/gridGeometryUtils.ts';
 import {
@@ -147,9 +148,18 @@ const viewportCursorClass = computed<string>(() => {
   return 'cursor-crosshair';
 });
 
-function buildCurrentRenderLayers(): DirtyRectRenderLayers {
-  return buildStudioRenderLayers(store);
+function refreshStudioRasterCanvas(): void {
+  if (!isStudioViewActive || !store.continentMap) return;
+  chunkEngine.updateLayers(
+    store.continentMap,
+    buildStudioRenderLayers(store, officialRasterLoader),
+    store.rawPreviewBuffer
+  );
+  chunkEngine.clearCache();
+  scheduleViewportComposite();
 }
+
+const officialRasterLoader = createOfficialRasterImageLoader(refreshStudioRasterCanvas);
 
 function cancelScheduledComposite(): void {
   if (pendingCompositeRafId !== null && typeof globalThis.cancelAnimationFrame === 'function') {
@@ -242,7 +252,11 @@ function syncFullMapIntoChunkEngine(): void {
     return;
   }
   store.beginTileRender();
-  chunkEngine.setMapData(continent, buildCurrentRenderLayers(), store.rawPreviewBuffer);
+  chunkEngine.setMapData(
+    continent,
+    buildStudioRenderLayers(store, officialRasterLoader),
+    store.rawPreviewBuffer
+  );
   scheduleViewportComposite();
 }
 
@@ -319,6 +333,15 @@ function resetView(): void {
 
 let lastCenteredSignature = '';
 watch(
+  () => store.officialRasterImageUrl,
+  (url) => {
+    officialRasterLoader.loadUrl(url);
+    refreshStudioRasterCanvas();
+  },
+  { immediate: true }
+);
+
+watch(
   () => store.fullRenderVersion,
   () => {
     const continent = store.continentMap;
@@ -339,7 +362,7 @@ watch(
     if (!update || !store.continentMap) return;
     chunkEngine.updateLayers(
       store.continentMap,
-      buildCurrentRenderLayers(),
+      buildStudioRenderLayers(store, officialRasterLoader),
       store.rawPreviewBuffer
     );
     chunkEngine.invalidateTileBounds(update.bounds);
@@ -353,7 +376,7 @@ watch(
     if (!store.continentMap) return;
     chunkEngine.updateLayers(
       store.continentMap,
-      buildCurrentRenderLayers(),
+      buildStudioRenderLayers(store, officialRasterLoader),
       store.rawPreviewBuffer
     );
     chunkEngine.clearCache();
@@ -1034,6 +1057,7 @@ function shouldIgnoreViewportPointerDown(target: HTMLElement | null): boolean {
   return Boolean(
     target?.closest('.viewport-fab-controls') ||
     target?.closest('.poi-node-item') ||
+    target?.closest('.studio-gate-obstacle-btn') ||
     (!store.isHealingBrushActive && target?.closest('.defect-marker-item')) ||
     target?.closest('.line-mode-hud-banner')
   );
@@ -1190,8 +1214,9 @@ onActivated(() => {
     document.addEventListener('visibilitychange', handleStudioVisibilityChange);
   }
   measureViewportSize();
+  officialRasterLoader.loadUrl(store.officialRasterImageUrl);
   if (store.continentMap) {
-    scheduleViewportComposite();
+    syncFullMapIntoChunkEngine();
   }
 });
 
@@ -1200,6 +1225,7 @@ onDeactivated(() => {
   if (typeof document !== 'undefined') {
     document.removeEventListener('visibilitychange', handleStudioVisibilityChange);
   }
+  officialRasterLoader.clear();
   cancelScheduledComposite();
   activeCameraTween?.kill();
   activeCameraTween = null;
@@ -1215,6 +1241,7 @@ onUnmounted(() => {
   if (typeof document !== 'undefined') {
     document.removeEventListener('visibilitychange', handleStudioVisibilityChange);
   }
+  officialRasterLoader.clear();
   cancelScheduledComposite();
   chunkEngine.dispose();
   viewportResizeObserver?.disconnect();
@@ -1282,6 +1309,12 @@ onUnmounted(() => {
             <StudioEntitySelectionOverlay
               :hover-tile="hoverViewportTile"
               :drag-preview-pos="entityDragPreviewPos"
+            />
+
+            <!-- Layer 3b: Draggable Route-Gate Obstacles Overlay -->
+            <StudioRouteGateObstaclesOverlay
+              v-if="store.layerVisibility.network"
+              :resolve-tile-from-client="resolveViewportTileCoords"
             />
 
             <!-- Layer 4: Brush Line Preview & Visual Reticle -->

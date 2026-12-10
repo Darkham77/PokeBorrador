@@ -61,7 +61,7 @@ const STANDING_PROP_TYPES: ReadonlySet<WildernessPropType> = new Set<WildernessP
 );
 const POI_LANDMARK_MARGIN_TILES = 20;
 const ENTITY_BOUNDS_PAD_MIN_TILES = 2;
-const BUILDING_BOUNDS_PAD_TILES = 8;
+const BUILDING_BOUNDS_PAD_TILES = 16;
 
 const FOREST_HASH_MULTIPLIER = 31 as const;
 const FOREST_TRUNK_ROWS = 2 as const;
@@ -569,7 +569,8 @@ export function collectStandingDepthEntities(
     unifiedPathGrid
   };
 
-  for (let r = boulderMinR; r <= boulderMaxR; r++) {
+  const showSummitRubble = options?.summitRubble !== false;
+  for (let r = boulderMinR; showSummitRubble && r <= boulderMaxR; r++) {
     for (let c = boulderMinC; c <= boulderMaxC; c++) {
       const val = getEligibleSummitRockScore(summitRockCtx, c, r);
       if (val === null || !isSummitRockLocalPeak(summitRockCtx, c, r, val)) continue;

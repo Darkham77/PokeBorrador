@@ -17,18 +17,26 @@ import type { RegionalClimateProfile } from '../../logic/map/parcelClimateProfil
 import type { RectBox } from '../../logic/map/parcelOccupancyBoard.ts';
 import type { ParcelRegionBlueprint } from '../../logic/map/parcelRegionLayouts.ts';
 import type { GridWaypoint } from '../../logic/map/parcelRngUtils.ts';
+import type { FishingOverrideMode } from '../adventure/continentAdventureTypes.ts';
+import type { RouteGateRule } from '../adventure/routeGateTypes.ts';
 import type { PortLayoutVariant, UrbanBuildingType } from './poiTypes.ts';
 import type { SurfIsletFeature, SurfRouteArchetype } from './routeDesignTypes.ts';
 
-export const CANONICAL_PRESET_IDS = ['kanto', 'johto'] as const;
+export const CANONICAL_PRESET_IDS = ['kanto', 'johto', 'kanto_official'] as const;
 export type CanonicalPresetId = (typeof CANONICAL_PRESET_IDS)[number];
 
+export const OFFICIAL_KANTO_FILLER_MODES = ['original', 'organic'] as const;
+export type OfficialKantoFillerMode = (typeof OFFICIAL_KANTO_FILLER_MODES)[number];
+
 const CANONICAL_PRESET_DIMENSION = 400 as const;
+const CANONICAL_OFFICIAL_KANTO_WIDTH = 410 as const;
 
 export interface CanonicalPresetMetadata {
   readonly id: CanonicalPresetId;
   readonly seed: 151 | 251;
   readonly size: typeof CANONICAL_PRESET_DIMENSION;
+  readonly width: typeof CANONICAL_PRESET_DIMENSION | typeof CANONICAL_OFFICIAL_KANTO_WIDTH;
+  readonly height: typeof CANONICAL_PRESET_DIMENSION;
   readonly displayName: DisplayText;
 }
 
@@ -39,13 +47,25 @@ export const CANONICAL_PRESET_METADATA: Readonly<
     id: 'kanto',
     seed: 151,
     size: CANONICAL_PRESET_DIMENSION,
+    width: CANONICAL_PRESET_DIMENSION,
+    height: CANONICAL_PRESET_DIMENSION,
     displayName: 'Kanto Regional Map'
   },
   johto: {
     id: 'johto',
     seed: 251,
     size: CANONICAL_PRESET_DIMENSION,
+    width: CANONICAL_PRESET_DIMENSION,
+    height: CANONICAL_PRESET_DIMENSION,
     displayName: 'Johto Regional Map'
+  },
+  kanto_official: {
+    id: 'kanto_official',
+    seed: 151,
+    size: CANONICAL_PRESET_DIMENSION,
+    width: CANONICAL_OFFICIAL_KANTO_WIDTH,
+    height: CANONICAL_PRESET_DIMENSION,
+    displayName: 'Kanto Oficial FireRed (410x400)'
   }
 } as const;
 
@@ -77,6 +97,8 @@ export interface CanonicalSeaRouteSpec {
   readonly islets?: readonly SurfIsletFeature[];
   /** When true, emits a freshwater Surf `water_crossing` edge without ocean maritime rocks/swimmers. */
   readonly isInlandRiver?: boolean;
+  readonly gate?: RouteGateRule;
+  readonly fishingOverride?: FishingOverrideMode;
 }
 
 export interface CanonicalCityOverride {
@@ -91,6 +113,8 @@ export interface CanonicalCityOverride {
   readonly omitPokeMart?: boolean;
   /** Prevents procedural typologies from injecting non-canonical regional buildings. */
   readonly strictCanonicalRoster?: boolean;
+  readonly fishingOverride?: FishingOverrideMode;
+  readonly buildingGates?: Readonly<Partial<Record<UrbanBuildingType, RouteGateRule>>>;
 }
 
 export interface CanonicalTerrainOverrides {
@@ -110,4 +134,5 @@ export interface CanonicalRegionSpec {
   readonly seaRoutes: readonly CanonicalSeaRouteSpec[];
   readonly terrainOverrides: CanonicalTerrainOverrides;
   readonly portDisplayName?: DisplayText;
+  readonly routeGates?: Readonly<Record<DisplayText, RouteGateRule>>;
 }

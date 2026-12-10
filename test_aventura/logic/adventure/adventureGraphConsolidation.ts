@@ -24,16 +24,24 @@ import type {
   AdventureWorldNode,
   CavePortalAnchor
 } from '../../types/adventure/continentAdventureTypes.ts';
+import type { RouteGateRule } from '../../types/adventure/routeGateTypes.ts';
 import type {
   POINode,
   UrbanBuildingPlacement,
   UrbanBuildingType
 } from '../../types/map/poiTypes.ts';
+import type { WorldNavigationGrid } from './worldNavigationGrid.ts';
 
 const HALF_TILE_PX = CANVAS_TILE_SIZE / 2;
 const MAX_ISOLATED_LANDMARK_HOST_DIST_TILES = 60;
 const UNDERGROUND_PREFIX = 'underground_';
 const R16_FLY_HOUSE_ID = 'kanto_r16_fly_house';
+const R16_FLY_HOUSE_GATE: RouteGateRule = {
+  mode: 'all',
+  conditions: [{ kind: 'hm', hmId: 'Corte' }],
+  blockMessage: 'Un arbusto bloquea el acceso a la Casa de Vuelo en Ruta 16. Necesitas MO01 Corte.',
+  obstaclePosition: { x: 144, y: 152 }
+};
 const MAX_SHARED_MASSIF_PORTAL_DIST_TILES = 55;
 const MIN_CAVE_PIN_SETTLEMENT_CLEARANCE_TILES = 10;
 const MAX_CAVE_PIN_SEARCH_RADIUS_TILES = 30;
@@ -100,6 +108,7 @@ export interface GraphConsolidationInput {
   readonly edges: readonly AdventureWorldEdge[];
   readonly rawPoisById: ReadonlyMap<DisplayText, POINode>;
   readonly heightmap?: readonly (readonly number[])[];
+  readonly navGrid?: WorldNavigationGrid;
 }
 
 export interface GraphConsolidationResult {
@@ -336,19 +345,99 @@ function isCaveDungeonNode(node: AdventureWorldNode): boolean {
   return Boolean(node.isUnifiedCaveMassif) || node.role === 'cave' || node.type === 'cave_entrance';
 }
 
-function applyCanonicalCaveHuntCapabilities(nodesById: Map<DisplayText, AdventureWorldNode>): void {
+function pickCleanFallbackTile(
+  originX: number,
+  originY: number,
+  navGrid?: WorldNavigationGrid
+): { readonly x: number; readonly y: number } {
+  const candidates: readonly { readonly x: number; readonly y: number }[] = [
+    { x: originX, y: originY + 1 },
+    { x: originX, y: originY - 1 },
+    { x: originX + 1, y: originY },
+    { x: originX - 1, y: originY },
+    { x: originX, y: originY }
+  ];
+  for (const cand of candidates) {
+    if (
+      navGrid &&
+      (!navGrid.isInBounds(cand.x, cand.y) ||
+        navGrid.isSolidBlocked(cand.x, cand.y) ||
+        navGrid.hasNpc(cand.x, cand.y))
+    ) {
+      continue;
+    }
+    return cand;
+  }
+  return { x: originX, y: originY };
+}
+
+function buildFallbackCaveWaterTile(
+  node: AdventureWorldNode,
+  navGrid?: WorldNavigationGrid
+): {
+  readonly x: number;
+  readonly y: number;
+} {
+  const portals = node.portalAnchorsByNeighbor ? Object.values(node.portalAnchorsByNeighbor) : [];
+  if (portals.length > 0) {
+    const first = portals[0]!;
+    return pickCleanFallbackTile(first.mouthX, first.mouthY, navGrid);
+  }
+  return pickCleanFallbackTile(node.gridX, node.gridY, navGrid);
+}
+
+function applyCanonicalCaveHuntCapabilities(
+  nodesById: Map<DisplayText, AdventureWorldNode>,
+  rawPoisById: ReadonlyMap<DisplayText, POINode>,
+  navGrid?: WorldNavigationGrid
+): void {
   for (const [id, node] of nodesById) {
-    if (!isCaveDungeonNode(node)) continue;
-    const hasCanonicalWater = CANONICAL_WATER_CAVE_IDS.has(id);
-    const isCanonicalDry = CANONICAL_DRY_CAVE_IDS.has(id);
-    const hasWaterHunt = hasCanonicalWater ? true : isCanonicalDry ? false : node.hasWaterHunt;
-    nodesById.set(id, {
-      ...node,
-      hasTallGrass: true,
-      hasWaterHunt,
-      tallGrassTiles: node.isUnifiedCaveMassif ? [] : node.tallGrassTiles,
-      waterHuntTiles: isCanonicalDry || node.isUnifiedCaveMassif ? [] : node.waterHuntTiles
-    });
+    const fishingOverride = rawPoisById.get(id)?.fishingOverride;
+    if (isCaveDungeonNode(node)) {
+      const hasCanonicalWater = CANONICAL_WATER_CAVE_IDS.has(id);
+      const isCanonicalDry = CANONICAL_DRY_CAVE_IDS.has(id);
+      const baseHasWater = hasCanonicalWater ? true : isCanonicalDry ? false : node.hasWaterHunt;
+      const hasWaterHunt =
+        fishingOverride === 'deny' ? false : fishingOverride === 'allow' ? true : baseHasWater;
+      const cleanExistingWater = navGrid
+        ? node.waterHuntTiles.filter(
+            (t) => !navGrid.isSolidBlocked(t.x, t.y) && !navGrid.hasNpc(t.x, t.y)
+          )
+        : node.waterHuntTiles;
+      const waterHuntTiles = !hasWaterHunt
+        ? []
+        : cleanExistingWater.length > 0
+          ? cleanExistingWater
+          : [buildFallbackCaveWaterTile(node, navGrid)];
+      nodesById.set(id, {
+        ...node,
+        hasTallGrass: true,
+        hasWaterHunt,
+        tallGrassTiles: node.isUnifiedCaveMassif ? [] : node.tallGrassTiles,
+        waterHuntTiles
+      });
+      continue;
+    }
+
+    if (fishingOverride === 'deny' && (node.hasWaterHunt || node.waterHuntTiles.length > 0)) {
+      nodesById.set(id, {
+        ...node,
+        hasWaterHunt: false,
+        waterHuntTiles: []
+      });
+    } else if (
+      fishingOverride === 'allow' &&
+      (!node.hasWaterHunt || node.waterHuntTiles.length === 0)
+    ) {
+      nodesById.set(id, {
+        ...node,
+        hasWaterHunt: true,
+        waterHuntTiles:
+          node.waterHuntTiles.length > 0
+            ? node.waterHuntTiles
+            : [pickCleanFallbackTile(node.gridX, node.gridY, navGrid)]
+      });
+    }
   }
 }
 
@@ -363,7 +452,7 @@ export function collapseDualPortalCaves(input: GraphConsolidationInput): GraphCo
   const pairs = collectPairedCaves(input.nodesById, input.rawPoisById);
   if (pairs.length === 0) {
     const nextNodes = new Map(input.nodesById);
-    applyCanonicalCaveHuntCapabilities(nextNodes);
+    applyCanonicalCaveHuntCapabilities(nextNodes, input.rawPoisById, input.navGrid);
     return {
       nodesById: nextNodes,
       edges: [...input.edges]
@@ -453,14 +542,14 @@ export function collapseDualPortalCaves(input: GraphConsolidationInput): GraphCo
       hasTallGrass: true,
       tallGrassTiles: [],
       hasWaterHunt: entryNode.hasWaterHunt || exitNode.hasWaterHunt,
-      waterHuntTiles: [],
+      waterHuntTiles: [...entryNode.waterHuntTiles, ...exitNode.waterHuntTiles],
       portalAnchorsByNeighbor: anchorsByUnifiedId.get(pairId) ?? {},
       isUnifiedCaveMassif: true
     };
     nextNodes.set(pairId, unifiedNode);
   }
 
-  applyCanonicalCaveHuntCapabilities(nextNodes);
+  applyCanonicalCaveHuntCapabilities(nextNodes, input.rawPoisById, input.navGrid);
 
   return {
     nodesById: nextNodes,
@@ -664,6 +753,10 @@ function resolveAbsorbedLandmarkHost(
   return null;
 }
 
+export function stripLandmarkRouteParenSuffix(name: DisplayText): DisplayText {
+  return name.replace(ROUTE_PAREN_SUFFIX_RE, '').trim();
+}
+
 function resolveAbsorbedHouseIcon(landmark: AdventureWorldNode): DisplayText {
   if (landmark.id.includes('moomoo') || landmark.name.toLowerCase().includes('granja')) {
     return '🥛';
@@ -682,6 +775,8 @@ function buildLandmarkHotspot(
   const label: DisplayText = meta ? meta.label : cleanLandmarkLabel || landmark.name;
   const icon: DisplayText = meta ? meta.icon : resolveAbsorbedHouseIcon(landmark);
   const requiresHm: AdventureHmId | null = landmark.id === R16_FLY_HOUSE_ID ? 'Corte' : null;
+  const gate: RouteGateRule | undefined =
+    building.gate ?? (landmark.id === R16_FLY_HOUSE_ID ? R16_FLY_HOUSE_GATE : undefined);
 
   return {
     id: building.id,
@@ -696,7 +791,30 @@ function buildLandmarkHotspot(
     pixelH: building.height * CANVAS_TILE_SIZE,
     doorPixelX: building.doorX * CANVAS_TILE_SIZE + HALF_TILE_PX,
     doorPixelY: building.doorY * CANVAS_TILE_SIZE + HALF_TILE_PX,
-    ...(requiresHm !== null ? { requiresHm } : {})
+    ...(requiresHm !== null ? { requiresHm } : {}),
+    ...(gate ? { gate } : {})
+  };
+}
+
+function buildStandaloneLandmarkHotspot(
+  landmark: AdventureWorldNode,
+  building: UrbanBuildingPlacement
+): AdventureBuildingHotspot {
+  const cleanLandmarkLabel = landmark.name.replace(ROUTE_PAREN_SUFFIX_RE, '').trim();
+  return {
+    id: building.id,
+    poiId: landmark.id,
+    buildingType: building.type,
+    actionKind: 'landmark_info',
+    label: cleanLandmarkLabel || landmark.name,
+    icon: resolveAbsorbedHouseIcon(landmark),
+    pixelX: building.x * CANVAS_TILE_SIZE + (building.pixelOffsetX ?? 0),
+    pixelY: building.y * CANVAS_TILE_SIZE + (building.pixelOffsetY ?? 0),
+    pixelW: building.width * CANVAS_TILE_SIZE,
+    pixelH: building.height * CANVAS_TILE_SIZE,
+    doorPixelX: building.doorX * CANVAS_TILE_SIZE + HALF_TILE_PX,
+    doorPixelY: building.doorY * CANVAS_TILE_SIZE + HALF_TILE_PX,
+    ...(building.gate ? { gate: building.gate } : {})
   };
 }
 
@@ -843,6 +961,26 @@ export function absorbRouteLandmarksAndUnderground(
     if (!buildings || buildings.length === 0) continue;
     const rawPoi = input.rawPoisById.get(node.id);
     if (rawPoi?.terrainPreference === 'coast_water') continue;
+
+    const incidentEdges = neighborsById.get(node.id) ?? [];
+    const activeNeighborIds = new Set<DisplayText>();
+    for (const entry of incidentEdges) {
+      if (!removedIds.has(entry.neighborId)) {
+        activeNeighborIds.add(entry.neighborId);
+      }
+    }
+    const hasDedicatedGatedRoute = incidentEdges.some(
+      (entry) => entry.edge.gate && entry.edge.gate.conditions.length > 0
+    );
+    const isThroughLandmark = activeNeighborIds.size >= 2;
+    if (hasDedicatedGatedRoute || isThroughLandmark) {
+      const standaloneHotspots = buildings
+        .filter((b) => BUILDING_HOTSPOT_META[b.type] === null)
+        .map((b) => buildStandaloneLandmarkHotspot(node, b));
+      appendHostHotspots(nextNodes, node.id, standaloneHotspots);
+      continue;
+    }
+
     absorbableLandmarks.push(node);
   }
 

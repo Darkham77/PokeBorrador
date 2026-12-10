@@ -489,8 +489,8 @@ describe('Live Repository Canonical Asset SSoT Contract', () => {
     expect(scannedCount).toBeGreaterThan(0);
   });
 
-  it('guarantees every sprite emitted by Continent Studio (seed #42, 128x128) resolves via canonical SSoT and is never blacklisted', () => {
-    const output = executeParcelBoxWorkerJob(42, undefined, 128);
+  it('guarantees every sprite emitted by Continent Studio (seed #42, 256x256) resolves via canonical SSoT and is never blacklisted', () => {
+    const output = executeParcelBoxWorkerJob(42, undefined, 256);
     for (const filename of output.packedBlit.palette) {
       const url = resolveCanonicalAssetUrl(filename);
       expect(url, `Emitted sprite "${filename}" must exist in canonical SSoT`).toBeDefined();

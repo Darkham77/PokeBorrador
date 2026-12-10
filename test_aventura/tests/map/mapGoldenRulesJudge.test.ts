@@ -46,9 +46,9 @@ const JUDGE_TARGETS: readonly JudgeTarget[] = [
     generate: () => executeFullWorkerGeneration({ width: 400, height: 400, seed: 2026 }).result
   },
   {
-    label: 'Parcel-First 128x128 (seed=100)',
+    label: 'Parcel-First 256x256 (seed=100)',
     isParcelFirst: true,
-    generate: () => executeParcelBoxWorkerJob(100, undefined, 128).result
+    generate: () => executeParcelBoxWorkerJob(100, undefined, 256).result
   },
   {
     label: 'Parcel-First 256x256 (seed=777)',

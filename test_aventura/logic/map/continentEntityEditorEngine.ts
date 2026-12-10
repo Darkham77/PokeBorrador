@@ -1402,9 +1402,17 @@ export function resolveStampSpecFromManifestEntry(
   };
 }
 
+const VERTICAL_FENCE_OR_RAIL_RE = /_(?:v|v_l|v_r|v_left|v_right|v_top|v_bot|vertical)\.png$/i;
+
 function inferWildernessPropType(filename: string): WildernessPropType {
-  if (filename.includes('fence_h')) return 'fence_h';
-  if (filename.includes('fence_v')) return 'fence_v';
+  if (
+    filename.includes('fence') ||
+    filename.includes('cycling_rail') ||
+    filename.includes('steel_rail') ||
+    filename.includes('hedge_wall')
+  ) {
+    return VERTICAL_FENCE_OR_RAIL_RE.test(filename) ? 'fence_v' : 'fence_h';
+  }
   if (filename.includes('flower')) return 'flower';
   if (filename.includes('bush') || filename.includes('shrub')) return 'bush';
   if (filename.includes('rock') || filename.includes('boulder')) return 'boulder';

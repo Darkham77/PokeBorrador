@@ -413,17 +413,19 @@ export function composePewterElevatedTerrace(ctx: TypologyCompositionContext): v
       upperY
     );
   }
-  const gymMeta = rng() > 0.5 ? 'gym' : 'gym';
-  placeSingleBuildingOnStreet(
-    ctx,
-    `${bp.id}_gym`,
-    'gym',
-    gymMeta,
-    wantsMuseum ? x + 4 : tb.x + 2,
-    wantsMuseum ? x + 4 : tb.x + 1,
-    wantsMuseum ? x + w - 4 : tb.x + tb.w - 1,
-    wantsMuseum ? southY : upperY
-  );
+  if (bp.hasGym) {
+    const gymMeta = rng() > 0.5 ? 'gym' : 'gym';
+    placeSingleBuildingOnStreet(
+      ctx,
+      `${bp.id}_gym`,
+      'gym',
+      gymMeta,
+      wantsMuseum ? x + 4 : tb.x + 2,
+      wantsMuseum ? x + 4 : tb.x + 1,
+      wantsMuseum ? x + w - 4 : tb.x + tb.w - 1,
+      wantsMuseum ? southY : upperY
+    );
+  }
   placeSingleBuildingOnStreet(
     ctx,
     `${bp.id}_pewter_upper_house`,
@@ -559,17 +561,19 @@ export function composeCeruleanSteppedCircuit(ctx: TypologyCompositionContext): 
     'cer_e'
   );
 
-  const gymMeta = rng() > 0.5 ? 'gym' : 'gym';
-  placeSingleBuildingOnStreet(
-    ctx,
-    `${bp.id}_gym`,
-    'gym',
-    gymMeta,
-    southMinX,
-    southMinX,
-    southMaxX + 1,
-    southY
-  );
+  if (bp.hasGym) {
+    const gymMeta = rng() > 0.5 ? 'gym' : 'gym';
+    placeSingleBuildingOnStreet(
+      ctx,
+      `${bp.id}_gym`,
+      'gym',
+      gymMeta,
+      southMinX,
+      southMinX,
+      southMaxX + 1,
+      southY
+    );
+  }
   if (splitX - southMinX >= GRID_TUNING.ceruleanSplitMinX - 1) {
     const bridgeHouse = ctx.roster.pickHouse({ maxWidth: 4, maxHeight: 5 });
     placeSingleBuildingOnStreet(
@@ -695,17 +699,19 @@ export function composeGoldenrodCommercialBoulevard(ctx: TypologyCompositionCont
   packDistrictRowWithRoster(ctx, westX + 2, eastX, northY, [], 4, 'gold_n');
 
   // South street: Gym (SE near eastX) + residential
-  const gymMeta = rng() > 0.5 ? 'gym' : 'gym';
-  placeSingleBuildingOnStreet(
-    ctx,
-    `${bp.id}_gym`,
-    'gym',
-    gymMeta,
-    eastX - GRID_TUNING.bikeEastPad,
-    westX + 2,
-    eastX,
-    southY
-  );
+  if (bp.hasGym) {
+    const gymMeta = rng() > 0.5 ? 'gym' : 'gym';
+    placeSingleBuildingOnStreet(
+      ctx,
+      `${bp.id}_gym`,
+      'gym',
+      gymMeta,
+      eastX - GRID_TUNING.bikeEastPad,
+      westX + 2,
+      eastX,
+      southY
+    );
+  }
   packDistrictRowWithRoster(ctx, westX + 2, eastX, southY, [], 4, 'gold_s');
 
   // Boulevard street lamps flanking central N-S promenade

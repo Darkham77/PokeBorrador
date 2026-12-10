@@ -8,7 +8,6 @@
  * 2x2 downsampling, and instant zero-PNG simplified placeholder fallback while sprites load.
  */
 
-import { CANVAS_RENDERER } from '../../config/canvasRendererConfig.ts';
 import { RGBA_CHANNEL_COUNT } from '../../config/continentWorkerConfig.ts';
 import { CANVAS_TILE_SIZE } from '../../config/studioConstants.ts';
 import type { UrbanBuildingType } from '../../types/map/poiTypes.ts';
@@ -155,10 +154,12 @@ export function computeContinentFitZoom(
 
 /**
  * Computes counter-scale factor applied to Red's sprite token so Red maintains
- * at least ~36 screen px height even when zooming all the way out to continent view.
+ * at least ~36 screen px height when zoomed out to regional/continent view,
+ * while staying locked at 1:1 with overworld NPCs throughout the `detail` LOD tier.
  */
 export function computePlayerBeaconScale(zoom: number, baseSpritePx: number): number {
   if (zoom <= 0 || baseSpritePx <= 0) return 1;
+  if (selectViewportLodTier(zoom) === 'detail') return 1;
   return Math.max(1, MIN_PLAYER_BEACON_SCREEN_PX / (baseSpritePx * zoom));
 }
 
@@ -540,7 +541,8 @@ function buildCulledLodBlitInstructions(
       ledges: tier === 'regional' ? layers.ledges : undefined,
       progressionObstacles: tier === 'regional' ? layers.progressionObstacles : undefined,
       routeNetwork: layers.routeNetwork,
-      layerVisibility: layers.layerVisibility
+      layerVisibility: layers.layerVisibility,
+      summitRubble: layers.summitRubble
     }
   );
 }
@@ -601,30 +603,18 @@ export function rasterizeMipmapLodChunk(
   const scaleFactor = SPRITE_MIP_FACTORS[mipScale];
   const originPx = minX * CANVAS_TILE_SIZE;
   const originPy = minY * CANVAS_TILE_SIZE;
-  const pad = CANVAS_RENDERER.VIEWPORT_CULL_PADDING_PX;
-  const cullMinX = originPx - pad;
-  const cullMinY = originPy - pad;
-  const cullMaxX = originPx + tileW * CANVAS_TILE_SIZE + pad;
-  const cullMaxY = originPy + tileH * CANVAS_TILE_SIZE + pad;
+  const maxPx = originPx + tileW * CANVAS_TILE_SIZE;
+  const maxPy = originPy + tileH * CANVAS_TILE_SIZE;
 
   for (let i = 0; i < instructions.length; i++) {
     const inst = instructions[i]!;
-    if (
-      inst.px + pad < cullMinX ||
-      inst.px > cullMaxX ||
-      inst.py + pad < cullMinY ||
-      inst.py > cullMaxY
-    ) {
-      continue;
-    }
+    if (inst.px >= maxPx || inst.py >= maxPy) continue;
     const mipSprite = getMipSprite(inst.filename, mipScale);
-    if (mipSprite) {
-      ctx.drawImage(
-        mipSprite,
-        Math.round((inst.px - originPx) * scaleFactor),
-        Math.round((inst.py - originPy) * scaleFactor)
-      );
-    }
+    if (!mipSprite) continue;
+    const dx = Math.round((inst.px - originPx) * scaleFactor);
+    const dy = Math.round((inst.py - originPy) * scaleFactor);
+    if (dx + mipSprite.width <= 0 || dy + mipSprite.height <= 0) continue;
+    ctx.drawImage(mipSprite, dx, dy);
   }
 
   return { cx, cy, tileW, tileH, canvas, isPlaceholder: false };

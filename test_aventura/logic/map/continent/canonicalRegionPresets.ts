@@ -51,5 +51,19 @@ export function buildCanonicalRegionMap(
     spec
   );
   const featured = presetId === 'johto' ? applyJohtoCanonicalFeatures(compiled) : compiled;
-  return sanitizeCanonicalNpcCollisions(featured);
+  const sanitized = sanitizeCanonicalNpcCollisions(featured);
+  const routeGates = spec.routeGates;
+  if (!routeGates) {
+    return sanitized;
+  }
+  return {
+    ...sanitized,
+    routeNetwork: {
+      ...sanitized.routeNetwork,
+      edges: sanitized.routeNetwork.edges.map((edge) => {
+        const overrideGate = routeGates[edge.id];
+        return overrideGate ? { ...edge, gate: overrideGate } : edge;
+      })
+    }
+  };
 }

@@ -39,9 +39,13 @@ import {
   type SectorCoord
 } from './parcelFreeLayoutFeatures.ts';
 import {
+  assertRegionalSettlementAndGymInvariants,
   FREE_LAYOUT_SCALE_CONFIGS,
+  isEligibleRegionalGymCity,
+  MIN_TOTAL_REGIONAL_SETTLEMENTS,
   PARCEL_SIZE_MEDIUM,
-  type FreeLayoutWorldSize
+  REQUIRED_REGIONAL_GYM_COUNT,
+  type ParcelBoxWorldSize
 } from './parcelFreeLayoutScale.ts';
 import type { RectBox } from './parcelOccupancyBoard.ts';
 import { planSecondaryOceanicIslets } from './parcelOceanicIslets.ts';
@@ -231,6 +235,97 @@ function clampVerticalRouteSpan(
   return { boxY, desiredMaxY };
 }
 
+function findLargestMainlandComponent(
+  allMainlandSectors: readonly SectorCoord[],
+  oceanSectorKeys: ReadonlySet<string>,
+  gridCols: number,
+  gridRows: number
+): readonly SectorCoord[] {
+  const visited = new Set<string>();
+  let largest: SectorCoord[] = [];
+
+  for (const sector of allMainlandSectors) {
+    const startKey = sectorKey(sector.col, sector.row);
+    if (visited.has(startKey)) continue;
+    const component: SectorCoord[] = [];
+    const queue: SectorCoord[] = [sector];
+    visited.add(startKey);
+    while (queue.length > 0) {
+      const cur = queue.shift()!;
+      component.push(cur);
+      for (const nb of getOrthoNeighbors(cur.col, cur.row, gridCols, gridRows)) {
+        const nk = sectorKey(nb.col, nb.row);
+        if (oceanSectorKeys.has(nk) || visited.has(nk)) continue;
+        visited.add(nk);
+        queue.push(nb);
+      }
+    }
+    if (component.length > largest.length) {
+      largest = component;
+    }
+  }
+  if (largest.length === 0 || largest.length === allMainlandSectors.length) {
+    return allMainlandSectors;
+  }
+  const largestKeys = new Set<string>(largest.map((s) => sectorKey(s.col, s.row)));
+  return allMainlandSectors.filter((s) => largestKeys.has(sectorKey(s.col, s.row)));
+}
+
+const GYM_HOST_PRIORITY = {
+  harbor: 400,
+  primarySurfIsland: 350,
+  metropolis: 300,
+  secondarySurfIsland: 200,
+  city: 150,
+  town: 100,
+  existingGymBonus: 25
+} as const;
+
+function scoreGymHostPriority(city: CityParcelBlueprint): number {
+  let base: number;
+  if (city.hasPort || city.personality === 'harbor_city') {
+    base = GYM_HOST_PRIORITY.harbor;
+  } else if (city.id === 'town_surf_isle') {
+    base = GYM_HOST_PRIORITY.primarySurfIsland;
+  } else if (city.personality === 'metropolis_square') {
+    base = GYM_HOST_PRIORITY.metropolis;
+  } else if (city.isSurfOnly) {
+    base = GYM_HOST_PRIORITY.secondarySurfIsland;
+  } else if (city.poiType === 'city') {
+    base = GYM_HOST_PRIORITY.city;
+  } else {
+    base = GYM_HOST_PRIORITY.town;
+  }
+  return base + (city.hasGym ? GYM_HOST_PRIORITY.existingGymBonus : 0);
+}
+
+function normalizeRegionalGymAssignment(
+  cities: readonly CityParcelBlueprint[]
+): CityParcelBlueprint[] {
+  const eligible = cities.filter((city) => isEligibleRegionalGymCity(city));
+  if (eligible.length < REQUIRED_REGIONAL_GYM_COUNT) {
+    throw new Error(
+      `[parcelFreeLayout256] Cannot assign ${REQUIRED_REGIONAL_GYM_COUNT} gyms: only ${eligible.length} eligible cities generated.`
+    );
+  }
+
+  const ranked = eligible.toSorted((a, b) => {
+    const scoreDiff = scoreGymHostPriority(b) - scoreGymHostPriority(a);
+    if (scoreDiff !== 0) return scoreDiff;
+    return a.progressionIndex - b.progressionIndex;
+  });
+  const chosenGymIds = new Set<DisplayText>(
+    ranked.slice(0, REQUIRED_REGIONAL_GYM_COUNT).map((city) => city.id)
+  );
+
+  return cities.map((city) => {
+    const hasGym = chosenGymIds.has(city.id);
+    const poiType = hasGym && city.poiType === 'town' ? 'city' : city.poiType;
+    if (city.hasGym === hasGym && city.poiType === poiType) return city;
+    return { ...city, hasGym, poiType };
+  });
+}
+
 function growMainlandGraph(
   allMainlandSectors: readonly SectorCoord[],
   oceanSectorKeys: ReadonlySet<string>,
@@ -246,7 +341,13 @@ function growMainlandGraph(
   readonly treeEdges: [string, string][];
   readonly adjacency: Map<string, Set<string>>;
 } {
-  const startSeedSector = pickFrom(allMainlandSectors, rng);
+  const largestComponent = findLargestMainlandComponent(
+    allMainlandSectors,
+    oceanSectorKeys,
+    gridCols,
+    gridRows
+  );
+  const startSeedSector = pickFrom(largestComponent, rng);
   const selectedKeys = new Set<string>([sectorKey(startSeedSector.col, startSeedSector.row)]);
   const selectedCoords: SectorCoord[] = [startSeedSector];
   const treeEdges: [string, string][] = [];
@@ -554,7 +655,7 @@ function buildSingleMouthScenicMassif(opts: {
 }
 
 export interface FreeParcelRegionOptions {
-  readonly size: FreeLayoutWorldSize;
+  readonly size: ParcelBoxWorldSize;
   readonly seed: number;
   readonly explicitLeagueStyle?: ParcelLeagueStyle;
   readonly params?: ParcelSliderOverrides;
@@ -645,10 +746,14 @@ export function buildFreeParcelRegion(options: FreeParcelRegionOptions): ParcelR
     params,
     allMainlandSectors.length
   );
+  const targetMainlandCities = Math.max(
+    scaledTargets.targetMainlandCities,
+    MIN_TOTAL_REGIONAL_SETTLEMENTS - surfPlans.length
+  );
   const { selectedKeys, selectedCoords, treeEdges, adjacency } = growMainlandGraph(
     allMainlandSectors,
     oceanSectorKeys,
-    scaledTargets.targetMainlandCities,
+    targetMainlandCities,
     shape,
     Math.abs(seed) % 2,
     gridCols,
@@ -2050,6 +2155,12 @@ export function buildFreeParcelRegion(options: FreeParcelRegionOptions): ParcelR
     rng
   });
 
+  const allCities = normalizeRegionalGymAssignment([
+    ...mainlandCityBlueprints,
+    ...surfCityBlueprints
+  ]);
+  assertRegionalSettlementAndGymInvariants(allCities, `Procedural ${W}x${H} (seed=${seed})`);
+
   return {
     width: W,
     height: H,
@@ -2057,7 +2168,7 @@ export function buildFreeParcelRegion(options: FreeParcelRegionOptions): ParcelR
     archetype: 'classic_ring',
     leagueStyle,
     mirroredX: false,
-    cities: [...mainlandCityBlueprints, ...surfCityBlueprints],
+    cities: allCities,
     routes,
     portDockOrigin,
     portEsplanadeBox,

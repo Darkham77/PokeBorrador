@@ -23,7 +23,7 @@ Frontend Engineers / Map Systems Architects.
 - [`autotileHealingTypes.ts`](./autotileHealingTypes.ts): Strict domain contracts and data models for autotile healing brush engine.
 - [`autotileStudioTypes.ts`](./autotileStudioTypes.ts): Module implementation.
 - [`canonicalAssetTypes.ts`](./canonicalAssetTypes.ts): Domain-Type-First SSoT contracts (`CANONICAL_ASSET_CATEGORIES`, `RAW_SHEET_GAME_GROUPS`, `ASSET_USAGE_STATUSES`, `CanonicalAssetOverride`, `CanonicalAssetEntry`, `RawSheetCatalogEntry`) shared by the asset compiler CLI, Continent Studio, and Atlas Inspector.
-- [`canonicalPresetTypes.ts`](./canonicalPresetTypes.ts): Domain-Type-First contracts (`CANONICAL_PRESET_IDS`, `CANONICAL_PRESET_METADATA`, `CanonicalRegionSpec`, `CanonicalCityOverride`, `CanonicalSeaRouteSpec`, `CanonicalTerrainOverrides`) governing 400x400 Parcel-First Kanto and Johto presets.
+- [`canonicalPresetTypes.ts`](./canonicalPresetTypes.ts): Domain-Type-First contracts (`CANONICAL_PRESET_IDS`, `CANONICAL_PRESET_METADATA`, `OFFICIAL_KANTO_FILLER_MODES`, `OfficialKantoFillerMode`, `CanonicalRegionSpec`, `CanonicalCityOverride`, `CanonicalSeaRouteSpec`, `CanonicalTerrainOverrides`) governing 400x400 Parcel-First Kanto/Johto presets and the 410x400 `'kanto_official'` FireRed preset.
 - [`continentBrushTypes.ts`](./continentBrushTypes.ts): Strict domain contracts for creative brush modes/targets, `DirtyRectHistoryDelta` snapshots, eyedropper samples, and sparse manual edit patches.
 - [`continentTypes.ts`](./continentTypes.ts): Continental render modes (`tiles_only`, `hybrid`, `boxes_only`, `pokégear`), biome tuples, and regional dimension contracts.
 - [`mapLenses.ts`](./mapLenses.ts): Module implementation.

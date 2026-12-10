@@ -60,6 +60,7 @@ import {
   paintStreetRect,
   placeCanonicalBuilding,
   placeCanonicalBuildingFlush,
+  placeSingleBuildingOnStreet,
   placeUrbanProp,
   wireCityGateways,
   type MutableCityLayout,
@@ -832,17 +833,19 @@ function composeCanonicalCinnabarIsland(ctx: TypologyCompositionContext): void {
     x + 2,
     northY
   );
-  placeCanonicalBuildingFlush(
-    board,
-    layout,
-    pathGrid,
-    bp.box,
-    `${bp.id}_gym`,
-    'gym',
-    'gym',
-    x + w - COMPOSER_TUNING.cinnabarGymRightPad,
-    northY
-  );
+  if (bp.hasGym) {
+    placeCanonicalBuildingFlush(
+      board,
+      layout,
+      pathGrid,
+      bp.box,
+      `${bp.id}_gym`,
+      'gym',
+      'gym',
+      x + w - COMPOSER_TUNING.cinnabarGymRightPad,
+      northY
+    );
+  }
 
   // SW: Fossil Lab (7x4) | Center-SE: PokéCenter (5x5) | Far-SE: PokéMart (4x4)
   placeCanonicalBuildingFlush(
@@ -1043,35 +1046,45 @@ function composeSurfIslandTown(ctx: TypologyCompositionContext): void {
     );
   }
 
-  const useGoldGym = rng() > 0.35;
+  const useGoldGym = bp.hasGym;
   const rightMeta = useGoldGym ? 'gym' : roster.pickHouse({ maxWidth: 5 });
   const rightType: UrbanBuildingType = useGoldGym ? 'gym' : 'house';
 
-  placeCanonicalBuildingFlush(
-    board,
-    layout,
-    pathGrid,
-    bp.box,
+  placeSingleBuildingOnStreet(
+    ctx,
     `${bp.id}_pc`,
     'pokecenter',
     'pokecenter',
     x + 2,
+    x + 2,
+    x + w - 2,
     spineY
   );
-  if (
-    placeCanonicalBuildingFlush(
-      board,
-      layout,
-      pathGrid,
-      bp.box,
+  let placedRight = placeSingleBuildingOnStreet(
+    ctx,
+    `${bp.id}_right`,
+    rightType,
+    rightMeta,
+    x + COMPOSER_TUNING.surfRightX,
+    x + 2,
+    x + w - 2,
+    spineY
+  );
+  if (!placedRight && rightType === 'gym') {
+    const southStreetY = y + h - 2;
+    paintStreetRect(board, layout, pathGrid, x + 2, southStreetY, w - 4, 2);
+    placedRight = placeSingleBuildingOnStreet(
+      ctx,
       `${bp.id}_right`,
       rightType,
       rightMeta,
       x + COMPOSER_TUNING.surfRightX,
-      spineY
-    ) &&
-    rightType === 'house'
-  ) {
+      x + 2,
+      x + w - 2,
+      southStreetY
+    );
+  }
+  if (placedRight && rightType === 'house') {
     roster.recordPlaced(rightMeta);
   }
   if (w >= COMPOSER_TUNING.starterEastMinW) {
