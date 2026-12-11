@@ -67,6 +67,8 @@ export interface ForestStitchResult {
   readonly tileRemap: Int32Array;
   /** 1 on erased forest tiles the engine paints (clearing interiors). */
   readonly clearingMask: Uint8Array;
+  /** FireRed's plain grass tile id: pieces of it look exactly like engine-painted lowland. */
+  readonly plainGrass: number;
 }
 
 /** Lattice phase per tile ((x - px) and (y - py) even at block corners), `-1` when unknown. */
@@ -710,7 +712,7 @@ export function stitchOfficialForests(input: ForestStitchInput): ForestStitchRes
   }
   closeDenseSideEdges(tileRemap, input, learned);
   if (input.engineInterior) handPlainGrassToEngine(tileRemap, clearingMask, input, learned);
-  return { tileRemap, clearingMask };
+  return { tileRemap, clearingMask, plainGrass: learned.plainGrass };
 }
 
 const SIDE_EDGE_MAX_PASSES = 6;
@@ -844,4 +846,175 @@ function handPlainGrassToEngine(
     tileRemap[i] = -1;
     clearingMask[i] = 1;
   }
+}
+
+/** Widest non-forest stretch of the frame (in blocks) the continued wall bridges behind. */
+const FRAME_GAP_MAX_BLOCKS = 8;
+/** Margin tiles this close to the world frame (Chebyshev) may take FireRed forest pieces. */
+const FRAME_CONTINUATION_TILES = 4;
+
+export interface FrameForestInput extends ForestStitchInput {
+  /** True where the margin outside the world (world coordinates) is open land, not sea or cliff. */
+  readonly isMarginLand: (x: number, y: number) => boolean;
+  /**
+   * Final world raster remap (official tile index drawn per tile, `-1` engine-painted). The wall is
+   * continued only where FireRed forest is actually drawn at the frame, never where the layout's
+   * forest became an engine-painted clearing.
+   */
+  readonly drawnRemap: Int32Array;
+  /**
+   * True where the margin tile is bare rock (a plateau continuing elevated FireRed land): the
+   * plain grass around and between the continued trees is painted there too, so the forest keeps
+   * standing on FireRed grass instead of on rock.
+   */
+  readonly needsGrassUnderForest?: (x: number, y: number) => boolean;
+}
+
+/** One FireRed piece painted in the margin: world coordinates (outside the world) and source tile. */
+export interface FrameForestPiece {
+  readonly x: number;
+  readonly y: number;
+  /** Row-major official tile index whose art is copied. */
+  readonly sourceIndex: number;
+}
+
+/**
+ * Continues the forests cut by the world frame into the margin, tile-exact: FireRed's map simply
+ * ends mid-forest, so a kept dense wall at the frame would stop in a straight line. One more ring
+ * of tree blocks (on the wall's own lattice) is laid outside the frame and closed with the official
+ * edge pieces FireRed uses in the same block context; beyond it the engine grows its own trees.
+ */
+export function continueForestsPastFrame(input: FrameForestInput): FrameForestPiece[] {
+  const phase = computePhaseField(input.tileIds);
+  const learned = learnForestAutotile(input, phase);
+  const nearest = new NearestForestPiece(learned);
+  const inWorld = (x: number, y: number): boolean => x >= 0 && y >= 0 && x < GW && y < GH;
+  const drawnMaterial = (x: number, y: number): number => {
+    const src = input.drawnRemap[y * GW + x]!;
+    return src < 0 ? OFFICIAL_TILE_MATERIAL_CODES.grass : input.materials[src]!;
+  };
+  const isForest = (x: number, y: number): boolean =>
+    drawnMaterial(x, y) === OFFICIAL_TILE_MATERIAL_CODES.forest;
+  /** Kind of a block wholly inside the world, read from what is drawn there. */
+  const drawnBlockKind = (bx: number, by: number): BlockKind => {
+    let trees = 0;
+    let grass = 0;
+    for (let k = 0; k < 4; k++) {
+      const m = drawnMaterial(bx + (k % 2), by + Math.floor(k / 2));
+      if (m === OFFICIAL_TILE_MATERIAL_CODES.forest) trees++;
+      else if (m === OFFICIAL_TILE_MATERIAL_CODES.grass) grass++;
+    }
+    if (trees >= 2) return BlockKind.Tree;
+    return grass === 4 ? BlockKind.Grass : BlockKind.Other;
+  };
+
+  /** Kind of the 2x2 block at (bx, by), which may lie partly or wholly outside the world. */
+  const blockKind = (bx: number, by: number, allowOuterTree: boolean): BlockKind => {
+    let inside = 0;
+    let trees = 0;
+    let land = 0;
+    for (let k = 0; k < 4; k++) {
+      const x = bx + (k % 2);
+      const y = by + Math.floor(k / 2);
+      if (inWorld(x, y)) {
+        inside++;
+        if (isForest(x, y)) trees++;
+      } else if (input.isMarginLand(x, y)) {
+        land++;
+      }
+    }
+    if (inside === 4) return drawnBlockKind(bx, by);
+    if (inside > 0)
+      return trees === inside && land === 4 - inside ? BlockKind.Tree : BlockKind.Other;
+    if (land < 4) return BlockKind.Other;
+    // Wholly outside: a tree block only right next to a world (or straddling) tree block.
+    if (allowOuterTree) {
+      const stepX = bx + 1 < 0 ? BLOCK_SIZE : bx >= GW ? -BLOCK_SIZE : 0;
+      const stepY = by + 1 < 0 ? BLOCK_SIZE : by >= GH ? -BLOCK_SIZE : 0;
+      const ix = bx + stepX;
+      const iy = by + stepY;
+      const touchesWorld = ix + 1 >= 0 && iy + 1 >= 0 && ix < GW && iy < GH;
+      if (touchesWorld && blockKind(ix, iy, false) === BlockKind.Tree) return BlockKind.Tree;
+      // A short non-forest stretch of the frame between two walls (a building cut by the frame)
+      // gets the wall continued behind it instead of a lone strip of grass.
+      // Only behind a drawn FireRed structure: an engine-painted clearing gets no floating row.
+      const behindStructure = touchesWorld && blockKind(ix, iy, false) === BlockKind.Other;
+      if (behindStructure && onOneLattice(bx, by) && bridgesFrameGap(ix, iy, stepX !== 0)) {
+        return BlockKind.Tree;
+      }
+    }
+    return BlockKind.Grass;
+  };
+
+  /**
+   * True when all four tiles of the block read the same lattice phase: where the walls on both
+   * sides of a gap use different phases, the block across the switch stays grass instead of
+   * pairing the halves of two different trees.
+   */
+  function onOneLattice(bx: number, by: number): boolean {
+    for (let k = 0; k < 4; k++) {
+      const x = bx + (k % 2);
+      const y = by + Math.floor(k / 2);
+      const fi = clampToGrid(y, GH) * GW + clampToGrid(x, GW);
+      const px = phase[fi * 2]!;
+      const py = phase[fi * 2 + 1]!;
+      if (px < 0 || (((bx - px) % BLOCK_SIZE) + BLOCK_SIZE) % BLOCK_SIZE !== 0) return false;
+      if ((((by - py) % BLOCK_SIZE) + BLOCK_SIZE) % BLOCK_SIZE !== 0) return false;
+    }
+    return true;
+  }
+
+  /** True when tree blocks flank (`bx`, `by`) along the frame on both sides within the gap span. */
+  function bridgesFrameGap(bx: number, by: number, vertical: boolean): boolean {
+    const flankedOn = (dir: number): boolean => {
+      for (let step = 1; step <= FRAME_GAP_MAX_BLOCKS; step++) {
+        const nx = vertical ? bx : bx + dir * step * BLOCK_SIZE;
+        const ny = vertical ? by + dir * step * BLOCK_SIZE : by;
+        if (blockKind(nx, ny, false) === BlockKind.Tree) return true;
+      }
+      return false;
+    };
+    return flankedOn(-1) && flankedOn(1);
+  }
+
+  const pieces: FrameForestPiece[] = [];
+  const kinds: BlockKind[] = Array.from({ length: KEY_BLOCK_SLOTS }, () => BlockKind.Other);
+  const reach = FRAME_CONTINUATION_TILES;
+  for (let y = -reach; y < GH + reach; y++) {
+    for (let x = -reach; x < GW + reach; x++) {
+      if (inWorld(x, y) || !input.isMarginLand(x, y)) continue;
+      // Lattice phase of the nearest frame tile.
+      const fi = clampToGrid(y, GH) * GW + clampToGrid(x, GW);
+      const px = phase[fi * 2]!;
+      const py = phase[fi * 2 + 1]!;
+      if (px < 0) continue;
+      const ox = (((x - px) % BLOCK_SIZE) + BLOCK_SIZE) % BLOCK_SIZE;
+      const oy = (((y - py) % BLOCK_SIZE) + BLOCK_SIZE) % BLOCK_SIZE;
+      let anyTree = false;
+      for (let k = 0; k < KEY_BLOCK_SLOTS; k++) {
+        kinds[k] = blockKind(
+          x - ox + ((k % 3) - 1) * BLOCK_SIZE,
+          y - oy + (Math.floor(k / 3) - 1) * BLOCK_SIZE,
+          true
+        );
+        anyTree ||= kinds[k] === BlockKind.Tree;
+      }
+      if (!anyTree) continue;
+      const offset = oy * BLOCK_SIZE + ox;
+      const tile = lookupLearnedTile(learned, offset, kinds) ?? nearest.find(offset, kinds);
+      if (tile === undefined || tile === learned.plainGrass) {
+        const grassIndex = learned.indexByTile.get(learned.plainGrass);
+        if (grassIndex !== undefined && input.needsGrassUnderForest?.(x, y) === true) {
+          pieces.push({ x, y, sourceIndex: grassIndex });
+        }
+        continue;
+      }
+      pieces.push({ x, y, sourceIndex: learned.indexByTile.get(tile)! });
+    }
+  }
+  return pieces;
+}
+
+function clampToGrid(v: number, size: number): number {
+  return v < 0 ? 0 : v >= size ? size - 1 : v;
 }

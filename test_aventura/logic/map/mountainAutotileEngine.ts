@@ -60,10 +60,14 @@ export interface MountainBrushSet {
   readonly cornerOuterSW_Foot: string;
   readonly cornerOuterSE_Top: string;
   readonly cornerOuterSE_Foot: string;
-  readonly cornerInnerNW: string;
-  readonly cornerInnerNE: string;
-  readonly cornerInnerSW: string;
-  readonly cornerInnerSE: string;
+  /** FireRed's rounded corners for a terrace standing on rock (opaque, rock behind the curve). */
+  readonly cornerOuterNW_OnRock: string;
+  readonly cornerOuterNE_OnRock: string;
+  readonly cornerOuterSW_FootOnRock: string;
+  readonly cornerOuterSE_FootOnRock: string;
+  /** Side wall starting right where the south face of the tile above-beside it ends. */
+  readonly wallStartWest: string;
+  readonly wallStartEast: string;
   readonly edgeNorth: string;
   readonly edgeWest: string;
   readonly edgeEast: string;
@@ -82,10 +86,12 @@ export const CANONICAL_MOUNTAIN_BRUSH_BROWN: Readonly<MountainBrushSet> = {
   cornerOuterSW_Foot: 'poke_cliff_brown_corner_bl.png',
   cornerOuterSE_Top: 'poke_cliff_brown_right.png',
   cornerOuterSE_Foot: 'poke_cliff_brown_corner_br.png',
-  cornerInnerNW: 'poke_cliff_brown_inner_tl.png',
-  cornerInnerNE: 'poke_cliff_brown_inner_tr.png',
-  cornerInnerSW: 'poke_cliff_brown_inner_bl.png',
-  cornerInnerSE: 'poke_cliff_brown_inner_br.png',
+  cornerOuterNW_OnRock: 'poke_cliff_brown_inner_tl.png',
+  cornerOuterNE_OnRock: 'poke_cliff_brown_inner_tr.png',
+  cornerOuterSW_FootOnRock: 'poke_cliff_brown_inner_bl.png',
+  cornerOuterSE_FootOnRock: 'poke_cliff_brown_inner_br.png',
+  wallStartWest: 'poke_cliff_brown_rock_corner_tl.png',
+  wallStartEast: 'poke_cliff_brown_rock_corner_tr.png',
   edgeNorth: 'poke_cliff_brown_top.png',
   edgeWest: 'poke_cliff_brown_left.png',
   edgeEast: 'poke_cliff_brown_right.png',
@@ -104,10 +110,12 @@ export const CANONICAL_MOUNTAIN_BRUSH_BROWN_ROCK: Readonly<MountainBrushSet> = {
   cornerOuterSW_Foot: 'poke_cliff_brown_corner_bl.png',
   cornerOuterSE_Top: 'poke_cliff_brown_rock_right.png',
   cornerOuterSE_Foot: 'poke_cliff_brown_corner_br.png',
-  cornerInnerNW: 'poke_cliff_brown_inner_tl.png',
-  cornerInnerNE: 'poke_cliff_brown_inner_tr.png',
-  cornerInnerSW: 'poke_cliff_brown_inner_bl.png',
-  cornerInnerSE: 'poke_cliff_brown_inner_br.png',
+  cornerOuterNW_OnRock: 'poke_cliff_brown_inner_tl.png',
+  cornerOuterNE_OnRock: 'poke_cliff_brown_inner_tr.png',
+  cornerOuterSW_FootOnRock: 'poke_cliff_brown_inner_bl.png',
+  cornerOuterSE_FootOnRock: 'poke_cliff_brown_inner_br.png',
+  wallStartWest: 'poke_cliff_brown_rock_corner_tl.png',
+  wallStartEast: 'poke_cliff_brown_rock_corner_tr.png',
   edgeNorth: 'poke_cliff_brown_rock_top.png',
   edgeWest: 'poke_cliff_brown_rock_left.png',
   edgeEast: 'poke_cliff_brown_rock_right.png',
@@ -126,10 +134,12 @@ export const CANONICAL_MOUNTAIN_BRUSH_GRAY: Readonly<MountainBrushSet> = {
   cornerOuterSW_Foot: 'poke_cliff_gray_corner_bl.png',
   cornerOuterSE_Top: 'poke_cliff_gray_right.png',
   cornerOuterSE_Foot: 'poke_cliff_gray_corner_br.png',
-  cornerInnerNW: 'poke_cliff_gray_inner_tl.png',
-  cornerInnerNE: 'poke_cliff_gray_inner_tr.png',
-  cornerInnerSW: 'poke_cliff_gray_inner_bl.png',
-  cornerInnerSE: 'poke_cliff_gray_inner_br.png',
+  cornerOuterNW_OnRock: 'poke_cliff_gray_inner_tl.png',
+  cornerOuterNE_OnRock: 'poke_cliff_gray_inner_tr.png',
+  cornerOuterSW_FootOnRock: 'poke_cliff_gray_inner_bl.png',
+  cornerOuterSE_FootOnRock: 'poke_cliff_gray_inner_br.png',
+  wallStartWest: 'poke_cliff_gray_rock_corner_tl.png',
+  wallStartEast: 'poke_cliff_gray_rock_corner_tr.png',
   edgeNorth: 'poke_cliff_gray_top.png',
   edgeWest: 'poke_cliff_gray_left.png',
   edgeEast: 'poke_cliff_gray_right.png',
@@ -148,10 +158,12 @@ const CANONICAL_MOUNTAIN_BRUSH_GRAY_ROCK: Readonly<MountainBrushSet> = {
   cornerOuterSW_Foot: 'poke_cliff_gray_corner_bl.png',
   cornerOuterSE_Top: 'poke_cliff_gray_rock_right.png',
   cornerOuterSE_Foot: 'poke_cliff_gray_corner_br.png',
-  cornerInnerNW: 'poke_cliff_gray_rock_inner_tl.png',
-  cornerInnerNE: 'poke_cliff_gray_rock_inner_tr.png',
-  cornerInnerSW: 'poke_cliff_gray_rock_inner_bl.png',
-  cornerInnerSE: 'poke_cliff_gray_rock_inner_br.png',
+  cornerOuterNW_OnRock: 'poke_cliff_gray_inner_tl.png',
+  cornerOuterNE_OnRock: 'poke_cliff_gray_inner_tr.png',
+  cornerOuterSW_FootOnRock: 'poke_cliff_gray_inner_bl.png',
+  cornerOuterSE_FootOnRock: 'poke_cliff_gray_inner_br.png',
+  wallStartWest: 'poke_cliff_gray_rock_corner_tl.png',
+  wallStartEast: 'poke_cliff_gray_rock_corner_tr.png',
   edgeNorth: 'poke_cliff_gray_rock_top.png',
   edgeWest: 'poke_cliff_gray_rock_left.png',
   edgeEast: 'poke_cliff_gray_rock_right.png',
@@ -170,10 +182,12 @@ const CANONICAL_MOUNTAIN_BRUSH_VOLCANIC: Readonly<MountainBrushSet> = {
   cornerOuterSW_Foot: 'poke_cliff_brown_corner_bl.png',
   cornerOuterSE_Top: 'poke_cliff_brown_rock_right.png',
   cornerOuterSE_Foot: 'poke_cliff_brown_corner_br.png',
-  cornerInnerNW: 'poke_cliff_brown_inner_tl.png',
-  cornerInnerNE: 'poke_cliff_brown_inner_tr.png',
-  cornerInnerSW: 'poke_cliff_brown_inner_bl.png',
-  cornerInnerSE: 'poke_cliff_brown_inner_br.png',
+  cornerOuterNW_OnRock: 'poke_cliff_brown_inner_tl.png',
+  cornerOuterNE_OnRock: 'poke_cliff_brown_inner_tr.png',
+  cornerOuterSW_FootOnRock: 'poke_cliff_brown_inner_bl.png',
+  cornerOuterSE_FootOnRock: 'poke_cliff_brown_inner_br.png',
+  wallStartWest: 'poke_cliff_brown_rock_corner_tl.png',
+  wallStartEast: 'poke_cliff_brown_rock_corner_tr.png',
   edgeNorth: 'poke_cliff_brown_rock_top.png',
   edgeWest: 'poke_cliff_brown_rock_left.png',
   edgeEast: 'poke_cliff_brown_rock_right.png',
@@ -333,7 +347,7 @@ export function resolveMountainAutotileCell(
       y: gy,
       elevation: curElev,
       role: 'corner_outer_nw',
-      primaryTile: b.cornerOuterNW
+      primaryTile: nElev > 0 && wElev > 0 ? b.cornerOuterNW_OnRock : b.cornerOuterNW
     };
   }
   // North-East
@@ -345,7 +359,7 @@ export function resolveMountainAutotileCell(
       y: gy,
       elevation: curElev,
       role: 'corner_outer_ne',
-      primaryTile: b.cornerOuterNE
+      primaryTile: nElev > 0 && eElev > 0 ? b.cornerOuterNE_OnRock : b.cornerOuterNE
     };
   }
   // South-West Top (Option A: projects foot to gy + 1)
@@ -359,11 +373,11 @@ export function resolveMountainAutotileCell(
       y: gy,
       elevation: curElev,
       role: 'corner_outer_sw_top',
-      primaryTile: b.cornerOuterSW_Top,
+      primaryTile: hasNW ? b.wallStartWest : b.cornerOuterSW_Top,
       projectedFoot: {
         targetX: gx,
         targetY,
-        tile: b.cornerOuterSW_Foot,
+        tile: targetElev > 0 ? b.cornerOuterSW_FootOnRock : b.cornerOuterSW_Foot,
         sourceElev: curElev,
         targetElev,
         occupiesCell: true
@@ -381,11 +395,11 @@ export function resolveMountainAutotileCell(
       y: gy,
       elevation: curElev,
       role: 'corner_outer_se_top',
-      primaryTile: b.cornerOuterSE_Top,
+      primaryTile: hasNE ? b.wallStartEast : b.cornerOuterSE_Top,
       projectedFoot: {
         targetX: gx,
         targetY,
-        tile: b.cornerOuterSE_Foot,
+        tile: targetElev > 0 ? b.cornerOuterSE_FootOnRock : b.cornerOuterSE_Foot,
         sourceElev: curElev,
         targetElev,
         occupiesCell: true
@@ -437,7 +451,7 @@ export function resolveMountainAutotileCell(
       y: gy,
       elevation: curElev,
       role: 'edge_west',
-      primaryTile: b.edgeWest
+      primaryTile: hasNW ? b.wallStartWest : b.edgeWest
     };
   }
   // East Wall
@@ -449,7 +463,7 @@ export function resolveMountainAutotileCell(
       y: gy,
       elevation: curElev,
       role: 'edge_east',
-      primaryTile: b.edgeEast
+      primaryTile: hasNE ? b.wallStartEast : b.edgeEast
     };
   }
 

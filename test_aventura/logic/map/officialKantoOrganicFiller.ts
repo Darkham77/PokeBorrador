@@ -25,6 +25,7 @@ import {
   OFFICIAL_TILE_MATERIAL_CODES,
   OFFICIAL_TILE_SEMANTIC_CODES,
   decodeOfficialTileCode,
+  encodeOfficialRasterTileKey,
   type OfficialKantoRasterLayers
 } from '../../data/map/officialKantoTileSemantics.ts';
 import type { ContinentMapResult } from './continentGenerator.ts';
@@ -34,9 +35,14 @@ import {
   type MacroBiome,
   type MacroBiomeResult
 } from './macroBiomeSynthesizer.ts';
+import { sealCoastalSeaWithMaritimeRocks } from './maritimeBarrierEngine.ts';
 import { SimplexNoise, createMulberry32, fbm2DNormalized } from './noise/simplexNoise.ts';
 import { synthesizeFillerLayout } from './officialKantoFillerLayout.ts';
-import { stitchOfficialForests } from './officialKantoForestStitch.ts';
+import {
+  continueForestsPastFrame,
+  stitchOfficialForests,
+  type ForestStitchInput
+} from './officialKantoForestStitch.ts';
 import { synthesizeMarginLand } from './officialKantoMarginLand.ts';
 import {
   STITCH_WORLD_ZONE,
@@ -44,6 +50,12 @@ import {
   computeGridBfsDistance,
   computeGridChebyshevDistance
 } from './officialKantoStitchMask.ts';
+import {
+  TERRACE_LEVEL_NONE,
+  readOfficialLandLevels,
+  readOfficialTerraceLevels
+} from './officialKantoTerraceLevels.ts';
+import type { MaritimeRockObstacle } from './routeNetworkEngine.ts';
 import type { WaterTerrainKind } from './waterAutotileEngine.ts';
 import type { TreePlacement, WildernessPropPlacement } from './wildernessVegetationEngine.ts';
 
@@ -277,6 +289,14 @@ interface TerrainSynthesisInput {
   /** Final padded materials from `synthesizeContinentMaterialMap`. */
   readonly materials: Uint8Array;
   readonly preservationMask: Uint8Array;
+  /**
+   * 1 where an official FireRed tile is drawn (kept, or a stitched forest piece): the beach and
+   * gap passes never turn these into sand, so the autotiler's terrain matches what is on screen
+   * and every engine beach closes with its rounded sand edge against them.
+   */
+  readonly officialDrawn: Uint8Array;
+  /** 1 on engine mountain tiles (their cliffs, not sand, meet the beach). */
+  readonly mountainMask: Uint8Array;
   readonly coastNoise: SimplexNoise;
 }
 
@@ -290,7 +310,9 @@ function resolveBaseTerrainKind(input: TerrainSynthesisInput, idx: number): Wate
     ) {
       return 'water';
     }
-    return 'grass';
+    // FireRed pieces drawn in the water (sea rocks, banks seen from the sea) are sea for the
+    // engine: read as land they made the engine water beside them draw a shore edge.
+    return input.materials[idx] === OFFICIAL_TILE_MATERIAL_CODES.water ? 'water_deep' : 'grass';
   }
   if (input.materials[idx] !== OFFICIAL_TILE_MATERIAL_CODES.water) return 'grass';
   // Regenerated water is open sea (surfable water is playable, hence always kept).
@@ -307,13 +329,13 @@ function isShoreKind(kind: WaterTerrainKind | undefined): boolean {
  * A one-tile grass strip squeezed between beach or water on opposite sides has no shore piece:
  * the autotiler draws it as a broken tongue. Engine grass like that becomes beach.
  */
-function closeNarrowGrassGaps(terrain: WaterTerrainKind[][], preservationMask: Uint8Array): void {
+function closeNarrowGrassGaps(terrain: WaterTerrainKind[][], officialDrawn: Uint8Array): void {
   for (let pass = 0; pass < NARROW_GAP_MAX_PASSES; pass++) {
     let changed = 0;
     for (let y = 1; y < H - 1; y++) {
       const row = terrain[y]!;
       for (let x = 1; x < W - 1; x++) {
-        if (row[x] !== 'grass' || preservationMask[y * W + x] === 1) continue;
+        if (row[x] !== 'grass' || officialDrawn[y * W + x] === 1) continue;
         const squeezedX = isShoreKind(row[x - 1]) && isShoreKind(row[x + 1]);
         const squeezedY = isShoreKind(terrain[y - 1]![x]) && isShoreKind(terrain[y + 1]![x]);
         if (!squeezedX && !squeezedY) continue;
@@ -326,7 +348,7 @@ function closeNarrowGrassGaps(terrain: WaterTerrainKind[][], preservationMask: U
 }
 
 function synthesizeTerrainCoastAndWater(input: TerrainSynthesisInput): WaterTerrainKind[][] {
-  const { preservationMask, coastNoise } = input;
+  const { officialDrawn, coastNoise } = input;
   const terrain: WaterTerrainKind[][] = [];
 
   // 1. Material-faithful base terrain (coast already shaped by the continent material map)
@@ -356,7 +378,7 @@ function synthesizeTerrainCoastAndWater(input: TerrainSynthesisInput): WaterTerr
     const rowOff = y * W;
     for (let x = 0; x < W; x++) {
       const idx = rowOff + x;
-      if (preservationMask[idx] === 1 || row[x] !== 'grass') continue;
+      if (officialDrawn[idx] === 1 || row[x] !== 'grass') continue;
       const dOcean = distToOcean[idx]!;
       // At least two tiles wide: a one-tile strip is cleaned away by the autotiler, leaving dots.
       if (dOcean <= 2) {
@@ -370,8 +392,285 @@ function synthesizeTerrainCoastAndWater(input: TerrainSynthesisInput): WaterTerr
     }
   }
 
-  closeNarrowGrassGaps(terrain, preservationMask);
+  ensureSandBackingBehindShore(terrain, input);
+  closeNarrowGrassGaps(terrain, officialDrawn);
+  bulgeBeachPastGrassCorners(terrain, officialDrawn);
+  backCliffRimsWithSand(terrain, input);
   return terrain;
+}
+
+/**
+ * Cliff rim pieces are see-through around their rounded corners: the ground under an engine
+ * mountain tile that touches the beach is beach too, so no green square shows on the sand.
+ */
+function backCliffRimsWithSand(terrain: WaterTerrainKind[][], input: TerrainSynthesisInput): void {
+  const isSand = (kind: WaterTerrainKind): boolean => kind === 'sand';
+  const rims: number[] = [];
+  for (let y = 1; y < H - 1; y++) {
+    for (let x = 1; x < W - 1; x++) {
+      const idx = y * W + x;
+      if (input.mountainMask[idx] !== 1 || input.officialDrawn[idx] === 1) continue;
+      if (terrain[y]![x] === 'grass' && touchesKind(terrain, x, y, isSand)) rims.push(idx);
+    }
+  }
+  for (const idx of rims) terrain[Math.floor(idx / W)]![idx % W] = 'sand';
+}
+
+/** Water connected to the backdrop border through water (the sealer's own notion of ocean). */
+function floodOceanFromBackdropBorder(
+  terrain: readonly (readonly WaterTerrainKind[])[]
+): Uint8Array {
+  const ocean = new Uint8Array(BACKDROP_TOTAL_TILES);
+  const isWater = (idx: number): boolean => {
+    const kind = terrain[Math.floor(idx / W)]![idx % W];
+    return kind === 'water' || kind === 'water_deep';
+  };
+  const queue: number[] = [];
+  const visit = (idx: number): void => {
+    if (ocean[idx] === 1 || !isWater(idx)) return;
+    ocean[idx] = 1;
+    queue.push(idx);
+  };
+  for (let x = 0; x < W; x++) {
+    visit(x);
+    visit((H - 1) * W + x);
+  }
+  for (let y = 0; y < H; y++) {
+    visit(y * W);
+    visit(y * W + W - 1);
+  }
+  for (let head = 0; head < queue.length; head++) {
+    const idx = queue[head]!;
+    const x = idx % W;
+    if (x > 0) visit(idx - 1);
+    if (x < W - 1) visit(idx + 1);
+    if (idx >= W) visit(idx - W);
+    if (idx < BACKDROP_TOTAL_TILES - W) visit(idx + W);
+  }
+  return ocean;
+}
+
+/** Wider than Continent's widest shelf plus its rock cordon. */
+const FIRERED_SEA_DEEP_REACH_TILES = 12 as const;
+
+/**
+ * Continent Studio's own coast (`sealCoastalSeaWithMaritimeRocks`), run as is over the engine sea:
+ * a surfable shelf along the shore, the sea-rock cordon, then the dark deep ocean. FireRed tiles
+ * (kept raster and frame decals) keep their own water and never receive a rock.
+ */
+function sealEngineSeaLikeContinent(
+  terrain: WaterTerrainKind[][],
+  officialDrawn: Uint8Array,
+  seed: number
+): WildernessPropPlacement[] {
+  // The sealer deepens shallow ocean: the whole engine sea starts as surfable water.
+  const shelf: WaterTerrainKind[][] = terrain.map((row) =>
+    row.map((kind) => (kind === 'water_deep' ? 'water' : kind))
+  );
+  const rocks: MaritimeRockObstacle[] = [];
+  const { deepWaterCells } = sealCoastalSeaWithMaritimeRocks({
+    terrainMatrix: shelf,
+    bridgeGrid: [],
+    maritimeRockObstacles: rocks,
+    seed,
+    width: W,
+    height: H
+  });
+  const deep = new Uint8Array(BACKDROP_TOTAL_TILES);
+  for (const cell of deepWaterCells) deep[cell.y * W + cell.x] = 1;
+  // FireRed draws its whole sea in the deep tone: engine water around kept FireRed deep sea stays
+  // deep, so the light shelf only follows the coasts the engine itself made.
+  const keptWater = new Uint8Array(BACKDROP_TOTAL_TILES);
+  for (let i = 0; i < BACKDROP_TOTAL_TILES; i++) {
+    const kind = terrain[Math.floor(i / W)]![i % W];
+    keptWater[i] = officialDrawn[i] === 1 && kind === 'water_deep' ? 1 : 0;
+  }
+  const toKeptWater = computeBfsDistanceField(keptWater, FIRERED_SEA_DEEP_REACH_TILES);
+  const ocean = floodOceanFromBackdropBorder(terrain);
+  const besideFireRedSea = (idx: number): boolean =>
+    toKeptWater[idx]! <= FIRERED_SEA_DEEP_REACH_TILES;
+  for (let y = 0; y < H; y++) {
+    const row = terrain[y]!;
+    for (let x = 0; x < W; x++) {
+      const idx = y * W + x;
+      if (officialDrawn[idx] === 1 || (row[x] !== 'water' && row[x] !== 'water_deep')) continue;
+      // Water the open ocean does not reach is a FireRed inland sea: it keeps its own tone.
+      if (ocean[idx] !== 1) continue;
+      row[x] = deep[idx] === 1 || besideFireRedSea(idx) ? 'water_deep' : 'water';
+    }
+  }
+  return rocks
+    .filter((rock) => {
+      const idx = rock.y * W + rock.x;
+      return officialDrawn[idx] !== 1 && !besideFireRedSea(idx);
+    })
+    .map((rock) => ({
+      type: 'boulder' as const,
+      x: rock.x,
+      y: rock.y,
+      prefabFile: rock.prefabFile
+    }));
+}
+
+/** A beach grown along a FireRed forest edge advances one row per pass; it stops on its own. */
+const BEACH_BULGE_MAX_PASSES = 64 as const;
+const CARDINAL_STEPS: readonly (readonly [number, number])[] = [
+  [0, -1],
+  [0, 1],
+  [-1, 0],
+  [1, 0]
+];
+
+/**
+ * No piece rounds a grass side and a water side of one sand tile. Where a sand tile still has
+ * both (the beach starts against FireRed land the backing cannot turn to sand), the beach grows
+ * into the engine sea: a 2x2 sand block for perpendicular sides, like Continent's
+ * `tryFillBestSand2x2Square`, so the water touches that tile only on a corner and its grass side
+ * keeps the rounded piece; one more tile for opposite sides, so no one-tile strip is left for the
+ * healer to erase.
+ */
+function bulgeBeachPastGrassCorners(
+  terrain: WaterTerrainKind[][],
+  officialDrawn: Uint8Array
+): void {
+  for (let pass = 0; pass < BEACH_BULGE_MAX_PASSES; pass++) {
+    const toSand = new Set<number>();
+    for (let y = 1; y < H - 1; y++) {
+      for (let x = 1; x < W - 1; x++) {
+        if (terrain[y]![x] !== 'sand' || officialDrawn[y * W + x] === 1) continue;
+        collectBulgeCells(terrain, officialDrawn, x, y, toSand);
+      }
+    }
+    if (toSand.size === 0) return;
+    for (const idx of toSand) terrain[Math.floor(idx / W)]![idx % W] = 'sand';
+  }
+}
+
+function collectBulgeCells(
+  terrain: readonly (readonly WaterTerrainKind[])[],
+  officialDrawn: Uint8Array,
+  x: number,
+  y: number,
+  out: Set<number>
+): void {
+  const kindAt = (dx: number, dy: number): WaterTerrainKind | undefined =>
+    terrain[y + dy]?.[x + dx];
+  for (const [gx, gy] of CARDINAL_STEPS) {
+    if (kindAt(gx, gy) !== 'grass') continue;
+    // Grass and water on opposite sides: a one-tile sand strip the healer would erase. The
+    // strip widens into the sea instead.
+    if (isWaterKind(kindAt(-gx, -gy))) addEngineWater(terrain, officialDrawn, x - gx, y - gy, out);
+    for (const [wx, wy] of CARDINAL_STEPS) {
+      // Perpendicular sides: grass on one, water on the other.
+      if (wx * gx + wy * gy !== 0 || !isWaterKind(kindAt(wx, wy))) continue;
+      // The 2x2 block grows seaward and away from the grass.
+      for (const [bx, by] of [
+        [wx, wy],
+        [-gx, -gy],
+        [wx - gx, wy - gy]
+      ] as const) {
+        addEngineWater(terrain, officialDrawn, x + bx, y + by, out);
+      }
+    }
+  }
+}
+
+function addEngineWater(
+  terrain: readonly (readonly WaterTerrainKind[])[],
+  officialDrawn: Uint8Array,
+  x: number,
+  y: number,
+  out: Set<number>
+): void {
+  if (x < 0 || y < 0 || x >= W || y >= H || officialDrawn[y * W + x] === 1) return;
+  if (isWaterKind(terrain[y]![x])) out.add(y * W + x);
+}
+
+function isWaterKind(kind: WaterTerrainKind | undefined): boolean {
+  return kind === 'water' || kind === 'water_deep';
+}
+
+const SHORE_BACKING_MAX_PASSES = 4 as const;
+/**
+ * Reach of an engine beach from the sea (beach width, its noisy widening, then its backing):
+ * FireRed plain-grass pieces this close to the engine sea are painted by the engine instead (same
+ * look), so the beach can grow its sand backing and round its joint with the grass.
+ */
+const SHORE_GRASS_RELEASE_TILES = 4 as const;
+
+/** 1 on erased world tiles within the beach reach of the engine sea. */
+function markShoreGrassPieces(layout: Uint8Array, erase: Uint8Array): Uint8Array {
+  const sea = new Uint8Array(OFFICIAL_KANTO_TOTAL_TILES);
+  for (let i = 0; i < OFFICIAL_KANTO_TOTAL_TILES; i++) {
+    if (erase[i] === 1 && layout[i] === OFFICIAL_TILE_MATERIAL_CODES.water) sea[i] = 1;
+  }
+  const dist = computeGridChebyshevDistance(
+    sea,
+    OFFICIAL_KANTO_GRID_WIDTH,
+    OFFICIAL_KANTO_GRID_HEIGHT,
+    SHORE_GRASS_RELEASE_TILES
+  );
+  const out = new Uint8Array(OFFICIAL_KANTO_TOTAL_TILES);
+  for (let i = 0; i < OFFICIAL_KANTO_TOTAL_TILES; i++) {
+    if (erase[i] === 1 && sea[i] === 0 && dist[i]! <= SHORE_GRASS_RELEASE_TILES) out[i] = 1;
+  }
+  return out;
+}
+
+function touchesKind(
+  terrain: readonly (readonly WaterTerrainKind[])[],
+  x: number,
+  y: number,
+  test: (kind: WaterTerrainKind) => boolean
+): boolean {
+  for (let dy = -1; dy <= 1; dy++) {
+    for (let dx = -1; dx <= 1; dx++) {
+      const kind = terrain[y + dy]?.[x + dx];
+      if ((dx !== 0 || dy !== 0) && kind !== undefined && test(kind)) return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * Continent's sand backing (`ensureCoastalSand2x2Backing`): the autotiler draws a sand tile with
+ * water anywhere around it (diagonals too) as a pure shore piece, so grass beside such a tile meets
+ * it with a hard straight seam instead of the rounded sand edge. Engine grass in the 8-neighbourhood
+ * of a shore sand tile turns to sand, so every grass/sand joint gets its rounded piece.
+ */
+function ensureSandBackingBehindShore(
+  terrain: WaterTerrainKind[][],
+  input: TerrainSynthesisInput
+): void {
+  const isWater = (kind: WaterTerrainKind): boolean => kind === 'water' || kind === 'water_deep';
+  for (let pass = 0; pass < SHORE_BACKING_MAX_PASSES; pass++) {
+    const toSand: number[] = [];
+    for (let y = 1; y < H - 1; y++) {
+      for (let x = 1; x < W - 1; x++) {
+        if (terrain[y]![x] !== 'sand' || !touchesKind(terrain, x, y, isWater)) continue;
+        collectBackingGrass(terrain, input, x, y, toSand);
+      }
+    }
+    if (toSand.length === 0) return;
+    for (const idx of toSand) terrain[Math.floor(idx / W)]![idx % W] = 'sand';
+  }
+}
+
+function collectBackingGrass(
+  terrain: readonly (readonly WaterTerrainKind[])[],
+  input: TerrainSynthesisInput,
+  x: number,
+  y: number,
+  out: number[]
+): void {
+  for (let dy = -1; dy <= 1; dy++) {
+    for (let dx = -1; dx <= 1; dx++) {
+      const idx = (y + dy) * W + x + dx;
+      if (terrain[y + dy]![x + dx] !== 'grass' || input.officialDrawn[idx] === 1) continue;
+      if (input.mountainMask[idx] === 1) continue;
+      out.push(idx);
+    }
+  }
 }
 
 function dilateMaskChebyshev(sourceMask: Uint8Array, radius: number): Uint8Array {
@@ -487,7 +786,8 @@ const STITCH_SEAM_DIST_CAP = 32 as const;
 function synthesizeStitchedMountains(
   erase: Uint8Array,
   materials: Uint8Array,
-  mountainNoise: SimplexNoise
+  mountainNoise: SimplexNoise,
+  terraces: OfficialTerraces
 ): number[][] {
   const heightmap: number[][] = Array.from({ length: H }, () => Array.from({ length: W }, () => 0));
   const kept = new Uint8Array(BACKDROP_TOTAL_TILES);
@@ -516,7 +816,683 @@ function synthesizeStitchedMountains(
   }
   refineTerraces(heightmap, tier1Base);
   enforceSingleStepTerraces(heightmap);
+  // Tier 1 meets kept FireRed grass, forest or water as engine art on both sides; only the plateau
+  // continuing a kept FireRed mountain (the seam) must keep its exact outline.
+  const keptMountain = new Uint8Array(BACKDROP_TOTAL_TILES);
+  for (let i = 0; i < BACKDROP_TOTAL_TILES; i++) {
+    keptMountain[i] =
+      erase[i] !== 1 && materials[i] === OFFICIAL_TILE_MATERIAL_CODES.mountain ? 1 : 0;
+  }
+  const keptMountainDist = computeBfsDistanceField(keptMountain, SEAM_TIER1_ONLY_TILES + 1);
+  const rectifiable = new Uint8Array(BACKDROP_TOTAL_TILES);
+  for (let i = 0; i < BACKDROP_TOTAL_TILES; i++) {
+    if (erase[i] === 1 && keptMountainDist[i]! > SEAM_TIER1_ONLY_TILES) rectifiable[i] = 1;
+  }
+  for (let pass = 0; pass < TERRACE_RECTIFY_MAX_PASSES; pass++) {
+    const walls = rectifyTerraceSouthWalls(heightmap, rectifiable);
+    const bands = enforceTerraceFloorBands(heightmap);
+    if (!walls && !bands) break;
+    enforceSingleStepTerraces(heightmap);
+  }
+  continueOfficialTerraces(heightmap, erase, keptMountain, terraces);
   return heightmap;
+}
+
+/**
+ * Tiles a plateau continuing elevated FireRed land keeps at that land's floor past the frame: the
+ * frame forest continues 4 tiles on top of it, and the rim starts right after.
+ */
+const ELEVATED_PLATEAU_TILES = 5 as const;
+/** Lowland and beach (tiles) the rock grown behind a frame terrace leaves before the sea. */
+const GROWN_ROCK_SHORE_GAP_TILES = 5 as const;
+
+/** Kept FireRed terraces the engine continues, on the backdrop grid. */
+interface OfficialTerraces {
+  /** FireRed level of every mountain tile and of the elevated land (`TERRACE_LEVEL_NONE` elsewhere). */
+  readonly levels: Int8Array;
+  /** Kept FireRed land (not rock) standing on an upper terrace, near the world frame. */
+  readonly elevatedLand: Uint8Array;
+}
+
+/**
+ * Kept FireRed land standing on an upper terrace within a floor band of the
+ * world frame; its level is written into `terraceLevels` (capped at the engine's highest tier).
+ */
+function collectElevatedFrameLand(
+  landLevels: Int8Array,
+  officialDrawn: Uint8Array,
+  terraceLevels: Int8Array
+): Uint8Array {
+  const elevated = new Uint8Array(BACKDROP_TOTAL_TILES);
+  for (let y = 0; y < OFFICIAL_KANTO_GRID_HEIGHT; y++) {
+    for (let x = 0; x < OFFICIAL_KANTO_GRID_WIDTH; x++) {
+      const frameDist = Math.min(
+        x,
+        y,
+        OFFICIAL_KANTO_GRID_WIDTH - 1 - x,
+        OFFICIAL_KANTO_GRID_HEIGHT - 1 - y
+      );
+      const idx = (y + M) * W + x + M;
+      if (frameDist >= TERRACE_SOUTH_BAND_TILES || officialDrawn[idx] !== 1) continue;
+      if (landLevels[idx]! < MOUNTAIN_UPPER_TIER) continue;
+      elevated[idx] = 1;
+      terraceLevels[idx] = Math.min(MOUNTAIN_MAX_TIER, landLevels[idx]!);
+    }
+  }
+  return elevated;
+}
+
+/** Engine floor for a FireRed level: faces and ground-level rock read as the first floor. */
+function clampTerraceLevel(level: number): number {
+  if (level === TERRACE_LEVEL_NONE) return 1;
+  return Math.min(MOUNTAIN_MAX_TIER, Math.max(1, level));
+}
+
+/** FireRed terrace levels on the backdrop grid (`TERRACE_LEVEL_NONE` outside the world). */
+function padTerraceLevels(worldLevels: Int8Array): Int8Array {
+  const padded = new Int8Array(BACKDROP_TOTAL_TILES).fill(TERRACE_LEVEL_NONE);
+  for (let y = 0; y < OFFICIAL_KANTO_GRID_HEIGHT; y++) {
+    const rowStart = (y + M) * W + M;
+    for (let x = 0; x < OFFICIAL_KANTO_GRID_WIDTH; x++) {
+      padded[rowStart + x] = worldLevels[y * OFFICIAL_KANTO_GRID_WIDTH + x]!;
+    }
+  }
+  return padded;
+}
+
+/**
+ * 8-neighbour steps: floors spread with square corners, the shape of FireRed terraces (4-neighbour
+ * spreading turns every corner into a diagonal staircase).
+ */
+const TERRACE_SPREAD_STEPS: readonly (readonly [number, number])[] = [
+  [1, 0],
+  [-1, 0],
+  [0, 1],
+  [0, -1],
+  [1, 1],
+  [-1, 1],
+  [1, -1],
+  [-1, -1]
+];
+
+/**
+ * Floor each engine tile inherits from the kept FireRed mountain it grows out of: the level of the
+ * nearest kept mountain tile (through engine tiles only), one level less per floor band walked.
+ * `0` where no kept mountain is within reach.
+ */
+function inheritTerraceFloors(
+  isEngineTile: (idx: number) => boolean,
+  keptMountain: Uint8Array,
+  terraceLevels: Int8Array,
+  bandTiles: number
+): Uint8Array {
+  const floor = new Uint8Array(BACKDROP_TOTAL_TILES);
+  const source = new Uint8Array(BACKDROP_TOTAL_TILES);
+  const dist = new Uint16Array(BACKDROP_TOTAL_TILES);
+  const queue = new Int32Array(BACKDROP_TOTAL_TILES);
+  let head = 0;
+  let tail = 0;
+  for (let i = 0; i < BACKDROP_TOTAL_TILES; i++) {
+    if (keptMountain[i] !== 1) continue;
+    source[i] = clampTerraceLevel(terraceLevels[i]!);
+    queue[tail++] = i;
+  }
+  const reach = MOUNTAIN_MAX_TIER * bandTiles;
+  while (head < tail) {
+    const idx = queue[head++]!;
+    if (dist[idx]! >= reach) continue;
+    const x = idx % W;
+    const y = Math.floor(idx / W);
+    for (const [dx, dy] of TERRACE_SPREAD_STEPS) {
+      const nx = x + dx;
+      const ny = y + dy;
+      if (nx < 0 || ny < 0 || nx >= W || ny >= H) continue;
+      const n = ny * W + nx;
+      if (source[n] !== 0 || !isEngineTile(n)) continue;
+      source[n] = source[idx]!;
+      dist[n] = dist[idx]! + 1;
+      const steps = Math.floor((dist[n] - 1) / bandTiles);
+      floor[n] = Math.max(0, source[n] - steps);
+      queue[tail++] = n;
+    }
+  }
+  return floor;
+}
+
+/**
+ * A FireRed terrace that reaches the world frame needs rock outside to close its outline: margin
+ * land right behind an upper frame terrace becomes engine mountain (one tile per level), so the
+ * terrace can step down to the ground before the coast.
+ */
+function growMarginMountainBehindFrameTerraces(
+  erase: Uint8Array,
+  materials: Uint8Array,
+  terraceLevels: Int8Array,
+  elevatedLand: Uint8Array
+): void {
+  const water = new Uint8Array(BACKDROP_TOTAL_TILES);
+  for (let i = 0; i < BACKDROP_TOTAL_TILES; i++) {
+    water[i] = materials[i] === OFFICIAL_TILE_MATERIAL_CODES.water ? 1 : 0;
+  }
+  const distToWater = computeBfsDistanceField(water, GROWN_ROCK_SHORE_GAP_TILES);
+  const isMarginLand = (idx: number): boolean => {
+    const x = (idx % W) - M;
+    const y = Math.floor(idx / W) - M;
+    const outside =
+      x < 0 || y < 0 || x >= OFFICIAL_KANTO_GRID_WIDTH || y >= OFFICIAL_KANTO_GRID_HEIGHT;
+    return outside && distToWater[idx]! >= GROWN_ROCK_SHORE_GAP_TILES;
+  };
+  const keptMountain = new Uint8Array(BACKDROP_TOTAL_TILES);
+  for (let i = 0; i < BACKDROP_TOTAL_TILES; i++) {
+    // Drawn as FireRed mountain: a mountain tile the layout turned into grass is not a terrace.
+    const kept =
+      erase[i] !== 1 &&
+      materials[i] === OFFICIAL_TILE_MATERIAL_CODES.mountain &&
+      terraceLevels[i] !== TERRACE_LEVEL_NONE;
+    keptMountain[i] = kept ? 1 : 0;
+  }
+  // Only right behind the terrace itself (or round a world corner): never in front of the
+  // ground-level FireRed land beside it, whose forest and grass continue into the margin.
+  const isBehindTerrace = (idx: number): boolean => {
+    const x = (idx % W) - M;
+    const y = Math.floor(idx / W) - M;
+    const fx = Math.min(OFFICIAL_KANTO_GRID_WIDTH - 1, Math.max(0, x));
+    const fy = Math.min(OFFICIAL_KANTO_GRID_HEIGHT - 1, Math.max(0, y));
+    if (fx !== x && fy !== y) return isMarginLand(idx);
+    const frame = (fy + M) * W + fx + M;
+    return isMarginLand(idx) && (keptMountain[frame] === 1 || elevatedLand[frame] === 1);
+  };
+  const floor = inheritTerraceFloors(isBehindTerrace, keptMountain, terraceLevels, 1);
+  for (let i = 0; i < BACKDROP_TOTAL_TILES; i++) {
+    // Only the rock an upper floor needs to step down: the first floor already meets the margin.
+    if (floor[i]! < MOUNTAIN_UPPER_TIER || erase[i] === 1) continue;
+    erase[i] = 1;
+    materials[i] = OFFICIAL_TILE_MATERIAL_CODES.mountain;
+  }
+  // Elevated land continues as a whole plateau (wide enough for its forest to end whole on
+  // top) and then steps down to the first floor.
+  const plateau = inheritTerraceFloors(
+    isBehindTerrace,
+    elevatedLand,
+    terraceLevels,
+    ELEVATED_PLATEAU_TILES
+  );
+  for (let i = 0; i < BACKDROP_TOTAL_TILES; i++) {
+    if (plateau[i] === 0 || erase[i] === 1) continue;
+    erase[i] = 1;
+    materials[i] = OFFICIAL_TILE_MATERIAL_CODES.mountain;
+  }
+}
+
+/**
+ * Continues every kept FireRed terrace into the engine mountain at its own floor (levels from
+ * `officialKantoTerraceLevels.ts`): the kept seam takes FireRed's level, and each engine tile
+ * inherits the floor of the kept mountain it grows out of, stepping down one level per floor band.
+ * Terraces therefore close with their whole outline instead of stopping at the seam or the frame.
+ */
+function continueOfficialTerraces(
+  heightmap: number[][],
+  erase: Uint8Array,
+  keptMountain: Uint8Array,
+  terraces: OfficialTerraces
+): void {
+  const terraceLevels = terraces.levels;
+  const keptTerrace = new Uint8Array(BACKDROP_TOTAL_TILES);
+  for (let i = 0; i < BACKDROP_TOTAL_TILES; i++) {
+    keptTerrace[i] = keptMountain[i]! | terraces.elevatedLand[i]!;
+    // Elevated FireRed land is ground on top of a terrace: the engine sees it at that floor.
+    if (terraces.elevatedLand[i] === 1) heightmap[Math.floor(i / W)]![i % W] = terraceLevels[i]!;
+  }
+  const floor = inheritTerraceFloors(
+    (idx) => erase[idx] === 1,
+    keptTerrace,
+    terraceLevels,
+    TERRACE_SOUTH_BAND_TILES
+  );
+  for (let i = 0; i < BACKDROP_TOTAL_TILES; i++) {
+    const row = heightmap[Math.floor(i / W)]!;
+    const x = i % W;
+    if (row[x] === 0) continue;
+    if (erase[i] === 1) row[x] = Math.max(row[x]!, floor[i]!);
+    else if (keptMountain[i] === 1) row[x] = clampTerraceLevel(terraceLevels[i]!);
+  }
+  // Tiles touching a kept FireRed mountain stand on its floor, whatever else asks otherwise.
+  const seamPinned = new Uint8Array(BACKDROP_TOTAL_TILES);
+  const pinned = new Uint8Array(BACKDROP_TOTAL_TILES);
+  // The plateau continuing elevated land keeps that floor whole, however close the coast is.
+  const plateauFloor = inheritTerraceFloors(
+    (idx) => erase[idx] === 1,
+    terraces.elevatedLand,
+    terraceLevels,
+    ELEVATED_PLATEAU_TILES
+  );
+  const plateauDist = computeGridChebyshevDistance(
+    terraces.elevatedLand,
+    W,
+    H,
+    ELEVATED_PLATEAU_TILES
+  );
+  for (let i = 0; i < BACKDROP_TOTAL_TILES; i++) {
+    if (erase[i] !== 1) continue;
+    const seamFloor = keptFloorBeside(keptMountain, terraceLevels, i);
+    if (seamFloor > 0) {
+      // The floor of the kept tile it touches side by side, not of one met across a corner.
+      heightmap[Math.floor(i / W)]![i % W] = seamFloor;
+      seamPinned[i] = 1;
+      pinned[i] = 1;
+    } else if (plateauFloor[i]! > 0 && plateauDist[i]! <= ELEVATED_PLATEAU_TILES) {
+      heightmap[Math.floor(i / W)]![i % W] = plateauFloor[i]!;
+      pinned[i] = 1;
+    } else if (touchesKeptMountain(keptTerrace, i)) {
+      pinned[i] = 1;
+    }
+  }
+  enforceFloorBandsAmongEngineTiles(heightmap, erase, keptTerrace, pinned);
+  capEngineTilesAroundSeam(heightmap, erase, seamPinned);
+  stepDownFromHigherEngineTiles(heightmap, erase, seamPinned);
+  fillOneTileTerraceSlots(heightmap, erase);
+  lowerOneTileTerraceKnobs(heightmap, erase, seamPinned);
+  trimOneTileMountainThreads(heightmap, erase, pinned);
+}
+
+/** Floor of the kept FireRed mountain tile touching `idx` side by side (`0` when none does). */
+function keptFloorBeside(keptMountain: Uint8Array, terraceLevels: Int8Array, idx: number): number {
+  const x = idx % W;
+  const y = Math.floor(idx / W);
+  for (const [dx, dy] of CARDINAL_STEPS) {
+    const nx = x + dx;
+    const ny = y + dy;
+    if (nx < 0 || ny < 0 || nx >= W || ny >= H) continue;
+    const n = ny * W + nx;
+    if (keptMountain[n] === 1) return clampTerraceLevel(terraceLevels[n]!);
+  }
+  return 0;
+}
+
+/**
+ * First-floor engine mountain one tile thick (open ground on both sides of a row or a column)
+ * cannot be drawn as a closed cliff: it goes back to open ground.
+ */
+function trimOneTileMountainThreads(
+  heightmap: number[][],
+  erase: Uint8Array,
+  pinned: Uint8Array
+): void {
+  for (let pass = 0; pass < TERRACE_KNOB_MAX_PASSES; pass++) {
+    let changed = false;
+    for (let y = 1; y < H - 1; y++) {
+      const row = heightmap[y]!;
+      for (let x = 1; x < W - 1; x++) {
+        const idx = y * W + x;
+        if (row[x] !== 1 || erase[idx] !== 1 || pinned[idx] === 1) continue;
+        const thinInRow = row[x - 1] === 0 && row[x + 1] === 0;
+        const thinInColumn = heightmap[y - 1]![x] === 0 && heightmap[y + 1]![x] === 0;
+        if (!thinInRow && !thinInColumn) continue;
+        row[x] = 0;
+        changed = true;
+      }
+    }
+    if (!changed) return;
+  }
+}
+
+/** Passes of the knob cleanup: a one-tile finger erodes one tile per pass from its tip. */
+const TERRACE_KNOB_MAX_PASSES = 64 as const;
+
+/**
+ * An upper-tier engine tile standing alone above both neighbours of a row or a column (a one-tile
+ * knob or finger) drops one level, unless a higher tile beside it needs it as a step. A knob
+ * pinned to a kept FireRed floor cannot drop: the two tiles beside it rise to its level instead.
+ */
+function lowerOneTileTerraceKnobs(
+  heightmap: number[][],
+  erase: Uint8Array,
+  seamPinned: Uint8Array
+): void {
+  for (let pass = 0; pass < TERRACE_KNOB_MAX_PASSES; pass++) {
+    let changed = false;
+    for (let y = 1; y < H - 1; y++) {
+      for (let x = 1; x < W - 1; x++) {
+        const idx = y * W + x;
+        const height = heightmap[y]![x]!;
+        if (height < MOUNTAIN_UPPER_TIER || erase[idx] !== 1) continue;
+        const knobInRow = heightmap[y]![x - 1]! < height && heightmap[y]![x + 1]! < height;
+        const knobInColumn = heightmap[y - 1]![x]! < height && heightmap[y + 1]![x]! < height;
+        if (!knobInRow && !knobInColumn) continue;
+        if (seamPinned[idx] === 1) {
+          const sides = knobInRow ? [idx - 1, idx + 1] : [idx - W, idx + W];
+          changed = widenPinnedKnob(heightmap, { erase, seamPinned }, sides, height) || changed;
+        } else if (!hasNeighborAbove(heightmap, x, y, height)) {
+          heightmap[y]![x] = height - 1;
+          changed = true;
+        }
+      }
+    }
+    if (!changed) return;
+  }
+}
+
+/** Raises the engine tiles in `sides` to `height` when that leaves no two-level drop around them. */
+function widenPinnedKnob(
+  heightmap: number[][],
+  masks: { readonly erase: Uint8Array; readonly seamPinned: Uint8Array },
+  sides: readonly number[],
+  height: number
+): boolean {
+  // Both sides must be the engine's own: beside a kept FireRed tile the step is FireRed's.
+  if (sides.some((side) => masks.erase[side] !== 1)) return false;
+  let changed = false;
+  for (const side of sides) {
+    const x = side % W;
+    const y = Math.floor(side / W);
+    if (masks.erase[side] !== 1 || masks.seamPinned[side] === 1) continue;
+    if (heightmap[y]![x]! >= height || hasNeighborBelow(heightmap, x, y, height - 1)) continue;
+    heightmap[y]![x] = height;
+    changed = true;
+  }
+  return changed;
+}
+
+function hasNeighborAbove(
+  heightmap: readonly (readonly number[])[],
+  x: number,
+  y: number,
+  height: number
+): boolean {
+  for (let dy = -1; dy <= 1; dy++) {
+    for (let dx = -1; dx <= 1; dx++) {
+      if (heightmap[y + dy]![x + dx]! > height) return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * An engine tile squeezed between two higher tiles (a one-tile slot no cliff piece can draw) rises
+ * to the lower of the two, unless that would leave a two-level drop beside it.
+ */
+function fillOneTileTerraceSlots(heightmap: number[][], erase: Uint8Array): void {
+  for (let y = 1; y < H - 1; y++) {
+    const row = heightmap[y]!;
+    for (let x = 1; x < W - 1; x++) {
+      if (erase[y * W + x] !== 1) continue;
+      const acrossRow = Math.min(row[x - 1]!, row[x + 1]!);
+      const acrossColumn = Math.min(heightmap[y - 1]![x]!, heightmap[y + 1]![x]!);
+      const raised = Math.max(acrossRow, acrossColumn);
+      if (raised > row[x]! && !hasNeighborBelow(heightmap, x, y, raised - 1)) row[x] = raised;
+    }
+  }
+}
+
+/** True when the tile and its 8 neighbours share one height (plain plateau floor, no cliff). */
+/**
+ * FireRed's elevated land is grass on top (the Indigo Plateau): the flat engine plateau right
+ * behind it, in a straight line from the frame, is grass too, not bare rock.
+ */
+function collectPlateauGrassTiles(
+  heightmap: readonly (readonly number[])[],
+  elevatedLand: Uint8Array,
+  officialDrawn: Uint8Array
+): number[] {
+  const out: number[] = [];
+  for (let i = 0; i < BACKDROP_TOTAL_TILES; i++) {
+    if (elevatedLand[i] !== 1) continue;
+    const x = i % W;
+    const y = Math.floor(i / W);
+    const height = heightmap[y]![x]!;
+    for (const [dx, dy] of CARDINAL_STEPS) {
+      for (let step = 1; step <= ELEVATED_PLATEAU_TILES; step++) {
+        const nx = x + dx * step;
+        const ny = y + dy * step;
+        if (nx < 1 || ny < 1 || nx >= W - 1 || ny >= H - 1) break;
+        const idx = ny * W + nx;
+        if (elevatedLand[idx] === 1 || heightmap[ny]![nx] !== height) break;
+        if (!isPlateauTopOrSouthLip(heightmap, nx, ny)) break;
+        if (officialDrawn[idx] !== 1) out.push(idx);
+      }
+    }
+  }
+  return [...new Set(out)];
+}
+
+/**
+ * Flat top, or the lip above a south face: the face itself is drawn on the row below, so the lip
+ * can be grass up to the edge like FireRed's own plateau. Side and back walls sit on their tile.
+ */
+function isPlateauTopOrSouthLip(
+  heightmap: readonly (readonly number[])[],
+  bx: number,
+  by: number
+): boolean {
+  const height = heightmap[by]![bx]!;
+  for (let dy = -1; dy <= 0; dy++) {
+    for (let dx = -1; dx <= 1; dx++) {
+      if (heightmap[by + dy]?.[bx + dx] !== height) return false;
+    }
+  }
+  return true;
+}
+
+function isFlatPlateauTile(
+  heightmap: readonly (readonly number[])[],
+  bx: number,
+  by: number
+): boolean {
+  const height = heightmap[by]![bx]!;
+  for (let dy = -1; dy <= 1; dy++) {
+    for (let dx = -1; dx <= 1; dx++) {
+      if (heightmap[by + dy]?.[bx + dx] !== height) return false;
+    }
+  }
+  return true;
+}
+
+function touchesKeptMountain(keptMountain: Uint8Array, idx: number): boolean {
+  const x = idx % W;
+  const y = Math.floor(idx / W);
+  for (const [dx, dy] of CARDINAL_STEPS) {
+    const nx = x + dx;
+    const ny = y + dy;
+    if (nx < 0 || ny < 0 || nx >= W || ny >= H) continue;
+    if (keptMountain[ny * W + nx] === 1) return true;
+  }
+  return false;
+}
+
+/**
+ * Every engine tile of a tier keeps the floor band of the tier below around it. Kept FireRed
+ * mountain does not count (the raster draws its own terraces there) and tiles touching it stay
+ * pinned at its floor: a mismatch there would be a terrace edge nobody draws.
+ */
+function enforceFloorBandsAmongEngineTiles(
+  heightmap: number[][],
+  erase: Uint8Array,
+  keptMountain: Uint8Array,
+  pinned: Uint8Array
+): void {
+  for (let pass = 0; pass < MOUNTAIN_MAX_TIER; pass++) {
+    let changed = false;
+    for (let y = 0; y < H; y++) {
+      const row = heightmap[y]!;
+      for (let x = 0; x < W; x++) {
+        const idx = y * W + x;
+        const tier = row[x]!;
+        if (tier < 2 || erase[idx] !== 1 || pinned[idx] === 1) continue;
+        if (!hasEngineTileBelowInBand(heightmap, keptMountain, x, y, tier - 1)) continue;
+        row[x] = tier - 1;
+        changed = true;
+      }
+    }
+    if (!changed) return;
+  }
+}
+
+/**
+ * Where a pinned terrace has no room for full floor bands, the engine still steps down one level
+ * per tile (as FireRed does on its own tight terraces) instead of dropping two levels at once.
+ */
+function stepDownFromHigherEngineTiles(
+  heightmap: number[][],
+  erase: Uint8Array,
+  seamPinned: Uint8Array
+): void {
+  for (let tier = MOUNTAIN_MAX_TIER; tier > 2; tier--) {
+    for (let y = 1; y < H - 1; y++) {
+      for (let x = 1; x < W - 1; x++) {
+        if (erase[y * W + x] !== 1 || heightmap[y]![x] !== tier) continue;
+        raiseEngineNeighbors(heightmap, { erase, seamPinned }, x, y, tier - 1);
+      }
+    }
+  }
+}
+
+/**
+ * No engine tile stands more than one level per tile above a seam-pinned one: the floor a kept
+ * FireRed mountain fixes at the seam wins over a plateau or a terrace rising beside it.
+ */
+function capEngineTilesAroundSeam(
+  heightmap: number[][],
+  erase: Uint8Array,
+  seamPinned: Uint8Array
+): void {
+  const cap = new Uint8Array(BACKDROP_TOTAL_TILES).fill(MOUNTAIN_MAX_TIER);
+  for (let i = 0; i < BACKDROP_TOTAL_TILES; i++) {
+    if (seamPinned[i] === 1) cap[i] = heightmap[Math.floor(i / W)]![i % W]!;
+  }
+  for (let pass = 0; pass < MOUNTAIN_MAX_TIER; pass++) {
+    for (let y = 1; y < H - 1; y++) {
+      for (let x = 1; x < W - 1; x++) {
+        const idx = y * W + x;
+        if (erase[idx] !== 1 || seamPinned[idx] === 1) continue;
+        cap[idx] = Math.min(cap[idx]!, lowestCapAround(cap, erase, idx) + 1);
+      }
+    }
+  }
+  for (let i = 0; i < BACKDROP_TOTAL_TILES; i++) {
+    if (erase[i] !== 1) continue;
+    const row = heightmap[Math.floor(i / W)]!;
+    if (row[i % W]! > cap[i]!) row[i % W] = cap[i]!;
+  }
+}
+
+function lowestCapAround(cap: Uint8Array, erase: Uint8Array, idx: number): number {
+  let lowest: number = MOUNTAIN_MAX_TIER;
+  for (let dy = -1; dy <= 1; dy++) {
+    for (let dx = -1; dx <= 1; dx++) {
+      const n = idx + dy * W + dx;
+      if (erase[n] === 1) lowest = Math.min(lowest, cap[n]!);
+    }
+  }
+  return lowest;
+}
+
+/** Raises the engine tiles around (x, y) that sit below `floor` up to it. */
+function raiseEngineNeighbors(
+  heightmap: number[][],
+  masks: { readonly erase: Uint8Array; readonly seamPinned: Uint8Array },
+  x: number,
+  y: number,
+  floor: number
+): void {
+  for (let dy = -1; dy <= 1; dy++) {
+    const row = heightmap[y + dy]!;
+    for (let dx = -1; dx <= 1; dx++) {
+      const idx = (y + dy) * W + x + dx;
+      if (masks.erase[idx] !== 1 || masks.seamPinned[idx] === 1) continue;
+      if (row[x + dx]! < floor) row[x + dx] = floor;
+    }
+  }
+}
+
+function hasEngineTileBelowInBand(
+  heightmap: readonly (readonly number[])[],
+  keptMountain: Uint8Array,
+  x: number,
+  y: number,
+  tier: number
+): boolean {
+  const band = TERRACE_MIN_BAND_TILES;
+  for (let ny = Math.max(0, y - band); ny <= Math.min(H - 1, y + TERRACE_SOUTH_BAND_TILES); ny++) {
+    for (let nx = Math.max(0, x - band); nx <= Math.min(W - 1, x + band); nx++) {
+      if (keptMountain[ny * W + nx] !== 1 && heightmap[ny]![nx]! < tier) return true;
+    }
+  }
+  return false;
+}
+
+/** Shortest south cliff run Continent allows (`rectifyHeightmap`): longer runs, no 1-tile stairs. */
+const TERRACE_MIN_SOUTH_WALL_RUN = 3 as const;
+/** Summit tiers may keep 2-tile south walls, as in Continent. */
+const TERRACE_SUMMIT_MIN_SOUTH_WALL_RUN = 2 as const;
+const TERRACE_SUMMIT_TIER = 4 as const;
+const TERRACE_RECTIFY_MAX_PASSES = 8 as const;
+
+/**
+ * Continent's south wall rule on the engine terraces: a south cliff shorter than the minimum run
+ * (a diagonal drawn as 1-tile stairs) is lowered one tier, so terrace edges read as straight runs.
+ * Only tiles inside `allowed` change: the seam band and every kept tile stay as they are.
+ */
+function rectifyTerraceSouthWalls(heightmap: number[][], allowed: Uint8Array): boolean {
+  let changed = false;
+  for (let tier = MOUNTAIN_MAX_TIER; tier >= 1; tier--) {
+    const minRun =
+      tier >= TERRACE_SUMMIT_TIER ? TERRACE_SUMMIT_MIN_SOUTH_WALL_RUN : TERRACE_MIN_SOUTH_WALL_RUN;
+    // Bottom-up: lowering a wall exposes the tile above it, which is checked next.
+    for (let y = H - 2; y >= 1; y--) {
+      if (lowerShortSouthWallsInRow(heightmap, y, tier, minRun, allowed)) changed = true;
+    }
+  }
+  return changed;
+}
+
+function lowerShortSouthWallsInRow(
+  heightmap: number[][],
+  y: number,
+  tier: number,
+  minRun: number,
+  allowed: Uint8Array
+): boolean {
+  const row = heightmap[y]!;
+  const below = heightmap[y + 1]!;
+  let changed = false;
+  let start = -1;
+  for (let x = 0; x <= W; x++) {
+    if (x < W && row[x]! >= tier && below[x]! < tier) {
+      if (start === -1) start = x;
+      continue;
+    }
+    if (start !== -1 && x - start < minRun) {
+      for (let k = start; k < x; k++) {
+        if (row[k] !== tier || allowed[y * W + k] !== 1) continue;
+        row[k] = tier - 1;
+        changed = true;
+      }
+    }
+    start = -1;
+  }
+  return changed;
+}
+
+/**
+ * Re-applies the floor band of `refineTerraces` after walls moved: every Tier 2+ tile keeps the
+ * full band of the tier below around it, or drops one tier (no cramped double cliffs).
+ */
+function enforceTerraceFloorBands(heightmap: number[][]): boolean {
+  let changed = false;
+  for (let tier = MOUNTAIN_UPPER_TIER; tier <= MOUNTAIN_MAX_TIER; tier++) {
+    const lower = new Uint8Array(BACKDROP_TOTAL_TILES);
+    for (let i = 0; i < BACKDROP_TOTAL_TILES; i++) {
+      if (heightmap[Math.floor(i / W)]![i % W]! >= tier - 1) lower[i] = 1;
+    }
+    const fits = erodeWindow(lower, TERRACE_MIN_BAND_TILES, TERRACE_SOUTH_BAND_TILES);
+    for (let i = 0; i < BACKDROP_TOTAL_TILES; i++) {
+      const row = heightmap[Math.floor(i / W)]!;
+      if (row[i % W]! < tier || fits[i] === 1) continue;
+      row[i % W] = tier - 1;
+      changed = true;
+    }
+  }
+  return changed;
 }
 
 /** Visible lower-tier floor kept around every terrace (north, west, east). */
@@ -889,45 +1865,58 @@ function synthesizeFillerTreesAndProps(input: VegetationSynthesisInput): {
   const trunkSpecies: (string | undefined)[] = Array.from({ length: BACKDROP_TOTAL_TILES });
   const canopySpecies: (string | undefined)[] = Array.from({ length: BACKDROP_TOTAL_TILES });
 
-  // Pass A: Main organic filler forests (2x2 trunk stride with organic jitter + sunlit clearings)
-  for (let y = 1; y < H - TREE_CANOPY_H; y += 2) {
-    for (let x = 1; x < W - TREE_CANOPY_W; x += 2) {
-      const jitterX =
-        forestNoise.noise2D(x * JITTER_NOISE_SCALE, y * JITTER_NOISE_SCALE) > TREE_JITTER_THRESHOLD
-          ? 1
-          : 0;
-      const jitterY =
-        forestNoise.noise2D((x + 53) * JITTER_NOISE_SCALE, (y + 29) * JITTER_NOISE_SCALE) >
-        TREE_JITTER_THRESHOLD
-          ? 1
-          : 0;
-      // Next to a kept FireRed forest the trees keep the FireRed 2x2 lattice (no jitter): every
-      // slot is filled, so the dense wall continues without gaps. Elsewhere a jittered tree that
-      // collides with a neighbour falls back to its own grid slot.
-      const slotIdx = Math.min(H - 1, y + TREE_CANOPY_H - 1) * W + x;
-      const lattice =
-        materials[slotIdx] === OFFICIAL_TILE_MATERIAL_CODES.forest &&
-        keptForestDist[slotIdx]! <= DENSE_FOREST_BAND_TILES;
-      const slots: readonly (readonly [number, number])[] =
-        !lattice && jitterX + jitterY > 0
-          ? [
-              [x + jitterX, y + jitterY],
-              [x, y]
-            ]
-          : [[x, y]];
-      for (const [px, py] of slots) {
-        if (tryPlaceFillerTree(px, py)) break;
+  // Pass A: Main organic filler forests (2x2 trunk stride with organic jitter + sunlit clearings).
+  // Oaks go first: placed row by row together, the narrower pines took the room every 3-wide oak
+  // needed and most oaks fell back to pines. Pines then fill the slots left.
+  const slotFilled = new Uint8Array(BACKDROP_TOTAL_TILES);
+  for (const oaksOnly of [true, false]) placeTreeSlots(oaksOnly);
+
+  function placeTreeSlots(oaksOnly: boolean): void {
+    for (let y = 1; y < H - TREE_CANOPY_H; y += 2) {
+      for (let x = 1; x < W - TREE_CANOPY_W; x += 2) {
+        if (slotFilled[y * W + x] === 1) continue;
+        const jitterX =
+          forestNoise.noise2D(x * JITTER_NOISE_SCALE, y * JITTER_NOISE_SCALE) >
+          TREE_JITTER_THRESHOLD
+            ? 1
+            : 0;
+        const jitterY =
+          forestNoise.noise2D((x + 53) * JITTER_NOISE_SCALE, (y + 29) * JITTER_NOISE_SCALE) >
+          TREE_JITTER_THRESHOLD
+            ? 1
+            : 0;
+        // Next to a kept FireRed forest the trees keep the FireRed 2x2 lattice (no jitter): every
+        // slot is filled, so the dense wall continues without gaps. Elsewhere a jittered tree that
+        // collides with a neighbour falls back to its own grid slot.
+        const slotIdx = Math.min(H - 1, y + TREE_CANOPY_H - 1) * W + x;
+        const lattice =
+          materials[slotIdx] === OFFICIAL_TILE_MATERIAL_CODES.forest &&
+          keptForestDist[slotIdx]! <= DENSE_FOREST_BAND_TILES;
+        const slots: readonly (readonly [number, number])[] =
+          !lattice && jitterX + jitterY > 0
+            ? [
+                [x + jitterX, y + jitterY],
+                [x, y]
+              ]
+            : [[x, y]];
+        for (const [px, py] of slots) {
+          if (tryPlaceFillerTree(px, py, oaksOnly)) {
+            slotFilled[y * W + x] = 1;
+            break;
+          }
+        }
       }
     }
   }
 
   /**
    * Places one filler tree on the 2x2 slot whose canopy top is (px, py); false when rejected.
+   * `oaksOnly` (first pass) places only trees whose preferred species is an oak.
    * Like the continent engine: each species keeps its real sprite size (oak 3x4, pine 2x3), the
    * stored `y` is the trunk row the renderer anchors to, trunks (base and shadow) never overlap,
    * and the whole drawn sprite stays off official tiles and play.
    */
-  function tryPlaceFillerTree(px: number, py: number): boolean {
+  function tryPlaceFillerTree(px: number, py: number, oaksOnly: boolean): boolean {
     const trunkTop = py + TREE_CANOPY_H - TREE_TRUNK_ROWS;
     const trunkY = trunkTop + TREE_TRUNK_ROWS - 1;
     if (!isInBounds(px, trunkY)) return false;
@@ -965,8 +1954,11 @@ function synthesizeFillerTreesAndProps(input: VegetationSynthesisInput): {
       { biome, nearMountain: nearMtn, isOfficialForest, keptForestDist: forestDist },
       forestNoise
     );
-    // An oak that does not fit falls back to a pine (like the engine's dense forests).
-    const candidates = preferred === PREFAB_TREE_PINE ? [preferred] : [preferred, PREFAB_TREE_PINE];
+    if (oaksOnly && preferred === PREFAB_TREE_PINE) return false;
+    // An oak that does not fit even after the oak pass falls back to a pine (like the engine's
+    // dense forests).
+    const candidates =
+      oaksOnly || preferred === PREFAB_TREE_PINE ? [preferred] : [preferred, PREFAB_TREE_PINE];
     for (const prefabFile of candidates) {
       const { width, height } = FILLER_TREE_SIZES.get(prefabFile)!;
       if (!canPlaceFillerTreeSprite(px, trunkTop, width, height)) continue;
@@ -1249,7 +2241,7 @@ export function synthesizeOfficialKantoOrganicFiller(
         scale: LANDSCAPE_NOISE_SCALE
       })
   });
-  const forest = stitchOfficialForests({
+  const forestInput: ForestStitchInput = {
     tileIds: layers.tileIds,
     materials: layers.materialBytes,
     gridBytes: layers.gridBytes,
@@ -1261,7 +2253,9 @@ export function synthesizeOfficialKantoOrganicFiller(
         octaves: 2,
         scale: FOREST_CLEARING_NOISE_SCALE
       })
-  });
+  };
+  const forest = stitchOfficialForests(forestInput);
+  const shoreGrass = markShoreGrassPieces(layoutWorld, eraseWorld);
   const preservationWorld = new Uint8Array(OFFICIAL_KANTO_TOTAL_TILES);
   const mountainEraseWorld = new Uint8Array(OFFICIAL_KANTO_TOTAL_TILES);
   const rasterTileRemap = new Int32Array(OFFICIAL_KANTO_TOTAL_TILES);
@@ -1273,14 +2267,23 @@ export function synthesizeOfficialKantoOrganicFiller(
     preservationWorld[i] = erased ? 0 : 1;
     mountainEraseWorld[i] = erased && isMountain ? 1 : 0;
     rasterTileRemap[i] = erased ? (isMountain ? -1 : forest.tileRemap[i]!) : i;
+    if (shoreGrass[i] === 1 && layers.tileIds[rasterTileRemap[i]!] === forest.plainGrass) {
+      rasterTileRemap[i] = -1;
+    }
     officialDrawnWorld[i] = rasterTileRemap[i] === -1 ? 0 : 1;
   }
   // The ocean margin is engine-painted too (padding with 0 = not preserved).
   const preservationMask = padWorldLayer(preservationWorld, 0);
   const officialDrawn = padWorldLayer(officialDrawnWorld, 0);
+  // The margin continues what is drawn at the frame: kept tiles show their original material,
+  // whatever the regenerated layout planned for them.
+  const drawnLayoutWorld = new Uint8Array(OFFICIAL_KANTO_TOTAL_TILES);
+  for (let i = 0; i < OFFICIAL_KANTO_TOTAL_TILES; i++) {
+    drawnLayoutWorld[i] = eraseWorld[i] === 1 ? layoutWorld[i]! : layers.materialBytes[i]!;
+  }
   const marginLand = synthesizeMarginLand({
     margin: M,
-    layout: layoutWorld,
+    layout: drawnLayoutWorld,
     erase: eraseWorld,
     coastNoise: (x, y) =>
       fbm2DNormalized(coastNoise, x + MARGIN_NOISE_OFFSET, y, {
@@ -1296,15 +2299,40 @@ export function synthesizeOfficialKantoOrganicFiller(
   const materials = marginLand.materials;
   const erase = padWorldLayer(mountainEraseWorld, 0);
   for (let i = 0; i < BACKDROP_TOTAL_TILES; i++) erase[i] = erase[i]! | marginLand.mountain[i]!;
+  // Floor of every kept FireRed mountain tile, read from the raster's own cliff pieces: the engine
+  // continues each terrace from that floor instead of from a flat plateau.
+  const terraceInput = { tileIds: layers.tileIds, materials: layers.materialBytes };
+  const rockLevels = readOfficialTerraceLevels(terraceInput).levels;
+  const terraceLevels = padTerraceLevels(rockLevels);
+  // FireRed land standing on a terrace (the Indigo Plateau is grass on a cliff) is cut by the
+  // frame too: the margin continues it at its level and closes it with its own cliffs.
+  const elevatedLand = collectElevatedFrameLand(
+    padTerraceLevels(readOfficialLandLevels(terraceInput, rockLevels)),
+    officialDrawn,
+    terraceLevels
+  );
+  growMarginMountainBehindFrameTerraces(erase, materials, terraceLevels, elevatedLand);
   keepMountainsOffShore(erase, materials, preservationMask);
+  keepCliffFeetOffFillerPieces(erase, materials, officialDrawn, preservationMask);
 
+  const heightmap = synthesizeStitchedMountains(erase, materials, mountainNoise, {
+    levels: terraceLevels,
+    elevatedLand
+  });
+  const mountainMask = new Uint8Array(BACKDROP_TOTAL_TILES);
+  for (let i = 0; i < BACKDROP_TOTAL_TILES; i++) {
+    mountainMask[i] = heightmap[Math.floor(i / W)]![i % W]! > 0 ? 1 : 0;
+  }
   const rawTerrain = synthesizeTerrainCoastAndWater({
     gridBytes,
     materials,
     preservationMask,
+    officialDrawn,
+    mountainMask,
     coastNoise
   });
-  const heightmap = synthesizeStitchedMountains(erase, materials, mountainNoise);
+
+  const seaRocks = sealEngineSeaLikeContinent(rawTerrain, officialDrawn, normalizedSeed);
 
   const rawMacroBiomes = synthesizeMacroBiomes({
     width: W,
@@ -1320,12 +2348,63 @@ export function synthesizeOfficialKantoOrganicFiller(
     mountainPalette: 'brown'
   });
 
+  // FireRed's map ends mid-forest: the walls cut by the world frame continue into the margin with
+  // FireRed's own pieces (ground decals), then the engine grows its trees beyond them.
+  const terrainGrid = geo.sanitizedWaterMatrix;
+  const elevatedPlateauDist = computeGridChebyshevDistance(
+    elevatedLand,
+    W,
+    H,
+    ELEVATED_PLATEAU_TILES
+  );
+  const frameDecals: WildernessPropPlacement[] = continueForestsPastFrame({
+    ...forestInput,
+    drawnRemap: rasterTileRemap,
+    needsGrassUnderForest: (x, y) => (heightmap[y + M]?.[x + M] ?? 0) > 0,
+    isMarginLand: (x, y) => {
+      const bx = x + M;
+      const by = y + M;
+      if (bx < 0 || by < 0 || bx >= W || by >= H) return false;
+      // Open grass only, and never the row under an engine cliff (its south face is drawn there).
+      // ...or the flat top of the plateau that continues elevated FireRed land past the frame.
+      if (heightmap[by]![bx]! > 0) {
+        return (
+          elevatedPlateauDist[by * W + bx]! <= ELEVATED_PLATEAU_TILES &&
+          isFlatPlateauTile(heightmap, bx, by)
+        );
+      }
+      const underCliff = by > 0 && heightmap[by - 1]![bx]! > 0;
+      return terrainGrid[by]![bx] === 'grass' && !underCliff;
+    }
+  }).map(({ x, y, sourceIndex }) => ({
+    type: 'flower',
+    x: x + M,
+    y: y + M,
+    prefabFile: encodeOfficialRasterTileKey(sourceIndex)
+  }));
+  for (const decal of frameDecals) officialDrawn[decal.y * W + decal.x] = 1;
+  const plainGrassSource = layers.tileIds.indexOf(forest.plainGrass);
+  for (const idx of collectPlateauGrassTiles(heightmap, elevatedLand, officialDrawn)) {
+    if (plainGrassSource < 0) break;
+    frameDecals.push({
+      type: 'flower',
+      x: idx % W,
+      y: Math.floor(idx / W),
+      prefabFile: encodeOfficialRasterTileKey(plainGrassSource)
+    });
+    officialDrawn[idx] = 1;
+  }
+
   const keptForest = new Uint8Array(BACKDROP_TOTAL_TILES);
   for (let i = 0; i < BACKDROP_TOTAL_TILES; i++) {
     const official = preservationMask[i] === 1 || officialDrawn[i] === 1;
     keptForest[i] = official && materials[i] === OFFICIAL_TILE_MATERIAL_CODES.forest ? 1 : 0;
   }
-  const { trees, props, canopyMask } = synthesizeFillerTreesAndProps({
+  const {
+    trees,
+    props: engineProps,
+    canopyMask
+  } = synthesizeFillerTreesAndProps({
     gridBytes,
     materials,
     playableDist,
@@ -1338,6 +2417,8 @@ export function synthesizeOfficialKantoOrganicFiller(
     forestNoise,
     prng: propPrng
   });
+
+  const props = [...frameDecals, ...engineProps, ...seaRocks];
 
   const backdropContinent: ContinentMapResult = {
     width: W,
@@ -1408,6 +2489,33 @@ function keepMountainsOffShore(
     if (toKept[i]! <= SEAM_PLATEAU_TILES) continue;
     erase[i] = 0;
     materials[i] = OFFICIAL_TILE_MATERIAL_CODES.grass;
+  }
+}
+
+/**
+ * An engine cliff draws its south face on the row below the plateau. Where that row is painted
+ * with a stitched FireRed piece (forest or grass continued from the seam), the piece would hide
+ * the face and leave the plateau without a south wall: the plateau gives up its last row there, so
+ * the face lands on engine-painted ground. Kept FireRed tiles are the seam and stay untouched.
+ */
+function keepCliffFeetOffFillerPieces(
+  erase: Uint8Array,
+  materials: Uint8Array,
+  officialDrawn: Uint8Array,
+  preservationMask: Uint8Array
+): void {
+  const lowered: number[] = [];
+  for (let y = 0; y < H - 1; y++) {
+    for (let x = 0; x < W; x++) {
+      const idx = y * W + x;
+      const south = idx + W;
+      if (erase[idx] !== 1 || erase[south] === 1) continue;
+      if (officialDrawn[south] === 1 && preservationMask[south] !== 1) lowered.push(idx);
+    }
+  }
+  for (const idx of lowered) {
+    erase[idx] = 0;
+    materials[idx] = OFFICIAL_TILE_MATERIAL_CODES.grass;
   }
 }
 

@@ -498,3 +498,15 @@ export function classifyOfficialTileMaterial(
   }
   return 'other';
 }
+
+/**
+ * Cache-key prefix of one tile cut from the official FireRed raster: `<prefix><tile index>`,
+ * the index counted row-major over the 410x400 official grid. Lets the engine paint FireRed's own
+ * pieces outside the raster (the backdrop margin) as ground decals.
+ */
+export const OFFICIAL_RASTER_TILE_KEY_PREFIX = 'official_raster_tile:';
+
+/** Cache key of the official raster tile at `sourceIndex` (row-major over the official grid). */
+export function encodeOfficialRasterTileKey(sourceIndex: number): string {
+  return `${OFFICIAL_RASTER_TILE_KEY_PREFIX}${sourceIndex}`;
+}

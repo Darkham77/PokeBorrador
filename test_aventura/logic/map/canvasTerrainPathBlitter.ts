@@ -813,7 +813,12 @@ export function renderBaseTerrainAndCliffs(ctx: TerrainPathBlitContext): void {
 
       if (isOuterCorner && hasElev0Neighbor) {
         const mbCell = macroBiomesResult?.cellDetails[r]?.[c];
-        if (mbCell) {
+        // The rounded corner piece is see-through: the ground behind it is the ground the
+        // mountain stands on (beach where the generator backs the rim with sand), not always grass.
+        if (curTerrain === 'sand') {
+          const sandStack = waterCell?.terrain === 'sand' ? waterCell.layerStack : null;
+          for (const t of sandStack ?? ['poke_sand_water_center.png']) addBlit(t, px, py);
+        } else if (mbCell) {
           for (const t of mbCell.layerStack) {
             addBlit(t, px, py);
           }
@@ -827,7 +832,7 @@ export function renderBaseTerrainAndCliffs(ctx: TerrainPathBlitContext): void {
           (mCell?.role === 'corner_outer_sw_top' || mCell?.role === 'edge_west')
         ) {
           const westNorthMtn = continent.resolvedMountain.cellDetails[r - 1]?.[c - 1];
-          if (westNorthMtn?.projectedFoot && !westNorthMtn.projectedFoot.tile.includes('corner')) {
+          if (westNorthMtn?.projectedFoot && !westNorthMtn.role.startsWith('corner_outer')) {
             addBlit(westNorthMtn.projectedFoot.tile, px, py);
           }
         } else if (
@@ -836,7 +841,7 @@ export function renderBaseTerrainAndCliffs(ctx: TerrainPathBlitContext): void {
           (mCell?.role === 'corner_outer_se_top' || mCell?.role === 'edge_east')
         ) {
           const eastNorthMtn = continent.resolvedMountain.cellDetails[r - 1]?.[c + 1];
-          if (eastNorthMtn?.projectedFoot && !eastNorthMtn.projectedFoot.tile.includes('corner')) {
+          if (eastNorthMtn?.projectedFoot && !eastNorthMtn.role.startsWith('corner_outer')) {
             addBlit(eastNorthMtn.projectedFoot.tile, px, py);
           }
         }
@@ -854,12 +859,12 @@ export function renderBaseTerrainAndCliffs(ctx: TerrainPathBlitContext): void {
         // Side cliff edges immediately adjacent to protruding higher south cliff faces need face underlay beneath the wall
         if (r > 0 && c > 0 && mCell?.role === 'edge_west') {
           const westNorthMtn = continent.resolvedMountain.cellDetails[r - 1]?.[c - 1];
-          if (westNorthMtn?.projectedFoot && !westNorthMtn.projectedFoot.tile.includes('corner')) {
+          if (westNorthMtn?.projectedFoot && !westNorthMtn.role.startsWith('corner_outer')) {
             addBlit(westNorthMtn.projectedFoot.tile, px, py);
           }
         } else if (r > 0 && c < W - 1 && mCell?.role === 'edge_east') {
           const eastNorthMtn = continent.resolvedMountain.cellDetails[r - 1]?.[c + 1];
-          if (eastNorthMtn?.projectedFoot && !eastNorthMtn.projectedFoot.tile.includes('corner')) {
+          if (eastNorthMtn?.projectedFoot && !eastNorthMtn.role.startsWith('corner_outer')) {
             addBlit(eastNorthMtn.projectedFoot.tile, px, py);
           }
         }

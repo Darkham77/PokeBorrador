@@ -1659,8 +1659,15 @@ export class ChunkedMapViewportEngine {
     const layers = this.layers;
     if (!continent || !layers || typeof document === 'undefined') return null;
 
-    const totalW = continent.width * CANVAS_TILE_SIZE;
-    const totalH = continent.height * CANVAS_TILE_SIZE;
+    // The backdrop margin (land and forest continued past the world frame) is part of the map: the
+    // export spans it whole instead of clipping it at the world frame.
+    const backdropEngine = this.backdropSource ? this.backdropEngine : null;
+    const marginPx =
+      backdropEngine && this.backdropSource
+        ? this.backdropSource.originOffsetTiles * CANVAS_TILE_SIZE
+        : 0;
+    const totalW = continent.width * CANVAS_TILE_SIZE + 2 * marginPx;
+    const totalH = continent.height * CANVAS_TILE_SIZE + 2 * marginPx;
     const exportCanvas = createOffscreenChunkCanvas(totalW, totalH);
     const ctx = exportCanvas.getContext('2d');
     if (!ctx) {
@@ -1672,11 +1679,8 @@ export class ChunkedMapViewportEngine {
     ctx.fillStyle = OCEAN_VOID_FILL_HEX;
     ctx.fillRect(0, 0, totalW, totalH);
 
-    if (this.backdropEngine && this.backdropSource) {
-      const offsetPx = this.backdropSource.originOffsetTiles * CANVAS_TILE_SIZE;
-      await this.backdropEngine.composeDetailChunksInto(ctx, -offsetPx, -offsetPx);
-    }
-    await this.composeDetailChunksInto(ctx, 0, 0);
+    if (backdropEngine) await backdropEngine.composeDetailChunksInto(ctx, 0, 0);
+    await this.composeDetailChunksInto(ctx, marginPx, marginPx);
 
     return new Promise((resolve) => {
       exportCanvas.toBlob((blob) => {

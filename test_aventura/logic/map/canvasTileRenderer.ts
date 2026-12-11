@@ -40,6 +40,7 @@ import {
   WATER_PREVIEW_RGBA
 } from '../../config/continentWorkerConfig.ts';
 import { CANVAS_TILE_SIZE } from '../../config/studioConstants.ts';
+import { OFFICIAL_RASTER_TILE_KEY_PREFIX } from '../../data/map/officialKantoTileSemantics.ts';
 import type { DirtyTileBounds } from '../../types/map/autotileHealingTypes.ts';
 import type { TileBlitInstruction } from '../../types/map/autotileStudioTypes.ts';
 import { PACKED_BLIT_STRIDE, type PackedMapBlitPayload } from '../../types/map/continentTypes.ts';
@@ -48,7 +49,7 @@ import type { GroundItemPlacement } from '../../types/map/routeDesignTypes.ts';
 import type { MapLayerVisibilityRecord } from '../../types/map/studioEditorTypes.ts';
 import { clampDirtyBounds, expandDirtyBounds } from '../utils/gridGeometryUtils.ts';
 import { collectStandingDepthEntities } from './canvasDepthEntityCollector.ts';
-import { encodeFlippedSpriteKey } from './canvasImageLoader.ts';
+import { encodeFlippedSpriteKey, isGroundDecalPrefab } from './canvasImageLoader.ts';
 import { renderBaseTerrainAndCliffs } from './canvasTerrainPathBlitter.ts';
 import type { ContinentMapResult } from './continentGenerator.ts';
 import type { MacroBiome } from './macroBiomeSynthesizer.ts';
@@ -375,7 +376,7 @@ function renderGroundDecalProps(
 ): void {
   if (!wilderness?.props) return;
   for (const prop of wilderness.props) {
-    if (!prop.prefabFile.startsWith('poke_cycling_lane_')) continue;
+    if (!isGroundDecalPrefab(prop.prefabFile)) continue;
     if (
       prop.x < bounds.minX ||
       prop.x > bounds.maxX ||
@@ -385,7 +386,10 @@ function renderGroundDecalProps(
       continue;
     }
     if (buildingFootprintMask[prop.y]?.[prop.x]) continue;
-    if ((continent.heightmap[prop.y]?.[prop.x] ?? 0) !== 0) continue;
+    // Engine decals stay on the lowland; an official raster piece is placed by the Kanto filler,
+    // which also continues FireRed forests on top of a flat plateau (never over a cliff piece).
+    const onMountain = (continent.heightmap[prop.y]?.[prop.x] ?? 0) !== 0;
+    if (onMountain && !prop.prefabFile.startsWith(OFFICIAL_RASTER_TILE_KEY_PREFIX)) continue;
     addBlit(
       encodeFlippedSpriteKey(prop.prefabFile, {
         flipX: prop.flipX,

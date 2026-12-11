@@ -20,6 +20,7 @@ import type { DirtyTileBounds } from '../../types/map/autotileHealingTypes.ts';
 import type { AssetRotationDeg } from '../../types/map/canonicalAssetTypes.ts';
 import type { POINode } from '../../types/map/poiTypes.ts';
 import { clampDirtyBounds } from '../utils/gridGeometryUtils.ts';
+import { isGroundDecalPrefab } from './canvasImageLoader.ts';
 import { resolvePoiLandmarksAndBuildings } from './canvasLandmarkRenderer.ts';
 import type { BuildMapBlitOptions } from './canvasTileRenderer.ts';
 import type { ContinentMapResult } from './continentGenerator.ts';
@@ -386,7 +387,7 @@ export function collectStandingDepthEntities(
         ...(prop.rotationDeg ? { rotationDeg: prop.rotationDeg } : {})
       };
 
-      if (!prop.isManual && prop.prefabFile.startsWith('poke_cycling_lane_')) continue;
+      if (!prop.isManual && isGroundDecalPrefab(prop.prefabFile)) continue;
       if (
         prop.prefabFile === 'poke_cycling_lamp_left.png' ||
         prop.prefabFile === 'poke_cycling_lamp_right.png'

@@ -90,7 +90,7 @@ describe('mountainCliffEdgeAlphaIntegrity (Pattern C)', () => {
     for (const [, filenames] of byTile) {
       const faceIdx = filenames.findIndex((f) => f.includes('_face'));
       const wallIdx = filenames.findIndex(
-        (f) => f.startsWith('poke_cliff_') && (f.endsWith('_right.png') || f.endsWith('_left.png'))
+        (f) => f.startsWith('poke_cliff_') && /_(right|left|rock_corner_t[lr])\.png$/.test(f)
       );
       if (faceIdx !== -1 && wallIdx !== -1) {
         expect(faceIdx).toBeLessThan(wallIdx);

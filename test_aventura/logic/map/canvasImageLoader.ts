@@ -8,10 +8,33 @@
 
 import { logger } from '@/logic/utils/logger';
 
+import { CANVAS_TILE_SIZE } from '../../config/studioConstants.ts';
+import {
+  OFFICIAL_KANTO_GRID_WIDTH,
+  OFFICIAL_KANTO_TOTAL_TILES,
+  OFFICIAL_RASTER_TILE_KEY_PREFIX
+} from '../../data/map/officialKantoTileSemantics.ts';
 import type { AssetFlipFlags, AssetRotationDeg } from '../../types/map/canonicalAssetTypes.ts';
 import { getCanonicalAssetFlip, resolveCanonicalAssetUrl } from './canonicalAssetsRegistry.ts';
 
 export type CachedTileDrawable = HTMLImageElement | HTMLCanvasElement;
+
+const OFFICIAL_RASTER_URL: string = new URL(
+  '../../assets/raw/kanto_full_official.png',
+  import.meta.url
+).href;
+const OFFICIAL_RASTER_SOURCE_TILE_PX = 16;
+
+/**
+ * Props painted flat on the ground under everything standing: cycling lane stripes and official
+ * FireRed tiles cut from the raster (the backdrop margin continues FireRed forests with them).
+ */
+export function isGroundDecalPrefab(prefabFile: string): boolean {
+  return (
+    prefabFile.startsWith('poke_cycling_lane_') ||
+    prefabFile.startsWith(OFFICIAL_RASTER_TILE_KEY_PREFIX)
+  );
+}
 
 export const SPRITE_MIP_SCALES = ['quarter', 'eighth'] as const;
 export type SpriteMipScale = (typeof SPRITE_MIP_SCALES)[number];
@@ -249,6 +272,8 @@ async function loadTileImage(key: string): Promise<CachedTileDrawable | null> {
     return null;
   }
 
+  if (key.startsWith(OFFICIAL_RASTER_TILE_KEY_PREFIX)) return loadOfficialRasterTile(key);
+
   const {
     baseFile,
     flipX: adHocFlipX,
@@ -284,6 +309,36 @@ async function loadTileImage(key: string): Promise<CachedTileDrawable | null> {
 
   imageCache.set(key, drawable);
   return drawable;
+}
+
+/** Cuts one 16x16 tile out of the official raster (loaded once) and scales it to a 2x canvas. */
+async function loadOfficialRasterTile(key: string): Promise<CachedTileDrawable | null> {
+  const index = Number(key.slice(OFFICIAL_RASTER_TILE_KEY_PREFIX.length));
+  if (!Number.isInteger(index) || index < 0 || index >= OFFICIAL_KANTO_TOTAL_TILES) {
+    logger.error('CanvasTileRenderer', `Invalid official raster tile key ${key}`);
+    return null;
+  }
+  const raster = await loadBaseImageByUrl(OFFICIAL_RASTER_URL, 'kanto_full_official.png');
+  if (!raster || typeof document === 'undefined') return null;
+  const canvas = document.createElement('canvas');
+  canvas.width = CANVAS_TILE_SIZE;
+  canvas.height = CANVAS_TILE_SIZE;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return null;
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(
+    raster,
+    (index % OFFICIAL_KANTO_GRID_WIDTH) * OFFICIAL_RASTER_SOURCE_TILE_PX,
+    Math.floor(index / OFFICIAL_KANTO_GRID_WIDTH) * OFFICIAL_RASTER_SOURCE_TILE_PX,
+    OFFICIAL_RASTER_SOURCE_TILE_PX,
+    OFFICIAL_RASTER_SOURCE_TILE_PX,
+    CANVAS_ORIGIN_PX,
+    CANVAS_ORIGIN_PX,
+    CANVAS_TILE_SIZE,
+    CANVAS_TILE_SIZE
+  );
+  imageCache.set(key, canvas);
+  return canvas;
 }
 
 /**

@@ -24,6 +24,7 @@ import {
   OFFICIAL_KANTO_GRID_WIDTH,
   OFFICIAL_KANTO_TOTAL_TILES,
   OFFICIAL_TILE_MATERIAL_CODES,
+  OFFICIAL_RASTER_TILE_KEY_PREFIX,
   OFFICIAL_TILE_SEMANTIC_CODES
 } from '../../data/map/officialKantoTileSemantics.ts';
 import { ChunkedMapViewportEngine } from '../../logic/map/canvasChunkedViewport.ts';
@@ -37,6 +38,7 @@ import {
   STITCH_KEEP_BAND_TILES,
   computeGridChebyshevDistance
 } from '../../logic/map/officialKantoStitchMask.ts';
+import { readOfficialTerraceLevels } from '../../logic/map/officialKantoTerraceLevels.ts';
 import { compileOfficialKantoWorld } from '../../logic/map/officialRasterWorldCompiler.ts';
 
 const GRID_BIN_PATH = resolve(
@@ -61,8 +63,11 @@ const readTileIds = (): Uint16Array => {
 };
 /** Interior tiles at least this far from the world frame are untouched by coast synthesis. */
 const INTERIOR_FRAME_DIST = 40 as const;
-/** The regenerated filler mixes landscapes: neither all mountain nor all lowland. */
-const MIN_REGENERATED_MOUNTAIN_SHARE = 0.2 as const;
+/**
+ * The regenerated filler mixes landscapes: neither all mountain nor all lowland. Wall
+ * rectification trims stair-stepped edges, so the floor leaves room below the ~20% it lands on.
+ */
+const MIN_REGENERATED_MOUNTAIN_SHARE = 0.15 as const;
 const MAX_REGENERATED_MOUNTAIN_SHARE = 0.8 as const;
 /**
  * Kept mountain seam tiles are always plain plateau (no official cliff is ever cut). Forest edges
@@ -81,9 +86,13 @@ const TREE_SPRITE_SIZES: ReadonlyMap<string, readonly [number, number]> = new Ma
 ]);
 /** Boulders keep more than this Chebyshev distance from each other (no rows of rocks). */
 const MIN_BOULDER_GAP_TILES = 5 as const;
+/** Continent Studio's maritime cordon rock (a water prop, not a land boulder). */
+const SEA_ROCK_PREFAB = 'poke_water_rocks_calm.png' as const;
 /** Engine plateau may touch water only this close to a kept official mountain (the seam). */
 /** Floor band (tiles) every engine terrace keeps from the next drop. */
 const TERRACE_FLOOR_TILES = 3;
+/** FireRed's dense forest pattern (2x2 lattice block). */
+const DENSE_FOREST_TILES: ReadonlySet<number> = new Set([0, 1, 18, 19]);
 const SEAM_PLATEAU_TILES = 2 as const;
 /** Share of the ocean margin the continued land covers (west, north and east shores). */
 const MIN_MARGIN_LAND_SHARE = 0.1 as const;
@@ -96,6 +105,20 @@ const SUMMIT_RUBBLE_FILES: ReadonlySet<string> = new Set([
 const SAMPLE_MOUNTAIN_TILE = { x: 31, y: 0 } as const;
 const SAMPLE_FOREST_TILE = { x: 0, y: 0 } as const;
 const SAMPLE_OCEAN_TILE = { x: 397, y: 0 } as const;
+/** World tile inside the Indigo Plateau forest, used to walk west and north out of the frame. */
+const INDIGO_PLATEAU_FRAME_TILE = { x: 10, y: 10 } as const;
+/** First tier above the base plateau. */
+const UPPER_TERRACE_TIER = 2 as const;
+/** Highest tier the mountain engine draws. */
+const MAX_ENGINE_TIER = 4 as const;
+/** Engine tiles this close to a kept FireRed terrace follow its floor instead of the floor band. */
+const PINNED_TERRACE_REACH_TILES = 8 as const;
+const CARDINAL_NEIGHBORS: readonly (readonly [number, number])[] = [
+  [1, 0],
+  [-1, 0],
+  [0, 1],
+  [0, -1]
+];
 const W = OFFICIAL_KANTO_GRID_WIDTH;
 const H = OFFICIAL_KANTO_GRID_HEIGHT;
 const M = OFFICIAL_KANTO_OCEAN_MARGIN_TILES;
@@ -273,25 +296,35 @@ describe('Official Kanto organic ocean backdrop synthesis', () => {
     expect(marginMountain).toBeGreaterThan(0);
   });
 
-  it('keeps the plateau at the original level across the seam', () => {
+  it('continues every kept FireRed terrace at its own floor across the seam and the frame', () => {
     const heightmap = filler.backdrop.continent.heightmap;
-    for (let y = 1; y < H - 1; y++) {
-      for (let x = 1; x < W - 1; x++) {
+    const levels = readOfficialTerraceLevels({ tileIds, materials: materialBytes }).levels;
+    const remap = filler.backdrop.rasterTileRemap;
+    let contacts = 0;
+    let upperFloorContacts = 0;
+    for (let y = 0; y < H; y++) {
+      for (let x = 0; x < W; x++) {
         const idx = y * W + x;
-        if (filler.preservationMask[idx] !== 1) continue;
+        if (remap[idx] !== idx) continue;
         if (materialBytes[idx] !== OFFICIAL_TILE_MATERIAL_CODES.mountain) continue;
-        const touchesErased = [idx - 1, idx + 1, idx - W, idx + W].some(
-          (n) => filler.preservationMask[n] === 0
-        );
-        if (!touchesErased) continue;
-        expect(heightmap[y + M]![x + M], `seam plateau (${x},${y})`).toBe(1);
-        for (const n of [idx - 1, idx + 1, idx - W, idx + W]) {
-          if (filler.preservationMask[n] !== 0) continue;
-          // Never a stacked cliff against the kept rim (lowland junctions may sit at 0).
-          expect(heightmap[Math.floor(n / W) + M]![(n % W) + M]).toBeLessThanOrEqual(1);
+        const floor = Math.min(MAX_ENGINE_TIER, Math.max(1, levels[idx]!));
+        for (const [dx, dy] of CARDINAL_NEIGHBORS) {
+          const nx = x + dx;
+          const ny = y + dy;
+          const inside = nx >= 0 && ny >= 0 && nx < W && ny < H;
+          if (inside && remap[ny * W + nx] === ny * W + nx) continue;
+          const engine = heightmap[ny + M]![nx + M]!;
+          if (engine === 0) continue;
+          // The engine mountain touching a kept terrace stands on that terrace's floor: a
+          // mismatch here is a terrace edge that neither FireRed nor the engine draws.
+          expect(engine, `floor across the seam at (${x},${y})`).toBe(floor);
+          contacts += 1;
+          if (floor >= 2) upperFloorContacts += 1;
         }
       }
     }
+    expect(contacts).toBeGreaterThan(0);
+    expect(upperFloorContacts).toBeGreaterThan(0);
   });
 
   it('hides procedural summit boulders on the FireRed-faithful backdrop plateaus', () => {
@@ -442,13 +475,26 @@ describe('Official Kanto organic filler placement rules (nothing overlaps)', () 
     }
   });
 
+  it('rings the engine coast with Continent Studio sea rocks standing in engine water', () => {
+    const seaRocks = props.filter((p) => p.prefabFile === SEA_ROCK_PREFAB);
+    expect(seaRocks.length).toBeGreaterThan(100);
+    for (const rock of seaRocks) {
+      expect(isWater(rock.x, rock.y), `sea rock on land (${rock.x - M},${rock.y - M})`).toBe(true);
+      const wx = rock.x - M;
+      const wy = rock.y - M;
+      const inWorld = wx >= 0 && wy >= 0 && wx < 410 && wy < 400;
+      const onFireRedTile = inWorld && filler.backdrop.rasterTileRemap[wy * 410 + wx]! >= 0;
+      expect(onFireRedTile, `sea rock over a FireRed tile (${wx},${wy})`).toBe(false);
+    }
+  });
+
   it('keeps props off trees, boulders apart and off the waterline', () => {
     const drawn = new Set<number>();
     for (const t of trees) {
       if (t.height < TREE_TRUNK_ROWS) continue;
       for (const y of drawnRows(t)) for (let x = t.x; x < t.x + t.width; x++) drawn.add(y * bw + x);
     }
-    const boulders = props.filter((p) => p.type === 'boulder');
+    const boulders = props.filter((p) => p.type === 'boulder' && p.prefabFile !== SEA_ROCK_PREFAB);
     for (const p of props) {
       expect(drawn.has(p.y * bw + p.x), `${p.type} under a tree at (${p.x - M},${p.y - M})`).toBe(
         false
@@ -513,19 +559,175 @@ describe('Official Kanto organic filler placement rules (nothing overlaps)', () 
     }
   });
 
-  it('terraces engine mountains Game Freak style: single steps, wide floors, several tiers', () => {
+  it('keeps the beach terrain under drawn FireRed land as grass, so sand joints round', () => {
+    const remap = filler.backdrop.rasterTileRemap;
+    for (let y = 0; y < H; y++) {
+      for (let x = 0; x < W; x++) {
+        const src = remap[y * W + x]!;
+        if (src < 0 || materialBytes[src] === OFFICIAL_TILE_MATERIAL_CODES.water) continue;
+        expect(terrain[y + M]![x + M], `sand under FireRed land at (${x},${y})`).not.toBe('sand');
+      }
+    }
+  });
+
+  it('never leaves a sand tile with grass and water on its sides (no rounded piece exists)', () => {
     const heightmap = filler.backdrop.continent.heightmap;
-    const tiers = new Set<number>();
+    const sides = [
+      [0, -1],
+      [0, 1],
+      [-1, 0],
+      [1, 0]
+    ] as const;
+    for (let y = 1; y < H + 2 * M - 1; y++) {
+      for (let x = 1; x < bw - 1; x++) {
+        if (terrain[y]![x] !== 'sand') continue;
+        const grass = sides.some(
+          ([dx, dy]) => terrain[y + dy]![x + dx] === 'grass' && heightmap[y + dy]![x + dx] === 0
+        );
+        const water = sides.some(([dx, dy]) => isWater(x + dx, y + dy));
+        expect(grass && water, `cut sand joint at (${x - M},${y - M})`).toBe(false);
+      }
+    }
+  });
+
+  it('continues the frame forest only over FireRed forest actually drawn at the frame', () => {
+    const remap = filler.backdrop.rasterTileRemap;
+    for (const p of props) {
+      if (!p.prefabFile.startsWith(OFFICIAL_RASTER_TILE_KEY_PREFIX)) continue;
+      const wx = Math.min(W - 1, Math.max(0, p.x - M));
+      const wy = Math.min(H - 1, Math.max(0, p.y - M));
+      const touchesFrame = Math.abs(wx - (p.x - M)) + Math.abs(wy - (p.y - M)) === 1;
+      if (!touchesFrame) continue;
+      expect(remap[wy * W + wx], `frame piece hanging over a clearing at (${wx},${wy})`).not.toBe(
+        -1
+      );
+    }
+  });
+
+  it('continues every FireRed forest wall cut by the world frame into the margin', () => {
+    const covered = new Uint8Array(bw * (H + 2 * M));
+    for (const t of trees) {
+      for (const y of drawnRows(t)) {
+        for (let x = t.x; x < t.x + t.width; x++) covered[y * bw + x] = 1;
+      }
+    }
+    for (const p of props) {
+      if (p.prefabFile.startsWith(OFFICIAL_RASTER_TILE_KEY_PREFIX)) covered[p.y * bw + p.x] = 1;
+    }
+    const drawnDense = (x: number, y: number): boolean => {
+      if (x < 0 || y < 0 || x >= W || y >= H) return false;
+      const src = filler.backdrop.rasterTileRemap[y * W + x]!;
+      return src >= 0 && DENSE_FOREST_TILES.has(tileIds[src]!);
+    };
+    // [frame tile, margin tile just outside it, step along the frame]
+    const frames: [number, number, number, number, number, number][] = [];
+    for (let x = 0; x < W; x++) {
+      frames.push([x, 0, x, -1, 1, 0], [x, H - 1, x, H, 1, 0]);
+    }
+    for (let y = 0; y < H; y++) {
+      frames.push([0, y, -1, y, 0, 1], [W - 1, y, W, y, 0, 1]);
+    }
+    let walls = 0;
+    for (const [fx, fy, mx, my, sx, sy] of frames) {
+      if (!drawnDense(fx, fy)) continue;
+      walls++;
+      // The last tile of a wall (its neighbour along the frame is not dense) may end there.
+      const wallEnd = !drawnDense(fx - sx, fy - sy) || !drawnDense(fx + sx, fy + sy);
+      if (wallEnd) continue;
+      expect(covered[(my + M) * bw + mx + M], `forest cut by the frame at (${fx},${fy})`).toBe(1);
+    }
+    expect(walls).toBeGreaterThan(0);
+  });
+
+  it('draws no engine mountain one tile thick and no one-tile knob on an upper terrace', () => {
+    const heightmap = filler.backdrop.continent.heightmap;
+    const remap = filler.backdrop.rasterTileRemap;
+    const isKept = (bx: number, by: number): boolean => {
+      const x = bx - M;
+      const y = by - M;
+      if (x < 0 || y < 0 || x >= W || y >= H) return false;
+      return remap[y * W + x] === y * W + x;
+    };
     for (let y = 1; y < heightmap.length - 1; y++) {
       for (let x = 1; x < bw - 1; x++) {
         const h = heightmap[y]![x]!;
+        if (h === 0 || isKept(x, y)) continue;
+        const west = heightmap[y]![x - 1]!;
+        const east = heightmap[y]![x + 1]!;
+        const north = heightmap[y - 1]![x]!;
+        const south = heightmap[y + 1]![x]!;
+        const where = `(${x - M},${y - M})`;
+        // A thread: open ground on both sides (kept FireRed tiles draw their own rock).
+        const openRow = west === 0 && east === 0 && !isKept(x - 1, y) && !isKept(x + 1, y);
+        const openColumn = north === 0 && south === 0 && !isKept(x, y - 1) && !isKept(x, y + 1);
+        expect(openRow || openColumn, `mountain thread at ${where}`).toBe(false);
+        if (h < UPPER_TERRACE_TIER) continue;
+        expect(west < h && east < h, `terrace knob at ${where}`).toBe(false);
+        expect(north < h && south < h, `terrace knob at ${where}`).toBe(false);
+      }
+    }
+  });
+
+  it('closes the Indigo Plateau with its own cliffs past the world frame', () => {
+    const heightmap = filler.backdrop.continent.heightmap;
+    // The League stands on grass on top of a terrace: west and north of it the margin keeps that
+    // floor at the frame and steps down one level at a time to the ground.
+    for (const [dx, dy] of [
+      [-1, 0],
+      [0, -1]
+    ] as const) {
+      const floors: number[] = [];
+      for (let step = 1; step <= M; step++) {
+        const x = INDIGO_PLATEAU_FRAME_TILE.x * (dx === 0 ? 1 : 0) + dx * step;
+        const y = INDIGO_PLATEAU_FRAME_TILE.y * (dy === 0 ? 1 : 0) + dy * step;
+        floors.push(heightmap[y + M]![x + M]!);
+      }
+      expect(floors[0]).toBeGreaterThanOrEqual(UPPER_TERRACE_TIER + 1);
+      expect(floors).toContain(0);
+      const ground = floors.indexOf(0);
+      for (let i = 1; i <= ground; i++) {
+        expect(floors[i - 1]! - floors[i]!, `drop ${i} tiles out`).toBeGreaterThanOrEqual(0);
+        expect(floors[i - 1]! - floors[i]!, `drop ${i} tiles out`).toBeLessThanOrEqual(1);
+      }
+    }
+  });
+
+  it('terraces engine mountains Game Freak style: single steps, wide floors, several tiers', () => {
+    const heightmap = filler.backdrop.continent.heightmap;
+    const remap = filler.backdrop.rasterTileRemap;
+    const bh = heightmap.length;
+    /** Kept FireRed tile standing on a terrace (rock, or land on top of one): the raster draws it. */
+    const isKeptMountain = (bx: number, by: number): boolean => {
+      const x = bx - M;
+      const y = by - M;
+      if (x < 0 || y < 0 || x >= W || y >= H) return false;
+      const idx = y * W + x;
+      return remap[idx] === idx && heightmap[by]![bx]! > 0;
+    };
+    /** Engine mountain pinned to a FireRed floor (within reach of a kept terrace). */
+    const nearKeptMountain = (bx: number, by: number): boolean => {
+      for (let dy = -PINNED_TERRACE_REACH_TILES; dy <= PINNED_TERRACE_REACH_TILES; dy++) {
+        for (let dx = -PINNED_TERRACE_REACH_TILES; dx <= PINNED_TERRACE_REACH_TILES; dx++) {
+          if (isKeptMountain(bx + dx, by + dy)) return true;
+        }
+      }
+      return false;
+    };
+    const tiers = new Set<number>();
+    for (let y = 1; y < bh - 1; y++) {
+      for (let x = 1; x < bw - 1; x++) {
+        const h = heightmap[y]![x]!;
+        if (h < 2 || isKeptMountain(x, y)) continue;
         tiers.add(h);
-        if (h < 2) continue;
-        // Every upper tier sits on the tier below with a visible floor band around it.
-        for (let dy = -TERRACE_FLOOR_TILES; dy <= TERRACE_FLOOR_TILES; dy++) {
-          for (let dx = -TERRACE_FLOOR_TILES; dx <= TERRACE_FLOOR_TILES; dx++) {
+        const pinned = nearKeptMountain(x, y);
+        // Every upper tier sits on the tier below with a visible floor band around it; next to a
+        // kept FireRed terrace the band may shrink, but the drop is still one level per tile.
+        const band = pinned ? 1 : TERRACE_FLOOR_TILES;
+        for (let dy = -band; dy <= band; dy++) {
+          for (let dx = -band; dx <= band; dx++) {
             const n = heightmap[y + dy]?.[x + dx];
-            if (n === undefined) continue;
+            if (n === undefined || isKeptMountain(x + dx, y + dy)) continue;
+            if (pinned && n === 0) continue;
             expect(n, `cramped terrace at (${x - M},${y - M})`).toBeGreaterThanOrEqual(h - 1);
           }
         }

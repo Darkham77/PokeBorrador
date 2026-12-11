@@ -26,7 +26,10 @@ describe('mountainDiagonalStepAndCaveIntegrity', () => {
 
     const cell = resolveMountainAutotileCell(matrix, 1, 1, 'gray');
     expect(cell.role).toBe('edge_west');
-    expect(cell.primaryTile).toBe('poke_cliff_gray_rock_left.png');
+    // The wall starts right where the south face of (0, 0) ends: FireRed's wall-start piece.
+    expect(cell.primaryTile).toBe('poke_cliff_gray_rock_corner_tl.png');
+    const below = resolveMountainAutotileCell(matrix, 1, 2, 'gray');
+    expect(below.primaryTile).not.toBe('poke_cliff_gray_rock_corner_tl.png');
   });
 
   it('guarantees seed 42 resolves all reported mountain cliff seams and cave entrance integrity', () => {
@@ -53,8 +56,9 @@ describe('mountainDiagonalStepAndCaveIntegrity', () => {
         if (!cell) continue;
         const isBrown = cell.primaryTile.includes('_brown_');
         if (cell.role === 'edge_east') {
+          const startsUnderFace = (m[y - 1]?.[x + 1] ?? 0) >= cell.elevation;
           expect(cell.primaryTile).toBe(
-            isBrown ? 'poke_cliff_brown_rock_right.png' : 'poke_cliff_gray_rock_right.png'
+            `poke_cliff_${isBrown ? 'brown' : 'gray'}_${startsUnderFace ? 'rock_corner_tr' : 'rock_right'}.png`
           );
           const aboveEastProj = cd[y - 1]?.[x + 1]?.projectedFoot;
           const aboveOccupies =
@@ -64,8 +68,9 @@ describe('mountainDiagonalStepAndCaveIntegrity', () => {
           }
           eastCount++;
         } else if (cell.role === 'edge_west') {
+          const startsUnderFace = (m[y - 1]?.[x - 1] ?? 0) >= cell.elevation;
           expect(cell.primaryTile).toBe(
-            isBrown ? 'poke_cliff_brown_rock_left.png' : 'poke_cliff_gray_rock_left.png'
+            `poke_cliff_${isBrown ? 'brown' : 'gray'}_${startsUnderFace ? 'rock_corner_tl' : 'rock_left'}.png`
           );
           const aboveWestProj = cd[y - 1]?.[x - 1]?.projectedFoot;
           const aboveOccupies =

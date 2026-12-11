@@ -213,14 +213,14 @@ describe('mountainAutotileEngine', () => {
       const nwTier2 = tResult.cellDetails[2]?.[2];
       expect(nwTier2?.elevation).toBe(2);
       expect(nwTier2?.role).toBe('corner_outer_nw');
-      // Should use the rounded corner tile because all mountain borders mandate rounding
-      expect(nwTier2?.primaryTile).toBe('poke_cliff_brown_corner_tl.png');
+      // A terrace standing on rock uses FireRed's own rounded on-rock corner (rock behind the curve)
+      expect(nwTier2?.primaryTile).toBe('poke_cliff_brown_inner_tl.png');
 
       // South edge top at (2, 3) projects foot to (2, 4) which is elevation 1 (rock)
       const swTier2 = tResult.cellDetails[3]?.[2];
       expect(swTier2?.role).toBe('corner_outer_sw_top');
       expect(swTier2?.projectedFoot?.targetElev).toBe(1);
-      expect(swTier2?.projectedFoot?.tile).toBe('poke_cliff_brown_corner_bl.png');
+      expect(swTier2?.projectedFoot?.tile).toBe('poke_cliff_brown_inner_bl.png');
     });
   });
 
@@ -345,16 +345,19 @@ describe('mountainAutotileEngine', () => {
         for (const cell of row) {
           if (!cell) continue;
           const isBrown = cell.primaryTile.includes('_brown_');
+          const hm = continent.heightmap;
+          const north = hm[cell.y - 1]?.[cell.x] ?? 0;
           if (cell.role === 'corner_outer_nw') {
-            expect(cell.primaryTile).toBe(
-              isBrown ? 'poke_cliff_brown_corner_tl.png' : 'poke_cliff_gray_corner_tl.png'
-            );
+            // On grass: the see-through rounded corner. Standing on rock: FireRed's on-rock corner.
+            const piece =
+              north > 0 && (hm[cell.y]?.[cell.x - 1] ?? 0) > 0 ? 'inner_tl' : 'corner_tl';
+            expect(cell.primaryTile).toBe(`poke_cliff_${isBrown ? 'brown' : 'gray'}_${piece}.png`);
             if (isBrown) brownNwCount++;
             else grayNwCount++;
           } else if (cell.role === 'corner_outer_ne') {
-            expect(cell.primaryTile).toBe(
-              isBrown ? 'poke_cliff_brown_corner_tr.png' : 'poke_cliff_gray_corner_tr.png'
-            );
+            const piece =
+              north > 0 && (hm[cell.y]?.[cell.x + 1] ?? 0) > 0 ? 'inner_tr' : 'corner_tr';
+            expect(cell.primaryTile).toBe(`poke_cliff_${isBrown ? 'brown' : 'gray'}_${piece}.png`);
             if (isBrown) brownNeCount++;
             else grayNeCount++;
           }

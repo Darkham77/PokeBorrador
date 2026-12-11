@@ -25,6 +25,12 @@ export const BITMASK_2D_DIRECTIONS = {
   SE: 128
 } as const;
 
+const CARDINAL_DIRECTIONS_MASK =
+  BITMASK_2D_DIRECTIONS.N |
+  BITMASK_2D_DIRECTIONS.S |
+  BITMASK_2D_DIRECTIONS.W |
+  BITMASK_2D_DIRECTIONS.E;
+
 export type WaterAutotileRole =
   | 'center'
   | 'edge_north'
@@ -510,7 +516,13 @@ function resolveSandCellDetail(
       (neighbor === 'water' || neighbor === 'water_deep') && !(bridgeGrid && bridgeGrid[ny]?.[nx])
   );
 
-  if (waterMask !== 0) {
+  const grassMask = compute2DNeighborMask(matrix, x, y, (neighbor) => neighbor === 'grass');
+  // No piece rounds a grass side and a water corner at once. Water touching only a corner while
+  // grass lies on a side (a beach meeting a grass-banked shore) keeps the rounded grass edge:
+  // the hard straight seam is the far more visible defect.
+  const waterOnCorner =
+    (waterMask & CARDINAL_DIRECTIONS_MASK) === 0 && (grassMask & CARDINAL_DIRECTIONS_MASK) !== 0;
+  if (waterMask !== 0 && !waterOnCorner) {
     const { role, innerOverlays } = classify2DAutotileRole(waterMask);
     const primaryTile = getTileForRole(CANONICAL_SAND_OCEAN_SHORE_BRUSH, role);
     const overlayTiles = innerOverlays.map((r) =>
@@ -534,7 +546,6 @@ function resolveSandCellDetail(
     };
   }
 
-  const grassMask = compute2DNeighborMask(matrix, x, y, (neighbor) => neighbor === 'grass');
   const { role, innerOverlays } = classify2DAutotileRole(grassMask);
   const primaryTile = getTileForRole(CANONICAL_SAND_BEACH_BRUSH, role);
   const overlayTiles = innerOverlays.map((r) => getTileForRole(CANONICAL_SAND_BEACH_BRUSH, r));
