@@ -41,7 +41,12 @@ export default defineAuditConfig({
       { glob: 'docs/**/*.html', reason: 'Legacy architecture test harnesses and visualizers' },
       { glob: 'docs/**/*.txt', reason: 'Historical git blame notes' },
       { glob: 'docs/**/*.docx', reason: 'Binary specification documents' },
-      { glob: 'test_aventura/docs/**/*.docx', reason: 'Binary game design proposal documents' }
+      { glob: 'test_aventura/docs/**/*.docx', reason: 'Binary game design proposal documents' },
+      {
+        glob: 'test_aventura/data/map/official_kanto/*.bin',
+        reason:
+          'Compiled FireRed Kanto binary raster grid, material, and tile-id tables verified by officialKantoWorld.test.ts'
+      }
     ],
     acknowledgedDegradations: [
       {

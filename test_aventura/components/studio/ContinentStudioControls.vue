@@ -72,7 +72,7 @@ function handleSliderChange(): void {
       <label class="section-label">Modo de Visualización</label>
       <div class="mode-toggle-group">
         <button
-          id="btn-display-tiles"
+          id="btn-controls-display-tiles"
           type="button"
           class="mode-btn"
           :class="{ active: store.displayMode === 'tiles_only' }"
@@ -81,7 +81,7 @@ function handleSliderChange(): void {
           Tiles GBA
         </button>
         <button
-          id="btn-display-hybrid"
+          id="btn-controls-display-hybrid"
           type="button"
           class="mode-btn"
           :class="{ active: store.displayMode === 'hybrid' }"
@@ -90,7 +90,7 @@ function handleSliderChange(): void {
           Híbrido
         </button>
         <button
-          id="btn-display-boxes"
+          id="btn-controls-display-boxes"
           type="button"
           class="mode-btn"
           :class="{ active: store.displayMode === 'boxes_only' }"

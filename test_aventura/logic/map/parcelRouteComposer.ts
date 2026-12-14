@@ -709,25 +709,39 @@ function placeRouteBoulderOutcrops(
   rng: () => number
 ): void {
   let placedRocks = 0;
-  for (let ry = innerMinY; ry <= innerMaxY && placedRocks < maxRocks; ry += 3) {
-    for (let rx = innerMinX; rx <= innerMaxX && placedRocks < maxRocks; rx += 4) {
-      if (rng() > MOUNTAIN_PASS_ROCK_SKIP_PROB) continue;
-      if (!board.canClaimOpenGrass(rx, ry, 1, 1)) continue;
-      if (hasAnyOwnerInRect(board, rx - 2, rx + 2, ry - 2, ry + 2, 'mountain_stair')) continue;
-      const touchesRoad =
-        board.getOwner(rx - 1, ry) === 'road' ||
-        board.getOwner(rx + 1, ry) === 'road' ||
-        board.getOwner(rx, ry - 1) === 'road' ||
-        board.getOwner(rx, ry + 1) === 'road';
-      if (touchesRoad) continue;
-      if (board.tryClaimProp(rx, ry, 1, 1, 0, 'prop', ROUTE_DECOR_ALLOWED)) {
-        wildernessProps.push({
-          type: 'boulder',
-          x: rx,
-          y: ry,
-          prefabFile: MOSSY_ROCK_FILES[placedRocks % MOSSY_ROCK_FILES.length]!
-        });
-        placedRocks++;
+  const placedRockKeys = new Set<string>();
+  for (const [stepY, stepX, useSkip] of [
+    [3, 4, true],
+    [2, 3, false],
+    [1, 1, false]
+  ] as const) {
+    for (let ry = innerMinY; ry <= innerMaxY && placedRocks < maxRocks; ry += stepY) {
+      for (let rx = innerMinX; rx <= innerMaxX && placedRocks < maxRocks; rx += stepX) {
+        if (useSkip && rng() > MOUNTAIN_PASS_ROCK_SKIP_PROB) continue;
+        if (!board.canClaimOpenGrass(rx, ry, 1, 1)) continue;
+        if (hasAnyOwnerInRect(board, rx - 2, rx + 2, ry - 2, ry + 2, 'mountain_stair')) continue;
+        const adjacentRock =
+          placedRockKeys.has(`${rx - 1}_${ry}`) ||
+          placedRockKeys.has(`${rx + 1}_${ry}`) ||
+          placedRockKeys.has(`${rx}_${ry - 1}`) ||
+          placedRockKeys.has(`${rx}_${ry + 1}`);
+        if (adjacentRock) continue;
+        const touchesRoad =
+          board.getOwner(rx - 1, ry) === 'road' ||
+          board.getOwner(rx + 1, ry) === 'road' ||
+          board.getOwner(rx, ry - 1) === 'road' ||
+          board.getOwner(rx, ry + 1) === 'road';
+        if (touchesRoad) continue;
+        if (board.tryClaimProp(rx, ry, 1, 1, 0, 'prop', ROUTE_DECOR_ALLOWED)) {
+          wildernessProps.push({
+            type: 'boulder',
+            x: rx,
+            y: ry,
+            prefabFile: MOSSY_ROCK_FILES[placedRocks % MOSSY_ROCK_FILES.length]!
+          });
+          placedRockKeys.add(`${rx}_${ry}`);
+          placedRocks++;
+        }
       }
     }
   }
@@ -882,13 +896,19 @@ function decorateSegmentByPersonality(
     }
   } else if (spec.personality === 'mountain_pass' || spec.personality === 'river_crossing') {
     // Place authentic FireRed mossy boulders along mountain/river edges (never blocking paths!)
+    const isLargeRoute = spec.segments.reduce((acc, s) => acc + s.w * s.h, 0) >= 480;
+    const largeRouteMinRocks = 10 as const;
     placeRouteBoulderOutcrops(
       board,
-      innerMinX,
-      innerMaxX,
-      innerMinY,
-      innerMaxY,
-      isWideRoute ? WIDE_ROUTE_MOUNTAIN_ROCKS : COMPACT_ROUTE_MOUNTAIN_ROCKS,
+      isLargeRoute ? seg.x + 1 : innerMinX,
+      isLargeRoute ? seg.x + seg.w - 2 : innerMaxX,
+      isLargeRoute ? seg.y + 1 : innerMinY,
+      isLargeRoute ? seg.y + seg.h - 2 : innerMaxY,
+      isLargeRoute
+        ? largeRouteMinRocks
+        : isWideRoute
+          ? WIDE_ROUTE_MOUNTAIN_ROCKS
+          : COMPACT_ROUTE_MOUNTAIN_ROCKS,
       wildernessProps,
       rng
     );

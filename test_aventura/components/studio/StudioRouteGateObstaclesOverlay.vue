@@ -9,7 +9,7 @@
  * exact integer tile `(x, y)` saved verbatim to `RouteEdge.gate.obstaclePosition`.
  */
 
-import { computed, onUnmounted, ref } from 'vue';
+import { computed, onDeactivated, onUnmounted, ref } from 'vue';
 
 import { CANVAS_TILE_SIZE } from '../../config/studioConstants.ts';
 import {
@@ -41,25 +41,16 @@ const draggingObstacle = ref<StudioGateObstacle | null>(null);
 const dragPreviewTile = ref<GridPoint2D | null>(null);
 let activePointerId: number | null = null;
 
-const renderedObstacles = computed(() =>
+const baseObstacles = computed(() =>
   resolveStudioRouteGateObstacles(store.routes, store.pois)
     .map((obs) => {
-      const isDragging = draggingObstacle.value?.id === obs.id && dragPreviewTile.value !== null;
-      const gridX = isDragging ? dragPreviewTile.value!.x : obs.gridX;
-      const gridY = isDragging ? dragPreviewTile.value!.y : obs.gridY;
       const footOffset = obs.trainerSkinId || obs.prefabFile.startsWith('npc_') ? 8 : 0;
       const skinFrame = obs.trainerSkinId ? resolvePlayerSkinPreviewFrame(obs.trainerSkinId) : null;
-      const isInsideStructure = isDragging
-        ? isObstacleInsideStructure(gridX, gridY, store.pois)
-        : obs.isInsideStructure;
       return {
         ...obs,
-        gridX,
-        gridY,
-        pixelX: gridX * CANVAS_TILE_SIZE + HALF_TILE_PX,
-        pixelY: gridY * CANVAS_TILE_SIZE + HALF_TILE_PX - footOffset,
-        isInsideStructure,
-        isDragging,
+        footOffset,
+        pixelX: obs.gridX * CANVAS_TILE_SIZE + HALF_TILE_PX,
+        pixelY: obs.gridY * CANVAS_TILE_SIZE + HALF_TILE_PX - footOffset,
         spriteUrl: resolveCanonicalAssetUrl(obs.prefabFile) ?? '',
         skinSheetUrl: skinFrame?.sheetUrl ?? '',
         skinImgStyle: skinFrame ? buildSpritesheetImgStyle(skinFrame) : null
@@ -67,6 +58,30 @@ const renderedObstacles = computed(() =>
     })
     .filter((obs) => obs.skinSheetUrl.length > 0 || obs.spriteUrl.length > 0)
 );
+
+const renderedObstacles = computed(() => {
+  const dragging = draggingObstacle.value;
+  const preview = dragPreviewTile.value;
+  if (!dragging || !preview) {
+    return baseObstacles.value.map((obs) => ({ ...obs, isDragging: false }));
+  }
+  return baseObstacles.value.map((obs) => {
+    if (obs.id !== dragging.id) {
+      return { ...obs, isDragging: false };
+    }
+    const gridX = preview.x;
+    const gridY = preview.y;
+    return {
+      ...obs,
+      gridX,
+      gridY,
+      pixelX: gridX * CANVAS_TILE_SIZE + HALF_TILE_PX,
+      pixelY: gridY * CANVAS_TILE_SIZE + HALF_TILE_PX - obs.footOffset,
+      isInsideStructure: isObstacleInsideStructure(gridX, gridY, store.pois),
+      isDragging: true
+    };
+  });
+});
 
 function cleanupWindowListeners(): void {
   globalThis.removeEventListener('pointermove', onWindowPointerMove);
@@ -78,6 +93,8 @@ function onWindowPointerMove(e: PointerEvent): void {
   if (activePointerId === null || e.pointerId !== activePointerId) return;
   const tile = props.resolveTileFromClient(e.clientX, e.clientY);
   if (tile) {
+    const prev = dragPreviewTile.value;
+    if (prev && prev.x === tile.x && prev.y === tile.y) return;
     dragPreviewTile.value = tile;
   }
 }
@@ -150,6 +167,13 @@ function handleObstaclePointerDown(e: PointerEvent, obs: StudioGateObstacle): vo
   globalThis.addEventListener('pointerup', onWindowPointerUp);
   globalThis.addEventListener('pointercancel', onWindowPointerCancel);
 }
+
+onDeactivated(() => {
+  cleanupWindowListeners();
+  activePointerId = null;
+  draggingObstacle.value = null;
+  dragPreviewTile.value = null;
+});
 
 onUnmounted(() => {
   cleanupWindowListeners();

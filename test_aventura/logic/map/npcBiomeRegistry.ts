@@ -57,6 +57,7 @@ export interface NpcArchetypeProfile {
   readonly biomeWeights: Readonly<Record<MacroBiome, number>>;
   readonly routePersonalityWeights: Readonly<Partial<Record<RoutePersonality, number>>>;
   readonly requiresWaterFacing: boolean;
+  readonly requiresMountainProximity?: boolean;
   readonly mountainAffinityBonus: number;
 }
 
@@ -113,6 +114,7 @@ export const NPC_ARCHETYPE_REGISTRY: Readonly<Record<WorldNpcArchetype, NpcArche
       cascading_ledges: REGISTRY_WEIGHTS.high
     },
     requiresWaterFacing: false,
+    requiresMountainProximity: true,
     mountainAffinityBonus: REGISTRY_WEIGHTS.high
   },
   bug_catcher: {
@@ -131,6 +133,7 @@ export const NPC_ARCHETYPE_REGISTRY: Readonly<Record<WorldNpcArchetype, NpcArche
       classic_meadow: REGISTRY_WEIGHTS.neutral
     },
     requiresWaterFacing: false,
+    requiresMountainProximity: true,
     mountainAffinityBonus: REGISTRY_WEIGHTS.zero
   },
   biker: {
@@ -147,6 +150,7 @@ export const NPC_ARCHETYPE_REGISTRY: Readonly<Record<WorldNpcArchetype, NpcArche
       coastal_breeze: REGISTRY_WEIGHTS.dominant
     },
     requiresWaterFacing: false,
+    requiresMountainProximity: true,
     mountainAffinityBonus: REGISTRY_WEIGHTS.zero
   },
   sailor: {
@@ -164,6 +168,7 @@ export const NPC_ARCHETYPE_REGISTRY: Readonly<Record<WorldNpcArchetype, NpcArche
       river_crossing: REGISTRY_WEIGHTS.favored
     },
     requiresWaterFacing: false,
+    requiresMountainProximity: true,
     mountainAffinityBonus: REGISTRY_WEIGHTS.zero
   },
   swimmer: {
@@ -199,6 +204,7 @@ export const NPC_ARCHETYPE_REGISTRY: Readonly<Record<WorldNpcArchetype, NpcArche
       classic_meadow: REGISTRY_WEIGHTS.favored
     },
     requiresWaterFacing: false,
+    requiresMountainProximity: true,
     mountainAffinityBonus: REGISTRY_WEIGHTS.medium
   },
   picnicker: {
@@ -217,6 +223,7 @@ export const NPC_ARCHETYPE_REGISTRY: Readonly<Record<WorldNpcArchetype, NpcArche
       river_crossing: REGISTRY_WEIGHTS.favored
     },
     requiresWaterFacing: false,
+    requiresMountainProximity: true,
     mountainAffinityBonus: REGISTRY_WEIGHTS.zero
   },
   blackbelt: {
@@ -234,6 +241,7 @@ export const NPC_ARCHETYPE_REGISTRY: Readonly<Record<WorldNpcArchetype, NpcArche
       cascading_ledges: REGISTRY_WEIGHTS.favored
     },
     requiresWaterFacing: false,
+    requiresMountainProximity: true,
     mountainAffinityBonus: REGISTRY_WEIGHTS.favored
   },
   ace_trainer: {
@@ -251,6 +259,7 @@ export const NPC_ARCHETYPE_REGISTRY: Readonly<Record<WorldNpcArchetype, NpcArche
       cascading_ledges: REGISTRY_WEIGHTS.favored
     },
     requiresWaterFacing: false,
+    requiresMountainProximity: true,
     mountainAffinityBonus: REGISTRY_WEIGHTS.neutral
   },
   youngster: {
@@ -269,6 +278,7 @@ export const NPC_ARCHETYPE_REGISTRY: Readonly<Record<WorldNpcArchetype, NpcArche
       coastal_breeze: REGISTRY_WEIGHTS.neutral
     },
     requiresWaterFacing: false,
+    requiresMountainProximity: true,
     mountainAffinityBonus: REGISTRY_WEIGHTS.zero
   },
   lass: {
@@ -287,6 +297,7 @@ export const NPC_ARCHETYPE_REGISTRY: Readonly<Record<WorldNpcArchetype, NpcArche
       coastal_breeze: REGISTRY_WEIGHTS.favored
     },
     requiresWaterFacing: false,
+    requiresMountainProximity: true,
     mountainAffinityBonus: REGISTRY_WEIGHTS.zero
   },
   scientist: {
@@ -301,6 +312,7 @@ export const NPC_ARCHETYPE_REGISTRY: Readonly<Record<WorldNpcArchetype, NpcArche
     },
     routePersonalityWeights: {},
     requiresWaterFacing: false,
+    requiresMountainProximity: true,
     mountainAffinityBonus: REGISTRY_WEIGHTS.zero
   },
   pokemon_companion: {
@@ -315,6 +327,7 @@ export const NPC_ARCHETYPE_REGISTRY: Readonly<Record<WorldNpcArchetype, NpcArche
     },
     routePersonalityWeights: {},
     requiresWaterFacing: false,
+    requiresMountainProximity: true,
     mountainAffinityBonus: REGISTRY_WEIGHTS.zero
   }
 } as const;
@@ -387,6 +400,9 @@ function computeCandidateWeight(
   context: NpcBiomeSelectionContext
 ): number {
   if (profile.requiresWaterFacing && !context.hasWaterFacing) {
+    return REGISTRY_WEIGHTS.zero;
+  }
+  if (profile.requiresMountainProximity && !context.nearMountain) {
     return REGISTRY_WEIGHTS.zero;
   }
 

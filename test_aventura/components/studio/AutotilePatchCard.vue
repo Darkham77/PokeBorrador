@@ -10,7 +10,11 @@
 import { ref, computed, watch, onMounted, useTemplateRef } from 'vue';
 
 import { CANVAS_TILE_SIZE } from '../../config/studioConstants.ts';
-import { preloadTileImages, getImageCache } from '../../logic/map/canvasImageLoader.ts';
+import {
+  areAllTileImagesCached,
+  getImageCache,
+  preloadTileImages
+} from '../../logic/map/canvasImageLoader.ts';
 import type { RealContinentPatch, ResolvedPatchCell } from '../../types/map/autotileStudioTypes.ts';
 
 const props = defineProps<{
@@ -102,9 +106,11 @@ async function drawPatch(): Promise<void> {
   if (!canvas) return;
 
   const instructions = props.patch.instructions ?? [];
-  const filenames = instructions.map((i) => i.filename);
-  if (filenames.length > 0) {
-    await preloadTileImages(filenames);
+  if (instructions.length > 0) {
+    const filenames = instructions.map((i) => i.filename);
+    if (!areAllTileImagesCached(filenames)) {
+      await preloadTileImages(filenames);
+    }
   }
 
   if (drawToken.value !== token || canvasRef.value !== canvas) return;
@@ -133,17 +139,15 @@ onMounted(() => {
 });
 
 watch(
-  () => [props.patch, gridSizePx.value],
+  () => [props.patch.id, gridSizePx.value] as const,
   () => {
-    drawPatch();
-  },
-  { deep: true }
+    void drawPatch();
+  }
 );
 </script>
 
 <template>
   <div
-    v-gsap-hover
     class="real-patch-card"
     :class="{ 'has-errors': flaggedCountInPatch > 0 }"
     :data-patch-id="patch.id"
@@ -256,6 +260,8 @@ watch(
   background: Rgb(15 23 42 / 95%);
   user-select: none;
   box-shadow: $shadow-card-subtle;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 240px;
 }
 
 .real-patch-card:hover {

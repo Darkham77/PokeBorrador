@@ -3737,6 +3737,13 @@ function placeParcelObstaclesAndVignettes(
   for (const plan of metroidvaniaPlans) {
     if (gatedWingComplete || routeGateCount >= maxRouteGates) break;
     if (plan.length > maxRouteGates - routeGateCount) continue;
+    const snapObsLen = progressionObstacles.length;
+    const snapTreeLen = internalTrees.length;
+    const snapPropLen = wildernessProps.length;
+    const snapGateCount = routeGateCount;
+    const snapCutCount = cutCount;
+    const snapStrengthCount = strengthCount;
+    const snapBlockedIds = new Set(hmBlockedRouteIds);
     let planHits = 0;
     for (const step of plan) {
       if (hmBlockedRouteIds.has(step.route.id)) {
@@ -3757,7 +3764,18 @@ function placeParcelObstaclesAndVignettes(
         break;
       }
     }
-    if (planHits === plan.length) gatedWingComplete = true;
+    if (planHits === plan.length) {
+      gatedWingComplete = true;
+    } else {
+      progressionObstacles.length = snapObsLen;
+      internalTrees.length = snapTreeLen;
+      wildernessProps.length = snapPropLen;
+      routeGateCount = snapGateCount;
+      cutCount = snapCutCount;
+      strengthCount = snapStrengthCount;
+      hmBlockedRouteIds.clear();
+      for (const id of snapBlockedIds) hmBlockedRouteIds.add(id);
+    }
   }
 
   for (const requireCityGating of [true, false] as const) {
@@ -6737,6 +6755,45 @@ export function compileParcelBoxWorld(
     ) {
       sanitizedTrees.splice(i, 1);
     }
+  }
+  const urbanFencePts: { readonly x: number; readonly y: number }[] = [];
+  const allFenceKeys = new Set<string>();
+  for (const poi of pois) {
+    if (poi.type === 'route_gate') continue;
+    for (const p of poi.urbanLayout?.props ?? []) {
+      if (p.type === 'fence_h' || p.type === 'fence_v' || p.prefabFile.includes('fence')) {
+        urbanFencePts.push({ x: p.x, y: p.y });
+        allFenceKeys.add(`${p.x}_${p.y}`);
+      }
+    }
+  }
+  for (let i = wildernessProps.length - 1; i >= 0; i--) {
+    const wp = wildernessProps[i]!;
+    if (wp.type !== 'fence_h' && wp.type !== 'fence_v' && !wp.prefabFile.includes('fence'))
+      continue;
+    if (wp.prefabFile.startsWith('poke_fence_white_')) {
+      allFenceKeys.add(`${wp.x}_${wp.y}`);
+      continue;
+    }
+    if (urbanFencePts.some((u) => Math.abs(u.x - wp.x) <= 3 && Math.abs(u.y - wp.y) <= 3)) {
+      wildernessProps.splice(i, 1);
+    } else {
+      allFenceKeys.add(`${wp.x}_${wp.y}`);
+    }
+  }
+  for (let i = sanitizedTrees.length - 1; i >= 0; i--) {
+    const t = sanitizedTrees[i]!;
+    const overhang = Math.max(0, t.height - 2);
+    let hitsFence = false;
+    for (let cy = t.y - overhang; cy <= t.y + 1 && !hitsFence; cy++) {
+      for (let cx = t.x; cx < t.x + t.width; cx++) {
+        if (allFenceKeys.has(`${cx}_${cy}`)) {
+          hitsFence = true;
+          break;
+        }
+      }
+    }
+    if (hitsFence) sanitizedTrees.splice(i, 1);
   }
 
   const shipOccupiedKeys = new Set<string>();

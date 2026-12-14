@@ -8,7 +8,7 @@
  */
 
 import { gsap } from 'gsap';
-import { computed, nextTick, ref, useTemplateRef, watch } from 'vue';
+import { computed, nextTick, onUnmounted, ref, useTemplateRef, watch } from 'vue';
 
 import { COPY_FEEDBACK_DELAY_SEC } from '../../config/studioConstants.ts';
 import type { AutotileErrorReport } from '../../types/map/autotileStudioTypes.ts';
@@ -28,6 +28,7 @@ const emit = defineEmits<{
 const dialogRef = useTemplateRef<HTMLDialogElement>('dialogRef');
 const copied = ref<boolean>(false);
 const activeTab = ref<'summary' | 'json'>('summary');
+let copyResetTimer: gsap.core.Tween | null = null;
 
 watch(
   () => props.isOpen,
@@ -98,13 +99,20 @@ async function copyToClipboard(): Promise<void> {
   try {
     await navigator.clipboard.writeText(fullText);
     copied.value = true;
-    gsap.delayedCall(COPY_FEEDBACK_DELAY_SEC, () => {
+    copyResetTimer?.kill();
+    copyResetTimer = gsap.delayedCall(COPY_FEEDBACK_DELAY_SEC, () => {
+      copyResetTimer = null;
       copied.value = false;
     });
   } catch (err) {
     console.error('Failed to copy to clipboard', err);
   }
 }
+
+onUnmounted(() => {
+  copyResetTimer?.kill();
+  copyResetTimer = null;
+});
 </script>
 
 <template>
@@ -267,8 +275,7 @@ async function copyToClipboard(): Promise<void> {
   touch-action: auto;
 
   &::backdrop {
-    background: Rgb(0 0 0 / 75%);
-    backdrop-filter: Blur(4px);
+    background: Rgb(0 0 0 / 82%);
   }
 }
 

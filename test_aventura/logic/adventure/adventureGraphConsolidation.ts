@@ -834,6 +834,83 @@ function appendHostHotspots(
   });
 }
 
+interface AbsorbedUndergroundPairRecord {
+  readonly pairId: DisplayText;
+  readonly portalA: AdventureWorldNode;
+  readonly portalB: AdventureWorldNode;
+  readonly hostA: AdventureWorldNode;
+  readonly hostB: AdventureWorldNode;
+  readonly warpDistance: number;
+}
+
+function attachStandaloneLandmarkUndergroundShortcuts(
+  nextNodes: Map<DisplayText, AdventureWorldNode>,
+  absorbedPairs: readonly AbsorbedUndergroundPairRecord[],
+  neighborsById: ReadonlyMap<
+    DisplayText,
+    readonly { readonly neighborId: DisplayText; readonly edge: AdventureWorldEdge }[]
+  >
+): AdventureWorldEdge[] {
+  const extraWarps: AdventureWorldEdge[] = [];
+  const seenPairs = new Set<DisplayText>();
+
+  for (const record of absorbedPairs) {
+    const sides = [
+      { portal: record.portalA, host: record.hostA, targetHost: record.hostB },
+      { portal: record.portalB, host: record.hostB, targetHost: record.hostA }
+    ] as const;
+
+    for (const { portal, host, targetHost } of sides) {
+      for (const entry of neighborsById.get(portal.id) ?? []) {
+        if (entry.edge.isTransitCaveWarp || entry.edge.gate || entry.edge.requiresHm !== null) {
+          continue;
+        }
+        const neighbor = nextNodes.get(entry.neighborId);
+        if (
+          !neighbor ||
+          neighbor.role !== 'landmark' ||
+          neighbor.id === host.id ||
+          neighbor.id === targetHost.id
+        ) {
+          continue;
+        }
+        const pairKey = `${neighbor.id}__${targetHost.id}` as DisplayText;
+        if (seenPairs.has(pairKey)) continue;
+        seenPairs.add(pairKey);
+
+        const directHostDist =
+          (neighborsById.get(neighbor.id) ?? []).find((e) => e.neighborId === host.id)?.edge
+            .distance ?? 0;
+        // Strict triangle-inequality weight: max(a, b) < a + b, a < max(a, b) + b, b < a + max(a, b)
+        const shortcutDistance = Math.max(record.warpDistance, directHostDist);
+
+        appendHostHotspots(nextNodes, neighbor.id, [
+          buildUndergroundHotspot(portal, neighbor, targetHost)
+        ]);
+        extraWarps.push({
+          id: `edge_${record.pairId}_from_${neighbor.id}` as DisplayText,
+          name: `Vía Subterránea (${extractShortRouteLabel(host.name)} → ${extractShortRouteLabel(targetHost.name)})`,
+          fromNodeId: neighbor.id,
+          toNodeId: targetHost.id,
+          waypoints: [
+            { x: neighbor.gridX, y: neighbor.gridY },
+            { x: targetHost.gridX, y: targetHost.gridY }
+          ],
+          distance: shortcutDistance,
+          isSeaRoute: false,
+          isWaterCrossing: false,
+          isTransitCaveWarp: true,
+          isOneWayForward: true,
+          requiresHm: null,
+          blockMsg: null
+        });
+      }
+    }
+  }
+
+  return extraWarps;
+}
+
 function absorbUndergroundPortals(
   nextNodes: Map<DisplayText, AdventureWorldNode>,
   edges: readonly AdventureWorldEdge[],
@@ -844,7 +921,10 @@ function absorbUndergroundPortals(
   >,
   routeNumByStop: ReadonlyMap<DisplayText, number>,
   removedIds: Set<DisplayText>
-): AdventureWorldEdge[] {
+): {
+  readonly warpEdges: AdventureWorldEdge[];
+  readonly absorbedPairs: AbsorbedUndergroundPairRecord[];
+} {
   const undergroundGroups = new Map<DisplayText, AdventureWorldNode[]>();
   for (const node of nextNodes.values()) {
     const pairId = rawPoisById.get(node.id)?.transitPairId;
@@ -855,6 +935,7 @@ function absorbUndergroundPortals(
   }
 
   const warpEdges: AdventureWorldEdge[] = [];
+  const absorbedPairs: AbsorbedUndergroundPairRecord[] = [];
   for (const [pairId, portals] of undergroundGroups) {
     if (portals.length !== 2) continue;
     const portalA = portals[0]!;
@@ -884,6 +965,9 @@ function absorbUndergroundPortals(
         ((e.fromNodeId === portalA.id && e.toNodeId === portalB.id) ||
           (e.fromNodeId === portalB.id && e.toNodeId === portalA.id))
     );
+    const warpDistance =
+      originalWarp?.distance ??
+      Math.max(1, Math.round(Math.hypot(hostB.gridX - hostA.gridX, hostB.gridY - hostA.gridY)));
 
     warpEdges.push({
       id: `edge_${pairId}`,
@@ -894,15 +978,14 @@ function absorbUndergroundPortals(
         { x: hostA.gridX, y: hostA.gridY },
         { x: hostB.gridX, y: hostB.gridY }
       ],
-      distance:
-        originalWarp?.distance ??
-        Math.max(1, Math.round(Math.hypot(hostB.gridX - hostA.gridX, hostB.gridY - hostA.gridY))),
+      distance: warpDistance,
       isSeaRoute: false,
       isWaterCrossing: false,
       isTransitCaveWarp: true,
       requiresHm: null,
       blockMsg: null
     });
+    absorbedPairs.push({ pairId, portalA, portalB, hostA, hostB, warpDistance });
 
     removedIds.add(portalA.id);
     removedIds.add(portalB.id);
@@ -923,7 +1006,7 @@ function absorbUndergroundPortals(
     }
   }
 
-  return warpEdges;
+  return { warpEdges, absorbedPairs };
 }
 
 /**
@@ -941,7 +1024,7 @@ export function absorbRouteLandmarksAndUnderground(
   const routeNumByStop = buildRouteNumberByStopId(nextNodes, input.edges);
   const removedIds = new Set<DisplayText>();
 
-  const directUndergroundWarps = absorbUndergroundPortals(
+  const undergroundResult = absorbUndergroundPortals(
     nextNodes,
     input.edges,
     input.rawPoisById,
@@ -1019,10 +1102,16 @@ export function absorbRouteLandmarksAndUnderground(
     }
   }
 
+  const landmarkUndergroundWarps = attachStandaloneLandmarkUndergroundShortcuts(
+    nextNodes,
+    undergroundResult.absorbedPairs,
+    neighborsById
+  );
+
   const remainingEdges = input.edges.filter(
     (e) => !removedIds.has(e.fromNodeId) && !removedIds.has(e.toNodeId)
   );
-  remainingEdges.push(...directUndergroundWarps);
+  remainingEdges.push(...undergroundResult.warpEdges, ...landmarkUndergroundWarps);
 
   return {
     nodesById: nextNodes,

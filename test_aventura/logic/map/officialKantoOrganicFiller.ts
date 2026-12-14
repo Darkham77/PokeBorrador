@@ -1235,6 +1235,7 @@ function collectPlateauGrassTiles(
   officialDrawn: Uint8Array
 ): number[] {
   const out: number[] = [];
+  const seen = new Set<number>();
   for (let i = 0; i < BACKDROP_TOTAL_TILES; i++) {
     if (elevatedLand[i] !== 1) continue;
     const x = i % W;
@@ -1248,11 +1249,14 @@ function collectPlateauGrassTiles(
         const idx = ny * W + nx;
         if (elevatedLand[idx] === 1 || heightmap[ny]![nx] !== height) break;
         if (!isPlateauTopOrSouthLip(heightmap, nx, ny)) break;
-        if (officialDrawn[idx] !== 1) out.push(idx);
+        if (officialDrawn[idx] !== 1 && !seen.has(idx)) {
+          seen.add(idx);
+          out.push(idx);
+        }
       }
     }
   }
-  return [...new Set(out)];
+  return out;
 }
 
 /**

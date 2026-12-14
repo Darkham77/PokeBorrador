@@ -51,6 +51,43 @@ export interface CatalogUsageStats {
   readonly blacklisted: number;
 }
 
+const ENTRIES_BY_ID: ReadonlyMap<string, CanonicalAssetEntry> = new Map(
+  CANONICAL_ASSETS_MANIFEST.map((entry) => [entry.id, entry])
+);
+
+const ENTRIES_BY_SOURCE_IMAGE: ReadonlyMap<string, readonly CanonicalAssetEntry[]> = (() => {
+  const map = new Map<string, CanonicalAssetEntry[]>();
+  for (const entry of CANONICAL_ASSETS_MANIFEST) {
+    if (!entry.sourceImage || entry.sourceRect === null) continue;
+    let list = map.get(entry.sourceImage);
+    if (!list) {
+      list = [];
+      map.set(entry.sourceImage, list);
+    }
+    list.push(entry);
+  }
+  return map;
+})();
+
+const STATIC_CATALOG_STATS: CatalogUsageStats = (() => {
+  let used = 0;
+  let unused = 0;
+  let blacklisted = 0;
+  for (const entry of CANONICAL_ASSETS_MANIFEST) {
+    if (entry.usageStatus === 'used') used++;
+    else if (entry.usageStatus === 'blacklisted') blacklisted++;
+    else unused++;
+  }
+  return {
+    total: CANONICAL_ASSETS_MANIFEST.length,
+    used,
+    unused,
+    blacklisted
+  };
+})();
+
+const EMPTY_SHEET_ENTRIES: readonly CanonicalAssetEntry[] = [];
+
 export interface UseAssetAtlasReturn {
   activeSheetId: Ref<string>;
   activeSheet: ComputedRef<MasterSheetMeta>;
@@ -118,26 +155,11 @@ export function useAssetAtlas(): UseAssetAtlasReturn {
     return CANONICAL_ASSETS_MANIFEST;
   });
 
-  const catalogStats = computed<CatalogUsageStats>(() => {
-    let used = 0;
-    let unused = 0;
-    let blacklisted = 0;
-    for (const entry of CANONICAL_ASSETS_MANIFEST) {
-      if (entry.usageStatus === 'used') used++;
-      else if (entry.usageStatus === 'blacklisted') blacklisted++;
-      else unused++;
-    }
-    return {
-      total: CANONICAL_ASSETS_MANIFEST.length,
-      used,
-      unused,
-      blacklisted
-    };
-  });
+  const catalogStats = computed<CatalogUsageStats>(() => STATIC_CATALOG_STATS);
 
   const currentSheetEntries = computed<readonly CanonicalAssetEntry[]>(() => {
     if (overrideSheetUrl.value && selectedAssetId.value) {
-      const match = CANONICAL_ASSETS_MANIFEST.find((e) => e.id === selectedAssetId.value);
+      const match = ENTRIES_BY_ID.get(selectedAssetId.value);
       if (match) {
         return [
           {
@@ -152,10 +174,7 @@ export function useAssetAtlas(): UseAssetAtlasReturn {
         ];
       }
     }
-    const currentFn = activeSheet.value.filename;
-    return CANONICAL_ASSETS_MANIFEST.filter(
-      (e) => e.sourceImage === currentFn && e.sourceRect !== null
-    );
+    return ENTRIES_BY_SOURCE_IMAGE.get(activeSheet.value.filename) ?? EMPTY_SHEET_ENTRIES;
   });
 
   function selectSheet(sheetId: string): void {

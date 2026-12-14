@@ -240,11 +240,10 @@ function handleJsonFileChange(event: Event): void {
   padding: $spacing-2xs $spacing-xs;
   border: 2px solid color-mix(in sRGB, var(--slate-900) 45%, transparent);
   border-radius: $radius-xl;
-  background-color: color-mix(in sRGB, var(--slate-900) 78%, transparent);
+  background-color: color-mix(in sRGB, var(--slate-900) 88%, transparent);
   flex: 1 1 auto;
   min-inline-size: 0;
   max-inline-size: 100%;
-  backdrop-filter: Blur(6px);
 
   @media (width < 640px) {
     gap: $spacing-2xs;

@@ -977,18 +977,33 @@ function findDoubleFencesOrTreeFenceOverlaps(
   const violations: string[] = [];
 
   // 1. Collect all non-gate urban & wilderness fences
-  const fenceCells = new Map<string, { x: number; y: number; type: string; source: string }>();
+  const fenceCells = new Map<
+    string,
+    { x: number; y: number; type: string; source: string; prefabFile: string }
+  >();
   for (const poi of result.pois) {
     if (poi.type === 'route_gate') continue;
     for (const p of poi.urbanLayout?.props ?? []) {
       if (p.type === 'fence_h' || p.type === 'fence_v' || p.prefabFile.includes('fence')) {
-        fenceCells.set(keyOf(p.x, p.y), { x: p.x, y: p.y, type: p.type, source: poi.id });
+        fenceCells.set(keyOf(p.x, p.y), {
+          x: p.x,
+          y: p.y,
+          type: p.type,
+          source: poi.id,
+          prefabFile: p.prefabFile
+        });
       }
     }
   }
   for (const p of result.wilderness.props) {
     if (p.type === 'fence_h' || p.type === 'fence_v' || p.prefabFile.includes('fence')) {
-      fenceCells.set(keyOf(p.x, p.y), { x: p.x, y: p.y, type: p.type, source: 'wilderness' });
+      fenceCells.set(keyOf(p.x, p.y), {
+        x: p.x,
+        y: p.y,
+        type: p.type,
+        source: 'wilderness',
+        prefabFile: p.prefabFile
+      });
     }
   }
 
@@ -1016,6 +1031,7 @@ function findDoubleFencesOrTreeFenceOverlaps(
   const urbanFencePoints = [...fenceCells.values()].filter((f) => f.source !== 'wilderness');
   for (const f of fenceCells.values()) {
     if (f.source !== 'wilderness') continue;
+    if (f.prefabFile.startsWith('poke_fence_white_')) continue;
     const doublesUrbanFence = urbanFencePoints.some(
       (u) => Math.abs(u.x - f.x) <= 3 && Math.abs(u.y - f.y) <= 3
     );

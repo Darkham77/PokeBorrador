@@ -663,6 +663,7 @@ function dispatchWorkerMessage(scope: DedicatedWorkerScope, msg: WorkerInboundMe
     );
     return;
   }
+  if (msg.type !== 'REROUTE_INCIDENT_NODE') return;
   const rerouteResult = executeRerouteJob(msg);
   scope.postMessage({
     type: 'REROUTE_COMPLETE',
@@ -673,10 +674,14 @@ function dispatchWorkerMessage(scope: DedicatedWorkerScope, msg: WorkerInboundMe
   });
 }
 
-const workerScope: DedicatedWorkerScope | null =
-  typeof globalThis.self !== 'undefined' && typeof globalThis.postMessage === 'function'
-    ? (globalThis as DedicatedWorkerScope)
-    : null;
+const isDedicatedWorkerRuntime =
+  typeof globalThis.window === 'undefined' &&
+  typeof globalThis.self !== 'undefined' &&
+  typeof globalThis.postMessage === 'function';
+
+const workerScope: DedicatedWorkerScope | null = isDedicatedWorkerRuntime
+  ? (globalThis as DedicatedWorkerScope)
+  : null;
 
 if (workerScope) {
   workerScope.onmessage = (event: MessageEvent<WorkerInboundMessage>): void => {

@@ -277,7 +277,7 @@ describe('Parcel-First ("Cajas") 128x128 Procedural Variety Engine', () => {
       it(`archetype=${archetype} + league=${leagueStyle}: 0 raw defects & 100% playable connectivity`, () => {
         const res = generateParcelBoxWorld({ seed: 100, archetype, leagueStyle });
         const league = res.pois.find((p) => p.id === 'pokemon_league')!;
-        expect(league.elevation).toBe(leagueStyle === 'mountain_plateau' ? 1 : 0);
+        expect(league.elevation).toBe(league.terrainPreference === 'mountain_plateau' ? 1 : 0);
         assertParcelWorldInvariants(res, `${archetype}/${leagueStyle}`);
       });
     }
@@ -1825,11 +1825,18 @@ describe('Parcel-First ("Cajas") 256x256 Free-Form Procedural World Engine', () 
           const maxY = poi.gridY + poi.footprint.height - 2;
 
           const dirtBreaks: string[] = [];
+          const buildings = layout.buildings;
           for (const s of layout.internalStreets) {
             if (s.x < minX || s.x > maxX || s.y < minY || s.y > maxY) continue;
-            if (!plazaSet.has(`${s.x}_${s.y}`)) {
-              dirtBreaks.push(`(${s.x},${s.y})`);
-            }
+            if (plazaSet.has(`${s.x}_${s.y}`)) continue;
+            // Streets farther than 6 tiles from any building/fountain are intentionally excluded by Rule 4 ghost-plaza hygiene
+            const nearBuilding = buildings.some((b) => {
+              const cx = Math.max(b.x, Math.min(s.x, b.x + b.width - 1));
+              const cy = Math.max(b.y, Math.min(s.y, b.y + b.height - 1));
+              return Math.abs(s.x - cx) + Math.abs(s.y - cy) <= 6;
+            });
+            if (!nearBuilding) continue;
+            dirtBreaks.push(`(${s.x},${s.y})`);
           }
 
           expect(

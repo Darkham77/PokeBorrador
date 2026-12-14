@@ -31,6 +31,7 @@ const PHASE_SEARCH_RADIUS = 8;
 /** Clearings start at least this many tiles away from the original tiles. */
 const FOREST_EDGE_BAND_TILES = 6;
 const FOREST_CLEARING_THRESHOLD = 0.45;
+const NEIGHBOR_3X3_COUNT = 9 as const;
 /**
  * Engine-interior mode: official pieces only in the first tree block next to the kept ring (they
  * close the official forest with its own edge pieces); everything deeper is engine-painted.
@@ -292,7 +293,7 @@ function lookupLearnedTile(
 function learnForestAutotile(input: ForestStitchInput, phase: Int8Array): LearnedForestAutotile {
   const counts = new Map<number, Map<number, number>>();
   const indexByTile = new Map<number, number>();
-  const kinds: BlockKind[] = Array.from({ length: 9 }, () => BlockKind.Other);
+  const kinds: BlockKind[] = Array.from({ length: NEIGHBOR_3X3_COUNT }, () => BlockKind.Other);
   for (let i = 0; i < OFFICIAL_KANTO_TOTAL_TILES; i++) {
     if (!indexByTile.has(input.tileIds[i]!)) indexByTile.set(input.tileIds[i]!, i);
     if (phase[i * 2]! < 0) continue;
@@ -304,7 +305,7 @@ function learnForestAutotile(input: ForestStitchInput, phase: Int8Array): Learne
     const by = y - oy;
     let usable = true;
     let anyTree = false;
-    for (let k = 0; k < 9 && usable; k++) {
+    for (let k = 0; k < NEIGHBOR_3X3_COUNT && usable; k++) {
       kinds[k] = classifyOriginalBlock(
         input,
         bx + ((k % 3) - 1) * BLOCK_SIZE,
@@ -361,7 +362,7 @@ function collectForestComponents(input: ForestStitchInput): number[][] {
       component.push(i);
       const x = i % GW;
       const y = Math.floor(i / GW);
-      for (let k = 0; k < 9; k++) {
+      for (let k = 0; k < NEIGHBOR_3X3_COUNT; k++) {
         const j = (y + Math.floor(k / 3) - 1) * GW + x + (k % 3) - 1;
         if (seen[j] === 1 || !isForest(j)) continue;
         seen[j] = 1;
@@ -426,7 +427,7 @@ function splitByPhase(
     const i = queue[head]!;
     const x = i % GW;
     const y = Math.floor(i / GW);
-    for (let k = 0; k < 9; k++) {
+    for (let k = 0; k < NEIGHBOR_3X3_COUNT; k++) {
       const j = (y + Math.floor(k / 3) - 1) * GW + x + (k % 3) - 1;
       if (!inComponent.has(j) || tilePhase.has(j)) continue;
       tilePhase.set(j, tilePhase.get(i)!);
@@ -457,7 +458,7 @@ function seedComponentBlocks(
   for (const i of component) {
     const x = i % GW;
     const y = Math.floor(i / GW);
-    for (let k = 0; k < 9; k++) {
+    for (let k = 0; k < NEIGHBOR_3X3_COUNT; k++) {
       const n = (y + Math.floor(k / 3) - 1) * GW + x + (k % 3) - 1;
       if (input.erase[n] !== 1 && input.materials[n] === OFFICIAL_TILE_MATERIAL_CODES.forest) {
         blocks.anchored.add(blocks.blockOf(i));
@@ -618,7 +619,7 @@ function keyOf(
   kinds: BlockKind[]
 ): number {
   const block = blocks.blockOf(i);
-  for (let k = 0; k < 9; k++) {
+  for (let k = 0; k < NEIGHBOR_3X3_COUNT; k++) {
     kinds[k] = blockKindAt(input, blocks, neighborBlock(block, (k % 3) - 1, Math.floor(k / 3) - 1));
   }
   return encodeKey(blocks.offsetOf(i), kinds);
@@ -631,7 +632,7 @@ function fixUnlearnedContexts(
   blocks: ComponentBlocks,
   learned: LearnedForestAutotile
 ): void {
-  const kinds: BlockKind[] = Array.from({ length: 9 }, () => BlockKind.Other);
+  const kinds: BlockKind[] = Array.from({ length: NEIGHBOR_3X3_COUNT }, () => BlockKind.Other);
   for (let pass = 0; pass < FIX_MAX_PASSES; pass++) {
     let changed = 0;
     for (const i of component) {
@@ -644,7 +645,7 @@ function fixUnlearnedContexts(
         continue;
       }
       const block = blocks.blockOf(i);
-      for (let k = 0; k < 9; k++) {
+      for (let k = 0; k < NEIGHBOR_3X3_COUNT; k++) {
         const n = neighborBlock(block, (k % 3) - 1, Math.floor(k / 3) - 1);
         if (blocks.synth.get(n) === BlockKind.Grass && !blocks.locked.has(n)) {
           blocks.synth.set(n, BlockKind.Tree);
@@ -673,7 +674,7 @@ export function stitchOfficialForests(input: ForestStitchInput): ForestStitchRes
 
   const tileRemap = new Int32Array(OFFICIAL_KANTO_TOTAL_TILES).fill(-1);
   const clearingMask = new Uint8Array(OFFICIAL_KANTO_TOTAL_TILES);
-  const kinds: BlockKind[] = Array.from({ length: 9 }, () => BlockKind.Other);
+  const kinds: BlockKind[] = Array.from({ length: NEIGHBOR_3X3_COUNT }, () => BlockKind.Other);
   const nearest = input.engineInterior ? new NearestForestPiece(learned) : undefined;
   const groups = collectForestComponents(input).flatMap((component) => [
     ...splitByPhase(component, phase)
@@ -831,7 +832,7 @@ function handPlainGrassToEngine(
     const x = i % GW;
     const y = Math.floor(i / GW);
     let nearTree = false;
-    for (let k = 0; k < 9 && !nearTree; k++) {
+    for (let k = 0; k < NEIGHBOR_3X3_COUNT && !nearTree; k++) {
       const nx = x + (k % 3) - 1;
       const ny = y + Math.floor(k / 3) - 1;
       if (nx < 0 || ny < 0 || nx >= GW || ny >= GH) continue;

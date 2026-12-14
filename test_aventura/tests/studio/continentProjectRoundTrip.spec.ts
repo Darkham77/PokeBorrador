@@ -26,9 +26,7 @@ const TEST_MAP_DIM = 256 as const;
 const BUILDING_X = 96 as const;
 const BUILDING_Y = 96 as const;
 const TREE_X = 104 as const;
-const TREE_Y = 96 as const;
 const PROP_X = 108 as const;
-const PROP_Y = 96 as const;
 const DIRTY_PAD = 8 as const;
 const INVALID_ROTATION_DEG = 45 as const;
 
@@ -44,6 +42,29 @@ function makeEmptyBoolGrid(size: number): boolean[][] {
   return Array.from({ length: size }, () => Array<boolean>(size).fill(false));
 }
 
+function findCoordsOutsideAllPois(
+  pois: readonly {
+    readonly gridX: number;
+    readonly gridY: number;
+    readonly footprint: { readonly width: number; readonly height: number };
+  }[],
+  mapDim: number
+): { readonly x: number; readonly y: number } {
+  for (let y = 32; y < mapDim - 32; y += 16) {
+    for (let x = 32; x < mapDim - 32; x += 16) {
+      const insideAny = pois.some(
+        (p) =>
+          x >= p.gridX - 4 &&
+          x < p.gridX + p.footprint.width + 16 &&
+          y >= p.gridY - 4 &&
+          y < p.gridY + p.footprint.height + 8
+      );
+      if (!insideAny) return { x, y };
+    }
+  }
+  return { x: BUILDING_X, y: BUILDING_Y };
+}
+
 describe('Continent Studio Valibot JSON Export/Import Round-Trip', () => {
   beforeEach(() => {
     setActivePinia(createPinia());
@@ -54,31 +75,39 @@ describe('Continent Studio Valibot JSON Export/Import Round-Trip', () => {
     storeA.mapDimension = TEST_MAP_DIM;
     storeA.executeGenerationNow();
 
+    const origin = findCoordsOutsideAllPois(storeA.pois, TEST_MAP_DIM);
+    const bx = origin.x;
+    const by = origin.y;
+    const tx = bx + (TREE_X - BUILDING_X);
+    const ty = by;
+    const px = bx + (PROP_X - BUILDING_X);
+    const py = by;
+
     // 1. Stamp rotated (90°) + flipX building far from (0,0) into studio_custom_buildings
     storeA.selectStampAsset(getStampSpecOrThrow('gatehouse_route'));
     storeA.rotateStampAsset(); // 90°
     storeA.toggleStampFlipX();
-    expect(storeA.stampActiveAssetAt(BUILDING_X, BUILDING_Y)).toBe(true);
+    expect(storeA.stampActiveAssetAt(bx, by)).toBe(true);
 
     // 2. Stamp rotated (180°) + flipY tree
     storeA.selectStampAsset(getStampSpecOrThrow('poke_tree_oak_clean'));
     storeA.rotateStampAsset(); // 90°
     storeA.rotateStampAsset(); // 180°
     storeA.toggleStampFlipY();
-    expect(storeA.stampActiveAssetAt(TREE_X, TREE_Y)).toBe(true);
-    expect(storeA.wilderness?.trees.find((t) => t.x === TREE_X && t.y === TREE_Y)).toBeDefined();
+    expect(storeA.stampActiveAssetAt(tx, ty)).toBe(true);
+    expect(storeA.wilderness?.trees.find((t) => t.x === tx && t.y === ty)).toBeDefined();
 
     // 3. Stamp rotated (270°) prop
     storeA.selectStampAsset(getStampSpecOrThrow('poke_signpost_wood_small'));
     storeA.rotateStampAsset(); // 90°
     storeA.rotateStampAsset(); // 180°
     storeA.rotateStampAsset(); // 270°
-    expect(storeA.stampActiveAssetAt(PROP_X, PROP_Y)).toBe(true);
+    expect(storeA.stampActiveAssetAt(px, py)).toBe(true);
 
     // 4. Add a manual terrain paint edit
     storeA.setPaintTarget('terrain_sand');
     storeA.beginHealingStroke();
-    storeA.paintAt(BUILDING_X - 2, BUILDING_Y - 2);
+    storeA.paintAt(bx - 2, by - 2);
     storeA.endHealingStroke();
 
     const exportedJson = storeA.exportProjectJson();
@@ -94,25 +123,25 @@ describe('Continent Studio Valibot JSON Export/Import Round-Trip', () => {
     const customPoi = storeB.pois.find((p) => p.id === 'studio_custom_buildings');
     expect(customPoi).toBeDefined();
     const restoredBuilding = customPoi!.urbanLayout?.buildings.find(
-      (b) => b.x === BUILDING_X && b.y === BUILDING_Y
+      (b) => b.x === bx && b.y === by
     );
     expect(restoredBuilding).toBeDefined();
     expect(restoredBuilding!.rotationDeg).toBe(90);
     expect(restoredBuilding!.flipX).toBe(true);
     expect(restoredBuilding!.isManual).toBe(true);
 
-    const restoredTree = storeB.wilderness?.trees.find((t) => t.x === TREE_X && t.y === TREE_Y);
+    const restoredTree = storeB.wilderness?.trees.find((t) => t.x === tx && t.y === ty);
     expect(restoredTree).toBeDefined();
     expect(restoredTree!.rotationDeg).toBe(180);
     expect(restoredTree!.flipY).toBe(true);
     expect(restoredTree!.isManual).toBe(true);
 
-    const restoredProp = storeB.wilderness?.props.find((p) => p.x === PROP_X && p.y === PROP_Y);
+    const restoredProp = storeB.wilderness?.props.find((p) => p.x === px && p.y === py);
     expect(restoredProp).toBeDefined();
     expect(restoredProp!.rotationDeg).toBe(270);
     expect(restoredProp!.isManual).toBe(true);
 
-    expect(storeB.continentMap?.terrainMatrix[BUILDING_Y - 2]?.[BUILDING_X - 2]).toBe('sand');
+    expect(storeB.continentMap?.terrainMatrix[by - 2]?.[bx - 2]).toBe('sand');
 
     // Verify bounded dirty-rect render emits all 3 restored manual entities with exact transforms
     const emptyMask = makeEmptyBoolGrid(TEST_MAP_DIM);
@@ -124,10 +153,10 @@ describe('Continent Studio Valibot JSON Export/Import Round-Trip', () => {
       wilderness: storeB.wilderness,
       options: {
         bounds: {
-          minX: BUILDING_X - DIRTY_PAD,
-          maxX: PROP_X + DIRTY_PAD,
-          minY: BUILDING_Y - DIRTY_PAD,
-          maxY: PROP_Y + DIRTY_PAD
+          minX: bx - DIRTY_PAD,
+          maxX: px + DIRTY_PAD,
+          minY: by - DIRTY_PAD,
+          maxY: py + DIRTY_PAD
         },
         npcs: storeB.npcs
       }

@@ -175,11 +175,19 @@ interface RouteConnectionDisplay {
   readonly defaultScope: RouteGateScope;
 }
 
+const poisByIdMap = computed<ReadonlyMap<string, (typeof store.pois)[number]>>(() => {
+  const map = new Map<string, (typeof store.pois)[number]>();
+  for (const poi of store.pois) {
+    map.set(poi.id, poi);
+  }
+  return map;
+});
+
 function getRouteDisplayInfo(edge: RouteEdge): RouteConnectionDisplay {
   const routeName =
     edge.name?.trim() || (edge.routeNumber !== undefined ? `Ruta ${edge.routeNumber}` : '');
-  const fromPoi = store.pois.find((p) => p.id === edge.fromNodeId);
-  const toPoi = store.pois.find((p) => p.id === edge.toNodeId);
+  const fromPoi = poisByIdMap.value.get(edge.fromNodeId);
+  const toPoi = poisByIdMap.value.get(edge.toNodeId);
   const fromNodeLabel = fromPoi ? fromPoi.name : 'Origen';
   const toNodeLabel = toPoi ? toPoi.name : 'Destino';
 

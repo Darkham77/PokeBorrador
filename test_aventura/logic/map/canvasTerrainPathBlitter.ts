@@ -143,9 +143,23 @@ function blitDirtPathGrassHalos(
 const MAX_CLIP_POLISH_ITERS = 16;
 const MIN_CLIPPED_SNIPPET_CELLS = 12;
 const PATH_POLISH_MARGIN_TILES = 24;
+const POI_URBAN_CULL_MARGIN_TILES = 12;
 
 function isCoordInsideBounds(x: number, y: number, b: DirtyTileBounds): boolean {
   return x >= b.minX && x <= b.maxX && y >= b.minY && y <= b.maxY;
+}
+
+function isPoiIntersectingBounds(
+  poi: POINode,
+  b: DirtyTileBounds,
+  marginTiles: number = POI_URBAN_CULL_MARGIN_TILES
+): boolean {
+  return !(
+    poi.gridX + poi.footprint.width + marginTiles < b.minX ||
+    poi.gridX - marginTiles > b.maxX ||
+    poi.gridY + poi.footprint.height + marginTiles < b.minY ||
+    poi.gridY - marginTiles > b.maxY
+  );
 }
 
 interface ClippedPathPolishContext {
@@ -776,6 +790,10 @@ export function renderBaseTerrainAndCliffs(ctx: TerrainPathBlitContext): void {
     : { minX: 0, minY: 0, maxX: W - 1, maxY: H - 1 };
   if (renderBounds.minX > renderBounds.maxX || renderBounds.minY > renderBounds.maxY) return;
 
+  const flatTerrainBounds = options?.groundBounds
+    ? clampDirtyBounds(options.groundBounds, W, H)
+    : renderBounds;
+
   const subBounds = isBoundedMode
     ? expandDirtyBounds(renderBounds, PATH_POLISH_MARGIN_TILES, W, H)
     : renderBounds;
@@ -910,546 +928,594 @@ export function renderBaseTerrainAndCliffs(ctx: TerrainPathBlitContext): void {
 
   const baseVis = options?.layerVisibility;
   if (!baseVis || baseVis.terrain) {
-    for (let r = renderBounds.minY; r <= renderBounds.maxY; r++) {
-      for (let c = renderBounds.minX; c <= renderBounds.maxX; c++) {
+    for (let r = flatTerrainBounds.minY; r <= flatTerrainBounds.maxY; r++) {
+      for (let c = flatTerrainBounds.minX; c <= flatTerrainBounds.maxX; c++) {
         renderCellBaseTerrain(r, c);
       }
     }
   }
 
   // 2. Urban Streets & Paved Sidewalks/Plazas in Settlements
-  const urbanRoadSet = new Set<string>();
-  const unifiedPathGrid: boolean[][] = Array.from({ length: H }, (): boolean[] => []);
-  const plazaGrid: boolean[][] = Array.from({ length: H }, (): boolean[] => []);
-  const coastalSandPlazaGrid: boolean[][] = Array.from({ length: H }, (): boolean[] => []);
-  for (let r = allocBounds.minY; r <= allocBounds.maxY; r++) {
-    const pRow = pathGrid[r];
-    const bRow = buildingFootprintMask[r];
-    const uRow = Array<boolean>(W).fill(false);
-    for (let c = allocBounds.minX; c <= allocBounds.maxX; c++) {
-      uRow[c] = Boolean(pRow?.[c]) && !bRow?.[c];
-    }
-    unifiedPathGrid[r] = uRow;
-    plazaGrid[r] = Array<boolean>(W).fill(false);
-    coastalSandPlazaGrid[r] = Array<boolean>(W).fill(false);
-  }
+  // Fast-skip all road/plaza/bridge passes when the layer has zero POIs, paths, or bridges (e.g. backdrop engine)
+  const hasAnyRoadsOrPois =
+    pois.length > 0 ||
+    pathGrid.length > 0 ||
+    Boolean(options?.manualPathGrid?.length) ||
+    Boolean(bridgeGrid?.length);
 
-  const suppressPoiInteriorDirt = (poi: POINode): void => {
-    const isCoastalSandFloor = poi.urbanGenome?.floorStyle === 'coastal_sand_plaza';
-    const isDirt =
-      !isCoastalSandFloor &&
-      (poi.urbanLayout?.roadMaterial === 'dirt' ||
-        /island|canela|cinnabar|isla/i.test(poi.id) ||
-        /isla|island/i.test(poi.name) ||
-        poi.terrainPreference === 'coast_water');
-    if (
-      (poi.type !== 'city' || isDirt) &&
-      poi.type !== 'metropolis' &&
-      poi.type !== 'pokemon_league'
-    ) {
-      return;
+  const urbanRoadSet = new Set<string>();
+  let plazaGrid: readonly (readonly boolean[])[] = [];
+  let sanitizedPathGrid: readonly (readonly boolean[])[] = [];
+
+  const runRoadsPlazasAndBridges = (): void => {
+    const unifiedPathGrid: boolean[][] = Array.from({ length: H }, (): boolean[] => []);
+    const mutablePlazaGrid: boolean[][] = Array.from({ length: H }, (): boolean[] => []);
+    const coastalSandPlazaGrid: boolean[][] = Array.from({ length: H }, (): boolean[] => []);
+    plazaGrid = mutablePlazaGrid;
+    for (let r = allocBounds.minY; r <= allocBounds.maxY; r++) {
+      const pRow = pathGrid[r];
+      const bRow = buildingFootprintMask[r];
+      const uRow = Array<boolean>(W).fill(false);
+      for (let c = allocBounds.minX; c <= allocBounds.maxX; c++) {
+        uRow[c] = Boolean(pRow?.[c]) && !bRow?.[c];
+      }
+      unifiedPathGrid[r] = uRow;
+      mutablePlazaGrid[r] = Array<boolean>(W).fill(false);
+      coastalSandPlazaGrid[r] = Array<boolean>(W).fill(false);
     }
-    const minX = Math.max(allocBounds.minX, poi.gridX);
-    const maxX = Math.min(allocBounds.maxX + 1, poi.gridX + poi.footprint.width);
-    const minY = Math.max(allocBounds.minY, poi.gridY);
-    const maxY = Math.min(allocBounds.maxY + 1, poi.gridY + poi.footprint.height);
-    for (let y = minY; y < maxY; y++) {
-      for (let x = minX; x < maxX; x++) {
-        if (poi.type !== 'pokemon_league' && poi.gateways?.some((gw) => gw.x === x && gw.y === y)) {
+
+    const suppressPoiInteriorDirt = (poi: POINode): void => {
+      if (isBoundedMode && !isPoiIntersectingBounds(poi, allocBounds, 2)) {
+        return;
+      }
+      const isCoastalSandFloor = poi.urbanGenome?.floorStyle === 'coastal_sand_plaza';
+      const isDirt =
+        !isCoastalSandFloor &&
+        (poi.urbanLayout?.roadMaterial === 'dirt' ||
+          /island|canela|cinnabar|isla/i.test(poi.id) ||
+          /isla|island/i.test(poi.name) ||
+          poi.terrainPreference === 'coast_water');
+      if (
+        (poi.type !== 'city' || isDirt) &&
+        poi.type !== 'metropolis' &&
+        poi.type !== 'pokemon_league'
+      ) {
+        return;
+      }
+      const minX = Math.max(allocBounds.minX, poi.gridX);
+      const maxX = Math.min(allocBounds.maxX + 1, poi.gridX + poi.footprint.width);
+      const minY = Math.max(allocBounds.minY, poi.gridY);
+      const maxY = Math.min(allocBounds.maxY + 1, poi.gridY + poi.footprint.height);
+      for (let y = minY; y < maxY; y++) {
+        for (let x = minX; x < maxX; x++) {
+          if (
+            poi.type !== 'pokemon_league' &&
+            poi.gateways?.some((gw) => gw.x === x && gw.y === y)
+          ) {
+            continue;
+          }
+          pavedCityInteriorSuppression.add(`${x}_${y}`);
+          if (unifiedPathGrid[y]) unifiedPathGrid[y]![x] = false;
+        }
+      }
+    };
+
+    const pavedCityInteriorSuppression = new Set<string>();
+    for (const poi of pois) suppressPoiInteriorDirt(poi);
+
+    const renderUrbanCurbs = (poi: POINode): void => {
+      if (!poi.urbanLayout || poi.type === 'pokemon_league') return;
+      const internalStreets = poi.urbanLayout.internalStreets;
+      const pavedPlazaCells = poi.urbanLayout.pavedPlazaCells;
+      const streetKeySet = new Set<number>();
+      for (let i = 0; i < internalStreets.length; i++) {
+        const s = internalStreets[i]!;
+        streetKeySet.add(s.y * W + s.x);
+      }
+      const plazaKeySet = new Set<number>();
+      for (let i = 0; i < pavedPlazaCells.length; i++) {
+        const p = pavedPlazaCells[i]!;
+        plazaKeySet.add(p.y * W + p.x);
+      }
+      const neighbors = [
+        { dx: 0, dy: -1, curb: 'poke_curb_n.png' },
+        { dx: 0, dy: 1, curb: 'poke_curb_s.png' },
+        { dx: -1, dy: 0, curb: 'poke_curb_w.png' },
+        { dx: 1, dy: 0, curb: 'poke_curb_e.png' }
+      ];
+
+      for (const cell of internalStreets) {
+        if (!isCoordInsideBounds(cell.x, cell.y, renderBounds)) continue;
+        if (buildingFootprintMask[cell.y]?.[cell.x]) continue;
+        const px = cell.x * CANVAS_TILE_SIZE;
+        const py = cell.y * CANVAS_TILE_SIZE;
+
+        for (const n of neighbors) {
+          const nx = cell.x + n.dx;
+          const ny = cell.y + n.dy;
+          if (nx < 0 || nx >= W || ny < 0 || ny >= H) continue;
+
+          const nKey = ny * W + nx;
+          const isAsphaltNeighbor = streetKeySet.has(nKey);
+          const isPlazaNeighbor = plazaKeySet.has(nKey);
+          const isBuildingNeighbor = buildingFootprintMask[ny]?.[nx];
+          const hasConnectingPath = unifiedPathGrid[ny]?.[nx];
+
+          if (!isAsphaltNeighbor && !isPlazaNeighbor && !isBuildingNeighbor && !hasConnectingPath) {
+            addBlit(n.curb, px, py);
+          }
+        }
+      }
+    };
+
+    const MIN_PAVED_STONE_CELLS_FOR_APRON = 40;
+    const URBAN_STONE_APRON_INSET = 2;
+
+    const markGridStreets = (
+      poi: POINode,
+      targetGrid: boolean[][],
+      useApronInset: boolean
+    ): void => {
+      const layout = poi.urbanLayout;
+      if (!layout) return;
+      const innerMinX = poi.gridX + URBAN_STONE_APRON_INSET;
+      const innerMaxX = poi.gridX + poi.footprint.width - 1 - URBAN_STONE_APRON_INSET;
+      const innerMinY = poi.gridY + URBAN_STONE_APRON_INSET;
+      const innerMaxY = poi.gridY + poi.footprint.height - 1 - URBAN_STONE_APRON_INSET;
+      for (const cell of layout.internalStreets) {
+        if (!isCoordInsideBounds(cell.x, cell.y, allocBounds)) continue;
+        const inApronBorder =
+          useApronInset &&
+          poi.type !== 'metropolis' &&
+          poi.type !== 'pokemon_league' &&
+          (cell.x < innerMinX || cell.x > innerMaxX || cell.y < innerMinY || cell.y > innerMaxY);
+        if (inApronBorder) {
+          if (!buildingFootprintMask[cell.y]?.[cell.x] && unifiedPathGrid[cell.y]) {
+            unifiedPathGrid[cell.y]![cell.x] = true;
+          }
           continue;
         }
-        pavedCityInteriorSuppression.add(`${x}_${y}`);
-        if (unifiedPathGrid[y]) unifiedPathGrid[y]![x] = false;
-      }
-    }
-  };
-
-  const pavedCityInteriorSuppression = new Set<string>();
-  for (const poi of pois) suppressPoiInteriorDirt(poi);
-
-  const renderUrbanCurbs = (poi: POINode): void => {
-    if (!poi.urbanLayout || poi.type === 'pokemon_league') return;
-    const internalStreets = poi.urbanLayout.internalStreets;
-    const pavedPlazaCells = poi.urbanLayout.pavedPlazaCells;
-    const neighbors = [
-      { dx: 0, dy: -1, curb: 'poke_curb_n.png' },
-      { dx: 0, dy: 1, curb: 'poke_curb_s.png' },
-      { dx: -1, dy: 0, curb: 'poke_curb_w.png' },
-      { dx: 1, dy: 0, curb: 'poke_curb_e.png' }
-    ];
-
-    for (const cell of internalStreets) {
-      if (!isCoordInsideBounds(cell.x, cell.y, renderBounds)) continue;
-      if (buildingFootprintMask[cell.y]?.[cell.x]) continue;
-      const px = cell.x * CANVAS_TILE_SIZE;
-      const py = cell.y * CANVAS_TILE_SIZE;
-
-      for (const n of neighbors) {
-        const nx = cell.x + n.dx;
-        const ny = cell.y + n.dy;
-        if (nx < 0 || nx >= W || ny < 0 || ny >= H) continue;
-
-        const isAsphaltNeighbor = internalStreets.some((s) => s.x === nx && s.y === ny);
-        const isPlazaNeighbor = pavedPlazaCells.some((p) => p.x === nx && p.y === ny);
-        const isBuildingNeighbor = buildingFootprintMask[ny]?.[nx];
-        const hasConnectingPath = unifiedPathGrid[ny]?.[nx];
-
-        if (!isAsphaltNeighbor && !isPlazaNeighbor && !isBuildingNeighbor && !hasConnectingPath) {
-          addBlit(n.curb, px, py);
-        }
-      }
-    }
-  };
-
-  const MIN_PAVED_STONE_CELLS_FOR_APRON = 40;
-  const URBAN_STONE_APRON_INSET = 2;
-
-  const markGridStreets = (poi: POINode, targetGrid: boolean[][], useApronInset: boolean): void => {
-    const layout = poi.urbanLayout;
-    if (!layout) return;
-    const innerMinX = poi.gridX + URBAN_STONE_APRON_INSET;
-    const innerMaxX = poi.gridX + poi.footprint.width - 1 - URBAN_STONE_APRON_INSET;
-    const innerMinY = poi.gridY + URBAN_STONE_APRON_INSET;
-    const innerMaxY = poi.gridY + poi.footprint.height - 1 - URBAN_STONE_APRON_INSET;
-    for (const cell of layout.internalStreets) {
-      if (!isCoordInsideBounds(cell.x, cell.y, allocBounds)) continue;
-      const inApronBorder =
-        useApronInset &&
-        poi.type !== 'metropolis' &&
-        poi.type !== 'pokemon_league' &&
-        (cell.x < innerMinX || cell.x > innerMaxX || cell.y < innerMinY || cell.y > innerMaxY);
-      if (inApronBorder) {
-        if (!buildingFootprintMask[cell.y]?.[cell.x] && unifiedPathGrid[cell.y]) {
-          unifiedPathGrid[cell.y]![cell.x] = true;
-        }
-        continue;
-      }
-      if (targetGrid[cell.y]) targetGrid[cell.y]![cell.x] = true;
-      urbanRoadSet.add(`${cell.x}_${cell.y}`);
-    }
-  };
-
-  for (const poi of pois) {
-    if (!poi.urbanLayout) continue;
-
-    const isCoastalSandFloor = poi.urbanGenome?.floorStyle === 'coastal_sand_plaza';
-    const isIslandBiome =
-      DIRT_SETTLEMENT_TYPES.has(poi.type as DirtSettlementType) ||
-      /island|canela|cinnabar|isla/i.test(poi.id) ||
-      /isla|island/i.test(poi.name) ||
-      poi.terrainPreference === 'coast_water';
-    const isPavedStoneSettlement =
-      !isCoastalSandFloor &&
-      !isIslandBiome &&
-      (poi.type === 'city' || poi.type === 'metropolis') &&
-      poi.urbanLayout.pavedPlazaCells.length >= MIN_PAVED_STONE_CELLS_FOR_APRON;
-    const isDirtSettlement =
-      !isCoastalSandFloor &&
-      (isIslandBiome || (poi.urbanLayout.roadMaterial === 'dirt' && !isPavedStoneSettlement));
-
-    if (isCoastalSandFloor) {
-      markGridStreets(poi, coastalSandPlazaGrid, false);
-    } else if (isDirtSettlement) {
-      for (const cell of poi.urbanLayout.internalStreets) {
-        if (!isCoordInsideBounds(cell.x, cell.y, allocBounds)) continue;
-        if (buildingFootprintMask[cell.y]?.[cell.x]) continue;
-        if (unifiedPathGrid[cell.y]) unifiedPathGrid[cell.y]![cell.x] = true;
-      }
-    } else if (
-      poi.type === 'metropolis' ||
-      poi.type === 'pokemon_league' ||
-      isPavedStoneSettlement
-    ) {
-      markGridStreets(poi, plazaGrid, isPavedStoneSettlement);
-    } else {
-      const roadTile = getCanonicalUrbanRoadTile(poi.type);
-      for (const cell of poi.urbanLayout.internalStreets) {
-        if (!isCoordInsideBounds(cell.x, cell.y, allocBounds)) continue;
-        if (buildingFootprintMask[cell.y]?.[cell.x]) continue;
+        if (targetGrid[cell.y]) targetGrid[cell.y]![cell.x] = true;
         urbanRoadSet.add(`${cell.x}_${cell.y}`);
-        if (isCoordInsideBounds(cell.x, cell.y, renderBounds)) {
-          addBlit(roadTile, cell.x * CANVAS_TILE_SIZE, cell.y * CANVAS_TILE_SIZE);
+      }
+    };
+
+    for (const poi of pois) {
+      if (!poi.urbanLayout) continue;
+      if (isBoundedMode && !isPoiIntersectingBounds(poi, allocBounds)) continue;
+
+      const isCoastalSandFloor = poi.urbanGenome?.floorStyle === 'coastal_sand_plaza';
+      const isIslandBiome =
+        DIRT_SETTLEMENT_TYPES.has(poi.type as DirtSettlementType) ||
+        /island|canela|cinnabar|isla/i.test(poi.id) ||
+        /isla|island/i.test(poi.name) ||
+        poi.terrainPreference === 'coast_water';
+      const isPavedStoneSettlement =
+        !isCoastalSandFloor &&
+        !isIslandBiome &&
+        (poi.type === 'city' || poi.type === 'metropolis') &&
+        poi.urbanLayout.pavedPlazaCells.length >= MIN_PAVED_STONE_CELLS_FOR_APRON;
+      const isDirtSettlement =
+        !isCoastalSandFloor &&
+        (isIslandBiome || (poi.urbanLayout.roadMaterial === 'dirt' && !isPavedStoneSettlement));
+
+      if (isCoastalSandFloor) {
+        markGridStreets(poi, coastalSandPlazaGrid, false);
+      } else if (isDirtSettlement) {
+        for (const cell of poi.urbanLayout.internalStreets) {
+          if (!isCoordInsideBounds(cell.x, cell.y, allocBounds)) continue;
+          if (buildingFootprintMask[cell.y]?.[cell.x]) continue;
+          if (unifiedPathGrid[cell.y]) unifiedPathGrid[cell.y]![cell.x] = true;
+        }
+      } else if (
+        poi.type === 'metropolis' ||
+        poi.type === 'pokemon_league' ||
+        isPavedStoneSettlement
+      ) {
+        markGridStreets(poi, mutablePlazaGrid, isPavedStoneSettlement);
+      } else {
+        const roadTile = getCanonicalUrbanRoadTile(poi.type);
+        for (const cell of poi.urbanLayout.internalStreets) {
+          if (!isCoordInsideBounds(cell.x, cell.y, allocBounds)) continue;
+          if (buildingFootprintMask[cell.y]?.[cell.x]) continue;
+          urbanRoadSet.add(`${cell.x}_${cell.y}`);
+          if (isCoordInsideBounds(cell.x, cell.y, renderBounds)) {
+            addBlit(roadTile, cell.x * CANVAS_TILE_SIZE, cell.y * CANVAS_TILE_SIZE);
+          }
+        }
+        renderUrbanCurbs(poi);
+      }
+
+      const activePlazaTarget = isCoastalSandFloor ? coastalSandPlazaGrid : mutablePlazaGrid;
+      for (const cell of poi.urbanLayout.pavedPlazaCells) {
+        if (!isCoordInsideBounds(cell.x, cell.y, allocBounds)) continue;
+        if (activePlazaTarget[cell.y]) activePlazaTarget[cell.y]![cell.x] = true;
+        urbanRoadSet.add(`${cell.x}_${cell.y}`);
+      }
+      if (isCoastalSandFloor) {
+        extendCoastalSandToNaturalBeach(
+          poi,
+          pois,
+          continent,
+          coastalSandPlazaGrid,
+          buildingFootprintMask,
+          allocBounds
+        );
+      }
+
+      if (poi.type === 'metropolis' && poi.id === 'celadon_capital') {
+        markMetropolisCapitalPlazaRect(poi, allocBounds, mutablePlazaGrid, urbanRoadSet);
+      }
+    }
+
+    // 2c. Directional Stone Curbs with Curb Clearance
+    for (const poi of pois) {
+      if (isBoundedMode && !isPoiIntersectingBounds(poi, renderBounds)) continue;
+      if (poi.type !== 'metropolis' && poi.type !== 'pokemon_league' && poi.urbanLayout?.curbs) {
+        for (const curb of poi.urbanLayout.curbs) {
+          if (!isCoordInsideBounds(curb.x, curb.y, renderBounds)) continue;
+          if (buildingFootprintMask[curb.y]?.[curb.x]) continue;
+          addBlit(curb.curbTile, curb.x * CANVAS_TILE_SIZE, curb.y * CANVAS_TILE_SIZE);
         }
       }
-      renderUrbanCurbs(poi);
     }
 
-    const activePlazaTarget = isCoastalSandFloor ? coastalSandPlazaGrid : plazaGrid;
-    for (const cell of poi.urbanLayout.pavedPlazaCells) {
-      if (!isCoordInsideBounds(cell.x, cell.y, allocBounds)) continue;
-      if (activePlazaTarget[cell.y]) activePlazaTarget[cell.y]![cell.x] = true;
-      urbanRoadSet.add(`${cell.x}_${cell.y}`);
-    }
-    if (isCoastalSandFloor) {
-      extendCoastalSandToNaturalBeach(
-        poi,
-        pois,
-        continent,
-        coastalSandPlazaGrid,
-        buildingFootprintMask,
-        allocBounds
-      );
-    }
-
-    if (poi.type === 'metropolis' && poi.id === 'celadon_capital') {
-      markMetropolisCapitalPlazaRect(poi, allocBounds, plazaGrid, urbanRoadSet);
-    }
-  }
-
-  // 2c. Directional Stone Curbs with Curb Clearance
-  for (const poi of pois) {
-    if (poi.type !== 'metropolis' && poi.type !== 'pokemon_league' && poi.urbanLayout?.curbs) {
-      for (const curb of poi.urbanLayout.curbs) {
-        if (!isCoordInsideBounds(curb.x, curb.y, renderBounds)) continue;
-        if (buildingFootprintMask[curb.y]?.[curb.x]) continue;
-        addBlit(curb.curbTile, curb.x * CANVAS_TILE_SIZE, curb.y * CANVAS_TILE_SIZE);
+    // 3. Dirt Paths & Road Network (preserve POI-connected interurban trails & manual paths; prune detached/severed stubs)
+    const poiReachablePathKeys = new Set<number>();
+    const pathSeedQueue: number[] = [];
+    for (const poi of pois) {
+      const minPx = Math.max(allocBounds.minX, poi.gridX - 1);
+      const maxPx = Math.min(allocBounds.maxX, poi.gridX + poi.footprint.width);
+      const minPy = Math.max(allocBounds.minY, poi.gridY - 1);
+      const maxPy = Math.min(allocBounds.maxY, poi.gridY + poi.footprint.height);
+      if (minPx > maxPx || minPy > maxPy) continue;
+      for (let pr = minPy; pr <= maxPy; pr++) {
+        const uRow = unifiedPathGrid[pr];
+        const brRow = bridgeGrid?.[pr];
+        const rowBase = pr * W;
+        for (let pc = minPx; pc <= maxPx; pc++) {
+          if (!uRow?.[pc] && !brRow?.[pc]) continue;
+          const key = rowBase + pc;
+          if (poiReachablePathKeys.has(key)) continue;
+          poiReachablePathKeys.add(key);
+          pathSeedQueue.push(key);
+        }
       }
     }
-  }
-
-  // 3. Dirt Paths & Road Network (preserve POI-connected interurban trails & manual paths; prune detached/severed stubs)
-  const poiReachablePathKeys = new Set<number>();
-  const pathSeedQueue: number[] = [];
-  for (const poi of pois) {
-    const minPx = Math.max(allocBounds.minX, poi.gridX - 1);
-    const maxPx = Math.min(allocBounds.maxX, poi.gridX + poi.footprint.width);
-    const minPy = Math.max(allocBounds.minY, poi.gridY - 1);
-    const maxPy = Math.min(allocBounds.maxY, poi.gridY + poi.footprint.height);
-    if (minPx > maxPx || minPy > maxPy) continue;
-    for (let pr = minPy; pr <= maxPy; pr++) {
-      const uRow = unifiedPathGrid[pr];
-      const brRow = bridgeGrid?.[pr];
-      const rowBase = pr * W;
-      for (let pc = minPx; pc <= maxPx; pc++) {
-        if (!uRow?.[pc] && !brRow?.[pc]) continue;
-        const key = rowBase + pc;
+    // In bounded chunk mode, interurban roads entering from outside `allocBounds` are anchored to
+    // distant POIs beyond this chunk window; seed the BFS from perimeter road/bridge/sand cells.
+    if (isBoundedMode) {
+      const seedBoundaryCell = (r: number, c: number): void => {
+        if (
+          !unifiedPathGrid[r]?.[c] &&
+          !bridgeGrid?.[r]?.[c] &&
+          continent.terrainMatrix[r]?.[c] !== 'sand'
+        ) {
+          return;
+        }
+        const key = r * W + c;
+        if (poiReachablePathKeys.has(key)) return;
+        poiReachablePathKeys.add(key);
+        pathSeedQueue.push(key);
+      };
+      if (allocBounds.minY > 0) {
+        for (let c = allocBounds.minX; c <= allocBounds.maxX; c++) {
+          seedBoundaryCell(allocBounds.minY, c);
+        }
+      }
+      if (allocBounds.maxY < H - 1) {
+        for (let c = allocBounds.minX; c <= allocBounds.maxX; c++) {
+          seedBoundaryCell(allocBounds.maxY, c);
+        }
+      }
+      if (allocBounds.minX > 0) {
+        for (let r = allocBounds.minY; r <= allocBounds.maxY; r++) {
+          seedBoundaryCell(r, allocBounds.minX);
+        }
+      }
+      if (allocBounds.maxX < W - 1) {
+        for (let r = allocBounds.minY; r <= allocBounds.maxY; r++) {
+          seedBoundaryCell(r, allocBounds.maxX);
+        }
+      }
+    }
+    for (let qi = 0; qi < pathSeedQueue.length; qi++) {
+      const curKey = pathSeedQueue[qi]!;
+      const cx = curKey % W;
+      const cy = Math.floor(curKey / W);
+      for (const [dx, dy] of [
+        [1, 0],
+        [-1, 0],
+        [0, 1],
+        [0, -1]
+      ] as const) {
+        const nx = cx + dx;
+        const ny = cy + dy;
+        if (
+          nx < allocBounds.minX ||
+          nx > allocBounds.maxX ||
+          ny < allocBounds.minY ||
+          ny > allocBounds.maxY
+        ) {
+          continue;
+        }
+        if (
+          !unifiedPathGrid[ny]?.[nx] &&
+          !bridgeGrid?.[ny]?.[nx] &&
+          continent.terrainMatrix[ny]?.[nx] !== 'sand'
+        ) {
+          continue;
+        }
+        const key = ny * W + nx;
         if (poiReachablePathKeys.has(key)) continue;
         poiReachablePathKeys.add(key);
         pathSeedQueue.push(key);
       }
     }
-  }
-  // In bounded chunk mode, interurban roads entering from outside `allocBounds` are anchored to
-  // distant POIs beyond this chunk window; seed the BFS from perimeter road/bridge/sand cells.
-  if (isBoundedMode) {
-    const seedBoundaryCell = (r: number, c: number): void => {
-      if (
-        !unifiedPathGrid[r]?.[c] &&
-        !bridgeGrid?.[r]?.[c] &&
-        continent.terrainMatrix[r]?.[c] !== 'sand'
-      ) {
-        return;
-      }
-      const key = r * W + c;
-      if (poiReachablePathKeys.has(key)) return;
-      poiReachablePathKeys.add(key);
-      pathSeedQueue.push(key);
+
+    const isPavedSector = (r: number, c: number): boolean => {
+      if (poiReachablePathKeys.has(r * W + c)) return true;
+      if (options?.manualPathGrid?.[r]?.[c]) return true;
+      return urbanRoadSet.has(`${c}_${r}`);
     };
-    if (allocBounds.minY > 0) {
+
+    for (let r = allocBounds.minY; r <= allocBounds.maxY; r++) {
+      const uRow = unifiedPathGrid[r];
+      if (!uRow) continue;
+      const tRow = continent.terrainMatrix[r];
+      const bRow = buildingFootprintMask[r];
+      const occRow = continent.resolvedMountain.occupiedFootCells[r];
       for (let c = allocBounds.minX; c <= allocBounds.maxX; c++) {
-        seedBoundaryCell(allocBounds.minY, c);
+        if (!uRow[c]) continue;
+        const terr = tRow?.[c];
+        if (
+          (terr !== 'grass' && terr !== 'sand') ||
+          bRow?.[c] ||
+          occRow?.[c] ||
+          !isPavedSector(r, c)
+        ) {
+          uRow[c] = false;
+        }
       }
     }
-    if (allocBounds.maxY < H - 1) {
-      for (let c = allocBounds.minX; c <= allocBounds.maxX; c++) {
-        seedBoundaryCell(allocBounds.maxY, c);
+    const mutableSanitizedPathGrid = sanitizePathGridWidth(
+      unifiedPathGrid,
+      continent.terrainMatrix,
+      options?.manualPathGrid,
+      subBounds
+    );
+    sanitizedPathGrid = mutableSanitizedPathGrid;
+    polishClippedPathGrid({
+      pathGrid: mutableSanitizedPathGrid,
+      continent,
+      pois,
+      bridgeGrid,
+      buildingFootprintMask,
+      urbanRoadSet,
+      plazaGrid: mutablePlazaGrid,
+      isPavedSector,
+      subBounds,
+      isBoundedMode,
+      manualPathGrid: options?.manualPathGrid
+    });
+    // Build the exact visible dirt-path mask before autotiling so:
+    //   - Dirt roads terminating against stone avenues/plazas render clean rounded outer corners.
+    //   - Dirt roads meeting coastal_sand_plaza city streets or natural beaches merge seamlessly without green seams.
+    const visibleDirtPathGrid: boolean[][] = Array.from({ length: H }, () => []);
+    const dirtSeamlessNeighbors: boolean[][] = Array.from({ length: H }, () => []);
+    const visMinY = Math.max(0, allocBounds.minY);
+    const visMaxY = Math.min(H - 1, allocBounds.maxY);
+    const visMinX = Math.max(0, allocBounds.minX);
+    const visMaxX = Math.min(W - 1, allocBounds.maxX);
+    for (let r = visMinY; r <= visMaxY; r++) {
+      const row = Array<boolean>(W).fill(false);
+      const connRow = Array<boolean>(W).fill(false);
+      for (let c = visMinX; c <= visMaxX; c++) {
+        const isSandConn =
+          Boolean(coastalSandPlazaGrid[r]?.[c]) || continent.terrainMatrix[r]?.[c] === 'sand';
+        connRow[c] = Boolean(bridgeGrid?.[r]?.[c]) || isSandConn;
+        if (!sanitizedPathGrid[r]?.[c]) continue;
+        if (continent.terrainMatrix[r]?.[c] !== 'grass') continue;
+        if (coastalSandPlazaGrid[r]?.[c]) continue;
+        if (continent.macroBiomes?.biomeGrid[r]?.[c] === 'arid_desert') continue;
+        const cellKey = `${c}_${r}`;
+        if (urbanRoadSet.has(cellKey) || pavedCityInteriorSuppression.has(cellKey)) continue;
+        row[c] = true;
       }
+      visibleDirtPathGrid[r] = row;
+      dirtSeamlessNeighbors[r] = connRow;
     }
-    if (allocBounds.minX > 0) {
-      for (let r = allocBounds.minY; r <= allocBounds.maxY; r++) {
-        seedBoundaryCell(r, allocBounds.minX);
-      }
-    }
-    if (allocBounds.maxX < W - 1) {
-      for (let r = allocBounds.minY; r <= allocBounds.maxY; r++) {
-        seedBoundaryCell(r, allocBounds.maxX);
-      }
-    }
-  }
-  for (let qi = 0; qi < pathSeedQueue.length; qi++) {
-    const curKey = pathSeedQueue[qi]!;
-    const cx = curKey % W;
-    const cy = Math.floor(curKey / W);
-    for (const [dx, dy] of [
-      [1, 0],
-      [-1, 0],
-      [0, 1],
-      [0, -1]
-    ] as const) {
-      const nx = cx + dx;
-      const ny = cy + dy;
-      if (
-        nx < allocBounds.minX ||
-        nx > allocBounds.maxX ||
-        ny < allocBounds.minY ||
-        ny > allocBounds.maxY
-      ) {
-        continue;
-      }
-      if (
-        !unifiedPathGrid[ny]?.[nx] &&
-        !bridgeGrid?.[ny]?.[nx] &&
-        continent.terrainMatrix[ny]?.[nx] !== 'sand'
-      ) {
-        continue;
-      }
-      const key = ny * W + nx;
-      if (poiReachablePathKeys.has(key)) continue;
-      poiReachablePathKeys.add(key);
-      pathSeedQueue.push(key);
-    }
-  }
 
-  const isPavedSector = (r: number, c: number): boolean => {
-    if (poiReachablePathKeys.has(r * W + c)) return true;
-    if (options?.manualPathGrid?.[r]?.[c]) return true;
-    return urbanRoadSet.has(`${c}_${r}`);
-  };
-
-  for (let r = allocBounds.minY; r <= allocBounds.maxY; r++) {
-    const uRow = unifiedPathGrid[r];
-    if (!uRow) continue;
-    const tRow = continent.terrainMatrix[r];
-    const bRow = buildingFootprintMask[r];
-    const occRow = continent.resolvedMountain.occupiedFootCells[r];
-    for (let c = allocBounds.minX; c <= allocBounds.maxX; c++) {
-      if (!uRow[c]) continue;
-      const terr = tRow?.[c];
-      if (
-        (terr !== 'grass' && terr !== 'sand') ||
-        bRow?.[c] ||
-        occRow?.[c] ||
-        !isPavedSector(r, c)
-      ) {
-        uRow[c] = false;
+    // 2b. Autotile Cobblestone Plazas (FireRed classic closed stone curb facing rural dirt routes!)
+    const stoneAutotile = resolvePathGrid(
+      mutablePlazaGrid,
+      undefined,
+      CANONICAL_STONE_PLAZA_BRUSH,
+      renderBounds
+    );
+    for (let r = renderBounds.minY; r <= renderBounds.maxY; r++) {
+      for (let c = renderBounds.minX; c <= renderBounds.maxX; c++) {
+        const plCell = stoneAutotile.pathDetails[r]?.[c];
+        if (plCell && !plCell.isBridge) {
+          blitTileWithOverlays(
+            plCell.primaryTile,
+            plCell.overlayTiles,
+            c * CANVAS_TILE_SIZE,
+            r * CANVAS_TILE_SIZE,
+            addBlit
+          );
+        }
       }
     }
-  }
-  const sanitizedPathGrid = sanitizePathGridWidth(
-    unifiedPathGrid,
-    continent.terrainMatrix,
-    options?.manualPathGrid,
-    subBounds
-  );
-  polishClippedPathGrid({
-    pathGrid: sanitizedPathGrid,
-    continent,
-    pois,
-    bridgeGrid,
-    buildingFootprintMask,
-    urbanRoadSet,
-    plazaGrid,
-    isPavedSector,
-    subBounds,
-    isBoundedMode,
-    manualPathGrid: options?.manualPathGrid
-  });
-  // Build the exact visible dirt-path mask before autotiling so:
-  //   - Dirt roads terminating against stone avenues/plazas render clean rounded outer corners.
-  //   - Dirt roads meeting coastal_sand_plaza city streets or natural beaches merge seamlessly without green seams.
-  const visibleDirtPathGrid: boolean[][] = Array.from({ length: H }, () => []);
-  const dirtSeamlessNeighbors: boolean[][] = Array.from({ length: H }, () => []);
-  const visMinY = Math.max(0, allocBounds.minY);
-  const visMaxY = Math.min(H - 1, allocBounds.maxY);
-  const visMinX = Math.max(0, allocBounds.minX);
-  const visMaxX = Math.min(W - 1, allocBounds.maxX);
-  for (let r = visMinY; r <= visMaxY; r++) {
-    const row = Array<boolean>(W).fill(false);
-    const connRow = Array<boolean>(W).fill(false);
-    for (let c = visMinX; c <= visMaxX; c++) {
-      const isSandConn =
-        Boolean(coastalSandPlazaGrid[r]?.[c]) || continent.terrainMatrix[r]?.[c] === 'sand';
-      connRow[c] = Boolean(bridgeGrid?.[r]?.[c]) || isSandConn;
-      if (!sanitizedPathGrid[r]?.[c]) continue;
-      if (continent.terrainMatrix[r]?.[c] !== 'grass') continue;
-      if (coastalSandPlazaGrid[r]?.[c]) continue;
-      if (continent.macroBiomes?.biomeGrid[r]?.[c] === 'arid_desert') continue;
-      const cellKey = `${c}_${r}`;
-      if (urbanRoadSet.has(cellKey) || pavedCityInteriorSuppression.has(cellKey)) continue;
-      row[c] = true;
-    }
-    visibleDirtPathGrid[r] = row;
-    dirtSeamlessNeighbors[r] = connRow;
-  }
 
-  // 2b. Autotile Cobblestone Plazas (FireRed classic closed stone curb facing rural dirt routes!)
-  const stoneAutotile = resolvePathGrid(
-    plazaGrid,
-    undefined,
-    CANONICAL_STONE_PLAZA_BRUSH,
-    renderBounds
-  );
-  for (let r = renderBounds.minY; r <= renderBounds.maxY; r++) {
-    for (let c = renderBounds.minX; c <= renderBounds.maxX; c++) {
-      const plCell = stoneAutotile.pathDetails[r]?.[c];
-      if (plCell && !plCell.isBridge) {
-        blitTileWithOverlays(
-          plCell.primaryTile,
-          plCell.overlayTiles,
-          c * CANVAS_TILE_SIZE,
-          r * CANVAS_TILE_SIZE,
-          addBlit
-        );
+    blitCoastalSandMergedGrid(
+      coastalSandPlazaGrid,
+      visibleDirtPathGrid,
+      continent,
+      allocBounds,
+      renderBounds,
+      W,
+      H,
+      addBlit
+    );
+
+    const pathAutotile = resolvePathGrid(
+      visibleDirtPathGrid,
+      dirtSeamlessNeighbors,
+      undefined,
+      renderBounds
+    );
+    for (let r = renderBounds.minY; r <= renderBounds.maxY; r++) {
+      for (let c = renderBounds.minX; c <= renderBounds.maxX; c++) {
+        const pCell = pathAutotile.pathDetails[r]?.[c];
+        if (!pCell || pCell.isBridge) continue;
+        const px = c * CANVAS_TILE_SIZE;
+        const py = r * CANVAS_TILE_SIZE;
+        if (isFlatGreenGrassGround(continent, c, r)) {
+          blitDirtPathGrassHalos(pCell.primaryTile, pCell.overlayTiles, px, py, addBlit);
+        }
+        blitTileWithOverlays(pCell.primaryTile, pCell.overlayTiles, px, py, addBlit);
       }
     }
-  }
 
-  blitCoastalSandMergedGrid(
-    coastalSandPlazaGrid,
-    visibleDirtPathGrid,
-    continent,
-    allocBounds,
-    renderBounds,
-    W,
-    H,
-    addBlit
-  );
+    // 3b. Canonical GBA Boardwalk Bridges & Shore Steps
+    if (bridgeGrid) {
+      const portDockBridgeKeys =
+        options?.portDockBridgeKeys ??
+        (() => {
+          const keys = new Set<string>();
+          const isWaterCell = (r: number, c: number): boolean => {
+            const t = continent.terrainMatrix[r]?.[c] ?? continent.cells[r]?.[c]?.terrain;
+            return t === 'water' || t === 'water_deep';
+          };
 
-  const pathAutotile = resolvePathGrid(
-    visibleDirtPathGrid,
-    dirtSeamlessNeighbors,
-    undefined,
-    renderBounds
-  );
-  for (let r = renderBounds.minY; r <= renderBounds.maxY; r++) {
-    for (let c = renderBounds.minX; c <= renderBounds.maxX; c++) {
-      const pCell = pathAutotile.pathDetails[r]?.[c];
-      if (!pCell || pCell.isBridge) continue;
-      const px = c * CANVAS_TILE_SIZE;
-      const py = r * CANVAS_TILE_SIZE;
-      if (isFlatGreenGrassGround(continent, c, r)) {
-        blitDirtPathGrassHalos(pCell.primaryTile, pCell.overlayTiles, px, py, addBlit);
-      }
-      blitTileWithOverlays(pCell.primaryTile, pCell.overlayTiles, px, py, addBlit);
-    }
-  }
+          const collectSouthPier = (node: POINode, pierLen: number): void => {
+            const startY = node.gridY + node.footprint.height;
+            const px =
+              node.gridX +
+              (node.footprint.width >= 7 ? Math.floor((node.footprint.width - 3) / 2) : 2);
+            for (let dy = 0; dy < pierLen; dy++) {
+              const py = startY + dy;
+              if (py < 0 || py >= H || px < 0 || px + 2 >= W) break;
+              if (!isWaterCell(py, px) || !isWaterCell(py, px + 1) || !isWaterCell(py, px + 2))
+                break;
+              keys.add(`${px}_${py}`);
+              keys.add(`${px + 1}_${py}`);
+              keys.add(`${px + 2}_${py}`);
+            }
+          };
 
-  // 3b. Canonical GBA Boardwalk Bridges & Shore Steps
-  if (bridgeGrid) {
-    const portDockBridgeKeys =
-      options?.portDockBridgeKeys ??
-      (() => {
-        const keys = new Set<string>();
-        const isWaterCell = (r: number, c: number): boolean => {
-          const t = continent.terrainMatrix[r]?.[c] ?? continent.cells[r]?.[c]?.terrain;
-          return t === 'water' || t === 'water_deep';
-        };
-
-        const collectSouthPier = (node: POINode, pierLen: number): void => {
-          const startY = node.gridY + node.footprint.height;
-          const px =
-            node.gridX +
-            (node.footprint.width >= 7 ? Math.floor((node.footprint.width - 3) / 2) : 2);
-          for (let dy = 0; dy < pierLen; dy++) {
-            const py = startY + dy;
-            if (py < 0 || py >= H || px < 0 || px + 2 >= W) break;
-            if (!isWaterCell(py, px) || !isWaterCell(py, px + 1) || !isWaterCell(py, px + 2)) break;
-            keys.add(`${px}_${py}`);
-            keys.add(`${px + 1}_${py}`);
-            keys.add(`${px + 2}_${py}`);
-          }
-        };
-
-        const collectNorthPier = (node: POINode, pierLen: number): void => {
-          const startY = node.gridY - 1;
-          const px =
-            node.gridX +
-            (node.footprint.width >= 7 ? Math.floor((node.footprint.width - 3) / 2) : 2);
-          let lastPy = startY;
-          for (let dy = 0; dy < pierLen; dy++) {
-            const py = startY - dy;
-            if (py < 0 || py >= H || px < 0 || px + 2 >= W) break;
-            if (!isWaterCell(py, px) || !isWaterCell(py, px + 1) || !isWaterCell(py, px + 2)) break;
-            keys.add(`${px}_${py}`);
-            keys.add(`${px + 1}_${py}`);
-            keys.add(`${px + 2}_${py}`);
-            lastPy = py;
-          }
-          for (let r = lastPy; r <= Math.min(startY, lastPy + 1); r++) {
-            for (let c = px - 2; c <= px + 4; c++) {
-              if (c >= 0 && c < W && isWaterCell(r, c)) {
-                keys.add(`${c}_${r}`);
+          const collectNorthPier = (node: POINode, pierLen: number): void => {
+            const startY = node.gridY - 1;
+            const px =
+              node.gridX +
+              (node.footprint.width >= 7 ? Math.floor((node.footprint.width - 3) / 2) : 2);
+            let lastPy = startY;
+            for (let dy = 0; dy < pierLen; dy++) {
+              const py = startY - dy;
+              if (py < 0 || py >= H || px < 0 || px + 2 >= W) break;
+              if (!isWaterCell(py, px) || !isWaterCell(py, px + 1) || !isWaterCell(py, px + 2))
+                break;
+              keys.add(`${px}_${py}`);
+              keys.add(`${px + 1}_${py}`);
+              keys.add(`${px + 2}_${py}`);
+              lastPy = py;
+            }
+            for (let r = lastPy; r <= Math.min(startY, lastPy + 1); r++) {
+              for (let c = px - 2; c <= px + 4; c++) {
+                if (c >= 0 && c < W && isWaterCell(r, c)) {
+                  keys.add(`${c}_${r}`);
+                }
               }
             }
-          }
-        };
+          };
 
-        const collectEastPier = (node: POINode, pierLen: number): void => {
-          const startX = node.gridX + node.footprint.width;
-          const py = node.gridY + 2;
-          for (let dx = 0; dx < pierLen; dx++) {
-            const px = startX + dx;
-            if (px < 0 || px >= W || py < 0 || py + 2 >= H) break;
-            if (!isWaterCell(py, px) || !isWaterCell(py + 1, px) || !isWaterCell(py + 2, px)) break;
-            keys.add(`${px}_${py}`);
-            keys.add(`${px}_${py + 1}`);
-            keys.add(`${px}_${py + 2}`);
-          }
-        };
+          const collectEastPier = (node: POINode, pierLen: number): void => {
+            const startX = node.gridX + node.footprint.width;
+            const py = node.gridY + 2;
+            for (let dx = 0; dx < pierLen; dx++) {
+              const px = startX + dx;
+              if (px < 0 || px >= W || py < 0 || py + 2 >= H) break;
+              if (!isWaterCell(py, px) || !isWaterCell(py + 1, px) || !isWaterCell(py + 2, px))
+                break;
+              keys.add(`${px}_${py}`);
+              keys.add(`${px}_${py + 1}`);
+              keys.add(`${px}_${py + 2}`);
+            }
+          };
 
-        const collectWestPier = (node: POINode, pierLen: number): void => {
-          const startX = node.gridX - 1;
-          const py = node.gridY + 2;
-          for (let dx = 0; dx < pierLen; dx++) {
-            const px = startX - dx;
-            if (px < 0 || px >= W || py < 0 || py + 2 >= H) break;
-            if (!isWaterCell(py, px) || !isWaterCell(py + 1, px) || !isWaterCell(py + 2, px)) break;
-            keys.add(`${px}_${py}`);
-            keys.add(`${px}_${py + 1}`);
-            keys.add(`${px}_${py + 2}`);
-          }
-        };
+          const collectWestPier = (node: POINode, pierLen: number): void => {
+            const startX = node.gridX - 1;
+            const py = node.gridY + 2;
+            for (let dx = 0; dx < pierLen; dx++) {
+              const px = startX - dx;
+              if (px < 0 || px >= W || py < 0 || py + 2 >= H) break;
+              if (!isWaterCell(py, px) || !isWaterCell(py + 1, px) || !isWaterCell(py + 2, px))
+                break;
+              keys.add(`${px}_${py}`);
+              keys.add(`${px}_${py + 1}`);
+              keys.add(`${px}_${py + 2}`);
+            }
+          };
 
-        for (const node of pois) {
-          if (node.type !== 'port_dock') continue;
-          const facing = node.facing ?? 'south';
-          const pierLength = Math.max(8, Math.max(node.footprint.width, node.footprint.height) + 2);
-          if (facing === 'south') collectSouthPier(node, pierLength);
-          else if (facing === 'north') collectNorthPier(node, pierLength);
-          else if (facing === 'east') collectEastPier(node, pierLength);
-          else if (facing === 'west') collectWestPier(node, pierLength);
+          for (const node of pois) {
+            if (node.type !== 'port_dock') continue;
+            const facing = node.facing ?? 'south';
+            const pierLength = Math.max(
+              8,
+              Math.max(node.footprint.width, node.footprint.height) + 2
+            );
+            if (facing === 'south') collectSouthPier(node, pierLength);
+            else if (facing === 'north') collectNorthPier(node, pierLength);
+            else if (facing === 'east') collectEastPier(node, pierLength);
+            else if (facing === 'west') collectWestPier(node, pierLength);
+          }
+          return keys;
+        })();
+
+      const isPortDockCell = (cx: number, cy: number): boolean =>
+        portDockBridgeKeys.has(`${cx}_${cy}`);
+      const silenceBridgeKeys = options?.routeNetwork?.silenceBridgeKeys;
+      const goldenBridgeKeys = options?.routeNetwork?.goldenBridgeKeys;
+      const isBridge3x3Box = (rx: number, ry: number): boolean => {
+        for (let dy = 0; dy < 3; dy++) {
+          for (let dx = 0; dx < 3; dx++) {
+            if (!bridgeGrid[ry + dy]?.[rx + dx]) return false;
+          }
         }
-        return keys;
-      })();
-
-    const isPortDockCell = (cx: number, cy: number): boolean =>
-      portDockBridgeKeys.has(`${cx}_${cy}`);
-    const silenceBridgeKeys = options?.routeNetwork?.silenceBridgeKeys;
-    const goldenBridgeKeys = options?.routeNetwork?.goldenBridgeKeys;
-    const isBridge3x3Box = (rx: number, ry: number): boolean => {
-      for (let dy = 0; dy < 3; dy++) {
-        for (let dx = 0; dx < 3; dx++) {
-          if (!bridgeGrid[ry + dy]?.[rx + dx]) return false;
+        return true;
+      };
+      const isCellIn3x3BridgeDeck = (cx: number, cy: number): boolean => {
+        for (let ry = cy - 2; ry <= cy; ry++) {
+          for (let rx = cx - 2; rx <= cx; rx++) {
+            if (isBridge3x3Box(rx, ry)) return true;
+          }
         }
+        return false;
+      };
+      const getBridgeStyle = (cx: number, cy: number): BridgeStyle | undefined => {
+        const key = `${cx}_${cy}`;
+        if (portDockBridgeKeys.has(key)) return 'stone_pier';
+        if (goldenBridgeKeys?.has(key)) return 'golden_wood';
+        if (silenceBridgeKeys?.has(key)) return 'silence_wood';
+        // Resting-deck coastal bridges (>= 3x3 platform) MUST resolve homogeneously as silence_wood
+        // across their entire connected component so boardwalk corner turns never mix with vertical planks.
+        if (isCellIn3x3BridgeDeck(cx, cy)) return 'silence_wood';
+        return undefined;
+      };
+      const bridgeBlits = resolveCanonicalBridges(bridgeGrid, continent.cells, {
+        isPortDockCell,
+        getBridgeStyle,
+        bounds: renderBounds
+      });
+      for (const b of bridgeBlits) {
+        addBlit(b.file, b.x * CANVAS_TILE_SIZE, b.y * CANVAS_TILE_SIZE);
       }
-      return true;
-    };
-    const isCellIn3x3BridgeDeck = (cx: number, cy: number): boolean => {
-      for (let ry = cy - 2; ry <= cy; ry++) {
-        for (let rx = cx - 2; rx <= cx; rx++) {
-          if (isBridge3x3Box(rx, ry)) return true;
-        }
-      }
-      return false;
-    };
-    const getBridgeStyle = (cx: number, cy: number): BridgeStyle | undefined => {
-      const key = `${cx}_${cy}`;
-      if (portDockBridgeKeys.has(key)) return 'stone_pier';
-      if (goldenBridgeKeys?.has(key)) return 'golden_wood';
-      if (silenceBridgeKeys?.has(key)) return 'silence_wood';
-      // Resting-deck coastal bridges (>= 3x3 platform) MUST resolve homogeneously as silence_wood
-      // across their entire connected component so boardwalk corner turns never mix with vertical planks.
-      if (isCellIn3x3BridgeDeck(cx, cy)) return 'silence_wood';
-      return undefined;
-    };
-    const bridgeBlits = resolveCanonicalBridges(bridgeGrid, continent.cells, {
-      isPortDockCell,
-      getBridgeStyle,
-      bounds: renderBounds
-    });
-    for (const b of bridgeBlits) {
-      addBlit(b.file, b.x * CANVAS_TILE_SIZE, b.y * CANVAS_TILE_SIZE);
     }
+  };
+
+  if (hasAnyRoadsOrPois) {
+    runRoadsPlazasAndBridges();
   }
 
   // 4. Mountain Cliffs, Stairs, South Feet & Plateau Rock Textures

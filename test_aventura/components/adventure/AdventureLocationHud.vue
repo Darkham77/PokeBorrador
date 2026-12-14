@@ -653,7 +653,7 @@ $plate-badge-inset-shadow: inset 0 1px 0 color-mix(in sRGB, var(--white) 28%, tr
   padding: 5px 10px;
   border: 2px solid var(--slate-700);
   border-radius: $radius-lg;
-  background-color: color-mix(in sRGB, var(--slate-900) 94%, transparent);
+  background-color: color-mix(in sRGB, var(--slate-900) 96%, transparent);
   color: var(--slate-100);
   font-size: clamp(0.74rem, 0.7rem + 0.2dvw, 0.86rem);
   font-weight: $font-weight-extrabold;
@@ -663,7 +663,6 @@ $plate-badge-inset-shadow: inset 0 1px 0 color-mix(in sRGB, var(--white) 28%, tr
   white-space: nowrap;
   min-block-size: 38px;
   cursor: pointer;
-  backdrop-filter: Blur(8px);
   box-shadow: $plate-bezel-shadow;
 
   @media (width < 640px) {
@@ -763,10 +762,9 @@ $plate-badge-inset-shadow: inset 0 1px 0 color-mix(in sRGB, var(--white) 28%, tr
   padding: clamp(0.55rem, 1.25dvh, 0.95rem) clamp(0.85rem, 2dvw, 1.5rem);
   border: 2px solid color-mix(in sRGB, var(--slate-400) 40%, transparent);
   border-radius: $radius-2xl;
-  background-color: color-mix(in sRGB, var(--slate-900) 93%, transparent);
+  background-color: color-mix(in sRGB, var(--slate-900) 96%, transparent);
   inline-size: min(94dvw, clamp(20rem, 72dvw, 56rem));
   pointer-events: auto;
-  backdrop-filter: Blur(10px);
   box-shadow: var(--shadow-2xl);
 
   &.is-hunt-bar {

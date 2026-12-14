@@ -142,7 +142,8 @@ function growFromSeam(input: FillerLayoutInput, layout: Uint8Array, water: Uint8
     const x = i % GW;
     const y = Math.floor(i / GW);
     let onCut = false;
-    for (let k = 0; k < 9 && !onCut; k++) {
+    const neighborCount = 9 as const;
+    for (let k = 0; k < neighborCount && !onCut; k++) {
       const nx = x + (k % 3) - 1;
       const ny = y + Math.floor(k / 3) - 1;
       onCut = nx >= 0 && ny >= 0 && nx < GW && ny < GH && erase[ny * GW + nx] === 1;

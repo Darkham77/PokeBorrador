@@ -2161,7 +2161,7 @@ export function buildAdventureWorldGraph(
     let finalEdge = edge;
     let allowReverse = false;
     if (edge.isTransitCaveWarp) {
-      allowReverse = true;
+      allowReverse = !edge.isOneWayForward;
     } else if (!edge.isOneWayForward) {
       if (isWaypointsReverseLedgeSafe(edge.waypoints, navGrid)) {
         allowReverse = true;
@@ -3420,9 +3420,14 @@ function findUndergroundHotspot(
   node: AdventureWorldNode,
   targetNodeId: DisplayText
 ): AdventureBuildingHotspot | undefined {
-  return node.routeHotspots?.find(
+  const exact = node.routeHotspots?.find(
     (h) => h.actionKind === 'underground_warp' && h.warpTargetNodeId === targetNodeId
   );
+  if (exact) return exact;
+  const undergroundHotspots = node.routeHotspots?.filter(
+    (h) => h.actionKind === 'underground_warp'
+  );
+  return undergroundHotspots?.length === 1 ? undergroundHotspots[0] : undefined;
 }
 
 function appendTilePathRawSegments(

@@ -53,6 +53,7 @@ const emit = defineEmits<{
 
 const MIN_CONTINENT_STUDIO_ZOOM = 0.15;
 const MAX_CONTINENT_STUDIO_ZOOM = 4.0;
+const PIXEL_ART_CANVAS_DPR = 1;
 const FALLBACK_STUDIO_VP_W = 1280;
 const FALLBACK_STUDIO_VP_H = 720;
 const MOBILE_INITIAL_VIEWPORT_ZOOM = 0.35;
@@ -132,6 +133,7 @@ let activeCameraTween: gsap.core.Tween | null = null;
 let viewportResizeObserver: ResizeObserver | null = null;
 let pendingCompositeRafId: number | null = null;
 let isStudioViewActive = true;
+let skipNextActivatedSync = false;
 let globalKeyboardListenersAttached = false;
 
 const transformStyle = computed(() => ({
@@ -187,6 +189,7 @@ function measureViewportSize(): void {
 }
 
 function compositeViewportNow(): void {
+  if (!isStudioViewActive) return;
   const canvas = canvasRef.value;
   if (!canvas || !store.continentMap) {
     store.finishTileRender();
@@ -200,8 +203,6 @@ function compositeViewportNow(): void {
     return;
   }
 
-  const dpr =
-    typeof globalThis.window !== 'undefined' ? globalThis.window.devicePixelRatio || 1 : 1;
   const stats = chunkEngine.renderViewport(
     canvas,
     {
@@ -211,7 +212,7 @@ function compositeViewportNow(): void {
       viewportWidth: viewportWidth.value,
       viewportHeight: viewportHeight.value
     },
-    dpr
+    PIXEL_ART_CANVAS_DPR
   );
 
   if (stats.pendingChunks > 0) {
@@ -317,15 +318,12 @@ function resetView(): void {
   activeCameraTween = null;
   const z = RESET_VIEWPORT_ZOOM;
   zoom.value = z;
-  const container = viewportContainerRef.value;
   const continent = store.continentMap;
-  if (container && continent) {
-    const rect = container.getBoundingClientRect();
-    if (rect.width > 0 && rect.height > 0) {
-      panX.value = Math.round(rect.width / 2 - (continent.width * CANVAS_TILE_SIZE * z) / 2);
-      panY.value = Math.round(rect.height / 2 - (continent.height * CANVAS_TILE_SIZE * z) / 2);
-      return;
-    }
+  const rect = viewportRectCache.get();
+  if (rect && continent && rect.width > 0 && rect.height > 0) {
+    panX.value = Math.round(rect.width / 2 - (continent.width * CANVAS_TILE_SIZE * z) / 2);
+    panY.value = Math.round(rect.height / 2 - (continent.height * CANVAS_TILE_SIZE * z) / 2);
+    return;
   }
   panX.value = RESET_VIEWPORT_PAN_X;
   panY.value = RESET_VIEWPORT_PAN_Y;
@@ -335,15 +333,16 @@ let lastCenteredSignature = '';
 watch(
   () => store.officialRasterImageUrl,
   (url) => {
+    if (!isStudioViewActive) return;
     officialRasterLoader.loadUrl(url);
     refreshStudioRasterCanvas();
-  },
-  { immediate: true }
+  }
 );
 
 watch(
   () => store.fullRenderVersion,
   () => {
+    if (!isStudioViewActive) return;
     const continent = store.continentMap;
     if (continent) {
       const sig = `${continent.width}x${continent.height}:${store.projectName}`;
@@ -359,7 +358,7 @@ watch(
 watch(
   () => store.lastDirtyRectUpdate,
   (update) => {
-    if (!update || !store.continentMap) return;
+    if (!isStudioViewActive || !update || !store.continentMap) return;
     chunkEngine.updateLayers(
       store.continentMap,
       buildStudioRenderLayers(store, officialRasterLoader),
@@ -373,7 +372,7 @@ watch(
 watch(
   () => store.layerRenderVersion,
   () => {
-    if (!store.continentMap) return;
+    if (!isStudioViewActive || !store.continentMap) return;
     chunkEngine.updateLayers(
       store.continentMap,
       buildStudioRenderLayers(store, officialRasterLoader),
@@ -385,15 +384,16 @@ watch(
 );
 
 watch([panX, panY, zoom, viewportWidth, viewportHeight], () => {
+  if (!isStudioViewActive) return;
   scheduleViewportComposite();
 });
 
 watch(
   () => store.cameraFocusRequest,
   (req) => {
-    if (!req || !viewportContainerRef.value) return;
-    const rect = viewportContainerRef.value.getBoundingClientRect();
-    if (rect.width <= 0 || rect.height <= 0) return;
+    if (!isStudioViewActive || !req) return;
+    const rect = viewportRectCache.get();
+    if (!rect || rect.width <= 0 || rect.height <= 0) return;
 
     const targetZoom = Math.min(MAX_CONTINENT_STUDIO_ZOOM, Math.max(zoom.value, req.minZoom));
     const worldCenterX = req.gridX * CANVAS_TILE_SIZE + STUDIO_TILE_SIZE;
@@ -499,8 +499,7 @@ const reticleStyle = computed(() => {
   if (!tile) return {};
   const r = reticleRadius.value;
   return {
-    left: `${(tile.x - r) * CANVAS_TILE_SIZE}px`,
-    top: `${(tile.y - r) * CANVAS_TILE_SIZE}px`,
+    transform: `translate3d(${(tile.x - r) * CANVAS_TILE_SIZE}px, ${(tile.y - r) * CANVAS_TILE_SIZE}px, 0)`,
     width: `${store.brushSize * CANVAS_TILE_SIZE}px`,
     height: `${store.brushSize * CANVAS_TILE_SIZE}px`
   };
@@ -511,8 +510,7 @@ const lineAnchorStyle = computed(() => {
   if (!tile) return {};
   const r = reticleRadius.value;
   return {
-    left: `${(tile.x - r) * CANVAS_TILE_SIZE}px`,
-    top: `${(tile.y - r) * CANVAS_TILE_SIZE}px`,
+    transform: `translate3d(${(tile.x - r) * CANVAS_TILE_SIZE}px, ${(tile.y - r) * CANVAS_TILE_SIZE}px, 0)`,
     width: `${store.brushSize * CANVAS_TILE_SIZE}px`,
     height: `${store.brushSize * CANVAS_TILE_SIZE}px`
   };
@@ -728,7 +726,7 @@ function initPinchGesture(
   activeCameraTween = null;
   initialPinchDistance = Math.hypot(p1.x - p2.x, p1.y - p2.y);
   initialPinchZoom = zoom.value;
-  const rect = viewportContainerRef.value?.getBoundingClientRect();
+  const rect = viewportRectCache.get();
   const midX = (p1.x + p2.x) / 2 - (rect?.left ?? 0);
   const midY = (p1.y + p2.y) / 2 - (rect?.top ?? 0);
   const safeZoom = zoom.value > 0 ? zoom.value : 1;
@@ -748,7 +746,7 @@ function onWindowPointerMove(e: PointerEvent): void {
     if (p1 && p2) {
       const currentDistance = Math.hypot(p1.x - p2.x, p1.y - p2.y);
       const factor = currentDistance / initialPinchDistance;
-      const rect = viewportContainerRef.value?.getBoundingClientRect();
+      const rect = viewportRectCache.get();
       const cont = store.continentMap;
       const minStudioZoom = cont
         ? Math.min(
@@ -837,11 +835,12 @@ function onEntityDragMove(e: PointerEvent): void {
   if (!activeEntityDrag || e.pointerId !== activeEntityDrag.pointerId) return;
   const coords = resolveViewportTileCoords(e.clientX, e.clientY);
   if (!coords) return;
-  hoverViewportTile.value = coords;
-  entityDragPreviewPos.value = {
-    x: coords.x - activeEntityDrag.offsetTilesX,
-    y: coords.y - activeEntityDrag.offsetTilesY
-  };
+  setHoverViewportTileIfChanged(coords);
+  const nextX = coords.x - activeEntityDrag.offsetTilesX;
+  const nextY = coords.y - activeEntityDrag.offsetTilesY;
+  const prev = entityDragPreviewPos.value;
+  if (prev && prev.x === nextX && prev.y === nextY) return;
+  entityDragPreviewPos.value = { x: nextX, y: nextY };
 }
 
 function onEntityDragEnd(e: PointerEvent): void {
@@ -1189,6 +1188,7 @@ function handleStudioVisibilityChange(): void {
 
 onMounted(() => {
   isStudioViewActive = true;
+  skipNextActivatedSync = true;
   attachGlobalKeyboardListeners();
   if (typeof document !== 'undefined') {
     document.addEventListener('visibilitychange', handleStudioVisibilityChange);
@@ -1200,6 +1200,7 @@ onMounted(() => {
     });
     viewportResizeObserver.observe(viewportContainerRef.value);
   }
+  officialRasterLoader.loadUrl(store.officialRasterImageUrl);
   if (!store.continentMap) {
     store.executeGenerationNow();
   } else {
@@ -1214,6 +1215,10 @@ onActivated(() => {
     document.addEventListener('visibilitychange', handleStudioVisibilityChange);
   }
   measureViewportSize();
+  if (skipNextActivatedSync) {
+    skipNextActivatedSync = false;
+    return;
+  }
   officialRasterLoader.loadUrl(store.officialRasterImageUrl);
   if (store.continentMap) {
     syncFullMapIntoChunkEngine();
@@ -1222,11 +1227,17 @@ onActivated(() => {
 
 onDeactivated(() => {
   isStudioViewActive = false;
+  skipNextActivatedSync = false;
   if (typeof document !== 'undefined') {
     document.removeEventListener('visibilitychange', handleStudioVisibilityChange);
   }
   officialRasterLoader.clear();
   cancelScheduledComposite();
+  chunkEngine.clearCache();
+  if (canvasRef.value) {
+    canvasRef.value.width = 0;
+    canvasRef.value.height = 0;
+  }
   activeCameraTween?.kill();
   activeCameraTween = null;
   clearKeyboardPanState();
@@ -1553,6 +1564,8 @@ onUnmounted(() => {
 
   .healing-brush-anchor-reticle {
     position: absolute;
+    top: 0;
+    left: 0;
     display: flex;
     justify-content: center;
     align-items: flex-start;
@@ -1579,6 +1592,8 @@ onUnmounted(() => {
 
   .healing-brush-reticle {
     position: absolute;
+    top: 0;
+    left: 0;
     border: 2px dashed var(--emerald-400);
     border-radius: $radius-sm;
     background: Rgb(16 185 129 / 14%);

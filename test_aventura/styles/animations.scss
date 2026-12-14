@@ -63,11 +63,11 @@ body {
     800px 800px,
     600px 600px,
     1000px 1000px;
-  will-change: opacity, background-position;
 }
 
 #weather-overlay.fog-active {
   opacity: 1;
+  will-change: opacity;
 }
 
 /* --- NODOS --- */
@@ -147,7 +147,6 @@ body {
 .node-locked {
   z-index: calc(var(--z-map-ui) - 2);
   opacity: 0.9;
-  will-change: filter;
   filter: Grayscale(100%) Brightness(60%) sepia(20%);
 }
 
@@ -159,7 +158,6 @@ body {
   font-size: var(--font-40);
   transform: Translatex(-50%);
   content: attr(data-lock-icon);
-  will-change: filter;
   filter: Grayscale(0%);
 }
 
@@ -170,7 +168,6 @@ body {
   color: transparent !important;
   border-color: var(--slate-900) !important;
   text-shadow: 0 0 0 #9ca3af !important;
-  will-change: filter;
   filter: Grayscale(100%) Brightness(50%);
 }
 
@@ -220,7 +217,6 @@ body {
   transform: Translate(-50%, -75%);
   transform-origin: bottom center;
   pointer-events: none;
-  will-change: left, top;
 }
 
 #player-sprite {
@@ -347,7 +343,6 @@ body {
   border-radius: $radius-3xl;
   background: Rgb(17 24 39 / 98%);
   background-color: var(--slate-900) !important;
-  backdrop-filter: Blur(16px);
   box-shadow: var(--shadow-card);
   pointer-events: auto;
   box-sizing: border-box;

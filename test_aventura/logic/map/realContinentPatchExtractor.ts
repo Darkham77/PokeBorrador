@@ -67,20 +67,20 @@ const FALLBACK_PREFAB_DIMS: Record<DisplayText, { readonly w: number; readonly h
   poke_rock_rubble: { w: FALLBACK_STANDARD_PROP_DIMENSION, h: FALLBACK_STANDARD_PROP_DIMENSION }
 };
 
+const INSTRUCTION_DIMS_CACHE = new Map<string, { readonly w: number; readonly h: number }>();
+
 export function getInstructionDimensions(filename: string): {
   readonly w: number;
   readonly h: number;
 } {
-  const baseId = filename.replace(/\.png$/, '');
+  const cached = INSTRUCTION_DIMS_CACHE.get(filename);
+  if (cached) return cached;
+  const baseId = filename.endsWith('.png') ? filename.slice(0, -4) : filename;
   const canon = CANONICAL_ASSETS_BY_ID[baseId];
-  if (canon?.pixelDimensions) {
-    return canon.pixelDimensions;
-  }
-  const fallback = FALLBACK_PREFAB_DIMS[baseId];
-  if (fallback) {
-    return fallback;
-  }
-  return { w: CANVAS_TILE_SIZE, h: CANVAS_TILE_SIZE };
+  const dims = canon?.pixelDimensions ??
+    FALLBACK_PREFAB_DIMS[baseId] ?? { w: CANVAS_TILE_SIZE, h: CANVAS_TILE_SIZE };
+  INSTRUCTION_DIMS_CACHE.set(filename, dims);
+  return dims;
 }
 
 export interface PatchExtractorOptions {
@@ -117,13 +117,17 @@ export function extractRealContinentPatches(
     wilderness
   );
 
-  // 2. Compile an O(1) 2D grid of layered tile stacks: [y][x] => string[]
+  // 2. Compile O(1) 2D grids of layered tile stacks and instruction indices in a single O(N) pass
   const blitGrid: string[][][] = Array.from({ length: H }, () =>
     // no-domain: Estructura o identificador procedural de aventura
     Array.from({ length: W }, () => [])
   );
+  const instructionIndexGrid: number[][][] = Array.from({ length: H }, () =>
+    Array.from({ length: W }, () => [])
+  );
 
-  for (const inst of instructions) {
+  for (let instIdx = 0; instIdx < instructions.length; instIdx++) {
+    const inst = instructions[instIdx]!;
     const { w: pw, h: ph } = getInstructionDimensions(inst.filename);
     const startGx = Math.max(0, Math.floor(inst.px / CANVAS_TILE_SIZE));
     const endGx = Math.min(W - 1, Math.floor((inst.px + pw - 1) / CANVAS_TILE_SIZE));
@@ -131,8 +135,11 @@ export function extractRealContinentPatches(
     const endGy = Math.min(H - 1, Math.floor((inst.py + ph - 1) / CANVAS_TILE_SIZE));
 
     for (let gy = startGy; gy <= endGy; gy++) {
+      const blitRow = blitGrid[gy]!;
+      const idxRow = instructionIndexGrid[gy]!;
       for (let gx = startGx; gx <= endGx; gx++) {
-        blitGrid[gy]![gx]!.push(inst.filename);
+        blitRow[gx]!.push(inst.filename);
+        idxRow[gx]!.push(instIdx);
       }
     }
   }
@@ -151,6 +158,7 @@ export function extractRealContinentPatches(
         continent,
         blitGrid,
         instructions,
+        instructionIndexGrid,
         pt.x,
         pt.y,
         radius,
@@ -168,6 +176,7 @@ export function extractRealContinentPatches(
         continent,
         blitGrid,
         instructions,
+        instructionIndexGrid,
         pt.x,
         pt.y,
         radius,
@@ -186,6 +195,7 @@ export function extractRealContinentPatches(
         continent,
         blitGrid,
         instructions,
+        instructionIndexGrid,
         pt.x,
         pt.y,
         radius,
@@ -203,6 +213,7 @@ export function extractRealContinentPatches(
         continent,
         blitGrid,
         instructions,
+        instructionIndexGrid,
         pt.x,
         pt.y,
         radius,
@@ -603,10 +614,42 @@ export function findPatchInstructions(
   });
 }
 
+function findPatchInstructionsFromGrid(
+  instructions: readonly TileBlitInstruction[],
+  instructionIndexGrid: readonly (readonly (readonly number[])[])[],
+  width: number,
+  height: number,
+  cx: number,
+  cy: number,
+  radius: number
+): readonly TileBlitInstruction[] {
+  const minGx = Math.max(0, cx - radius);
+  const maxGx = Math.min(width - 1, cx + radius);
+  const minGy = Math.max(0, cy - radius);
+  const maxGy = Math.min(height - 1, cy + radius);
+  const seen = new Set<number>();
+
+  for (let gy = minGy; gy <= maxGy; gy++) {
+    const row = instructionIndexGrid[gy];
+    if (!row) continue;
+    for (let gx = minGx; gx <= maxGx; gx++) {
+      const cellIndices = row[gx];
+      if (!cellIndices) continue;
+      for (let i = 0; i < cellIndices.length; i++) {
+        seen.add(cellIndices[i]!);
+      }
+    }
+  }
+
+  const ordered = Array.from(seen).sort((a, b) => a - b);
+  return ordered.map((idx) => instructions[idx]!);
+}
+
 function buildPatch(
   continent: ContinentMapResult,
   blitGrid: string[][][],
   instructions: readonly TileBlitInstruction[],
+  instructionIndexGrid: readonly (readonly (readonly number[])[])[],
   cx: number,
   cy: number,
   radius: number,
@@ -657,7 +700,15 @@ function buildPatch(
   }
 
   const centerCell = cells[radius]![radius]!;
-  const patchInstructions = findPatchInstructions(instructions, cx, cy, radius);
+  const patchInstructions = findPatchInstructionsFromGrid(
+    instructions,
+    instructionIndexGrid,
+    W,
+    H,
+    cx,
+    cy,
+    radius
+  );
 
   let resolvedSubtype = mountainSubtype;
   if (category === 'mountain_cliff') {

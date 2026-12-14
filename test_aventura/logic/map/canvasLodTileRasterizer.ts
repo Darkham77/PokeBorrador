@@ -537,6 +537,7 @@ function buildCulledLodBlitInstructions(
     layers.wilderness,
     {
       bounds: compileBounds,
+      groundBounds: { minX, minY, maxX: minX + tileW - 1, maxY: minY + tileH - 1 },
       manualPathGrid: layers.manualPathGrid,
       ledges: tier === 'regional' ? layers.ledges : undefined,
       progressionObstacles: tier === 'regional' ? layers.progressionObstacles : undefined,

@@ -54,10 +54,13 @@ export const CHUNK_OVERSCAN_TILES = 8 as const;
 const DEFAULT_MAX_CACHED_CHUNKS = 180 as const;
 
 const OCEAN_VOID_FILL_HEX = '#0a1428';
-const CHUNK_FRAME_BUDGET_MS = 10;
+const CHUNK_FRAME_BUDGET_MS = 5;
 const EXTRA_VISIBLE_CACHE_HEADROOM = 24;
 const NPC_RASTER_OVERSCAN_TILES = 2;
 const TREE_RASTER_OVERSCAN_TILES = 4;
+const SPATIAL_BUCKET_SHIFT = 4;
+const SPATIAL_BUCKET_KEY_STRIDE = 4096;
+const DETAIL_ENTITY_INDEX_PAD_TILES = 6;
 const TREE_BASE_HEIGHT_TILES = 2;
 const EMPTY_BOOL_GRID: readonly (readonly boolean[])[] = [];
 const POKEMON_SPRITE_X_OFFSET_PX = 16;
@@ -72,6 +75,73 @@ const WATER_RIPPLE_HUMAN_HALF_W_PX = 11;
 const WATER_RIPPLE_POKEMON_HALF_W_PX = 14;
 const WATER_RIPPLE_DASH_W_PX = 4;
 const WATER_RIPPLE_LINE_H_PX = 2;
+
+interface SpatialGridEntity {
+  readonly x: number;
+  readonly y: number;
+}
+
+type SpatialBucketMap<T extends SpatialGridEntity> = ReadonlyMap<number, readonly T[]>;
+
+interface CachedSpatialBucket<T extends SpatialGridEntity> {
+  source: readonly T[] | undefined;
+  buckets: SpatialBucketMap<T> | null;
+}
+
+function buildSpatialBuckets<T extends SpatialGridEntity>(
+  items: readonly T[] | undefined
+): SpatialBucketMap<T> | null {
+  if (!items || items.length === 0) return null;
+  const map = new Map<number, T[]>();
+  for (let i = 0; i < items.length; i++) {
+    const item = items[i]!;
+    const bx = item.x >> SPATIAL_BUCKET_SHIFT;
+    const by = item.y >> SPATIAL_BUCKET_SHIFT;
+    const key = by * SPATIAL_BUCKET_KEY_STRIDE + bx;
+    let list = map.get(key);
+    if (!list) {
+      list = [];
+      map.set(key, list);
+    }
+    list.push(item);
+  }
+  return map;
+}
+
+function querySpatialBuckets<T extends SpatialGridEntity>(
+  buckets: SpatialBucketMap<T> | null,
+  minX: number,
+  minY: number,
+  maxX: number,
+  maxY: number
+): readonly T[] {
+  if (!buckets) return [];
+  const minBx = minX >> SPATIAL_BUCKET_SHIFT;
+  const maxBx = maxX >> SPATIAL_BUCKET_SHIFT;
+  const minBy = minY >> SPATIAL_BUCKET_SHIFT;
+  const maxBy = maxY >> SPATIAL_BUCKET_SHIFT;
+  const out: T[] = [];
+  for (let by = minBy; by <= maxBy; by++) {
+    const rowKey = by * SPATIAL_BUCKET_KEY_STRIDE;
+    for (let bx = minBx; bx <= maxBx; bx++) {
+      const list = buckets.get(rowKey + bx);
+      if (!list) continue;
+      for (let i = 0; i < list.length; i++) {
+        out.push(list[i]!);
+      }
+    }
+  }
+  return out;
+}
+
+function syncSpatialBucketCache<T extends SpatialGridEntity>(
+  cache: CachedSpatialBucket<T>,
+  nextSource: readonly T[] | undefined
+): void {
+  if (cache.source === nextSource) return;
+  cache.source = nextSource;
+  cache.buckets = buildSpatialBuckets(nextSource);
+}
 
 interface StandingOverlayBlitInstruction {
   readonly key: string;
@@ -350,8 +420,10 @@ function renderTileBlitsToOffscreenChunk(
 }
 
 /**
- * Copies official FireRed tiles per the closure remap: identity runs are copied as spans, closure
- * tiles (`remap[i] !== i`) copy their learned source tile, and `-1` stays transparent for the engine.
+ * Copies official FireRed tiles per the closure remap:
+ * - Fast path 1: 100% identity chunk -> single GPU `drawImage` blit (16x-256x fewer draws).
+ * - Fast path 2: 100% erased chunk (`src < 0`) -> 0 `drawImage` calls.
+ * - Mixed seam chunk: identity runs copied as horizontal spans, closure tiles copied individually.
  */
 function blitOfficialRasterRemap(
   ctx: CanvasRenderingContext2D,
@@ -366,11 +438,48 @@ function blitOfficialRasterRemap(
   pixelsPerTile: number,
   smoothDownsample: boolean
 ): void {
+  let allIdentity = true;
+  let allEmpty = true;
+  for (let dy = 0; dy < tileH; dy++) {
+    const rowOffset = (minY + dy) * continentW + minX;
+    for (let dx = 0; dx < tileW; dx++) {
+      const idx = rowOffset + dx;
+      const src = remap[idx]!;
+      if (src >= 0) {
+        allEmpty = false;
+        if (src !== idx) {
+          allIdentity = false;
+        }
+      } else {
+        allIdentity = false;
+      }
+      if (!allIdentity && !allEmpty) break;
+    }
+    if (!allIdentity && !allEmpty) break;
+  }
+
+  if (allEmpty) return;
+
   const srcTileW = (officialImg.naturalWidth || officialImg.width) / continentW;
   const srcTileH = (officialImg.naturalHeight || officialImg.height) / continentH;
   ctx.imageSmoothingEnabled = smoothDownsample;
   if (smoothDownsample) {
     ctx.imageSmoothingQuality = 'high';
+  }
+
+  if (allIdentity) {
+    ctx.drawImage(
+      officialImg,
+      minX * srcTileW,
+      minY * srcTileH,
+      tileW * srcTileW,
+      tileH * srcTileH,
+      0,
+      0,
+      tileW * pixelsPerTile,
+      tileH * pixelsPerTile
+    );
+    return;
   }
 
   for (let dy = 0; dy < tileH; dy++) {
@@ -606,12 +715,80 @@ function releaseCanvasMemory(canvas: HTMLCanvasElement): void {
   canvas.height = 0;
 }
 
+interface OccludedChunkGrid {
+  readonly chunksX: number;
+  readonly chunksY: number;
+  readonly occluded: Uint8Array;
+}
+
+function isOfficialRectFullyOpaque(
+  remap: Int32Array,
+  officialW: number,
+  offStartX: number,
+  offEndX: number,
+  offStartY: number,
+  offEndY: number
+): boolean {
+  for (let oy = offStartY; oy < offEndY; oy++) {
+    const rowOff = oy * officialW;
+    for (let ox = offStartX; ox < offEndX; ox++) {
+      if (remap[rowOff + ox]! < 0) return false;
+    }
+  }
+  return true;
+}
+
+/**
+ * Precomputes which backdrop chunks are 100% covered by opaque official FireRed tiles (`remap >= 0`)
+ * so `backdropEngine` skips rasterizing and drawing completely hidden procedural terrain.
+ */
+function buildOccludedBackdropMasks(
+  backdropW: number,
+  backdropH: number,
+  officialW: number,
+  officialH: number,
+  originOffsetTiles: number,
+  remap: Int32Array
+): Readonly<Record<ViewportLodTier, OccludedChunkGrid>> {
+  const buildForTier = (chunkTiles: number): OccludedChunkGrid => {
+    const chunksX = Math.ceil(backdropW / chunkTiles);
+    const chunksY = Math.ceil(backdropH / chunkTiles);
+    const occluded = new Uint8Array(chunksX * chunksY);
+    for (let cy = 0; cy < chunksY; cy++) {
+      const startY = cy * chunkTiles;
+      const endY = Math.min(backdropH, startY + chunkTiles);
+      for (let cx = 0; cx < chunksX; cx++) {
+        const startX = cx * chunkTiles;
+        const endX = Math.min(backdropW, startX + chunkTiles);
+        const offStartX = startX - originOffsetTiles;
+        const offEndX = endX - originOffsetTiles;
+        const offStartY = startY - originOffsetTiles;
+        const offEndY = endY - originOffsetTiles;
+        if (offStartX < 0 || offStartY < 0 || offEndX > officialW || offEndY > officialH) {
+          continue;
+        }
+        if (isOfficialRectFullyOpaque(remap, officialW, offStartX, offEndX, offStartY, offEndY)) {
+          occluded[cy * chunksX + cx] = 1;
+        }
+      }
+    }
+    return { chunksX, chunksY, occluded };
+  };
+
+  return {
+    detail: buildForTier(LOD_TIER_SPECS.detail.chunkTiles),
+    regional: buildForTier(LOD_TIER_SPECS.regional.chunkTiles),
+    continent: buildForTier(LOD_TIER_SPECS.continent.chunkTiles)
+  };
+}
+
 export class ChunkedMapViewportEngine {
   private continent: ContinentMapResult | null = null;
   private layers: DirtyRectRenderLayers | null = null;
   private rawPreviewBuffer: ArrayBuffer | null = null;
   private previewScratchCanvas: HTMLCanvasElement | null = null;
   private previewDirty = true;
+  private occludedChunkMasks: Readonly<Record<ViewportLodTier, OccludedChunkGrid>> | null = null;
   private readonly lodChunkCaches: Record<ViewportLodTier, Map<string, CachedChunkEntry>> = {
     detail: new Map<string, CachedChunkEntry>(),
     regional: new Map<string, CachedChunkEntry>(),
@@ -629,6 +806,26 @@ export class ChunkedMapViewportEngine {
   private backdropEngine: ChunkedMapViewportEngine | null = null;
   private backdropSource: OfficialKantoVisualBackdrop | null = null;
   private backdropWilderness: WildernessLayerResult | null = null;
+  private readonly wildernessTreesBucket: CachedSpatialBucket<TreePlacement> = {
+    source: undefined,
+    buckets: null
+  };
+  private readonly wildernessPropsBucket: CachedSpatialBucket<WildernessPropPlacement> = {
+    source: undefined,
+    buckets: null
+  };
+  private readonly npcsBucket: CachedSpatialBucket<WorldNpcPlacement> = {
+    source: undefined,
+    buckets: null
+  };
+  private readonly fillerTreesBucket: CachedSpatialBucket<TreePlacement> = {
+    source: undefined,
+    buckets: null
+  };
+  private readonly fillerPropsBucket: CachedSpatialBucket<WildernessPropPlacement> = {
+    source: undefined,
+    buckets: null
+  };
 
   public constructor(options?: {
     readonly maxCachedChunks?: number;
@@ -636,6 +833,14 @@ export class ChunkedMapViewportEngine {
   }) {
     this.maxBaseCachedChunks = options?.maxCachedChunks ?? DEFAULT_MAX_CACHED_CHUNKS;
     this.onImagesReady = options?.onImagesReady;
+  }
+
+  private syncSpatialIndices(layers: DirtyRectRenderLayers | null): void {
+    syncSpatialBucketCache(this.wildernessTreesBucket, layers?.wilderness?.trees);
+    syncSpatialBucketCache(this.wildernessPropsBucket, layers?.wilderness?.props);
+    syncSpatialBucketCache(this.npcsBucket, layers?.npcs);
+    syncSpatialBucketCache(this.fillerTreesBucket, layers?.officialFillerTrees);
+    syncSpatialBucketCache(this.fillerPropsBucket, layers?.officialFillerProps);
   }
 
   public setMapData(
@@ -650,6 +855,7 @@ export class ChunkedMapViewportEngine {
     this.layers = layers;
     this.rawPreviewBuffer = rawPreviewBuffer ?? null;
     this.previewDirty = true;
+    this.syncSpatialIndices(layers);
     this.clearCache();
     this.syncOfficialBackdrop(layers);
   }
@@ -665,6 +871,7 @@ export class ChunkedMapViewportEngine {
       this.rawPreviewBuffer = rawPreviewBuffer;
       this.previewDirty = true;
     }
+    this.syncSpatialIndices(layers);
     this.syncOfficialBackdrop(layers);
   }
 
@@ -702,9 +909,33 @@ export class ChunkedMapViewportEngine {
     if (this.backdropSource !== backdrop) {
       this.backdropSource = backdrop;
       this.backdropEngine.setMapData(backdrop.continent, backdropLayers, backdrop.previewBuffer);
+      if (this.continent) {
+        this.backdropEngine.setOccludedChunkMasks(
+          buildOccludedBackdropMasks(
+            backdrop.continent.width,
+            backdrop.continent.height,
+            this.continent.width,
+            this.continent.height,
+            backdrop.originOffsetTiles,
+            backdrop.rasterTileRemap
+          )
+        );
+      }
       return;
     }
     this.backdropEngine.updateLayers(backdrop.continent, backdropLayers);
+  }
+
+  public setOccludedChunkMasks(
+    masks: Readonly<Record<ViewportLodTier, OccludedChunkGrid>> | null
+  ): void {
+    this.occludedChunkMasks = masks;
+  }
+
+  private isChunkOccluded(tier: ViewportLodTier, cx: number, cy: number): boolean {
+    const grid = this.occludedChunkMasks?.[tier];
+    if (!grid || cx < 0 || cy < 0 || cx >= grid.chunksX || cy >= grid.chunksY) return false;
+    return grid.occluded[cy * grid.chunksX + cx] === 1;
   }
 
   public invalidateTileBounds(bounds: DirtyTileBounds): number {
@@ -758,6 +989,8 @@ export class ChunkedMapViewportEngine {
     this.backdropEngine = null;
     this.backdropSource = null;
     this.backdropWilderness = null;
+    this.occludedChunkMasks = null;
+    this.syncSpatialIndices(null);
     this.continent = null;
     this.layers = null;
     this.rawPreviewBuffer = null;
@@ -921,12 +1154,30 @@ export class ChunkedMapViewportEngine {
     const showNpcs = layers.layerVisibility?.npcs !== false;
     const showProps = layers.layerVisibility?.props !== false;
     const showTrees = layers.layerVisibility?.trees !== false;
+    const padMinX = minX - DETAIL_ENTITY_INDEX_PAD_TILES;
+    const padMinY = minY - DETAIL_ENTITY_INDEX_PAD_TILES;
+    const padMaxX = maxX + DETAIL_ENTITY_INDEX_PAD_TILES;
+    const padMaxY = maxY + DETAIL_ENTITY_INDEX_PAD_TILES;
     const { draws: overlayDraws, uniqueKeys: overlayKeys } =
       collectOfficialRasterOverlayBlitsForChunk(
-        showNpcs ? layers.npcs : undefined,
-        showProps ? layers.wilderness?.props : undefined,
-        showTrees ? layers.officialFillerTrees : undefined,
-        showProps ? layers.officialFillerProps : undefined,
+        showNpcs
+          ? querySpatialBuckets(this.npcsBucket.buckets, padMinX, padMinY, padMaxX, padMaxY)
+          : undefined,
+        showProps
+          ? querySpatialBuckets(
+              this.wildernessPropsBucket.buckets,
+              padMinX,
+              padMinY,
+              padMaxX,
+              padMaxY
+            )
+          : undefined,
+        showTrees
+          ? querySpatialBuckets(this.fillerTreesBucket.buckets, padMinX, padMinY, padMaxX, padMaxY)
+          : undefined,
+        showProps
+          ? querySpatialBuckets(this.fillerPropsBucket.buckets, padMinX, padMinY, padMaxX, padMaxY)
+          : undefined,
         continent,
         layers.bridgeGrid,
         minX,
@@ -992,17 +1243,33 @@ export class ChunkedMapViewportEngine {
 
     const showNpcs = layers.layerVisibility?.npcs !== false;
     const showProps = layers.layerVisibility?.props !== false;
+    const maxX = minX + tileW - 1;
+    const maxY = minY + tileH - 1;
+    const padMinX = minX - DETAIL_ENTITY_INDEX_PAD_TILES;
+    const padMinY = minY - DETAIL_ENTITY_INDEX_PAD_TILES;
+    const padMaxX = maxX + DETAIL_ENTITY_INDEX_PAD_TILES;
+    const padMaxY = maxY + DETAIL_ENTITY_INDEX_PAD_TILES;
     const { draws, uniqueKeys } = collectOfficialRasterOverlayBlitsForChunk(
-      showNpcs ? layers.npcs : undefined,
-      showProps ? layers.wilderness?.props : undefined,
+      showNpcs
+        ? querySpatialBuckets(this.npcsBucket.buckets, padMinX, padMinY, padMaxX, padMaxY)
+        : undefined,
+      showProps
+        ? querySpatialBuckets(
+            this.wildernessPropsBucket.buckets,
+            padMinX,
+            padMinY,
+            padMaxX,
+            padMaxY
+          )
+        : undefined,
       undefined,
       undefined,
       continent,
       layers.bridgeGrid,
       minX,
       minY,
-      minX + tileW - 1,
-      minY + tileH - 1
+      maxX,
+      maxY
     );
 
     if (collectMissingImagesIfUncached(uniqueKeys, missingImagesOut)) {
@@ -1112,19 +1379,48 @@ export class ChunkedMapViewportEngine {
       continent.height
     );
 
+    const entityMinX = compileBounds.minX - DETAIL_ENTITY_INDEX_PAD_TILES;
+    const entityMinY = compileBounds.minY - DETAIL_ENTITY_INDEX_PAD_TILES;
+    const entityMaxX = compileBounds.maxX + DETAIL_ENTITY_INDEX_PAD_TILES;
+    const entityMaxY = compileBounds.maxY + DETAIL_ENTITY_INDEX_PAD_TILES;
+    const localWilderness: WildernessLayerResult | null | undefined = layers.wilderness
+      ? {
+          tallGrassGrid: layers.wilderness.tallGrassGrid,
+          tallGrassPatches: layers.wilderness.tallGrassPatches,
+          trees: querySpatialBuckets(
+            this.wildernessTreesBucket.buckets,
+            entityMinX,
+            entityMinY,
+            entityMaxX,
+            entityMaxY
+          ),
+          props: querySpatialBuckets(
+            this.wildernessPropsBucket.buckets,
+            entityMinX,
+            entityMinY,
+            entityMaxX,
+            entityMaxY
+          )
+        }
+      : layers.wilderness;
+    const localNpcs = layers.npcs
+      ? querySpatialBuckets(this.npcsBucket.buckets, entityMinX, entityMinY, entityMaxX, entityMaxY)
+      : undefined;
+
     const { instructions, uniqueFilenames } = buildMapBlitInstructions(
       continent,
       layers.pois,
       layers.pathGrid,
       layers.bridgeGrid,
-      layers.wilderness,
+      localWilderness,
       {
         bounds: compileBounds,
+        groundBounds: { minX, minY, maxX, maxY },
         manualPathGrid: layers.manualPathGrid,
         ledges: layers.ledges,
         progressionObstacles: layers.progressionObstacles,
         microVignettes: layers.microVignettes,
-        npcs: layers.npcs,
+        npcs: localNpcs,
         routeNetwork: layers.routeNetwork,
         layerVisibility: layers.layerVisibility,
         summitRubble: layers.summitRubble
@@ -1216,12 +1512,48 @@ export class ChunkedMapViewportEngine {
       return null;
     }
 
+    const spec = LOD_TIER_SPECS[tier];
+    const overscan = LOD_OVERSCAN_TILES_BY_TIER[tier] + DETAIL_ENTITY_INDEX_PAD_TILES;
+    const lodMinX = cx * spec.chunkTiles - overscan;
+    const lodMinY = cy * spec.chunkTiles - overscan;
+    const lodMaxX = (cx + 1) * spec.chunkTiles + overscan;
+    const lodMaxY = (cy + 1) * spec.chunkTiles + overscan;
+    const localLayers: DirtyRectRenderLayers =
+      layers.wilderness || layers.npcs
+        ? {
+            ...layers,
+            wilderness: layers.wilderness
+              ? {
+                  tallGrassGrid: layers.wilderness.tallGrassGrid,
+                  tallGrassPatches: layers.wilderness.tallGrassPatches,
+                  trees: querySpatialBuckets(
+                    this.wildernessTreesBucket.buckets,
+                    lodMinX,
+                    lodMinY,
+                    lodMaxX,
+                    lodMaxY
+                  ),
+                  props: querySpatialBuckets(
+                    this.wildernessPropsBucket.buckets,
+                    lodMinX,
+                    lodMinY,
+                    lodMaxX,
+                    lodMaxY
+                  )
+                }
+              : layers.wilderness,
+            npcs: layers.npcs
+              ? querySpatialBuckets(this.npcsBucket.buckets, lodMinX, lodMinY, lodMaxX, lodMaxY)
+              : layers.npcs
+          }
+        : layers;
+
     const rasterized = rasterizeMipmapLodChunk({
       cx,
       cy,
-      spec: LOD_TIER_SPECS[tier],
+      spec,
       continent,
-      layers,
+      layers: localLayers,
       missingImagesOut
     });
     if (!rasterized) return null;
@@ -1278,6 +1610,7 @@ export class ChunkedMapViewportEngine {
 
     for (let i = 0; i < coords.length; i++) {
       const coord = coords[i]!;
+      if (this.isChunkOccluded('detail', coord.cx, coord.cy)) continue;
       const key = getChunkCacheKey(coord.cx, coord.cy);
       if (detailCache.has(key)) continue;
 
@@ -1332,6 +1665,7 @@ export class ChunkedMapViewportEngine {
     const ringCoords: ChunkCoord[] = [];
     for (let cy = minCy; cy <= maxCy; cy++) {
       for (let cx = minCx; cx <= maxCx; cx++) {
+        if (this.isChunkOccluded(tier, cx, cy)) continue;
         const existing = cache.get(getChunkCacheKey(cx, cy));
         if (!existing || this.shouldAttemptPlaceholderUpgrade(existing)) {
           ringCoords.push({ cx, cy });
@@ -1339,31 +1673,47 @@ export class ChunkedMapViewportEngine {
       }
     }
 
+    const startTotalMs = performance.now();
+    let remainingOwn = 0;
     if (tier === 'detail') {
-      return this.prewarmDetailChunkList(ringCoords, budgetMs);
+      remainingOwn = this.prewarmDetailChunkList(ringCoords, budgetMs);
+    } else {
+      const missingImages = new Set<string>();
+      const startMs = performance.now();
+      let warmed = 0;
+      for (let i = 0; i < ringCoords.length; i++) {
+        if (warmed > 0 && performance.now() - startMs >= budgetMs) {
+          remainingOwn = ringCoords.length - i;
+          break;
+        }
+        const coord = ringCoords[i]!;
+        const fresh = this.rasterizeLodTierChunk(tier, coord.cx, coord.cy, missingImages);
+        if (fresh) {
+          this.storeChunkEntry(tier, getChunkCacheKey(coord.cx, coord.cy), fresh);
+          warmed += 1;
+        }
+      }
+
+      if (missingImages.size > 0) {
+        this.triggerAsyncImagePreload(missingImages);
+      }
     }
 
-    const missingImages = new Set<string>();
-    const startMs = performance.now();
-    let warmed = 0;
-    let remaining = 0;
-    for (let i = 0; i < ringCoords.length; i++) {
-      if (warmed > 0 && performance.now() - startMs >= budgetMs) {
-        remaining = ringCoords.length - i;
-        break;
-      }
-      const coord = ringCoords[i]!;
-      const fresh = this.rasterizeLodTierChunk(tier, coord.cx, coord.cy, missingImages);
-      if (fresh) {
-        this.storeChunkEntry(tier, getChunkCacheKey(coord.cx, coord.cy), fresh);
-        warmed += 1;
+    if (this.backdropEngine && this.backdropSource) {
+      const elapsedMs = performance.now() - startTotalMs;
+      const remainingBudget = budgetMs - elapsedMs;
+      if (remainingBudget > 0.5) {
+        const offsetPx = this.backdropSource.originOffsetTiles * CANVAS_TILE_SIZE * camera.zoom;
+        remainingOwn += this.backdropEngine.prewarmVisibleOverscan(
+          { ...camera, panX: camera.panX - offsetPx, panY: camera.panY - offsetPx },
+          overscanChunks,
+          remainingBudget
+        );
+      } else {
+        remainingOwn += 1;
       }
     }
-
-    if (missingImages.size > 0) {
-      this.triggerAsyncImagePreload(missingImages);
-    }
-    return remaining;
+    return remainingOwn;
   }
 
   /**
@@ -1392,7 +1742,22 @@ export class ChunkedMapViewportEngine {
       coords.push({ cx, cy });
     }
 
-    return this.prewarmDetailChunkList(coords, budgetMs);
+    const startMs = performance.now();
+    let remaining = this.prewarmDetailChunkList(coords, budgetMs);
+    if (this.backdropEngine && this.backdropSource) {
+      const remainingBudget = budgetMs - (performance.now() - startMs);
+      if (remainingBudget > 0.5) {
+        const offsetPx = this.backdropSource.originOffsetTiles * CANVAS_TILE_SIZE;
+        const shiftedPoints = worldPoints.map((pt) => ({
+          x: pt.x + offsetPx,
+          y: pt.y + offsetPx
+        }));
+        remaining += this.backdropEngine.prewarmWorldPoints(shiftedPoints, remainingBudget);
+      } else if (remaining === 0) {
+        remaining = 1;
+      }
+    }
+    return remaining;
   }
 
   private drawCoarserCachedFallback(
@@ -1438,11 +1803,13 @@ export class ChunkedMapViewportEngine {
   }
 
   private hasUncachedChunksInRange(
+    tier: ViewportLodTier,
     cache: ReadonlyMap<string, CachedChunkEntry>,
     range: ChunkRange
   ): boolean {
     for (let cy = range.minCy; cy <= range.maxCy; cy++) {
       for (let cx = range.minCx; cx <= range.maxCx; cx++) {
+        if (this.isChunkOccluded(tier, cx, cy)) continue;
         if (!cache.has(getChunkCacheKey(cx, cy))) {
           return true;
         }
@@ -1453,6 +1820,7 @@ export class ChunkedMapViewportEngine {
 
   private drawCachedChunksAndCollectPending(
     ctx: CanvasRenderingContext2D,
+    tier: ViewportLodTier,
     cache: Map<string, CachedChunkEntry>,
     range: ChunkRange,
     camera: ViewportCameraState,
@@ -1463,6 +1831,7 @@ export class ChunkedMapViewportEngine {
 
     for (let cy = range.minCy; cy <= range.maxCy; cy++) {
       for (let cx = range.minCx; cx <= range.maxCx; cx++) {
+        if (this.isChunkOccluded(tier, cx, cy)) continue;
         const key = getChunkCacheKey(cx, cy);
         const cached = cache.get(key);
         if (cached) {
@@ -1500,21 +1869,31 @@ export class ChunkedMapViewportEngine {
   public renderViewport(
     canvas: HTMLCanvasElement,
     camera: ViewportCameraState,
-    dpr = 1
+    dpr = 1,
+    sharedDeadlineMs?: number
   ): ViewportRenderStats {
+    const frameDeadlineMs = sharedDeadlineMs ?? performance.now() + CHUNK_FRAME_BUDGET_MS;
     const backdropEngine = this.backdropEngine;
     const backdropSource = this.backdropSource;
     if (!backdropEngine || !backdropSource) {
-      return this.renderOwnLayer(canvas, camera, dpr, true);
+      return this.renderOwnLayer(canvas, camera, dpr, true, frameDeadlineMs);
     }
 
     const offsetPx = backdropSource.originOffsetTiles * CANVAS_TILE_SIZE * camera.zoom;
     const backdropStats = backdropEngine.renderViewport(
       canvas,
       { ...camera, panX: camera.panX - offsetPx, panY: camera.panY - offsetPx },
-      dpr
+      dpr,
+      frameDeadlineMs
     );
-    const ownStats = this.renderOwnLayer(canvas, camera, dpr, false);
+    const ownStats = this.renderOwnLayer(
+      canvas,
+      camera,
+      dpr,
+      false,
+      frameDeadlineMs,
+      backdropStats.rasterizedNow > 0
+    );
     return {
       activeLod: ownStats.activeLod,
       visibleChunks: ownStats.visibleChunks + backdropStats.visibleChunks,
@@ -1533,7 +1912,9 @@ export class ChunkedMapViewportEngine {
     canvas: HTMLCanvasElement,
     camera: ViewportCameraState,
     dpr: number,
-    clearBackground: boolean
+    clearBackground: boolean,
+    frameDeadlineMs: number,
+    backdropAlreadyRasterized = false
   ): ViewportRenderStats {
     const safeDpr = Math.max(1, dpr);
     const backingW = Math.max(1, Math.round(camera.viewportWidth * safeDpr));
@@ -1591,7 +1972,7 @@ export class ChunkedMapViewportEngine {
     }
 
     const visibleChunks = (range.maxCx - range.minCx + 1) * (range.maxCy - range.minCy + 1);
-    if (this.hasUncachedChunksInRange(cache, range)) {
+    if (this.hasUncachedChunksInRange(activeLod, cache, range)) {
       if (clearBackground) {
         this.drawPreviewBackdrop(ctx, camera, continent);
       }
@@ -1600,6 +1981,7 @@ export class ChunkedMapViewportEngine {
 
     const { cachedHits, pendingCoords } = this.drawCachedChunksAndCollectPending(
       ctx,
+      activeLod,
       cache,
       range,
       camera,
@@ -1607,12 +1989,14 @@ export class ChunkedMapViewportEngine {
     );
 
     const missingImages = new Set<string>();
-    const startMs = performance.now();
     let rasterizedNow = 0;
     let remainingPending = pendingCoords.length;
 
     for (let i = 0; i < pendingCoords.length; i++) {
-      if (rasterizedNow > 0 && performance.now() - startMs >= CHUNK_FRAME_BUDGET_MS) {
+      if (
+        (rasterizedNow > 0 || backdropAlreadyRasterized) &&
+        performance.now() >= frameDeadlineMs
+      ) {
         break;
       }
       const coord = pendingCoords[i]!;

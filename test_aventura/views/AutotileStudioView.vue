@@ -8,7 +8,7 @@
  * and allows clicking on ANY individual tile to flag errors with exact coordinates.
  */
 
-import { ref, computed, watch, onMounted } from 'vue';
+import { ref, shallowRef, computed, watch, onActivated, onDeactivated, onMounted } from 'vue';
 
 import AutotilePatchCard from '../components/studio/AutotilePatchCard.vue';
 import AutotileReportModal from '../components/studio/AutotileReportModal.vue';
@@ -52,17 +52,33 @@ const showOnlyFlagged = ref<boolean>(false);
 const isReportModalOpen = ref<boolean>(false);
 
 // Map of error reports keyed by `s${seed}_x${tileX}_y${tileY}`
-const errorReports = ref<Map<string, AutotileErrorReport>>(new Map());
+const errorReports = shallowRef<Map<string, AutotileErrorReport>>(new Map());
+const flaggedTileIds = shallowRef<ReadonlySet<string>>(new Set());
+const isViewActive = ref<boolean>(true);
+let cachedExtractedPatches: readonly RealContinentPatch[] = [];
 
 onMounted(() => {
+  isViewActive.value = true;
   if (!store.continentMap) {
     store.executeGenerationNow();
   }
 });
 
+onActivated(() => {
+  isViewActive.value = true;
+});
+
+onDeactivated(() => {
+  isViewActive.value = false;
+});
+
 const extractedPatches = computed<readonly RealContinentPatch[]>(() => {
-  if (!store.continentMap) return [];
-  return extractRealContinentPatches(
+  if (!isViewActive.value) return cachedExtractedPatches;
+  if (!store.continentMap) {
+    cachedExtractedPatches = [];
+    return [];
+  }
+  cachedExtractedPatches = extractRealContinentPatches(
     store.continentMap,
     store.pois,
     store.pathGrid,
@@ -74,11 +90,13 @@ const extractedPatches = computed<readonly RealContinentPatch[]>(() => {
       mountainLimit: patchLimit.value
     }
   );
+  return cachedExtractedPatches;
 });
 
 watch(
   extractedPatches,
   async (patches) => {
+    if (!isViewActive.value) return;
     const allFilenames = new Set<string>();
     for (const p of patches) {
       if (p.instructions) {
@@ -93,10 +111,6 @@ watch(
   },
   { immediate: true }
 );
-
-const flaggedTileIds = computed<ReadonlySet<string>>(() => {
-  return new Set(errorReports.value.keys());
-});
 
 const filteredPatches = computed<readonly RealContinentPatch[]>(() => {
   return extractedPatches.value.filter((patch) => {
@@ -211,6 +225,7 @@ function handleToggleCellFlag(payload: {
   }
 
   errorReports.value = nextMap;
+  flaggedTileIds.value = new Set(nextMap.keys());
 }
 
 function handleEditCellNote(payload: {
@@ -247,10 +262,12 @@ function handleRemoveReport(id: string): void {
   const nextMap = new Map(errorReports.value);
   nextMap.delete(id);
   errorReports.value = nextMap;
+  flaggedTileIds.value = new Set(nextMap.keys());
 }
 
 function handleClearAll(): void {
   errorReports.value = new Map();
+  flaggedTileIds.value = new Set();
 }
 
 function randomizeSeed(): void {

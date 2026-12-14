@@ -13,7 +13,7 @@
  */
 
 import { gsap } from 'gsap';
-import { ref, computed, watch, onMounted, onUnmounted } from 'vue';
+import { ref, shallowRef, computed, watch, onDeactivated, onMounted, onUnmounted } from 'vue';
 
 import { PERCENT_BASE_MULTIPLIER } from '@/logic/constants/gameplay';
 
@@ -70,8 +70,14 @@ const isDraggingSelection = ref<boolean>(false);
 const dragStartTile = ref<{ col: number; row: number }>({ col: 0, row: 0 });
 
 // Image Cache
-const sheetImage = ref<HTMLImageElement | null>(null);
+const sheetImage = shallowRef<HTMLImageElement | null>(null);
 const isImageLoading = ref<boolean>(false);
+let sheetLoadToken = 0;
+let baseLayerCanvas: HTMLCanvasElement | null = null;
+let baseLayerDirty = true;
+let cachedViewportRect: DOMRect | null = null;
+let lastEmittedDragRect: SelectionRect | null = null;
+let toastClearTimer: gsap.core.Tween | null = null;
 
 // Form state for manifest JSON snippet
 const newAssetId = ref<string>('');
@@ -81,11 +87,14 @@ const copyFeedback = ref<string | null>(null);
 
 function loadSheetImage(): void {
   if (!props.sheetUrl) return;
+  const token = ++sheetLoadToken;
   isImageLoading.value = true;
   const img = new Image();
-  img.src = props.sheetUrl;
+  img.decoding = 'async';
   img.onload = (): void => {
+    if (token !== sheetLoadToken) return;
     sheetImage.value = img;
+    baseLayerDirty = true;
     isImageLoading.value = false;
     if (props.selectedRect) {
       centerOnRect(props.selectedRect);
@@ -94,8 +103,10 @@ function loadSheetImage(): void {
     }
   };
   img.onerror = (): void => {
+    if (token !== sheetLoadToken) return;
     isImageLoading.value = false;
   };
+  img.src = props.sheetUrl;
 }
 
 watch(
@@ -108,15 +119,110 @@ watch(
 watch(
   [
     () => props.registeredEntries,
-    () => props.selectedRect,
+    () => props.selectedAssetId,
     () => props.showGrid,
-    () => props.sheetGrid
+    () => props.sheetGrid.tileSize,
+    () => props.sheetGrid.marginX,
+    () => props.sheetGrid.marginY,
+    () => props.sheetGrid.spacingX,
+    () => props.sheetGrid.spacingY
+  ],
+  () => {
+    baseLayerDirty = true;
+    redrawCanvas();
+  }
+);
+
+watch(
+  () => [
+    props.selectedRect?.x,
+    props.selectedRect?.y,
+    props.selectedRect?.w,
+    props.selectedRect?.h
   ],
   () => {
     redrawCanvas();
-  },
-  { deep: true }
+  }
 );
+
+function rebuildBaseLayerCanvas(img: HTMLImageElement): HTMLCanvasElement | null {
+  if (typeof document === 'undefined') return null;
+  if (!baseLayerCanvas) {
+    baseLayerCanvas = document.createElement('canvas');
+  }
+  if (baseLayerCanvas.width !== img.naturalWidth || baseLayerCanvas.height !== img.naturalHeight) {
+    baseLayerCanvas.width = img.naturalWidth;
+    baseLayerCanvas.height = img.naturalHeight;
+  }
+  const ctx = baseLayerCanvas.getContext('2d');
+  if (!ctx) return null;
+
+  ctx.imageSmoothingEnabled = false;
+  ctx.clearRect(0, 0, baseLayerCanvas.width, baseLayerCanvas.height);
+
+  // 1. Draw Master Sheet
+  ctx.drawImage(img, 0, 0);
+
+  // 2. Draw Parametric Grid with margin and spacing if enabled (single batched path)
+  if (props.showGrid && props.sheetGrid.tileSize > 0) {
+    const { tileSize, marginX, marginY, spacingX, spacingY } = props.sheetGrid;
+    const strideX = tileSize + spacingX;
+    const strideY = tileSize + spacingY;
+
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.22)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+
+    if (spacingX > 0 || spacingY > 0) {
+      for (let x = marginX; x + tileSize <= baseLayerCanvas.width; x += strideX) {
+        for (let y = marginY; y + tileSize <= baseLayerCanvas.height; y += strideY) {
+          ctx.rect(x + 0.5, y + 0.5, tileSize, tileSize);
+        }
+      }
+    } else {
+      for (let x = marginX; x <= baseLayerCanvas.width; x += strideX) {
+        ctx.moveTo(x + 0.5, marginY);
+        ctx.lineTo(x + 0.5, baseLayerCanvas.height);
+      }
+      for (let y = marginY; y <= baseLayerCanvas.height; y += strideY) {
+        ctx.moveTo(marginX, y + 0.5);
+        ctx.lineTo(baseLayerCanvas.width, y + 0.5);
+      }
+    }
+    ctx.stroke();
+  }
+
+  // 3. Draw Green Translucent Boxes for Registered Manifest Entries
+  for (const entry of props.registeredEntries) {
+    const r = entry.sourceRect;
+    if (!r) continue;
+    const isCurrent = props.selectedAssetId === entry.id;
+    ctx.fillStyle = isCurrent ? 'rgba(56, 189, 248, 0.35)' : 'rgba(34, 197, 94, 0.22)';
+    ctx.strokeStyle = isCurrent ? 'rgb(14, 165, 233)' : 'rgb(34, 197, 94)';
+    ctx.lineWidth = isCurrent ? 2 : ENTRY_STROKE_WIDTH;
+
+    ctx.fillRect(r.x, r.y, r.w, r.h);
+    ctx.strokeRect(r.x, r.y, r.w, r.h);
+
+    ctx.fillStyle = isCurrent ? '#0284c7' : '#15803d';
+    ctx.fillRect(
+      r.x,
+      Math.max(0, r.y - LABEL_TAG_HEIGHT),
+      Math.min(r.w, LABEL_MAX_WIDTH),
+      LABEL_TAG_HEIGHT
+    );
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '9px monospace';
+    ctx.fillText(
+      entry.id.slice(0, LABEL_MAX_CHARS),
+      r.x + 2,
+      Math.max(LABEL_TOP_MIN_OFFSET, r.y - 3)
+    );
+  }
+
+  baseLayerDirty = false;
+  return baseLayerCanvas;
+}
 
 function redrawCanvas(): void {
   const canvas = canvasRef.value;
@@ -134,67 +240,11 @@ function redrawCanvas(): void {
   ctx.imageSmoothingEnabled = false;
   ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-  // 1. Draw Master Sheet
-  ctx.drawImage(img, 0, 0);
-
-  // 2. Draw Parametric Grid with margin and spacing if enabled
-  if (props.showGrid && props.sheetGrid.tileSize > 0) {
-    const { tileSize, marginX, marginY, spacingX, spacingY } = props.sheetGrid;
-    const strideX = tileSize + spacingX;
-    const strideY = tileSize + spacingY;
-
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.22)';
-    ctx.lineWidth = 1;
-
-    if (spacingX > 0 || spacingY > 0) {
-      // Individual tile rectangles to make 1px separator gaps visually distinct
-      for (let x = marginX; x + tileSize <= canvas.width; x += strideX) {
-        for (let y = marginY; y + tileSize <= canvas.height; y += strideY) {
-          ctx.strokeRect(x + 0.5, y + 0.5, tileSize, tileSize);
-        }
-      }
-    } else {
-      // Continuous grid lines
-      ctx.beginPath();
-      for (let x = marginX; x <= canvas.width; x += strideX) {
-        ctx.moveTo(x + 0.5, marginY);
-        ctx.lineTo(x + 0.5, canvas.height);
-      }
-      for (let y = marginY; y <= canvas.height; y += strideY) {
-        ctx.moveTo(marginX, y + 0.5);
-        ctx.lineTo(canvas.width, y + 0.5);
-      }
-      ctx.stroke();
-    }
-  }
-
-  // 3. Draw Green Translucent Boxes for Registered Manifest Entries
-  for (const entry of props.registeredEntries) {
-    const r = entry.sourceRect;
-    if (!r) continue;
-    const isCurrent = props.selectedAssetId === entry.id;
-    ctx.fillStyle = isCurrent ? 'rgba(56, 189, 248, 0.35)' : 'rgba(34, 197, 94, 0.22)';
-    ctx.strokeStyle = isCurrent ? 'rgb(14, 165, 233)' : 'rgb(34, 197, 94)';
-    ctx.lineWidth = isCurrent ? 2 : ENTRY_STROKE_WIDTH;
-
-    ctx.fillRect(r.x, r.y, r.w, r.h);
-    ctx.strokeRect(r.x, r.y, r.w, r.h);
-
-    // Label tag
-    ctx.fillStyle = isCurrent ? '#0284c7' : '#15803d';
-    ctx.fillRect(
-      r.x,
-      Math.max(0, r.y - LABEL_TAG_HEIGHT),
-      Math.min(r.w, LABEL_MAX_WIDTH),
-      LABEL_TAG_HEIGHT
-    );
-    ctx.fillStyle = '#ffffff';
-    ctx.font = '9px monospace';
-    ctx.fillText(
-      entry.id.slice(0, LABEL_MAX_CHARS),
-      r.x + 2,
-      Math.max(LABEL_TOP_MIN_OFFSET, r.y - 3)
-    );
+  const base = baseLayerDirty || !baseLayerCanvas ? rebuildBaseLayerCanvas(img) : baseLayerCanvas;
+  if (base) {
+    ctx.drawImage(base, 0, 0);
+  } else {
+    ctx.drawImage(img, 0, 0);
   }
 
   // 4. Draw Active Selection Box (User Drag or Current Selection)
@@ -217,10 +267,13 @@ function redrawCanvas(): void {
 }
 
 // Convert client pointer coordinates to native canvas pixel coordinates
-function getCanvasCoords(clientX: number, clientY: number): { x: number; y: number } {
-  const container = viewportRef.value;
-  if (!container) return { x: 0, y: 0 };
-  const rect = container.getBoundingClientRect();
+function getCanvasCoords(
+  clientX: number,
+  clientY: number,
+  rectOverride?: DOMRect | null
+): { x: number; y: number } {
+  const rect = rectOverride ?? viewportRef.value?.getBoundingClientRect();
+  if (!rect) return { x: 0, y: 0 };
   const rawX = (clientX - rect.left - panX.value) / zoom.value;
   const rawY = (clientY - rect.top - panY.value) / zoom.value;
   return {
@@ -230,18 +283,21 @@ function getCanvasCoords(clientX: number, clientY: number): { x: number; y: numb
 }
 
 function handlePointerDown(e: PointerEvent): void {
+  cachedViewportRect = viewportRef.value?.getBoundingClientRect() ?? null;
+
   // Middle click (1) or Space+LeftClick = Pan
   if (e.button === 1 || e.altKey || (e.button === 0 && e.shiftKey)) {
     isPanning.value = true;
     panStart.value = { x: e.clientX - panX.value, y: e.clientY - panY.value };
     globalThis.addEventListener('pointermove', onPointerMovePan);
     globalThis.addEventListener('pointerup', stopPan);
+    globalThis.addEventListener('pointercancel', stopPan);
     return;
   }
 
   // Left click (0) = Selection tool
   if (e.button === 0) {
-    const coords = getCanvasCoords(e.clientX, e.clientY);
+    const coords = getCanvasCoords(e.clientX, e.clientY, cachedViewportRect);
     const g = props.sheetGrid;
     const strideX = g.tileSize + g.spacingX;
     const strideY = g.tileSize + g.spacingY;
@@ -265,16 +321,18 @@ function handlePointerDown(e: PointerEvent): void {
 
     dragStartTile.value = { col, row };
     isDraggingSelection.value = true;
-
-    emit('select-rect', {
+    const nextRect: SelectionRect = {
       x: snapX,
       y: snapY,
       w: g.tileSize,
       h: g.tileSize
-    });
+    };
+    lastEmittedDragRect = nextRect;
+    emit('select-rect', nextRect);
 
     globalThis.addEventListener('pointermove', onPointerMoveDrag);
     globalThis.addEventListener('pointerup', stopDrag);
+    globalThis.addEventListener('pointercancel', stopDrag);
   }
 }
 
@@ -286,13 +344,15 @@ function onPointerMovePan(e: PointerEvent): void {
 
 function stopPan(): void {
   isPanning.value = false;
+  cachedViewportRect = null;
   globalThis.removeEventListener('pointermove', onPointerMovePan);
   globalThis.removeEventListener('pointerup', stopPan);
+  globalThis.removeEventListener('pointercancel', stopPan);
 }
 
 function onPointerMoveDrag(e: PointerEvent): void {
   if (!isDraggingSelection.value) return;
-  const coords = getCanvasCoords(e.clientX, e.clientY);
+  const coords = getCanvasCoords(e.clientX, e.clientY, cachedViewportRect);
   const g = props.sheetGrid;
   const strideX = g.tileSize + g.spacingX;
   const strideY = g.tileSize + g.spacingY;
@@ -313,18 +373,27 @@ function onPointerMoveDrag(e: PointerEvent): void {
   const snapW = numCols * g.tileSize + (numCols - 1) * g.spacingX;
   const snapH = numRows * g.tileSize + (numRows - 1) * g.spacingY;
 
-  emit('select-rect', {
-    x: snapX,
-    y: snapY,
-    w: snapW,
-    h: snapH
-  });
+  if (
+    lastEmittedDragRect &&
+    lastEmittedDragRect.x === snapX &&
+    lastEmittedDragRect.y === snapY &&
+    lastEmittedDragRect.w === snapW &&
+    lastEmittedDragRect.h === snapH
+  ) {
+    return;
+  }
+  const nextRect: SelectionRect = { x: snapX, y: snapY, w: snapW, h: snapH };
+  lastEmittedDragRect = nextRect;
+  emit('select-rect', nextRect);
 }
 
 function stopDrag(): void {
   isDraggingSelection.value = false;
+  cachedViewportRect = null;
+  lastEmittedDragRect = null;
   globalThis.removeEventListener('pointermove', onPointerMoveDrag);
   globalThis.removeEventListener('pointerup', stopDrag);
+  globalThis.removeEventListener('pointercancel', stopDrag);
 }
 
 function handleWheel(e: WheelEvent): void {
@@ -457,7 +526,9 @@ async function copySnippet(): Promise<void> {
   try {
     await navigator.clipboard.writeText(formattedSnippet.value);
     copyFeedback.value = '✅ JSON copiado al portapapeles!';
-    gsap.delayedCall(COPY_FEEDBACK_DELAY_SEC, () => {
+    toastClearTimer?.kill();
+    toastClearTimer = gsap.delayedCall(COPY_FEEDBACK_DELAY_SEC, () => {
+      toastClearTimer = null;
       copyFeedback.value = null;
     });
   } catch {
@@ -487,9 +558,23 @@ onMounted(() => {
   loadSheetImage();
 });
 
+onDeactivated(() => {
+  stopPan();
+  stopDrag();
+  toastClearTimer?.kill();
+  toastClearTimer = null;
+});
+
 onUnmounted(() => {
   stopPan();
   stopDrag();
+  toastClearTimer?.kill();
+  toastClearTimer = null;
+  if (baseLayerCanvas) {
+    baseLayerCanvas.width = 0;
+    baseLayerCanvas.height = 0;
+    baseLayerCanvas = null;
+  }
 });
 </script>
 
@@ -669,8 +754,7 @@ onUnmounted(() => {
   padding: 4px 8px;
   border: 1px solid Rgb(255 255 255 / 12%);
   border-radius: $radius-lg;
-  background: Rgb(15 23 42 / 88%);
-  backdrop-filter: Blur(8px);
+  background: Rgb(15 23 42 / 94%);
 }
 
 .zoom-badge {

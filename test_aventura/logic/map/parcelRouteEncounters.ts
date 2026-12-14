@@ -325,13 +325,13 @@ function isFarFromAllNpcs(x: number, y: number, allPlaced: readonly WorldNpcPlac
 function collectBoxTrainerCandidates(
   ctx: SightGridContext,
   boxes: readonly RectBox[],
-  rng: () => number
+  rng: () => number,
+  pad: number = ENCOUNTER_TUNING.segmentPad
 ): readonly TrainerCandidate[] {
   const { board, continent, pathGrid, bridgeGrid, tallGrassGrid } = ctx;
   const W = board.width;
   const candidates: TrainerCandidate[] = [];
   const seen = new Set<number>();
-  const pad = ENCOUNTER_TUNING.segmentPad;
 
   for (const seg of boxes) {
     for (let y = seg.y + pad; y < seg.y + seg.h - pad; y++) {
@@ -470,42 +470,48 @@ export function composeTacticalRouteTrainers(opts: ComposeTacticalTrainersOption
     const needed = Math.max(0, targetCount - existingOnRoute);
     if (needed === 0) continue;
 
-    const candidates = collectBoxTrainerCandidates(sightCtx, spec.segments, rng);
-    let addedForRoute = 0;
-
-    for (const cand of candidates) {
-      if (addedForRoute >= needed) break;
-      if (!isFarFromAllNpcs(cand.x, cand.y, placed)) continue;
-      const nearMountain = isNearMountainTile(
-        continent.heightmap,
-        cand.x,
-        cand.y,
-        ENCOUNTER_TUNING.hikerMountainRadius
-      );
-      const waterDir = findAdjacentWaterDirection(continent, cand.x, cand.y);
-      const archetype = pickRouteTrainerArchetype(
-        continent,
-        cand.x,
-        cand.y,
-        spec.personality,
-        nearMountain,
-        waterDir,
-        rng
-      );
-      const facing =
-        NPC_ARCHETYPE_REGISTRY[archetype].requiresWaterFacing && waterDir ? waterDir : cand.facing;
-      const ok = tryPlaceTrainer({
-        routeId: spec.id,
-        x: cand.x,
-        y: cand.y,
-        facing,
-        archetype,
-        contextTag: `${spec.personality}_tactical` as DisplayText
-      });
-      if (ok) {
-        addedForRoute++;
-        totalAdded++;
+    const candidates = needed > 0 ? collectBoxTrainerCandidates(sightCtx, spec.segments, rng) : [];
+    const totalArea = spec.segments.reduce((acc, s) => acc + s.w * s.h, 0);
+    const tryCommitCandidates = (cands: readonly TrainerCandidate[]): void => {
+      for (const cand of cands) {
+        if (addedForRoute >= needed) break;
+        if (!isFarFromAllNpcs(cand.x, cand.y, placed)) continue;
+        const nearMountain = isNearMountainTile(
+          continent.heightmap,
+          cand.x,
+          cand.y,
+          ENCOUNTER_TUNING.hikerMountainRadius
+        );
+        const archetype = pickRouteTrainerArchetype(
+          continent,
+          cand.x,
+          cand.y,
+          spec.personality,
+          nearMountain,
+          null,
+          rng
+        );
+        const facing = cand.facing;
+        const ok = tryPlaceTrainer({
+          routeId: spec.id,
+          x: cand.x,
+          y: cand.y,
+          facing,
+          archetype,
+          contextTag: `${spec.personality}_tactical` as DisplayText
+        });
+        if (ok) {
+          addedForRoute++;
+          totalAdded++;
+        }
       }
+    };
+
+    let addedForRoute = 0;
+    tryCommitCandidates(candidates);
+    if (totalArea >= ENCOUNTER_TUNING.routeAreaMedium && existingOnRoute + addedForRoute < 4) {
+      const borderCandidates = collectBoxTrainerCandidates(sightCtx, spec.segments, rng, 0);
+      tryCommitCandidates(borderCandidates);
     }
   }
 

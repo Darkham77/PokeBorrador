@@ -409,6 +409,9 @@ const headerRegionTitle = computed<string>(() => {
 });
 
 const travelProgressText = computed<string>(() => `${travelProgressPct.value}%`);
+const travelProgressScaleStyle = computed(() => ({
+  transform: `scaleX(${Math.max(0, Math.min(1, travelProgressPct.value / 100))})`
+}));
 
 const planningTargetLabel = computed<string>(() => {
   if (!planningTargetId.value || !worldGraph.value) return 'Destino';
@@ -417,8 +420,13 @@ const planningTargetLabel = computed<string>(() => {
 });
 
 function setStatus(text: string, moving = false): void {
-  statusText.value = text;
-  statusDotClass.value = moving ? 'is-moving' : 'is-idle';
+  if (statusText.value !== text) {
+    statusText.value = text;
+  }
+  const nextDot = moving ? 'is-moving' : 'is-idle';
+  if (statusDotClass.value !== nextDot) {
+    statusDotClass.value = nextDot;
+  }
 }
 
 function closeAlert(): void {
@@ -476,6 +484,7 @@ function syncPlayerToCurrentNode(animateCamera: boolean, targetZoom?: number): v
 }
 
 function abortActiveHunt(): void {
+  clearFishingTimers();
   activeHuntTween?.kill();
   activeHuntTween = null;
   isHunting.value = false;
@@ -656,21 +665,22 @@ function syncAnimatedSpriteFrame(
   tracker.lastX = x;
   tracker.lastY = y;
 
+  const nextFrame = resolvePlayerStepFrame(mode, tracker.distancePx);
+
+  if (followCamera) {
+    const spriteFrame = resolvePlayerSpriteFrame(activeSkin.value, mode, direction, nextFrame);
+    worldCanvasRef.value?.followWorldPoint(x, y, opacity, spriteFrame);
+    return;
+  }
+
   playerPixelX.value = x;
   playerPixelY.value = y;
   playerOpacity.value = opacity;
   if (playerDirection.value !== direction) {
     playerDirection.value = direction;
   }
-
-  const nextFrame = resolvePlayerStepFrame(mode, tracker.distancePx);
   if (nextFrame !== walkFrame.value) {
     walkFrame.value = nextFrame;
-  }
-
-  if (followCamera) {
-    const spriteFrame = resolvePlayerSpriteFrame(activeSkin.value, mode, direction, nextFrame);
-    worldCanvasRef.value?.followWorldPoint(x, y, opacity, spriteFrame);
   }
 }
 
@@ -699,7 +709,6 @@ function appendGatePassLeg(
       setStatus('Cruzando garita...', true);
     },
     onUpdate: () => {
-      playerOpacity.value = proxy.opacity;
       if (followCamera) {
         const spriteFrame = resolvePlayerSpriteFrame(
           activeSkin.value,
@@ -708,6 +717,8 @@ function appendGatePassLeg(
           walkFrame.value
         );
         worldCanvasRef.value?.followWorldPoint(proxy.x, proxy.y, proxy.opacity, spriteFrame);
+      } else {
+        playerOpacity.value = proxy.opacity;
       }
     }
   });
@@ -721,10 +732,11 @@ function appendGatePassLeg(
     onUpdate: () => {
       tracker.lastX = proxy.x;
       tracker.lastY = proxy.y;
-      playerPixelX.value = proxy.x;
-      playerPixelY.value = proxy.y;
       if (followCamera) {
         worldCanvasRef.value?.followWorldPoint(proxy.x, proxy.y, 0);
+      } else {
+        playerPixelX.value = proxy.x;
+        playerPixelY.value = proxy.y;
       }
     }
   });
@@ -739,7 +751,6 @@ function appendGatePassLeg(
       walkFrame.value = resolvePlayerIdleFrame(mode);
     },
     onUpdate: () => {
-      playerOpacity.value = proxy.opacity;
       if (followCamera) {
         const spriteFrame = resolvePlayerSpriteFrame(
           activeSkin.value,
@@ -748,9 +759,14 @@ function appendGatePassLeg(
           walkFrame.value
         );
         worldCanvasRef.value?.followWorldPoint(proxy.x, proxy.y, proxy.opacity, spriteFrame);
+      } else {
+        playerOpacity.value = proxy.opacity;
       }
     },
     onComplete: () => {
+      playerPixelX.value = proxy.x;
+      playerPixelY.value = proxy.y;
+      playerOpacity.value = 1;
       travelProgressPct.value = leg.progressPct;
     }
   });
@@ -796,10 +812,11 @@ function appendCaveWarpLeg(
     onUpdate: () => {
       tracker.lastX = proxy.x;
       tracker.lastY = proxy.y;
-      playerPixelX.value = proxy.x;
-      playerPixelY.value = proxy.y;
       if (followCamera) {
         worldCanvasRef.value?.followWorldPoint(proxy.x, proxy.y, 0);
+      } else {
+        playerPixelX.value = proxy.x;
+        playerPixelY.value = proxy.y;
       }
     }
   });
@@ -819,6 +836,9 @@ function appendCaveWarpLeg(
       syncAnimatedSpriteFrame(tracker, proxy.x, proxy.y, proxy.opacity, mode, 'down', followCamera);
     },
     onComplete: () => {
+      playerPixelX.value = proxy.x;
+      playerPixelY.value = proxy.y;
+      playerOpacity.value = 1;
       travelProgressPct.value = leg.progressPct;
     }
   });
@@ -850,8 +870,10 @@ function appendLegToTimeline(
     duration: leg.durationSec,
     ease: leg.kind === 'fly' ? 'power2.inOut' : 'none',
     onStart: () => {
-      playerDirection.value = leg.direction;
-      activeTravelTerrain.value = leg.terrain;
+      if (!followCamera) {
+        playerDirection.value = leg.direction;
+        activeTravelTerrain.value = leg.terrain;
+      }
       setStatus(
         leg.kind === 'fly'
           ? 'Volando...'
@@ -864,7 +886,6 @@ function appendLegToTimeline(
       );
       if (followCamera) {
         const startFrame = resolvePlayerStepFrame(legMode, tracker.distancePx);
-        walkFrame.value = startFrame;
         const spriteFrame = resolvePlayerSpriteFrame(
           activeSkin.value,
           legMode,
@@ -886,7 +907,15 @@ function appendLegToTimeline(
       );
     },
     onComplete: () => {
-      travelProgressPct.value = leg.progressPct;
+      if (!followCamera) {
+        playerPixelX.value = proxy.x;
+        playerPixelY.value = proxy.y;
+        playerOpacity.value = proxy.opacity;
+      }
+      const nextPct = Math.round(leg.progressPct);
+      if (travelProgressPct.value !== nextPct) {
+        travelProgressPct.value = nextPct;
+      }
     }
   });
 }
@@ -1120,6 +1149,8 @@ function runNextWildHuntPatrolStep(): void {
     },
     onComplete: () => {
       activeHuntTween = null;
+      playerPixelX.value = targetX;
+      playerPixelY.value = targetY;
       previousHuntTile = currentHuntTile;
       currentHuntTile = nextTile;
       huntStepsCount.value += 1;
@@ -1174,9 +1205,6 @@ function runNextInCaveHuntPulseStep(): void {
     ease: 'sine.inOut',
     onUpdate: () => {
       const pulseOpacity = 1 - (1 - IN_CAVE_PULSE_MIN_OPACITY) * Math.sin(proxy.phase * Math.PI);
-      playerPixelX.value = node.pixelX;
-      playerPixelY.value = node.pixelY;
-      playerOpacity.value = pulseOpacity;
       const spriteFrame = resolvePlayerSpriteFrame(activeSkin.value, patrolMode, facing, stepFrame);
       worldCanvasRef.value?.followWorldPoint(node.pixelX, node.pixelY, pulseOpacity, spriteFrame);
     },
@@ -1608,10 +1636,14 @@ onMounted(() => {
 
 onActivated(() => {
   isViewActive.value = true;
+  updateDayNightCycle();
+  scheduleDayNightTick();
 });
 
 onDeactivated(() => {
   isViewActive.value = false;
+  dayNightTimer?.kill();
+  dayNightTimer = null;
 });
 
 onUnmounted(() => {
@@ -1862,10 +1894,7 @@ onUnmounted(() => {
       class="adv-floating-progress travel-floating-progress"
     >
       <div class="adv-progress-bar travel-progress-track">
-        <div
-          class="adv-progress-fill travel-progress-fill"
-          :style="{ width: travelProgressText }"
-        />
+        <div class="adv-progress-fill travel-progress-fill" :style="travelProgressScaleStyle" />
       </div>
       <span class="adv-progress-text travel-progress-text">{{ travelProgressText }}</span>
     </div>
@@ -2208,8 +2237,10 @@ onUnmounted(() => {
 }
 
 .travel-progress-fill {
+  width: 100%;
   height: 100%;
   background: var(--emerald-500);
+  transform-origin: left center;
 }
 
 .travel-progress-text {

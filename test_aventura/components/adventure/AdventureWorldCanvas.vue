@@ -88,9 +88,10 @@ const BUTTON_ZOOM_FACTOR = 1.25;
 const CAMERA_TWEEN_DURATION_SEC = 0.45;
 const DRAG_CLICK_THRESHOLD_PX = 8;
 const PIXEL_ART_CANVAS_DPR = 1;
-const BACKGROUND_PREWARM_DELAY_SEC = 0.06;
+const BACKGROUND_PREWARM_DELAY_SEC = 0.05;
 const BACKGROUND_PREWARM_BUDGET_MS = 3.5;
 const PREWARM_OVERSCAN_CHUNKS = 1;
+const CAMERA_MOVE_EPSILON_PX = 0.01;
 const FALLBACK_VIEWPORT_WIDTH_PX = 1280;
 const FALLBACK_VIEWPORT_HEIGHT_PX = 720;
 const BASE_PLAYER_SPRITE_PX = 44;
@@ -202,6 +203,21 @@ let longPressActiveCardEl: HTMLElement | null = null;
 let suppressNextPoiClickId: DisplayText | null = null;
 let activeRoutePrewarmPoints: readonly { readonly x: number; readonly y: number }[] = [];
 let suppressNextCameraWatchComposite = false;
+let hasUncommittedFollowCamera = false;
+let liveFollowPanX = 0;
+let liveFollowPanY = 0;
+let lastCompositedPanX = Number.NaN;
+let lastCompositedPanY = Number.NaN;
+let lastCompositedZoom = Number.NaN;
+let lastCompositedW = 0;
+let lastCompositedH = 0;
+let lastFollowSpriteKey = '';
+let pendingPointerCameraRafId: number | null = null;
+let pendingPointerCamera: {
+  readonly panX: number;
+  readonly panY: number;
+  readonly zoom?: number;
+} | null = null;
 let viewportResizeObserver: ResizeObserver | null = null;
 let pendingCompositeRafId: number | null = null;
 let didDragMove = false;
@@ -252,15 +268,22 @@ const poiLabelZoomScale = computed<number>(() =>
 const worldTransformStyle = computed(() => ({
   width: `${worldWidthPx.value}px`,
   height: `${worldHeightPx.value}px`,
-  transform: `translate3d(${panX.value}px, ${panY.value}px, 0) scale(${zoom.value})`,
   '--poi-label-zoom-scale': String(poiLabelZoomScale.value),
   '--adventure-player-scale': String(playerBeaconScale.value)
 }));
 
-const playerTokenStyle = computed(() => ({
-  transform: `translate3d(${props.playerPixelX}px, ${props.playerPixelY}px, 0) translate3d(-50%, -65%, 0)`,
-  opacity: props.playerOpacity
-}));
+function applyWorldOverlayTransformDom(px: number, py: number, z: number): void {
+  if (worldOverlayRef.value) {
+    worldOverlayRef.value.style.transform = `translate3d(${px}px, ${py}px, 0) scale(${z})`;
+  }
+}
+
+function applyPlayerTokenDom(px: number, py: number, opacity: number): void {
+  if (playerTokenRef.value) {
+    playerTokenRef.value.style.transform = `translate3d(${px}px, ${py}px, 0) translate3d(-50%, -65%, 0)`;
+    playerTokenRef.value.style.opacity = String(opacity);
+  }
+}
 
 const playerMotionMode = computed<PlayerMotionMode>(() =>
   resolvePlayerMotionMode({
@@ -444,10 +467,18 @@ function cancelScheduledPrewarm(): void {
 }
 
 function scheduleBackgroundPrewarm(): void {
-  if (!isViewActive || backgroundPrewarmTimer !== null || !store.continentMap) return;
+  if (
+    !isViewActive ||
+    props.isMoving ||
+    props.isHunting ||
+    backgroundPrewarmTimer !== null ||
+    !store.continentMap
+  ) {
+    return;
+  }
   backgroundPrewarmTimer = gsap.delayedCall(BACKGROUND_PREWARM_DELAY_SEC, () => {
     backgroundPrewarmTimer = null;
-    if (!isViewActive || !store.continentMap) return;
+    if (!isViewActive || props.isMoving || props.isHunting || !store.continentMap) return;
 
     let remainingCold = 0;
     if (activeRoutePrewarmPoints.length > 0) {
@@ -475,7 +506,54 @@ function scheduleBackgroundPrewarm(): void {
   });
 }
 
-function compositeViewportNow(): void {
+function cancelPendingPointerCamera(): void {
+  if (pendingPointerCameraRafId !== null && typeof globalThis.cancelAnimationFrame === 'function') {
+    globalThis.cancelAnimationFrame(pendingPointerCameraRafId);
+  }
+  pendingPointerCameraRafId = null;
+  pendingPointerCamera = null;
+}
+
+function flushPendingPointerCamera(): void {
+  if (pendingPointerCameraRafId !== null && typeof globalThis.cancelAnimationFrame === 'function') {
+    globalThis.cancelAnimationFrame(pendingPointerCameraRafId);
+  }
+  pendingPointerCameraRafId = null;
+  const pending = pendingPointerCamera;
+  pendingPointerCamera = null;
+  if (!pending) return;
+  if (pending.zoom !== undefined) {
+    zoom.value = pending.zoom;
+  }
+  panX.value = pending.panX;
+  panY.value = pending.panY;
+}
+
+function schedulePointerCameraUpdate(nextPanX: number, nextPanY: number, nextZoom?: number): void {
+  pendingPointerCamera = { panX: nextPanX, panY: nextPanY, zoom: nextZoom };
+  if (pendingPointerCameraRafId !== null) return;
+  if (typeof globalThis.requestAnimationFrame === 'function') {
+    pendingPointerCameraRafId = globalThis.requestAnimationFrame(flushPendingPointerCamera);
+    return;
+  }
+  flushPendingPointerCamera();
+}
+
+function commitFollowCameraState(): void {
+  if (!hasUncommittedFollowCamera) return;
+  hasUncommittedFollowCamera = false;
+  suppressNextCameraWatchComposite = true;
+  panX.value = liveFollowPanX;
+  panY.value = liveFollowPanY;
+}
+
+function invalidateLastCompositeCamera(): void {
+  lastCompositedPanX = Number.NaN;
+  lastCompositedPanY = Number.NaN;
+  lastCompositedZoom = Number.NaN;
+}
+
+function compositeViewportNow(overridePanX?: number, overridePanY?: number): void {
   if (!isViewActive) return;
   const canvas = canvasRef.value;
   if (!canvas || !store.continentMap) return;
@@ -485,11 +563,19 @@ function compositeViewportNow(): void {
   }
   if (viewportWidth.value <= 0 || viewportHeight.value <= 0) return;
 
+  const activePanX = overridePanX ?? (hasUncommittedFollowCamera ? liveFollowPanX : panX.value);
+  const activePanY = overridePanY ?? (hasUncommittedFollowCamera ? liveFollowPanY : panY.value);
+  lastCompositedPanX = activePanX;
+  lastCompositedPanY = activePanY;
+  lastCompositedZoom = zoom.value;
+  lastCompositedW = viewportWidth.value;
+  lastCompositedH = viewportHeight.value;
+
   const stats = chunkEngine.renderViewport(
     canvas,
     {
-      panX: panX.value,
-      panY: panY.value,
+      panX: activePanX,
+      panY: activePanY,
       zoom: zoom.value,
       viewportWidth: viewportWidth.value,
       viewportHeight: viewportHeight.value
@@ -521,6 +607,7 @@ function syncFullMapIntoChunkEngine(): void {
   const continent = store.continentMap;
   if (!continent) return;
   cancelScheduledPrewarm();
+  invalidateLastCompositeCamera();
   chunkEngine.setMapData(
     continent,
     buildStudioRenderLayers(store, officialRasterLoader),
@@ -532,6 +619,8 @@ function syncFullMapIntoChunkEngine(): void {
 function releaseCanvasVram(): void {
   cancelScheduledComposite();
   cancelScheduledPrewarm();
+  cancelPendingPointerCamera();
+  invalidateLastCompositeCamera();
   chunkEngine.dispose();
   const canvas = canvasRef.value;
   if (canvas) {
@@ -581,60 +670,76 @@ function followWorldPoint(
   spriteFrame?: ResolvedPlayerSpriteFrame
 ): void {
   const dest = computeCenteredCamera(worldX, worldY, zoom.value);
-  suppressNextCameraWatchComposite = true;
-  panX.value = dest.panX;
-  panY.value = dest.panY;
+  liveFollowPanX = dest.panX;
+  liveFollowPanY = dest.panY;
+  hasUncommittedFollowCamera = true;
 
-  if (worldOverlayRef.value) {
-    worldOverlayRef.value.style.transform = `translate3d(${dest.panX}px, ${dest.panY}px, 0) scale(${zoom.value})`;
+  const cameraMoved =
+    Math.abs(dest.panX - lastCompositedPanX) > CAMERA_MOVE_EPSILON_PX ||
+    Math.abs(dest.panY - lastCompositedPanY) > CAMERA_MOVE_EPSILON_PX ||
+    zoom.value !== lastCompositedZoom ||
+    viewportWidth.value !== lastCompositedW ||
+    viewportHeight.value !== lastCompositedH;
+
+  if (cameraMoved) {
+    applyWorldOverlayTransformDom(dest.panX, dest.panY, zoom.value);
   }
-  if (playerTokenRef.value) {
-    playerTokenRef.value.style.transform = `translate3d(${worldX}px, ${worldY}px, 0) translate3d(-50%, -65%, 0)`;
-    if (playerOpacity !== undefined) {
-      playerTokenRef.value.style.opacity = String(playerOpacity);
-    }
-  }
+  applyPlayerTokenDom(worldX, worldY, playerOpacity ?? props.playerOpacity);
   if (spriteFrame) {
-    if (playerRiderLayerRef.value) {
-      playerRiderLayerRef.value.style.setProperty(
-        '--adventure-sprite-cell-w',
-        `${spriteFrame.viewportWidthPx}px`
-      );
-      playerRiderLayerRef.value.style.setProperty(
-        '--adventure-sprite-cell-h',
-        `${spriteFrame.viewportHeightPx}px`
-      );
-      playerRiderLayerRef.value.style.setProperty(
-        '--adventure-sprite-mode-scale',
-        String(spriteFrame.visualScale)
-      );
-      playerRiderLayerRef.value.style.setProperty(
-        '--adventure-rider-offset-y',
-        `${spriteFrame.riderOffsetYPx}px`
-      );
-    }
-    if (playerSpriteImgRef.value) {
-      const imgStyle = buildSpritesheetImgStyle(spriteFrame);
-      if (playerSpriteImgRef.value.getAttribute('src') !== spriteFrame.sheetUrl) {
-        playerSpriteImgRef.value.src = spriteFrame.sheetUrl;
+    const frameKey = `${spriteFrame.sheetUrl}|${spriteFrame.col}|${spriteFrame.row}|${spriteFrame.viewportWidthPx}|${spriteFrame.viewportHeightPx}|${spriteFrame.visualScale}|${spriteFrame.riderOffsetYPx}`;
+    if (frameKey !== lastFollowSpriteKey) {
+      lastFollowSpriteKey = frameKey;
+      if (playerRiderLayerRef.value) {
+        playerRiderLayerRef.value.style.setProperty(
+          '--adventure-sprite-cell-w',
+          `${spriteFrame.viewportWidthPx}px`
+        );
+        playerRiderLayerRef.value.style.setProperty(
+          '--adventure-sprite-cell-h',
+          `${spriteFrame.viewportHeightPx}px`
+        );
+        playerRiderLayerRef.value.style.setProperty(
+          '--adventure-sprite-mode-scale',
+          String(spriteFrame.visualScale)
+        );
+        playerRiderLayerRef.value.style.setProperty(
+          '--adventure-rider-offset-y',
+          `${spriteFrame.riderOffsetYPx}px`
+        );
       }
-      if (playerSpriteImgRef.value.style.width !== imgStyle.width) {
-        playerSpriteImgRef.value.style.width = imgStyle.width;
+      if (playerSpriteImgRef.value) {
+        const imgStyle = buildSpritesheetImgStyle(spriteFrame);
+        if (playerSpriteImgRef.value.getAttribute('src') !== spriteFrame.sheetUrl) {
+          playerSpriteImgRef.value.src = spriteFrame.sheetUrl;
+        }
+        if (playerSpriteImgRef.value.style.width !== imgStyle.width) {
+          playerSpriteImgRef.value.style.width = imgStyle.width;
+        }
+        if (playerSpriteImgRef.value.style.height !== imgStyle.height) {
+          playerSpriteImgRef.value.style.height = imgStyle.height;
+        }
+        playerSpriteImgRef.value.style.transform = imgStyle.transform;
       }
-      if (playerSpriteImgRef.value.style.height !== imgStyle.height) {
-        playerSpriteImgRef.value.style.height = imgStyle.height;
-      }
-      playerSpriteImgRef.value.style.transform = imgStyle.transform;
     }
   }
 
-  cancelScheduledComposite();
-  compositeViewportNow();
+  if (cameraMoved) {
+    cancelScheduledComposite();
+    compositeViewportNow(dest.panX, dest.panY);
+  }
 }
 
 function prewarmRoute(points: readonly { readonly x: number; readonly y: number }[]): void {
   activeRoutePrewarmPoints = points;
-  if (!isViewActive || !store.continentMap || points.length === 0) return;
+  if (
+    !isViewActive ||
+    props.isMoving ||
+    props.isHunting ||
+    !store.continentMap ||
+    points.length === 0
+  ) {
+    return;
+  }
   const remaining = chunkEngine.prewarmWorldPoints(points, BACKGROUND_PREWARM_BUDGET_MS);
   if (remaining > 0) {
     scheduleBackgroundPrewarm();
@@ -642,6 +747,8 @@ function prewarmRoute(points: readonly { readonly x: number; readonly y: number 
 }
 
 function centerCameraOn(worldX: number, worldY: number, animate = true, targetZoom?: number): void {
+  commitFollowCameraState();
+  lastFollowSpriteKey = '';
   activeCameraTween?.kill();
   activeCameraTween = null;
 
@@ -704,6 +811,7 @@ function frameRoutePoints(
 }
 
 function applyAnchoredZoom(targetZoom: number, anchorX?: number, anchorY?: number): void {
+  commitFollowCameraState();
   activeCameraTween?.kill();
   activeCameraTween = null;
   if (viewportWidth.value <= 0 || viewportHeight.value <= 0) {
@@ -756,6 +864,7 @@ function handlePointerDown(event: PointerEvent): void {
   const target = event.target as HTMLElement | null;
   if (target?.closest('button') || target?.closest('#player-token')) return;
 
+  commitFollowCameraState();
   activePointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
 
   if (activePointers.size === 2) {
@@ -765,7 +874,7 @@ function handlePointerDown(event: PointerEvent): void {
     const p1 = pts[1]!;
     initialPinchDistance = Math.hypot(p1.x - p0.x, p1.y - p0.y);
     initialPinchZoom = zoom.value;
-    const rect = viewportRef.value?.getBoundingClientRect();
+    const rect = viewportRectCache.get();
     const midX = (p0.x + p1.x) / 2 - (rect?.left ?? 0);
     const midY = (p0.y + p1.y) / 2 - (rect?.top ?? 0);
     initialPinchWorldX = (midX - panX.value) / zoom.value;
@@ -796,7 +905,7 @@ function handlePointerMove(event: PointerEvent): void {
       Math.max(initialPinchZoom * (dist / initialPinchDistance), effectiveMinZoom.value),
       MAX_ADVENTURE_ZOOM
     );
-    const rect = viewportRef.value?.getBoundingClientRect();
+    const rect = viewportRectCache.get();
     const midX = (p0.x + p1.x) / 2 - (rect?.left ?? 0);
     const midY = (p0.y + p1.y) / 2 - (rect?.top ?? 0);
     const clamped = clampPanForZoom(
@@ -804,9 +913,7 @@ function handlePointerMove(event: PointerEvent): void {
       midY - initialPinchWorldY * nextZoom,
       nextZoom
     );
-    zoom.value = nextZoom;
-    panX.value = clamped.panX;
-    panY.value = clamped.panY;
+    schedulePointerCameraUpdate(clamped.panX, clamped.panY, nextZoom);
     return;
   }
 
@@ -819,8 +926,7 @@ function handlePointerMove(event: PointerEvent): void {
     emit('user-pan-start');
   }
   const clamped = clampPanForZoom(panOriginX + dx, panOriginY + dy, zoom.value);
-  panX.value = clamped.panX;
-  panY.value = clamped.panY;
+  schedulePointerCameraUpdate(clamped.panX, clamped.panY);
 }
 
 function handlePointerUp(event: PointerEvent): void {
@@ -829,6 +935,7 @@ function handlePointerUp(event: PointerEvent): void {
     initialPinchDistance = 0;
   }
   if (activePointers.size === 0) {
+    flushPendingPointerCamera();
     isPanning.value = false;
     if (didDragMove) {
       queueMicrotask(() => {
@@ -985,24 +1092,68 @@ function getHotspotClass(hotspot: AdventureBuildingHotspot): AdventureHotspotCla
   };
 }
 
-function getPinClass(node: AdventureWorldNode): AdventurePoiPinClassMap {
-  return {
-    'is-primary': node.isPrimary && node.type !== 'pokemon_league',
-    'is-route-stop': node.role === 'route_stop',
-    'is-league': node.type === 'pokemon_league',
-    'is-cave': node.type === 'cave_entrance',
-    'is-current': props.currentNodeId === node.id,
-    'is-undiscovered': !props.discoveredSet.has(node.id),
-    'is-swarm': props.currentSwarmNodeId === node.id
-  };
+interface RenderedPoiPinItem {
+  readonly id: DisplayText;
+  readonly displayName: string;
+  readonly showServices: boolean;
+  readonly hasPokecenter: boolean;
+  readonly hasGym: boolean;
+  readonly leftStyle: string;
+  readonly topStyle: string;
+  readonly isHidden: boolean;
+  readonly isEnlarged: boolean;
+  readonly pinClass: AdventurePoiPinClassMap;
+  readonly memoKey: string;
 }
+
+const renderedPoiPins = computed<readonly RenderedPoiPinItem[]>(() => {
+  const nodes = props.graph?.nodes;
+  if (!nodes || nodes.length === 0) return [];
+  const discovered = props.discoveredSet;
+  const currentId = props.currentNodeId;
+  const swarmId = props.currentSwarmNodeId;
+  const parked = props.isParked;
+  const enlargedId = enlargedPoiId.value;
+
+  return nodes.map((node) => {
+    const isDiscovered = discovered.has(node.id);
+    const isCurrent = currentId === node.id;
+    const isSwarm = swarmId === node.id;
+    const isHidden = parked && isCurrent;
+    const isEnlarged = enlargedId === node.id;
+    const pinClass: AdventurePoiPinClassMap = {
+      'is-primary': node.isPrimary && node.type !== 'pokemon_league',
+      'is-route-stop': node.role === 'route_stop',
+      'is-league': node.type === 'pokemon_league',
+      'is-cave': node.type === 'cave_entrance',
+      'is-current': isCurrent,
+      'is-undiscovered': !isDiscovered,
+      'is-swarm': isSwarm
+    };
+    const displayName = isDiscovered ? node.name : '???';
+    const showServices = isDiscovered && (node.hasPokecenter || node.hasGym);
+    return {
+      id: node.id,
+      displayName,
+      showServices,
+      hasPokecenter: node.hasPokecenter,
+      hasGym: node.hasGym,
+      leftStyle: `${node.pixelX}px`,
+      topStyle: `${node.pixelY}px`,
+      isHidden,
+      isEnlarged,
+      pinClass,
+      memoKey: `${isHidden ? 1 : 0}|${isEnlarged ? 1 : 0}|${isDiscovered ? 1 : 0}|${isCurrent ? 1 : 0}|${isSwarm ? 1 : 0}|${displayName}`
+    };
+  });
+});
 
 function emitCameraSnapshot(): void {
   if (viewportWidth.value <= 0 || viewportHeight.value <= 0) return;
   const rect = viewportRectCache.get();
   emit('camera-change', {
-    panX: panX.value,
-    panY: panY.value,
+    panX: hasUncommittedFollowCamera ? liveFollowPanX : panX.value,
+    panY: hasUncommittedFollowCamera ? liveFollowPanY : panY.value,
     zoom: zoom.value,
     viewportLeft: rect?.left ?? 0,
     viewportTop: rect?.top ?? 0,
@@ -1012,13 +1163,42 @@ function emitCameraSnapshot(): void {
 }
 
 watch([panX, panY, zoom, viewportWidth, viewportHeight], () => {
-  emitCameraSnapshot();
+  if (!hasUncommittedFollowCamera) {
+    applyWorldOverlayTransformDom(panX.value, panY.value, zoom.value);
+  }
+  if (!props.isMoving && !props.isHunting) {
+    emitCameraSnapshot();
+  }
   if (suppressNextCameraWatchComposite) {
     suppressNextCameraWatchComposite = false;
     return;
   }
   scheduleViewportComposite();
 });
+
+watch(
+  [() => props.playerPixelX, () => props.playerPixelY, () => props.playerOpacity],
+  ([px, py, op]) => {
+    if (!hasUncommittedFollowCamera) {
+      applyPlayerTokenDom(px, py, op);
+    }
+  }
+);
+
+watch(
+  () => props.isMoving || props.isHunting,
+  (active) => {
+    if (active) {
+      cancelScheduledPrewarm();
+      return;
+    }
+    commitFollowCameraState();
+    applyWorldOverlayTransformDom(panX.value, panY.value, zoom.value);
+    applyPlayerTokenDom(props.playerPixelX, props.playerPixelY, props.playerOpacity);
+    lastFollowSpriteKey = '';
+    emitCameraSnapshot();
+  }
+);
 
 watch(
   () => store.officialRasterImageUrl,
@@ -1036,6 +1216,7 @@ watch(
   () => store.lastDirtyRectUpdate,
   (update) => {
     if (!isViewActive || !update || !store.continentMap) return;
+    invalidateLastCompositeCamera();
     chunkEngine.updateLayers(
       store.continentMap,
       buildStudioRenderLayers(store, officialRasterLoader),
@@ -1050,6 +1231,7 @@ watch(
   () => store.layerRenderVersion,
   () => {
     if (!isViewActive || !store.continentMap) return;
+    invalidateLastCompositeCamera();
     chunkEngine.updateLayers(
       store.continentMap,
       buildStudioRenderLayers(store, officialRasterLoader),
@@ -1079,6 +1261,8 @@ onMounted(() => {
     document.addEventListener('visibilitychange', handleDocumentVisibilityChange);
   }
   measureViewportSize();
+  applyWorldOverlayTransformDom(panX.value, panY.value, zoom.value);
+  applyPlayerTokenDom(props.playerPixelX, props.playerPixelY, props.playerOpacity);
   emitCameraSnapshot();
   if (typeof globalThis.ResizeObserver === 'function' && viewportRef.value) {
     viewportResizeObserver = new globalThis.ResizeObserver(() => {
@@ -1108,6 +1292,8 @@ onDeactivated(() => {
   }
   officialRasterLoader.clear();
   cancelPoiLongPress();
+  fishingAnimTimeline?.kill();
+  fishingAnimTimeline = null;
   activeCameraTween?.kill();
   activeCameraTween = null;
   releaseCanvasVram();
@@ -1120,6 +1306,8 @@ onUnmounted(() => {
   }
   officialRasterLoader.clear();
   cancelPoiLongPress();
+  fishingAnimTimeline?.kill();
+  fishingAnimTimeline = null;
   activeCameraTween?.kill();
   activeCameraTween = null;
   viewportResizeObserver?.disconnect();
@@ -1210,31 +1398,29 @@ defineExpose({
       <!-- Compact POI Pins -->
       <div id="nodes-container" class="adventure-poi-layer">
         <button
-          v-for="node in props.graph?.nodes ?? []"
-          v-show="!(props.isParked && props.currentNodeId === node.id)"
-          :id="`node-${node.id}`"
-          :key="node.id"
+          v-for="pin in renderedPoiPins"
+          v-show="!pin.isHidden"
+          :id="`node-${pin.id}`"
+          :key="pin.id"
+          v-memo="[pin.memoKey, pin.leftStyle, pin.topStyle]"
           type="button"
           data-gsap-custom-hover="true"
           class="adventure-poi-pin"
-          :class="[getPinClass(node), { 'is-enlarged': enlargedPoiId === node.id }]"
-          :style="{ left: `${node.pixelX}px`, top: `${node.pixelY}px` }"
-          @click.stop="handlePoiClick(node.id)"
-          @mouseenter="handlePoiMouseEnter(node.id, $event)"
-          @mouseleave="handlePoiMouseLeave(node.id, $event)"
-          @pointerdown="handlePoiPointerDown(node.id, $event)"
-          @pointerup="handlePoiPointerRelease(node.id, $event)"
-          @pointercancel="handlePoiPointerRelease(node.id, $event)"
-          @pointerleave="handlePoiPointerRelease(node.id, $event)"
+          :class="[pin.pinClass, { 'is-enlarged': pin.isEnlarged }]"
+          :style="{ left: pin.leftStyle, top: pin.topStyle }"
+          @click.stop="handlePoiClick(pin.id)"
+          @mouseenter="handlePoiMouseEnter(pin.id, $event)"
+          @mouseleave="handlePoiMouseLeave(pin.id, $event)"
+          @pointerdown="handlePoiPointerDown(pin.id, $event)"
+          @pointerup="handlePoiPointerRelease(pin.id, $event)"
+          @pointercancel="handlePoiPointerRelease(pin.id, $event)"
+          @pointerleave="handlePoiPointerRelease(pin.id, $event)"
         >
-          <span class="adventure-poi-pin-card" :class="getPinClass(node)">
-            <span>{{ props.discoveredSet.has(node.id) ? node.name : '???' }}</span>
-            <span
-              v-if="props.discoveredSet.has(node.id) && (node.hasPokecenter || node.hasGym)"
-              class="adventure-poi-pin-services"
-            >
-              <span v-if="node.hasPokecenter" class="emoji" title="Centro Pokémon">🏥</span>
-              <span v-if="node.hasGym" class="emoji" title="Gimnasio">🏟️</span>
+          <span class="adventure-poi-pin-card" :class="pin.pinClass">
+            <span>{{ pin.displayName }}</span>
+            <span v-if="pin.showServices" class="adventure-poi-pin-services">
+              <span v-if="pin.hasPokecenter" class="emoji" title="Centro Pokémon">🏥</span>
+              <span v-if="pin.hasGym" class="emoji" title="Gimnasio">🏟️</span>
             </span>
           </span>
         </button>
@@ -1368,12 +1554,7 @@ defineExpose({
       </svg>
 
       <!-- Player & Companion Token -->
-      <div
-        id="player-token"
-        ref="playerTokenRef"
-        class="adventure-player-token"
-        :style="playerTokenStyle"
-      >
+      <div id="player-token" ref="playerTokenRef" class="adventure-player-token">
         <div
           class="adventure-player-scaler"
           :class="{
@@ -1611,7 +1792,6 @@ $continent-beacon-shadow:
   letter-spacing: 0.02em;
   white-space: nowrap;
   box-shadow: var(--shadow-card);
-  will-change: transform;
 
   &.is-primary {
     background-color: var(--blue-500);

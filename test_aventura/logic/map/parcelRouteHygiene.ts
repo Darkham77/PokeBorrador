@@ -1474,7 +1474,7 @@ function findBypassPathToGatedCity(opts: {
   readonly treeTrunkSet: ReadonlySet<string>;
   readonly bldSet: ReadonlySet<string>;
   readonly solidPropSet: ReadonlySet<string>;
-}): readonly (readonly [number, number])[] | null {
+}): { readonly path: readonly (readonly [number, number])[]; readonly hitCityId: string } | null {
   const {
     continent,
     pois,
@@ -1489,16 +1489,16 @@ function findBypassPathToGatedCity(opts: {
   const starter = pois.find((p) => p.id === 'town_starter')?.urbanLayout?.internalStreets[0];
   if (!starter) return null;
 
-  const targetKeys = new Set<number>();
+  const targetCityByIdx = new Map<number, string>();
   const W = continent.width;
   const H = continent.height;
   for (const poi of pois) {
     if (!expectedGatedIds.has(poi.id)) continue;
     for (const st of poi.urbanLayout?.internalStreets ?? []) {
-      targetKeys.add(st.y * W + st.x);
+      targetCityByIdx.set(st.y * W + st.x, poi.id);
     }
   }
-  if (targetKeys.size === 0) return null;
+  if (targetCityByIdx.size === 0) return null;
 
   const startIdx = starter.y * W + starter.x;
   const parent = new Int32Array(W * H).fill(-1);
@@ -1508,7 +1508,7 @@ function findBypassPathToGatedCity(opts: {
 
   for (let head = 0; head < queue.length; head++) {
     const curIdx = queue[head]!;
-    if (targetKeys.has(curIdx)) {
+    if (targetCityByIdx.has(curIdx)) {
       hitIdx = curIdx;
       break;
     }
@@ -1544,7 +1544,7 @@ function findBypassPathToGatedCity(opts: {
   }
   path.push([starter.x, starter.y]);
   path.reverse();
-  return path;
+  return { path, hitCityId: targetCityByIdx.get(hitIdx)! };
 }
 
 function isSafeWildernessSealSpot(opts: {
@@ -1554,9 +1554,17 @@ function isSafeWildernessSealSpot(opts: {
   readonly pathGrid: readonly (readonly boolean[])[];
   readonly bridgeGrid: readonly (readonly boolean[])[];
   readonly obstacles: readonly ProgressionObstacle[];
+  readonly allowRouteBox?: boolean;
 }): boolean {
-  const { x, y, board, pathGrid, bridgeGrid, obstacles } = opts;
-  if (board.getZone(x, y) !== 'none' || pathGrid[y]?.[x] || bridgeGrid[y]?.[x]) return false;
+  const { x, y, board, pathGrid, bridgeGrid, obstacles, allowRouteBox = false } = opts;
+  const zone = board.getZone(x, y);
+  if (
+    (zone !== 'none' && !(allowRouteBox && zone === 'route_box')) ||
+    pathGrid[y]?.[x] ||
+    bridgeGrid[y]?.[x]
+  ) {
+    return false;
+  }
 
   for (const obs of obstacles) {
     if (Math.abs(obs.x - x) + Math.abs(obs.y - y) < HM_WILDERNESS_OBS_SAFE_DIST) return false;
@@ -1580,25 +1588,28 @@ function pickWildernessBottleneckCell(opts: {
 }): readonly [number, number] | null {
   const { path, board, pathGrid, bridgeGrid, obstacles } = opts;
   // Walk backwards from the gated city so we seal the LAST wilderness breach entering the gated wing!
-  const lastRun: (readonly [number, number])[] = [];
-  for (let i = path.length - 1; i >= 0; i--) {
-    const pt = path[i]!;
-    const ok = isSafeWildernessSealSpot({
-      x: pt[0],
-      y: pt[1],
-      board,
-      pathGrid,
-      bridgeGrid,
-      obstacles
-    });
-    if (ok) {
-      lastRun.push(pt);
-    } else if (lastRun.length > 0) {
-      break;
+  for (const allowRouteBox of [false, true] as const) {
+    const lastRun: (readonly [number, number])[] = [];
+    for (let i = path.length - 1; i >= 0; i--) {
+      const pt = path[i]!;
+      const ok = isSafeWildernessSealSpot({
+        x: pt[0],
+        y: pt[1],
+        board,
+        pathGrid,
+        bridgeGrid,
+        obstacles,
+        allowRouteBox
+      });
+      if (ok) {
+        lastRun.push(pt);
+      } else if (lastRun.length > 0) {
+        break;
+      }
     }
+    if (lastRun.length > 0) return lastRun[Math.floor(lastRun.length / 2)]!;
   }
-  if (lastRun.length === 0) return null;
-  return lastRun[Math.floor(lastRun.length / 2)]!;
+  return null;
 }
 
 const HEADLAND_WATER_SCAN_NEAR = 2 as const;
@@ -1790,6 +1801,165 @@ function tryStampCoastalHeadlandSeal(opts: {
   return placed > 0;
 }
 
+function countReachableMainlandCitiesWithHm(opts: {
+  readonly continent: ContinentMapResult;
+  readonly pois: readonly POINode[];
+  readonly bridgeGrid: readonly (readonly boolean[])[];
+  readonly routeGateSet: ReadonlySet<string>;
+  readonly hmSet: ReadonlySet<string>;
+  readonly treeTrunkSet: ReadonlySet<string>;
+  readonly bldSet: ReadonlySet<string>;
+  readonly solidPropSet: ReadonlySet<string>;
+}): number {
+  const { continent, pois, bridgeGrid, routeGateSet, hmSet, treeTrunkSet, bldSet, solidPropSet } =
+    opts;
+  const starter = pois.find((p) => p.id === 'town_starter')?.urbanLayout?.internalStreets[0];
+  if (!starter) return 0;
+  const W = continent.width;
+  const H = continent.height;
+  const visited = new Uint8Array(W * H);
+  const q: number[] = [starter.y * W + starter.x];
+  visited[starter.y * W + starter.x] = 1;
+  for (let i = 0; i < q.length; i++) {
+    const idx = q[i]!;
+    const cx = idx % W;
+    const cy = Math.floor(idx / W);
+    for (const [dx, dy] of [
+      [1, 0],
+      [-1, 0],
+      [0, 1],
+      [0, -1]
+    ] as const) {
+      const nx = cx + dx;
+      const ny = cy + dy;
+      if (nx < 0 || nx >= W || ny < 0 || ny >= H) continue;
+      const nIdx = ny * W + nx;
+      if (visited[nIdx]) continue;
+      const key = `${nx}_${ny}`;
+      const passable =
+        routeGateSet.has(key) ||
+        hmSet.has(key) ||
+        Boolean(bridgeGrid[ny]?.[nx]) ||
+        (Boolean(continent.cells[ny]?.[nx]?.isWalkable) &&
+          !treeTrunkSet.has(key) &&
+          !bldSet.has(key) &&
+          !solidPropSet.has(key));
+      if (!passable) continue;
+      visited[nIdx] = 1;
+      q.push(nIdx);
+    }
+  }
+  let reached = 0;
+  for (const poi of pois) {
+    if (
+      (poi.type !== 'town' &&
+        poi.type !== 'city' &&
+        poi.type !== 'metropolis' &&
+        poi.type !== 'pokemon_league') ||
+      poi.id.startsWith('town_surf_isle')
+    ) {
+      continue;
+    }
+    if ((poi.urbanLayout?.internalStreets ?? []).some((s) => visited[s.y * W + s.x] === 1)) {
+      reached++;
+    }
+  }
+  return reached;
+}
+
+function rollbackTreeAdditions(
+  trees: TreePlacement[],
+  prevLen: number,
+  treeTrunkSet: Set<string>
+): void {
+  const added = trees.splice(prevLen);
+  for (const t of added) {
+    for (let dy = 0; dy <= 1; dy++) {
+      for (let dx = 0; dx < t.width; dx++) {
+        treeTrunkSet.delete(`${t.x + dx}_${t.y + dy}`);
+      }
+    }
+  }
+}
+
+function tryPlaceCutTreeAtBottleneck(opts: {
+  readonly bx: number;
+  readonly by: number;
+  readonly board: WorldOccupancyBoard;
+  readonly continent: ContinentMapResult;
+  readonly pathGrid: readonly (readonly boolean[])[];
+  readonly bridgeGrid: readonly (readonly boolean[])[];
+  readonly trees: TreePlacement[];
+  readonly progressionObstacles: ProgressionObstacle[];
+  readonly bldSet: ReadonlySet<string>;
+  readonly treeTrunkSet: Set<string>;
+  readonly solidPropSet: ReadonlySet<string>;
+  readonly hmSet: Set<string>;
+}): boolean {
+  const {
+    bx,
+    by,
+    board,
+    continent,
+    pathGrid,
+    bridgeGrid,
+    trees,
+    progressionObstacles,
+    bldSet,
+    treeTrunkSet,
+    solidPropSet,
+    hmSet
+  } = opts;
+  const wS = isStaticSolidForHm(bx - 1, by, continent, treeTrunkSet, bldSet, solidPropSet);
+  const eS = isStaticSolidForHm(bx + 1, by, continent, treeTrunkSet, bldSet, solidPropSet);
+  const nS = isStaticSolidForHm(bx, by - 1, continent, treeTrunkSet, bldSet, solidPropSet);
+  const sS = isStaticSolidForHm(bx, by + 1, continent, treeTrunkSet, bldSet, solidPropSet);
+  let isV = wS && eS && !nS && !sS;
+  const isH = nS && sS && !wS && !eS;
+  if (!isV && !isH && !nS && !sS) {
+    const leftOk =
+      wS ||
+      tryStampWildernessSealPine({
+        bx: bx - 1,
+        by,
+        board,
+        continent,
+        pathGrid,
+        bridgeGrid,
+        trees,
+        treeTrunkSet,
+        bldSet,
+        solidPropSet,
+        hmSet
+      });
+    const rightOk =
+      eS ||
+      tryStampWildernessSealPine({
+        bx: bx + 1,
+        by,
+        board,
+        continent,
+        pathGrid,
+        bridgeGrid,
+        trees,
+        treeTrunkSet,
+        bldSet,
+        solidPropSet,
+        hmSet
+      });
+    if (leftOk && rightOk) isV = true;
+  }
+  if (!isV && !isH) return false;
+  const obs = buildNaturalHmRecord(continent, bx, by, false, `hm_seal_cut_${bx}_${by}`, () => 0.5);
+  if (hasLocalHmBypass({ obs, isVert: isV, continent, treeTrunkSet, bldSet, solidPropSet })) {
+    return false;
+  }
+  progressionObstacles.push(obs);
+  hmSet.add(`${bx}_${by}`);
+  board.setOwner(bx, by, 'prop');
+  return true;
+}
+
 function sealMetroidvaniaWildernessBypasses(opts: {
   readonly board: WorldOccupancyBoard;
   readonly continent: ContinentMapResult;
@@ -1799,7 +1969,7 @@ function sealMetroidvaniaWildernessBypasses(opts: {
   readonly pathGrid: readonly (readonly boolean[])[];
   readonly bridgeGrid: readonly (readonly boolean[])[];
   readonly trees: TreePlacement[];
-  readonly progressionObstacles: readonly ProgressionObstacle[];
+  readonly progressionObstacles: ProgressionObstacle[];
   readonly wildernessProps: WildernessPropPlacement[];
   readonly bldSet: ReadonlySet<string>;
   readonly treeTrunkSet: Set<string>;
@@ -1820,18 +1990,28 @@ function sealMetroidvaniaWildernessBypasses(opts: {
     treeTrunkSet,
     solidPropSet
   } = opts;
-  const expectedGatedIds = collectExpectedGatedCityIds(bp, hmBlockedRouteIds);
-  if (expectedGatedIds.size === 0 || progressionObstacles.length === 0) return;
+  const mutableExpectedGatedIds = new Set(collectExpectedGatedCityIds(bp, hmBlockedRouteIds));
+  if (mutableExpectedGatedIds.size === 0 || progressionObstacles.length === 0) return;
 
   const routeGateSet = buildRouteGateCellSet(pois);
   const hmSet = new Set(progressionObstacles.map((o) => `${o.x}_${o.y}`));
+  const baselineWithHm = countReachableMainlandCitiesWithHm({
+    continent,
+    pois,
+    bridgeGrid,
+    routeGateSet,
+    hmSet,
+    treeTrunkSet,
+    bldSet,
+    solidPropSet
+  });
   let addedPines = false;
 
   for (let pass = 0; pass < HM_WILDERNESS_SEAL_MAX_PASSES; pass++) {
-    const bypassPath = findBypassPathToGatedCity({
+    const found = findBypassPathToGatedCity({
       continent,
       pois,
-      expectedGatedIds,
+      expectedGatedIds: mutableExpectedGatedIds,
       bridgeGrid,
       routeGateSet,
       hmSet,
@@ -1839,44 +2019,24 @@ function sealMetroidvaniaWildernessBypasses(opts: {
       bldSet,
       solidPropSet
     });
-    if (!bypassPath) break;
+    if (!found) break;
 
     const spot = pickWildernessBottleneckCell({
-      path: bypassPath,
+      path: found.path,
       board,
       pathGrid,
       bridgeGrid,
       obstacles: progressionObstacles
     });
-    if (!spot) break;
+    if (!spot) {
+      mutableExpectedGatedIds.delete(found.hitCityId);
+      continue;
+    }
 
     const [bx, by] = spot;
     const terr = continent.terrainMatrix[by]?.[bx];
-    let sealedSpot = false;
-    if (terr === 'grass') {
-      sealedSpot = tryStampWildernessSealPine({
-        bx,
-        by,
-        board,
-        continent,
-        pathGrid,
-        bridgeGrid,
-        trees,
-        treeTrunkSet,
-        bldSet,
-        solidPropSet,
-        hmSet
-      });
-      if (sealedSpot) {
-        addedPines = true;
-      } else {
-        wildernessProps.push({ type: 'boulder', x: bx, y: by, prefabFile: MOSSY_ROCK_FILE });
-        solidPropSet.add(`${bx}_${by}`);
-        board.setOwner(bx, by, 'prop');
-        sealedSpot = true;
-      }
-    } else if (terr === 'sand') {
-      sealedSpot = tryStampCoastalHeadlandSeal({
+    if (terr === 'sand') {
+      const coastalSealed = tryStampCoastalHeadlandSeal({
         bx,
         by,
         board,
@@ -1889,8 +2049,97 @@ function sealMetroidvaniaWildernessBypasses(opts: {
         treeTrunkSet,
         bldSet
       });
+      if (!coastalSealed) mutableExpectedGatedIds.delete(found.hitCityId);
+      continue;
     }
-    if (!sealedSpot) break;
+    if (terr !== 'grass') {
+      mutableExpectedGatedIds.delete(found.hitCityId);
+      continue;
+    }
+
+    const prevTreesLen = trees.length;
+    if (
+      tryStampWildernessSealPine({
+        bx,
+        by,
+        board,
+        continent,
+        pathGrid,
+        bridgeGrid,
+        trees,
+        treeTrunkSet,
+        bldSet,
+        solidPropSet,
+        hmSet
+      })
+    ) {
+      const afterWithHm = countReachableMainlandCitiesWithHm({
+        continent,
+        pois,
+        bridgeGrid,
+        routeGateSet,
+        hmSet,
+        treeTrunkSet,
+        bldSet,
+        solidPropSet
+      });
+      if (afterWithHm < baselineWithHm) {
+        rollbackTreeAdditions(trees, prevTreesLen, treeTrunkSet);
+        const placedCut = tryPlaceCutTreeAtBottleneck({
+          bx,
+          by,
+          board,
+          continent,
+          pathGrid,
+          bridgeGrid,
+          trees,
+          progressionObstacles,
+          bldSet,
+          treeTrunkSet,
+          solidPropSet,
+          hmSet
+        });
+        if (placedCut) addedPines = true;
+        else mutableExpectedGatedIds.delete(found.hitCityId);
+        continue;
+      }
+      addedPines = true;
+      continue;
+    }
+
+    const key = `${bx}_${by}`;
+    solidPropSet.add(key);
+    const afterWithHm = countReachableMainlandCitiesWithHm({
+      continent,
+      pois,
+      bridgeGrid,
+      routeGateSet,
+      hmSet,
+      treeTrunkSet,
+      bldSet,
+      solidPropSet
+    });
+    if (afterWithHm < baselineWithHm) {
+      solidPropSet.delete(key);
+      const placedCut = tryPlaceCutTreeAtBottleneck({
+        bx,
+        by,
+        board,
+        continent,
+        pathGrid,
+        bridgeGrid,
+        trees,
+        progressionObstacles,
+        bldSet,
+        treeTrunkSet,
+        solidPropSet,
+        hmSet
+      });
+      if (!placedCut) mutableExpectedGatedIds.delete(found.hitCityId);
+      continue;
+    }
+    wildernessProps.push({ type: 'boulder', x: bx, y: by, prefabFile: MOSSY_ROCK_FILE });
+    board.setOwner(bx, by, 'prop');
   }
 
   if (addedPines) {
@@ -2078,6 +2327,32 @@ export function enforcePostForestLedgeAnchorsAndHmSeals(input: PostForestRouteHy
     });
   }
 
+  // 2.5 Clear trees/props blocking HM gate mouths BEFORE verifying validMouth/hasLocalHmBypass
+  pruneSignpostsBlockingHmGateMouths(
+    progressionObstacles,
+    board,
+    continent,
+    treeTrunkSet,
+    bldSet,
+    solidPropSet,
+    wildernessProps,
+    trees
+  );
+  treeTrunkSet.clear();
+  for (const t of trees) {
+    for (let dy = 0; dy <= 1; dy++) {
+      for (let dx = 0; dx < t.width; dx++) {
+        treeTrunkSet.add(`${t.x + dx}_${t.y + dy}`);
+      }
+    }
+  }
+  solidPropSet.clear();
+  for (const p of wildernessProps) {
+    if (p.type === 'fence_h' || p.type === 'fence_v' || p.type === 'boulder') {
+      solidPropSet.add(`${p.x}_${p.y}`);
+    }
+  }
+
   // 3. Verify every HM obstacle against final trees/fences/cliffs/headlands (ZERO boulder-wall flanking!)
   const keptObstacles: ProgressionObstacle[] = [];
   for (const obs of progressionObstacles) {
@@ -2115,9 +2390,48 @@ export function enforcePostForestLedgeAnchorsAndHmSeals(input: PostForestRouteHy
       bldSet,
       solidPropSet
     );
-    const isVertMouth = wSolid && eSolid && !nSolid && !sSolid;
+    let isVertMouth = wSolid && eSolid && !nSolid && !sSolid;
     const isHorizMouth = nSolid && sSolid && !wSolid && !eSolid;
-    const validMouth = isVertMouth || isHorizMouth;
+    let validMouth = isVertMouth || isHorizMouth;
+
+    if (isOffRoad && hasNoBoulderWall && !validMouth && !nSolid && !sSolid && (wSolid || eSolid)) {
+      const hmSetAll = new Set(progressionObstacles.map((o) => `${o.x}_${o.y}`));
+      const safeBridgeGrid = bridgeGrid ?? [];
+      const wOk =
+        wSolid ||
+        tryStampWildernessSealPine({
+          bx: obs.x - 1,
+          by: obs.y,
+          board,
+          continent,
+          pathGrid,
+          bridgeGrid: safeBridgeGrid,
+          trees,
+          treeTrunkSet,
+          bldSet,
+          solidPropSet,
+          hmSet: hmSetAll
+        });
+      const eOk =
+        eSolid ||
+        tryStampWildernessSealPine({
+          bx: obs.x + 1,
+          by: obs.y,
+          board,
+          continent,
+          pathGrid,
+          bridgeGrid: safeBridgeGrid,
+          trees,
+          treeTrunkSet,
+          bldSet,
+          solidPropSet,
+          hmSet: hmSetAll
+        });
+      if (wOk && eOk) {
+        isVertMouth = true;
+        validMouth = true;
+      }
+    }
 
     const sealed =
       isOffRoad &&
@@ -2145,10 +2459,230 @@ export function enforcePostForestLedgeAnchorsAndHmSeals(input: PostForestRouteHy
     treeTrunkSet,
     bldSet,
     solidPropSet,
-    wildernessProps
+    wildernessProps,
+    trees
   );
   progressionObstacles.length = 0;
   progressionObstacles.push(...keptObstacles);
+  const safeBridgeGrid = bridgeGrid ?? [];
+  const expectedGatedIds =
+    bp && hmBlockedRouteIds
+      ? collectExpectedGatedCityIds(bp, hmBlockedRouteIds)
+      : new Set<string>();
+  healSoftlockedMainlandCities({
+    continent,
+    pois,
+    pathGrid,
+    bridgeGrid: safeBridgeGrid,
+    trees,
+    wildernessProps,
+    progressionObstacles,
+    bldSet,
+    expectedGatedIds
+  });
+  if (bp && hmBlockedRouteIds && hmBlockedRouteIds.size > 0 && progressionObstacles.length > 0) {
+    treeTrunkSet.clear();
+    for (const t of trees) {
+      for (let dy = 0; dy <= 1; dy++) {
+        for (let dx = 0; dx < t.width; dx++) {
+          treeTrunkSet.add(`${t.x + dx}_${t.y + dy}`);
+        }
+      }
+    }
+    solidPropSet.clear();
+    for (const p of wildernessProps) {
+      if (p.type === 'fence_h' || p.type === 'fence_v' || p.type === 'boulder') {
+        solidPropSet.add(`${p.x}_${p.y}`);
+      }
+    }
+    sealMetroidvaniaWildernessBypasses({
+      board,
+      continent,
+      bp,
+      hmBlockedRouteIds,
+      pois,
+      pathGrid,
+      bridgeGrid: safeBridgeGrid,
+      trees,
+      progressionObstacles,
+      wildernessProps,
+      bldSet,
+      treeTrunkSet,
+      solidPropSet
+    });
+  }
+}
+
+function healSoftlockedMainlandCities(opts: {
+  readonly continent: ContinentMapResult;
+  readonly pois: readonly POINode[];
+  readonly pathGrid: readonly (readonly boolean[])[];
+  readonly bridgeGrid: readonly (readonly boolean[])[];
+  readonly trees: TreePlacement[];
+  readonly wildernessProps: WildernessPropPlacement[];
+  readonly progressionObstacles: readonly ProgressionObstacle[];
+  readonly bldSet: ReadonlySet<string>;
+  readonly expectedGatedIds: ReadonlySet<string>;
+}): void {
+  const {
+    continent,
+    pois,
+    pathGrid,
+    bridgeGrid,
+    trees,
+    wildernessProps,
+    progressionObstacles,
+    bldSet,
+    expectedGatedIds
+  } = opts;
+  const starter = pois.find((p) => p.id === 'town_starter')?.urbanLayout?.internalStreets[0];
+  if (!starter) return;
+  const W = continent.width;
+  const H = continent.height;
+  const routeGateSet = buildRouteGateCellSet(pois);
+  const hmSet = new Set(progressionObstacles.map((o) => `${o.x}_${o.y}`));
+
+  const buildRemovableSets = (): {
+    readonly treeSet: Set<string>;
+    readonly propSet: Set<string>;
+  } => {
+    const treeSet = new Set<string>();
+    for (const t of trees) {
+      for (let dy = 0; dy <= 1; dy++) {
+        for (let dx = 0; dx < t.width; dx++) {
+          treeSet.add(`${t.x + dx}_${t.y + dy}`);
+        }
+      }
+    }
+    const propSet = new Set<string>();
+    for (const pr of wildernessProps) {
+      if (pr.type === 'fence_h' || pr.type === 'fence_v' || pr.type === 'boulder') {
+        propSet.add(`${pr.x}_${pr.y}`);
+      }
+    }
+    return { treeSet, propSet };
+  };
+
+  const mainland = pois.filter(
+    (p) =>
+      (p.type === 'town' ||
+        p.type === 'city' ||
+        p.type === 'metropolis' ||
+        p.type === 'pokemon_league') &&
+      !p.id.startsWith('town_surf_isle')
+  );
+
+  const MAX_SOFTLOCK_HEAL_PASSES = 8 as const;
+  const OBSTRUCTION_OFFROAD_COST = 100 as const;
+  const UNGATED_PREFER_HM_PENALTY = 10000 as const;
+  const treeHitsKeys = (t: TreePlacement, keys: ReadonlySet<string>): boolean => {
+    for (let dy = 0; dy <= 1; dy++) {
+      for (let dx = 0; dx < t.width; dx++) {
+        if (keys.has(`${t.x + dx}_${t.y + dy}`)) return true;
+      }
+    }
+    return false;
+  };
+  const totalStates = W * H * 2;
+  for (let pass = 0; pass < MAX_SOFTLOCK_HEAL_PASSES; pass++) {
+    const { treeSet, propSet } = buildRemovableSets();
+    const dist = new Int32Array(totalStates).fill(-1);
+    const parent = new Int32Array(totalStates).fill(-1);
+    const startState = starter.y * W + starter.x;
+    dist[startState] = 0;
+    const q0: number[] = [startState];
+    const q1: number[] = [];
+    const q100: number[] = [];
+    let h0 = 0;
+    let h1 = 0;
+    let h100 = 0;
+    while (h0 < q0.length || h1 < q1.length || h100 < q100.length) {
+      const state = h0 < q0.length ? q0[h0++]! : h1 < q1.length ? q1[h1++]! : q100[h100++]!;
+      const curDist = dist[state]!;
+      const passedHm = state >= W * H ? 1 : 0;
+      const idx = passedHm ? state - W * H : state;
+      const cx = idx % W;
+      const cy = Math.floor(idx / W);
+      for (const [dx, dy] of CARDINAL_DELTAS) {
+        const nx = cx + dx;
+        const ny = cy + dy;
+        if (nx < 0 || nx >= W || ny < 0 || ny >= H) continue;
+        const nIdx = ny * W + nx;
+        const key = `${nx}_${ny}`;
+        const canEnter =
+          routeGateSet.has(key) ||
+          hmSet.has(key) ||
+          Boolean(bridgeGrid[ny]?.[nx]) ||
+          (Boolean(continent.cells[ny]?.[nx]?.isWalkable) && !bldSet.has(key));
+        if (!canEnter) continue;
+        const nextPassedHm = passedHm || (hmSet.has(key) ? 1 : 0);
+        const nState = nextPassedHm ? nIdx + W * H : nIdx;
+        const isObstruction =
+          !routeGateSet.has(key) && !hmSet.has(key) && (treeSet.has(key) || propSet.has(key));
+        const cost = !isObstruction ? 0 : pathGrid[ny]?.[nx] ? 1 : OBSTRUCTION_OFFROAD_COST;
+        const nextDist = curDist + cost;
+        if (dist[nState] !== -1 && nextDist >= dist[nState]!) continue;
+        dist[nState] = nextDist;
+        parent[nState] = state;
+        if (cost === 0) q0.push(nState);
+        else if (cost === 1) q1.push(nState);
+        else q100.push(nState);
+      }
+    }
+
+    const bestTargetForCity = (
+      c: POINode
+    ): { readonly state: number; readonly cost: number } | null => {
+      const preferHm = expectedGatedIds.has(c.id) && hmSet.size > 0;
+      let bestState = -1;
+      let bestCost = Infinity;
+      for (const s of c.urbanLayout?.internalStreets ?? []) {
+        const baseIdx = s.y * W + s.x;
+        for (const ph of [1, 0] as const) {
+          const st = ph ? baseIdx + W * H : baseIdx;
+          const d = dist[st] ?? -1;
+          if (d < 0) continue;
+          const effective = d + (preferHm && ph === 0 ? UNGATED_PREFER_HM_PENALTY : 0);
+          if (effective < bestCost) {
+            bestCost = effective;
+            bestState = st;
+          }
+        }
+      }
+      return bestState === -1 ? null : { state: bestState, cost: bestCost };
+    };
+
+    const blockedCity = mainland.find((c) => {
+      const streets = c.urbanLayout?.internalStreets ?? [];
+      return !streets.some((s) => {
+        const baseIdx = s.y * W + s.x;
+        return dist[baseIdx] === 0 || dist[baseIdx + W * H] === 0;
+      });
+    });
+    if (!blockedCity) break;
+
+    const target = bestTargetForCity(blockedCity);
+    if (!target) break;
+
+    const toClearKeys = new Set<string>();
+    for (let cur = target.state; cur !== -1; cur = parent[cur]!) {
+      const cellIdx = cur >= W * H ? cur - W * H : cur;
+      const key = `${cellIdx % W}_${Math.floor(cellIdx / W)}`;
+      if (treeSet.has(key) || propSet.has(key)) toClearKeys.add(key);
+    }
+    for (let i = trees.length - 1; i >= 0; i--) {
+      if (treeHitsKeys(trees[i]!, toClearKeys)) trees.splice(i, 1);
+    }
+    for (let i = wildernessProps.length - 1; i >= 0; i--) {
+      const pr = wildernessProps[i]!;
+      if (
+        (pr.type === 'fence_h' || pr.type === 'fence_v' || pr.type === 'boulder') &&
+        toClearKeys.has(`${pr.x}_${pr.y}`)
+      ) {
+        wildernessProps.splice(i, 1);
+      }
+    }
+  }
 }
 
 const HM_MOUTH_CLEAR_STEPS = 3 as const;
@@ -2160,9 +2694,10 @@ function pruneSignpostsBlockingHmGateMouths(
   treeTrunkSet: ReadonlySet<string>,
   bldSet: ReadonlySet<string>,
   solidPropSet: ReadonlySet<string>,
-  wildernessProps: WildernessPropPlacement[]
+  wildernessProps: WildernessPropPlacement[],
+  trees: TreePlacement[]
 ): void {
-  if (keptObstacles.length === 0 || wildernessProps.length === 0) return;
+  if (keptObstacles.length === 0) return;
   const blockedCoords = new Set<string>();
   for (const obs of keptObstacles) {
     const wSolid = isStaticSolidForHm(
@@ -2205,5 +2740,18 @@ function pruneSignpostsBlockingHmGateMouths(
       board.setOwner(prop.x, prop.y, 'grass_open');
     }
     wildernessProps.splice(i, 1);
+  }
+  for (let i = trees.length - 1; i >= 0; i--) {
+    const t = trees[i]!;
+    let hitsMouth = false;
+    for (let dy = 0; dy <= 1 && !hitsMouth; dy++) {
+      for (let dx = 0; dx < t.width; dx++) {
+        if (blockedCoords.has(`${t.x + dx}_${t.y + dy}`)) {
+          hitsMouth = true;
+          break;
+        }
+      }
+    }
+    if (hitsMouth) trees.splice(i, 1);
   }
 }

@@ -17,6 +17,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import AdventureWorldCanvas from '../../components/adventure/AdventureWorldCanvas.vue';
 import StudioToolOptionsBar from '../../components/studio/StudioToolOptionsBar.vue';
 import StudioTopBar from '../../components/studio/StudioTopBar.vue';
+import { DEFAULT_PLAYER_SKIN_ID } from '../../data/adventure/playerSkins.ts';
 import { buildWorldNavigationGrid } from '../../logic/adventure/worldNavigationGrid.ts';
 import { useRegionalContinentStudioStore } from '../../stores/continentStudioStore.ts';
 import type { AdventureWorldGraph } from '../../types/adventure/continentAdventureTypes.ts';
@@ -116,6 +117,7 @@ describe('Croquis POI pin hover stability & Continent Studio Auto-Sanar visibili
         isSurfing: false,
         hasBike: false,
         playerDirection: 'down',
+        activeSkin: DEFAULT_PLAYER_SKIN_ID,
         walkFrame: 0,
         playerPixelX: 320,
         playerPixelY: 128,

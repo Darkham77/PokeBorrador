@@ -62,27 +62,50 @@ function matchesCategory(entry: CanonicalAssetEntry, cat: string): boolean {
   return entry.category === cat;
 }
 
-const filteredEntries = computed(() => {
+interface RenderedAssetGalleryItem {
+  readonly entry: CanonicalAssetEntry;
+  readonly assetUrl: string;
+  readonly previewStyle: CSSProperties;
+  readonly usageLabel: string;
+  readonly usageTooltip: string;
+  readonly searchIdLower: string;
+  readonly searchNameLower: string;
+  readonly searchSrcLower: string;
+}
+
+const indexedEntries = computed<readonly RenderedAssetGalleryItem[]>(() =>
+  props.entries.map((entry) => ({
+    entry,
+    assetUrl: `/test_aventura/assets/${entry.runtimePath}`,
+    previewStyle: getPreviewTransformStyle(entry),
+    usageLabel: getUsageLabel(entry),
+    usageTooltip: getUsageTooltip(entry),
+    searchIdLower: entry.id.toLowerCase(),
+    searchNameLower: entry.name.toLowerCase(),
+    searchSrcLower: (entry.sourceImage ?? entry.runtimePath).toLowerCase()
+  }))
+);
+
+const filteredEntries = computed<readonly RenderedAssetGalleryItem[]>(() => {
   const q = searchQuery.value.trim().toLowerCase();
   const cat = selectedCategory.value;
   const usage = selectedUsage.value;
 
-  return props.entries.filter((entry) => {
-    if (!matchesCategory(entry, cat)) return false;
-    if (usage !== 'all' && entry.usageStatus !== usage) return false;
+  return indexedEntries.value.filter((item) => {
+    if (!matchesCategory(item.entry, cat)) return false;
+    if (usage !== 'all' && item.entry.usageStatus !== usage) return false;
     if (q) {
-      const matchId = entry.id.toLowerCase().includes(q);
-      const matchName = entry.name.toLowerCase().includes(q);
-      const matchSrc = (entry.sourceImage ?? entry.runtimePath).toLowerCase().includes(q);
-      if (!matchId && !matchName && !matchSrc) return false;
+      if (
+        !item.searchIdLower.includes(q) &&
+        !item.searchNameLower.includes(q) &&
+        !item.searchSrcLower.includes(q)
+      ) {
+        return false;
+      }
     }
     return true;
   });
 });
-
-function getAssetUrl(entry: CanonicalAssetEntry): string {
-  return `/test_aventura/assets/${entry.runtimePath}`;
-}
 
 function getPreviewTransformStyle(entry: CanonicalAssetEntry): CSSProperties {
   const flip = getCanonicalAssetFlip(entry.id);
@@ -167,24 +190,26 @@ function getUsageTooltip(entry: CanonicalAssetEntry): string {
 
       <div v-else class="cards-grid">
         <article
-          v-for="entry in filteredEntries"
-          :id="'card-asset-' + entry.id"
-          :key="entry.id"
-          v-gsap-hover
+          v-for="item in filteredEntries"
+          :id="'card-asset-' + item.entry.id"
+          :key="item.entry.id"
           role="button"
           tabindex="0"
           class="asset-card"
-          :class="{ selected: selectedAssetId === entry.id }"
-          @click="emit('select-asset', entry)"
+          :class="{ selected: selectedAssetId === item.entry.id }"
+          @click="emit('select-asset', item.entry)"
+          @keydown.enter.prevent="emit('select-asset', item.entry)"
+          @keydown.space.prevent="emit('select-asset', item.entry)"
         >
           <!-- Checkered Sprite Preview Frame -->
           <div class="preview-frame">
             <img
-              :src="getAssetUrl(entry)"
-              :alt="entry.name"
-              :style="getPreviewTransformStyle(entry)"
+              :src="item.assetUrl"
+              :alt="item.entry.name"
+              :style="item.previewStyle"
               class="preview-img"
               loading="lazy"
+              decoding="async"
               draggable="false"
               width="32"
               height="32"
@@ -195,33 +220,39 @@ function getUsageTooltip(entry: CanonicalAssetEntry): string {
           <div class="card-info">
             <div class="card-header-row">
               <div class="tag-group">
-                <span class="category-tag" :class="entry.category">{{ entry.category }}</span>
+                <span class="category-tag" :class="item.entry.category">{{
+                  item.entry.category
+                }}</span>
                 <span
                   class="usage-badge"
-                  :class="entry.usageStatus"
-                  :title="getUsageTooltip(entry)"
+                  :class="item.entry.usageStatus"
+                  :title="item.usageTooltip"
                 >
-                  {{ getUsageLabel(entry) }}
+                  {{ item.usageLabel }}
                 </span>
               </div>
               <span class="dimensions-tag"
-                >{{ entry.tileDimensions.w }}×{{ entry.tileDimensions.h }}t</span
+                >{{ item.entry.tileDimensions.w }}×{{ item.entry.tileDimensions.h }}t</span
               >
             </div>
 
-            <h3 class="asset-id" :title="entry.id">
-              {{ entry.id }}
+            <h3 class="asset-id" :title="item.entry.id">
+              {{ item.entry.id }}
             </h3>
-            <p class="asset-name" :title="entry.name">
-              {{ entry.name }}
+            <p class="asset-name" :title="item.entry.name">
+              {{ item.entry.name }}
             </p>
 
             <div class="card-footer-row">
-              <span class="sheet-source-tag" :title="entry.sourceImage ?? entry.runtimePath">
-                <span class="emoji icon">📄</span> {{ entry.sourceImage ?? entry.runtimePath }}
+              <span
+                class="sheet-source-tag"
+                :title="item.entry.sourceImage ?? item.entry.runtimePath"
+              >
+                <span class="emoji icon">📄</span>
+                {{ item.entry.sourceImage ?? item.entry.runtimePath }}
               </span>
               <span class="pixel-dims-tag">
-                {{ entry.pixelDimensions.w }}×{{ entry.pixelDimensions.h }}px
+                {{ item.entry.pixelDimensions.w }}×{{ item.entry.pixelDimensions.h }}px
               </span>
             </div>
           </div>
@@ -365,7 +396,7 @@ function getUsageTooltip(entry: CanonicalAssetEntry): string {
 
   &:nth-child(n + 13) {
     content-visibility: auto;
-    contain-intrinsic-size: auto none auto 86px;
+    contain-intrinsic-size: auto 86px;
   }
 
   &.selected {

@@ -218,6 +218,8 @@ export interface BuildMapBlitOptions {
   readonly npcs?: readonly WorldNpcPlacement[];
   readonly routeNetwork?: ResolvedRouteNetworkResult;
   readonly bounds?: DirtyTileBounds;
+  /** Optional tighter 1x1 ground bounds (e.g. exact 16x16 chunk without standing-entity overscan). */
+  readonly groundBounds?: DirtyTileBounds;
   readonly manualPathGrid?: readonly (readonly boolean[])[];
   readonly layerVisibility?: MapLayerVisibilityRecord;
   /** `false` hides the procedural summit boulders (FireRed-faithful plain plateaus). */
@@ -341,7 +343,17 @@ function buildBuildingReservationMask(
     }
   };
 
+  const POI_RESERVATION_CULL_MARGIN = 12;
   for (const poi of pois) {
+    if (
+      bounds &&
+      (poi.gridX + poi.footprint.width + POI_RESERVATION_CULL_MARGIN < colMinX ||
+        poi.gridX - POI_RESERVATION_CULL_MARGIN > colMaxX ||
+        poi.gridY + poi.footprint.height + POI_RESERVATION_CULL_MARGIN < rowMinY ||
+        poi.gridY - POI_RESERVATION_CULL_MARGIN > rowMaxY)
+    ) {
+      continue;
+    }
     if (poi.urbanLayout) {
       for (const b of poi.urbanLayout.buildings) {
         if (b.type === 'checkpoint_gate') {
@@ -432,6 +444,8 @@ interface EmitMapLayersContext {
   readonly addBlit: (filename: string, px: number, py: number) => void;
 }
 
+const EMPTY_BOOL_MATRIX: readonly (readonly boolean[])[] = [];
+
 function emitAllMapBlitLayers(ctx: EmitMapLayersContext): void {
   const { continent, pois, pathGrid, bridgeGrid, wilderness, options, addBlit } = ctx;
   const H = continent.height;
@@ -444,18 +458,19 @@ function emitAllMapBlitLayers(ctx: EmitMapLayersContext): void {
     : { minX: 0, minY: 0, maxX: W - 1, maxY: H - 1 };
   if (emitBounds.minX > emitBounds.maxX || emitBounds.minY > emitBounds.maxY) return;
 
+  const flatGroundBounds = options?.groundBounds
+    ? clampDirtyBounds(options.groundBounds, W, H)
+    : emitBounds;
+
   const maskBounds = isBoundedMode
     ? expandDirtyBounds(emitBounds, BOUNDED_LAYER_MASK_MARGIN_TILES, W, H)
     : emitBounds;
 
-  // 0. Build Strict Building Reservation Matrix (buildingFootprintMask)
-  const buildingFootprintMask = buildBuildingReservationMask(
-    continent,
-    pois,
-    H,
-    W,
-    isBoundedMode ? maskBounds : undefined
-  );
+  // 0. Build Strict Building Reservation Matrix (skip allocation when no POIs exist)
+  const buildingFootprintMask: readonly (readonly boolean[])[] =
+    pois.length > 0
+      ? buildBuildingReservationMask(continent, pois, H, W, isBoundedMode ? maskBounds : undefined)
+      : EMPTY_BOOL_MATRIX;
 
   // 1-4. Base Terrain, Urban Roads, Plazas, Paths, Bridges, Cliffs & Ledges
   renderBaseTerrainAndCliffs({
@@ -470,26 +485,30 @@ function emitAllMapBlitLayers(ctx: EmitMapLayersContext): void {
 
   const vis = options?.layerVisibility;
 
-  // 4.5 Ground Decal Overlays (Cycling Road asphalt lanes beneath entities)
+  // 4.5 Ground Decal Overlays (1x1 flat decals strictly clipped to flatGroundBounds)
   if (!vis || vis.paths) {
-    renderGroundDecalProps(continent, buildingFootprintMask, wilderness, addBlit, emitBounds);
+    renderGroundDecalProps(continent, buildingFootprintMask, wilderness, addBlit, flatGroundBounds);
   }
 
-  // 5. Tall Grass Encounter Fields
+  // 5. Tall Grass Encounter Fields (1x1 flat tiles strictly clipped to flatGroundBounds)
   if (!vis || vis.trees) {
-    renderTallGrassLayer(continent, buildingFootprintMask, wilderness, addBlit, emitBounds);
+    renderTallGrassLayer(continent, buildingFootprintMask, wilderness, addBlit, flatGroundBounds);
   }
 
-  // 6. Unified 2.5D Depth (Y = Z) Standing Entities Pass
-  const unifiedPathGrid: boolean[][] = Array.from({ length: H }, (): boolean[] => []);
-  for (let r = maskBounds.minY; r <= maskBounds.maxY; r++) {
-    const pRow = pathGrid[r];
-    const bRow = buildingFootprintMask[r];
-    const uRow = Array<boolean>(W).fill(false);
-    for (let c = maskBounds.minX; c <= maskBounds.maxX; c++) {
-      uRow[c] = Boolean(pRow?.[c]) && !bRow?.[c];
+  // 6. Unified 2.5D Depth (Y = Z) Standing Entities Pass (skip path grid alloc when pathGrid is empty)
+  let unifiedPathGrid: readonly (readonly boolean[])[] = EMPTY_BOOL_MATRIX;
+  if (pathGrid.length > 0) {
+    const grid: boolean[][] = Array.from({ length: H }, (): boolean[] => []);
+    for (let r = maskBounds.minY; r <= maskBounds.maxY; r++) {
+      const pRow = pathGrid[r];
+      const bRow = buildingFootprintMask[r];
+      const uRow = Array<boolean>(W).fill(false);
+      for (let c = maskBounds.minX; c <= maskBounds.maxX; c++) {
+        uRow[c] = Boolean(pRow?.[c]) && !bRow?.[c];
+      }
+      grid[r] = uRow;
     }
-    unifiedPathGrid[r] = uRow;
+    unifiedPathGrid = grid;
   }
 
   const standingEntities = collectStandingDepthEntities({

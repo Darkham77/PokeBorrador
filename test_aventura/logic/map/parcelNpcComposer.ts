@@ -1033,7 +1033,12 @@ function placeUrbanCitizens(state: NpcPlacementState): void {
     for (const c of orderedCandidates) {
       if (current >= target || state.placed.length >= state.maxTotal) break;
       const biome = resolveMacroBiomeAt(continent, c.x, c.y);
-      const archetype = pickBiomeWeightedNpcArchetype('urban_citizen', { biome }, rng, 'youngster');
+      const archetype = pickBiomeWeightedNpcArchetype(
+        'urban_citizen',
+        { biome, nearMountain: hasElevatedNearby(continent, c.x, c.y) },
+        rng,
+        'youngster'
+      );
       const facing = computeRoadFacing(pathGrid, c.x, c.y, 'south');
       if (tryCommitNpc(state, archetype, c.x, c.y, facing, 'urban_citizen')) {
         current++;
@@ -1362,9 +1367,14 @@ function scoreOceanicIsletSpot(
   if (preferredArchetype === 'fisherman' && waterFacing) {
     score += ISLET_NPC_SCORING.fishermanWaterBonus;
   }
-  // Every Fisherman MUST face water directly; fall back to Sailor if no water-adjacent dry tile is free
-  const resolvedArchetype: WorldNpcArchetype =
-    preferredArchetype === 'fisherman' && !waterFacing ? 'sailor' : preferredArchetype;
+  // Every Fisherman MUST face water directly; every Hiker MUST stand near elevated terrain
+  const hasMountain = hasElevatedNearby(continent, x, y);
+  let resolvedArchetype: WorldNpcArchetype = preferredArchetype;
+  if (preferredArchetype === 'fisherman' && !waterFacing) {
+    resolvedArchetype = 'sailor';
+  } else if (preferredArchetype === 'hiker' && !hasMountain) {
+    resolvedArchetype = 'camper';
+  }
   const facing =
     resolvedArchetype === 'fisherman' && waterFacing
       ? waterFacing

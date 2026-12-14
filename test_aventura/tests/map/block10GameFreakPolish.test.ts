@@ -1891,8 +1891,12 @@ function inspectMetroidvaniaHmProgression(
     );
   }
   if (fullReached.length < mainland.length) {
+    const reachedIds = new Set(fullReached.map((c) => c.id));
+    const missing = mainland
+      .filter((c) => !reachedIds.has(c.id))
+      .map((c) => `${c.id}@(${c.gridX},${c.gridY})`);
     issues.push(
-      `seed=${seed}: softlock after HMs (${fullReached.length}/${mainland.length} mainland cities reachable)`
+      `seed=${seed}: softlock after HMs (${fullReached.length}/${mainland.length} mainland cities reachable; missing: ${missing.join(', ')})`
     );
   }
   return issues;

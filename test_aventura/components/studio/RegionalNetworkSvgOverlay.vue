@@ -141,18 +141,16 @@ function screenToSvgCoords(e: PointerEvent): { x: number; y: number } {
  * Generates an SVG path data string for a route edge.
  */
 function getRoutePathD(edge: RouteEdge): string {
-  const nodeA = poiByIdMap.value.get(edge.fromNodeId);
-  const nodeB = poiByIdMap.value.get(edge.toNodeId);
-  if (!nodeA || !nodeB) return '';
-
-  const centerA = getNodeCenter(nodeA);
-  const centerB = getNodeCenter(nodeB);
-
   if (
     store.displayMode === 'pokégear' ||
     edge.isTransitCaveWarp ||
     edge.waypoints.length < HALF_DIVISOR
   ) {
+    const nodeA = poiByIdMap.value.get(edge.fromNodeId);
+    const nodeB = poiByIdMap.value.get(edge.toNodeId);
+    if (!nodeA || !nodeB) return '';
+    const centerA = getNodeCenter(nodeA);
+    const centerB = getNodeCenter(nodeB);
     // Schematic curve for Pokégear or direct cave-tunnel warp link between distant cave mouths
     const midX = (centerA.x + centerB.x) / 2;
     const midY = (centerA.y + centerB.y) / 2;
@@ -637,6 +635,7 @@ function handleDefectMarkerClick(filterIndex: number, e: Event): void {
         :transform="`translate(${getNodeCenter(poi).x}, ${getNodeCenter(poi).y})`"
         @pointerdown="(e) => handlePointerDown(poi, e)"
         @pointerup="(e) => handlePointerUp(poi, e)"
+        @pointercancel="(e) => handlePointerUp(poi, e)"
         @mouseenter="store.setHoveredPOI(poi.id)"
         @mouseleave="store.setHoveredPOI(null)"
       >

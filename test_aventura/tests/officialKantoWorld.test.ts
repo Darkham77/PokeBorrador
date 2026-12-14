@@ -71,6 +71,10 @@ import {
   type ContinentProjectExportPayload
 } from '../logic/map/continent/regionalPersistenceHelper.ts';
 import {
+  readOfficialLandLevels,
+  readOfficialTerraceLevels
+} from '../logic/map/officialKantoTerraceLevels.ts';
+import {
   compileOfficialKantoOrganicFillerOnly,
   compileOfficialKantoWorld,
   DEFAULT_OFFICIAL_KANTO_FILLER_SEED
@@ -2012,15 +2016,93 @@ describe('Official FireRed Kanto (410x400) World Integration', () => {
         `Expected Casa de Vuelo above Route 16 West in W stack, got: ${r16WestButtons.map((b) => b.id).join(', ')}`
       ).toBeLessThan(r16WestIdx);
 
-      // 2. Route 5 Daycare sits standalone directly on its doorstep (287, 106) with clickable daycare hotspot
+      // 2. Route 5 Daycare sits standalone directly on its doorstep (287, 106) with clickable daycare & underground hotspots
       const daycareNode = graph.nodesById.get('kanto_r5_daycare');
       expect(daycareNode).toBeDefined();
       expect(daycareNode!.gridX).toBe(ROUTE5_DAYCARE_DOORSTEP_POS.x);
       expect(daycareNode!.gridY).toBe(ROUTE5_DAYCARE_DOORSTEP_POS.y);
+      const daycareHotspots = extractCityBuildingHotspots(daycareNode!);
       expect(
-        extractCityBuildingHotspots(daycareNode!).some((h) => h.actionKind === 'daycare'),
+        daycareHotspots.some((h) => h.actionKind === 'daycare'),
         'Expected clickable daycare hotspot on standalone kanto_r5_daycare node'
       ).toBe(true);
+      expect(
+        daycareHotspots.some(
+          (h) => h.actionKind === 'underground_warp' && h.warpTargetNodeId === 'route_kanto_r6'
+        ),
+        'Expected clickable Underground Path (R5 -> R6) hotspot on standalone kanto_r5_daycare node'
+      ).toBe(true);
+
+      // 2b. Adjacent HUD buttons from Daycare expose direct unlocked Route 6 (Underground Path) without Tea,
+      // while Route 6 keeps Route 5 (not Daycare) as its single north Underground return button
+      const emptyCtx = makeGateContext();
+      const daycareButtons = getAdjacentAdventureButtons(
+        graph,
+        'kanto_r5_daycare',
+        allNodeIds,
+        emptyCtx.inventory,
+        emptyCtx
+      );
+      const daycareToR6Btn = daycareButtons.find((b) => b.id === 'route_kanto_r6');
+      expect(
+        daycareToR6Btn,
+        `Expected direct Route 6 button from kanto_r5_daycare, got: ${daycareButtons.map((b) => b.id).join(', ')}`
+      ).toBeDefined();
+      expect(daycareToR6Btn!.isLocked).toBe(false);
+
+      const r6Buttons = getAdjacentAdventureButtons(
+        graph,
+        'route_kanto_r6',
+        allNodeIds,
+        emptyCtx.inventory,
+        emptyCtx
+      );
+      expect(r6Buttons.some((b) => b.id === 'route_kanto_r5')).toBe(true);
+      expect(r6Buttons.some((b) => b.id === 'kanto_r5_daycare')).toBe(false);
+
+      // 2c. Direct Daycare -> Route 6 Underground route goes straight south off the ledge into the R5 portal door
+      const daycareToR6Search = findAdventureRoutes(
+        graph,
+        'kanto_r5_daycare',
+        'route_kanto_r6',
+        emptyCtx.inventory,
+        allNodeIds,
+        emptyCtx
+      );
+      expect(daycareToR6Search.routes.length).toBeGreaterThanOrEqual(1);
+      expect(daycareToR6Search.routes[0]!.nodeIds).toEqual(['kanto_r5_daycare', 'route_kanto_r6']);
+      const daycareToR6Plan = compileAdventureTravelLegs(
+        graph,
+        daycareToR6Search.routes[0]!,
+        false
+      );
+      expect(daycareToR6Plan.legs.some((leg) => leg.kind === 'cave_warp')).toBe(true);
+      const undergroundDoorKeys = new Set<number>(
+        OFFICIAL_KANTO_METADATA.undergroundPortals.map(
+          (p) => p.building.doorY * OFFICIAL_KANTO_WIDTH + p.building.doorX
+        )
+      );
+      for (const leg of daycareToR6Plan.legs) {
+        if (leg.kind === 'cave_warp' || leg.kind === 'fly') continue;
+        const tiles = collectTilesAlongOrthogonalLeg(leg.startX, leg.startY, leg.endX, leg.endY);
+        for (let t = 0; t < tiles.length; t++) {
+          const tile = tiles[t]!;
+          const isUndergroundDoor = undergroundDoorKeys.has(tile.y * OFFICIAL_KANTO_WIDTH + tile.x);
+          if (!isUndergroundDoor) {
+            expect(
+              graph.navGrid.isSolidBlocked(tile.x, tile.y),
+              `Daycare->R6 underground trip hit solid tile (${tile.x},${tile.y})`
+            ).toBe(false);
+          }
+          if (t > 0) {
+            const prev = tiles[t - 1]!;
+            expect(
+              graph.navGrid.isStepAllowedByLedge(prev.x, prev.y, tile.x, tile.y),
+              `Daycare->R6 underground trip climbed ledge backwards (${prev.x},${prev.y})->(${tile.x},${tile.y})`
+            ).toBe(true);
+          }
+        }
+      }
 
       // 3. Zero ghost *_link landmark spur pins anywhere in the macro graph
       for (const ghostId of [
@@ -2322,8 +2404,14 @@ describe('Official FireRed Kanto (410x400) World Integration', () => {
       expect(filler.fillerTrees.length).toBeGreaterThan(0);
       expect(filler.fillerProps.length).toBeGreaterThan(0);
 
-      // Mountain elevation only on official mountain material, never on playable tiles
-      // (the plateau may run under preserved raster mountain so the seam stays mountain-to-mountain)
+      // Mountain elevation only on official mountain material or elevated FireRed terrace land
+      // (the plateau may run under preserved raster mountain/terrace so the seam stays continuous)
+      const terraceInput = {
+        materials: rasterLayers.materialBytes,
+        tileIds: rasterLayers.tileIds
+      };
+      const rockTerrace = readOfficialTerraceLevels(terraceInput);
+      const landLevels = readOfficialLandLevels(terraceInput, rockTerrace.levels);
       let tier1Count = 0;
       let tier2Count = 0;
       let sandCount = 0;
@@ -2333,8 +2421,10 @@ describe('Official FireRed Kanto (410x400) World Integration', () => {
           if (elev >= 1) {
             tier1Count += 1;
             const idx = y * OFFICIAL_KANTO_WIDTH + x;
-            expect(rasterLayers.materialBytes[idx]).toBe(OFFICIAL_TILE_MATERIAL_CODES.mountain);
-            expect(gridBytes[idx]).toBe(OFFICIAL_TILE_SEMANTIC_CODES.solid);
+            if (filler.preservationMask[idx] === 1 && (landLevels[idx] ?? 0) <= 0) {
+              expect(rasterLayers.materialBytes[idx]).toBe(OFFICIAL_TILE_MATERIAL_CODES.mountain);
+              expect(gridBytes[idx]).toBe(OFFICIAL_TILE_SEMANTIC_CODES.solid);
+            }
           }
           if (elev >= 2) {
             tier2Count += 1;

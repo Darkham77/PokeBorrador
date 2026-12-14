@@ -1651,9 +1651,19 @@ function canAcceptContainerProp(
   return true;
 }
 
+function hasAnchorInNeighborhood(anchorKeys: ReadonlySet<string>, px: number, py: number): boolean {
+  for (let dy = -1; dy <= 1; dy++) {
+    for (let dx = -1; dx <= 1; dx++) {
+      if (anchorKeys.has(`${px + dx}_${py + dy}`)) return true;
+    }
+  }
+  return false;
+}
+
 function sanitizeAndBudgetUrbanProps(
   props: readonly UrbanPropPlacement[],
-  validPlazaSet: ReadonlySet<string>
+  validPlazaSet: ReadonlySet<string>,
+  anchorKeys: ReadonlySet<string>
 ): readonly UrbanPropPlacement[] {
   const crateProps = props.filter((p) => p.type === 'crates');
   const keptPots: UrbanPropPlacement[] = [];
@@ -1666,6 +1676,14 @@ function sanitizeAndBudgetUrbanProps(
       (prop.prefabFile === 'poke_flowers_red.png' ||
         prop.prefabFile === 'poke_flowers_yellow.png') &&
       validPlazaSet.has(`${prop.x}_${prop.y}`)
+    ) {
+      continue;
+    }
+    if (
+      prop.type === 'flower' &&
+      prop.prefabFile !== 'poke_flower_pot_circular.png' &&
+      prop.prefabFile !== 'poke_pot_clay_urn.png' &&
+      !hasAnchorInNeighborhood(anchorKeys, prop.x, prop.y)
     ) {
       continue;
     }
@@ -1732,6 +1750,7 @@ export function composeParcelCity(opts: ComposeParcelCityOptions): ComposedCityR
     anchorUnservedStoneAvenueSegments(ctx);
   }
   closeOrPruneDeadEndStreets(board, bp, layout, pathGrid, bridgeGrid);
+  promoteUrbanStoneAvenues(bp, layout, assignment.genome.floorStyle);
   placePostBuildingAccents(ctx);
 
   const isDedicatedLandmark =
@@ -1833,7 +1852,35 @@ export function composeParcelCity(opts: ComposeParcelCityOptions): ComposedCityR
         );
 
   const validPlazaSet = new Set(validPlazas.map((cell) => `${cell.x}_${cell.y}`));
-  const sanitizedProps = sanitizeAndBudgetUrbanProps(layout.props, validPlazaSet);
+  const anchorKeys = new Set<string>(validPlazaSet);
+  for (const st of layout.streets) anchorKeys.add(`${st.x}_${st.y}`);
+  for (const b of layout.buildings) {
+    for (let by = b.y; by < b.y + b.height; by++) {
+      for (let bx = b.x; bx < b.x + b.width; bx++) anchorKeys.add(`${bx}_${by}`);
+    }
+  }
+  for (const bed of layout.parkBedRects ?? []) {
+    for (let by = bed.y; by < bed.y + bed.h; by++) {
+      for (let bx = bed.x; bx < bed.x + bed.w; bx++) anchorKeys.add(`${bx}_${by}`);
+    }
+  }
+  for (const tree of layout.internalTrees) {
+    const topY = tree.y - Math.max(0, tree.height - 2);
+    for (let ty = topY; ty <= tree.y + 1; ty++) {
+      for (let tx = tree.x; tx < tree.x + tree.width; tx++) anchorKeys.add(`${tx}_${ty}`);
+    }
+  }
+  for (const p of layout.props) {
+    if (
+      p.type === 'fence_h' ||
+      p.type === 'fence_v' ||
+      p.type === 'fountain' ||
+      p.type === 'tree'
+    ) {
+      anchorKeys.add(`${p.x}_${p.y}`);
+    }
+  }
+  const sanitizedProps = sanitizeAndBudgetUrbanProps(layout.props, validPlazaSet, anchorKeys);
 
   const curbs =
     bp.roadMaterial === 'dirt'
