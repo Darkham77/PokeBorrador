@@ -2,7 +2,7 @@ import { defineAuditConfig } from '@francogp/auditor';
 
 export default defineAuditConfig({
   name: 'Poké Vicio',
-  auditorVersion: '10.24.4-build.20261220-180700',
+  auditorVersion: '10.24.6-build.20261220-210742',
   paths: {
     srcRoots: ['src', 'test_aventura'],
     testRoots: ['tests', 'test_aventura/tests'],
@@ -44,7 +44,12 @@ export default defineAuditConfig({
       { glob: 'docs/**/*.html', reason: 'Legacy architecture test harnesses and visualizers' },
       { glob: 'docs/**/*.txt', reason: 'Historical git blame notes' },
       { glob: 'docs/**/*.docx', reason: 'Binary specification documents' },
-      { glob: 'test_aventura/docs/**/*.docx', reason: 'Binary game design proposal documents' }
+      { glob: 'test_aventura/docs/**/*.docx', reason: 'Binary game design proposal documents' },
+      {
+        glob: 'test_aventura/data/map/official_kanto/*.bin',
+        reason:
+          'Compiled FireRed Kanto binary raster grid, material, and tile-id tables verified by officialKantoWorld.test.ts'
+      }
     ],
     acknowledgedDegradations: [
       {
