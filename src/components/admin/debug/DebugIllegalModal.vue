@@ -65,6 +65,7 @@ onBeforeUnmount(() => {
     class="creator-illegal-modal-overlay"
     role="dialog"
     aria-modal="true"
+    aria-labelledby="debug-illegal-pokemon-title"
     tabindex="-1"
     :style="modalCssVars"
     @pointerdown="backdropGuard.onPointerDown"
@@ -73,7 +74,7 @@ onBeforeUnmount(() => {
   >
     <div class="creator-illegal-modal">
       <div class="modal-header">
-        <h4 class="illegal-title">
+        <h4 id="debug-illegal-pokemon-title" class="illegal-title">
           <span v-if="emoji" class="emoji">{{ emoji }}</span> {{ title }}
         </h4>
       </div>

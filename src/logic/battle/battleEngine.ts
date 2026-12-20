@@ -14,7 +14,6 @@ import {
   getEffectiveStat,
   getStatBreakdown,
   calculateDamage,
-  getAbilityMultiplier,
   calculateCatchRate,
   calculateEscapeChance
 } from './battleFormulas.ts';
@@ -23,7 +22,6 @@ export {
   getEffectiveStat,
   getStatBreakdown,
   calculateDamage,
-  getAbilityMultiplier,
   calculateCatchRate,
   calculateEscapeChance
 };

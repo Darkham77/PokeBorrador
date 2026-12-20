@@ -604,3 +604,17 @@ body {
 .nav-arrow-btn:active {
   transform: Scale(0.95);
 }
+
+@media (prefers-reduced-motion: reduce) {
+  #weather-overlay.fog-active,
+  .node.active-node,
+  .node-locked::after,
+  .node-swarm,
+  .node-event::before,
+  .preview-line,
+  .preview-line-fly,
+  .anim-bounce,
+  .anim-bounce-companion {
+    animation: none;
+  }
+}

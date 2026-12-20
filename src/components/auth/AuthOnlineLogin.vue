@@ -120,7 +120,6 @@ const handleServerSelect = (e: Event): void => {
         alt=""
         class="auth-btn-icon"
         draggable="false"
-        aria-hidden="true"
         width="16"
         height="16"
       />

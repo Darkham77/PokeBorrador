@@ -2,7 +2,7 @@ import { defineAuditConfig } from '@francogp/auditor';
 
 export default defineAuditConfig({
   name: 'Poké Vicio',
-  auditorVersion: '10.20.2-build.20261205-234144',
+  auditorVersion: '10.24.4-build.20261220-180700',
   paths: {
     srcRoots: ['src', 'test_aventura'],
     testRoots: ['tests', 'test_aventura/tests'],
@@ -404,18 +404,13 @@ export default defineAuditConfig({
   },
   agentPlugin: {
     enabled: true,
-    gitSafetyHook: true
+    gitSafetyHook: true,
+    claudeCode: true
   },
   fallow: {
     enabled: true,
     ignoreGlobs: ['.agents/**', 'src/**/*.scss', 'test_aventura/**/*.scss'],
-    ignoreDependencies: [
-      'postgres',
-      '@pkmn/sim',
-      'ws',
-      'sql.js',
-      'html-validate-vue'
-    ],
+    ignoreDependencies: ['html-validate-vue'],
     security: {
       enabled: true
     },
@@ -425,13 +420,14 @@ export default defineAuditConfig({
       enabled: true,
       threshold: 0.95,
       ignoreSameFile: true,
-      minLines: 3
+      minLines: 3,
+      includeTests: true
     },
     typeAware: true,
     showCascade: true,
     duplicates: {
       nearMiss: false,
-      mode: 'mild',
+      mode: 'exact',
       minOccurrences: 2,
       minLines: 15,
       minTokens: 100,
@@ -876,5 +872,10 @@ export default defineAuditConfig({
         ]
       ])
     }
+  },
+  modernWebGuidance: {
+    enabled: true,
+    exemptRules: ['js/structured-clone'],
+    maxFiles: 5000
   }
 });

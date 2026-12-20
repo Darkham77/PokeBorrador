@@ -45,3 +45,7 @@ src/data/system/servers.local.json
 
 # Auditor tool caches (Added by @francogp/auditor)
 test-results/
+
+# Auditor tool caches (Added by @francogp/auditor)
+.claude/skills/
+.agents/skills/.gitignore

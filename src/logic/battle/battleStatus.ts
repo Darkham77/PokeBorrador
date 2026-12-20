@@ -7,14 +7,12 @@ import type { BattleSide, BattleConditionKey } from '@/types/battle/battle';
 import type { BattleContext } from '@/types/battle/battleContext';
 import type { Pokemon } from '@/types/pokemon/pokemon';
 
-import { getStatusIcon, processPrimaryStatusDamage } from './status/primaryStatusEngine.ts';
+import { processPrimaryStatusDamage } from './status/primaryStatusEngine.ts';
 import {
   processVolatileCounters,
   processControlTurns,
   processVolatileDamageAndHeal
 } from './status/volatileStatusEngine.ts';
-
-export { getStatusIcon };
 
 const WISH_HEAL_DIVISOR = 2;
 

@@ -22,14 +22,7 @@
     "test_aventura/**/*.worker.ts",
     "test_aventura/tests/**/*.{ts,js}"
   ],
-  "duplicates": {
-    "mode": "mild",
-    "minOccurrences": 2,
-    "minLines": 15,
-    "minTokens": 100,
-    "near": false
-  },
-  "ignoreDependencies": ["postgres", "@pkmn/sim", "ws", "sql.js", "html-validate-vue"],
+  "ignoreDependencies": ["html-validate-vue"],
   "health": {
     "maxCrap": 0,
     "maxCyclomatic": 25,
@@ -402,7 +395,7 @@
     },
     {
       "file": "src/logic/auth/saveService.ts",
-      "exports": ["serializeState", "isValidState"]
+      "exports": ["serializeState"]
     },
     {
       "file": "src/logic/auth/sessionHub.ts",
@@ -414,15 +407,11 @@
     },
     {
       "file": "src/logic/battle/battleEngine.ts",
-      "exports": ["getTypeEffectiveness", "getEffectiveStat", "getAbilityMultiplier"]
+      "exports": ["getTypeEffectiveness", "getEffectiveStat"]
     },
     {
       "file": "src/logic/battle/battleFormulas.ts",
       "exports": ["getMoveCategory", "BattleFormulasContext"]
-    },
-    {
-      "file": "src/logic/battle/battleStatus.ts",
-      "exports": ["getStatusIcon"]
     },
     {
       "file": "src/logic/battle/battleMath.ts",
@@ -1302,5 +1291,11 @@
     "getServerTime",
     "_diagnostics"
   ],
-  "minimumVersion": "3.42.0"
+  "duplication": {
+    "near": false,
+    "mode": "exact",
+    "minLines": 15,
+    "minTokens": 100,
+    "minOccurrences": 2
+  }
 }

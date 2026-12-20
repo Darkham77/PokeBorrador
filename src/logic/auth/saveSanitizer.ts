@@ -172,7 +172,3 @@ export function validateAndSanitize(
     issues
   };
 }
-
-export function isValidState(data: SaveDataDto): boolean {
-  return validateAndSanitize(data).valid;
-}

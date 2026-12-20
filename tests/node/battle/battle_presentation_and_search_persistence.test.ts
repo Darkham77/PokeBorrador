@@ -11,7 +11,6 @@ import { createPinia, setActivePinia } from 'pinia';
 import { describe, it, beforeEach } from 'vite-plus/test';
 import { ref } from 'vue';
 
-import type { PokemonSpeciesId } from '../../../src/data/pokemon/pokedex.ts';
 import { serializeState } from '../../../src/logic/auth/saveSerializer.ts';
 import {
   createBattleStateMachine,
@@ -21,54 +20,40 @@ import {
 import { restoreBattleState } from '../../../src/logic/battle/orchestratorRestoreHelper.ts';
 import type { BattleState } from '../../../src/types/battle/battle.ts';
 import type { BattleContext } from '../../../src/types/battle/battleContext.ts';
-import type { Pokemon, Move } from '../../../src/types/pokemon/pokemon.ts';
+import type { Move } from '../../../src/types/pokemon/pokemon.ts';
 import type { GameState } from '../../../src/types/system/game.ts';
+import { createMockPokemon } from '../../helpers/mockPokemon.ts';
 
-function createMockPokemon(uid: string, id: PokemonSpeciesId, name: string, hp = 100): Pokemon {
-  const mockMove: Move = {
-    id: 'thunderbolt',
-    name: 'Thunderbolt',
-    type: 'electric',
-    cat: 'special',
-    power: 90,
-    acc: 100,
-    pp: 15,
-    maxPP: 15
-  };
-
-  return {
-    uid,
-    id,
-    name,
-    level: 25,
-    hp,
-    maxHp: 100,
-    atk: 50,
-    def: 50,
-    spa: 50,
-    spd: 50,
-    spe: 50,
-    type: 'electric',
-    moves: [mockMove],
-    status: '',
-    isShiny: false,
-    gender: 'm',
-    ivs: { hp: 15, atk: 15, def: 15, spa: 15, spd: 15, spe: 15 },
-    nature: 'hardy',
-    ability: 'static',
-    exp: 1000,
-    expNeeded: 2000,
-    friendship: 70
-  };
-}
+const DEFAULT_MOCK_MOVE: Move = {
+  id: 'thunderbolt',
+  name: 'Thunderbolt',
+  type: 'electric',
+  cat: 'special',
+  power: 90,
+  acc: 100,
+  pp: 15,
+  maxPP: 15
+};
 
 describe('Active Battle Presentation and Search Persistence', () => {
   beforeEach(() => {
     setActivePinia(createPinia());
   });
   it('serializes trainer/rival battle during presentation when player and enemy seats are not yet bound', () => {
-    const playerMon = createMockPokemon('p1-uid', 'pikachu', 'Pikachu');
-    const rivalMon = createMockPokemon('e1-uid', 'eevee', 'Eevee');
+    const playerMon = createMockPokemon({
+      uid: 'p1-uid',
+      id: 'pikachu',
+      name: 'Pikachu',
+      level: 25,
+      moves: [DEFAULT_MOCK_MOVE]
+    });
+    const rivalMon = createMockPokemon({
+      uid: 'e1-uid',
+      id: 'eevee',
+      name: 'Eevee',
+      level: 25,
+      moves: [DEFAULT_MOCK_MOVE]
+    });
 
     const mockState: Partial<GameState> = {
       trainer: 'Red',
@@ -111,8 +96,20 @@ describe('Active Battle Presentation and Search Persistence', () => {
   });
 
   it('serializes wild / search mode active battle state so player stays in search mode upon reload', () => {
-    const playerMon = createMockPokemon('p1-uid', 'pikachu', 'Pikachu');
-    const wildMon = createMockPokemon('wild-uid', 'pidgey', 'Pidgey');
+    const playerMon = createMockPokemon({
+      uid: 'p1-uid',
+      id: 'pikachu',
+      name: 'Pikachu',
+      level: 25,
+      moves: [DEFAULT_MOCK_MOVE]
+    });
+    const wildMon = createMockPokemon({
+      uid: 'wild-uid',
+      id: 'pidgey',
+      name: 'Pidgey',
+      level: 25,
+      moves: [DEFAULT_MOCK_MOVE]
+    });
 
     const mockState: Partial<GameState> = {
       trainer: 'Red',
@@ -149,7 +146,13 @@ describe('Active Battle Presentation and Search Persistence', () => {
   });
 
   it('restores wild search battle into SEARCH_PHASE on the specified route', async () => {
-    const playerMon = createMockPokemon('p1-uid', 'pikachu', 'Pikachu');
+    const playerMon = createMockPokemon({
+      uid: 'p1-uid',
+      id: 'pikachu',
+      name: 'Pikachu',
+      level: 25,
+      moves: [DEFAULT_MOCK_MOVE]
+    });
     const fsm = createBattleStateMachine();
     const activeBattleRef = ref<BattleState | null>(null);
 
@@ -196,8 +199,20 @@ describe('Active Battle Presentation and Search Persistence', () => {
   });
 
   it('restores trainer/rival battle to ACTIVE_BATTLE and WAIT_INPUT with isRival preserved', async () => {
-    const playerMon = createMockPokemon('p1-uid', 'pikachu', 'Pikachu');
-    const rivalMon = createMockPokemon('e1-uid', 'eevee', 'Eevee');
+    const playerMon = createMockPokemon({
+      uid: 'p1-uid',
+      id: 'pikachu',
+      name: 'Pikachu',
+      level: 25,
+      moves: [DEFAULT_MOCK_MOVE]
+    });
+    const rivalMon = createMockPokemon({
+      uid: 'e1-uid',
+      id: 'eevee',
+      name: 'Eevee',
+      level: 25,
+      moves: [DEFAULT_MOCK_MOVE]
+    });
     const fsm = createBattleStateMachine();
     const activeBattleRef = ref<BattleState | null>(null);
 
@@ -252,9 +267,27 @@ describe('Active Battle Presentation and Search Persistence', () => {
   });
 
   it('exhaustively serializes and restores complex in-combat states including weather, side conditions, volatiles, held items, and active player slot', async () => {
-    const playerMon1 = createMockPokemon('p1-uid', 'pikachu', 'Pikachu');
-    const playerMon2 = createMockPokemon('p2-uid', 'charizard', 'Charizard');
-    const rivalMon = createMockPokemon('e1-uid', 'blastoise', 'Blastoise');
+    const playerMon1 = createMockPokemon({
+      uid: 'p1-uid',
+      id: 'pikachu',
+      name: 'Pikachu',
+      level: 25,
+      moves: [DEFAULT_MOCK_MOVE]
+    });
+    const playerMon2 = createMockPokemon({
+      uid: 'p2-uid',
+      id: 'charizard',
+      name: 'Charizard',
+      level: 25,
+      moves: [DEFAULT_MOCK_MOVE]
+    });
+    const rivalMon = createMockPokemon({
+      uid: 'e1-uid',
+      id: 'blastoise',
+      name: 'Blastoise',
+      level: 25,
+      moves: [DEFAULT_MOCK_MOVE]
+    });
     rivalMon.heldItem = 'focussash';
     rivalMon.sleepTurns = 2;
     rivalMon.choiceMove = 'surf';

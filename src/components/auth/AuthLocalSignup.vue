@@ -70,7 +70,6 @@ const { handleInputEnter, handleInputLeave, handleInputFocus, handleInputBlur } 
         alt=""
         class="auth-btn-icon"
         draggable="false"
-        aria-hidden="true"
         width="16"
         height="16"
       />

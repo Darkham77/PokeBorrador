@@ -275,13 +275,4 @@ export function calculateEscapeChance(
   );
 }
 
-// Legacy exports for compatibility
-export function getAbilityMultiplier(
-  _attacker: Pokemon,
-  _defender: Pokemon,
-  _move: Partial<Move>
-): { mult: number; triggeredAbility: string | null } {
-  return { mult: 1, triggeredAbility: null }; // Simplified, logic is now in battleMath
-}
-
 export { getMoveCategory } from './battleMathTypes.ts';

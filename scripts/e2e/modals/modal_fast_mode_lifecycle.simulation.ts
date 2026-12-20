@@ -28,13 +28,6 @@ class ModalFastModeSimWrapper extends BaseBattleSimulation {
     }, modalName);
   }
 
-  public async closeModalDirectly(modalName: ModalRegistryKey): Promise<void> {
-    await this.page.evaluate(async (name) => {
-      const { useModalStore } = await import('../../../src/stores/modals.ts');
-      useModalStore().close(name);
-    }, modalName);
-  }
-
   public async isUiFastModeActive(): Promise<boolean> {
     return await this.page.evaluate(async () => {
       const { useUIStore } = await import('../../../src/stores/ui.ts');
@@ -70,7 +63,7 @@ test.describe('Modal Fast Mode (Modo Rápido) Lifecycle Simulation', () => {
     await expect(bgLeaves).toHaveCount(0);
 
     // 3. Close Settings modal
-    await sim.closeModalDirectly('Settings');
+    await sim.closeModal('Settings');
     expect(await sim.isUiFastModeActive()).toBe(false);
     await expect(firstCard).not.toHaveClass(/fast-mode/);
   });

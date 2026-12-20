@@ -90,14 +90,17 @@ const LOCKED_SKILLS_IGNORE_PATTERNS = [
   '.agents/skills/algorithmic-art/**',
   '.agents/skills/canvas-design/**',
   '.agents/skills/awesome-design-md/**',
+  '.agents/skills/better-accessibility/**',
+  '.agents/skills/better-colors/**',
+  '.agents/skills/better-layout/**',
+  '.agents/skills/better-typography/**',
+  '.agents/skills/better-ui/**',
   '.agents/skills/ci-cd-and-automation/**',
   '.agents/skills/code-review/**',
   '.agents/skills/codebase-design/**',
   '.agents/skills/context-engineering/**',
   '.agents/skills/create-adaptable-composable/**',
   '.agents/skills/deep-research/**',
-  '.agents/skills/design-motion-principles/**',
-  '.agents/skills/design-taste-frontend/**',
   '.agents/skills/docker-agent-config/**',
   '.agents/skills/docker-agent-deploy/**',
   '.agents/skills/docker-agent-run/**',
@@ -148,8 +151,7 @@ const LOCKED_SKILLS_IGNORE_PATTERNS = [
   '.agents/skills/vue-pinia-best-practices/**',
   '.agents/skills/vue-router-best-practices/**',
   '.agents/skills/vue-testing-best-practices/**',
-  '.agents/skills/vueuse-functions/**',
-  '.agents/skills/web-design-guidelines/**'
+  '.agents/skills/vueuse-functions/**'
 ] as const;
 // https://vitejs.dev/config/
 export default defineConfig({
@@ -675,6 +677,7 @@ export default defineConfig({
       '@francogp/domain-type/no-dom-intersection-reveal': 'error',
       '@francogp/domain-type/no-scroll-mousemove-style-mutation': 'error',
       '@francogp/domain-type/no-smooth-scroll-into-view': 'error',
+      '@francogp/domain-type/no-legacy-sass-api': 'error',
       'typescript/consistent-type-imports': [
         'error',
         {
@@ -692,6 +695,7 @@ export default defineConfig({
       '.gemini/**',
       '.auditor/**',
       '.agents/**',
+      '.claude/**',
       'tmp/**',
       'volumes/**',
       'dist/**',
@@ -855,6 +859,7 @@ export default defineConfig({
       '.gemini/**',
       '.auditor/**',
       '.agents/**',
+      '.claude/**',
       'tmp/**',
       'volumes/**',
       'dist/**',

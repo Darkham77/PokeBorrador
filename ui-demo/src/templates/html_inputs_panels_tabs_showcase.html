@@ -1388,6 +1388,7 @@ Presiona "type='submit'" o cambia inputs para inspeccionar.</pre>
     <dialog
       id="native-modal-dialog"
       class="rounded-2xl p-0 shadow-2xl border border-slate-200 max-w-md w-[90%] backdrop:bg-slate-900/60 text-slate-800"
+      aria-labelledby="native-modal-dialog-title"
     >
       <div class="p-6 space-y-4">
         <div class="flex items-center justify-between border-b border-slate-100 pb-3">
@@ -1402,7 +1403,9 @@ Presiona "type='submit'" o cambia inputs para inspeccionar.</pre>
                 ></path>
               </svg>
             </span>
-            <h3 class="font-bold text-slate-900 text-base">Ventana &lt;dialog&gt; Nativa</h3>
+            <h3 id="native-modal-dialog-title" class="font-bold text-slate-900 text-base">
+              Ventana &lt;dialog&gt; Nativa
+            </h3>
           </div>
           <button
             onclick="document.getElementById('native-modal-dialog').close()"

@@ -1,22 +1,9 @@
 import type { BattleSide } from '@/types/battle/battle';
 import type { BattleContext } from '@/types/battle/battleContext';
-import type { Pokemon, PokemonStatus } from '@/types/pokemon/pokemon';
+import type { Pokemon } from '@/types/pokemon/pokemon';
 
 const BAD_POISON_DENOMINATOR = 16;
 const REGULAR_POISON_DENOMINATOR = 8;
-
-export function getStatusIcon(status: PokemonStatus): string {
-  if (!status) return '';
-  const icons: Partial<Record<PokemonStatus, string>> = {
-    brn: '🔥',
-    psn: '☠️',
-    par: '⚡',
-    slp: '💤',
-    frz: '🧊',
-    tox: '☠️'
-  };
-  return icons[status] || '';
-}
 
 export async function processPrimaryStatusDamage(
   pokemon: Pokemon,

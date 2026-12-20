@@ -1,11 +1,7 @@
 import { syncUserProfileData } from '@/logic/auth/profileSyncHelper';
 import { saveCoordinator } from '@/logic/auth/saveCoordinator';
 import { serializeSaveGenderCodes } from '@/logic/auth/savePokemonSerializer';
-import {
-  validateAndSanitize,
-  isValidState,
-  type ValidateAndSanitizeResult
-} from '@/logic/auth/saveSanitizer';
+import { validateAndSanitize, type ValidateAndSanitizeResult } from '@/logic/auth/saveSanitizer';
 import { serializeState } from '@/logic/auth/saveSerializer';
 import type { DBRouter } from '@/logic/db/dbRouter';
 import { compress } from '@/logic/utils/compression';
@@ -16,7 +12,7 @@ import type { SaveDataDto } from '@/logic/validation/schemas';
 import type { AuthUser } from '@/types/auth/auth';
 import type { GameState } from '@/types/system/game';
 
-export { serializeState, isValidState, validateAndSanitize };
+export { serializeState, validateAndSanitize };
 
 export interface SaveResult {
   success?: boolean;

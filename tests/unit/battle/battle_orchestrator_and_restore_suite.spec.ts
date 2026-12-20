@@ -8,28 +8,12 @@ import { makePokemon } from '@/logic/pokemon/pokemonFactory';
 import type { BattleState, BattleStages } from '@/types/battle/battle';
 import type { BattleContext } from '@/types/battle/battleContext';
 import { BATTLE_UI_EVENTS, type BattleFlowCompletedDetail } from '@/types/battle/battleEvents';
-import type { Pokemon } from '@/types/pokemon/pokemon';
+
+import { createMockPokemon } from '../../helpers/mockPokemon.ts';
 
 vi.mock('@/logic/battle/orchestratorWorkerInitHelper', () => ({
   initWorkerForBattle: vi.fn().mockResolvedValue(undefined)
 }));
-
-function createMockPokemon(overrides: Partial<Pokemon> = {}): Pokemon {
-  return {
-    uid: 'poke-test-uid-1',
-    id: 'tentacruel',
-    name: 'Tentacruel',
-    hp: 0,
-    maxHp: 100,
-    level: 30,
-    moves: [],
-    type: ['water', 'poison'],
-    stats: { hp: 100, atk: 70, def: 65, spa: 80, spd: 120, spe: 100 },
-    status: '',
-    fainted: true,
-    ...overrides
-  } as unknown as Pokemon;
-}
 
 function createMockStages(overrides: Partial<BattleStages> = {}): BattleStages {
   return {
@@ -273,7 +257,13 @@ describe('Battle Orchestrator & F5 State Restoration Suite', () => {
   describe('NPC Trainer Termination & Edge Conditions', () => {
     it('evaluateAndUseItem must NOT use Potion on a fainted Pokemon (hp <= 0)', async () => {
       const { evaluateAndUseItem } = await import('@/logic/battle/ai/heuristic/aiItemEvaluator');
-      const faintedEnemy = createMockPokemon({ hp: 0, fainted: true });
+      const faintedEnemy = createMockPokemon({
+        uid: 'poke-test-uid-1',
+        id: 'tentacruel',
+        name: 'Tentacruel',
+        hp: 0,
+        fainted: true
+      });
       const activeBattleRef = ref<BattleState>({
         player: createMockPokemon({
           uid: 'p1',

@@ -22,6 +22,7 @@ const emit = defineEmits<(e: 'close') => void>();
     class="adv-modal-overlay"
     role="dialog"
     aria-modal="true"
+    :aria-label="props.title || 'Modal de aventura'"
     tabindex="-1"
     @click.self="emit('close')"
     @keydown.esc="emit('close')"

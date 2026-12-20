@@ -3,6 +3,7 @@ import { describe, it, expect, beforeEach } from 'vite-plus/test';
 import { computed, ref } from 'vue';
 
 import { useBattleCombatants } from '@/composables/battle/useBattleCombatants';
+import { requirePokemonSpeciesId } from '@/data/pokemon/pokedex';
 import {
   BATTLE_STATES,
   BATTLE_SUBSTATES,
@@ -16,31 +17,7 @@ import { useGameStore } from '@/stores/game';
 import type { BattleContext } from '@/types/battle/battleContext';
 import type { Pokemon } from '@/types/pokemon/pokemon';
 
-function createMockPokemon(name: string, uid: string, hp = 100, maxHp = 100): Pokemon {
-  return {
-    uid,
-    id: name.toLowerCase(),
-    name,
-    level: 10,
-    hp,
-    maxHp,
-    types: ['normal'],
-    moves: [{ id: 'tackle', name: 'Placaje', pp: 35, maxPP: 35, power: 40, type: 'normal' }],
-    status: '',
-    fainted: hp <= 0,
-    stats: { hp: maxHp, atk: 50, def: 50, spa: 50, spd: 50, spe: 50 },
-    baseStats: { hp: maxHp, atk: 50, def: 50, spa: 50, spd: 50, spe: 50 },
-    ivs: { hp: 15, atk: 15, def: 15, spa: 15, spd: 15, spe: 15 },
-    evs: { hp: 0, atk: 0, def: 0, spa: 0, spd: 0, spe: 0 },
-    gender: 'M',
-    nature: 'hardy',
-    friendship: 70,
-    exp: 0,
-    nextLevelExp: 100,
-    vigor: 100,
-    maxVigor: 100
-  } as unknown as Pokemon;
-}
+import { createMockPokemon } from '../../helpers/mockPokemon.ts';
 
 describe('Forced Switch Animation & Sequence Parity (Whirlwind, Dragon Tail, Roar)', () => {
   beforeEach(() => {
@@ -51,9 +28,24 @@ describe('Forced Switch Animation & Sequence Parity (Whirlwind, Dragon Tail, Roa
     const battleStore = useBattleStore();
     const gameStore = useGameStore();
 
-    const playerPoke = createMockPokemon('Pidgeot', 'player-pidgeot-1');
-    const machop = createMockPokemon('Machop', 'enemy-machop-1');
-    const mankey = createMockPokemon('Mankey', 'enemy-mankey-2');
+    const playerPoke = createMockPokemon({
+      uid: 'player-pidgeot-1',
+      id: requirePokemonSpeciesId('pidgeot'),
+      name: 'Pidgeot',
+      level: 10
+    });
+    const machop = createMockPokemon({
+      uid: 'enemy-machop-1',
+      id: requirePokemonSpeciesId('machop'),
+      name: 'Machop',
+      level: 10
+    });
+    const mankey = createMockPokemon({
+      uid: 'enemy-mankey-2',
+      id: requirePokemonSpeciesId('mankey'),
+      name: 'Mankey',
+      level: 10
+    });
 
     gameStore.state.team = [playerPoke];
 
@@ -214,9 +206,24 @@ describe('Forced Switch Animation & Sequence Parity (Whirlwind, Dragon Tail, Roa
     const battleStore = useBattleStore();
     const gameStore = useGameStore();
 
-    const playerPoke = createMockPokemon('Dragonite', 'player-dragonite-1');
-    const machop = createMockPokemon('Machop', 'enemy-machop-1');
-    const mankey = createMockPokemon('Mankey', 'enemy-mankey-2');
+    const playerPoke = createMockPokemon({
+      uid: 'player-dragonite-1',
+      id: requirePokemonSpeciesId('dragonite'),
+      name: 'Dragonite',
+      level: 10
+    });
+    const machop = createMockPokemon({
+      uid: 'enemy-machop-1',
+      id: requirePokemonSpeciesId('machop'),
+      name: 'Machop',
+      level: 10
+    });
+    const mankey = createMockPokemon({
+      uid: 'enemy-mankey-2',
+      id: requirePokemonSpeciesId('mankey'),
+      name: 'Mankey',
+      level: 10
+    });
 
     gameStore.state.team = [playerPoke];
 
@@ -305,9 +312,24 @@ describe('Forced Switch Animation & Sequence Parity (Whirlwind, Dragon Tail, Roa
     const battleStore = useBattleStore();
     const gameStore = useGameStore();
 
-    const pikachu = createMockPokemon('Pikachu', 'player-pika-1');
-    const lapras = createMockPokemon('Lapras', 'player-lapras-2');
-    const enemyHoundoom = createMockPokemon('Houndoom', 'enemy-houndoom-1');
+    const pikachu = createMockPokemon({
+      uid: 'player-pika-1',
+      id: requirePokemonSpeciesId('pikachu'),
+      name: 'Pikachu',
+      level: 10
+    });
+    const lapras = createMockPokemon({
+      uid: 'player-lapras-2',
+      id: requirePokemonSpeciesId('lapras'),
+      name: 'Lapras',
+      level: 10
+    });
+    const enemyHoundoom = createMockPokemon({
+      uid: 'enemy-houndoom-1',
+      id: requirePokemonSpeciesId('houndoom'),
+      name: 'Houndoom',
+      level: 10
+    });
 
     gameStore.state.team = [pikachu, lapras];
 
@@ -396,8 +418,18 @@ describe('Forced Switch Animation & Sequence Parity (Whirlwind, Dragon Tail, Roa
     const battleStore = useBattleStore();
     const gameStore = useGameStore();
 
-    const playerPoke = createMockPokemon('Pidgeot', 'player-pidgeot-1');
-    const machop = createMockPokemon('Machop', 'enemy-machop-1');
+    const playerPoke = createMockPokemon({
+      uid: 'player-pidgeot-1',
+      id: requirePokemonSpeciesId('pidgeot'),
+      name: 'Pidgeot',
+      level: 10
+    });
+    const machop = createMockPokemon({
+      uid: 'enemy-machop-1',
+      id: requirePokemonSpeciesId('machop'),
+      name: 'Machop',
+      level: 10
+    });
 
     gameStore.state.team = [playerPoke];
 

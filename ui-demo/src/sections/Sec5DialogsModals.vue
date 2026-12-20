@@ -257,6 +257,7 @@ function onAccordionToggle(panelNum: number, event: Event) {
       id="native-modal-dialog"
       ref="nativeDialogRef"
       class="pv-frame-panel"
+      aria-label="Ventana modal nativa"
       style="
         max-width: 440px;
         width: 90%;

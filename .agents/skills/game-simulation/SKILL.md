@@ -1,21 +1,15 @@
 ---
 name: game-simulation
 description: >-
-  MANDATORY orchestrator for all E2E game simulations, battle replay tests, fuzzer
-  verifications, Showdown 1:1 parity source code audits, and simulation bugfixes across both Spanish and English.
-  YOU MUST trigger this skill whenever the user or task mentions running simulations,
-  verifying E2E, checking game tests, fuzzer certification, auditing Showdown parity, or debugging simulation failures
-  (e.g., "correr simulaciones", "simular", "simulaciones", "falló la simulación",
+  MANDATORY orchestrator for E2E game simulations, battle replays, fuzzers,
+  Showdown 1:1 parity audits, and simulation bugfixes (Spanish and English).
+  Trigger on: "correr simulaciones", "simular", "simulaciones", "falló la simulación",
   "depura la simulación", "verificar simulaciones", "probar el juego contra tests",
-  "continua", "continúa", "sigue", "reanudar", "sim:e2e", "sim:fuzzer", "sim:audit",
-  "audit-simulations", "auditar paridad", "auditar showdown", "comparar con showdown",
-  "showdown parity audit", "1:1 parity audit", "external/pokemon-showdown-code",
-  "run simulations", "run e2e", "check the game against tests", "detect bugs via simulation",
-  "verify game behavior", "battle fsm sync", "replay test", or any *.simulation.ts file).
-  Governs the full immutable 7-step cycle: execute -> detect failure -> isolate case & write
-  static Vitest RED reproduction test -> fix src/ -> verify GREEN in Vitest -> re-run ONLY
-  affected file in Playwright -> final master regression pass.
-  ALWAYS use this skill instead of running test commands ad-hoc.
+  "continua", "sigue", "reanudar", "sim:e2e", "sim:fuzzer", "sim:audit",
+  "auditar paridad", "auditar showdown", "comparar con showdown",
+  "showdown parity audit", "external/pokemon-showdown-code",
+  "run simulations", "run e2e", "battle fsm sync", "replay test", or *.simulation.ts.
+  Enforces the immutable 7-step RED-GREEN-Playwright regression cycle.
 ---
 
 # Game Simulation Orchestrator

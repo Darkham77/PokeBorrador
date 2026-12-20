@@ -41,7 +41,7 @@ export class SemanticPrefabRenderer {
     y: number
   ): void {
     if (!prefab?.parts) return;
-    const parts = [...prefab.parts].sort(
+    const parts = prefab.parts.toSorted(
       (a, b) => ((a.layerIndex ?? a.zIndex) || 0) - ((b.layerIndex ?? b.zIndex) || 0)
     );
     for (const part of parts) {

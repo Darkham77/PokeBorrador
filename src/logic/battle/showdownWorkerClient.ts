@@ -130,7 +130,8 @@ export async function executeTurnInWorker(
         } catch (error: unknown) {
           reject(
             new Error(
-              `[ShowdownWorkerClient] Worker turn succeeded but client synchronization failed. context=${replayContext}; cause=${error instanceof Error ? error.message : String(error)}`
+              `[ShowdownWorkerClient] Worker turn succeeded but client synchronization failed. context=${replayContext}; cause=${error instanceof Error ? error.message : String(error)}`,
+              { cause: error }
             )
           );
           return;

@@ -16,6 +16,7 @@ Quality Assurance / Systems Developers.
 - [`battleMockSetup.ts`](./battleMockSetup.ts): Module implementation.
 - [`debugSetup.ts`](./debugSetup.ts): Module implementation.
 - [`legacyDataMocks.ts`](./legacyDataMocks.ts): Module implementation.
+- [`mockPokemon.ts`](./mockPokemon.ts): Shared strictly-typed `createMockPokemon` factory for unit and node test suites.
 - [`pwaRegisterMock.ts`](./pwaRegisterMock.ts): Module implementation.
 - [`setupTestEnvironment.ts`](./setupTestEnvironment.ts): Module implementation.
 - [`supabaseMock.ts`](./supabaseMock.ts): Module implementation.

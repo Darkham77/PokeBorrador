@@ -56,27 +56,8 @@ import {
   EQUIPPED_TOOL_WEIGHT_BONUS,
   BASE_GROUND_WEIGHT
 } from '@/composables/modals/routeSpawnsCalculationHelper';
-import type { Pokemon } from '@/types/pokemon/pokemon';
 
-function createMockPokemon(overrides: Partial<Pokemon> = {}): Pokemon {
-  return {
-    uid: 'mock-poke-1',
-    id: 'magikarp',
-    name: 'Magikarp',
-    level: 5,
-    hp: 1,
-    maxHp: 20,
-    status: null,
-    moves: [{ id: 'splash', name: 'Splash', pp: 40, maxPP: 40, type: 'normal' }],
-    types: ['water'],
-    type: 'water',
-    stats: { hp: 20, atk: 10, def: 15, spa: 10, spd: 15, spe: 20 },
-    ivs: { hp: 10, atk: 10, def: 10, spa: 10, spd: 10, spe: 10 },
-    evs: { hp: 0, atk: 0, def: 0, spa: 0, spd: 0, spe: 0 },
-    volatileCounters: {},
-    ...overrides
-  } as unknown as Pokemon;
-}
+import { createMockPokemon } from '../../../helpers/mockPokemon.ts';
 
 const EXPECTED_STORM_COUNT = 15;
 const EXPECTED_WIND_COUNT = 8;
@@ -85,7 +66,10 @@ describe('Battle & Map Helpers Domain Suite', () => {
   describe('battleArenaControlsHelper', () => {
     describe('resolveForcedMoveIndex', () => {
       it('returns null when pokemon naturally has only 1 move and no volatile lock', () => {
-        const poke = createMockPokemon();
+        const poke = createMockPokemon({
+          moves: [{ id: 'splash', name: 'Splash', pp: 40, maxPP: 40, type: 'normal' }],
+          volatileCounters: {}
+        });
         const reqMoves = [{ id: 'splash' }];
         const result = resolveForcedMoveIndex('WAIT_INPUT', false, poke, reqMoves);
         expect(result).toBeNull();

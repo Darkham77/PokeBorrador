@@ -67,6 +67,7 @@ QA / Automation Engineers.
 - **Global Test Environment Setup Deduplication Mandate**:
   - Shared global setup logic (such as `registerTeamGeneratorHandler` or `Temporal.Now` fake timer mocks) MUST NOT be copy-pasted across `vitest.setup.ts` and `vitest.node.setup.ts`.
   - Shared initialization code MUST be centralized in helper modules under `tests/helpers/` (e.g., `tests/helpers/setupTestEnvironment.ts`) and imported into individual setup entry points to satisfy zero-tolerance code duplication gatekeepers (`fallow:dupes`).
+- **Shared Pokémon Mock Factory (`tests/helpers/mockPokemon.ts`)**: Because `fallow.similarCode.includeTests: true` is active, unit and node test suites MUST reuse `createMockPokemon` from `tests/helpers/mockPokemon.ts` (strictly typed as `Pokemon`, zero `as unknown as` casts) instead of defining local `createMockPokemon` helpers.
 - **Heavy Database Migration Test Isolation (`test:migrations`)**:
   - Heavy migration suites testing hundreds of migrations against massive production backup fixtures (`server_franco_backup_fixture.json`, >2 MB, >1,000 rows) take >30 seconds and MUST be excluded from standard daily developer test runs (`npm run test` and `npm run test:node`).
   - They MUST be isolated under a dedicated Vitest project (`migrations`), executed independently via `npm run test:migrations`, and enforced as a mandatory blocking quality gate inside `npm run database:generate-migrations`.
