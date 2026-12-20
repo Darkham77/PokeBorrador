@@ -10,7 +10,7 @@
  *   4. Parametric POI generation modes (preset Kanto vs procedural arbitrary count).
  */
 
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect } from 'vite-plus/test';
 
 import {
   generateContinentMap,

@@ -6,7 +6,7 @@
  * and 100% graph connectivity without isolated nodes.
  */
 
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect } from 'vite-plus/test';
 
 import {
   generateContinent,

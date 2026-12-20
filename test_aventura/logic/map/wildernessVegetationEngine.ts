@@ -11,6 +11,7 @@
  *   5. Strict Y-Sorting: Tree instances are sorted strictly North-to-South (Y ascending) so lower canopies overlap upper bases correctly.
  */
 
+import type { AssetRotationDeg } from '../../types/map/canonicalAssetTypes.ts';
 import type { POINode } from '../../types/map/poiTypes.ts';
 import type { ContinentMapResult } from './continentGenerator.ts';
 import { SimplexNoise } from './noise/simplexNoise.ts';
@@ -18,6 +19,10 @@ import { placeRoadsideProps } from './roadsidePropsEngine.ts';
 import { sealRouteGateFlankBarriers } from './routeGateBarrierEngine.ts';
 import { placeTallGrassPatches } from './tallGrassPlacementEngine.ts';
 import { placeTreeMasses } from './treeMassPlacementEngine.ts';
+import {
+  IMPASSABLE_WILDERNESS_PROP_TYPES,
+  sealNonTransitableWildernessBoundary
+} from './wildernessBoundarySealing.ts';
 import { buildWildernessOccupancyMasks } from './wildernessOccupancyMaskEngine.ts';
 
 export interface TallGrassPatch {
@@ -33,6 +38,10 @@ export interface TreePlacement {
   readonly width: number;
   readonly height: number;
   readonly prefabFile: string;
+  readonly flipX?: boolean;
+  readonly flipY?: boolean;
+  readonly rotationDeg?: AssetRotationDeg;
+  readonly isManual?: boolean;
 }
 
 export const WILDERNESS_PROP_TYPES = [
@@ -53,6 +62,10 @@ export interface WildernessPropPlacement {
   readonly x: number;
   readonly y: number;
   readonly prefabFile: string;
+  readonly flipX?: boolean;
+  readonly flipY?: boolean;
+  readonly rotationDeg?: AssetRotationDeg;
+  readonly isManual?: boolean;
 }
 
 export interface WildernessLayerResult {
@@ -198,40 +211,35 @@ export function generateWildernessLayer(
     }
   }
 
-  // 5b. TransitableGrid Perimeter Barrier Sealing
-  // Seal 1-tile non-transitable flat-grass margin adjacent to transitableGrid so BFS cannot slip around blocked cities
+  // 5b. Hermetic boundary sealing around transitableGrid (beaches, deserts, cliffs, city flanks)
   if (transitableGrid) {
-    const occupiedPropCells = new Set<string>(props.map((p) => `${p.x}_${p.y}`));
-    for (const t of rawTrees) {
-      for (let ty = t.y; ty < t.y + t.height; ty++) {
-        for (let tx = t.x; tx < t.x + t.width; tx++) {
-          occupiedPropCells.add(`${tx}_${ty}`);
-        }
-      }
-    }
-    for (let y = 1; y < H - 1; y++) {
-      for (let x = 1; x < W - 1; x++) {
-        if (transitableGrid[y]?.[x]) continue;
-        if (continent.terrainMatrix[y]?.[x] !== 'grass') continue;
-        if ((continent.heightmap[y]?.[x] ?? 0) !== 0) continue;
-        if (pathGrid[y]?.[x] || urbanBlocked[y]?.[x] || stairBlocked[y]?.[x]) continue;
-        if (occupiedPropCells.has(`${x}_${y}`)) continue;
-        const bordersTransitable =
-          Boolean(transitableGrid[y - 1]?.[x]) ||
-          Boolean(transitableGrid[y + 1]?.[x]) ||
-          Boolean(transitableGrid[y]?.[x - 1]) ||
-          Boolean(transitableGrid[y]?.[x + 1]);
-        if (bordersTransitable) {
-          props.push({
-            type: 'boulder',
-            prefabFile: 'poke_cave_boulder_rock.png',
-            x,
-            y
-          });
-        }
-      }
+    sealNonTransitableWildernessBoundary({
+      continent,
+      pois,
+      pathGrid,
+      transitableGrid,
+      tallGrassGrid,
+      trees: rawTrees,
+      props,
+      reservedEntityCells: options?.reservedEntityCells
+    });
+  }
+
+  // Guarantee no blocking wilderness prop (e.g. flank fence wing or coastal boulder) obstructs pathGrid or settlement streets
+  const settlementStreetKeys = new Set<string>();
+  for (const poi of pois) {
+    for (const st of poi.urbanLayout?.internalStreets ?? []) {
+      settlementStreetKeys.add(`${st.x}_${st.y}`);
     }
   }
+  const safeProps = props.filter((prop) => {
+    const onPathOrStreet =
+      Boolean(pathGrid[prop.y]?.[prop.x]) || settlementStreetKeys.has(`${prop.x}_${prop.y}`);
+    if (!onPathOrStreet) return true;
+    const isBlocking =
+      IMPASSABLE_WILDERNESS_PROP_TYPES.has(prop.type) || prop.prefabFile.includes('fence');
+    return !isBlocking;
+  });
 
   // 6. Strict Y-Sorting Guarantee:
   // Sort trees by Y ascending so that north trees blit first, and south tree canopies overlap their bases!
@@ -241,6 +249,6 @@ export function generateWildernessLayer(
     tallGrassGrid,
     tallGrassPatches,
     trees,
-    props
+    props: safeProps
   };
 }

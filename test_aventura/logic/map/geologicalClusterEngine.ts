@@ -34,6 +34,8 @@ export interface GeologicalClusterOptions {
   readonly macroBiomeGrid?: readonly (readonly MacroBiome[])[];
   readonly seed?: number;
   readonly defaultPalette?: MountainPalette;
+  /** Optional Chebyshev radius (>= 1) within which nearby mountain massifs unify to a single palette. */
+  readonly mergeProximityRadius?: number;
 }
 
 export interface GeologicalClusterResult {
@@ -47,18 +49,22 @@ function resolveMassifPalette(
   cells: readonly { x: number; y: number }[],
   count: number,
   centroidX: number,
-  worldWidth: number
+  centroidY: number,
+  worldWidth: number,
+  worldHeight: number
 ): MountainPalette {
   if (options.defaultPalette) {
     return options.defaultPalette;
   }
   let volcanicCellCount = 0;
   let desertCellCount = 0;
+  let highlandCellCount = 0;
   if (options.macroBiomeGrid) {
     for (const cell of cells) {
       const mb = options.macroBiomeGrid[cell.y]?.[cell.x];
       if (mb === 'volcanic_plateau') volcanicCellCount++;
       else if (mb === 'arid_desert') desertCellCount++;
+      else if (mb === 'mint_highland') highlandCellCount++;
     }
   }
 
@@ -66,10 +72,28 @@ function resolveMassifPalette(
   if (volcanicCellCount > count * DOMINANT_BIOME_PALETTE_THRESHOLD_RATIO) {
     return 'volcanic';
   }
+  if (highlandCellCount > count * DOMINANT_BIOME_PALETTE_THRESHOLD_RATIO) {
+    return 'gray';
+  }
   if (desertCellCount > count * DOMINANT_BIOME_PALETTE_THRESHOLD_RATIO) {
     return 'brown';
   }
-  return centroidX < worldWidth * 0.5 ? 'brown' : 'gray';
+  // Without macroBiomeGrid (isolated cluster test compatibility), fall back cleanly by East/West half
+  if (!options.macroBiomeGrid) {
+    return centroidX < worldWidth * 0.5 ? 'brown' : 'gray';
+  }
+  // With macroBiomeGrid in temperate/forest zones, use organic northern highland gradient + massif hash
+  const NORTHERN_BIAS_WEIGHT = 0.65 as const;
+  const MASSIF_SIGNAL_WEIGHT = 0.35 as const;
+  const GRAY_PALETTE_THRESHOLD = 0.55 as const;
+  const northernBias = worldHeight > 0 ? 1 - centroidY / worldHeight : 0.5;
+  const massifSignal = Math.abs(
+    Math.sin(centroidX * 0.09 + centroidY * 0.13 + (options.seed ?? 0) * 0.017)
+  );
+  return northernBias * NORTHERN_BIAS_WEIGHT + massifSignal * MASSIF_SIGNAL_WEIGHT >=
+    GRAY_PALETTE_THRESHOLD
+    ? 'gray'
+    : 'brown';
 }
 
 const EIGHT_WAY_NEIGHBOR_OFFSETS: readonly (readonly [number, number])[] = [
@@ -174,7 +198,7 @@ export function clusterMountainMassifs(options: GeologicalClusterOptions): Geolo
         floodFillMassifComponent(x, y, W, H, matrix, visited);
 
       // Determine single geological palette for the entire massif
-      const palette = resolveMassifPalette(options, cells, count, centroidX, W);
+      const palette = resolveMassifPalette(options, cells, count, centroidX, centroidY, W, H);
 
       const id = `massif_${massifIndex}`;
       const massif: MountainMassif = {
@@ -204,11 +228,105 @@ export function clusterMountainMassifs(options: GeologicalClusterOptions): Geolo
     }
   }
 
+  const mergeRadius = options.mergeProximityRadius ?? 1;
+  if (mergeRadius > 1 && massifs.length > 1) {
+    unifyCloseMassifPalettes(massifs, massifIdMatrix, paletteMatrix, W, H, mergeRadius);
+  }
+
   return {
     massifs,
     paletteMatrix,
     massifIdMatrix
   };
+}
+
+function unionNearbyMassifsForCell(
+  cell: { readonly x: number; readonly y: number },
+  massifId: string,
+  idxA: number,
+  massifIdMatrix: readonly (readonly (string | null)[])[],
+  indexById: ReadonlyMap<string, number>,
+  width: number,
+  height: number,
+  radius: number,
+  union: (a: number, b: number) => void
+): void {
+  const minY = Math.max(0, cell.y - radius);
+  const maxY = Math.min(height - 1, cell.y + radius);
+  const minX = Math.max(0, cell.x - radius);
+  const maxX = Math.min(width - 1, cell.x + radius);
+  for (let ny = minY; ny <= maxY; ny++) {
+    const row = massifIdMatrix[ny];
+    if (!row) continue;
+    for (let nx = minX; nx <= maxX; nx++) {
+      const otherId = row[nx];
+      if (!otherId || otherId === massifId) continue;
+      const idxB = indexById.get(otherId);
+      if (idxB !== undefined) union(idxA, idxB);
+    }
+  }
+}
+
+function unifyCloseMassifPalettes(
+  massifs: MountainMassif[],
+  massifIdMatrix: readonly (readonly (string | null)[])[],
+  paletteMatrix: MountainPalette[][],
+  width: number,
+  height: number,
+  radius: number
+): void {
+  const indexById = new Map<string, number>();
+  for (let i = 0; i < massifs.length; i++) {
+    indexById.set(massifs[i]!.id, i);
+  }
+  const parent = Array.from({ length: massifs.length }, (_, i) => i);
+  const findRoot = (idx: number): number => {
+    let cur = idx;
+    while (parent[cur]! !== cur) {
+      parent[cur] = parent[parent[cur]!]!;
+      cur = parent[cur]!;
+    }
+    return cur;
+  };
+  const union = (a: number, b: number): void => {
+    const ra = findRoot(a);
+    const rb = findRoot(b);
+    if (ra === rb) return;
+    if (massifs[ra]!.cellCount >= massifs[rb]!.cellCount) {
+      parent[rb] = ra;
+    } else {
+      parent[ra] = rb;
+    }
+  };
+
+  for (const massif of massifs) {
+    const idxA = indexById.get(massif.id)!;
+    for (const cell of massif.cells) {
+      unionNearbyMassifsForCell(
+        cell,
+        massif.id,
+        idxA,
+        massifIdMatrix,
+        indexById,
+        width,
+        height,
+        radius,
+        union
+      );
+    }
+  }
+
+  for (let i = 0; i < massifs.length; i++) {
+    const rootIdx = findRoot(i);
+    if (rootIdx === i) continue;
+    const dominantPalette = massifs[rootIdx]!.palette;
+    const target = massifs[i]!;
+    if (target.palette === dominantPalette) continue;
+    massifs[i] = { ...target, palette: dominantPalette };
+    for (const cell of target.cells) {
+      paletteMatrix[cell.y]![cell.x] = dominantPalette;
+    }
+  }
 }
 
 /**

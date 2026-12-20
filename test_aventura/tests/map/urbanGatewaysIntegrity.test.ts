@@ -12,7 +12,7 @@
  *   4. Zero Dead-End Route Gateways: Every regional route terminating at a settlement connects to an open gateway.
  */
 
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect } from 'vite-plus/test';
 
 import { generateSettlementLayout } from '../../logic/map/cityLayoutEngine.ts';
 import { generateContinentMap } from '../../logic/map/continentGenerator.ts';

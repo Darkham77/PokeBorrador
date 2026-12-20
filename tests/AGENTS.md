@@ -98,6 +98,7 @@ QA / Automation Engineers.
   4. Fix root cause in `src/` (zero fallbacks) and confirm all 3 test tiers pass cleanly in GREEN across both engines.
 - **Runner**: All tests run under Vite+ (`vp test`). `tests/node/` runs with `environment: 'node'`; `tests/unit/` defaults to `environment: 'node'` and selectively enables JSDOM via `// @vitest-environment jsdom` for component/DOM tests. To validate all changes across the codebase, ALWAYS execute `npm run test`.
 - **Imports**: Use `import { describe, it, vi, beforeAll, beforeEach } from 'vite-plus/test'`. Do NOT import from `vitest` or `node:test`.
+- **Single Test Filter Argument (`run_tests.ts`)**: `scripts/testing/run_tests.ts` forwards only `barePositionals[0]` to Vitest. When targeting multiple specific test files, invoke `npm run test:node -- <file>` once per file rather than passing multiple paths in one command.
 - **@/ aliases**: Fully supported in both environments. No workarounds needed.
 - **Mocks**: Use `vi.fn()`, `vi.spyOn()`, `vi.stubGlobal()`. Never use `node:test`'s `mock` object.
 - Playwright is preferred for E2E browser testing.

@@ -1,7 +1,7 @@
 import path from 'node:path';
 
 import sharp from 'sharp';
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect } from 'vite-plus/test';
 
 import { buildMapBlitInstructions } from '../../logic/map/canvasTileRenderer.ts';
 import { generateContinentMap } from '../../logic/map/continentGenerator.ts';
@@ -9,10 +9,10 @@ import { placeRegionalPOIs } from '../../logic/map/poiPlacementEngine.ts';
 import { generateRouteNetwork } from '../../logic/map/routeNetworkEngine.ts';
 
 describe('Urban Boundary Curbs & Asset Integrity (Phase 2)', () => {
-  it('guarantees poke_fence_picket.png has 100% alpha transparency (no baked-in green background)', async () => {
+  it('guarantees poke_fence_white_h_mid.png has 100% alpha transparency (no baked-in green background)', async () => {
     const assetPath = path.resolve(
       process.cwd(),
-      'test_aventura/assets/canon/props/poke_fence_picket.png'
+      'test_aventura/assets/canon/props/poke_fence_white_h_mid.png'
     );
     const { data, info } = await sharp(assetPath).raw().toBuffer({ resolveWithObject: true });
     expect(info.channels).toBe(4);

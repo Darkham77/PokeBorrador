@@ -9,7 +9,7 @@
  * 5. Minor island rock beacons & unique interior visual landmark.
  */
 
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect } from 'vite-plus/test';
 
 import { generateContinentMap } from '../../logic/map/continentGenerator.ts';
 import { MASSIF_TIER_2_MIN_CELLS } from '../../logic/map/continentMountainEngine.ts';

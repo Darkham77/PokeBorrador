@@ -14,7 +14,7 @@
  * Tested deterministically across 8 distinct seeds (400x400 full scale).
  */
 
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect } from 'vite-plus/test';
 
 import { VIGNETTE_BLUEPRINTS_BY_ID } from '../../logic/map/cityVignetteRegistry.ts';
 import { generatePokemonContinentalWorld } from '../../logic/map/continent/continentalEngine.ts';

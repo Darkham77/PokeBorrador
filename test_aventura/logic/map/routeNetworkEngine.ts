@@ -21,6 +21,10 @@ import type { WaterTerrainKind } from './waterAutotileEngine.ts';
 export { computeOceanGrid };
 import { buildRouteChain } from './routeChainTopology.ts';
 export { buildRouteChain };
+import {
+  applyDeepWaterCellsToContinent,
+  sealCoastalSeaWithMaritimeRocks
+} from './maritimeBarrierEngine.ts';
 import { connectMountainPlateauTrails } from './mountainPlateauTrailEngine.ts';
 import { traceWaterSpansAndBridges } from './routeBridgeTracer.ts';
 import { finalizeRouteGrids } from './routeGridFinalizer.ts';
@@ -47,6 +51,8 @@ export interface ResolvedRouteNetworkResult {
   readonly pathGrid: readonly (readonly boolean[])[];
   readonly bridgeGrid: readonly (readonly boolean[])[];
   readonly portDockBridgeKeys?: ReadonlySet<string>;
+  readonly silenceBridgeKeys?: ReadonlySet<string>;
+  readonly goldenBridgeKeys?: ReadonlySet<string>;
   readonly bridgeShoreLandings?: ReadonlySet<string>;
   readonly maritimeRockObstacles?: readonly MaritimeRockObstacle[];
 }
@@ -425,24 +431,6 @@ export function generateRouteNetwork(
     H
   });
 
-  const entryCaves = nodes.filter((n) => n.isTransitCaveEntry && n.transitPairId);
-  for (const entryCave of entryCaves) {
-    const exitCave = nodes.find(
-      (n) => n.isTransitCaveExit && n.transitPairId === entryCave.transitPairId
-    );
-    if (exitCave) {
-      resolvedEdges.push({
-        id: `transit_warp_${entryCave.id}_${exitCave.id}`,
-        fromNodeId: entryCave.id,
-        toNodeId: exitCave.id,
-        routeType: 'mountain_pass',
-        distance: 0,
-        waypoints: [],
-        isTransitCaveWarp: true
-      });
-    }
-  }
-
   connectMountainPlateauTrails({
     continentMap,
     pathGrid,
@@ -459,6 +447,36 @@ export function generateRouteNetwork(
     W,
     H
   });
+
+  const surfWaypoints: RouteWaypoint[] = [];
+  for (const edge of resolvedEdges) {
+    if (!edge.isWaterCrossing) continue;
+    for (const pt of edge.waypoints) {
+      const t = continentMap.terrainMatrix[pt.y]?.[pt.x];
+      if ((t === 'water' || t === 'water_deep') && !bridgeGrid[pt.y]?.[pt.x]) {
+        surfWaypoints.push(pt);
+      }
+    }
+  }
+  const portZones = nodes
+    .filter((p) => p.type === 'port_dock')
+    .map((p) => ({
+      x: p.gridX,
+      y: p.gridY,
+      width: p.footprint.width,
+      height: p.footprint.height
+    }));
+  const maritimeResult = sealCoastalSeaWithMaritimeRocks({
+    terrainMatrix: continentMap.terrainMatrix,
+    bridgeGrid,
+    surfWaypoints,
+    portZones,
+    maritimeRockObstacles,
+    seed: continentMap.seed,
+    width: W,
+    height: H
+  });
+  applyDeepWaterCellsToContinent(continentMap, maritimeResult.deepWaterCells, bridgeGrid);
 
   return {
     nodes,

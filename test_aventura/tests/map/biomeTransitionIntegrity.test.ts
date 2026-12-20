@@ -10,7 +10,7 @@
  *   5. Coastal beach sand is preserved and does not get corrupted by highland biomes.
  */
 
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect } from 'vite-plus/test';
 
 import {
   resolveMacroBiomeAutotile,

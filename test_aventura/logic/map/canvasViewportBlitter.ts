@@ -10,16 +10,23 @@
 
 import { PERCENT_BASE_MULTIPLIER } from '@/logic/constants/gameplay.ts';
 
-import { CANVAS_RENDERER } from '../../config/canvasRendererConfig.ts';
 import { RGBA_CHANNEL_COUNT } from '../../config/continentWorkerConfig.ts';
 import { CANVAS_TILE_SIZE, STUDIO_MOBILE_BREAKPOINT_PX } from '../../config/studioConstants.ts';
-import type { DirtyTileBounds } from '../../types/map/autotileHealingTypes.ts';
 import { PACKED_BLIT_STRIDE, type PackedMapBlitPayload } from '../../types/map/continentTypes.ts';
-import type { POINode } from '../../types/map/poiTypes.ts';
+import type { POINode, RouteEdge } from '../../types/map/poiTypes.ts';
+import type { MapLayerVisibilityRecord } from '../../types/map/studioEditorTypes.ts';
 import { getImageCache, preloadTileImages } from './canvasImageLoader.ts';
-import { buildMapBlitInstructions } from './canvasTileRenderer.ts';
-import type { ContinentMapResult } from './continentGenerator.ts';
-import type { WildernessLayerResult } from './wildernessVegetationEngine.ts';
+import type { MicroVignette } from './microVignetteEngine.ts';
+import type { OfficialKantoVisualBackdrop } from './officialKantoOrganicFiller.ts';
+import type { WorldNpcPlacement } from './parcelNpcComposer.ts';
+import type { ProgressionObstacle } from './progressionObstacleEngine.ts';
+import type { LedgeRun } from './routeLedgeEngine.ts';
+import type { ResolvedRouteNetworkResult } from './routeNetworkEngine.ts';
+import type {
+  TreePlacement,
+  WildernessLayerResult,
+  WildernessPropPlacement
+} from './wildernessVegetationEngine.ts';
 
 const OCEAN_VOID_FILL_HEX = '#0a1428';
 const FRAME_BLIT_BUDGET_MS = 6;
@@ -188,80 +195,149 @@ export async function renderPackedContinentTilemap(
 export interface DirtyRectRenderLayers {
   readonly pois: readonly POINode[];
   readonly pathGrid: readonly (readonly boolean[])[];
+  readonly manualPathGrid?: readonly (readonly boolean[])[];
   readonly bridgeGrid?: readonly (readonly boolean[])[];
   readonly wilderness?: WildernessLayerResult | null;
+  readonly ledges?: readonly LedgeRun[];
+  readonly progressionObstacles?: readonly ProgressionObstacle[];
+  readonly microVignettes?: readonly MicroVignette[];
+  readonly npcs?: readonly WorldNpcPlacement[];
+  readonly routeNetwork?: ResolvedRouteNetworkResult;
+  readonly layerVisibility?: MapLayerVisibilityRecord;
+  readonly officialRasterImage?: HTMLImageElement | null;
+  readonly isOfficialRasterMode?: boolean;
+  readonly officialPreservationMask?: Uint8Array | null;
+  readonly officialBackdrop?: OfficialKantoVisualBackdrop | null;
+  readonly officialFillerTrees?: readonly TreePlacement[];
+  readonly officialFillerProps?: readonly WildernessPropPlacement[];
+  /** `false` hides the procedural summit boulders (FireRed-faithful plain plateaus). */
+  readonly summitRubble?: boolean;
+}
+
+export interface StudioRenderLayersSource {
+  readonly pois: readonly POINode[];
+  readonly routes: readonly RouteEdge[];
+  readonly pathGrid: readonly (readonly boolean[])[];
+  readonly manualPathGrid: readonly (readonly boolean[])[];
+  readonly bridgeGrid: readonly (readonly boolean[])[];
+  readonly silenceBridgeKeys: ReadonlySet<string>;
+  readonly portDockBridgeKeys: ReadonlySet<string>;
+  readonly maritimeRockObstacles: ResolvedRouteNetworkResult['maritimeRockObstacles'];
+  readonly wilderness: WildernessLayerResult | null;
+  readonly ledges: readonly LedgeRun[];
+  readonly progressionObstacles: readonly ProgressionObstacle[];
+  readonly microVignettes: readonly MicroVignette[];
+  readonly npcs: readonly WorldNpcPlacement[];
+  readonly layerVisibility: MapLayerVisibilityRecord;
+  readonly officialRasterImageUrl?: string | null;
+  readonly officialPreservationMask?: Uint8Array | null;
+  readonly officialBackdrop?: OfficialKantoVisualBackdrop | null;
+  readonly officialFillerTrees?: readonly TreePlacement[];
+  readonly officialFillerProps?: readonly WildernessPropPlacement[];
 }
 
 /**
- * Re-renders only a clipped dirty tile rectangle using the canonical 6-layer map blitter
- * with deep ocean background fill (#0a1428), avoiding transparent black artifacts or broken trees.
+ * Builds a DirtyRectRenderLayers snapshot from Continent Studio store state
+ * shared across both RegionalContinentStudioView and AdventureWorldCanvas.
  */
-export async function renderRegionalContinentDirtyRect(
-  canvas: HTMLCanvasElement,
-  continent: ContinentMapResult,
-  dirtyBounds: DirtyTileBounds,
-  layers: DirtyRectRenderLayers
-): Promise<void> {
-  const ctx = canvas.getContext('2d');
-  if (!ctx) return;
+export function buildStudioRenderLayers(
+  source: StudioRenderLayersSource,
+  officialRasterLoader?: OfficialRasterImageLoader
+): DirtyRectRenderLayers {
+  const rasterUrl = source.officialRasterImageUrl ?? null;
+  return {
+    pois: source.pois,
+    pathGrid: source.pathGrid,
+    manualPathGrid: source.manualPathGrid,
+    bridgeGrid: source.bridgeGrid,
+    wilderness: source.wilderness,
+    ledges: source.ledges,
+    progressionObstacles: source.progressionObstacles,
+    microVignettes: source.microVignettes,
+    npcs: source.npcs,
+    routeNetwork: {
+      nodes: source.pois,
+      edges: source.routes,
+      pathGrid: source.pathGrid,
+      bridgeGrid: source.bridgeGrid,
+      silenceBridgeKeys: source.silenceBridgeKeys,
+      portDockBridgeKeys: source.portDockBridgeKeys,
+      maritimeRockObstacles: source.maritimeRockObstacles
+    },
+    layerVisibility: source.layerVisibility,
+    ...(officialRasterLoader
+      ? {
+          officialRasterImage: officialRasterLoader.getImage(rasterUrl),
+          isOfficialRasterMode: Boolean(rasterUrl),
+          officialPreservationMask: source.officialPreservationMask ?? null,
+          officialBackdrop: source.officialBackdrop ?? null,
+          officialFillerTrees: source.officialFillerTrees,
+          officialFillerProps: source.officialFillerProps
+        }
+      : {})
+  };
+}
 
-  const minX = Math.max(0, dirtyBounds.minX);
-  const minY = Math.max(0, dirtyBounds.minY);
-  const maxX = Math.min(continent.width - 1, dirtyBounds.maxX);
-  const maxY = Math.min(continent.height - 1, dirtyBounds.maxY);
-  if (minX > maxX || minY > maxY) return;
+export interface OfficialRasterImageLoader {
+  getImage(url: string | null): HTMLImageElement | null;
+  loadUrl(url: string | null): void;
+  clear(): void;
+}
 
-  const logicalW = continent.width * CANVAS_TILE_SIZE;
-  const logicalH = continent.height * CANVAS_TILE_SIZE;
-  const scaleX = canvas.width > 0 && logicalW > 0 ? canvas.width / logicalW : FULL_BACKING_SCALE;
-  const scaleY = canvas.height > 0 && logicalH > 0 ? canvas.height / logicalH : FULL_BACKING_SCALE;
+/**
+ * Shared token-guarded async HTMLImageElement loader for the official FireRed Kanto raster,
+ * reused identically by AdventureWorldCanvas and RegionalContinentStudioView.
+ */
+export function createOfficialRasterImageLoader(onReady: () => void): OfficialRasterImageLoader {
+  let currentImage: HTMLImageElement | null = null;
+  let loadedUrl: string | null = null;
+  let loadToken = 0;
 
-  const clipX = minX * CANVAS_TILE_SIZE;
-  const clipY = minY * CANVAS_TILE_SIZE;
-  const clipW = (maxX - minX + 1) * CANVAS_TILE_SIZE;
-  const clipH = (maxY - minY + 1) * CANVAS_TILE_SIZE;
+  return {
+    getImage(url: string | null): HTMLImageElement | null {
+      return url && loadedUrl === url ? currentImage : null;
+    },
+    loadUrl(url: string | null): void {
+      loadToken += 1;
+      const token = loadToken;
 
-  const { instructions, uniqueFilenames } = buildMapBlitInstructions(
-    continent,
-    layers.pois,
-    layers.pathGrid,
-    layers.bridgeGrid,
-    layers.wilderness
-  );
+      if (!url || typeof Image === 'undefined') {
+        currentImage = null;
+        loadedUrl = null;
+        return;
+      }
 
-  await preloadTileImages(uniqueFilenames);
+      if (
+        loadedUrl === url &&
+        currentImage &&
+        currentImage.complete &&
+        currentImage.naturalWidth > 0
+      ) {
+        return;
+      }
 
-  const pad = CANVAS_RENDERER.VIEWPORT_CULL_PADDING_PX;
-  const cullMinX = clipX - pad;
-  const cullMinY = clipY - pad;
-  const cullMaxX = clipX + clipW + pad;
-  const cullMaxY = clipY + clipH + pad;
+      currentImage = null;
+      loadedUrl = null;
 
-  ctx.save();
-  ctx.setTransform(scaleX, 0, 0, scaleY, 0, 0);
-  ctx.imageSmoothingEnabled = false;
-  ctx.beginPath();
-  ctx.rect(clipX, clipY, clipW, clipH);
-  ctx.clip();
-
-  ctx.fillStyle = OCEAN_VOID_FILL_HEX;
-  ctx.fillRect(clipX, clipY, clipW, clipH);
-
-  for (let i = 0; i < instructions.length; i++) {
-    const inst = instructions[i]!;
-    if (
-      inst.px + pad < cullMinX ||
-      inst.px > cullMaxX ||
-      inst.py + pad < cullMinY ||
-      inst.py > cullMaxY
-    ) {
-      continue;
+      const img = new Image();
+      img.decoding = 'async';
+      img.onload = (): void => {
+        if (token !== loadToken) return;
+        currentImage = img;
+        loadedUrl = url;
+        onReady();
+      };
+      img.onerror = (): void => {
+        if (token !== loadToken) return;
+        currentImage = null;
+        loadedUrl = null;
+      };
+      img.src = url;
+    },
+    clear(): void {
+      loadToken += 1;
+      currentImage = null;
+      loadedUrl = null;
     }
-    const img = getImageCache().get(inst.filename);
-    if (img) {
-      ctx.drawImage(img, inst.px, inst.py);
-    }
-  }
-
-  ctx.restore();
+  };
 }

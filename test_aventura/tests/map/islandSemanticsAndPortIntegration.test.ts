@@ -9,7 +9,7 @@
  * 5. Route gate clearance: >= 2 tiles from water/bridges, flat elevation 0 doorways.
  */
 
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect } from 'vite-plus/test';
 
 import { generatePokemonContinentalWorld } from '../../logic/map/continent/continentalEngine.ts';
 import { clusterMountainMassifs } from '../../logic/map/geologicalClusterEngine.ts';
@@ -156,9 +156,9 @@ describe('islandSemanticsAndPortIntegration (Tier 1 Architecture Verification)',
               p.gridY <= island.bounds.maxY
           );
 
-          // An islet must not have buildingFile === 'poke_signpost.png' as its primary landmark
+          // An islet must not have buildingFile === 'poke_signpost_wood_small.png' as its primary landmark
           for (const poi of islandPois) {
-            expect(poi.buildingFile).not.toBe('poke_signpost.png');
+            expect(poi.buildingFile).not.toBe('poke_signpost_wood_small.png');
           }
         }
       }

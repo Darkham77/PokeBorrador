@@ -24,4 +24,5 @@ Game Prototyping / Adventure Suite.
 
 ## Child DOX Index
 
+- [adventure/AGENTS.md](./adventure/AGENTS.md): Playable adventure data catalogs (trainer skins SSoT).
 - [map/AGENTS.md](./map/AGENTS.md): Canonical assets manifest and Johto map data definitions.

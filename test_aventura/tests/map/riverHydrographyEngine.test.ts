@@ -4,7 +4,7 @@
  * TIER 1 TESTS FOR RIVER HYDROGRAPHY ENGINE
  */
 
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect } from 'vite-plus/test';
 
 import {
   carveOrganicLake,

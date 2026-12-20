@@ -11,7 +11,7 @@
  *   5. Zero overlapping buildings and zero 0-clearance touches across all 8 Gym cities and the League.
  */
 
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect } from 'vite-plus/test';
 
 import { generateContinentMap } from '../../logic/map/continentGenerator.ts';
 import { placeRegionalPOIs } from '../../logic/map/poiPlacementEngine.ts';
@@ -60,7 +60,7 @@ describe('regionalLeagueAndGyms', () => {
         // Each gym city has at most 1 gym
         expect(gyms).toHaveLength(1);
         // Gym prefab must be canonical (gym_gold or gym)
-        expect(['gym_gold.png', 'gym.png']).toContain(gyms[0]!.prefabFile);
+        expect(['gym.png', 'gym.png']).toContain(gyms[0]!.prefabFile);
       }
     }
 
@@ -109,7 +109,7 @@ describe('regionalLeagueAndGyms', () => {
     expect(layout.pavedPlazaCells).toHaveLength(0);
 
     // Zero hardcoded checkpoint gates on Meseta Añil (procedural gates placed along routes)
-    const gate = layout.buildings.find((b) => b.prefabFile === 'poke_league_checkpoint_gate.png');
+    const gate = layout.buildings.find((b) => b.prefabFile === 'gatehouse_route.png');
     expect(gate).toBeUndefined();
   });
 

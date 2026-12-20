@@ -475,17 +475,3 @@ export function getStructureTemplatesByTheme(theme: StructureTheme): readonly St
     (s) => s.theme === theme || s.theme === 'universal'
   );
 }
-
-/**
- * Registers a new structure template dynamically.
- */
-export function registerStructureTemplate(template: StructureTemplate): void {
-  STRUCTURE_TEMPLATES[template.id] = template;
-}
-
-/**
- * Retrieves all registered structure templates as an array.
- */
-export function getAllStructureTemplates(): readonly StructureTemplate[] {
-  return Object.values(STRUCTURE_TEMPLATES);
-}

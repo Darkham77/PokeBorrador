@@ -13,8 +13,9 @@ Game Prototyping / Adventure Suite.
 
 ## Key Files
 
-- [`gridBfsUtils.ts`](./gridBfsUtils.ts): Multi-source 2D grid BFS distance field calculation helper.
-- [`svgCoordinateUtils.ts`](./svgCoordinateUtils.ts): Coordinate transformations, bounding calculations, and viewport wheel zoom math for SVG viewports.
+- [`gridBfsUtils.ts`](./gridBfsUtils.ts): Multi-source 2D grid BFS distance field helpers (`seedGridDistanceField`, `computeGridDistanceField`, `floodFillGrid`, `wouldExceedStraightCardinalRun`).
+- [`gridGeometryUtils.ts`](./gridGeometryUtils.ts): Brush kernel offsets (`square`/`circle`), Bresenham line rasterization, dirty bounds clamping/expansion/merging, sparse-row grid width resolution, and size-to-radius helpers.
+- [`svgCoordinateUtils.ts`](./svgCoordinateUtils.ts): Coordinate transformations, bounding calculations, cursor/center-anchored zoom math (`computeViewportWheelZoom`, `computeAnchoredViewportZoom`), and anti-black-screen pan clamping (`clampViewportPan`) for studio viewports.
 
 ## Work Guidance
 

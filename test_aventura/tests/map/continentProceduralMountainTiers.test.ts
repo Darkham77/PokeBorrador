@@ -11,7 +11,7 @@
  *   4. Stair traversal: Placed stairs connect across all active tiers (1->0, 2->1, 3->2, etc.) and remain walkable.
  */
 
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect } from 'vite-plus/test';
 
 import { generateContinentMap } from '../../logic/map/continentGenerator.ts';
 

@@ -9,7 +9,7 @@
  *   3. Targeted incident A* rerouting on POI drag-and-drop (updates ONLY incident edges).
  */
 
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect } from 'vite-plus/test';
 
 import { buildZeroCopyPreviewBuffer } from '../../logic/map/canvasTileRenderer.ts';
 import {

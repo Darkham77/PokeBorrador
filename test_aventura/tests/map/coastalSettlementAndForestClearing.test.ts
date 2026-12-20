@@ -12,7 +12,7 @@
  *   4. Viridian Forest Canopy Clearance: tree_viridian_forest 6-tile bounding box never invades pathGrid.
  */
 
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect } from 'vite-plus/test';
 
 import { buildMapBlitInstructions, CANVAS_TILE_SIZE } from '../../logic/map/canvasTileRenderer.ts';
 import { generateSettlementLayout } from '../../logic/map/cityLayoutEngine.ts';
@@ -281,7 +281,7 @@ describe('coastalSettlementAndForestClearing', () => {
     );
 
     const viridianTrees = instructions.filter(
-      (inst: { filename: string }) => inst.filename === 'tree_viridian_forest.png'
+      (inst: { filename: string }) => inst.filename === 'poke_tree_oak_clean.png'
     );
 
     expect(viridianTrees.length).toBeGreaterThan(0);

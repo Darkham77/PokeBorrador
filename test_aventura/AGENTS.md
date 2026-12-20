@@ -12,10 +12,11 @@ Game Mechanics / World Exploration Prototyping.
 - **Zero Production Intrusion**: Modules in `src/` MUST NOT import prototypes or assets directly from `test_aventura/`. Access is strictly restricted to developer tooling via the internal debug panel (`LocalDebugPanel.vue`).
 - **Encapsulated Assets Namespace**: Tiles, sprites, and prefabs used by this suite reside exclusively in `test_aventura/assets/` to ensure zero contamination of `public/assets/` or `_raw-assets/`.
 - **Documentation Preservation**: Design documents located here record exploratory architectural models for the Kanto/Johto world graph.
+- **BFS Seed-Marking Invariant (`floodFillGrid`)**: `floodFillGrid` (`test_aventura/logic/utils/gridBfsUtils.ts`) marks only neighbors `(nx, ny)` as visited, not initial seed cells. Callers such as `computeOceanMask` MUST mark each border seed `visited[y][x] = true` (guarded against duplicates) before invoking `floodFillGrid`.
 
 ## Key Files
 
-- [`App.vue`](./App.vue): Multitool Hub and top navigation bar for the 5 sandbox tools.
+- [`App.vue`](./App.vue): Multitool Hub and top navigation bar for the 4 sandbox tools.
 - [`main.ts`](./main.ts): Application bootstrap mounting Pinia and memory router.
 
 ## Work Guidance
@@ -41,4 +42,4 @@ Game Mechanics / World Exploration Prototyping.
 - [styles/AGENTS.md](./styles/AGENTS.md): Scoped CSS animation keyframes and styles.
 - [tests/AGENTS.md](./tests/AGENTS.md): Algorithmic unit tests for autotiling and generation mechanics.
 - [types/AGENTS.md](./types/AGENTS.md): TypeScript contracts and domain models for maps.
-- [views/AGENTS.md](./views/AGENTS.md): Top-level views and editor pages for the 5 suite tools.
+- [views/AGENTS.md](./views/AGENTS.md): Top-level views and editor pages for the 4 suite tools.

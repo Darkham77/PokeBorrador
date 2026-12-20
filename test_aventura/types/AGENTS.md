@@ -24,4 +24,5 @@ Game Prototyping / Adventure Suite.
 
 ## Child DOX Index
 
+- [adventure/AGENTS.md](./adventure/AGENTS.md): Domain contracts for generated continent adventure navigation and building hotspots.
 - [map/AGENTS.md](./map/AGENTS.md): Continental, regional, and procedural map domain type contracts.

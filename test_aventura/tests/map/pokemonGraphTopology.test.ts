@@ -17,7 +17,7 @@
  *  11. Wormhole tunnels (when spawned) connect nodes >= 4 hops apart.
  */
 
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect } from 'vite-plus/test';
 
 import {
   generatePokemonTopology,

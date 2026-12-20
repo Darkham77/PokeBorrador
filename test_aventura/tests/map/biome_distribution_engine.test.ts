@@ -4,7 +4,7 @@
  * Tier 1 Unit Test: Validates SimplexNoise 2D, FBM, and BiomeDistributionEngine.
  */
 
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect } from 'vite-plus/test';
 
 import { computeBiomeDistribution } from '../../logic/map/biomeDistributionEngine.ts';
 import { SimplexNoise, fbm2DNormalized } from '../../logic/map/noise/simplexNoise.ts';

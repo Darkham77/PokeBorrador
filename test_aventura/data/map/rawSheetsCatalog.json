@@ -1,0 +1,2928 @@
+[
+  {
+    "id": "firered_altering_cave",
+    "gameGroup": "firered_leafgreen",
+    "filename": "firered_altering_cave.png",
+    "relativePath": "raw/firered_leafgreen/firered_altering_cave.png",
+    "label": "Altering Cave",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "firered_animated_tiles",
+    "gameGroup": "firered_leafgreen",
+    "filename": "firered_animated_tiles.png",
+    "relativePath": "raw/firered_leafgreen/firered_animated_tiles.png",
+    "label": "Animated Tiles",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "firered_berry_forest",
+    "gameGroup": "firered_leafgreen",
+    "filename": "firered_berry_forest.png",
+    "relativePath": "raw/firered_leafgreen/firered_berry_forest.png",
+    "label": "Berry Forest",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "firered_bills_house",
+    "gameGroup": "firered_leafgreen",
+    "filename": "firered_bills_house.png",
+    "relativePath": "raw/firered_leafgreen/firered_bills_house.png",
+    "label": "Bills House",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "firered_birth_island",
+    "gameGroup": "firered_leafgreen",
+    "filename": "firered_birth_island.png",
+    "relativePath": "raw/firered_leafgreen/firered_birth_island.png",
+    "label": "Birth Island",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "firered_bond_bridge",
+    "gameGroup": "firered_leafgreen",
+    "filename": "firered_bond_bridge.png",
+    "relativePath": "raw/firered_leafgreen/firered_bond_bridge.png",
+    "label": "Bond Bridge",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "firered_buildings",
+    "gameGroup": "firered_leafgreen",
+    "filename": "firered_buildings.png",
+    "relativePath": "raw/firered_leafgreen/firered_buildings.png",
+    "label": "Buildings",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "firered_canyon_entrance",
+    "gameGroup": "firered_leafgreen",
+    "filename": "firered_canyon_entrance.png",
+    "relativePath": "raw/firered_leafgreen/firered_canyon_entrance.png",
+    "label": "Canyon Entrance",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "firered_cape_brink",
+    "gameGroup": "firered_leafgreen",
+    "filename": "firered_cape_brink.png",
+    "relativePath": "raw/firered_leafgreen/firered_cape_brink.png",
+    "label": "Cape Brink",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "firered_celadon_city",
+    "gameGroup": "firered_leafgreen",
+    "filename": "firered_celadon_city.png",
+    "relativePath": "raw/firered_leafgreen/firered_celadon_city.png",
+    "label": "Celadon City",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "firered_celadon_department_store",
+    "gameGroup": "firered_leafgreen",
+    "filename": "firered_celadon_department_store.png",
+    "relativePath": "raw/firered_leafgreen/firered_celadon_department_store.png",
+    "label": "Celadon Department Store",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "firered_cerulean_cave",
+    "gameGroup": "firered_leafgreen",
+    "filename": "firered_cerulean_cave.png",
+    "relativePath": "raw/firered_leafgreen/firered_cerulean_cave.png",
+    "label": "Cerulean Cave",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "firered_cerulean_city",
+    "gameGroup": "firered_leafgreen",
+    "filename": "firered_cerulean_city.png",
+    "relativePath": "raw/firered_leafgreen/firered_cerulean_city.png",
+    "label": "Cerulean City",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "firered_cinnabar_island",
+    "gameGroup": "firered_leafgreen",
+    "filename": "firered_cinnabar_island.png",
+    "relativePath": "raw/firered_leafgreen/firered_cinnabar_island.png",
+    "label": "Cinnabar Island",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "firered_digletts_cave",
+    "gameGroup": "firered_leafgreen",
+    "filename": "firered_digletts_cave.png",
+    "relativePath": "raw/firered_leafgreen/firered_digletts_cave.png",
+    "label": "Digletts Cave",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "firered_dotted_hole",
+    "gameGroup": "firered_leafgreen",
+    "filename": "firered_dotted_hole.png",
+    "relativePath": "raw/firered_leafgreen/firered_dotted_hole.png",
+    "label": "Dotted Hole",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "firered_ember_spa",
+    "gameGroup": "firered_leafgreen",
+    "filename": "firered_ember_spa.png",
+    "relativePath": "raw/firered_leafgreen/firered_ember_spa.png",
+    "label": "Ember Spa",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "firered_five_island_meadow",
+    "gameGroup": "firered_leafgreen",
+    "filename": "firered_five_island_meadow.png",
+    "relativePath": "raw/firered_leafgreen/firered_five_island_meadow.png",
+    "label": "Five Island Meadow",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "firered_five_island",
+    "gameGroup": "firered_leafgreen",
+    "filename": "firered_five_island.png",
+    "relativePath": "raw/firered_leafgreen/firered_five_island.png",
+    "label": "Five Island",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "firered_four_island",
+    "gameGroup": "firered_leafgreen",
+    "filename": "firered_four_island.png",
+    "relativePath": "raw/firered_leafgreen/firered_four_island.png",
+    "label": "Four Island",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "firered_fuchsia_city",
+    "gameGroup": "firered_leafgreen",
+    "filename": "firered_fuchsia_city.png",
+    "relativePath": "raw/firered_leafgreen/firered_fuchsia_city.png",
+    "label": "Fuchsia City",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 8,
+      "marginY": 24,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "firered_green_path",
+    "gameGroup": "firered_leafgreen",
+    "filename": "firered_green_path.png",
+    "relativePath": "raw/firered_leafgreen/firered_green_path.png",
+    "label": "Green Path",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "firered_icefall_cave",
+    "gameGroup": "firered_leafgreen",
+    "filename": "firered_icefall_cave.png",
+    "relativePath": "raw/firered_leafgreen/firered_icefall_cave.png",
+    "label": "Icefall Cave",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "firered_indigo_plateau",
+    "gameGroup": "firered_leafgreen",
+    "filename": "firered_indigo_plateau.png",
+    "relativePath": "raw/firered_leafgreen/firered_indigo_plateau.png",
+    "label": "Indigo Plateau",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "firered_kindle_road",
+    "gameGroup": "firered_leafgreen",
+    "filename": "firered_kindle_road.png",
+    "relativePath": "raw/firered_leafgreen/firered_kindle_road.png",
+    "label": "Kindle Road",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "firered_lavender_town",
+    "gameGroup": "firered_leafgreen",
+    "filename": "firered_lavender_town.png",
+    "relativePath": "raw/firered_leafgreen/firered_lavender_town.png",
+    "label": "Lavender Town",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "firered_link_rooms",
+    "gameGroup": "firered_leafgreen",
+    "filename": "firered_link_rooms.png",
+    "relativePath": "raw/firered_leafgreen/firered_link_rooms.png",
+    "label": "Link Rooms",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "firered_lost_cave",
+    "gameGroup": "firered_leafgreen",
+    "filename": "firered_lost_cave.png",
+    "relativePath": "raw/firered_leafgreen/firered_lost_cave.png",
+    "label": "Lost Cave",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "firered_memorial_pillar",
+    "gameGroup": "firered_leafgreen",
+    "filename": "firered_memorial_pillar.png",
+    "relativePath": "raw/firered_leafgreen/firered_memorial_pillar.png",
+    "label": "Memorial Pillar",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "firered_mt_ember",
+    "gameGroup": "firered_leafgreen",
+    "filename": "firered_mt_ember.png",
+    "relativePath": "raw/firered_leafgreen/firered_mt_ember.png",
+    "label": "Mt Ember",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "firered_mt_moon",
+    "gameGroup": "firered_leafgreen",
+    "filename": "firered_mt_moon.png",
+    "relativePath": "raw/firered_leafgreen/firered_mt_moon.png",
+    "label": "Mt Moon",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "firered_navel_rock",
+    "gameGroup": "firered_leafgreen",
+    "filename": "firered_navel_rock.png",
+    "relativePath": "raw/firered_leafgreen/firered_navel_rock.png",
+    "label": "Navel Rock",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "firered_one_island",
+    "gameGroup": "firered_leafgreen",
+    "filename": "firered_one_island.png",
+    "relativePath": "raw/firered_leafgreen/firered_one_island.png",
+    "label": "One Island",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "firered_outcast_island",
+    "gameGroup": "firered_leafgreen",
+    "filename": "firered_outcast_island.png",
+    "relativePath": "raw/firered_leafgreen/firered_outcast_island.png",
+    "label": "Outcast Island",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "firered_pallet_town_witness",
+    "gameGroup": "firered_leafgreen",
+    "filename": "firered_pallet_town_witness.png",
+    "relativePath": "raw/firered_leafgreen/firered_pallet_town_witness.png",
+    "label": "Pallet Town Witness",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "firered_pallet_town",
+    "gameGroup": "firered_leafgreen",
+    "filename": "firered_pallet_town.png",
+    "relativePath": "raw/firered_leafgreen/firered_pallet_town.png",
+    "label": "Pallet Town",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 8,
+      "marginY": 24,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "firered_pattern_bush",
+    "gameGroup": "firered_leafgreen",
+    "filename": "firered_pattern_bush.png",
+    "relativePath": "raw/firered_leafgreen/firered_pattern_bush.png",
+    "label": "Pattern Bush",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "firered_pewter_city",
+    "gameGroup": "firered_leafgreen",
+    "filename": "firered_pewter_city.png",
+    "relativePath": "raw/firered_leafgreen/firered_pewter_city.png",
+    "label": "Pewter City",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 8,
+      "marginY": 24,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "firered_pok_mon_center_mart",
+    "gameGroup": "firered_leafgreen",
+    "filename": "firered_pok_mon_center_mart.png",
+    "relativePath": "raw/firered_leafgreen/firered_pok_mon_center_mart.png",
+    "label": "Pok Mon Center Mart",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "firered_pok_mon_mansion",
+    "gameGroup": "firered_leafgreen",
+    "filename": "firered_pok_mon_mansion.png",
+    "relativePath": "raw/firered_leafgreen/firered_pok_mon_mansion.png",
+    "label": "Pok Mon Mansion",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "firered_pok_mon_tower",
+    "gameGroup": "firered_leafgreen",
+    "filename": "firered_pok_mon_tower.png",
+    "relativePath": "raw/firered_leafgreen/firered_pok_mon_tower.png",
+    "label": "Pok Mon Tower",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "firered_power_plant",
+    "gameGroup": "firered_leafgreen",
+    "filename": "firered_power_plant.png",
+    "relativePath": "raw/firered_leafgreen/firered_power_plant.png",
+    "label": "Power Plant",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "firered_resort_gorgeous",
+    "gameGroup": "firered_leafgreen",
+    "filename": "firered_resort_gorgeous.png",
+    "relativePath": "raw/firered_leafgreen/firered_resort_gorgeous.png",
+    "label": "Resort Gorgeous",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "firered_rock_tunnel",
+    "gameGroup": "firered_leafgreen",
+    "filename": "firered_rock_tunnel.png",
+    "relativePath": "raw/firered_leafgreen/firered_rock_tunnel.png",
+    "label": "Rock Tunnel",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "firered_rocket_game_corner",
+    "gameGroup": "firered_leafgreen",
+    "filename": "firered_rocket_game_corner.png",
+    "relativePath": "raw/firered_leafgreen/firered_rocket_game_corner.png",
+    "label": "Rocket Game Corner",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "firered_rocket_hideout",
+    "gameGroup": "firered_leafgreen",
+    "filename": "firered_rocket_hideout.png",
+    "relativePath": "raw/firered_leafgreen/firered_rocket_hideout.png",
+    "label": "Rocket Hideout",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "firered_rocket_warehouse",
+    "gameGroup": "firered_leafgreen",
+    "filename": "firered_rocket_warehouse.png",
+    "relativePath": "raw/firered_leafgreen/firered_rocket_warehouse.png",
+    "label": "Rocket Warehouse",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "firered_route_01",
+    "gameGroup": "firered_leafgreen",
+    "filename": "firered_route_01.png",
+    "relativePath": "raw/firered_leafgreen/firered_route_01.png",
+    "label": "Route 01",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "firered_route_02",
+    "gameGroup": "firered_leafgreen",
+    "filename": "firered_route_02.png",
+    "relativePath": "raw/firered_leafgreen/firered_route_02.png",
+    "label": "Route 02",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "firered_route_03",
+    "gameGroup": "firered_leafgreen",
+    "filename": "firered_route_03.png",
+    "relativePath": "raw/firered_leafgreen/firered_route_03.png",
+    "label": "Route 03",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "firered_route_04",
+    "gameGroup": "firered_leafgreen",
+    "filename": "firered_route_04.png",
+    "relativePath": "raw/firered_leafgreen/firered_route_04.png",
+    "label": "Route 04",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "firered_route_05",
+    "gameGroup": "firered_leafgreen",
+    "filename": "firered_route_05.png",
+    "relativePath": "raw/firered_leafgreen/firered_route_05.png",
+    "label": "Route 05",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "firered_route_06",
+    "gameGroup": "firered_leafgreen",
+    "filename": "firered_route_06.png",
+    "relativePath": "raw/firered_leafgreen/firered_route_06.png",
+    "label": "Route 06",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "firered_route_07",
+    "gameGroup": "firered_leafgreen",
+    "filename": "firered_route_07.png",
+    "relativePath": "raw/firered_leafgreen/firered_route_07.png",
+    "label": "Route 07",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "firered_route_08",
+    "gameGroup": "firered_leafgreen",
+    "filename": "firered_route_08.png",
+    "relativePath": "raw/firered_leafgreen/firered_route_08.png",
+    "label": "Route 08",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "firered_route_09",
+    "gameGroup": "firered_leafgreen",
+    "filename": "firered_route_09.png",
+    "relativePath": "raw/firered_leafgreen/firered_route_09.png",
+    "label": "Route 09",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "firered_route_10",
+    "gameGroup": "firered_leafgreen",
+    "filename": "firered_route_10.png",
+    "relativePath": "raw/firered_leafgreen/firered_route_10.png",
+    "label": "Route 10",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "firered_route_11",
+    "gameGroup": "firered_leafgreen",
+    "filename": "firered_route_11.png",
+    "relativePath": "raw/firered_leafgreen/firered_route_11.png",
+    "label": "Route 11",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "firered_route_12",
+    "gameGroup": "firered_leafgreen",
+    "filename": "firered_route_12.png",
+    "relativePath": "raw/firered_leafgreen/firered_route_12.png",
+    "label": "Route 12",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "firered_route_13",
+    "gameGroup": "firered_leafgreen",
+    "filename": "firered_route_13.png",
+    "relativePath": "raw/firered_leafgreen/firered_route_13.png",
+    "label": "Route 13",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "firered_route_14",
+    "gameGroup": "firered_leafgreen",
+    "filename": "firered_route_14.png",
+    "relativePath": "raw/firered_leafgreen/firered_route_14.png",
+    "label": "Route 14",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "firered_route_15",
+    "gameGroup": "firered_leafgreen",
+    "filename": "firered_route_15.png",
+    "relativePath": "raw/firered_leafgreen/firered_route_15.png",
+    "label": "Route 15",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "firered_route_16",
+    "gameGroup": "firered_leafgreen",
+    "filename": "firered_route_16.png",
+    "relativePath": "raw/firered_leafgreen/firered_route_16.png",
+    "label": "Route 16",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "firered_route_17",
+    "gameGroup": "firered_leafgreen",
+    "filename": "firered_route_17.png",
+    "relativePath": "raw/firered_leafgreen/firered_route_17.png",
+    "label": "Route 17",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "firered_route_18",
+    "gameGroup": "firered_leafgreen",
+    "filename": "firered_route_18.png",
+    "relativePath": "raw/firered_leafgreen/firered_route_18.png",
+    "label": "Route 18",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "firered_route_19",
+    "gameGroup": "firered_leafgreen",
+    "filename": "firered_route_19.png",
+    "relativePath": "raw/firered_leafgreen/firered_route_19.png",
+    "label": "Route 19",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "firered_route_20",
+    "gameGroup": "firered_leafgreen",
+    "filename": "firered_route_20.png",
+    "relativePath": "raw/firered_leafgreen/firered_route_20.png",
+    "label": "Route 20",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "firered_route_21",
+    "gameGroup": "firered_leafgreen",
+    "filename": "firered_route_21.png",
+    "relativePath": "raw/firered_leafgreen/firered_route_21.png",
+    "label": "Route 21",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "firered_route_22",
+    "gameGroup": "firered_leafgreen",
+    "filename": "firered_route_22.png",
+    "relativePath": "raw/firered_leafgreen/firered_route_22.png",
+    "label": "Route 22",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "firered_route_23",
+    "gameGroup": "firered_leafgreen",
+    "filename": "firered_route_23.png",
+    "relativePath": "raw/firered_leafgreen/firered_route_23.png",
+    "label": "Route 23",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "firered_route_24",
+    "gameGroup": "firered_leafgreen",
+    "filename": "firered_route_24.png",
+    "relativePath": "raw/firered_leafgreen/firered_route_24.png",
+    "label": "Route 24",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "firered_route_25",
+    "gameGroup": "firered_leafgreen",
+    "filename": "firered_route_25.png",
+    "relativePath": "raw/firered_leafgreen/firered_route_25.png",
+    "label": "Route 25",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "firered_ruin_valley",
+    "gameGroup": "firered_leafgreen",
+    "filename": "firered_ruin_valley.png",
+    "relativePath": "raw/firered_leafgreen/firered_ruin_valley.png",
+    "label": "Ruin Valley",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "firered_s_s_anne",
+    "gameGroup": "firered_leafgreen",
+    "filename": "firered_s_s_anne.png",
+    "relativePath": "raw/firered_leafgreen/firered_s_s_anne.png",
+    "label": "S S Anne",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "firered_safari_zone",
+    "gameGroup": "firered_leafgreen",
+    "filename": "firered_safari_zone.png",
+    "relativePath": "raw/firered_leafgreen/firered_safari_zone.png",
+    "label": "Safari Zone",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "firered_saffron_city",
+    "gameGroup": "firered_leafgreen",
+    "filename": "firered_saffron_city.png",
+    "relativePath": "raw/firered_leafgreen/firered_saffron_city.png",
+    "label": "Saffron City",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "firered_seafoam_islands",
+    "gameGroup": "firered_leafgreen",
+    "filename": "firered_seafoam_islands.png",
+    "relativePath": "raw/firered_leafgreen/firered_seafoam_islands.png",
+    "label": "Seafoam Islands",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "firered_seagallop_ferry",
+    "gameGroup": "firered_leafgreen",
+    "filename": "firered_seagallop_ferry.png",
+    "relativePath": "raw/firered_leafgreen/firered_seagallop_ferry.png",
+    "label": "Seagallop Ferry",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "firered_sevault_canyon",
+    "gameGroup": "firered_leafgreen",
+    "filename": "firered_sevault_canyon.png",
+    "relativePath": "raw/firered_leafgreen/firered_sevault_canyon.png",
+    "label": "Sevault Canyon",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "firered_seven_island",
+    "gameGroup": "firered_leafgreen",
+    "filename": "firered_seven_island.png",
+    "relativePath": "raw/firered_leafgreen/firered_seven_island.png",
+    "label": "Seven Island",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "firered_silph_co",
+    "gameGroup": "firered_leafgreen",
+    "filename": "firered_silph_co.png",
+    "relativePath": "raw/firered_leafgreen/firered_silph_co.png",
+    "label": "Silph Co",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "firered_six_island",
+    "gameGroup": "firered_leafgreen",
+    "filename": "firered_six_island.png",
+    "relativePath": "raw/firered_leafgreen/firered_six_island.png",
+    "label": "Six Island",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "firered_tanoby_key",
+    "gameGroup": "firered_leafgreen",
+    "filename": "firered_tanoby_key.png",
+    "relativePath": "raw/firered_leafgreen/firered_tanoby_key.png",
+    "label": "Tanoby Key",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "firered_tanoby_ruins",
+    "gameGroup": "firered_leafgreen",
+    "filename": "firered_tanoby_ruins.png",
+    "relativePath": "raw/firered_leafgreen/firered_tanoby_ruins.png",
+    "label": "Tanoby Ruins",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "firered_three_island_path",
+    "gameGroup": "firered_leafgreen",
+    "filename": "firered_three_island_path.png",
+    "relativePath": "raw/firered_leafgreen/firered_three_island_path.png",
+    "label": "Three Island Path",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "firered_three_island_port",
+    "gameGroup": "firered_leafgreen",
+    "filename": "firered_three_island_port.png",
+    "relativePath": "raw/firered_leafgreen/firered_three_island_port.png",
+    "label": "Three Island Port",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "firered_three_island",
+    "gameGroup": "firered_leafgreen",
+    "filename": "firered_three_island.png",
+    "relativePath": "raw/firered_leafgreen/firered_three_island.png",
+    "label": "Three Island",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "firered_tileset_1",
+    "gameGroup": "firered_leafgreen",
+    "filename": "firered_tileset_1.png",
+    "relativePath": "raw/firered_leafgreen/firered_tileset_1.png",
+    "label": "Tileset 1",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "firered_tileset_2",
+    "gameGroup": "firered_leafgreen",
+    "filename": "firered_tileset_2.png",
+    "relativePath": "raw/firered_leafgreen/firered_tileset_2.png",
+    "label": "Tileset 2",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 1,
+      "marginY": 1,
+      "spacingX": 1,
+      "spacingY": 1
+    }
+  },
+  {
+    "id": "firered_tileset",
+    "gameGroup": "firered_leafgreen",
+    "filename": "firered_tileset.png",
+    "relativePath": "raw/firered_leafgreen/firered_tileset.png",
+    "label": "Tileset",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "firered_trainer_tower",
+    "gameGroup": "firered_leafgreen",
+    "filename": "firered_trainer_tower.png",
+    "relativePath": "raw/firered_leafgreen/firered_trainer_tower.png",
+    "label": "Trainer Tower",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "firered_treasure_beach",
+    "gameGroup": "firered_leafgreen",
+    "filename": "firered_treasure_beach.png",
+    "relativePath": "raw/firered_leafgreen/firered_treasure_beach.png",
+    "label": "Treasure Beach",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "firered_two_island",
+    "gameGroup": "firered_leafgreen",
+    "filename": "firered_two_island.png",
+    "relativePath": "raw/firered_leafgreen/firered_two_island.png",
+    "label": "Two Island",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "firered_underground_path",
+    "gameGroup": "firered_leafgreen",
+    "filename": "firered_underground_path.png",
+    "relativePath": "raw/firered_leafgreen/firered_underground_path.png",
+    "label": "Underground Path",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "firered_unused_maps",
+    "gameGroup": "firered_leafgreen",
+    "filename": "firered_unused_maps.png",
+    "relativePath": "raw/firered_leafgreen/firered_unused_maps.png",
+    "label": "Unused Maps",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "firered_vermilion_city",
+    "gameGroup": "firered_leafgreen",
+    "filename": "firered_vermilion_city.png",
+    "relativePath": "raw/firered_leafgreen/firered_vermilion_city.png",
+    "label": "Vermilion City",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "firered_victory_road",
+    "gameGroup": "firered_leafgreen",
+    "filename": "firered_victory_road.png",
+    "relativePath": "raw/firered_leafgreen/firered_victory_road.png",
+    "label": "Victory Road",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "firered_viridian_city",
+    "gameGroup": "firered_leafgreen",
+    "filename": "firered_viridian_city.png",
+    "relativePath": "raw/firered_leafgreen/firered_viridian_city.png",
+    "label": "Viridian City",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "firered_viridian_forest",
+    "gameGroup": "firered_leafgreen",
+    "filename": "firered_viridian_forest.png",
+    "relativePath": "raw/firered_leafgreen/firered_viridian_forest.png",
+    "label": "Viridian Forest",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "firered_water_labyrinth",
+    "gameGroup": "firered_leafgreen",
+    "filename": "firered_water_labyrinth.png",
+    "relativePath": "raw/firered_leafgreen/firered_water_labyrinth.png",
+    "label": "Water Labyrinth",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "firered_water_path",
+    "gameGroup": "firered_leafgreen",
+    "filename": "firered_water_path.png",
+    "relativePath": "raw/firered_leafgreen/firered_water_path.png",
+    "label": "Water Path",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "emerald_abandoned_ship",
+    "gameGroup": "emerald",
+    "filename": "emerald_abandoned_ship.png",
+    "relativePath": "raw/emerald/emerald_abandoned_ship.png",
+    "label": "Abandoned Ship",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "emerald_artisan_cave",
+    "gameGroup": "emerald",
+    "filename": "emerald_artisan_cave.png",
+    "relativePath": "raw/emerald/emerald_artisan_cave.png",
+    "label": "Artisan Cave",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "emerald_battle_frontier_buildings",
+    "gameGroup": "emerald",
+    "filename": "emerald_battle_frontier_buildings.png",
+    "relativePath": "raw/emerald/emerald_battle_frontier_buildings.png",
+    "label": "Battle Frontier Buildings",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "emerald_battle_frontier_interiors",
+    "gameGroup": "emerald",
+    "filename": "emerald_battle_frontier_interiors.png",
+    "relativePath": "raw/emerald/emerald_battle_frontier_interiors.png",
+    "label": "Battle Frontier Interiors",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "emerald_battle_frontier",
+    "gameGroup": "emerald",
+    "filename": "emerald_battle_frontier.png",
+    "relativePath": "raw/emerald/emerald_battle_frontier.png",
+    "label": "Battle Frontier",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "emerald_desert_underpass",
+    "gameGroup": "emerald",
+    "filename": "emerald_desert_underpass.png",
+    "relativePath": "raw/emerald/emerald_desert_underpass.png",
+    "label": "Desert Underpass",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "emerald_dewford_gym",
+    "gameGroup": "emerald",
+    "filename": "emerald_dewford_gym.png",
+    "relativePath": "raw/emerald/emerald_dewford_gym.png",
+    "label": "Dewford Gym",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "emerald_faraway_island",
+    "gameGroup": "emerald",
+    "filename": "emerald_faraway_island.png",
+    "relativePath": "raw/emerald/emerald_faraway_island.png",
+    "label": "Faraway Island",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "emerald_fortree_gym",
+    "gameGroup": "emerald",
+    "filename": "emerald_fortree_gym.png",
+    "relativePath": "raw/emerald/emerald_fortree_gym.png",
+    "label": "Fortree Gym",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "emerald_interior_areas",
+    "gameGroup": "emerald",
+    "filename": "emerald_interior_areas.png",
+    "relativePath": "raw/emerald/emerald_interior_areas.png",
+    "label": "Interior Areas",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "emerald_lavaridge_gym",
+    "gameGroup": "emerald",
+    "filename": "emerald_lavaridge_gym.png",
+    "relativePath": "raw/emerald/emerald_lavaridge_gym.png",
+    "label": "Lavaridge Gym",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "emerald_littleroot_town",
+    "gameGroup": "emerald",
+    "filename": "emerald_littleroot_town.png",
+    "relativePath": "raw/emerald/emerald_littleroot_town.png",
+    "label": "Littleroot Town",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "emerald_mauville_gym",
+    "gameGroup": "emerald",
+    "filename": "emerald_mauville_gym.png",
+    "relativePath": "raw/emerald/emerald_mauville_gym.png",
+    "label": "Mauville Gym",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "emerald_mossdeep_gym",
+    "gameGroup": "emerald",
+    "filename": "emerald_mossdeep_gym.png",
+    "relativePath": "raw/emerald/emerald_mossdeep_gym.png",
+    "label": "Mossdeep Gym",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "emerald_mt_chimney",
+    "gameGroup": "emerald",
+    "filename": "emerald_mt_chimney.png",
+    "relativePath": "raw/emerald/emerald_mt_chimney.png",
+    "label": "Mt Chimney",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "emerald_petalburg_gym",
+    "gameGroup": "emerald",
+    "filename": "emerald_petalburg_gym.png",
+    "relativePath": "raw/emerald/emerald_petalburg_gym.png",
+    "label": "Petalburg Gym",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "emerald_petalburg_woods",
+    "gameGroup": "emerald",
+    "filename": "emerald_petalburg_woods.png",
+    "relativePath": "raw/emerald/emerald_petalburg_woods.png",
+    "label": "Petalburg Woods",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "emerald_pok_mon_centre_and_mart",
+    "gameGroup": "emerald",
+    "filename": "emerald_pok_mon_centre_and_mart.png",
+    "relativePath": "raw/emerald/emerald_pok_mon_centre_and_mart.png",
+    "label": "Pok Mon Centre And Mart",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "emerald_rustboro_gym",
+    "gameGroup": "emerald",
+    "filename": "emerald_rustboro_gym.png",
+    "relativePath": "raw/emerald/emerald_rustboro_gym.png",
+    "label": "Rustboro Gym",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "emerald_rydels_bike_shop",
+    "gameGroup": "emerald",
+    "filename": "emerald_rydels_bike_shop.png",
+    "relativePath": "raw/emerald/emerald_rydels_bike_shop.png",
+    "label": "Rydels Bike Shop",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "emerald_safari_zone",
+    "gameGroup": "emerald",
+    "filename": "emerald_safari_zone.png",
+    "relativePath": "raw/emerald/emerald_safari_zone.png",
+    "label": "Safari Zone",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "emerald_sand_tower",
+    "gameGroup": "emerald",
+    "filename": "emerald_sand_tower.png",
+    "relativePath": "raw/emerald/emerald_sand_tower.png",
+    "label": "Sand Tower",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "emerald_scorched_slab",
+    "gameGroup": "emerald",
+    "filename": "emerald_scorched_slab.png",
+    "relativePath": "raw/emerald/emerald_scorched_slab.png",
+    "label": "Scorched Slab",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "emerald_secret_bases",
+    "gameGroup": "emerald",
+    "filename": "emerald_secret_bases.png",
+    "relativePath": "raw/emerald/emerald_secret_bases.png",
+    "label": "Secret Bases",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "emerald_sootopolis_gym",
+    "gameGroup": "emerald",
+    "filename": "emerald_sootopolis_gym.png",
+    "relativePath": "raw/emerald/emerald_sootopolis_gym.png",
+    "label": "Sootopolis Gym",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "emerald_terra_cave",
+    "gameGroup": "emerald",
+    "filename": "emerald_terra_cave.png",
+    "relativePath": "raw/emerald/emerald_terra_cave.png",
+    "label": "Terra Cave",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "emerald_trainer_hill",
+    "gameGroup": "emerald",
+    "filename": "emerald_trainer_hill.png",
+    "relativePath": "raw/emerald/emerald_trainer_hill.png",
+    "label": "Trainer Hill",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "rubysapphire_backgrounds",
+    "gameGroup": "ruby_sapphire",
+    "filename": "rubysapphire_backgrounds.png",
+    "relativePath": "raw/ruby_sapphire/rubysapphire_backgrounds.png",
+    "label": "Rubysapphire Backgrounds",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "rubysapphire_battle_tower",
+    "gameGroup": "ruby_sapphire",
+    "filename": "rubysapphire_battle_tower.png",
+    "relativePath": "raw/ruby_sapphire/rubysapphire_battle_tower.png",
+    "label": "Rubysapphire Battle Tower",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "rubysapphire_buildings",
+    "gameGroup": "ruby_sapphire",
+    "filename": "rubysapphire_buildings.png",
+    "relativePath": "raw/ruby_sapphire/rubysapphire_buildings.png",
+    "label": "Rubysapphire Buildings",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "rubysapphire_cave_of_origin",
+    "gameGroup": "ruby_sapphire",
+    "filename": "rubysapphire_cave_of_origin.png",
+    "relativePath": "raw/ruby_sapphire/rubysapphire_cave_of_origin.png",
+    "label": "Rubysapphire Cave Of Origin",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "rubysapphire_corner_slots",
+    "gameGroup": "ruby_sapphire",
+    "filename": "rubysapphire_corner_slots.png",
+    "relativePath": "raw/ruby_sapphire/rubysapphire_corner_slots.png",
+    "label": "Rubysapphire Corner Slots",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "rubysapphire_desert_ruins",
+    "gameGroup": "ruby_sapphire",
+    "filename": "rubysapphire_desert_ruins.png",
+    "relativePath": "raw/ruby_sapphire/rubysapphire_desert_ruins.png",
+    "label": "Rubysapphire Desert Ruins",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "rubysapphire_dewford_town",
+    "gameGroup": "ruby_sapphire",
+    "filename": "rubysapphire_dewford_town.png",
+    "relativePath": "raw/ruby_sapphire/rubysapphire_dewford_town.png",
+    "label": "Rubysapphire Dewford Town",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "rubysapphire_elevator",
+    "gameGroup": "ruby_sapphire",
+    "filename": "rubysapphire_elevator.png",
+    "relativePath": "raw/ruby_sapphire/rubysapphire_elevator.png",
+    "label": "Rubysapphire Elevator",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "rubysapphire_evergrande_city",
+    "gameGroup": "ruby_sapphire",
+    "filename": "rubysapphire_evergrande_city.png",
+    "relativePath": "raw/ruby_sapphire/rubysapphire_evergrande_city.png",
+    "label": "Rubysapphire Evergrande City",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "rubysapphire_fallarbor_town",
+    "gameGroup": "ruby_sapphire",
+    "filename": "rubysapphire_fallarbor_town.png",
+    "relativePath": "raw/ruby_sapphire/rubysapphire_fallarbor_town.png",
+    "label": "Rubysapphire Fallarbor Town",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "rubysapphire_fiery_path",
+    "gameGroup": "ruby_sapphire",
+    "filename": "rubysapphire_fiery_path.png",
+    "relativePath": "raw/ruby_sapphire/rubysapphire_fiery_path.png",
+    "label": "Rubysapphire Fiery Path",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "rubysapphire_fortree_city",
+    "gameGroup": "ruby_sapphire",
+    "filename": "rubysapphire_fortree_city.png",
+    "relativePath": "raw/ruby_sapphire/rubysapphire_fortree_city.png",
+    "label": "Rubysapphire Fortree City",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "rubysapphire_granite_cave",
+    "gameGroup": "ruby_sapphire",
+    "filename": "rubysapphire_granite_cave.png",
+    "relativePath": "raw/ruby_sapphire/rubysapphire_granite_cave.png",
+    "label": "Rubysapphire Granite Cave",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "rubysapphire_interior_areas",
+    "gameGroup": "ruby_sapphire",
+    "filename": "rubysapphire_interior_areas.png",
+    "relativePath": "raw/ruby_sapphire/rubysapphire_interior_areas.png",
+    "label": "Rubysapphire Interior Areas",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "rubysapphire_jagged_pass",
+    "gameGroup": "ruby_sapphire",
+    "filename": "rubysapphire_jagged_pass.png",
+    "relativePath": "raw/ruby_sapphire/rubysapphire_jagged_pass.png",
+    "label": "Rubysapphire Jagged Pass",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "rubysapphire_lavaridge_town",
+    "gameGroup": "ruby_sapphire",
+    "filename": "rubysapphire_lavaridge_town.png",
+    "relativePath": "raw/ruby_sapphire/rubysapphire_lavaridge_town.png",
+    "label": "Rubysapphire Lavaridge Town",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "rubysapphire_lilycove_city",
+    "gameGroup": "ruby_sapphire",
+    "filename": "rubysapphire_lilycove_city.png",
+    "relativePath": "raw/ruby_sapphire/rubysapphire_lilycove_city.png",
+    "label": "Rubysapphire Lilycove City",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "rubysapphire_link_rooms",
+    "gameGroup": "ruby_sapphire",
+    "filename": "rubysapphire_link_rooms.png",
+    "relativePath": "raw/ruby_sapphire/rubysapphire_link_rooms.png",
+    "label": "Rubysapphire Link Rooms",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "rubysapphire_littleroot_town",
+    "gameGroup": "ruby_sapphire",
+    "filename": "rubysapphire_littleroot_town.png",
+    "relativePath": "raw/ruby_sapphire/rubysapphire_littleroot_town.png",
+    "label": "Rubysapphire Littleroot Town",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "rubysapphire_mauville_city",
+    "gameGroup": "ruby_sapphire",
+    "filename": "rubysapphire_mauville_city.png",
+    "relativePath": "raw/ruby_sapphire/rubysapphire_mauville_city.png",
+    "label": "Rubysapphire Mauville City",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "rubysapphire_meteor_falls",
+    "gameGroup": "ruby_sapphire",
+    "filename": "rubysapphire_meteor_falls.png",
+    "relativePath": "raw/ruby_sapphire/rubysapphire_meteor_falls.png",
+    "label": "Rubysapphire Meteor Falls",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "rubysapphire_mossdeep_city",
+    "gameGroup": "ruby_sapphire",
+    "filename": "rubysapphire_mossdeep_city.png",
+    "relativePath": "raw/ruby_sapphire/rubysapphire_mossdeep_city.png",
+    "label": "Rubysapphire Mossdeep City",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "rubysapphire_mount_chimney",
+    "gameGroup": "ruby_sapphire",
+    "filename": "rubysapphire_mount_chimney.png",
+    "relativePath": "raw/ruby_sapphire/rubysapphire_mount_chimney.png",
+    "label": "Rubysapphire Mount Chimney",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "rubysapphire_mt_pyre_outside",
+    "gameGroup": "ruby_sapphire",
+    "filename": "rubysapphire_mt_pyre_outside.png",
+    "relativePath": "raw/ruby_sapphire/rubysapphire_mt_pyre_outside.png",
+    "label": "Rubysapphire Mt Pyre Outside",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "rubysapphire_mt_pyre",
+    "gameGroup": "ruby_sapphire",
+    "filename": "rubysapphire_mt_pyre.png",
+    "relativePath": "raw/ruby_sapphire/rubysapphire_mt_pyre.png",
+    "label": "Rubysapphire Mt Pyre",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "rubysapphire_new_mauville",
+    "gameGroup": "ruby_sapphire",
+    "filename": "rubysapphire_new_mauville.png",
+    "relativePath": "raw/ruby_sapphire/rubysapphire_new_mauville.png",
+    "label": "Rubysapphire New Mauville",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "rubysapphire_objects",
+    "gameGroup": "ruby_sapphire",
+    "filename": "rubysapphire_objects.png",
+    "relativePath": "raw/ruby_sapphire/rubysapphire_objects.png",
+    "label": "Rubysapphire Objects",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "rubysapphire_oldale_town",
+    "gameGroup": "ruby_sapphire",
+    "filename": "rubysapphire_oldale_town.png",
+    "relativePath": "raw/ruby_sapphire/rubysapphire_oldale_town.png",
+    "label": "Rubysapphire Oldale Town",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "rubysapphire_pacifidlog_town",
+    "gameGroup": "ruby_sapphire",
+    "filename": "rubysapphire_pacifidlog_town.png",
+    "relativePath": "raw/ruby_sapphire/rubysapphire_pacifidlog_town.png",
+    "label": "Rubysapphire Pacifidlog Town",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "rubysapphire_petalburg_city",
+    "gameGroup": "ruby_sapphire",
+    "filename": "rubysapphire_petalburg_city.png",
+    "relativePath": "raw/ruby_sapphire/rubysapphire_petalburg_city.png",
+    "label": "Rubysapphire Petalburg City",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "rubysapphire_petalburg_woods",
+    "gameGroup": "ruby_sapphire",
+    "filename": "rubysapphire_petalburg_woods.png",
+    "relativePath": "raw/ruby_sapphire/rubysapphire_petalburg_woods.png",
+    "label": "Rubysapphire Petalburg Woods",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "rubysapphire_regi_caves",
+    "gameGroup": "ruby_sapphire",
+    "filename": "rubysapphire_regi_caves.png",
+    "relativePath": "raw/ruby_sapphire/rubysapphire_regi_caves.png",
+    "label": "Rubysapphire Regi Caves",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "rubysapphire_route_101",
+    "gameGroup": "ruby_sapphire",
+    "filename": "rubysapphire_route_101.png",
+    "relativePath": "raw/ruby_sapphire/rubysapphire_route_101.png",
+    "label": "Rubysapphire Route 101",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "rubysapphire_route_102",
+    "gameGroup": "ruby_sapphire",
+    "filename": "rubysapphire_route_102.png",
+    "relativePath": "raw/ruby_sapphire/rubysapphire_route_102.png",
+    "label": "Rubysapphire Route 102",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "rubysapphire_route_103",
+    "gameGroup": "ruby_sapphire",
+    "filename": "rubysapphire_route_103.png",
+    "relativePath": "raw/ruby_sapphire/rubysapphire_route_103.png",
+    "label": "Rubysapphire Route 103",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "rubysapphire_route_104",
+    "gameGroup": "ruby_sapphire",
+    "filename": "rubysapphire_route_104.png",
+    "relativePath": "raw/ruby_sapphire/rubysapphire_route_104.png",
+    "label": "Rubysapphire Route 104",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "rubysapphire_route_105",
+    "gameGroup": "ruby_sapphire",
+    "filename": "rubysapphire_route_105.png",
+    "relativePath": "raw/ruby_sapphire/rubysapphire_route_105.png",
+    "label": "Rubysapphire Route 105",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "rubysapphire_route_106",
+    "gameGroup": "ruby_sapphire",
+    "filename": "rubysapphire_route_106.png",
+    "relativePath": "raw/ruby_sapphire/rubysapphire_route_106.png",
+    "label": "Rubysapphire Route 106",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "rubysapphire_route_107",
+    "gameGroup": "ruby_sapphire",
+    "filename": "rubysapphire_route_107.png",
+    "relativePath": "raw/ruby_sapphire/rubysapphire_route_107.png",
+    "label": "Rubysapphire Route 107",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "rubysapphire_route_108",
+    "gameGroup": "ruby_sapphire",
+    "filename": "rubysapphire_route_108.png",
+    "relativePath": "raw/ruby_sapphire/rubysapphire_route_108.png",
+    "label": "Rubysapphire Route 108",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "rubysapphire_route_109",
+    "gameGroup": "ruby_sapphire",
+    "filename": "rubysapphire_route_109.png",
+    "relativePath": "raw/ruby_sapphire/rubysapphire_route_109.png",
+    "label": "Rubysapphire Route 109",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "rubysapphire_route_110",
+    "gameGroup": "ruby_sapphire",
+    "filename": "rubysapphire_route_110.png",
+    "relativePath": "raw/ruby_sapphire/rubysapphire_route_110.png",
+    "label": "Rubysapphire Route 110",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "rubysapphire_route_111",
+    "gameGroup": "ruby_sapphire",
+    "filename": "rubysapphire_route_111.png",
+    "relativePath": "raw/ruby_sapphire/rubysapphire_route_111.png",
+    "label": "Rubysapphire Route 111",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "rubysapphire_route_112",
+    "gameGroup": "ruby_sapphire",
+    "filename": "rubysapphire_route_112.png",
+    "relativePath": "raw/ruby_sapphire/rubysapphire_route_112.png",
+    "label": "Rubysapphire Route 112",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "rubysapphire_route_113",
+    "gameGroup": "ruby_sapphire",
+    "filename": "rubysapphire_route_113.png",
+    "relativePath": "raw/ruby_sapphire/rubysapphire_route_113.png",
+    "label": "Rubysapphire Route 113",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "rubysapphire_route_114",
+    "gameGroup": "ruby_sapphire",
+    "filename": "rubysapphire_route_114.png",
+    "relativePath": "raw/ruby_sapphire/rubysapphire_route_114.png",
+    "label": "Rubysapphire Route 114",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "rubysapphire_route_115",
+    "gameGroup": "ruby_sapphire",
+    "filename": "rubysapphire_route_115.png",
+    "relativePath": "raw/ruby_sapphire/rubysapphire_route_115.png",
+    "label": "Rubysapphire Route 115",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "rubysapphire_route_116",
+    "gameGroup": "ruby_sapphire",
+    "filename": "rubysapphire_route_116.png",
+    "relativePath": "raw/ruby_sapphire/rubysapphire_route_116.png",
+    "label": "Rubysapphire Route 116",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "rubysapphire_route_117",
+    "gameGroup": "ruby_sapphire",
+    "filename": "rubysapphire_route_117.png",
+    "relativePath": "raw/ruby_sapphire/rubysapphire_route_117.png",
+    "label": "Rubysapphire Route 117",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "rubysapphire_route_118",
+    "gameGroup": "ruby_sapphire",
+    "filename": "rubysapphire_route_118.png",
+    "relativePath": "raw/ruby_sapphire/rubysapphire_route_118.png",
+    "label": "Rubysapphire Route 118",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "rubysapphire_route_119",
+    "gameGroup": "ruby_sapphire",
+    "filename": "rubysapphire_route_119.png",
+    "relativePath": "raw/ruby_sapphire/rubysapphire_route_119.png",
+    "label": "Rubysapphire Route 119",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "rubysapphire_route_120",
+    "gameGroup": "ruby_sapphire",
+    "filename": "rubysapphire_route_120.png",
+    "relativePath": "raw/ruby_sapphire/rubysapphire_route_120.png",
+    "label": "Rubysapphire Route 120",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "rubysapphire_route_121",
+    "gameGroup": "ruby_sapphire",
+    "filename": "rubysapphire_route_121.png",
+    "relativePath": "raw/ruby_sapphire/rubysapphire_route_121.png",
+    "label": "Rubysapphire Route 121",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "rubysapphire_route_122",
+    "gameGroup": "ruby_sapphire",
+    "filename": "rubysapphire_route_122.png",
+    "relativePath": "raw/ruby_sapphire/rubysapphire_route_122.png",
+    "label": "Rubysapphire Route 122",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "rubysapphire_route_123",
+    "gameGroup": "ruby_sapphire",
+    "filename": "rubysapphire_route_123.png",
+    "relativePath": "raw/ruby_sapphire/rubysapphire_route_123.png",
+    "label": "Rubysapphire Route 123",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "rubysapphire_route_124",
+    "gameGroup": "ruby_sapphire",
+    "filename": "rubysapphire_route_124.png",
+    "relativePath": "raw/ruby_sapphire/rubysapphire_route_124.png",
+    "label": "Rubysapphire Route 124",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "rubysapphire_route_125",
+    "gameGroup": "ruby_sapphire",
+    "filename": "rubysapphire_route_125.png",
+    "relativePath": "raw/ruby_sapphire/rubysapphire_route_125.png",
+    "label": "Rubysapphire Route 125",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "rubysapphire_route_126",
+    "gameGroup": "ruby_sapphire",
+    "filename": "rubysapphire_route_126.png",
+    "relativePath": "raw/ruby_sapphire/rubysapphire_route_126.png",
+    "label": "Rubysapphire Route 126",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "rubysapphire_route_127",
+    "gameGroup": "ruby_sapphire",
+    "filename": "rubysapphire_route_127.png",
+    "relativePath": "raw/ruby_sapphire/rubysapphire_route_127.png",
+    "label": "Rubysapphire Route 127",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "rubysapphire_route_128",
+    "gameGroup": "ruby_sapphire",
+    "filename": "rubysapphire_route_128.png",
+    "relativePath": "raw/ruby_sapphire/rubysapphire_route_128.png",
+    "label": "Rubysapphire Route 128",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "rubysapphire_route_129",
+    "gameGroup": "ruby_sapphire",
+    "filename": "rubysapphire_route_129.png",
+    "relativePath": "raw/ruby_sapphire/rubysapphire_route_129.png",
+    "label": "Rubysapphire Route 129",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "rubysapphire_route_130_mirage_island",
+    "gameGroup": "ruby_sapphire",
+    "filename": "rubysapphire_route_130_mirage_island.png",
+    "relativePath": "raw/ruby_sapphire/rubysapphire_route_130_mirage_island.png",
+    "label": "Rubysapphire Route 130 Mirage Island",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "rubysapphire_route_130",
+    "gameGroup": "ruby_sapphire",
+    "filename": "rubysapphire_route_130.png",
+    "relativePath": "raw/ruby_sapphire/rubysapphire_route_130.png",
+    "label": "Rubysapphire Route 130",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "rubysapphire_route_131",
+    "gameGroup": "ruby_sapphire",
+    "filename": "rubysapphire_route_131.png",
+    "relativePath": "raw/ruby_sapphire/rubysapphire_route_131.png",
+    "label": "Rubysapphire Route 131",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "rubysapphire_route_132",
+    "gameGroup": "ruby_sapphire",
+    "filename": "rubysapphire_route_132.png",
+    "relativePath": "raw/ruby_sapphire/rubysapphire_route_132.png",
+    "label": "Rubysapphire Route 132",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "rubysapphire_route_133",
+    "gameGroup": "ruby_sapphire",
+    "filename": "rubysapphire_route_133.png",
+    "relativePath": "raw/ruby_sapphire/rubysapphire_route_133.png",
+    "label": "Rubysapphire Route 133",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "rubysapphire_route_134",
+    "gameGroup": "ruby_sapphire",
+    "filename": "rubysapphire_route_134.png",
+    "relativePath": "raw/ruby_sapphire/rubysapphire_route_134.png",
+    "label": "Rubysapphire Route 134",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "rubysapphire_rustboro_city",
+    "gameGroup": "ruby_sapphire",
+    "filename": "rubysapphire_rustboro_city.png",
+    "relativePath": "raw/ruby_sapphire/rubysapphire_rustboro_city.png",
+    "label": "Rubysapphire Rustboro City",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "rubysapphire_rusturf_tunnel",
+    "gameGroup": "ruby_sapphire",
+    "filename": "rubysapphire_rusturf_tunnel.png",
+    "relativePath": "raw/ruby_sapphire/rubysapphire_rusturf_tunnel.png",
+    "label": "Rubysapphire Rusturf Tunnel",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "rubysapphire_safari_zone",
+    "gameGroup": "ruby_sapphire",
+    "filename": "rubysapphire_safari_zone.png",
+    "relativePath": "raw/ruby_sapphire/rubysapphire_safari_zone.png",
+    "label": "Rubysapphire Safari Zone",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "rubysapphire_secret_base_tileset",
+    "gameGroup": "ruby_sapphire",
+    "filename": "rubysapphire_secret_base_tileset.png",
+    "relativePath": "raw/ruby_sapphire/rubysapphire_secret_base_tileset.png",
+    "label": "Rubysapphire Secret Base Tileset",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "rubysapphire_secret_bases",
+    "gameGroup": "ruby_sapphire",
+    "filename": "rubysapphire_secret_bases.png",
+    "relativePath": "raw/ruby_sapphire/rubysapphire_secret_bases.png",
+    "label": "Rubysapphire Secret Bases",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "rubysapphire_shoal_cave",
+    "gameGroup": "ruby_sapphire",
+    "filename": "rubysapphire_shoal_cave.png",
+    "relativePath": "raw/ruby_sapphire/rubysapphire_shoal_cave.png",
+    "label": "Rubysapphire Shoal Cave",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "rubysapphire_sky_pillar",
+    "gameGroup": "ruby_sapphire",
+    "filename": "rubysapphire_sky_pillar.png",
+    "relativePath": "raw/ruby_sapphire/rubysapphire_sky_pillar.png",
+    "label": "Rubysapphire Sky Pillar",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "rubysapphire_slateport_city",
+    "gameGroup": "ruby_sapphire",
+    "filename": "rubysapphire_slateport_city.png",
+    "relativePath": "raw/ruby_sapphire/rubysapphire_slateport_city.png",
+    "label": "Rubysapphire Slateport City",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "rubysapphire_sootopolis_city",
+    "gameGroup": "ruby_sapphire",
+    "filename": "rubysapphire_sootopolis_city.png",
+    "relativePath": "raw/ruby_sapphire/rubysapphire_sootopolis_city.png",
+    "label": "Rubysapphire Sootopolis City",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "rubysapphire_southern_island",
+    "gameGroup": "ruby_sapphire",
+    "filename": "rubysapphire_southern_island.png",
+    "relativePath": "raw/ruby_sapphire/rubysapphire_southern_island.png",
+    "label": "Rubysapphire Southern Island",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "rubysapphire_team_magma_aqua_base",
+    "gameGroup": "ruby_sapphire",
+    "filename": "rubysapphire_team_magma_aqua_base.png",
+    "relativePath": "raw/ruby_sapphire/rubysapphire_team_magma_aqua_base.png",
+    "label": "Rubysapphire Team Magma Aqua Base",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "rubysapphire_underwater_cave",
+    "gameGroup": "ruby_sapphire",
+    "filename": "rubysapphire_underwater_cave.png",
+    "relativePath": "raw/ruby_sapphire/rubysapphire_underwater_cave.png",
+    "label": "Rubysapphire Underwater Cave",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "rubysapphire_underwater_routes",
+    "gameGroup": "ruby_sapphire",
+    "filename": "rubysapphire_underwater_routes.png",
+    "relativePath": "raw/ruby_sapphire/rubysapphire_underwater_routes.png",
+    "label": "Rubysapphire Underwater Routes",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  },
+  {
+    "id": "rubysapphire_verdanturf_town",
+    "gameGroup": "ruby_sapphire",
+    "filename": "rubysapphire_verdanturf_town.png",
+    "relativePath": "raw/ruby_sapphire/rubysapphire_verdanturf_town.png",
+    "label": "Rubysapphire Verdanturf Town",
+    "grid": {
+      "tileSize": 16,
+      "marginX": 0,
+      "marginY": 0,
+      "spacingX": 0,
+      "spacingY": 0
+    }
+  }
+]

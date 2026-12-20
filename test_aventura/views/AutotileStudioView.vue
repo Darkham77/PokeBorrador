@@ -8,8 +8,7 @@
  * and allows clicking on ANY individual tile to flag errors with exact coordinates.
  */
 
-import { ref, computed, watch, onMounted } from 'vue';
-import { useRouter } from 'vue-router';
+import { ref, shallowRef, computed, watch, onActivated, onDeactivated, onMounted } from 'vue';
 
 import AutotilePatchCard from '../components/studio/AutotilePatchCard.vue';
 import AutotileReportModal from '../components/studio/AutotileReportModal.vue';
@@ -27,6 +26,9 @@ import {
   type AutotileErrorReport,
   type MountainPatchSubtype
 } from '../types/map/autotileStudioTypes.ts';
+import type { AdventureSuiteToolId } from '../types/map/studioNavigationTypes.ts';
+
+const emit = defineEmits<(e: 'navigate', tool: AdventureSuiteToolId) => void>();
 
 const DEFAULT_PATCH_INSPECTION_LIMIT = 48;
 const RANDOM_SEED_RANGE = 900000;
@@ -38,7 +40,6 @@ const PATCH_RADIUS_OPTIONS = [
   { radius: 3, label: '7×7 (Gran Macizo)' }
 ] as const;
 
-const router = useRouter();
 const store = useRegionalContinentStudioStore();
 
 const patchRadius = ref<1 | 2 | 3>(1); // 1 = 3x3, 2 = 5x5, 3 = 7x7 (default: 3x3)
@@ -49,17 +50,33 @@ const showOnlyFlagged = ref<boolean>(false);
 const isReportModalOpen = ref<boolean>(false);
 
 // Map of error reports keyed by `s${seed}_x${tileX}_y${tileY}`
-const errorReports = ref<Map<string, AutotileErrorReport>>(new Map());
+const errorReports = shallowRef<Map<string, AutotileErrorReport>>(new Map());
+const flaggedTileIds = shallowRef<ReadonlySet<string>>(new Set());
+const isViewActive = ref<boolean>(true);
+let cachedExtractedPatches: readonly RealContinentPatch[] = [];
 
 onMounted(() => {
+  isViewActive.value = true;
   if (!store.continentMap) {
     store.executeGenerationNow();
   }
 });
 
+onActivated(() => {
+  isViewActive.value = true;
+});
+
+onDeactivated(() => {
+  isViewActive.value = false;
+});
+
 const extractedPatches = computed<readonly RealContinentPatch[]>(() => {
-  if (!store.continentMap) return [];
-  return extractRealContinentPatches(
+  if (!isViewActive.value) return cachedExtractedPatches;
+  if (!store.continentMap) {
+    cachedExtractedPatches = [];
+    return [];
+  }
+  cachedExtractedPatches = extractRealContinentPatches(
     store.continentMap,
     store.pois,
     store.pathGrid,
@@ -71,11 +88,13 @@ const extractedPatches = computed<readonly RealContinentPatch[]>(() => {
       mountainLimit: patchLimit.value
     }
   );
+  return cachedExtractedPatches;
 });
 
 watch(
   extractedPatches,
   async (patches) => {
+    if (!isViewActive.value) return;
     const allFilenames = new Set<string>();
     for (const p of patches) {
       if (p.instructions) {
@@ -90,10 +109,6 @@ watch(
   },
   { immediate: true }
 );
-
-const flaggedTileIds = computed<ReadonlySet<string>>(() => {
-  return new Set(errorReports.value.keys());
-});
 
 const filteredPatches = computed<readonly RealContinentPatch[]>(() => {
   return extractedPatches.value.filter((patch) => {
@@ -208,6 +223,7 @@ function handleToggleCellFlag(payload: {
   }
 
   errorReports.value = nextMap;
+  flaggedTileIds.value = new Set(nextMap.keys());
 }
 
 function handleEditCellNote(payload: {
@@ -244,10 +260,12 @@ function handleRemoveReport(id: string): void {
   const nextMap = new Map(errorReports.value);
   nextMap.delete(id);
   errorReports.value = nextMap;
+  flaggedTileIds.value = new Set(nextMap.keys());
 }
 
 function handleClearAll(): void {
   errorReports.value = new Map();
+  flaggedTileIds.value = new Set();
 }
 
 function randomizeSeed(): void {
@@ -255,13 +273,14 @@ function randomizeSeed(): void {
   store.executeGenerationNow();
 }
 
-const categoryLabels: Record<RealPatchCategory, string> = {
-  all: 'Todos los Parches',
-  water_coast: '🌊 Costas y Playas',
-  mountain_cliff: '⛰️ Acantilados',
-  path: '🛤️ Caminos Rurales',
-  macro_biome: '🌾 Macro Biomas'
-};
+const categoryMeta: Record<RealPatchCategory, { readonly icon?: string; readonly label: string }> =
+  {
+    all: { label: 'Todos los Parches' },
+    water_coast: { icon: '🌊', label: 'Costas y Playas' },
+    mountain_cliff: { icon: '⛰️', label: 'Acantilados' },
+    path: { icon: '🛤️', label: 'Caminos Rurales' },
+    macro_biome: { icon: '🌾', label: 'Macro Biomas' }
+  };
 </script>
 
 <template>
@@ -274,9 +293,10 @@ const categoryLabels: Record<RealPatchCategory, string> = {
           type="button"
           class="back-btn"
           title="Volver a Continent Studio"
-          @click="router.push('/studio/continent')"
+          @click="emit('navigate', 'continent')"
         >
-          <span class="emoji-inline">←</span> Continent Studio
+          <i class="fas fa-arrow-left" aria-hidden="true" />
+          <span>Continent Studio</span>
         </button>
         <h1 class="page-title">Inspector de Parches Reales del Continente</h1>
       </div>
@@ -293,7 +313,8 @@ const categoryLabels: Record<RealPatchCategory, string> = {
           :disabled="store.isGenerating"
           @click="randomizeSeed"
         >
-          <span class="emoji-inline">🎲</span> Nueva Semilla
+          <span class="emoji">🎲</span>
+          <span>Nueva Semilla</span>
         </button>
       </div>
 
@@ -337,7 +358,7 @@ const categoryLabels: Record<RealPatchCategory, string> = {
         :class="{ 'has-errors': flaggedCount > 0 }"
         @click="isReportModalOpen = true"
       >
-        <span><span class="emoji-inline">📋</span> Reporte</span>
+        <span class="report-label"><span class="emoji">📋</span> Reporte</span>
         <span class="count-badge">{{ flaggedCount }} tile{{ flaggedCount === 1 ? '' : 's' }}</span>
       </button>
     </header>
@@ -355,7 +376,8 @@ const categoryLabels: Record<RealPatchCategory, string> = {
           :class="{ active: selectedCategory === cat }"
           @click="selectedCategory = cat"
         >
-          {{ categoryLabels[cat] }}
+          <span v-if="categoryMeta[cat].icon" class="emoji">{{ categoryMeta[cat].icon }}</span>
+          <span>{{ categoryMeta[cat].label }}</span>
         </button>
       </div>
 
@@ -397,7 +419,7 @@ const categoryLabels: Record<RealPatchCategory, string> = {
     <!-- Main Grid of Real Patches -->
     <main class="patches-container">
       <div v-if="store.isGenerating" class="loading-state">
-        <span class="loading-spinner emoji-inline">⏳</span>
+        <span class="loading-spinner emoji">⏳</span>
         <span>Generando continente y extrayendo transiciones reales...</span>
       </div>
 
@@ -448,20 +470,33 @@ const categoryLabels: Record<RealPatchCategory, string> = {
   flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
-  gap: $spacing-lg;
+  gap: $spacing-md $spacing-lg;
   padding: 10px 20px;
   background: var(--slate-900);
   border-bottom: 1px solid Rgb(255 255 255 / 10%);
   flex-shrink: 0;
+
+  @media (width <= 768px), (height <= 500px) {
+    gap: $spacing-xs $spacing-sm;
+    padding: 6px 10px;
+  }
 }
 
 .brand-section {
   display: flex;
   align-items: center;
   gap: $spacing-md;
+  min-width: 0;
+
+  @media (width <= 768px), (height <= 500px) {
+    gap: $spacing-xs;
+  }
 }
 
 .back-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: $spacing-xs;
   padding: 6px 12px;
   border: 1px solid Rgb(255 255 255 / 15%);
   border-radius: $radius-md;
@@ -470,6 +505,12 @@ const categoryLabels: Record<RealPatchCategory, string> = {
   font-size: var(--font-12);
   font-weight: $font-weight-medium;
   cursor: pointer;
+  white-space: nowrap;
+
+  @media (width <= 768px) {
+    min-height: 36px;
+    padding: 6px 10px;
+  }
 }
 
 .back-btn:hover {
@@ -482,12 +523,20 @@ const categoryLabels: Record<RealPatchCategory, string> = {
   color: var(--sky);
   font-size: var(--font-15);
   font-weight: $font-weight-bold;
+
+  @media (width <= 768px), (height <= 500px) {
+    font-size: var(--font-13);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
 }
 
 .seed-controls {
   display: flex;
   align-items: center;
   gap: $spacing-sm;
+  overflow: visible;
 }
 
 .seed-badge {
@@ -499,9 +548,13 @@ const categoryLabels: Record<RealPatchCategory, string> = {
   font-family: monospace;
   font-size: var(--font-12);
   font-weight: $font-weight-bold;
+  white-space: nowrap;
 }
 
 .action-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: $spacing-xs;
   padding: 6px 12px;
   border: 1px solid Rgb(255 255 255 / 20%);
   border-radius: $radius-md;
@@ -510,6 +563,12 @@ const categoryLabels: Record<RealPatchCategory, string> = {
   font-size: var(--font-12);
   font-weight: $font-weight-semibold;
   cursor: pointer;
+  white-space: nowrap;
+
+  @media (width <= 768px) {
+    min-height: 36px;
+    padding: 6px 12px;
+  }
 }
 
 .action-btn:hover:not(:disabled) {
@@ -533,6 +592,11 @@ const categoryLabels: Record<RealPatchCategory, string> = {
   font-size: var(--font-11);
   font-weight: $font-weight-semibold;
   cursor: pointer;
+
+  @media (width <= 768px) {
+    min-height: 34px;
+    padding: 6px 10px;
+  }
 }
 
 .radius-btn.active {
@@ -566,6 +630,12 @@ const categoryLabels: Record<RealPatchCategory, string> = {
   font-size: var(--font-11);
   font-weight: $font-weight-semibold;
   cursor: pointer;
+
+  @media (width <= 768px) {
+    min-width: 30px;
+    min-height: 34px;
+    padding: 6px 8px;
+  }
 }
 
 .limit-btn:hover {
@@ -589,6 +659,19 @@ const categoryLabels: Record<RealPatchCategory, string> = {
   font-size: var(--font-13);
   font-weight: $font-weight-semibold;
   cursor: pointer;
+  white-space: nowrap;
+
+  @media (width <= 768px) {
+    min-height: 36px;
+    padding: 6px 12px;
+    font-size: var(--font-12);
+  }
+}
+
+.report-label {
+  display: inline-flex;
+  align-items: center;
+  gap: $spacing-2xs;
 }
 
 .report-cta-btn:hover {
@@ -612,11 +695,16 @@ const categoryLabels: Record<RealPatchCategory, string> = {
   flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
-  gap: $spacing-lg;
+  gap: $spacing-sm $spacing-lg;
   padding: 8px 20px;
   background: Rgb(15 23 42 / 60%);
   border-bottom: 1px solid Rgb(255 255 255 / 6%);
   flex-shrink: 0;
+
+  @media (width <= 768px), (height <= 500px) {
+    gap: $spacing-xs $spacing-sm;
+    padding: 6px 10px;
+  }
 }
 
 .category-filters {
@@ -624,9 +712,27 @@ const categoryLabels: Record<RealPatchCategory, string> = {
   flex-wrap: wrap;
   align-items: center;
   gap: $spacing-sm-alt;
+  padding-block: 2px;
+  overflow: visible;
+
+  @media (width <= 768px), (height <= 500px) {
+    flex-wrap: nowrap;
+    max-width: 100%;
+    padding-block: 4px;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+
+    &::-webkit-scrollbar {
+      display: none;
+    }
+  }
 }
 
 .filter-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: $spacing-2xs;
   padding: 5px 12px;
   border: 1px solid Rgb(255 255 255 / 10%);
   border-radius: $radius-xl;
@@ -634,6 +740,13 @@ const categoryLabels: Record<RealPatchCategory, string> = {
   color: var(--slate-400);
   font-size: var(--font-12);
   cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+
+  @media (width <= 768px) {
+    min-height: 36px;
+    padding: 6px 12px;
+  }
 }
 
 .filter-chip:hover {
@@ -662,17 +775,32 @@ const categoryLabels: Record<RealPatchCategory, string> = {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: $spacing-md;
+  gap: $spacing-sm $spacing-md;
   padding: 8px 20px;
   background: Rgb(30 41 59 / 85%);
   border-bottom: 1px solid Rgb(245 158 11 / 25%);
   flex-shrink: 0;
+
+  @media (width <= 768px), (height <= 500px) {
+    flex-wrap: nowrap;
+    gap: $spacing-xs;
+    padding: 6px 10px;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+
+    &::-webkit-scrollbar {
+      display: none;
+    }
+  }
 }
 
 .mountain-subfilter-label {
   color: var(--amber);
   font-size: var(--font-11);
   font-weight: $font-weight-bold;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .mountain-subfilter-chips {
@@ -680,6 +808,12 @@ const categoryLabels: Record<RealPatchCategory, string> = {
   flex-wrap: wrap;
   align-items: center;
   gap: $spacing-sm-alt;
+  padding-block: 2px;
+
+  @media (width <= 768px), (height <= 500px) {
+    flex-wrap: nowrap;
+    flex-shrink: 0;
+  }
 }
 
 .subfilter-chip {
@@ -690,6 +824,13 @@ const categoryLabels: Record<RealPatchCategory, string> = {
   color: var(--slate-300);
   font-size: var(--font-11);
   cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+
+  @media (width <= 768px) {
+    min-height: 34px;
+    padding: 6px 10px;
+  }
 }
 
 .subfilter-chip:hover {

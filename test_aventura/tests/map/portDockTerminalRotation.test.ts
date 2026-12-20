@@ -14,7 +14,7 @@
  *   4. Exactly 1 port dock is placed on any procedural map, and it ALWAYS renders a terminal building.
  */
 
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect } from 'vite-plus/test';
 
 import {
   resolvePoiLandmarksAndBuildings,

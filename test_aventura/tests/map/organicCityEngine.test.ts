@@ -13,7 +13,7 @@
  *   7. Curb Clearance Invariant: curbs never generated on doorsteps.
  */
 
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect } from 'vite-plus/test';
 
 import { synthesizeCityGenes } from '../../logic/map/cityGeneSynthesizer.ts';
 import { generateOrganicCityLayout } from '../../logic/map/organicCityEngine.ts';

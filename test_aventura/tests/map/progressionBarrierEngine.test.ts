@@ -11,7 +11,7 @@
  *   5. 100-Seed Anti-Softlock Fuzzer: guarantees 0 seeds softlock.
  */
 
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect } from 'vite-plus/test';
 
 import { generatePokemonTopology } from '../../logic/map/pokemonGraphTopology.ts';
 import {

@@ -4,7 +4,7 @@
  * TIER 1 RED-TO-GREEN TEST: Asset Atlas Grid Snapping and Per-Sheet Layouts
  */
 
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect } from 'vite-plus/test';
 
 import { useAssetAtlas, MASTER_SHEETS } from '../../composables/studio/useAssetAtlas.ts';
 
@@ -73,5 +73,17 @@ describe('Asset Atlas Grid Layout & Snapping', () => {
 
     expect(expectedX).toBe(248);
     expect(expectedY).toBe(296);
+  });
+
+  it('exposes the complete SSoT catalog (NPCs, overworld Pokemon, infrastructure) and grouped raw sheets', () => {
+    const atlas = useAssetAtlas();
+    const entries = atlas.allManifestEntries.value;
+
+    expect(entries.some((e) => e.category === 'npcs')).toBe(true);
+    expect(entries.some((e) => e.category === 'pokemon')).toBe(true);
+    expect(entries.some((e) => e.category === 'infrastructure')).toBe(true);
+    expect(atlas.catalogStats.value.used).toBeGreaterThan(400);
+    expect(atlas.groupedSheets).toHaveLength(3);
+    expect(atlas.availableSheets.length).toBeGreaterThan(150);
   });
 });

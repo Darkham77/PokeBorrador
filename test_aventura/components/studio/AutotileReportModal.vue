@@ -8,7 +8,7 @@
  */
 
 import { gsap } from 'gsap';
-import { ref, computed } from 'vue';
+import { computed, nextTick, onUnmounted, ref, useTemplateRef, watch } from 'vue';
 
 import { COPY_FEEDBACK_DELAY_SEC } from '../../config/studioConstants.ts';
 import type { AutotileErrorReport } from '../../types/map/autotileStudioTypes.ts';
@@ -25,8 +25,50 @@ const emit = defineEmits<{
   (e: 'updateNote', id: string, note: string): void;
 }>();
 
+const dialogRef = useTemplateRef<HTMLDialogElement>('dialogRef');
 const copied = ref<boolean>(false);
 const activeTab = ref<'summary' | 'json'>('summary');
+let copyResetTimer: gsap.core.Tween | null = null;
+
+watch(
+  () => props.isOpen,
+  async (open) => {
+    await nextTick();
+    const dialog = dialogRef.value;
+    if (!dialog) return;
+    if (open) {
+      if (!dialog.open) {
+        dialog.showModal();
+      }
+    } else if (dialog.open) {
+      dialog.close();
+    }
+  },
+  { immediate: true }
+);
+
+function handleDialogClose(): void {
+  if (props.isOpen) {
+    emit('close');
+  }
+}
+
+function handleDialogBackdropClick(event: MouseEvent): void {
+  const dialog = dialogRef.value;
+  if (!dialog || event.target !== dialog) return;
+  if (typeof HTMLDialogElement !== 'undefined' && 'closedBy' in HTMLDialogElement.prototype) {
+    return;
+  }
+  const rect = dialog.getBoundingClientRect();
+  const isInsideDialog =
+    rect.top <= event.clientY &&
+    event.clientY <= rect.top + rect.height &&
+    rect.left <= event.clientX &&
+    event.clientX <= rect.left + rect.width;
+  if (!isInsideDialog) {
+    dialog.close();
+  }
+}
 
 const jsonPayload = computed(() => {
   return JSON.stringify(props.reports, null, 2);
@@ -57,35 +99,44 @@ async function copyToClipboard(): Promise<void> {
   try {
     await navigator.clipboard.writeText(fullText);
     copied.value = true;
-    gsap.delayedCall(COPY_FEEDBACK_DELAY_SEC, () => {
+    copyResetTimer?.kill();
+    copyResetTimer = gsap.delayedCall(COPY_FEEDBACK_DELAY_SEC, () => {
+      copyResetTimer = null;
       copied.value = false;
     });
   } catch (err) {
     console.error('Failed to copy to clipboard', err);
   }
 }
+
+onUnmounted(() => {
+  copyResetTimer?.kill();
+  copyResetTimer = null;
+});
 </script>
 
 <template>
-  <div
-    v-if="isOpen"
-    id="autotile-report-modal-div-1"
-    class="modal-overlay"
-    role="button"
-    tabindex="-1"
-    aria-label="Cerrar modal de reporte"
-    @click.self="emit('close')"
+  <dialog
+    id="autotile-report-modal-dialog"
+    ref="dialogRef"
+    class="modal-dialog"
+    closedby="any"
+    aria-labelledby="autotile-report-modal-title"
+    @close="handleDialogClose"
+    @click="handleDialogBackdropClick"
   >
-    <div class="modal-card">
+    <div v-if="isOpen" class="modal-card">
       <!-- Modal Header -->
       <div class="modal-header">
         <div class="modal-title-group">
-          <span class="modal-icon">📋</span>
-          <h2 class="modal-title">Reporte de Errores en Continente Real</h2>
+          <span class="emoji modal-icon">📋</span>
+          <h2 id="autotile-report-modal-title" class="modal-title">
+            Reporte de Errores en Continente Real
+          </h2>
           <span class="report-badge">{{ reports.length }} casos</span>
         </div>
         <button id="btn-close-report" type="button" class="close-btn" @click="emit('close')">
-          <span class="emoji-inline">✕</span>
+          <span class="emoji">✕</span>
         </button>
       </div>
 
@@ -130,13 +181,13 @@ async function copyToClipboard(): Promise<void> {
               >
               <span class="category-text">{{ rep.category }}</span>
               <button
-                id="autotile-report-modal-btn-emit"
+                :id="`autotile-report-remove-${rep.id}`"
                 type="button"
                 class="remove-btn"
                 title="Quitar de la lista"
                 @click="emit('removeReport', rep.id)"
               >
-                <span class="emoji-inline">✕</span>
+                <span class="emoji">✕</span>
               </button>
             </div>
             <div class="item-details">
@@ -156,7 +207,7 @@ async function copyToClipboard(): Promise<void> {
                   >
                     <span class="n-dir">{{ cell.dir }}</span>
                     <span class="n-terrain"
-                      ><span v-if="cell.dir === 'C'" class="emoji-inline">⚠️</span
+                      ><span v-if="cell.dir === 'C'" class="emoji">⚠️</span
                       ><template v-else>{{ cell.terrain }}</template></span
                     >
                   </div>
@@ -165,8 +216,10 @@ async function copyToClipboard(): Promise<void> {
             </div>
             <div class="note-input-group">
               <input
+                :id="`autotile-report-note-${rep.id}`"
                 :value="rep.note || ''"
                 type="text"
+                aria-label="Nota del reporte de autotiling"
                 placeholder="Escribí una nota (ej. 'Falta esquina interna de arena', 'El acantilado no proyecta pie sur')"
                 class="note-field"
                 @input="(e) => emit('updateNote', rep.id, (e.target as HTMLInputElement).value)"
@@ -184,6 +237,7 @@ async function copyToClipboard(): Promise<void> {
       <!-- Modal Footer -->
       <div class="modal-footer">
         <button
+          id="btn-autotile-report-clear-all"
           type="button"
           class="btn btn-secondary"
           :disabled="reports.length === 0"
@@ -192,31 +246,35 @@ async function copyToClipboard(): Promise<void> {
           Limpiar Todo
         </button>
         <button
+          id="btn-autotile-report-copy"
           type="button"
           class="btn btn-primary"
           :disabled="reports.length === 0"
           @click="copyToClipboard"
         >
-          <span v-if="copied"><span class="emoji-inline">✅</span> ¡Copiado al Portapapeles!</span>
-          <span v-else><span class="emoji-inline">📋</span> Copiar Reporte Completo</span>
+          <span v-if="copied"><span class="emoji">✅</span> ¡Copiado al Portapapeles!</span>
+          <span v-else><span class="emoji">📋</span> Copiar Reporte Completo</span>
         </button>
       </div>
     </div>
-  </div>
+  </dialog>
 </template>
 
 <style scoped lang="scss">
-.modal-overlay {
-  position: fixed;
-  z-index: calc(var(--z-overlay) - 1);
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  padding: 12px;
-  background: Rgb(0 0 0 / 75%);
-  inset: 0;
-  backdrop-filter: Blur(4px);
+.modal-dialog {
+  width: min(100% - 24px, 680px);
+  max-width: 680px;
+  max-height: 90dvh;
+  margin: auto;
+  padding: 0;
+  border: none;
+  background: transparent;
+  overflow: visible;
   touch-action: auto;
+
+  &::backdrop {
+    background: Rgb(0 0 0 / 82%);
+  }
 }
 
 .modal-card {
@@ -323,7 +381,7 @@ async function copyToClipboard(): Promise<void> {
 }
 
 .empty-sub {
-  color: var(--slate-500);
+  color: var(--slate-400);
   font-size: var(--font-12);
   margin-top: 6px;
 }
@@ -346,6 +404,7 @@ async function copyToClipboard(): Promise<void> {
 
 .item-header {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: $spacing-sm;
 }
@@ -384,7 +443,7 @@ async function copyToClipboard(): Promise<void> {
 .remove-btn {
   border: none;
   background: none;
-  color: var(--slate-500);
+  color: var(--slate-400);
   font-size: var(--font-14);
   cursor: pointer;
 }
@@ -410,7 +469,7 @@ async function copyToClipboard(): Promise<void> {
 }
 
 .layers-preview {
-  color: var(--slate-500);
+  color: var(--slate-400);
   font-size: var(--font-11);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -461,7 +520,7 @@ async function copyToClipboard(): Promise<void> {
 }
 
 .n-dir {
-  color: var(--slate-500);
+  color: var(--slate-400);
   font-size: var(--font-8);
 }
 
@@ -539,5 +598,17 @@ async function copyToClipboard(): Promise<void> {
 
 .btn-primary:hover:not(:disabled) {
   background: var(--sky-dark);
+}
+
+@media (width <= 768px) {
+  .close-btn,
+  .remove-btn {
+    min-width: 36px;
+    min-height: 36px;
+  }
+
+  .btn {
+    min-height: 38px;
+  }
 }
 </style>

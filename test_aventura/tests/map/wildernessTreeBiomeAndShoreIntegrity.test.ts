@@ -15,7 +15,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 import sharp from 'sharp';
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect } from 'vite-plus/test';
 
 import { generateContinentMap } from '../../logic/map/continentGenerator.ts';
 import { placeRegionalPOIs } from '../../logic/map/poiPlacementEngine.ts';
@@ -143,9 +143,9 @@ describe('wildernessTreeBiomeAndShoreIntegrity', () => {
 
     const uniqueTiles = Array.from(new Set(brushTiles));
     const searchDirs = [
-      'test_aventura/assets/tiles/water',
-      'test_aventura/assets/tiles',
-      'test_aventura/assets/tiles/elevation/brown'
+      'test_aventura/assets/canon/water',
+      'test_aventura/assets/canon/terrain',
+      'test_aventura/assets/canon/elevation'
     ];
 
     for (const tileName of uniqueTiles) {

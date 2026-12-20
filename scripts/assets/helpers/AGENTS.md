@@ -17,7 +17,9 @@ Asset Pipeline Engineers / Frontend Developers.
 ## Key Files
 
 - `assetBoundAnalyzer.ts`: Module implementation.
+- `canonical_asset_compiler.ts`: Pure PNG IHDR dimension reader, Valibot `assetOverrides.json` parser, generator usage scanner, and deterministic SSoT catalog compiler for `test_aventura/`.
 - `catalogGenerators.ts`: Module implementation.
+- `png_pixel_hasher.ts`: Pure-Node (`node:zlib` + `node:crypto`) PNG RGBA decoder and pixel/mirror SHA-256 hasher with zero native addons.
 
 ## Work Guidance
 

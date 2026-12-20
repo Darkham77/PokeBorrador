@@ -1,0 +1,30 @@
+# Purpose
+
+This directory defines Domain-Type-First contracts for navigating generated Continent Studio worlds inside Croquis Kanto (adventure graph, planned routes, GSAP travel legs, building hotspots, and per-map progress snapshots).
+
+## Ownership
+
+Game Prototyping / Adventure Suite.
+
+## Local Contracts
+
+- All finite domains MUST be declared as `as const` tuples and derived union types.
+- Types remain strictly isolated to `test_aventura` and decoupled from production schemas in `src/types/`.
+
+## Key Files
+
+- [`adventurePlayerAdapter.ts`](./adventurePlayerAdapter.ts): Decoupled player state and gameplay hook adapter interface plus default `safeStorage` sandbox implementation for Croquis Kanto.
+- [`continentAdventureTypes.ts`](./continentAdventureTypes.ts): Canonical adventure graph, waypoint travel plan, map selection, and building interaction event contracts.
+- [`routeGateTypes.ts`](./routeGateTypes.ts): Domain-Type-First contracts and O(1) catalogs for composable route gate conditions (HMs, gym badges, key items, story flags, day phases).
+
+## Work Guidance
+
+- Keep building interaction payloads decoupled so future main-game integration can subscribe without altering sandbox views.
+
+## Verification
+
+- `npm run auditor:dox-integrity`
+
+## Child DOX Index
+
+- _This directory contains specialized domain logic and files with no subdirectories._

@@ -11,6 +11,9 @@
  *   4. O(1) canonical tile dictionary mapping for Brown and Gray palettes.
  */
 
+import type { DirtyTileBounds } from '../../types/map/autotileHealingTypes.ts';
+import { clampDirtyBounds } from '../utils/gridGeometryUtils.ts';
+
 const _MOUNTAIN_PALETTES = ['brown', 'gray', 'volcanic'] as const;
 export type MountainPalette = (typeof _MOUNTAIN_PALETTES)[number];
 
@@ -57,10 +60,14 @@ export interface MountainBrushSet {
   readonly cornerOuterSW_Foot: string;
   readonly cornerOuterSE_Top: string;
   readonly cornerOuterSE_Foot: string;
-  readonly cornerInnerNW: string;
-  readonly cornerInnerNE: string;
-  readonly cornerInnerSW: string;
-  readonly cornerInnerSE: string;
+  /** FireRed's rounded corners for a terrace standing on rock (opaque, rock behind the curve). */
+  readonly cornerOuterNW_OnRock: string;
+  readonly cornerOuterNE_OnRock: string;
+  readonly cornerOuterSW_FootOnRock: string;
+  readonly cornerOuterSE_FootOnRock: string;
+  /** Side wall starting right where the south face of the tile above-beside it ends. */
+  readonly wallStartWest: string;
+  readonly wallStartEast: string;
   readonly edgeNorth: string;
   readonly edgeWest: string;
   readonly edgeEast: string;
@@ -72,21 +79,23 @@ export interface MountainBrushSet {
 
 export const CANONICAL_MOUNTAIN_BRUSH_BROWN: Readonly<MountainBrushSet> = {
   floor: 'poke_cliff_brown_plateau_rock.png',
-  peakCone: 'poke_cliff_cone_brown.png',
+  peakCone: 'poke_cliff_brown_rock_left.png',
   cornerOuterNW: 'poke_cliff_brown_corner_tl.png',
   cornerOuterNE: 'poke_cliff_brown_corner_tr.png',
   cornerOuterSW_Top: 'poke_cliff_brown_left.png',
   cornerOuterSW_Foot: 'poke_cliff_brown_corner_bl.png',
   cornerOuterSE_Top: 'poke_cliff_brown_right.png',
   cornerOuterSE_Foot: 'poke_cliff_brown_corner_br.png',
-  cornerInnerNW: 'poke_cliff_brown_inner_tl.png',
-  cornerInnerNE: 'poke_cliff_brown_inner_tr.png',
-  cornerInnerSW: 'poke_cliff_brown_inner_bl.png',
-  cornerInnerSE: 'poke_cliff_brown_inner_br.png',
+  cornerOuterNW_OnRock: 'poke_cliff_brown_inner_tl.png',
+  cornerOuterNE_OnRock: 'poke_cliff_brown_inner_tr.png',
+  cornerOuterSW_FootOnRock: 'poke_cliff_brown_inner_bl.png',
+  cornerOuterSE_FootOnRock: 'poke_cliff_brown_inner_br.png',
+  wallStartWest: 'poke_cliff_brown_rock_corner_tl.png',
+  wallStartEast: 'poke_cliff_brown_rock_corner_tr.png',
   edgeNorth: 'poke_cliff_brown_top.png',
   edgeWest: 'poke_cliff_brown_left.png',
   edgeEast: 'poke_cliff_brown_right.png',
-  edgeSouth_Top: 'poke_cliff_brown_grass_top.png',
+  edgeSouth_Top: 'poke_grass_plain.png',
   edgeSouth_Foot: 'poke_cliff_brown_face.png',
   stairs_L: 'poke_cliff_brown_stairs_l.png',
   stairs_R: 'poke_cliff_brown_stairs_r.png'
@@ -94,22 +103,24 @@ export const CANONICAL_MOUNTAIN_BRUSH_BROWN: Readonly<MountainBrushSet> = {
 
 export const CANONICAL_MOUNTAIN_BRUSH_BROWN_ROCK: Readonly<MountainBrushSet> = {
   floor: 'poke_cliff_brown_plateau_rock.png',
-  peakCone: 'poke_cliff_cone_brown.png',
+  peakCone: 'poke_cliff_brown_rock_left.png',
   cornerOuterNW: 'poke_cliff_brown_corner_tl.png',
   cornerOuterNE: 'poke_cliff_brown_corner_tr.png',
   cornerOuterSW_Top: 'poke_cliff_brown_rock_left.png',
   cornerOuterSW_Foot: 'poke_cliff_brown_corner_bl.png',
   cornerOuterSE_Top: 'poke_cliff_brown_rock_right.png',
   cornerOuterSE_Foot: 'poke_cliff_brown_corner_br.png',
-  cornerInnerNW: 'poke_cliff_brown_rock_inner_tl.png',
-  cornerInnerNE: 'poke_cliff_brown_rock_inner_tr.png',
-  cornerInnerSW: 'poke_cliff_brown_rock_inner_bl.png',
-  cornerInnerSE: 'poke_cliff_brown_rock_inner_br.png',
+  cornerOuterNW_OnRock: 'poke_cliff_brown_inner_tl.png',
+  cornerOuterNE_OnRock: 'poke_cliff_brown_inner_tr.png',
+  cornerOuterSW_FootOnRock: 'poke_cliff_brown_inner_bl.png',
+  cornerOuterSE_FootOnRock: 'poke_cliff_brown_inner_br.png',
+  wallStartWest: 'poke_cliff_brown_rock_corner_tl.png',
+  wallStartEast: 'poke_cliff_brown_rock_corner_tr.png',
   edgeNorth: 'poke_cliff_brown_rock_top.png',
   edgeWest: 'poke_cliff_brown_rock_left.png',
   edgeEast: 'poke_cliff_brown_rock_right.png',
   edgeSouth_Top: 'poke_cliff_brown_plateau_rock.png',
-  edgeSouth_Foot: 'poke_cliff_brown_rock_face_bottom.png',
+  edgeSouth_Foot: 'poke_cliff_brown_face.png',
   stairs_L: 'poke_cliff_brown_stairs_l.png',
   stairs_R: 'poke_cliff_brown_stairs_r.png'
 };
@@ -123,17 +134,19 @@ export const CANONICAL_MOUNTAIN_BRUSH_GRAY: Readonly<MountainBrushSet> = {
   cornerOuterSW_Foot: 'poke_cliff_gray_corner_bl.png',
   cornerOuterSE_Top: 'poke_cliff_gray_right.png',
   cornerOuterSE_Foot: 'poke_cliff_gray_corner_br.png',
-  cornerInnerNW: 'poke_cliff_gray_inner_tl.png',
-  cornerInnerNE: 'poke_cliff_gray_inner_tr.png',
-  cornerInnerSW: 'poke_cliff_gray_inner_bl.png',
-  cornerInnerSE: 'poke_cliff_gray_inner_br.png',
+  cornerOuterNW_OnRock: 'poke_cliff_gray_inner_tl.png',
+  cornerOuterNE_OnRock: 'poke_cliff_gray_inner_tr.png',
+  cornerOuterSW_FootOnRock: 'poke_cliff_gray_inner_bl.png',
+  cornerOuterSE_FootOnRock: 'poke_cliff_gray_inner_br.png',
+  wallStartWest: 'poke_cliff_gray_rock_corner_tl.png',
+  wallStartEast: 'poke_cliff_gray_rock_corner_tr.png',
   edgeNorth: 'poke_cliff_gray_top.png',
   edgeWest: 'poke_cliff_gray_left.png',
   edgeEast: 'poke_cliff_gray_right.png',
-  edgeSouth_Top: 'poke_cliff_gray_grass_top.png',
+  edgeSouth_Top: 'poke_grass_plain.png',
   edgeSouth_Foot: 'poke_cliff_gray_face.png',
-  stairs_L: 'poke_cliff_gray_stairs_l.png',
-  stairs_R: 'poke_cliff_gray_stairs_r.png'
+  stairs_L: 'poke_cliff_brown_stairs_l.png',
+  stairs_R: 'poke_cliff_brown_stairs_r.png'
 };
 
 const CANONICAL_MOUNTAIN_BRUSH_GRAY_ROCK: Readonly<MountainBrushSet> = {
@@ -145,37 +158,41 @@ const CANONICAL_MOUNTAIN_BRUSH_GRAY_ROCK: Readonly<MountainBrushSet> = {
   cornerOuterSW_Foot: 'poke_cliff_gray_corner_bl.png',
   cornerOuterSE_Top: 'poke_cliff_gray_rock_right.png',
   cornerOuterSE_Foot: 'poke_cliff_gray_corner_br.png',
-  cornerInnerNW: 'poke_cliff_gray_rock_inner_tl.png',
-  cornerInnerNE: 'poke_cliff_gray_rock_inner_tr.png',
-  cornerInnerSW: 'poke_cliff_gray_rock_inner_bl.png',
-  cornerInnerSE: 'poke_cliff_gray_rock_inner_br.png',
+  cornerOuterNW_OnRock: 'poke_cliff_gray_inner_tl.png',
+  cornerOuterNE_OnRock: 'poke_cliff_gray_inner_tr.png',
+  cornerOuterSW_FootOnRock: 'poke_cliff_gray_inner_bl.png',
+  cornerOuterSE_FootOnRock: 'poke_cliff_gray_inner_br.png',
+  wallStartWest: 'poke_cliff_gray_rock_corner_tl.png',
+  wallStartEast: 'poke_cliff_gray_rock_corner_tr.png',
   edgeNorth: 'poke_cliff_gray_rock_top.png',
   edgeWest: 'poke_cliff_gray_rock_left.png',
   edgeEast: 'poke_cliff_gray_rock_right.png',
   edgeSouth_Top: 'poke_cliff_gray_plateau_rock.png',
   edgeSouth_Foot: 'poke_cliff_gray_rock_face_bottom.png',
-  stairs_L: 'poke_cliff_gray_stairs_l.png',
-  stairs_R: 'poke_cliff_gray_stairs_r.png'
+  stairs_L: 'poke_cliff_brown_stairs_l.png',
+  stairs_R: 'poke_cliff_brown_stairs_r.png'
 };
 
 const CANONICAL_MOUNTAIN_BRUSH_VOLCANIC: Readonly<MountainBrushSet> = {
   floor: 'poke_cliff_brown_plateau_rock.png',
-  peakCone: 'poke_cliff_cone_brown.png',
+  peakCone: 'poke_cliff_brown_rock_left.png',
   cornerOuterNW: 'poke_cliff_brown_corner_tl.png',
   cornerOuterNE: 'poke_cliff_brown_corner_tr.png',
   cornerOuterSW_Top: 'poke_cliff_brown_rock_left.png',
   cornerOuterSW_Foot: 'poke_cliff_brown_corner_bl.png',
   cornerOuterSE_Top: 'poke_cliff_brown_rock_right.png',
   cornerOuterSE_Foot: 'poke_cliff_brown_corner_br.png',
-  cornerInnerNW: 'poke_cliff_brown_rock_inner_tl.png',
-  cornerInnerNE: 'poke_cliff_brown_rock_inner_tr.png',
-  cornerInnerSW: 'poke_cliff_brown_rock_inner_bl.png',
-  cornerInnerSE: 'poke_cliff_brown_rock_inner_br.png',
+  cornerOuterNW_OnRock: 'poke_cliff_brown_inner_tl.png',
+  cornerOuterNE_OnRock: 'poke_cliff_brown_inner_tr.png',
+  cornerOuterSW_FootOnRock: 'poke_cliff_brown_inner_bl.png',
+  cornerOuterSE_FootOnRock: 'poke_cliff_brown_inner_br.png',
+  wallStartWest: 'poke_cliff_brown_rock_corner_tl.png',
+  wallStartEast: 'poke_cliff_brown_rock_corner_tr.png',
   edgeNorth: 'poke_cliff_brown_rock_top.png',
   edgeWest: 'poke_cliff_brown_rock_left.png',
   edgeEast: 'poke_cliff_brown_rock_right.png',
   edgeSouth_Top: 'poke_cliff_brown_plateau_rock.png',
-  edgeSouth_Foot: 'poke_cliff_brown_rock_face_bottom.png',
+  edgeSouth_Foot: 'poke_cliff_brown_face.png',
   stairs_L: 'poke_cliff_brown_stairs_l.png',
   stairs_R: 'poke_cliff_brown_stairs_r.png'
 };
@@ -330,7 +347,7 @@ export function resolveMountainAutotileCell(
       y: gy,
       elevation: curElev,
       role: 'corner_outer_nw',
-      primaryTile: b.cornerOuterNW
+      primaryTile: nElev > 0 && wElev > 0 ? b.cornerOuterNW_OnRock : b.cornerOuterNW
     };
   }
   // North-East
@@ -342,7 +359,7 @@ export function resolveMountainAutotileCell(
       y: gy,
       elevation: curElev,
       role: 'corner_outer_ne',
-      primaryTile: b.cornerOuterNE
+      primaryTile: nElev > 0 && eElev > 0 ? b.cornerOuterNE_OnRock : b.cornerOuterNE
     };
   }
   // South-West Top (Option A: projects foot to gy + 1)
@@ -356,11 +373,11 @@ export function resolveMountainAutotileCell(
       y: gy,
       elevation: curElev,
       role: 'corner_outer_sw_top',
-      primaryTile: b.cornerOuterSW_Top,
+      primaryTile: hasNW ? b.wallStartWest : b.cornerOuterSW_Top,
       projectedFoot: {
         targetX: gx,
         targetY,
-        tile: b.cornerOuterSW_Foot,
+        tile: targetElev > 0 ? b.cornerOuterSW_FootOnRock : b.cornerOuterSW_Foot,
         sourceElev: curElev,
         targetElev,
         occupiesCell: true
@@ -378,11 +395,11 @@ export function resolveMountainAutotileCell(
       y: gy,
       elevation: curElev,
       role: 'corner_outer_se_top',
-      primaryTile: b.cornerOuterSE_Top,
+      primaryTile: hasNE ? b.wallStartEast : b.cornerOuterSE_Top,
       projectedFoot: {
         targetX: gx,
         targetY,
-        tile: b.cornerOuterSE_Foot,
+        tile: targetElev > 0 ? b.cornerOuterSE_FootOnRock : b.cornerOuterSE_Foot,
         sourceElev: curElev,
         targetElev,
         occupiesCell: true
@@ -434,7 +451,7 @@ export function resolveMountainAutotileCell(
       y: gy,
       elevation: curElev,
       role: 'edge_west',
-      primaryTile: b.edgeWest
+      primaryTile: hasNW ? b.wallStartWest : b.edgeWest
     };
   }
   // East Wall
@@ -446,7 +463,7 @@ export function resolveMountainAutotileCell(
       y: gy,
       elevation: curElev,
       role: 'edge_east',
-      primaryTile: b.edgeEast
+      primaryTile: hasNE ? b.wallStartEast : b.edgeEast
     };
   }
 
@@ -615,14 +632,20 @@ export function stampMountainStairs(
     pal === 'gray' ? CANONICAL_MOUNTAIN_BRUSH_GRAY_ROCK : CANONICAL_MOUNTAIN_BRUSH_BROWN_ROCK;
   const b = isRockTier ? rockBrush : grassBrush;
 
-  const newPrimaryTiles = result.primaryTiles.map((r) => [...r]);
-  const newCellDetails: (ResolvedMountainCell | null)[][] = result.cellDetails.map((r) => [...r]);
-  const newOccupiedFootCells: boolean[][] = result.occupiedFootCells.map((r) => [...r]);
+  const newPrimaryTiles = result.primaryTiles.map((r) => r as string[]);
+  const newCellDetails: (ResolvedMountainCell | null)[][] = result.cellDetails.map(
+    (r) => r as (ResolvedMountainCell | null)[]
+  );
+  const newOccupiedFootCells: boolean[][] = result.occupiedFootCells.map((r) => r as boolean[]);
 
-  newPrimaryTiles[startY]![startX] = b.floor;
-  newPrimaryTiles[startY]![startX + 1] = b.floor;
+  newPrimaryTiles[startY] = [...(result.primaryTiles[startY] ?? [])];
+  newCellDetails[startY] = [...(result.cellDetails[startY] ?? [])];
+  newOccupiedFootCells[startY + 1] = [...(result.occupiedFootCells[startY + 1] ?? [])];
 
-  newCellDetails[startY]![startX] = {
+  newPrimaryTiles[startY][startX] = b.floor;
+  newPrimaryTiles[startY][startX + 1] = b.floor;
+
+  newCellDetails[startY][startX] = {
     x: startX,
     y: startY,
     elevation: cellL.elevation,
@@ -638,7 +661,7 @@ export function stampMountainStairs(
     }
   };
 
-  newCellDetails[startY]![startX + 1] = {
+  newCellDetails[startY][startX + 1] = {
     x: startX + 1,
     y: startY,
     elevation: cellR.elevation,
@@ -736,6 +759,44 @@ export function normalizeHeightmapDiagonals(matrix: number[][]): number[][] {
   return normalized;
 }
 
+interface MountainCellRangeContext {
+  readonly matrix: ElevationMatrix;
+  readonly bounds: DirtyTileBounds;
+  readonly options?: MountainAutotileGridOptions;
+  readonly width: number;
+  readonly height: number;
+  readonly newCellDetails: (ResolvedMountainCell | null)[][];
+  readonly newPrimaryTiles: string[][];
+  readonly newOverlays: CliffFootOverlay[];
+  readonly newOccupiedFootCells: boolean[][];
+}
+
+function resolveMountainCellRange(ctx: MountainCellRangeContext): void {
+  const pal = ctx.options?.palette ?? 'brown';
+  const style = ctx.options?.style ?? 'rock';
+  for (let y = ctx.bounds.minY; y <= ctx.bounds.maxY; y++) {
+    for (let x = ctx.bounds.minX; x <= ctx.bounds.maxX; x++) {
+      const elev = ctx.matrix[y]?.[x] ?? 0;
+      if (elev > 0) {
+        const cellPal = ctx.options?.paletteMatrix?.[y]?.[x] ?? pal;
+        const resolved = resolveMountainAutotileCell(ctx.matrix, x, y, cellPal, style);
+        ctx.newCellDetails[y]![x] = resolved;
+        ctx.newPrimaryTiles[y]![x] = resolved.primaryTile;
+        registerProjectedCliffFoot(
+          resolved.projectedFoot,
+          ctx.newOverlays,
+          ctx.newOccupiedFootCells,
+          ctx.width,
+          ctx.height
+        );
+      } else {
+        ctx.newCellDetails[y]![x] = null;
+        ctx.newPrimaryTiles[y]![x] = '';
+      }
+    }
+  }
+}
+
 /**
  * Reactively recalculates the mountain autotiling bitmask and cell details
  * within a local radius around (centerX, centerY) after terrain or height modifications.
@@ -751,8 +812,6 @@ export function recalculateNeighborhoodBitmask(
 ): ResolvedMountainMapResult {
   const W = result.width;
   const H = result.height;
-  const pal = options?.palette ?? 'brown';
-  const style = options?.style ?? 'rock';
 
   const minX = Math.max(0, centerX - radius);
   const maxX = Math.min(W - 1, centerX + radius);
@@ -768,22 +827,17 @@ export function recalculateNeighborhoodBitmask(
     return !(f.targetX >= minX && f.targetX <= maxX && f.targetY >= minY && f.targetY <= maxY + 1);
   });
 
-  for (let y = minY; y <= maxY; y++) {
-    for (let x = minX; x <= maxX; x++) {
-      const elev = matrix[y]?.[x] ?? 0;
-      if (elev > 0) {
-        const cellPal = options?.paletteMatrix?.[y]?.[x] ?? pal;
-        const resolved = resolveMountainAutotileCell(matrix, x, y, cellPal, style);
-        newCellDetails[y]![x] = resolved;
-        newPrimaryTiles[y]![x] = resolved.primaryTile;
-
-        registerProjectedCliffFoot(resolved.projectedFoot, newOverlays, newOccupiedFootCells, W, H);
-      } else {
-        newCellDetails[y]![x] = null;
-        newPrimaryTiles[y]![x] = '';
-      }
-    }
-  }
+  resolveMountainCellRange({
+    matrix,
+    bounds: { minX, minY, maxX, maxY },
+    options,
+    width: W,
+    height: H,
+    newCellDetails,
+    newPrimaryTiles,
+    newOverlays,
+    newOccupiedFootCells
+  });
 
   return {
     width: W,
@@ -793,6 +847,119 @@ export function recalculateNeighborhoodBitmask(
     cliffFootOverlays: newOverlays,
     occupiedFootCells: newOccupiedFootCells
   };
+}
+
+function widenBoundsForStraddlingStairs(
+  clamped: DirtyTileBounds,
+  stairs: readonly MountainStairLocation[] | undefined,
+  W: number
+): DirtyTileBounds {
+  if (!stairs || stairs.length === 0) return clamped;
+  let { minX, maxX } = clamped;
+  for (const st of stairs) {
+    if (st.y < clamped.minY || st.y > clamped.maxY) continue;
+    if (st.x + 1 >= minX && st.x <= maxX) {
+      minX = Math.max(0, Math.min(minX, st.x));
+      maxX = Math.min(W - 1, Math.max(maxX, st.x + 1));
+    }
+  }
+  return { minX, minY: clamped.minY, maxX, maxY: clamped.maxY };
+}
+
+/**
+ * Incrementally resolves mountain autotile cells, projected south cliff feet,
+ * and stairs inside `bounds` via row Copy-on-Write without cloning the entire map.
+ */
+export function resolveMountainMapInBounds(
+  base: ResolvedMountainMapResult,
+  matrix: ElevationMatrix,
+  bounds: DirtyTileBounds,
+  options?: MountainAutotileGridOptions
+): ResolvedMountainMapResult {
+  const H = matrix.length;
+  const W = matrix[0]?.length ?? 0;
+  if (H === 0 || W === 0) return base;
+
+  const pal = options?.palette ?? 'brown';
+  const style = options?.style ?? 'rock';
+  const clamped = widenBoundsForStraddlingStairs(
+    clampDirtyBounds(bounds, W, H),
+    options?.stairs,
+    W
+  );
+  const maxFootY = Math.min(H - 1, clamped.maxY + 1);
+
+  const newPrimaryTiles: string[][] = base.primaryTiles.map((row) => row as string[]);
+  const newCellDetails: (ResolvedMountainCell | null)[][] = base.cellDetails.map(
+    (row) => row as (ResolvedMountainCell | null)[]
+  );
+  const newOccupiedFootCells: boolean[][] = base.occupiedFootCells.map((row) => row as boolean[]);
+
+  for (let y = clamped.minY; y <= clamped.maxY; y++) {
+    newPrimaryTiles[y] = [...(base.primaryTiles[y] ?? [])];
+    newCellDetails[y] = [...(base.cellDetails[y] ?? [])];
+  }
+  for (let y = clamped.minY; y <= maxFootY; y++) {
+    newOccupiedFootCells[y] = [...(base.occupiedFootCells[y] ?? [])];
+  }
+
+  for (let targetY = clamped.minY + 1; targetY <= maxFootY; targetY++) {
+    for (let x = clamped.minX; x <= clamped.maxX; x++) {
+      newOccupiedFootCells[targetY]![x] = false;
+    }
+  }
+
+  const newOverlays = base.cliffFootOverlays.filter(
+    (ov) =>
+      !(
+        ov.targetX >= clamped.minX &&
+        ov.targetX <= clamped.maxX &&
+        ov.targetY >= clamped.minY + 1 &&
+        ov.targetY <= maxFootY
+      )
+  );
+
+  resolveMountainCellRange({
+    matrix,
+    bounds: clamped,
+    options,
+    width: W,
+    height: H,
+    newCellDetails,
+    newPrimaryTiles,
+    newOverlays,
+    newOccupiedFootCells
+  });
+
+  let updated: ResolvedMountainMapResult = {
+    width: W,
+    height: H,
+    primaryTiles: newPrimaryTiles,
+    cellDetails: newCellDetails,
+    cliffFootOverlays: newOverlays,
+    occupiedFootCells: newOccupiedFootCells
+  };
+
+  if (options?.stairs && options.stairs.length > 0) {
+    for (const stair of options.stairs) {
+      if (
+        stair.x < clamped.minX ||
+        stair.x + 1 > clamped.maxX ||
+        stair.y < clamped.minY ||
+        stair.y > clamped.maxY
+      ) {
+        continue;
+      }
+      const stairPal = options.paletteMatrix?.[stair.y]?.[stair.x] ?? pal;
+      const left = updated.cellDetails[stair.y]?.[stair.x];
+      const right = updated.cellDetails[stair.y]?.[stair.x + 1];
+      if (left?.role === 'edge_south_top' && right?.role === 'edge_south_top') {
+        updated = stampMountainStairs(updated, stair.x, stair.y, stairPal, style);
+      }
+    }
+  }
+
+  return updated;
 }
 
 /**

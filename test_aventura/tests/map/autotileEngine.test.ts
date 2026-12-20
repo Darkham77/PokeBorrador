@@ -6,7 +6,7 @@
  * and automatic shoreline / border generation when placing terrain tiles.
  */
 
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect } from 'vite-plus/test';
 
 import {
   computeAutotileBitmask,

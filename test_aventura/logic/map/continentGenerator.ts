@@ -92,9 +92,12 @@ export interface ContinentGeneratorOptions {
   readonly maxMountainTiers?: number; // default: 4 (1 to 4 floors allowed depending on massif mass)
   readonly settlementExclusionZones?: readonly SettlementExclusionZone[];
   readonly leaguePlateauZone?: SettlementExclusionZone;
+  readonly skipFallbackLeagueMassif?: boolean;
   readonly caveLocations?: readonly { readonly x: number; readonly y: number }[];
+  readonly macroArchetype?: RegionMacroArchetype;
 }
 
+import type { RegionMacroArchetype } from '../../types/map/pokemonGraphTypes.ts';
 import type { ContinentCellDetails } from './geologicalAutotilingEngine.ts';
 export type {
   ContinentCellDetails,
@@ -123,6 +126,7 @@ export interface ContinentMapResult {
   readonly geologicalClusters?: GeologicalClusterResult;
   readonly archipelagoIslands?: readonly ArchipelagoIslandSpec[];
   readonly transitableGrid?: readonly (readonly boolean[])[];
+  readonly strictTransitableMask?: boolean;
   readonly riverDrainage?: ProceduralRiverDrainageResult;
 }
 
@@ -382,7 +386,8 @@ export function generateContinentMap(options?: ContinentGeneratorOptions): Conti
     width: W,
     height: H,
     seed,
-    terrainMatrix: sanitizedWaterMatrix
+    terrainMatrix: sanitizedWaterMatrix,
+    macroArchetype: options?.macroArchetype
   });
 
   // 8. Continental Mountains & Stairs (Phase 2 Geological Clusterer)

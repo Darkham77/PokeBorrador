@@ -12,7 +12,7 @@
  *   6. Master orchestrator (generateContinentMap) non-destructive layerStack and occupancy.
  */
 
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect } from 'vite-plus/test';
 
 import {
   generateRadialLandmassMask,
@@ -205,6 +205,7 @@ describe('continentGenerator', () => {
       }
 
       // Verify that if stairs are placed, they connect tiers
+      expect(placedStairs.length).toBeGreaterThan(0);
       for (const st of placedStairs) {
         const cellL = mountainResult.cellDetails[st.y]?.[st.x];
         const cellR = mountainResult.cellDetails[st.y]?.[st.x + 1];

@@ -4,7 +4,7 @@
  * UNIT TESTS FOR GEOLOGICAL CLUSTERER & MASSIF HOMOGENEITY ENGINE (PHASE 2)
  */
 
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect } from 'vite-plus/test';
 
 import { clusterMountainMassifs } from '../../logic/map/geologicalClusterEngine.ts';
 import type { MacroBiome } from '../../logic/map/macroBiomeSynthesizer.ts';

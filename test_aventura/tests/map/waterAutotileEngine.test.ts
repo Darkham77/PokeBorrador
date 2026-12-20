@@ -11,7 +11,7 @@
  *   5. Minimum buffer enforcement (water bodies & sand beaches >= 2 cells wide).
  */
 
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect } from 'vite-plus/test';
 
 import {
   BITMASK_2D_DIRECTIONS,

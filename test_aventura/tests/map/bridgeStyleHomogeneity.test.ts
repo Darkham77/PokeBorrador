@@ -12,7 +12,7 @@
  * 4. Corner turns and zig-zags within 'silence_wood' use authentic silence turn tiles.
  */
 
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect } from 'vite-plus/test';
 
 import {
   resolveCanonicalBridges,

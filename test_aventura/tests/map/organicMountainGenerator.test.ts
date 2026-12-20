@@ -10,7 +10,7 @@
  *   4. Full procedural mountain generation connecting Tier 0, 1, and 2
  */
 
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect } from 'vite-plus/test';
 
 import { validateHeightmapConstraints } from '../../logic/map/heightmapConstraints.ts';
 import {

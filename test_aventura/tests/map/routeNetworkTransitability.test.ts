@@ -15,7 +15,7 @@
  * Tested deterministically across multiple distinct seeds at full 400x400 scale.
  */
 
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect } from 'vite-plus/test';
 
 import { generatePokemonContinentalWorld } from '../../logic/map/continent/continentalEngine.ts';
 

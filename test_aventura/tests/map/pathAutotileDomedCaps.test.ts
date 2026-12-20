@@ -12,7 +12,7 @@
  *   6. 2-cell width sanitization eliminating 1-cell slivers.
  */
 
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect } from 'vite-plus/test';
 
 import { resolvePathGrid, sanitizePathGridWidth } from '../../logic/map/pathAutotileEngine.ts';
 

@@ -4,7 +4,7 @@
  * TIER 1 TESTS FOR COASTAL FRACTAL ENGINE
  */
 
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect } from 'vite-plus/test';
 
 import {
   sculptOrganicIsland,

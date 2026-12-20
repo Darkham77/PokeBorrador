@@ -12,7 +12,7 @@
  *   6. Canonical path autotiling (resolvePathGrid) with 8-neighbor bitmasking.
  */
 
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect } from 'vite-plus/test';
 
 import {
   generateContinentMap,

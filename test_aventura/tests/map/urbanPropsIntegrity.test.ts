@@ -15,7 +15,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 import sharp from 'sharp';
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect } from 'vite-plus/test';
 
 import { generateSettlementLayout } from '../../logic/map/cityLayoutEngine.ts';
 import { generateContinentMap } from '../../logic/map/continentGenerator.ts';

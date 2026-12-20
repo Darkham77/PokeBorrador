@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 
-import { describe, it } from 'vitest';
+import { describe, it } from 'vite-plus/test';
 
 function resolveDirectionFromDelta(dx: number, dy: number): 'down' | 'up' | 'left' | 'right' {
   const angle = Math.atan2(dy, dx) * (180 / Math.PI);

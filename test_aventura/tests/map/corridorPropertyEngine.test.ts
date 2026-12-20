@@ -11,7 +11,7 @@
  *   5. Wormhole corridors and surf routes do not spawn surface gatehouses.
  */
 
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect } from 'vite-plus/test';
 
 import { sculptContinentFromGraph } from '../../logic/map/continentSculptingEngine.ts';
 import { enrichCorridorProperties } from '../../logic/map/corridorPropertyEngine.ts';

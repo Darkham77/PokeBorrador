@@ -6,7 +6,7 @@ import type { DisplayText } from '@francogp/auditor';
  * Verifies clean SVG export, lossless SVG import (roundtrip),
  * and adaptive geography regeneration from vector graph anchors.
  */
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect } from 'vite-plus/test';
 
 import {
   exportRoutesToSvg,

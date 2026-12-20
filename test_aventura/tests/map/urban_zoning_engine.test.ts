@@ -4,7 +4,7 @@
  * Tier 1 Unit Test Suite for Intelligent Urban Zoning & City Hierarchy Engine.
  */
 
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect } from 'vite-plus/test';
 
 import type { MapNode } from '../../logic/adventure/mapData.ts';
 import {

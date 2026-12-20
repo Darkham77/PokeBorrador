@@ -1,81 +1,69 @@
 <script setup lang="ts">
 import { defineAsyncComponent, ref } from 'vue';
 
-const AdventureGraphStudioView = defineAsyncComponent(
-  () => import('./views/AdventureGraphStudioView.vue')
-);
+import {
+  ADVENTURE_SUITE_TOOLS,
+  type AdventureSuiteToolId
+} from './types/map/studioNavigationTypes.ts';
+
 const AssetAtlasInspectorView = defineAsyncComponent(
   () => import('./views/AssetAtlasInspectorView.vue')
 );
 const AutotileStudioView = defineAsyncComponent(() => import('./views/AutotileStudioView.vue'));
 const KantoAdventureView = defineAsyncComponent(() => import('./views/KantoAdventureView.vue'));
-const LocalTileStudioView = defineAsyncComponent(() => import('./views/LocalTileStudioView.vue'));
-const MapStudioView = defineAsyncComponent(() => import('./views/MapStudioView.vue'));
 const RegionalContinentStudioView = defineAsyncComponent(
   () => import('./views/RegionalContinentStudioView.vue')
 );
 
-type ActiveTool =
-  | 'kanto'
-  | 'continent'
-  | 'map-studio'
-  | 'graph-studio'
-  | 'cell-studio'
-  | 'autotile'
-  | 'atlas';
+const VALID_TOOLS = new Set<AdventureSuiteToolId>(ADVENTURE_SUITE_TOOLS);
 
-const VALID_TOOLS = new Set<ActiveTool>([
-  'kanto',
-  'continent',
-  'map-studio',
-  'graph-studio',
-  'cell-studio',
-  'autotile',
-  'atlas'
-]);
-
-function getInitialTool(): ActiveTool {
+function getInitialTool(): AdventureSuiteToolId {
   if (typeof globalThis.location === 'undefined') return 'kanto';
   const param =
     new URLSearchParams(globalThis.location.search).get('tool') ||
     globalThis.location.hash.replace('#', '');
-  return VALID_TOOLS.has(param as ActiveTool) ? (param as ActiveTool) : 'kanto';
+  return VALID_TOOLS.has(param as AdventureSuiteToolId) ? (param as AdventureSuiteToolId) : 'kanto';
 }
 
-const currentTool = ref<ActiveTool>(getInitialTool());
+const currentTool = ref<AdventureSuiteToolId>(getInitialTool());
 
-const tabs = [
-  { id: 'kanto', label: '🗺️ Croquis Kanto' },
-  { id: 'continent', label: '🌍 Continent Studio' },
-  { id: 'map-studio', label: '📐 Continental Studio' },
-  { id: 'graph-studio', label: '🕸️ Graph Studio' },
-  { id: 'cell-studio', label: '🧱 Tile Editor' },
-  { id: 'autotile', label: '🧩 Autotile Studio' },
-  { id: 'atlas', label: '🖼️ Atlas Inspector' }
-] as const;
+function navigateToTool(tool: AdventureSuiteToolId): void {
+  currentTool.value = tool;
+}
+
+const tabs: readonly {
+  readonly id: AdventureSuiteToolId;
+  readonly icon: string;
+  readonly label: string;
+}[] = [
+  { id: 'kanto', icon: '🗺️', label: 'Croquis Kanto' },
+  { id: 'continent', icon: '🌍', label: 'Continent Studio' },
+  { id: 'autotile', icon: '🧩', label: 'Autotile Studio' },
+  { id: 'atlas', icon: '🖼️', label: 'Atlas Inspector' }
+];
 </script>
 
 <template>
-  <div
-    class="adventure-suite-container font-sans text-white h-screen w-screen overflow-hidden flex flex-col bg-slate-950"
-  >
+  <div class="adventure-suite-container">
     <!-- Barra Superior de Navegación del Sandbox -->
     <header class="suite-header">
       <div class="suite-title">
-        <span class="icon">🎮</span>
+        <span class="emoji icon">🎮</span>
         <span class="title-full">POKÉ VICIO: ADVENTURE &amp; STUDIO SUITE</span>
         <span class="title-mobile">POKÉ VICIO</span>
       </div>
-      <nav class="suite-tabs">
+      <nav class="suite-tabs" aria-label="Herramientas del Sandbox">
         <button
           v-for="tab in tabs"
           :id="`tab-${tab.id}`"
           :key="tab.id"
+          type="button"
           :class="[currentTool === tab.id ? 'is-active' : 'is-inactive']"
           class="tab-btn"
-          @click="currentTool = tab.id as ActiveTool"
+          @click="navigateToTool(tab.id)"
         >
-          {{ tab.label }}
+          <span class="emoji">{{ tab.icon }}</span>
+          <span>{{ tab.label }}</span>
         </button>
       </nav>
     </header>
@@ -84,12 +72,12 @@ const tabs = [
     <main class="suite-main">
       <KeepAlive>
         <KantoAdventureView v-if="currentTool === 'kanto'" />
-        <RegionalContinentStudioView v-else-if="currentTool === 'continent'" />
-        <MapStudioView v-else-if="currentTool === 'map-studio'" />
-        <AdventureGraphStudioView v-else-if="currentTool === 'graph-studio'" />
-        <LocalTileStudioView v-else-if="currentTool === 'cell-studio'" />
-        <AutotileStudioView v-else-if="currentTool === 'autotile'" />
-        <AssetAtlasInspectorView v-else-if="currentTool === 'atlas'" />
+        <RegionalContinentStudioView
+          v-else-if="currentTool === 'continent'"
+          @navigate="navigateToTool"
+        />
+        <AutotileStudioView v-else-if="currentTool === 'autotile'" @navigate="navigateToTool" />
+        <AssetAtlasInspectorView v-else-if="currentTool === 'atlas'" @navigate="navigateToTool" />
       </KeepAlive>
     </main>
   </div>
@@ -103,6 +91,9 @@ const tabs = [
   flex-direction: column;
   width: 100%;
   height: 100dvh;
+  background: var(--slate-950);
+  color: var(--white);
+  font-family: $font-family-sans;
   overflow: hidden;
   user-select: none;
 }
@@ -116,7 +107,7 @@ const tabs = [
 }
 
 .suite-header {
-  z-index: calc(var(--z-modal) + 10);
+  z-index: var(--z-navigation);
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -162,16 +153,23 @@ const tabs = [
   display: flex;
   align-items: center;
   gap: $spacing-xs;
+  min-width: 0;
   max-width: 100%;
+  padding-inline-end: 12px;
   overflow-x: auto;
   -webkit-overflow-scrolling: touch;
   scrollbar-width: none;
+  mask-image: linear-gradient(to right, black 0, black calc(100% - 16px), transparent 100%);
 
   &::-webkit-scrollbar {
     display: none;
   }
 
   .tab-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: $spacing-2xs;
+    min-height: 32px;
     padding: 6px 10px;
     border: 1px solid transparent;
     border-radius: $radius-md;
@@ -179,6 +177,11 @@ const tabs = [
     cursor: pointer;
     white-space: nowrap;
     flex-shrink: 0;
+
+    @media (width <= 768px) {
+      min-height: 36px;
+      padding: 6px 12px;
+    }
 
     &.is-active {
       background: var(--blue-600);

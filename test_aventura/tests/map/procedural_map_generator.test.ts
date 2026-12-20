@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 
-import { describe, it, expect, beforeAll } from 'vitest';
+import { describe, it, expect, beforeAll } from 'vite-plus/test';
 
 import { ProceduralMapGenerator } from '../../logic/map/proceduralMapGenerator.ts';
 import {
@@ -68,7 +68,7 @@ describe('Procedural Map Generator Engine (SSoT v2.0)', () => {
       for (let x = 0; x < map.width; x++) {
         const base = map.baseLayer[y]![x]!;
         expect(base.tileId).toBeTruthy();
-        expect(base.filePath.startsWith('/test_aventura/assets/tiles/')).toBe(true);
+        expect(base.filePath.startsWith('/test_aventura/assets/legacy_tiles/')).toBe(true);
         expect(registryService.getTileById(base.tileId)).toBeDefined();
 
         const elev = map.elevationLayer[y]![x];

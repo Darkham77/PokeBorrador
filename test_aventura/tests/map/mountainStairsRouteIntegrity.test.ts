@@ -9,7 +9,7 @@
  *   3. Route connectivity: Lower landing (stair.y + 2) and upper landing (stair.y - 1) connect to the pathGrid.
  */
 
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect } from 'vite-plus/test';
 
 import { generateContinentMap } from '../../logic/map/continentGenerator.ts';
 import { placeRegionalPOIs } from '../../logic/map/poiPlacementEngine.ts';

@@ -8,7 +8,7 @@
  *   4. City Identity & Material Diversity: Cities receive distinct thematic archetypes and diverse road materials.
  */
 
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect } from 'vite-plus/test';
 
 import { generateContinentMap } from '../../logic/map/continentGenerator.ts';
 import { placeRegionalPOIs } from '../../logic/map/poiPlacementEngine.ts';

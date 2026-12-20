@@ -4,7 +4,7 @@
  * UNIT TESTS FOR MACRO BIOME SYNTHESIZER (PHASE 1)
  */
 
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect } from 'vite-plus/test';
 
 import {
   synthesizeMacroBiomes,

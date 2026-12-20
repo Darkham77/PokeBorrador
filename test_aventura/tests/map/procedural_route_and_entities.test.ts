@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 
-import { describe, it, expect, beforeAll } from 'vitest';
+import { describe, it, expect, beforeAll } from 'vite-plus/test';
 
 import { POKEMON_CENTER, POKEMART, KANTO_HOUSE_SMALL } from '../../config/mapStructures.ts';
 import { generateProceduralMap } from '../../logic/map/proceduralMapGenerator.ts';

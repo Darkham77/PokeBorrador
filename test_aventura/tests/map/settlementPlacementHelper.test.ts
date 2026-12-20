@@ -2,7 +2,7 @@
  * tests/node/map/settlementPlacementHelper.test.ts
  */
 
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect } from 'vite-plus/test';
 
 import {
   checkBoundingBoxOverlap,

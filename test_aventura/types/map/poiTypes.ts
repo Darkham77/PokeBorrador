@@ -11,6 +11,8 @@
 
 import type { AssetUri, DisplayText } from '@francogp/auditor';
 
+import type { FishingOverrideMode } from '../adventure/continentAdventureTypes.ts';
+import type { RouteGateRule } from '../adventure/routeGateTypes.ts';
 import type { UrbanScale } from './continentTypes.ts';
 
 export const POI_TYPES = [
@@ -21,6 +23,7 @@ export const POI_TYPES = [
   'cave_entrance',
   'port_dock',
   'route_gate',
+  'route_junction',
   'water_landmark',
   'pokemon_league'
 ] as const;
@@ -75,7 +78,7 @@ export function isPrimaryNode(node: Pick<POINode, 'type'>): boolean {
 export const GEO_CARDINAL_DIRECTIONS = ['north', 'south', 'east', 'west'] as const;
 export type CardinalDirection = (typeof GEO_CARDINAL_DIRECTIONS)[number];
 
-export const SPRITE_FACING_DIRECTIONS = ['up', 'down', 'left', 'right'] as const;
+const SPRITE_FACING_DIRECTIONS = ['up', 'down', 'left', 'right'] as const;
 export type SpriteFacingDirection = (typeof SPRITE_FACING_DIRECTIONS)[number];
 
 export const TRAVEL_TERRAIN_MODES = ['land', 'water'] as const;
@@ -109,9 +112,15 @@ export const URBAN_BUILDING_TYPES = [
   'fan_club',
   'tower',
   'pokemon_league',
-  'checkpoint_gate'
+  'checkpoint_gate',
+  'power_plant',
+  'cinnabar_mansion',
+  'cinnabar_lab',
+  'safari_zone_gate'
 ] as const;
 export type UrbanBuildingType = (typeof URBAN_BUILDING_TYPES)[number];
+
+import type { AssetRotationDeg } from './canonicalAssetTypes.ts';
 
 export interface UrbanBuildingPlacement {
   readonly id: DisplayText;
@@ -125,6 +134,11 @@ export interface UrbanBuildingPlacement {
   readonly prefabFile: AssetUri;
   readonly pixelOffsetX?: number;
   readonly pixelOffsetY?: number;
+  readonly flipX?: boolean;
+  readonly flipY?: boolean;
+  readonly rotationDeg?: AssetRotationDeg;
+  readonly isManual?: boolean;
+  readonly gate?: RouteGateRule;
 }
 
 export type SettlementBuilding = UrbanBuildingPlacement;
@@ -155,6 +169,10 @@ export interface UrbanPropPlacement {
   readonly x: number;
   readonly y: number;
   readonly prefabFile: AssetUri;
+  readonly flipX?: boolean;
+  readonly flipY?: boolean;
+  readonly rotationDeg?: AssetRotationDeg;
+  readonly isManual?: boolean;
 }
 
 export const COMPACT_CARDINAL_DIRECTIONS = ['n', 's', 'w', 'e'] as const;
@@ -170,15 +188,99 @@ export interface SettlementCurbPlacement {
 export const URBAN_ROAD_MATERIALS = ['dirt', 'paved', 'asphalt', 'stone', 'wood', 'brick'] as const;
 export type UrbanRoadMaterial = (typeof URBAN_ROAD_MATERIALS)[number];
 
+export const URBAN_FLOOR_STYLES = [
+  'classic_lawn',
+  'full_stone_metropolis',
+  'coastal_sand_plaza'
+] as const;
+export type UrbanFloorStyle = (typeof URBAN_FLOOR_STYLES)[number];
+
+export const URBAN_PERIMETER_FRAMES = [
+  'open_natural',
+  'mountain_amphitheater',
+  'deep_forest_enclave',
+  'walled_perimeter',
+  'waterfront_moat'
+] as const;
+export type UrbanPerimeterFrame = (typeof URBAN_PERIMETER_FRAMES)[number];
+
+export const URBAN_GARDEN_FOCUSES = [
+  'gated_pokemon_park',
+  'enclosed_house_yards',
+  'pond_sanctuary',
+  'fountain_plaza',
+  'market_crates'
+] as const;
+export type UrbanGardenFocus = (typeof URBAN_GARDEN_FOCUSES)[number];
+
+const URBAN_FENCE_STYLES = ['white_picket', 'wood_rail', 'wood_post'] as const;
+export type UrbanFenceStyle = (typeof URBAN_FENCE_STYLES)[number];
+
+const URBAN_PERIMETER_WALL_STYLES = [
+  'white_picket',
+  'wood_rail',
+  'wood_post',
+  'urban_hedge',
+  'urban_railing'
+] as const;
+export type UrbanPerimeterWallStyle = (typeof URBAN_PERIMETER_WALL_STYLES)[number];
+
+export interface UrbanGenome {
+  readonly floorStyle: UrbanFloorStyle;
+  readonly perimeterFrame: UrbanPerimeterFrame;
+  readonly gardenFocus: UrbanGardenFocus;
+  readonly fenceStyle: UrbanFenceStyle;
+  readonly perimeterWallStyle?: UrbanPerimeterWallStyle;
+}
+
 export interface SettlementLayoutResult {
   readonly nodeId: DisplayText;
   readonly buildings: readonly UrbanBuildingPlacement[];
   readonly props: readonly UrbanPropPlacement[];
   readonly internalStreets: readonly { readonly x: number; readonly y: number }[];
   readonly pavedPlazaCells: readonly { readonly x: number; readonly y: number }[];
+  readonly parkBedRects?: readonly {
+    readonly x: number;
+    readonly y: number;
+    readonly w: number;
+    readonly h: number;
+  }[];
   readonly curbs?: readonly SettlementCurbPlacement[];
   readonly roadMaterial?: UrbanRoadMaterial;
 }
+
+export interface ParcelBoxRect {
+  readonly x: number;
+  readonly y: number;
+  readonly w: number;
+  readonly h: number;
+}
+
+export const MOSAIC_ROUTE_COLOR_SLOTS = [0, 1, 2, 3, 4, 5] as const;
+export type MosaicRouteColorSlot = (typeof MOSAIC_ROUTE_COLOR_SLOTS)[number];
+
+const ROUTE_VISUAL_THEMES = [
+  'classic_meadow',
+  'cascading_ledges',
+  'forest_fork',
+  'river_crossing',
+  'flower_gardens',
+  'mountain_pass',
+  'coastal_breeze',
+  'rock_channel_slalom',
+  'stepping_stone_islets',
+  'sandbar_shoals',
+  'mixed_coast_bridge',
+  'mountain_tunnel'
+] as const;
+export type RouteVisualTheme = (typeof ROUTE_VISUAL_THEMES)[number];
+
+export const PORT_LAYOUT_VARIANTS = [
+  'classic_promenade',
+  'cargo_quay_east',
+  'lighthouse_harbor'
+] as const;
+export type PortLayoutVariant = (typeof PORT_LAYOUT_VARIANTS)[number];
 
 export interface POINode {
   readonly id: DisplayText;
@@ -190,6 +292,7 @@ export interface POINode {
   gridY: number;
   readonly elevation: number;
   readonly facing?: CardinalDirection;
+  readonly portVariant?: PortLayoutVariant;
   readonly gateways?: readonly POIGateway[];
   readonly urbanLayout?: SettlementLayoutResult;
   readonly buildingFile?: AssetUri;
@@ -204,6 +307,10 @@ export interface POINode {
   readonly isTransitCaveExit?: boolean;
   readonly transitTargetId?: DisplayText;
   readonly urbanTheme?: DisplayText;
+  readonly urbanGenome?: UrbanGenome;
+  readonly parcelBox?: ParcelBoxRect;
+  readonly parcelBoxes?: readonly ParcelBoxRect[];
+  readonly fishingOverride?: FishingOverrideMode;
 }
 
 export interface RouteWaypoint {
@@ -213,14 +320,24 @@ export interface RouteWaypoint {
 
 export interface RouteEdge {
   readonly id: DisplayText;
+  readonly name?: DisplayText;
   readonly fromNodeId: DisplayText;
   readonly toNodeId: DisplayText;
   readonly routeType: RouteType;
   readonly distance: number;
+  readonly anchor?: RouteWaypoint;
   readonly waypoints: readonly RouteWaypoint[];
+  readonly branchWaypoints?: readonly RouteWaypoint[];
+  readonly parcelBoxes?: readonly ParcelBoxRect[];
+  readonly routeTheme?: RouteVisualTheme;
+  readonly mosaicColorSlot?: MosaicRouteColorSlot;
   readonly isWaterCrossing?: boolean;
+  readonly isSeaRoute?: boolean;
   readonly routeNumber?: number; // Sequential numbering for primary chain edges (1, 2, 3...)
   readonly isTransitCaveWarp?: boolean;
+  readonly isOneWayForward?: boolean;
+  readonly gate?: RouteGateRule;
+  readonly fishingOverride?: FishingOverrideMode;
 }
 
 export interface RegionalSettlementNetwork {

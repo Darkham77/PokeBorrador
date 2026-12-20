@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 
 import { setActivePinia, createPinia } from 'pinia';
-import { describe, it, beforeEach } from 'vitest';
+import { describe, it, beforeEach } from 'vite-plus/test';
 
 import { requirePokemonMoveId } from '../../../src/data/battle/moves.ts';
 import { requirePokemonSpeciesId } from '../../../src/data/pokemon/pokedex.ts';

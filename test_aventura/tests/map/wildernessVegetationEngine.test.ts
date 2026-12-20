@@ -12,7 +12,7 @@
  *   6. Strict clearance invariants (no trees on paths, water, cliffs, or urban footprints).
  */
 
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect } from 'vite-plus/test';
 
 import { generateContinentMap } from '../../logic/map/continentGenerator.ts';
 import { placeRegionalPOIs } from '../../logic/map/poiPlacementEngine.ts';
@@ -117,11 +117,13 @@ describe('wildernessVegetationEngine', () => {
       });
 
       // Viridian forest uses dense viridian canopies
+      expect(viridianTrees.length).toBeGreaterThan(0);
       for (const t of viridianTrees) {
         expect(t.prefabFile).toBe('poke_tree_oak_clean.png');
       }
 
       // Mint highland uses evergreen pines
+      expect(highlandTrees.length).toBeGreaterThan(0);
       for (const t of highlandTrees) {
         expect(t.prefabFile).toMatch(/pine/);
       }
