@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { computed, onMounted } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 
+import BreedingPlannerPanel from '@/components/breeding/BreedingPlannerPanel.vue';
 import BreedingSummary from '@/components/breeding/BreedingSummary.vue';
 import DaycareSlot from '@/components/breeding/DaycareSlot.vue';
 import EggWarehouse from '@/components/breeding/EggWarehouse.vue';
@@ -27,6 +28,8 @@ const uiStore = useUIStore();
 const modalStore = useModalStore();
 
 const isSmallScreen = computed(() => uiStore.isSmallScreen);
+const showHelpPanel = ref(false);
+const showPlannerPanel = ref(false);
 
 const openPicker = (slotIdx: number): void => {
   modalStore.open('PokemonSelection', {
@@ -81,9 +84,60 @@ onMounted(() => {
       <div class="daycare-header-hint">
         <span class="emoji hint-icon">🔮</span>
         <p>
-          Deposita dos Pokémon compatibles para conseguir huevos. Revisa su vigor y dales Piedra
-          Eterna o Lazo Destino para heredar cualidades.
+          Deposita dos Pokémon compatibles para conseguir huevos (máx. 1 huevo listo por ciclo).
+          Brazales Recios clavan 1 stat al 100% y Piedra Eterna clava la naturaleza — ambos se
+          consumen al generar el huevo.
         </p>
+        <button
+          id="daycare-planner-toggle-btn"
+          type="button"
+          class="daycare-help-toggle-btn"
+          @click="showPlannerPanel = !showPlannerPanel"
+        >
+          <span class="emoji">🎯</span>
+          <span>{{ showPlannerPanel ? 'Ocultar Planificador' : 'Planear' }}</span>
+        </button>
+        <button
+          id="daycare-help-toggle-btn"
+          type="button"
+          class="daycare-help-toggle"
+          @click="showHelpPanel = !showHelpPanel"
+        >
+          {{ showHelpPanel ? 'Ocultar guía' : '❓ ¿Cómo funciona la crianza?' }}
+        </button>
+      </div>
+
+      <BreedingPlannerPanel v-if="showPlannerPanel" />
+
+      <div v-if="showHelpPanel" class="daycare-help-panel">
+        <div class="help-block">
+          <strong>🧬 Herencia realista</strong>
+          <p>
+            Cada stat hereda de los padres (85%) con chance de salto genético (15%) y variación
+            natural de ±1–2 puntos.
+          </p>
+        </div>
+        <div class="help-block">
+          <strong>🔗 Asegurar stats y naturaleza</strong>
+          <p>
+            Brazales Recios fijan 1 stat exacto al 100% y Piedra Eterna fija la naturaleza al 100%.
+            Ambos se consumen al nacer el huevo (Criador Nv. 5: 15% chance de conservarlos).
+          </p>
+        </div>
+        <div class="help-block">
+          <strong>⚡ Vigor y retiro</strong>
+          <p>
+            Salvajes nacen con 6 de Vigor y crías con 3. Al llegar a 0 se retiran de la Guardería,
+            pero siguen combatiendo al 100%.
+          </p>
+        </div>
+        <div class="help-block">
+          <strong>💡 Consejo de criador</strong>
+          <p>
+            Usá padres salvajes de buen IV para renovar sangre fresca y aprovechar la clase Criador
+            (-25% costo en huevos).
+          </p>
+        </div>
       </div>
 
       <!-- Upper section: Crianza (Slots & Compatibility) -->
@@ -158,6 +212,7 @@ onMounted(() => {
 
 .daycare-header-hint {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: $spacing-md;
   padding: 12px 16px;
@@ -171,11 +226,54 @@ onMounted(() => {
   }
   p {
     @include pixelated;
-
     margin: 0;
     color: Rgb(255 255 255 / 75%);
     font-size: var(--font-10);
     line-height: 1.4;
+
+    flex: 1;
+  }
+}
+
+.daycare-help-toggle {
+  @include pixelated;
+
+  padding: 6px 10px;
+  border: 1px solid var(--pokecenter-pink);
+  border-radius: $radius-sm;
+  background: var(--dark);
+  color: var(--yellow);
+  font-size: var(--font-10);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.daycare-help-panel {
+  display: grid;
+  gap: $spacing-sm;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  padding: $spacing-md;
+  border: 1px solid var(--pokecenter-pink);
+  border-radius: $radius-md;
+  background: Rgb(0 0 0 / 35%);
+
+  .help-block {
+    @include pixelated;
+
+    font-size: var(--font-10);
+    line-height: 1.4;
+
+    strong {
+      display: block;
+      color: var(--yellow);
+      margin-bottom: 4px;
+    }
+
+    p {
+      margin: 0;
+      color: var(--white);
+      opacity: 0.9;
+    }
   }
 }
 

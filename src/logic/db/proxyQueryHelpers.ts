@@ -224,6 +224,17 @@ export interface LocalSelectOptions {
   head?: boolean;
 }
 
+export function extractSelectColumns(chain: ProxyQueryChainItem[]): string {
+  const selectItem = chain.find((s) => s.type === 'select');
+  const raw = typeof selectItem?.args[0] === 'string' ? selectItem.args[0].trim() : '*';
+  if (!raw || raw === '*') return '*';
+  const cleaned = raw
+    .split(',')
+    .map((part) => part.trim())
+    .filter((part) => part.length > 0 && /^[a-zA-Z0-9_.*"\s]+$/.test(part));
+  return cleaned.length > 0 ? cleaned.join(', ') : '*';
+}
+
 export function extractSelectOptions(chain: ProxyQueryChainItem[]): LocalSelectOptions {
   const selectItem = chain.find((s) => s.type === 'select');
   return (selectItem?.args[1] as LocalSelectOptions) || {};

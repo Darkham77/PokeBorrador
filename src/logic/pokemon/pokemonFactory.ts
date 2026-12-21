@@ -6,6 +6,7 @@ import type { ItemId } from '@/data/inventory/items';
 import { requirePokemonSpeciesId } from '@/data/pokemon/pokedex';
 import { MAX_POKEMON_LEVEL } from '@/data/system/constants';
 import { DEFAULT_FALLBACK_BASE_STAT, DEFAULT_FRIENDSHIP_VALUE } from '@/logic/constants/gameplay';
+import { getEffectivePokemonIvs } from '@/logic/pokemon/hyperTrainingMath';
 import { getMovesAtLevel, initializePokemonVigor } from '@/logic/pokemon/pokemonUtils';
 import { pokemonDataProvider } from '@/logic/providers/pokemonDataProvider';
 import { toID } from '@/logic/utils/strings.ts';
@@ -51,14 +52,7 @@ export function recalcPokemonStats(p: Pokemon, bypassWhitelist = false): void {
 
   const calculated = calcStatsPure(
     p.level,
-    {
-      hp: p.ivs.hp,
-      atk: p.ivs.atk,
-      def: p.ivs.def,
-      spa: p.ivs.spa,
-      spd: p.ivs.spd,
-      spe: p.ivs.spe
-    },
+    getEffectivePokemonIvs(p),
     {
       hp: base.hp || DEFAULT_FALLBACK_BASE_STAT,
       atk: base.atk || DEFAULT_FALLBACK_BASE_STAT,

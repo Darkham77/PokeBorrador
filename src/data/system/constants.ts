@@ -22,11 +22,7 @@ export const ENABLED_POKEMON_IDS = [
   'tyrogue',
   'smoochum',
   'elekid',
-  'magby',
-  'castform',
-  'castformsunny',
-  'castformrainy',
-  'castformsnowy'
+  'magby'
 ] as const;
 
 export type EnabledPokemonId = (typeof ENABLED_POKEMON_IDS)[number];

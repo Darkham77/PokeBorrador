@@ -7,6 +7,7 @@ import type { BattleSide } from '@/types/battle/battle.ts';
 import { requireAbilityId } from '../../data/battle/abilities.ts';
 import { requirePokemonSpeciesId } from '../../data/pokemon/pokedex.ts';
 import type { Move, Pokemon } from '../../types/pokemon/pokemon.ts';
+import { recalcPokemonStats } from '../pokemon/pokemonFactory.ts';
 import { pokemonDataProvider } from '../providers/pokemonDataProvider.ts';
 import type { SBCtx } from './showdownBridgeCtx.ts';
 
@@ -77,12 +78,7 @@ function applySpeciesDetailsToTarget(
   if (data.type2 !== undefined) target.type2 = data.type2;
   const ability = pokemonDataProvider.getSpeciesAbilities(speciesId)[0];
   if (ability) target.ability = requireAbilityId(ability);
-  if (data.hp) target.maxHp = data.hp;
-  target.atk = data.atk ?? target.atk;
-  target.def = data.def ?? target.def;
-  target.spa = data.spa ?? target.spa;
-  target.spd = data.spd ?? target.spd;
-  target.spe = data.spe ?? target.spe;
+  recalcPokemonStats(target);
 }
 
 function handleDetailsChangeToken(

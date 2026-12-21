@@ -25,6 +25,7 @@ Frontend Developers / Battle Engine Engineers.
 - [`baseBattleSession.ts`](./baseBattleSession.ts): Module implementation.
 - [`battleSessionFactory.ts`](./battleSessionFactory.ts): Module implementation.
 - [`gymBattleSession.ts`](./gymBattleSession.ts): Module implementation.
+- [`leagueBattleSession.ts`](./leagueBattleSession.ts): Kanto Pokémon League battle session delegating room progression to `useLeagueStore`.
 - [`pveBattleSession.ts`](./pveBattleSession.ts): Module implementation.
 - [`pvpBattleSession.ts`](./pvpBattleSession.ts): Module implementation.
 - [`replayBattleSession.ts`](./replayBattleSession.ts): Module implementation.

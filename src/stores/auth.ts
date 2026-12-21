@@ -296,10 +296,11 @@ export const useAuthStore = defineStore('auth', () => {
         is_banned: boolean;
         ban_reason: string | null;
         gender?: GenderId;
+        role?: string | null;
       }
       const profileRes = (await supabase
         .from('profiles')
-        .select('db_version, is_banned, ban_reason, gender')
+        .select('db_version, is_banned, ban_reason, gender, role')
         .eq('id', data.user.id)
         .single()) as { data: ProfileData | null; error?: { message?: string } | null };
       const profile = profileRes.data;
@@ -353,7 +354,7 @@ export const useAuthStore = defineStore('auth', () => {
     if (!data.user) throw new Error('No user created');
 
     // Crear perfil inicial
-    await supabase.from('profiles').upsert({
+    const { error: profileError } = await supabase.from('profiles').upsert({
       id: data.user.id,
       username,
       email,
@@ -361,8 +362,31 @@ export const useAuthStore = defineStore('auth', () => {
       db_version: 3,
       created_at: Temporal.Now.instant().toString()
     });
+    if (profileError) throw profileError;
 
     return data;
+  }
+
+  async function requestPasswordReset(email: string): Promise<void> {
+    if (!('resetPasswordForEmail' in supabase.auth)) {
+      throw new Error('Recuperación de contraseña no disponible en modo offline.');
+    }
+    const baseUrl = import.meta.env.BASE_URL || '/';
+    const cleanBase = baseUrl.endsWith('/') ? baseUrl : `${baseUrl}/`;
+    const redirectTo =
+      typeof globalThis.location !== 'undefined'
+        ? `${globalThis.location.origin}${cleanBase}login`
+        : undefined;
+    const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo });
+    if (error) throw error;
+  }
+
+  async function completePasswordReset(newPassword: string): Promise<void> {
+    if (!('updateUser' in supabase.auth)) {
+      throw new Error('Actualización de contraseña no disponible en modo offline.');
+    }
+    const { error } = await supabase.auth.updateUser({ password: newPassword });
+    if (error) throw error;
   }
 
   async function checkDbConnectivity(): Promise<boolean> {
@@ -525,6 +549,8 @@ export const useAuthStore = defineStore('auth', () => {
     checkSession,
     login,
     signup,
+    requestPasswordReset,
+    completePasswordReset,
     logout,
     localLogin
   };

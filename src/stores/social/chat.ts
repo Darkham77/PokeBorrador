@@ -68,7 +68,7 @@ export const useChatStore = defineStore('chat', () => {
     if (!db) return;
     const { data, error } = (await db
       .from('global_chat_messages')
-      .select('id, user_id, username, message, player_class, trainer_level, gender, created_at')
+      .select('id, user_id, username, message, player_class, trainer_level, created_at')
       .order('created_at', { ascending: false })
       .limit(CHAT_MAX_MESSAGES_HISTORY)) as { data: ChatMessage[] | null; error: unknown };
 

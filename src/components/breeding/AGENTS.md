@@ -31,6 +31,7 @@ Frontend Developers / Systems Engineers.
 - `EggWarehouse.styles.scss`: Module implementation.
 - `EggWarehouseCard.styles.scss`: Module implementation.
 - `FossilCloning.styles.scss`: Module implementation.
+- [`BreedingPlannerPanel.vue`](./BreedingPlannerPanel.vue): Guided MMO breeding planner panel with checklist, probabilities, roadmap, and equip-pair action.
 - [`BreedingSummary.vue`](./BreedingSummary.vue): Module implementation.
 - [`DaycareSlot.vue`](./DaycareSlot.vue): Module implementation.
 - [`DaycareSlotFilled.vue`](./DaycareSlotFilled.vue): Module implementation.

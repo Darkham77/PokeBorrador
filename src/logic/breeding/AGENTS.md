@@ -15,6 +15,7 @@ Frontend Developers / Systems Engineers.
 ## Key Files
 
 - `breedingData.ts`: Module implementation.
+- `breedingPlanner.ts`: Pure guided MMO breeding planner, Realistic Genetics probabilities, and roadmap generator.
 - `hatchAuras.ts`: Module implementation.
 - `missionEngine.ts`: Module implementation.
 - [`breedingEngine.ts`](./breedingEngine.ts): Module implementation.

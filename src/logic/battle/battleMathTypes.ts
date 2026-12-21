@@ -4,7 +4,7 @@ import type { PokemonType } from '@/data/battle/types';
 import type { ItemId } from '@/data/inventory/items';
 import type { PokemonSpeciesId } from '@/data/pokemon/pokedex';
 import type { WeatherId } from '@/logic/weather/weatherRegistry';
-import type { PokemonStatus } from '@/types/pokemon/pokemon';
+import type { PokemonGender, PokemonStatus } from '@/types/pokemon/pokemon';
 
 export interface PurePokemon {
   id?: PokemonSpeciesId;
@@ -20,6 +20,7 @@ export interface PurePokemon {
   type: PokemonType;
   type2?: PokemonType | null;
   status?: PokemonStatus;
+  gender?: PokemonGender;
   ability?: AbilityId | null;
   heldItem?: ItemId | null;
   catchRate?: number;
@@ -125,4 +126,9 @@ export interface PureCatchOptions {
   ivTotal?: number;
   pokedexCount?: number;
   forceCritical?: boolean;
+  playerActiveLevel?: number;
+  playerActiveSpecies?: string;
+  playerActiveGender?: string;
+  isFishing?: boolean;
+  isSpeciesAlreadyCaught?: boolean;
 }

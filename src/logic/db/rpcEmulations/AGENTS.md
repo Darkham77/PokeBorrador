@@ -14,6 +14,7 @@ Backend / Database Developers.
 
 - `eventRpc.ts`: Module implementation.
 - `marketRpc.ts`: Module implementation.
+- `presenceAndRoomRpc.ts`: Offline emulations for `fn_get_trade_partner_pokemon`, `fn_get_players_presence`, `fn_join_pvp_room`, and `add_war_points`.
 - `profileRpc.ts`: Module implementation.
 - `rankedRpc.ts`: Module implementation.
 - `saveRpc.ts`: Module implementation.

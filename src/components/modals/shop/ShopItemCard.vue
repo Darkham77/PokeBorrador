@@ -53,6 +53,16 @@ const finalPrice = computed(() => {
 const isModifiedPrice = computed(() => priceModifier.value !== 1.0);
 
 const quantity = computed(() => shopStore.getQuantity(props.item.id));
+const totalCost = computed(() => finalPrice.value * quantity.value);
+const remainingMoney = computed(() => (gameStore.state.money || 0) - totalCost.value);
+const canAfford = computed(() => remainingMoney.value >= 0);
+const maxAffordableQty = computed(() => {
+  if (finalPrice.value <= 0) return 1;
+  return Math.max(
+    1,
+    Math.min(MAX_BAG_ITEM_QUANTITY, Math.floor((gameStore.state.money || 0) / finalPrice.value))
+  );
+});
 const canIncreaseQuantity = computed(
   () => isUnlocked.value && quantity.value < MAX_BAG_ITEM_QUANTITY
 );
@@ -68,6 +78,10 @@ const handleQuantityChange = (e: Event): void => {
 
 const adjustQuantity = (amount: number): void => {
   shopStore.setQuantity(props.item.id, quantity.value + amount);
+};
+
+const setMaxQuantity = (): void => {
+  shopStore.setQuantity(props.item.id, maxAffordableQty.value);
 };
 
 const buy = (): void => {
@@ -135,11 +149,44 @@ const handleImageError = (e: Event): void => {
       {{ item.desc }}
     </p>
 
+    <div v-if="isUnlocked" class="item-quick-qty-row">
+      <div class="quick-qty-btns">
+        <button
+          :id="'shop-qty-plus-1-' + item.id"
+          type="button"
+          class="quick-qty-btn"
+          @click.stop="adjustQuantity(1)"
+        >
+          +1
+        </button>
+        <button
+          :id="'shop-qty-plus-5-' + item.id"
+          type="button"
+          class="quick-qty-btn"
+          @click.stop="adjustQuantity(5)"
+        >
+          +5
+        </button>
+        <button
+          :id="'shop-qty-max-' + item.id"
+          type="button"
+          class="quick-qty-btn max"
+          :disabled="gameStore.state.money < finalPrice"
+          @click.stop="setMaxQuantity"
+        >
+          Máx
+        </button>
+      </div>
+      <span class="balance-preview" :class="{ insufficient: !canAfford }">
+        Queda: ₽{{ formatCurrency(remainingMoney) }}
+      </span>
+    </div>
+
     <div class="item-actions">
       <!-- Total Price Display (Only if quantity > 1) -->
       <div v-if="quantity > 1" class="item-total-price-tag">
         <span class="total-label">Total:</span>
-        <span class="total-val">₽{{ formatCurrency(finalPrice * quantity) }}</span>
+        <span class="total-val">₽{{ formatCurrency(totalCost) }}</span>
       </div>
 
       <!-- Quantity controls (Disabled if locked) -->
@@ -176,9 +223,10 @@ const handleImageError = (e: Event): void => {
         v-if="isUnlocked"
         id="shop-item-card-btn-comprar"
         class="btn-vicio-primary btn-vicio-sm"
+        :disabled="!canAfford"
         @click.stop="buy"
       >
-        COMPRAR
+        {{ canAfford ? 'COMPRAR' : 'SIN ₽' }}
       </button>
       <button
         v-else

@@ -58,6 +58,7 @@ import {
 import { OPACITY_ZERO } from '@/logic/constants/visuals';
 import type { PokeVicioModalMeta } from '@/logic/modals/modalEngine';
 import { getAssetUrl, ASSET_TYPES } from '@/logic/services/assetService';
+import { useAudioStore } from '@/stores/audio';
 import { useGameStore } from '@/stores/game';
 import type { Pokemon, PokemonEgg } from '@/types/pokemon/pokemon';
 
@@ -112,8 +113,9 @@ const flare2Url = getAssetUrl(ASSET_TYPES.FX, 'flare_2');
 const activeTweens: gsap.core.Tween[] = [];
 let idleTimeline: gsap.core.Timeline | null = null;
 
-const playSound = (soundName: string): void => {
-  (Reflect.get(globalThis, 'playSound') as ((s: string) => void) | undefined)?.(soundName);
+const playSound = (soundName: 'egg_crack' | 'evolution_complete'): void => {
+  const mapped = soundName === 'egg_crack' ? 'eggCrack' : 'eggHatch';
+  void useAudioStore().play(mapped);
 };
 
 const getSprite = (id: string | number, isShiny: boolean): string => {

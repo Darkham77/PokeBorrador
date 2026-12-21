@@ -11,6 +11,7 @@ import {
   hydrateLocalRows,
   buildSelectWhereAndParams,
   buildOrderAndLimit,
+  extractSelectColumns,
   extractSelectOptions,
   formatLocalResult,
   executeAllUpsertRows,
@@ -274,7 +275,8 @@ export class ProxyQuery {
 
   private async _executeLocalSelect(final: DBQueryResultShape | null): Promise<DBResponse> {
     const { where, params } = buildSelectWhereAndParams(this.chain);
-    let sql = `SELECT * FROM ${this.table}`;
+    const selectCols = extractSelectColumns(this.chain);
+    let sql = `SELECT ${selectCols} FROM ${this.table}`;
     if (where.length > 0) sql += ` WHERE ${where.join(' AND ')}`;
     sql += buildOrderAndLimit(this.chain);
 
@@ -325,24 +327,12 @@ export class ProxyQuery {
       const setClause = Object.keys(data)
         .map((k) => `${k} = ?`)
         .join(',');
-      const params: unknown[] = Object.values(data).map((v) =>
+      const setParams: unknown[] = Object.values(data).map((v) =>
         v === undefined || v === null ? null : typeof v === 'object' ? JSON.stringify(v) : v
       );
 
-      const where: string[] = []; // no-domain: Non-domain utility collection or data structure
-      this.chain.forEach((s) => {
-        if (s.type === 'eq') {
-          where.push(`${String(s.args[0])} = ?`);
-          params.push(s.args[1] ?? null);
-        }
-        if (s.type === 'match') {
-          Object.entries(s.args[0] as Record<string, unknown>).forEach(([k, v]) => {
-            // open-record: Generic key-value data dictionary container
-            where.push(`${k} = ?`);
-            params.push(v ?? null);
-          });
-        }
-      });
+      const { where, params: whereParams } = buildSelectWhereAndParams(this.chain);
+      const params: unknown[] = [...setParams, ...whereParams];
 
       let sql = `UPDATE ${this.table} SET ${setClause}`;
       if (where.length > 0) sql += ` WHERE ${where.join(' AND ')}`;
@@ -358,29 +348,16 @@ export class ProxyQuery {
 
   public async _executeLocalDelete(sqliteDb: SQLiteDatabase): Promise<DBResponse> {
     try {
-      const params: unknown[] = [];
-      const where: string[] = []; // no-domain: Non-domain utility collection or data structure
-      this.chain.forEach((s) => {
-        if (s.type === 'eq') {
-          where.push(`${String(s.args[0])} = ?`);
-          params.push(s.args[1]);
-        }
-        if (s.type === 'in') {
-          const list = s.args[1];
-          if (Array.isArray(list) && list.length > 0) {
-            const marks = list.map(() => '?').join(',');
-            where.push(`${String(s.args[0])} IN (${marks})`);
-            params.push(...list);
-          }
-        }
-        if (s.type === 'like' || s.type === 'ilike') {
-          where.push(`${String(s.args[0])} LIKE ?`);
-          params.push(s.args[1]);
-        }
-      });
+      const { where, params } = buildSelectWhereAndParams(this.chain);
+      if (where.length === 0) {
+        const err = new Error(
+          `[ProxyQuery] DELETE sin cláusula WHERE prohibido en tabla "${this.table}".`
+        );
+        logger.error('ProxyQuery', err.message);
+        return { data: null, error: err };
+      }
 
-      let sql = `DELETE FROM ${this.table}`;
-      if (where.length > 0) sql += ` WHERE ${where.join(' AND ')}`;
+      const sql = `DELETE FROM ${this.table} WHERE ${where.join(' AND ')}`;
       sqliteDb.run(sql, params);
       await persistSQLite();
       return { data: null, error: null };

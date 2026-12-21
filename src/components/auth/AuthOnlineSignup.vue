@@ -2,10 +2,12 @@
 import PVGenderBadge from '@/components/common/PVGenderBadge.vue';
 import { useInputAnimations } from '@/composables/ui/useInputAnimations';
 import { getAssetUrl, ASSET_TYPES } from '@/logic/services/assetService';
+import type { ServerConnectionStatus } from '@/types/auth/auth';
 import type { GenderId } from '@/types/system/game';
 
 interface Props {
   loading: boolean;
+  serverStatus?: ServerConnectionStatus;
   usernameValue: string;
   emailValue: string;
   passwordValue: string;
@@ -95,7 +97,7 @@ const { handleInputEnter, handleInputLeave, handleInputFocus, handleInputBlur } 
     <button
       id="auth-online-signup-btn-3"
       class="auth-btn"
-      :disabled="loading"
+      :disabled="loading || (serverStatus !== undefined && serverStatus !== 'online')"
       @click.stop="emit('signup')"
     >
       <img

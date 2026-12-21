@@ -21,20 +21,69 @@ const SHAKE_POWER_EXPONENT = 0.25;
 const ESCAPE_BASE_MULTIPLIER = 32;
 const ESCAPE_ATTEMPT_BONUS = 30;
 
-import type { ItemId } from '@/data/inventory/items';
+import { isItemId, type ItemId } from '@/data/inventory/items';
+import type { PokemonSpeciesId } from '@/data/pokemon/pokedex';
+import { pokemonDataProvider } from '@/logic/providers/pokemonDataProvider';
 import { getMechanicalWeather } from '@/logic/weather/weatherRegistry';
 
 import { getEffectiveStatPure } from './battleMath.ts';
 
-const BALL_BEHAVIORS: Partial<
-  Record<
-    ItemId,
-    { guaranteed?: boolean; mult?: number | ((p: PurePokemon, c: PureCatchOptions) => number) }
+const HEAVY_BALL_ULTRA_WEIGHT_KG = 300 as const;
+const HEAVY_BALL_ULTRA_BONUS = 30 as const;
+const HEAVY_BALL_HEAVY_WEIGHT_KG = 200 as const;
+const HEAVY_BALL_HEAVY_BONUS = 20 as const;
+const HEAVY_BALL_LIGHT_WEIGHT_KG = 100 as const;
+const HEAVY_BALL_LIGHT_PENALTY = -20 as const;
+
+const MOON_STONE_SPECIES: ReadonlySet<PokemonSpeciesId> = new Set<PokemonSpeciesId>([
+  'nidoranf',
+  'nidorina',
+  'nidoqueen',
+  'nidoranm',
+  'nidorino',
+  'nidoking',
+  'clefairy',
+  'clefable',
+  'jigglypuff',
+  'wigglytuff',
+  'skitty',
+  'delcatty',
+  'munna',
+  'musharna'
+]);
+
+/**
+ * Extracts the canonical Pokéball ItemId from a Pokémon's tags (`ball:<itemId>`).
+ */
+export function getPokemonBallId(pokemon: { tags?: readonly string[] } | null | undefined): ItemId {
+  const ballTag = pokemon?.tags?.find((t) => t.startsWith('ball:'));
+  const raw = ballTag?.slice(5);
+  return raw && isItemId(raw) ? raw : 'pokeball';
+}
+
+function getHeavyBallAdjustment(speciesId?: PokemonSpeciesId): number {
+  const weight = speciesId ? (pokemonDataProvider.getPokemonData(speciesId)?.weight ?? 0) : 0;
+  if (weight >= HEAVY_BALL_ULTRA_WEIGHT_KG) return HEAVY_BALL_ULTRA_BONUS;
+  if (weight >= HEAVY_BALL_HEAVY_WEIGHT_KG) return HEAVY_BALL_HEAVY_BONUS;
+  if (weight < HEAVY_BALL_LIGHT_WEIGHT_KG) return HEAVY_BALL_LIGHT_PENALTY;
+  return 0;
+}
+
+const BALL_BEHAVIORS: Readonly<
+  Partial<
+    Record<
+      ItemId,
+      { guaranteed?: boolean; mult?: number | ((p: PurePokemon, c: PureCatchOptions) => number) }
+    >
   >
-> = {
+> = Object.freeze({
   masterball: { guaranteed: true },
   ultraball: { mult: 2.0 },
   greatball: { mult: 1.5 },
+  premierball: { mult: 1.0 },
+  healball: { mult: 1.0 },
+  friendball: { mult: 1.0 },
+  luxuryball: { mult: 1.0 },
   netball: {
     mult: (p, c) => {
       const isWaterOrBug =
@@ -56,8 +105,63 @@ const BALL_BEHAVIORS: Partial<
   },
   timerball: {
     mult: (_p, c) => Math.min(4.0, 1.0 + (c.turnCount || 1) * 0.3)
+  },
+  quickball: {
+    mult: (_p, c) => ((c.turnCount ?? 1) <= 1 ? 5.0 : 1.0)
+  },
+  diveball: {
+    mult: (p, c) => {
+      const mech = getMechanicalWeather(c.weather?.type);
+      const isRain = mech === 'rain';
+      const isWaterTarget = p.type === 'water' || p.type2 === 'water';
+      return c.isFishing || isRain || isWaterTarget ? 3.5 : 1.0;
+    }
+  },
+  nestball: {
+    mult: (p) => {
+      const lv = p.level ?? 1;
+      return lv <= 30 ? Math.max(1.0, (41 - lv) / 10) : 1.0;
+    }
+  },
+  repeatball: {
+    mult: (_p, c) => (c.isSpeciesAlreadyCaught ? 3.5 : 1.0)
+  },
+  fastball: {
+    mult: (p) => {
+      const baseSpe = p.id ? (pokemonDataProvider.getPokemonData(p.id)?.spe ?? 0) : 0;
+      return baseSpe >= 100 ? 4.0 : 1.0;
+    }
+  },
+  levelball: {
+    mult: (p, c) => {
+      const pLv = c.playerActiveLevel ?? 0;
+      const wLv = p.level ?? 1;
+      if (pLv >= wLv * 4) return 8.0;
+      if (pLv >= wLv * 2) return 4.0;
+      if (pLv > wLv) return 2.0;
+      return 1.0;
+    }
+  },
+  loveball: {
+    mult: (p, c) => {
+      if (!c.playerActiveSpecies || !c.playerActiveGender || !p.gender) return 1.0;
+      if (c.playerActiveSpecies !== p.id) return 1.0;
+      const opposite =
+        (c.playerActiveGender === 'm' && p.gender === 'f') ||
+        (c.playerActiveGender === 'f' && p.gender === 'm');
+      return opposite ? 8.0 : 1.0;
+    }
+  },
+  moonball: {
+    mult: (p) => (p.id && MOON_STONE_SPECIES.has(p.id) ? 4.0 : 1.0)
+  },
+  lureball: {
+    mult: (_p, c) => (c.isFishing ? 4.0 : 1.0)
+  },
+  dreamball: {
+    mult: (p) => (p.status === 'slp' ? 4.0 : 1.0)
   }
-};
+});
 
 const POKEDEX_CRITICAL_HIGH_FACTOR = 1.5 as const;
 const POKEDEX_CRITICAL_MAX_FACTOR = 2.5 as const;
@@ -163,7 +267,11 @@ export function calculateCatchRatePure(
   const currenthp = pokemon.hp ?? CATCH_MATH_FALLBACK_HP;
   const maxHp = pokemon.maxHp ?? CATCH_MATH_FALLBACK_HP;
   const hpFactor = (3 * maxHp - 2 * currenthp) / (3 * maxHp);
-  const catchRate = pokemon.catchRate ?? DEFAULT_FALLBACK_CATCH_RATE;
+  const baseCatchRate = pokemon.catchRate ?? DEFAULT_FALLBACK_CATCH_RATE;
+  const catchRate =
+    rawBallType === 'heavyball'
+      ? Math.max(1, baseCatchRate + getHeavyBallAdjustment(pokemon.id))
+      : baseCatchRate;
 
   const statusMult = resolveStatusMultiplier(pokemon.status);
   const eventBonus = eventCatchMult - 1;
@@ -195,9 +303,10 @@ export function calculateCatchRatePure(
     !!ctx.forceCritical || (ccThreshold > 0 && Math.random() * CATCH_MATH_256_MAX < ccThreshold);
 
   if (isCritical) {
+    const critCaught = Math.random() * CATCH_MATH_65535_MAX < b;
     return {
-      caught: true,
-      shakes: 1,
+      caught: critCaught,
+      shakes: critCaught ? 1 : 0,
       isCritical: true,
       statusMultiplierApplied: statusApplied,
       bugSynergyBonus,

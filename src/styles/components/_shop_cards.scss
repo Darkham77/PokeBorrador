@@ -310,6 +310,60 @@
     flex: 1;
   }
 
+  .item-quick-qty-row {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: $spacing-xs;
+    margin-top: 8px;
+
+    .quick-qty-btns {
+      display: flex;
+      align-items: center;
+      gap: $spacing-xs;
+    }
+
+    .quick-qty-btn {
+      @include pixelated;
+
+      padding: 3px 6px;
+      border: 1px solid Rgb(255 255 255 / 12%);
+      border-radius: $radius-md;
+      background: Rgb(0 0 0 / 28%);
+      color: var(--white);
+      font-size: var(--font-7);
+      cursor: pointer;
+
+      &:hover:not(:disabled) {
+        color: var(--yellow);
+        border-color: var(--yellow);
+      }
+
+      &:disabled {
+        color: var(--gray);
+        cursor: not-allowed;
+      }
+
+      &.max {
+        color: var(--yellow);
+        border-color: Rgb(250 204 21 / 35%);
+      }
+    }
+
+    .balance-preview {
+      @include pixelated;
+
+      color: var(--emerald);
+      font-size: var(--font-7);
+      white-space: nowrap;
+
+      &.insufficient {
+        color: var(--red-light);
+      }
+    }
+  }
+
   .item-actions {
     display: flex;
     align-items: center;

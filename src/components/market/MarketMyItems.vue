@@ -69,7 +69,7 @@ async function handleClaimSale(claim: ClaimItem, saleName: string): Promise<void
           '💰'
         );
       } else {
-        audioStore.play('level_up');
+        audioStore.play('levelUp');
         uiStore.notify(`¡Has retirado ${saleName} de tus compras en GTS!`, '🎁');
       }
       await gtsStore.fetchUserData();

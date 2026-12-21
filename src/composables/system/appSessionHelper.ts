@@ -6,6 +6,7 @@ import {
   type DBRouter
 } from '@/logic/db/dbRouter';
 import { logger } from '@/logic/utils/logger';
+import { compareSemVer } from '@/logic/utils/semver';
 import type { useAuthStore } from '@/stores/auth';
 import type { useBattleStore } from '@/stores/battle/battle';
 import type { useGameStore } from '@/stores/game';
@@ -156,7 +157,7 @@ export async function checkClientPwaVersion(
       const serverVersion = data.version || '';
       const clientVersion = appVersion || '';
 
-      if (clientVersion && serverVersion && clientVersion < serverVersion) {
+      if (clientVersion && serverVersion && compareSemVer(clientVersion, serverVersion) < 0) {
         logger.warn(
           'App',
           `PWA: Client version (${clientVersion}) is older than server version (${serverVersion}). Presentando cartel de actualización manual.`

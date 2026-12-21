@@ -14,9 +14,6 @@ export function resolveClassSurcharge(playerClass: string | null | undefined): s
   if (playerClass === 'rocket') {
     return 'Recargo: Miembro del Equipo Rocket (2x)';
   }
-  if (playerClass === 'criador') {
-    return 'Recargo: Criador Profesional';
-  }
   return null;
 }
 

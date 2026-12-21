@@ -15,8 +15,6 @@ export function calculateBaseExp(enemyPoke: Pokemon): number {
 }
 
 const TRAINER_OR_GYM_MONEY_MULTIPLIER = 20 as const;
-const WILD_BATTLE_MONEY_MULTIPLIER = 2 as const;
-
 export interface RewardOptions {
   isActive?: boolean;
   classMult?: number;
@@ -82,9 +80,8 @@ export function processExpGain(
 
 export function calculateMoneyGain(enemyPoke: Pokemon, options: RewardOptions = {}): number {
   const { bcMult = 1, totalMoneyMult = 1, isTrainer = false, isGym = false } = options;
-  const multiplier =
-    isTrainer || isGym ? TRAINER_OR_GYM_MONEY_MULTIPLIER : WILD_BATTLE_MONEY_MULTIPLIER;
-  const baseMoney = enemyPoke.level * multiplier * bcMult;
+  if (!isTrainer && !isGym) return 0;
+  const baseMoney = enemyPoke.level * TRAINER_OR_GYM_MONEY_MULTIPLIER * bcMult;
   return Math.floor(baseMoney * totalMoneyMult);
 }
 

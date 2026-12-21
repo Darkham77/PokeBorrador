@@ -28,6 +28,7 @@ export const MAP_ROUTE_MAPPING = {
   mansion: 'mansionpokemon',
   route23: 'ruta23',
   victory_road: 'callevictoria',
+  indigo_plateau: 'callevictoria',
   cerulean_cave: 'cuevaceleste',
 
   // Kanto Cities (test_aventura)

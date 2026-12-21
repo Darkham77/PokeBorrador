@@ -56,7 +56,10 @@ function generateGroundEncounter(
   activeEvents: GameEvent[],
   locId: MapRouteId
 ): Encounter | null {
-  let { pool, rates } = getFinalGroundRates(loc, cycle, weather, activeEvents);
+  let { pool, rates } = getFinalGroundRates(loc, cycle, weather, activeEvents, {
+    articunoTicketSecs: state.articunoTicketSecs,
+    mewtwoTicketSecs: state.mewtwoTicketSecs
+  });
 
   const modifiers = resolveFieldEncounterModifiers({
     team: state.team,
@@ -65,6 +68,7 @@ function generateGroundEncounter(
     weather,
     dayPhase: cycle,
     repelSecs: state.repelSecs,
+    shinyBoostSecs: state.shinyBoostSecs,
     incenseSecs: state.incenseSecs,
     incenseType: state.incenseType,
     playerClass: state.playerClass,

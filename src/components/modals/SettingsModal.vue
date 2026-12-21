@@ -2,6 +2,7 @@
 import { computed } from 'vue';
 
 import BaseModal from '@/components/common/BaseModal.vue';
+import { useAudioStore } from '@/stores/audio';
 import { useUIStore } from '@/stores/ui';
 
 interface Props {
@@ -15,6 +16,22 @@ withDefaults(defineProps<Props>(), {
 const emit = defineEmits<(e: 'close') => void>();
 
 const uiStore = useUIStore();
+const audioStore = useAudioStore();
+
+const sfxPct = computed(() => Math.round(audioStore.sfxVolume * 100));
+const bgmPct = computed(() => Math.round(audioStore.bgmVolume * 100));
+
+const handleSfxInput = (e: Event): void => {
+  if (e.target) {
+    audioStore.setSfxVolume(Number((e.target as HTMLInputElement).value) / 100);
+  }
+};
+
+const handleBgmInput = (e: Event): void => {
+  if (e.target) {
+    audioStore.setBgmVolume(Number((e.target as HTMLInputElement).value) / 100);
+  }
+};
 
 const currentZoom = computed(() => {
   return Math.round(uiStore.appZoom * 100);
@@ -68,6 +85,51 @@ const handleZoomInput = (e: Event): void => {
           <span>100%</span>
           <span>150%</span>
         </div>
+      </div>
+
+      <div class="zoom-section">
+        <div class="audio-header-row">
+          <label for="settings-sfx-volume-slider" class="zoom-label">
+            Efectos y Gritos: <span class="zoom-value">{{ sfxPct }}%</span>
+          </label>
+          <button
+            id="settings-audio-mute-btn"
+            type="button"
+            class="btn-vicio-sm"
+            :class="audioStore.isMuted ? 'btn-vicio-neutral' : 'btn-vicio-primary'"
+            @click="audioStore.toggleMute()"
+          >
+            {{ audioStore.isMuted ? '🔇 SILENCIADO' : '🔊 AUDIO ON' }}
+          </button>
+        </div>
+
+        <input
+          id="settings-sfx-volume-slider"
+          type="range"
+          :value="sfxPct"
+          min="0"
+          max="100"
+          step="5"
+          aria-label="Volumen de efectos y gritos"
+          class="zoom-slider"
+          @input="handleSfxInput"
+        />
+
+        <label for="settings-bgm-volume-slider" class="zoom-label bgm-label">
+          Música (BGM): <span class="zoom-value">{{ bgmPct }}%</span>
+        </label>
+
+        <input
+          id="settings-bgm-volume-slider"
+          type="range"
+          :value="bgmPct"
+          min="0"
+          max="100"
+          step="5"
+          aria-label="Volumen de música"
+          class="zoom-slider"
+          @input="handleBgmInput"
+        />
       </div>
 
       <div class="setting-section">
@@ -192,6 +254,17 @@ const handleZoomInput = (e: Event): void => {
 <style scoped lang="scss">
 @use '@/styles/core/_mixins' as *;
 @use '@/styles/core/tools' as *;
+
+.audio-header-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: $spacing-sm;
+}
+
+.bgm-label {
+  margin-top: $spacing-sm;
+}
 
 .settings-container {
   padding: 8px 16px 16px;

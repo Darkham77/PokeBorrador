@@ -11,7 +11,6 @@ import {
   TRAVEL_BUFF_LONG_DURATION_SEC
 } from '@/logic/constants/gameplay';
 import {
-  TRAVEL_INCENSE_TYPES,
   isTravelBuffItemId,
   isTravelIncenseItemId,
   calculateActiveTravelModifiers,
@@ -277,11 +276,7 @@ export function useAdventureRouting(options: {
       else if (itemId === 'amuletcoin') buffsStore.addBuff('amulet', TRAVEL_BUFF_LONG_DURATION_SEC);
       else if (itemId === 'ticketshiny') buffsStore.addBuff('shiny', TRAVEL_BUFF_LONG_DURATION_SEC);
       else if (isTravelIncenseItemId(itemId)) {
-        buffsStore.addBuff(
-          'incense',
-          TRAVEL_BUFF_MAX_REPEL_DURATION_SEC,
-          TRAVEL_INCENSE_TYPES[itemId]
-        );
+        buffsStore.addBuff('incense', TRAVEL_BUFF_MAX_REPEL_DURATION_SEC, itemId);
       }
     });
 

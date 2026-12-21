@@ -46,7 +46,7 @@ async function resolveEnemyTurnAction(
 
   let eMove: Move | null = p2Skip
     ? null
-    : decideEnemyMove(e, p, store.enemyStages.value, isWild, store);
+    : decideEnemyMove(e, p, store.playerStages.value, isWild, store);
   if (
     !p2Skip &&
     e.volatileCounters?.['lockedmove'] &&

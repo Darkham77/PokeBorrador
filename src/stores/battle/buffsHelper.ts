@@ -34,8 +34,6 @@ const EVENT_MULTIPLIER_CONFIGS = [
   { key: 'moneyMult', icon: '💰', label: 'Dinero' },
   { key: 'bcMult', icon: '🪙', label: 'Battle Coins' },
   { key: 'archaeologyMult', icon: '⛏️', label: 'Arqueología' },
-  { key: 'bugCatchingMult', icon: '🦗', label: 'Caza Bichos' },
-  { key: 'casinoLuckyMult', icon: '🎰', label: 'Suerte Casino' },
   { key: 'hatchMult', icon: '🥚', label: 'Velocidad Eclosión' }
 ] as const satisfies readonly { key: keyof EventConfig; icon: string; label: string }[];
 

@@ -82,7 +82,7 @@ export function handleEntryAbilities(
   updateCastformForm(enemyPoke, effectiveWeather, addLog);
 
   if (playerPoke.ability === 'intimidate') {
-    playerStages.atk = Math.max(MIN_BATTLE_STAT_STAGE, enemyStages.atk - 1);
+    enemyStages.atk = Math.max(MIN_BATTLE_STAT_STAGE, enemyStages.atk - 1);
     addLog(
       `¡La Intimidación de ${playerPoke.name} bajó el ataque de ${enemyPoke.name}!`,
       'log-info',

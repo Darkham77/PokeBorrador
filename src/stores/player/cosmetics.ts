@@ -57,6 +57,7 @@ export const useCosmeticsStore = defineStore('cosmetics', () => {
   interface CosmeticRequirement {
     requiredRole?: string;
     requiredClass?: string;
+    requiredUnlockId?: string;
   }
 
   function checkCosmeticRequirement(
@@ -68,6 +69,14 @@ export const useCosmeticsStore = defineStore('cosmetics', () => {
     if (!def) return { isEligible: false, errorMsg: 'Definición no encontrada' };
     if (def.requiredRole === 'admin' && !isAdmin) {
       return { isEligible: false, errorMsg: 'admin' };
+    }
+    if (def.requiredUnlockId) {
+      const unlocked = gameStore.state.unlockedCosmetics ?? [];
+      const isChampionUnlocked =
+        def.requiredUnlockId === 'league_champion' && Boolean(gameStore.state.hasChampionTitle);
+      if (!isChampionUnlocked && !unlocked.includes(def.requiredUnlockId)) {
+        return { isEligible: false, errorMsg: 'achievement' };
+      }
     }
     if (def.requiredClass) {
       const isEligible =
@@ -180,6 +189,9 @@ export const useCosmeticsStore = defineStore('cosmetics', () => {
         if (check.errorMsg === 'admin') {
           throw new Error('No tienes permiso para equipar este marco de avatar');
         }
+        if (check.errorMsg === 'achievement') {
+          throw new Error('Este marco se desbloquea ganando la Liga Pokémon de Kanto');
+        }
         throw new Error(
           `Este marco de avatar requiere la profesión activa y nivel ${COSMETIC_UNLOCK_CLASS_LEVEL}`
         );
@@ -208,6 +220,7 @@ export const useCosmeticsStore = defineStore('cosmetics', () => {
     equippedNickStyle,
     equippedAvatarStyle,
     equipNickStyle,
-    equipAvatarStyle
+    equipAvatarStyle,
+    sanitizeEquippedCosmetics
   };
 });

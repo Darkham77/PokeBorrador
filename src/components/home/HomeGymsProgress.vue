@@ -6,6 +6,7 @@ import { GYMS, type GymId } from '@/data/world/gyms';
 import { getAssetUrl, ASSET_TYPES } from '@/logic/services/assetService';
 import { useGameStore } from '@/stores/game';
 import { useGymsStore } from '@/stores/gyms';
+import { useModalStore } from '@/stores/modals';
 import { useUIStore } from '@/stores/ui';
 import type { BattleDifficulty } from '@/types/battle/battle';
 
@@ -14,6 +15,11 @@ import HomeWidgetMinimizeBtn from './HomeWidgetMinimizeBtn.vue';
 const gameStore = useGameStore();
 const uiStore = useUIStore();
 const gymsStore = useGymsStore();
+const modalStore = useModalStore();
+
+const openLeagueHub = (): void => {
+  modalStore.open('IndigoPlateau');
+};
 
 const defeatedGyms = computed<readonly GymId[]>(() => gameStore.state.defeatedGyms || []);
 const defeatedCount = computed(() => defeatedGyms.value.length);
@@ -79,6 +85,15 @@ const openGyms = (): void => {
       </div>
 
       <div class="header-actions">
+        <button
+          id="open-league-hub-btn"
+          type="button"
+          class="league-hub-open-btn"
+          @click.stop="openLeagueHub"
+        >
+          <span class="emoji">🏛️</span>
+          <span>LIGA</span>
+        </button>
         <HomeWidgetMinimizeBtn widget-id="gyms" />
       </div>
     </div>
@@ -219,6 +234,26 @@ const openGyms = (): void => {
 
   flex-shrink: 0;
   margin-left: auto;
+}
+
+.league-hub-open-btn {
+  @include pixelated;
+
+  display: inline-flex;
+  align-items: center;
+  gap: $spacing-sm-alt;
+  padding: 5px 10px;
+  border: 1px solid Rgb(250 204 21 / 35%);
+  border-radius: $radius-md;
+  background: Rgb(250 204 21 / 10%);
+  color: var(--yellow);
+  font-size: var(--font-8);
+  cursor: pointer;
+
+  &:hover {
+    background: Rgb(250 204 21 / 20%);
+    border-color: var(--yellow);
+  }
 }
 
 .rematches-banner {

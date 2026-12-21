@@ -53,11 +53,11 @@ export const MIN_VIGOR_VAL = 0;
 /** Single vigor restoration amount. */
 export const SINGLE_VIGOR_RESTORE = 1;
 
-/** Buff duration for 5 minute items in seconds. */
-export const BUFF_DURATION_5_MIN_SEC = 300;
+/** Buff duration for 10 minute items in seconds. */
+export const BUFF_DURATION_10_MIN_SEC = 600;
 
-/** Buff duration for 15 minute items in seconds. */
-export const BUFF_DURATION_15_MIN_SEC = 900;
+/** Shiny rate multiplier granted by an active Shiny Ticket. */
+export const SHINY_TICKET_MULTIPLIER = 2.0;
 
 /** Buff duration for 20 minute items in seconds. */
 export const BUFF_DURATION_20_MIN_SEC = 1200;

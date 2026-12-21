@@ -1,8 +1,7 @@
 import type { DisplayText } from '@francogp/auditor';
 
 import {
-  BUFF_DURATION_5_MIN_SEC,
-  BUFF_DURATION_15_MIN_SEC,
+  BUFF_DURATION_10_MIN_SEC,
   BUFF_DURATION_20_MIN_SEC,
   BUFF_DURATION_30_MIN_SEC,
   BUFF_DURATION_40_MIN_SEC,
@@ -53,12 +52,12 @@ export const GLOBAL_BUFF_EFFECTS: Record<DisplayText, (p: unknown) => ItemEffect
     return { success: true, message: 'activó el Superpincel (60 min)' };
   }),
   repel: stateEffect((_state) => {
-    useBuffsStore().addBuff('repel', BUFF_DURATION_5_MIN_SEC);
-    return { success: true, message: 'activó un Repelente (5 min)' };
+    useBuffsStore().addBuff('repel', BUFF_DURATION_10_MIN_SEC);
+    return { success: true, message: 'activó un Repelente (10 min)' };
   }),
   superrepel: stateEffect((_state) => {
-    useBuffsStore().addBuff('repel', BUFF_DURATION_15_MIN_SEC);
-    return { success: true, message: 'activó un Superrepelente (15 min)' };
+    useBuffsStore().addBuff('repel', BUFF_DURATION_20_MIN_SEC);
+    return { success: true, message: 'activó un Superrepelente (20 min)' };
   }),
   maxrepel: stateEffect((_state) => {
     useBuffsStore().addBuff('repel', BUFF_DURATION_30_MIN_SEC);
@@ -97,27 +96,27 @@ export const GLOBAL_BUFF_EFFECTS: Record<DisplayText, (p: unknown) => ItemEffect
     return { success: true, message: 'activó el Escáner de IVs (60 min)' };
   }),
   incensefire: stateEffect((_state) => {
-    useBuffsStore().addBuff('incense', BUFF_DURATION_30_MIN_SEC, 'fire');
+    useBuffsStore().addBuff('incense', BUFF_DURATION_30_MIN_SEC, 'incensefire');
     return { success: true, message: 'activó el Incienso Fuego (30 min)' };
   }),
   incensewater: stateEffect((_state) => {
-    useBuffsStore().addBuff('incense', BUFF_DURATION_30_MIN_SEC, 'water');
+    useBuffsStore().addBuff('incense', BUFF_DURATION_30_MIN_SEC, 'incensewater');
     return { success: true, message: 'activó el Incienso Agua (30 min)' };
   }),
   incensegrass: stateEffect((_state) => {
-    useBuffsStore().addBuff('incense', BUFF_DURATION_30_MIN_SEC, 'grass');
+    useBuffsStore().addBuff('incense', BUFF_DURATION_30_MIN_SEC, 'incensegrass');
     return { success: true, message: 'activó el Incienso Planta (30 min)' };
   }),
   incensenormal: stateEffect((_state) => {
-    useBuffsStore().addBuff('incense', BUFF_DURATION_30_MIN_SEC, 'normal');
+    useBuffsStore().addBuff('incense', BUFF_DURATION_30_MIN_SEC, 'incensenormal');
     return { success: true, message: 'activó el Incienso Normal (30 min)' };
   }),
   incenseghost: stateEffect((_state) => {
-    useBuffsStore().addBuff('incense', BUFF_DURATION_30_MIN_SEC, 'ghost');
+    useBuffsStore().addBuff('incense', BUFF_DURATION_30_MIN_SEC, 'incenseghost');
     return { success: true, message: 'activó el Incienso Fantasma (30 min)' };
   }),
   incensepsychic: stateEffect((_state) => {
-    useBuffsStore().addBuff('incense', BUFF_DURATION_30_MIN_SEC, 'psychic');
+    useBuffsStore().addBuff('incense', BUFF_DURATION_30_MIN_SEC, 'incensepsychic');
     return { success: true, message: 'activó el Incienso Psíquico (30 min)' };
   })
 };

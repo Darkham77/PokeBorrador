@@ -1,11 +1,9 @@
-import type { DisplayText } from '@francogp/auditor';
-
 import type { PokemonMoveId } from '@/data/battle/moves';
+import type { ItemId } from '@/data/inventory/items';
 import { getSpeciesEggMoves } from '@/data/pokemon/eggMoves.ts';
 import type { PokemonSpeciesId } from '@/data/pokemon/pokedex';
 import { BASE_SHINY_DENOMINATOR } from '@/logic/constants/gameplay.ts';
 import { canLearnMove } from '@/logic/pokemon/pokemonLearnset.ts';
-import { generateRandomIVs } from '@/logic/pokemon/pokemonUtils.ts';
 import type { Pokemon, PokemonIVs } from '@/types/pokemon/pokemon';
 import { POKEMON_STAT_KEYS } from '@/types/pokemon/pokemon.ts';
 
@@ -14,62 +12,79 @@ import { getEggSpecies } from './breedingEngine.ts';
 
 const HIDDEN_ABILITY_HERITAGE_PCT = 60;
 
+const BREEDING_INHERIT_PARENT_A_CHANCE = 0.25 as const;
+const BREEDING_INHERIT_PARENT_B_THRESHOLD = 0.5 as const;
+const BREEDING_INHERIT_AVERAGE_THRESHOLD = 0.85 as const;
+const BREEDING_MUTATION_EXACT_CHANCE = 0.7 as const;
+const BREEDING_MUTATION_DOWN_THRESHOLD = 0.85 as const;
+const BREEDING_MUTATION_MAX_STEP = 2 as const;
+const IV_MIN = 0 as const;
+const IV_MAX = 31 as const;
+const IV_COUNT = 32 as const;
+
+export const POWER_ITEM_STAT_MAP: Readonly<Partial<Record<ItemId, keyof PokemonIVs>>> =
+  Object.freeze({
+    powerweight: 'hp',
+    powerbracer: 'atk',
+    powerbelt: 'def',
+    powerlens: 'spa',
+    powerband: 'spd',
+    poweranklet: 'spe'
+  });
+
+function resolveRealisticIvStat(ivA: number, ivB: number, rand: () => number): number {
+  const r = rand();
+  let base: number;
+  if (r < BREEDING_INHERIT_PARENT_A_CHANCE) {
+    base = ivA;
+  } else if (r < BREEDING_INHERIT_PARENT_B_THRESHOLD) {
+    base = ivB;
+  } else if (r < BREEDING_INHERIT_AVERAGE_THRESHOLD) {
+    base = Math.floor((ivA + ivB) / 2);
+  } else {
+    base = Math.floor(rand() * IV_COUNT);
+  }
+
+  const d = rand();
+  let delta = 0;
+  if (d >= BREEDING_MUTATION_EXACT_CHANCE) {
+    const step = 1 + Math.floor(rand() * BREEDING_MUTATION_MAX_STEP);
+    delta = d < BREEDING_MUTATION_DOWN_THRESHOLD ? -step : step;
+  }
+
+  return Math.max(IV_MIN, Math.min(IV_MAX, base + delta));
+}
+
 /**
- * Calculates offspring IV inheritance.
- * Supports Power items (force stat) and Destiny Knot (inherits 5 stats).
+ * Calculates offspring IV inheritance using the MMO Realistic Genetics formula:
+ * - Power items lock 100% of the parent's natural IV with zero mutation/recessive drift.
+ * - Remaining stats: 25% pA / 25% pB / 35% average / 15% recessive (0..31) + symmetric mutation (70% 0 / 15% -1..-2 / 15% +1..+2).
+ * Always reads natural `ivs` (never hyperTrainedIvs).
  */
 export function calculateInheritance(
   pA: Pokemon,
   pB: Pokemon,
   itemA: string,
   itemB: string,
-  playerClass: string = ''
+  _playerClass: string = '',
+  rand: () => number = Math.random
 ): PokemonIVs {
-  const ivs: PokemonIVs = generateRandomIVs();
+  const forcedA = POWER_ITEM_STAT_MAP[itemA as ItemId];
+  const forcedB = POWER_ITEM_STAT_MAP[itemB as ItemId];
 
-  // open-record: Power item keys and aliases mapped to Pokemon IV stat keys
-  const powerMap: Record<DisplayText, keyof PokemonIVs> = {
-    power_weight: 'hp',
-    powerweight: 'hp',
-    power_bracer: 'atk',
-    powerbracer: 'atk',
-    power_belt: 'def',
-    powerbelt: 'def',
-    power_lens: 'spa',
-    powerlens: 'spa',
-    power_band: 'spd',
-    powerband: 'spd',
-    power_anklet: 'spe',
-    poweranklet: 'spe'
-  };
+  const ivs: PokemonIVs = { hp: 0, atk: 0, def: 0, spa: 0, spd: 0, spe: 0 };
 
-  const forcedA = powerMap[itemA];
-  const forcedB = powerMap[itemB];
-
-  if (forcedA) ivs[forcedA] = pA.ivs[forcedA];
-  if (forcedB && forcedB !== forcedA) ivs[forcedB] = pB.ivs[forcedB];
-  else if (forcedB && forcedB === forcedA) {
-    ivs[forcedB] = Math.random() < 0.5 ? pA.ivs[forcedB] : pB.ivs[forcedB];
+  for (const s of POKEMON_STAT_KEYS) {
+    if (forcedA === s && forcedB === s) {
+      ivs[s] = rand() < 0.5 ? pA.ivs[s] : pB.ivs[s];
+    } else if (forcedA === s) {
+      ivs[s] = pA.ivs[s];
+    } else if (forcedB === s) {
+      ivs[s] = pB.ivs[s];
+    } else {
+      ivs[s] = resolveRealisticIvStat(pA.ivs[s], pB.ivs[s], rand);
+    }
   }
-
-  const hasDestinyKnot = itemA === 'destinyknot' || itemB === 'destinyknot';
-  const forcedCount = forcedA && forcedB && forcedA !== forcedB ? 2 : forcedA || forcedB ? 1 : 0;
-
-  // Breeder inherits +1 additional base stat
-  let baseInheritCount = hasDestinyKnot
-    ? BREEDING_CONSTANTS.IV_INHERIT_DESTINY_KNOT
-    : BREEDING_CONSTANTS.IV_INHERIT_DEFAULT;
-  if (playerClass === 'criador') baseInheritCount++;
-
-  const countToInherit = Math.max(0, baseInheritCount - forcedCount);
-
-  const remainingStats = POKEMON_STAT_KEYS.filter((s) => s !== forcedA && s !== forcedB)
-    .sort(() => Math.random() - 0.5)
-    .slice(0, countToInherit);
-
-  remainingStats.forEach((s) => {
-    ivs[s] = Math.random() < 0.5 ? pA.ivs[s] : pB.ivs[s];
-  });
 
   return ivs;
 }

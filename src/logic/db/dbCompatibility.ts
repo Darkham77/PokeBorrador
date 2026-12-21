@@ -4,6 +4,7 @@ import type { DBCompatibilityResponse } from '@/types/system/database';
 
 import { isE2EEnvironment } from '../utils/env.ts';
 import { logger } from '../utils/logger.ts';
+import { compareSemVer } from '../utils/semver.ts';
 import type { DBRouter } from './dbRouter.ts';
 import { CLIENT_DB_VERSION } from './migrations_version.ts';
 import type { LoadingStore } from './sqliteEngine.ts';
@@ -182,6 +183,6 @@ export async function checkAppVersionCompatibility(
     compatible: false,
     client: clientVer,
     server: serverVer,
-    error: clientVer > serverVer ? 'OUTDATED_SERVER' : 'OUTDATED_CLIENT'
+    error: compareSemVer(clientVer, serverVer) > 0 ? 'OUTDATED_SERVER' : 'OUTDATED_CLIENT'
   };
 }

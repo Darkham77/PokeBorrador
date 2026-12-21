@@ -102,12 +102,6 @@ const ACTIVITY_BONUS_DEFS: readonly ActivityBonusDef[] = [
     minigameKey: 'archaeology',
     label: '⛏️ Arqueología: Mayor probabilidad de fósiles, gemas y tesoros',
     color: 'rgba(251, 146, 60, 1)'
-  },
-  {
-    key: 'bugCatchingMult',
-    minigameKey: 'bug_catching',
-    label: '🦗 Caza de Bichos: Mayor aparición de Pokémon insecto',
-    color: 'rgba(163, 230, 53, 1)'
   }
 ];
 

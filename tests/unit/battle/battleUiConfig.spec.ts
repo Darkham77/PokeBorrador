@@ -8,6 +8,7 @@ describe('BattleUiConfig', () => {
       'wild',
       'trainer',
       'gym',
+      'league',
       'faction_war',
       'pvp_casual',
       'pvp_ranked',

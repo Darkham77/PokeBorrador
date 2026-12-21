@@ -25,7 +25,7 @@ import type { GameState } from '@/types/system/game';
 import { parseFriendsList, parsePendingRequests } from './socialParser.ts';
 
 const SOCIAL_PROFILE_COLUMNS =
-  'id, username, email, faction, player_class, trainer_level, avatar_style, nick_style, pvp_wins, pvp_losses, elo_rating, created_at, gender, badges';
+  'id, username, faction, player_class, trainer_level, avatar_style, nick_style, pvp_wins, pvp_losses, elo_rating, created_at, gender, badges';
 const SOCIAL_FRIENDSHIP_COLUMNS = 'id, requester_id, addressee_id, status, created_at';
 const SOCIAL_QUERY_LIMIT = 200;
 

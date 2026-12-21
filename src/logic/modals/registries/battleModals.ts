@@ -10,6 +10,9 @@ export const BATTLE_MODAL_REGISTRY = {
   ),
   RankedSeasonReward: defineAsyncComponent(
     () => import('@/components/modals/RankedSeasonRewardModal.vue')
+  ),
+  RankedTournamentDetail: defineAsyncComponent(
+    () => import('@/components/modals/RankedTournamentDetailModal.vue')
   )
 };
 

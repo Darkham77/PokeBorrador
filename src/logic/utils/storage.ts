@@ -28,6 +28,10 @@ export const LOCAL_STORAGE_KEYS = {
   PVP_LAST_SEEN_DEFENSE_REPORT_PREFIX: 'pvp_last_seen_defense_report_'
 } as const;
 
+export function getScopedSaveStorageKey(serverId: string, userId: string): string {
+  return `${LOCAL_STORAGE_KEYS.POKEMON_LOCAL_SAVE_PREFIX}${serverId}_${userId}`;
+}
+
 export const SESSION_STORAGE_KEYS = {
   PVP_SESSION_INITIALIZED: 'pvp_session_initialized',
   PVP_LOGIN_REMINDER_PENDING: 'pvp_login_reminder_pending',

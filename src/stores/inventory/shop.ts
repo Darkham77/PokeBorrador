@@ -9,6 +9,8 @@ import {
   type ShopItemData
 } from '@/data/inventory/items';
 import { PLAYER_CLASSES } from '@/data/player/playerClasses';
+import type { PokemonSpeciesId } from '@/data/pokemon/pokedex';
+import { isEnabledPokemonId } from '@/data/system/constants';
 import { clearVolatileStatus } from '@/logic/battle/battleStatus';
 import {
   MAX_ITEM_PURCHASE_QTY,
@@ -20,6 +22,7 @@ import {
   BATTLE_COIN_TO_MONEY_RATE
 } from '@/logic/constants/gameplay.ts';
 import { calculateTotalHealCost } from '@/logic/economy/economyFormulas';
+import { makePokemon } from '@/logic/pokemon/pokemonFactory';
 import { hashString, mulberry32 } from '@/logic/utils/math';
 import { getGMT3Date } from '@/logic/utils/timeUtils';
 import { useGameStore } from '@/stores/game.ts';
@@ -79,7 +82,7 @@ export const useShopStore = defineStore('shop', () => {
 
   function buyItem(itemId: ItemId): void {
     const item = getItemById(itemId);
-    if (!item) return;
+    if (!item || !item.showInNormalShop) return;
 
     if (gameStore.state.trainerLevel < (item.unlockLv || 1)) {
       uiStore.notify('¡Item bloqueado!', '🔒');
@@ -144,6 +147,37 @@ export const useShopStore = defineStore('shop', () => {
     uiStore.notify(`¡Compraste ${item.name}!`, '🏅');
     uiStore.notify(`Gastaste ${bcPrice} BC`, '🪙');
     gameStore.scheduleSave();
+  }
+
+  async function buyPokemonBC(
+    speciesId: PokemonSpeciesId,
+    costBC: number,
+    level: number
+  ): Promise<boolean> {
+    if (!isEnabledPokemonId(speciesId)) {
+      uiStore.notify('Esta especie no está habilitada.', '🚫');
+      return false;
+    }
+    if ((gameStore.state.battleCoins || 0) < costBC) {
+      uiStore.notify('¡No tenés suficientes Battle Coins!', '💰');
+      return false;
+    }
+    const pokemon = makePokemon(speciesId, level, { obtainedMethod: 'reward' });
+    if (!pokemon) {
+      uiStore.notify('No se pudo generar el Pokémon.', '❌');
+      return false;
+    }
+    gameStore.state.battleCoins = (gameStore.state.battleCoins || 0) - costBC;
+    const added = gameStore.addPokemon(pokemon);
+    if (!added) {
+      gameStore.state.battleCoins = (gameStore.state.battleCoins || 0) + costBC;
+      uiStore.notify('No hay espacio en tu equipo ni en tus cajas.', '📦');
+      return false;
+    }
+    uiStore.notify(`¡Canjeaste a ${pokemon.name} Nv. ${level}!`, '🎉');
+    uiStore.notify(`Gastaste ${costBC} BC`, '🪙');
+    await gameStore.save(false, true, true);
+    return true;
   }
 
   function buyItemWar(itemId: ItemId): void {
@@ -296,6 +330,7 @@ export const useShopStore = defineStore('shop', () => {
     setQuantity,
     buyItem,
     buyItemBC,
+    buyPokemonBC,
     healAllPokemon,
     getHealCost,
     getBlackMarketItems,

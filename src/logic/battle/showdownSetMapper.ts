@@ -6,6 +6,8 @@ import { toID } from '@/logic/utils/strings.ts';
 import { hasMoveData } from '../../data/battle/movesData.ts';
 import { POKEMON_SPRITE_IDS } from '../../data/pokemon/spriteMapping.ts';
 import type { Pokemon as GamePokemon, PokemonStatKey } from '../../types/pokemon/pokemon.ts';
+import { getEffectivePokemonIvs } from '../pokemon/hyperTrainingMath.ts';
+import { getPokemonBallId } from './battleCatchMath.ts';
 import { getShowdownNickname } from './showdownUidMapper.ts';
 
 const DEFAULT_HAPPINESS = 255 as const;
@@ -47,14 +49,17 @@ function resolveValidShowdownMoves(poke: GamePokemon): string[] {
 }
 
 function mapShowdownIvs(poke: GamePokemon): Record<PokemonStatKey, number> {
-  return {
-    hp: poke.ivs?.hp ?? DEFAULT_PERFECT_IV,
-    atk: poke.ivs?.atk ?? DEFAULT_PERFECT_IV,
-    def: poke.ivs?.def ?? DEFAULT_PERFECT_IV,
-    spa: poke.ivs?.spa ?? DEFAULT_PERFECT_IV,
-    spd: poke.ivs?.spd ?? DEFAULT_PERFECT_IV,
-    spe: poke.ivs?.spe ?? DEFAULT_PERFECT_IV
-  };
+  return getEffectivePokemonIvs({
+    ivs: {
+      hp: poke.ivs?.hp ?? DEFAULT_PERFECT_IV,
+      atk: poke.ivs?.atk ?? DEFAULT_PERFECT_IV,
+      def: poke.ivs?.def ?? DEFAULT_PERFECT_IV,
+      spa: poke.ivs?.spa ?? DEFAULT_PERFECT_IV,
+      spd: poke.ivs?.spd ?? DEFAULT_PERFECT_IV,
+      spe: poke.ivs?.spe ?? DEFAULT_PERFECT_IV
+    },
+    hyperTrainedIvs: poke.hyperTrainedIvs
+  });
 }
 
 function mapShowdownEvs(poke: GamePokemon): Record<PokemonStatKey, number> {
@@ -113,7 +118,7 @@ export function mapToShowdownSet(poke: GamePokemon): PokemonSet {
     ability: poke.ability ? toID(poke.ability) : '',
     nature: rawNature,
     happiness: poke.friendship ?? DEFAULT_HAPPINESS,
-    pokeball: 'pokeball',
+    pokeball: getPokemonBallId(poke),
     hpType: '',
     gigantamax: false,
     ivs: mapShowdownIvs(poke),

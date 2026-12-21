@@ -48,13 +48,15 @@ const router = createRouter({
         }
       ]
     },
-    {
-      path: '/test-aventura',
-      name: 'test-aventura',
-      component: resilientRouteComponent(() => import('@/views/adventure/AdventureTestView.vue'))
-    },
     ...(import.meta.env.DEV
       ? [
+          {
+            path: '/test-aventura',
+            name: 'test-aventura',
+            component: resilientRouteComponent(
+              () => import('@/views/adventure/AdventureTestView.vue')
+            )
+          },
           {
             path: '/dev/shadow-editor',
             name: 'dev-shadow-editor',

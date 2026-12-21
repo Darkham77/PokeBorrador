@@ -3,6 +3,7 @@ import {
   requirePokemonSpeciesId,
   type PokemonSpeciesId
 } from '@/data/pokemon/pokedex';
+import { isEnabledPokemonId } from '@/data/system/constants';
 import { getFirstEvolution } from '@/logic/pokemon/evolutionEngine';
 import { toID } from '@/logic/utils/strings.ts';
 import type { Pokemon, BreedingCompatibility } from '@/types/pokemon/pokemon';
@@ -23,13 +24,16 @@ export { getFirstEvolution };
 export function getEggSpecies(motherSpeciesId: PokemonSpeciesId): PokemonSpeciesId {
   const cleanId = String(toID(motherSpeciesId));
   const directBaby = isPokemonSpeciesId(cleanId) ? BABY_MAP[cleanId] : undefined;
-  if (directBaby) {
+  if (directBaby && isEnabledPokemonId(directBaby)) {
     return directBaby;
   }
   const firstEvo = String(getFirstEvolution(cleanId));
   const evoSpecies = isPokemonSpeciesId(firstEvo) ? firstEvo : undefined;
+  const rawBaby = evoSpecies ? BABY_MAP[evoSpecies] : undefined;
   const babySpecies =
-    (evoSpecies ? BABY_MAP[evoSpecies] : undefined) || evoSpecies || motherSpeciesId;
+    (rawBaby && isEnabledPokemonId(rawBaby) ? rawBaby : undefined) ||
+    (evoSpecies && isEnabledPokemonId(evoSpecies) ? evoSpecies : undefined) ||
+    motherSpeciesId;
   return requirePokemonSpeciesId(babySpecies);
 }
 

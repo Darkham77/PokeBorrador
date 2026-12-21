@@ -1,140 +1,112 @@
-# Technical Backlog: PvP, Leagues, Tournaments & Admin Systems
+# Backlog Técnico: PvP, Ligas, Torneos y Administración
 
-This document specifies the pending architecture, mechanical design, and implementation requirements for major features identified across the PvP, League, Tournament, and Game Administration systems in Poké Vicio.
-
----
-
-## 1. PvE Pokémon League (Indigo Plateau / Elite Four & Champion)
-
-### Context & Narrative Contract
-
-In `GymsView.vue` and world maps (`maps.ts`, Route 22), the game narrative explicitly directs trainers: _"Defeat the 8 Gym Leaders of Kanto to gain access to the Pokémon League"_. However, once all 8 badges are earned, no playable gauntlet currently exists.
-
-### Technical Scope & Requirements
-
-- **Location & Route Access**:
-  - Implement Route 23 (Victory Road / _Calle Victoria_) gate verification checking `gameStore.state.badges >= 8`.
-  - Indigo Plateau (_Meseta Añil_) lobby map with Pokémon Center nurse, mart vendor, and league challenge door.
-- **Consecutive Gauntlet (The Elite Four & Champion)**:
-  1. **Lorelei**: Ice/Water specialist (Dewgong, Cloyster, Slowbro, Jynx, Lapras).
-  2. **Bruno**: Fighting/Rock specialist (Onix, Hitmonchan, Hitmonlee, Onix, Machamp).
-  3. **Agatha**: Ghost/Poison specialist (Gengar, Golbat, Haunter, Arbok, Gengar).
-  4. **Lance**: Dragon/Flying specialist (Gyarados, Dragonair, Dragonair, Aerodactyl, Dragonite).
-  5. **Champion (Blue / Rival)**: Dynamic champion team based on player starter selection with competitive level 65-70 spread (Pidgeot, Alakazam, Rhydon, Exeggutor/Arcanine/Gyarados, Starter Ace).
-- **Gauntlet Constraints**:
-  - Bag item restrictions or limited item replenishment between rooms.
-  - White-out/Defeat resets the gauntlet back to the lobby.
-- **Hall of Fame & Rewards**:
-  - Hall of Fame registration recording the player's winning 6 Pokémon with timestamps and stats.
-  - Official cosmetic reward unlock: `av-class-entrenador` (_Campeón de Liga_ in `cosmeticsData.ts`).
-  - Post-game credits sequence and gym leader rematches unlock.
+> **Estado:** Verificado contra `src/`, `database/` y `AGENTS.md`.  
+> **Cumplimiento obligatorio:** `@/architecture`, `@/project-standards`, `@/domain-type-first`, `validate_battle_ui_branching`, paridad dual-DB SQLite/PostgreSQL (`describeWithDatabase`) y `npm run auditor`.
 
 ---
 
-## 2. Elimination Tournament Engine (Brackets / Single & Double Elimination)
+## 1. Liga Pokémon PvE (Meseta Añil / Alto Mando y Campeón)
 
-### Context
+### Estado en Código
 
-Currently, the codebase uses the term "Tournament" to denote monthly continuous ELO ladder seasons (`rankedData.ts`). A true elimination bracket tournament engine (Quarterfinals, Semifinals, Finals) is absent.
+- **Implementado:**
+  - Datos de los 5 retadores en [`src/data/world/pokemonLeague.ts`](../src/data/world/pokemonLeague.ts) (100% especies dentro de `ENABLED_POKEMON_IDS`, equipos `initial` y `rematch`).
+  - Motor puro de recompensas y clave semanal en [`src/logic/league/leagueEngine.ts`](../src/logic/league/leagueEngine.ts).
+  - Store [`src/stores/league.ts`](../src/stores/league.ts) y modales `IndigoPlateauModal.vue`, `LeagueCorridorModal.vue` y `HallOfFameModal.vue` (accesibles desde el botón `#open-league-hub-btn` en `HomeGymsProgress.vue`).
+  - Tabla `hall_of_fame` con migraciones dual-DB en `database/migrations/20261221160000_pokemon_league_hall_of_fame.{sql,sqlite.sql}` y `src/logic/db/schema.ts`.
+  - `'league'` incluido en `BATTLE_MODES` en [`src/types/battle/battleConfig.ts`](../src/types/battle/battleConfig.ts).
+- **Pendiente de completar:**
+  - Registrar la ubicación `indigo_plateau` en `MAP_IMAGE_ASSETS` y `FIRE_RED_MAPS` (hoy `route23` y `victory_road` ya existen con `badges: 8`).
+  - `LeagueBattleSession` conectando la batalla real Showdown desde `LeagueCorridorModal.vue`.
+  - Persistir el equipo campeón completo con `serializePokemonTeam` (hoy `src/stores/league.ts` guarda un `teamSummary` compacto: `{ speciesId, name, level, isShiny }`).
+  - Cosmético dedicado `av-league-champion` / `av-sq-league-champion` con desbloqueo `requiredUnlockId` en `cosmeticsData.ts` y `cosmetics.ts` (no usar `av-class-entrenador`, ya asignado a la clase `entrenador`).
 
-### Technical Scope & Requirements
+### Equipos Actuales Implementados (`pokemonLeague.ts`)
 
-- **Bracket Data Structures**:
-  - Implement typed tournament nodes (`TournamentRound`, `TournamentMatch`, `TournamentBracketTree`):
+1. **Lorelei:** `dewgong` (54), `cloyster` (53), `slowbro` (54), `jynx` (56), `lapras` (56).
+2. **Bruno:** `onix` (53), `hitmonchan` (55), `hitmonlee` (55), `onix` (56), `machamp` (58).
+3. **Agatha:** `gengar` (56), `golbat` (56), `haunter` (55), `arbok` (58), `gengar` (60).
+4. **Lance:** `gyarados` (58), `dragonair` (56), `dragonair` (56), `aerodactyl` (60), `dragonite` (62).
+5. **Campeón Azul:** 6 Pokémon (`pidgeot` 61, `alakazam` 59, `rhydon` 61, `exeggutor` 63, `gyarados` 63, `charizard` 65), más equipos `rematchTeam` de nivel 76–85.
 
-    ```ts
-    export interface TournamentMatch {
-      id: string;
-      roundIndex: number;
-      matchIndex: number;
-      player1Id?: string;
-      player2Id?: string;
-      winnerId?: string;
-      battleCode?: BattleCode;
-      status: 'pending' | 'in_progress' | 'completed' | 'bye';
-    }
-    ```
+### Empalme con Level Cap (`src/logic/pokemon/levelCapEngine.ts`)
 
-- **Interactive Bracket UI**:
-  - Retro-modern interactive visual tree showing seedings, participant avatars, live combat statuses, and match winner advancements.
-- **Registration & Matchmaking Coordinator**:
-  - Fixed capacity lobbies (8, 16, or 32 participants).
-  - Check-in grace window (e.g. 5 minutes before kickoff).
-  - Round synchronization: Round $N+1$ matches only trigger once dependent Round $N$ matches resolve.
-  - Bye handling for uneven participant numbers or early drops.
+- `getRegionalLevelCap('kanto', badges, hasChampionTitle)` retorna `70` con 7 medallas, `75` con 8 medallas sin título de Campeón y `100` con `hasChampionTitle === true`.
+- Al coronarse, `src/stores/league.ts` invoca `releaseBankedExpForNewCap([...team, ...box], 100)`.
 
 ---
 
-## 3. Scheduled Blitz / Flash Weekend Tournaments
+## 2. Motor de Torneos por Eliminación (Brackets)
 
-### Technical Scope & Requirements
+### Contratos de Dominio (`/domain-type-first`)
 
-- **Automated Scheduling Engine**:
-  - Cron / Temporal scheduled weekend blitz tournaments (e.g. Saturday 20:00 UTC, Sunday 18:00 UTC).
-  - Entry requirements: Battle Coins, Tournament Tickets, or minimum trainer level.
-- **Automated Reward Distribution**:
-  - Champion trophy banner, profile badges, exclusive cosmetic titles, and Battle Coin jackpots distributed automatically upon final match completion.
+```ts
+export const TOURNAMENT_MATCH_STATUSES = ['pending', 'in_progress', 'completed', 'bye'] as const;
+export type TournamentMatchStatus = (typeof TOURNAMENT_MATCH_STATUSES)[number];
 
----
+export interface TournamentMatch {
+  readonly id: string;
+  readonly roundIndex: number;
+  readonly matchIndex: number;
+  readonly player1Id?: string;
+  readonly player2Id?: string;
+  readonly winnerId?: string;
+  readonly battleCode?: BattleCode;
+  readonly status: TournamentMatchStatus;
+}
+```
 
-## 4. In-Combat Ranked Trainer Sidebars (`BattleArenaView.vue`)
-
-### Context
-
-In legacy prototypes (`scratch/backup_legacy_code/js/14_pvp.js`, `_pvpBuildTrainerSideHtml`), ranked battles on widescreen viewports displayed floating side panels flanking the arena.
-
-### Technical Scope & Requirements
-
-- **Widescreen Flanking Panels**:
-  - Left panel: Player full-body trainer sprite (`red-lgpe` or player class cosmetic sprite), trainer name, trainer level, current season ELO, medal icon, and win/loss stats.
-  - Right panel: Opponent full-body trainer sprite, rival name, level, ELO, medal icon, and season stats.
-- **Responsive Layout**:
-  - Automatically hidden on small/mobile screens (< 1024px) via CSS breakpoints to preserve combat viewport area.
-  - GSAP entrance animation on combat start.
+- `battleCode` permanece opcional hasta habilitar la publicación de Replays Tácticos.
+- **Persistencia dual-DB:** tablas `tournaments` y `tournament_matches` con migración `.sql` + `.sqlite.sql`, `TABLES_SCHEMA` y RPCs atómicas con paridad en `sqliteRpcEmulation.ts`.
 
 ---
 
-## 5. Instant Manual Concede / Forfeit Button in Live PvP
+## 3. Torneos Blitz / Flash Programados
 
-### Technical Scope & Requirements
-
-- **In-Game Surrender Action**:
-  - Provide an explicit `[🏳️ RENDIRSE]` (Forfeit) action button in `BattleArenaControls.vue` during active PvP sessions.
-  - Requires a confirm modal (`ConfirmModal.vue`) to prevent accidental clicks.
-  - Immediately signals `pvp_forfeit` across the Supabase channel, awards the victory to the opponent, updates ELO deltas, and gracefully closes the combat session without waiting for the 90s two-strike AFK timer.
+- Programación mediante `Temporal` (`APP_TIMEZONE` / `timeUtils.ts`), entrada en **Battle Coins (`BC`)** o nivel mínimo de entrenador.
+- Distribución automática idempotente validada por reloj del servidor (`SECURITY DEFINER` + `pg_advisory_xact_lock`).
 
 ---
 
-## 6. Community & Faction PvP Leagues
+## 4. Paneles Laterales de Entrenador en Ranked (`BattleArena.vue`)
 
-### Technical Scope & Requirements
+### Contratos Verificados
 
-- **Intra-Faction and Inter-Faction Leagues**:
-  - Competitive leaderboards grouped by Faction (`union` vs `poder`).
-  - Weekly faction duels where wins contribute to overall faction dominance points in `useWarStore`.
-  - Clan / Guild division ladders with seasonal promotion/relegation tiers.
-
----
-
-## 7. Bug-Catching Contest (National Park PvE Tournament)
-
-### Technical Scope & Requirements
-
-- **Timed Capture Event**:
-  - 20-minute timed session inside a dedicated park map.
-  - Player is provided 20 Park Balls; inventory bag is locked.
-  - Only Bug-type Pokémon appear with unique species distributions (Pinsir, Scyther, Butterfree, Beedrill, etc.).
-- **Scoring & NPC Competitors**:
-  - Score algorithm based on species rarity, level, remaining HP percentage, and individual values (IVs).
-  - NPC contenders (Cooltrainer Nick, Bug Catcher Sammy) generate simulated scores for realistic podium competitions.
+- Montar los paneles laterales widescreen en [`src/components/battle/BattleArena.vue`](../src/components/battle/BattleArena.vue), nunca en `BattleArenaView.vue`.
+- `BattleUiConfig.showRankedSidebars: boolean` **ya existe** en [`src/types/battle/battleConfig.ts`](../src/types/battle/battleConfig.ts) (habilitado para `pvp_ranked` y `pvp_spectator`).
+- Resolver avatares con `getAssetUrl(ASSET_TYPES.TRAINER, spriteId)`, ocultar bajo `< 1024px`, y animar entrada con GSAP (sin CSS `transition` ni `@keyframes`).
 
 ---
 
-## 8. In-Game Administrative Management Dashboard
+## 5. Botón de Rendición Manual (`[🏳️ RENDIRSE]`)
 
-### Technical Scope & Requirements
+- Usar el campo existente `BattleUiConfig.allowForfeit: boolean` en [`src/types/battle/battleConfig.ts`](../src/types/battle/battleConfig.ts) (junto a `#pvp-forfeit-btn` en `BattleActionButtons.vue`, `ConfirmModal.vue` y broadcast `pvp_forfeit`).
 
-- **Live Ranked Season Overrides**:
-  - Secure GUI for authorized administrative users to modify active season parameters (dates, level cap, allowed types, banned species) on live servers without raw SQL edits or static file deploys.
-- **Manual Event & Prize Triggers**:
-  - GUI to inspect live competition submissions, disqualify illegitimate entries, and manually trigger emergency award distributions.
+---
+
+## 6. Ligas Comunitarias y de Facciones
+
+- Ranking agrupado por `FactionId` canónico de DB (`'union' | 'poder'`).
+- Aporte de victorias PvP faccionales conectado a `useWarStore` (`src/stores/war.ts`) respetando la Fase de Disputa (Lun–Vie).
+
+---
+
+## 7. Concurso de Caza de Bichos (Parque Nacional PvE)
+
+- **Especies habilitadas:** `pinsir`, `scyther`, `butterfree`, `beedrill`, `caterpie`, `metapod`, `weedle`, `kakuna`, `venonat`, `venomoth`, `paras`, `parasect`.
+- **Integración con el Escudo de Ítems:** al implementar este modo, exportar/extender `BALL_BEHAVIORS` en `src/logic/battle/battleCatchMath.ts` con `parkball` y registrarla en `src/logic/items/itemCapabilityGuard.ts` exclusivamente como ítem de sesión (manteniendo `showInNormalShop: false`, `showInBCShop: false`).
+- **Temporizador:** usar `Temporal` / GSAP ticker (sin `setInterval`/`setTimeout` en `src/`).
+
+---
+
+## 8. Panel Administrativo In-Game
+
+- Reutilizar la lectura de `role` en `authStore.login()`.
+- **Requisitos DB:** agregar políticas RLS de escritura para `role = 'admin'` sobre `events_config` y configuración de temporadas Ranked, con paridad en SQLite (`describeWithDatabase`).
+
+---
+
+## Verificación Estándar
+
+- Tests `RED → GREEN` (unit + `describeWithDatabase` dual-DB cuando haya tablas/RPCs).
+- `npm run auditor:battle-ui-branching` (§4), `npm run auditor:sql-migrations` (§1, §2, §8), `npm run test` y `npm run auditor`.

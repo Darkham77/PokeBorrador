@@ -7,7 +7,7 @@ import { ref } from 'vue';
 
 import BaseModal from '@/components/common/BaseModal.vue';
 import { getAssetUrl, ASSET_TYPES } from '@/logic/services/assetService';
-import { usePlayerClassStore } from '@/stores/player/playerClass';
+import { useWarStore } from '@/stores/war';
 import type { FactionId } from '@/types/system/game';
 
 interface Props {
@@ -20,7 +20,7 @@ withDefaults(defineProps<Props>(), {
 
 const emit = defineEmits<(e: 'close') => void>();
 
-const classStore = usePlayerClassStore();
+const warStore = useWarStore();
 
 const isProcessing = ref(false);
 
@@ -29,8 +29,8 @@ const chooseFaction = async (faction: FactionId): Promise<void> => {
 
   isProcessing.value = true;
   try {
-    const res = await classStore.setFaction(faction);
-    if (res.success) {
+    const ok = await warStore.chooseFaction(faction);
+    if (ok) {
       emit('close');
     }
   } finally {

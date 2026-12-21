@@ -584,5 +584,41 @@ export const DATABASE_MIGRATIONS = [
     "sql": "",
     "sqlite_sql": "INSERT INTO ranked_rules_config (id, season_name, config, updated_at)\nVALUES (\n'current',\n'Noche de Brujas',\n'{\"name\":\"Noche de Brujas\",\"maxPokemon\":6,\"levelCap\":50,\"allowedTypes\":[\"ghost\",\"dark\",\"poison\"],\"bannedPokemonIds\":[],\"startDate\":\"2026-10-01T00:00:00\",\"endDate\":\"2026-10-31T23:59:59\",\"seasonStartDate\":\"2026-10-01T00:00:00\",\"seasonEndDate\":\"2026-10-31T23:59:59\"}',\nCURRENT_TIMESTAMP\n)\nON CONFLICT (id) DO UPDATE SET\nseason_name = excluded.season_name,\nconfig = excluded.config,\nupdated_at = CURRENT_TIMESTAMP;\nINSERT INTO system_config (key, value, updated_at)\nVALUES ('db_version', '20261014190000', strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))\nON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at;",
     "check": null
+  },
+  {
+    "id": "20261220220000_security_rpc_parity_and_fixes",
+    "sql": "",
+    "sqlite_sql": "ALTER TABLE battle_invites ADD COLUMN room_code TEXT;\nCREATE INDEX IF NOT EXISTS idx_battle_invites_room_code ON battle_invites (room_code);\nALTER TABLE awards ADD COLUMN rank TEXT;\nALTER TABLE awards ADD COLUMN category_id TEXT;\nALTER TABLE awards ADD COLUMN category_name TEXT;\nINSERT INTO system_config (key, value, updated_at)\nVALUES ('db_version', '20261220220000', strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))\nON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at;",
+    "check": null
+  },
+  {
+    "id": "20261221120000_normalize_mmo_breeding_vigor_cap",
+    "sql": "",
+    "sqlite_sql": "INSERT INTO system_config (key, value, updated_at)\nVALUES ('db_version', '20261221120000', strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))\nON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at;",
+    "check": null
+  },
+  {
+    "id": "20261221130000_war_defenders_faction_and_event_schedule",
+    "sql": "",
+    "sqlite_sql": "ALTER TABLE war_defenders ADD COLUMN faction TEXT NOT NULL DEFAULT 'union';\nCREATE INDEX IF NOT EXISTS idx_war_defenders_week_map_faction\nON war_defenders (week_id, map_id, faction);\nINSERT INTO system_config (key, value, updated_at)\nVALUES ('db_version', '20261221130000', strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))\nON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at;",
+    "check": null
+  },
+  {
+    "id": "20261221140000_pvp_ranked_matchmaking_rpc",
+    "sql": "",
+    "sqlite_sql": "INSERT INTO system_config (key, value, updated_at)\nVALUES ('db_version', '20261221140000', strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))\nON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at;",
+    "check": null
+  },
+  {
+    "id": "20261221150000_daily_stamps_and_quests",
+    "sql": "",
+    "sqlite_sql": "CREATE TABLE IF NOT EXISTS user_daily_stamps (\nuser_id TEXT PRIMARY KEY,\ncurrent_stamp_day INTEGER NOT NULL DEFAULT 0,\nlast_stamp_date TEXT,\ntotal_cycles_completed INTEGER NOT NULL DEFAULT 0,\naction_streak_days INTEGER NOT NULL DEFAULT 0,\nlast_action_date TEXT,\nfirst_capture_date TEXT,\nfirst_win_date TEXT,\nday7_bonus_claimed_date TEXT,\nupdated_at TEXT NOT NULL\n);\nCREATE TABLE IF NOT EXISTS user_daily_quests (\nuser_id TEXT PRIMARY KEY,\nquest_date TEXT NOT NULL,\nquests_json TEXT NOT NULL,\nrerolls_used INTEGER NOT NULL DEFAULT 0,\nchest_claimed INTEGER NOT NULL DEFAULT 0,\nupdated_at TEXT NOT NULL\n);\nINSERT OR REPLACE INTO system_config (key, value, updated_at)\nVALUES ('db_version', '20261221150000', strftime('%Y-%m-%dT%H:%M:%SZ', 'now'));",
+    "check": null
+  },
+  {
+    "id": "20261221160000_pokemon_league_hall_of_fame",
+    "sql": "",
+    "sqlite_sql": "CREATE TABLE IF NOT EXISTS hall_of_fame (\nid TEXT PRIMARY KEY,\nuser_id TEXT NOT NULL,\ntrainer_name TEXT NOT NULL,\ntier TEXT NOT NULL,\nrun_number INTEGER NOT NULL DEFAULT 1,\nteam_data TEXT NOT NULL,\ninducted_at TEXT NOT NULL\n);\nCREATE INDEX IF NOT EXISTS idx_hall_of_fame_user_id\nON hall_of_fame (user_id, inducted_at DESC);\nINSERT OR REPLACE INTO system_config (key, value, updated_at)\nVALUES ('db_version', '20261221160000', strftime('%Y-%m-%dT%H:%M:%SZ', 'now'));",
+    "check": null
   }
 ];

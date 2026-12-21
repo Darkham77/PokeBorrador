@@ -32,7 +32,7 @@ const handleSortClick = (key: string): void => {
     <nav class="gen-tabs">
       <button
         v-for="gen in [1, 2]"
-        id="pokedex-controls-btn-gen-gen"
+        :id="'pokedex-gen-tab-' + gen"
         :key="gen"
         class="tab-btn"
         :class="{ active: currentGen === gen }"

@@ -13,8 +13,10 @@ import {
   type SaveStateData
 } from './trainerProfileResolver.ts';
 
-const PROFILE_COLUMNS =
-  'id, username, email, faction, player_class, trainer_level, avatar_style, nick_style, pvp_wins, pvp_losses, elo_rating, created_at, gender, playtime, last_played_at, ranked_max_elo, class_level, class_xp, box_count, pvp_draws, longest_streak, shiny_count, max_damage, total_battles, trade_volume, capture_attempts';
+const OWN_PROFILE_COLUMNS =
+  'id, username, email, faction, player_class, trainer_level, avatar_style, nick_style, pvp_wins, pvp_losses, elo_rating, created_at, gender, playtime, last_played_at, ranked_max_elo, class_level, box_count, pvp_draws, longest_streak, shiny_count, max_damage, total_battles, trade_volume, capture_attempts';
+const PUBLIC_PROFILE_COLUMNS =
+  'id, username, faction, player_class, trainer_level, avatar_style, nick_style, pvp_wins, pvp_losses, elo_rating, created_at, gender, playtime, last_played_at, ranked_max_elo, class_level, box_count, pvp_draws, longest_streak, shiny_count, max_damage, total_battles, trade_volume, capture_attempts';
 const REPLAY_COLUMNS =
   'id, battle_code, season_id, theme_id, p1_data, p2_data, turns_count, winner_side, choice_stream, initial_seed, is_top10_archived, views_count, created_at';
 const AWARDS_QUERY_LIMIT = 100;
@@ -56,7 +58,7 @@ export function useTrainerProfileFetcher(
     db: NonNullable<typeof gameStore.db>
   ): Promise<void> => {
     const [profRes, awardsRes, compEntryRes, replaysRes] = await Promise.all([
-      db.from('profiles').select(PROFILE_COLUMNS).eq('id', id).maybeSingle(),
+      db.from('profiles').select(OWN_PROFILE_COLUMNS).eq('id', id).maybeSingle(),
       db.from('awards').select('prize, event_id').eq('winner_id', id).limit(AWARDS_QUERY_LIMIT),
       db
         .from('competition_entries')
@@ -95,7 +97,7 @@ export function useTrainerProfileFetcher(
   ): Promise<void> => {
     const { data: prof, error: pErr } = await db
       .from('trainer_public_profiles')
-      .select(PROFILE_COLUMNS)
+      .select(PUBLIC_PROFILE_COLUMNS)
       .eq('id', id)
       .maybeSingle();
     if (pErr) throw pErr;

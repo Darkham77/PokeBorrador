@@ -122,6 +122,20 @@ function revertCapturedTransformation(capturedPoke: Pokemon, enemy: Pokemon): vo
   capturedPoke.isTransformed = false;
 }
 
+const FRIEND_BALL_INITIAL_FRIENDSHIP = 150 as const;
+
+const POST_CATCH_BALL_EFFECTS: Readonly<Partial<Record<ItemId, (p: Pokemon) => void>>> =
+  Object.freeze({
+    healball: (p) => {
+      p.hp = p.maxHp;
+      p.status = '';
+      p.sleepTurns = 0;
+    },
+    friendball: (p) => {
+      p.friendship = FRIEND_BALL_INITIAL_FRIENDSHIP;
+    }
+  });
+
 export function cleanCapturedPokemonForStorage(
   enemy: Pokemon,
   initialEnemy: Pokemon | null | undefined,
@@ -145,6 +159,7 @@ export function cleanCapturedPokemonForStorage(
   capturedPoke.tags = (capturedPoke.tags || []).filter((t) => !t.startsWith('ball:'));
   const normalizedBallId = requireItemId(ballId);
   capturedPoke.tags.push(`ball:${normalizedBallId}`);
+  POST_CATCH_BALL_EFFECTS[normalizedBallId]?.(capturedPoke);
 
   if (capturedPoke.id === 'castform' && capturedPoke.form && capturedPoke.form !== 'normal') {
     capturedPoke.form = 'normal';
@@ -292,12 +307,25 @@ export async function executePokeballCatchSequence(
     : 0;
   const playerClass = options.ctx?.classStore?.playerClass ?? options.ctx?.gs?.state?.playerClass;
 
+  const activeBattle = options.ctx?.activeBattle?.value;
+  const activePlayer = activeBattle?.player;
+  const pokedex = options.ctx?.gs?.state?.pokedex || [];
+  const isSpeciesAlreadyCaught = Boolean(enemy.id && pokedex.includes(enemy.id));
+
   const catchCtx = {
     ...options.ctx,
     pokedexCount,
     playerClass,
     activeTeam,
-    ivTotal
+    ivTotal,
+    turnCount: activeBattle?.turnCount ?? 1,
+    playerActiveLevel: activePlayer?.level,
+    playerActiveSpecies: activePlayer?.id,
+    playerActiveGender: activePlayer?.gender,
+    isFishing: Boolean(
+      activeBattle?.locationId && String(activeBattle.locationId).includes('fishing')
+    ),
+    isSpeciesAlreadyCaught
   };
   const { caught, shakes, isCritical, bugSynergyBonus, trainerIvPenaltyApplied } =
     calculateCatchRate(enemy, ballId, eventCatchMult, catchCtx);

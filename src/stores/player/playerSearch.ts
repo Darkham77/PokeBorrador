@@ -129,7 +129,7 @@ export const usePlayerSearchStore = defineStore('playerSearch', () => {
   }
 
   const SEARCH_PROFILES_COLUMNS =
-    'id, username, email, faction, player_class, trainer_level, avatar_style, nick_style, pvp_wins, pvp_losses, elo_rating, created_at, gender, badges';
+    'id, username, faction, player_class, trainer_level, avatar_style, nick_style, pvp_wins, pvp_losses, elo_rating, created_at, gender, badges';
   const SEARCH_SAVES_COLUMNS = 'user_id, save_data, updated_at';
   const SEARCH_FRIENDSHIPS_COLUMNS = 'id, requester_id, addressee_id, status';
 

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { gsap } from 'gsap';
-import { ref, computed, watch, nextTick } from 'vue';
+import { ref, computed, watch, nextTick, onMounted } from 'vue';
 
 import BaseModal from '@/components/common/BaseModal.vue';
 import ShopEmptyState from '@/components/common/ShopEmptyState.vue';
@@ -110,6 +110,10 @@ watch(
     }
   }
 );
+
+onMounted(() => {
+  warStore.loadWarData();
+});
 
 const closeWarShop = (): void => {
   emit('close');

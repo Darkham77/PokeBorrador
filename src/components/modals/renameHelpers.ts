@@ -36,9 +36,9 @@ export function validateRenameRequest(
   if (!nameChanged && !genderChanged) {
     return { message: 'No se detectaron cambios.', icon: '⚠️' };
   }
-  if (!canRename) {
+  if (nameChanged && !canRename) {
     return {
-      message: `Faltan ${daysUntilRename} días para poder cambiar de identidad.`,
+      message: `Faltan ${daysUntilRename} días para poder cambiar de nombre.`,
       icon: '⏳'
     };
   }
@@ -81,9 +81,11 @@ export function updateLocalUserStorage(
     }
     const lu = JSON.parse(localUserStr) as LocalUser;
     if (!lu.user_metadata) lu.user_metadata = {};
-    if (nameChanged) lu.user_metadata.username = targetName;
+    if (nameChanged) {
+      lu.user_metadata.username = targetName;
+      lu.user_metadata.last_renamed_at = nowStr;
+    }
     lu.user_metadata.gender = gender;
-    lu.user_metadata.last_renamed_at = nowStr;
     safeStorage.setItem(LOCAL_STORAGE_KEYS.LOCAL_USER, JSON.stringify(lu));
   } else {
     safeStorage.setItem(

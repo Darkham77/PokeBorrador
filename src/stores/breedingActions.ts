@@ -13,6 +13,7 @@ import {
   BREEDING_TIER_1_MAX_PERFECT_IVS,
   BREEDING_TIER_2_MAX_PERFECT_IVS,
   BREEDING_TIER_3_MAX_PERFECT_IVS,
+  CRIADOR_BREEDING_COST_MULT,
   EGG_WAREHOUSE_MAX_CAPACITY,
   FOSSIL_CLONE_BASE_SUCCESS_CHANCE,
   MAX_SINGLE_STAT_IV
@@ -30,17 +31,31 @@ import { useUIStore } from '@/stores/ui.ts';
 import type { DaycareEgg } from '@/types/breeding/breeding';
 import type { Pokemon, PokemonIVs } from '@/types/pokemon/pokemon';
 
-export function calculateBreedingCost(pA: Pokemon, pB: Pokemon): number {
+export function calculateBreedingCost(
+  pA: Pokemon,
+  pB: Pokemon,
+  playerClass: string | null = null
+): number {
   const NEAR_PERFECT_IV_MIN = MAX_SINGLE_STAT_IV - 1;
   const countPerfect = (p: Pokemon): number => {
     if (!p.ivs) return 0;
     return Object.values(p.ivs).filter((val) => val >= NEAR_PERFECT_IV_MIN).length;
   };
   const totalPerfect = countPerfect(pA) + countPerfect(pB);
-  if (totalPerfect <= BREEDING_TIER_1_MAX_PERFECT_IVS) return BREEDING_COST_LOWEST_TIER;
-  if (totalPerfect <= BREEDING_TIER_2_MAX_PERFECT_IVS) return BREEDING_COST_MID_LOW_TIER;
-  if (totalPerfect <= BREEDING_TIER_3_MAX_PERFECT_IVS) return BREEDING_COST_MID_HIGH_TIER;
-  return BREEDING_COST_MAXIMUM_TIER;
+  let baseCost: number;
+  if (totalPerfect <= BREEDING_TIER_1_MAX_PERFECT_IVS) baseCost = BREEDING_COST_LOWEST_TIER;
+  else if (totalPerfect <= BREEDING_TIER_2_MAX_PERFECT_IVS) baseCost = BREEDING_COST_MID_LOW_TIER;
+  else if (totalPerfect <= BREEDING_TIER_3_MAX_PERFECT_IVS) baseCost = BREEDING_COST_MID_HIGH_TIER;
+  else baseCost = BREEDING_COST_MAXIMUM_TIER;
+
+  const DAYCARE_NON_BREEDER_PENALTY_MULT = 1.5;
+  if (playerClass === 'criador') {
+    return Math.round(baseCost * CRIADOR_BREEDING_COST_MULT);
+  }
+  if (playerClass === 'cazabichos' || playerClass === 'entrenador') {
+    return Math.round(baseCost * DAYCARE_NON_BREEDER_PENALTY_MULT);
+  }
+  return baseCost;
 }
 
 export function executeCloneFossil(

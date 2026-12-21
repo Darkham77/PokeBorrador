@@ -12,6 +12,13 @@ import {
   emulateClaimAsset
 } from './rpcEmulations/marketRpc.ts';
 // Import sub-modules for offline RPC emulations
+import {
+  emulateAddWarPoints,
+  emulateGetPlayersPresence,
+  emulateGetTradePartnerPokemon,
+  emulateJoinPvpRoom,
+  emulateMatchRankedQueue
+} from './rpcEmulations/presenceAndRoomRpc.ts';
 import { emulateChangeUsername } from './rpcEmulations/profileRpc.ts';
 import {
   emulateAwardRankedSeasonAutomated,
@@ -74,7 +81,12 @@ export async function emulateOfflineRpc(
     fn_award_ranked_season_automated: (db, p) => emulateAwardRankedSeasonAutomated(db, p),
     record_passive_battle_result: (db, p, ctx) => emulateRecordPassiveBattleResult(db, p, ctx),
     fn_publish_battle_replay: (db, p, ctx) => emulatePublishBattleReplay(db, p, ctx),
-    fn_get_featured_replays: (db, p) => emulateGetFeaturedReplays(db, p)
+    fn_get_featured_replays: (db, p) => emulateGetFeaturedReplays(db, p),
+    fn_get_trade_partner_pokemon: (db, p, ctx) => emulateGetTradePartnerPokemon(db, p, ctx),
+    fn_get_players_presence: (db, p) => emulateGetPlayersPresence(db, p),
+    fn_join_pvp_room: (db, p, ctx) => emulateJoinPvpRoom(db, p, ctx),
+    fn_match_ranked_queue: (db, p, ctx) => emulateMatchRankedQueue(db, p, ctx),
+    add_war_points: (db, p, ctx) => emulateAddWarPoints(db, p, ctx)
   };
 
   const handler = RPC_DISPATCH_TABLE[name];
@@ -82,6 +94,8 @@ export async function emulateOfflineRpc(
     return await handler(sqliteDb, params, context);
   }
 
-  // Default mock success for other RPCs in offline mode
-  return { data: { success: true }, error: null };
+  return {
+    data: null,
+    error: { message: `[emulateOfflineRpc] RPC desconocida en SQLite: "${name}"` }
+  };
 }

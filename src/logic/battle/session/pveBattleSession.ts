@@ -32,7 +32,7 @@ export class PvEBattleSession extends BaseBattleSession {
 
     if (p2Skip) return 'pass';
 
-    const eMove = decideEnemyMove(e, p, store.enemyStages?.value, this.isWild, store);
+    const eMove = decideEnemyMove(e, p, store.playerStages?.value, this.isWild, store);
     if (e.volatileCounters?.['lockedmove'] && e.volatileCounters['lockedmove'] > 0 && e.lastMove) {
       return `move ${e.lastMove.id}`;
     }

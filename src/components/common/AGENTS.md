@@ -48,6 +48,7 @@ Frontend Developers / Systems Engineers.
 - `PVAuraFX.vue`: Module implementation.
 - `PVGenderBadge.vue`: Module implementation.
 - `PVHUDButton.vue`: Module implementation.
+- `PVIcon.vue`: Reusable GBA pixel-art UI icon component backed by verified assets.
 - `PVLoadingOverlay.vue`: Module implementation.
 - `PWAManager.vue`: Module implementation.
 - `SVGFilters.vue`: Module implementation.

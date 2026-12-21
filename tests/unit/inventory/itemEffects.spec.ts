@@ -369,12 +369,23 @@ describe('Revivir Máximo', () => {
 // ── PP items ──────────────────────────────────────────────────────────────────
 
 describe('Éter / Elixir (+10 PP)', () => {
-  it('restaura PP de movimientos con PP vacios', () => {
+  it('ether abre el selector de movimiento (efecto diferido)', () => {
     setup(
       { hp: 50, maxHp: 100, moves: [{ name: 'Tackle', pp: 0, maxPP: 35 }] as Pokemon['moves'] },
       { ether: 1 }
     );
     const res = useInventoryStore().useItem('ether', 'team', 0);
+    expect(res.success).toBe(true);
+    expect(res.deferred).toBe(true);
+    expect(useGameStore().state.inventory['ether']).toBe(1);
+  });
+
+  it('restaura PP de movimientos con PP vacios', () => {
+    setup(
+      { hp: 50, maxHp: 100, moves: [{ name: 'Tackle', pp: 0, maxPP: 35 }] as Pokemon['moves'] },
+      { elixir: 1 }
+    );
+    const res = useInventoryStore().useItem('elixir', 'team', 0);
     expect(res.success).toBe(true);
     expect(useGameStore().state.team[0]!.moves[0]!.pp).toBe(10);
   });
@@ -382,19 +393,19 @@ describe('Éter / Elixir (+10 PP)', () => {
   it('falla si todos los movimientos tienen PP al máximo', () => {
     setup(
       { hp: 50, maxHp: 100, moves: [{ name: 'Tackle', pp: 35, maxPP: 35 }] as Pokemon['moves'] },
-      { ether: 1 }
+      { elixir: 1 }
     );
-    const res = useInventoryStore().useItem('ether', 'team', 0);
+    const res = useInventoryStore().useItem('elixir', 'team', 0);
     expect(res.success).toBe(false);
-    expect(useGameStore().state.inventory['ether']).toBe(1);
+    expect(useGameStore().state.inventory['elixir']).toBe(1);
   });
 
   it('tapa en maxPP', () => {
     setup(
       { hp: 50, maxHp: 100, moves: [{ name: 'Tackle', pp: 30, maxPP: 35 }] as Pokemon['moves'] },
-      { ether: 1 }
+      { elixir: 1 }
     );
-    useInventoryStore().useItem('ether', 'team', 0);
+    useInventoryStore().useItem('elixir', 'team', 0);
     expect(useGameStore().state.team[0]!.moves[0]!.pp).toBe(35);
   });
 });

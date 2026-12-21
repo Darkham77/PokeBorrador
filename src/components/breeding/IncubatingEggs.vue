@@ -1,21 +1,55 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
 
 import { useGameStore } from '@/stores/game';
 import { useModalStore } from '@/stores/modals';
+import { useUIStore } from '@/stores/ui';
 import type { PokemonEgg } from '@/types/pokemon/pokemon';
 
 import IncubatingEggCard from './IncubatingEggCard.vue';
 
 const gameStore = useGameStore();
 const modalStore = useModalStore();
+const uiStore = useUIStore();
+
+const isBatchHatching = ref(false);
 
 const eggs = computed<PokemonEgg[]>(() => gameStore.state.eggs || []);
 const regularEggs = computed(() => eggs.value.filter((e) => !e.isNpc));
 const npcEggs = computed(() => eggs.value.filter((e) => e.isNpc));
+const readyEggs = computed(() => eggs.value.filter((e) => e.ready || e.steps <= 0));
 
 const hatchEgg = (egg: PokemonEgg): void => {
   modalStore.open('HatchAnimation', { egg });
+};
+
+const hatchAllReady = async (): Promise<void> => {
+  if (isBatchHatching.value || readyEggs.value.length === 0) return;
+  isBatchHatching.value = true;
+  try {
+    const queue = [...readyEggs.value];
+    const shinyEgg = queue.find((e) => e.isShiny);
+    const nonShinyEggs = shinyEgg ? queue.filter((e) => e.uid !== shinyEgg.uid) : queue;
+    const hatchedNames: string[] = [];
+
+    for (const egg of nonShinyEggs) {
+      const hatched = await gameStore.executeHatch(egg);
+      hatchedNames.push(hatched.name);
+    }
+
+    if (hatchedNames.length > 0) {
+      uiStore.notify(
+        `Eclosionaron ${hatchedNames.length} huevos: ${hatchedNames.join(', ')}`,
+        '🐣'
+      );
+    }
+
+    if (shinyEgg) {
+      modalStore.open('HatchAnimation', { egg: shinyEgg });
+    }
+  } finally {
+    isBatchHatching.value = false;
+  }
 };
 </script>
 
@@ -27,6 +61,16 @@ const hatchEgg = (egg: PokemonEgg): void => {
         <p>Huevos que llevas contigo en tu mochila (camina o gana batallas para eclosionarlos)</p>
       </div>
       <div class="actions">
+        <button
+          v-if="readyEggs.length >= 2"
+          id="batch-hatch-ready-btn"
+          type="button"
+          class="btn-vicio-success batch-hatch-btn"
+          :disabled="isBatchHatching"
+          @click="hatchAllReady"
+        >
+          <span class="emoji">🐣</span> Abrir los listos ({{ readyEggs.length }})
+        </button>
         <div class="count-badge" :class="{ empty: regularEggs.length === 0 }">
           {{ regularEggs.length }} / 6
           <template v-if="npcEggs.length > 0">
@@ -78,9 +122,17 @@ const hatchEgg = (egg: PokemonEgg): void => {
 
   .actions {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: $spacing-md;
   }
+}
+
+.batch-hatch-btn {
+  @include pixelated;
+
+  padding: 6px 12px;
+  font-size: var(--font-9);
 }
 
 .count-badge {

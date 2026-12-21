@@ -70,13 +70,14 @@ State Architects / Frontend Developers.
 - `game.ts`: Module implementation.
 - `gyms.ts`: Module implementation.
 - `leaderboard.ts`: Module implementation.
-- `library.ts`: Module implementation.
+- `league.ts`: Kanto Pokémon League run state, rewards, and Hall of Fame store.
 - `loading.ts`: Module implementation.
 - `map.ts`: Module implementation.
 - `mapActions.ts`: Module implementation.
 - `modals.ts`: Module implementation.
 - `notifications.ts`: Module implementation.
 - `pvpDataHelper.ts`: Module implementation.
+- `quests.ts`: Daily login stamps, 7-day action streak, and atomic daily quests store.
 - [`box.ts`](./box.ts): Module implementation.
 - [`breeding.ts`](./breeding.ts): Module implementation.
 - [`breedingActions.ts`](./breedingActions.ts): Module implementation.

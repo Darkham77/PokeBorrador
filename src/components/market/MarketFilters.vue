@@ -26,12 +26,8 @@ const categories = [
   { value: 'stones', label: 'Piedras' },
   { value: 'combat_held', label: 'Combate' },
   { value: 'breeding_held', label: 'Crianza' },
-  { value: 'machinery', label: 'Maquinaria' },
   { value: 'tools', label: 'Herramientas' },
   { value: 'tms', label: 'MTs' },
-  { value: 'raw_material', label: 'M. Prima' },
-  { value: 'refined_material', label: 'M. Refinado' },
-  { value: 'component', label: 'Componente' },
   { value: 'otros', label: 'Otros' }
 ];
 

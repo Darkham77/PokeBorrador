@@ -2,6 +2,7 @@ export const BATTLE_MODES = [
   'wild',
   'trainer',
   'gym',
+  'league',
   'faction_war',
   'pvp_casual',
   'pvp_ranked',
@@ -28,6 +29,7 @@ export interface BattleUiConfig {
   readonly showActionButtons: boolean;
   readonly showSpectatorBadge: boolean;
   readonly showReplayControls: boolean;
+  readonly showRankedSidebars: boolean;
 }
 
 export function createBattleUiConfig(
@@ -38,27 +40,29 @@ export function createBattleUiConfig(
   const isSpectator = mode === 'pvp_spectator';
   const isReplay = mode === 'replay';
   const isGym = mode === 'gym';
+  const isLeague = mode === 'league';
   const isTrainer = mode === 'trainer';
   const isWild = mode === 'wild';
-  const isNpc = isTrainer || isGym;
+  const isNpc = isTrainer || isGym || isLeague;
 
   const baseConfig: BattleUiConfig = {
     mode,
     isWild,
     isNpc,
     isPvP,
-    showEnvironmentPill: !isGym,
+    showEnvironmentPill: !isGym && !isLeague,
     showTurnTimer: isPvP || isSpectator,
     allowBag: !isPvP && !isSpectator && !isReplay,
     allowCatch: isWild,
     allowFlee: isWild,
     allowForfeit: isPvP,
     showTeamPreview: isPvP,
-    showLeaderDialogue: isGym,
+    showLeaderDialogue: isGym || isLeague,
     enableContinuousSearch: isWild,
     showActionButtons: !isSpectator && !isReplay,
     showSpectatorBadge: isSpectator,
-    showReplayControls: isReplay
+    showReplayControls: isReplay,
+    showRankedSidebars: mode === 'pvp_ranked' || isSpectator
   };
 
   if (!overrides) {

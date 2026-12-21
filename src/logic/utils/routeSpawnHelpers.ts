@@ -50,7 +50,7 @@ const TRAVEL_BUFF_ITEM_IDS = [
 
 export type TravelBuffItemId = (typeof TRAVEL_BUFF_ITEM_IDS)[number];
 
-export const TRAVEL_INCENSE_TYPES: Record<TravelIncenseItemId, PokemonType> = {
+const TRAVEL_INCENSE_TYPES: Record<TravelIncenseItemId, PokemonType> = {
   incensefire: 'fire',
   incensewater: 'water',
   incensegrass: 'grass',

@@ -70,8 +70,8 @@ describe('Modal & Card Helpers Domain Suite', () => {
         expect(resolveClassSurcharge('rocket')).toContain('Equipo Rocket (2x)');
       });
 
-      it('returns criador surcharge message', () => {
-        expect(resolveClassSurcharge('criador')).toContain('Criador Profesional');
+      it('returns null for criador class (surcharge removed)', () => {
+        expect(resolveClassSurcharge('criador')).toBeNull();
       });
 
       it('returns null for other classes or undefined', () => {

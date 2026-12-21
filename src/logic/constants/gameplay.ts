@@ -38,7 +38,8 @@ export const NPC_BABY_POKEMON_POOL: readonly PokemonSpeciesId[] = [
   'tyrogue',
   'smoochum',
   'elekid',
-  'magby'
+  'magby',
+  'eevee'
 ] as const;
 
 /** Standard 2 decimal places rounding precision. */
@@ -411,7 +412,7 @@ export const FOSSIL_CLONE_BASE_SUCCESS_CHANCE = 0.05;
 export const INITIAL_BALLS_COUNT = 10;
 
 /** Starting money (Pokédollars) for a new trainer. */
-export const INITIAL_MONEY = 3_000;
+export const INITIAL_MONEY = 5_000;
 
 /** Starting Pokéball count in the inventory for a new trainer. */
 export const INITIAL_POKEBALL_COUNT = 10;
@@ -458,8 +459,20 @@ export const GREAT_BALL_INVENTORY_COUNT_MULT = 1.5;
 /** Ultra Ball inventory count bonus multiplier (2.0x). */
 export const ULTRA_BALL_INVENTORY_COUNT_MULT = 2.0;
 
-/** Maximum vigor points for a Pokémon (20). */
-export const MAX_POKEMON_VIGOR = 20;
+/** Maximum vigor points for a Pokémon (6). */
+export const MAX_POKEMON_VIGOR = 6;
+
+/** Initial vigor points for wild/captured Pokémon (6). */
+export const WILD_INITIAL_VIGOR = 6;
+
+/** Initial vigor points for bred/hatched/fossil Pokémon (3). */
+export const BRED_INITIAL_VIGOR = 3;
+
+/** Criador breeding cost multiplier (-25% cost). */
+export const CRIADOR_BREEDING_COST_MULT = 0.75;
+
+/** Criador Lv 5 passive chance to preserve Power items / Everstone (15%). */
+export const CRIADOR_PRESERVE_ITEM_CHANCE = 0.15;
 
 /** Criador class passive chance to restore vigor upon egg hatching (15%). */
 export const CRIADOR_VIGOR_RESTORE_CHANCE = 0.15;
@@ -561,8 +574,8 @@ export const RANDOM_STRING_SUBSTRING_START = 2;
 /** Substring end index for extracting 9-character random token slice. */
 export const RANDOM_STRING_SUBSTRING_END = 11;
 
-/** Bug Catcher (Cazabichos) streak shiny boost multiplier step (+75% per streak). */
-export const CAZABICHOS_STREAK_SHINY_STEP = 0.75;
+/** Bug Catcher (Cazabichos) streak shiny boost multiplier step (+5% per streak, cap 1.50x at streak 10). */
+export const CAZABICHOS_STREAK_SHINY_STEP = 0.05;
 
 /** Sentinel accuracy value used by Pokémon Showdown for moves that cannot miss (e.g. Aerial Ace). */
 export const ACCURACY_INFINITE_SENTINEL = 1000;

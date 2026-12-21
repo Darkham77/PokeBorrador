@@ -32,8 +32,8 @@ export const useErrorStore = defineStore('error', () => {
     const isUpdateOrNetwork =
       errorMessage.includes('Failed to fetch dynamically imported module') ||
       errorMessage.includes('Unable to preload CSS') ||
-      errorMessage.includes('chunk') ||
-      errorMessage.includes('Load chunk') ||
+      /Loading chunk [\w-]+ failed/i.test(errorMessage) ||
+      errorMessage.includes('ChunkLoadError') ||
       errorMessage.includes('error loading dynamically imported module');
 
     if (isUpdateOrNetwork) {

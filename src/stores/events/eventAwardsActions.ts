@@ -35,7 +35,7 @@ import {
 
 const MAX_PAST_EVENTS_COUNT = 20;
 const AWARDS_COLUMNS =
-  'id, winner_id, prize, received_at, event_id, prize_summary, awarded_at, category_id, category_name';
+  'id, winner_id, prize, received_at, event_id, awarded_at, category_id, category_name';
 const COMPETITION_RESULTS_COLUMNS = 'id, event_id, winners, ended_at';
 const DEFAULT_AWARDS_LIMIT = 200;
 

@@ -25,7 +25,9 @@ Frontend Developers / Systems Engineers.
 ## Child DOX Index
 
 - [auth/](./auth/AGENTS.md): Domain module documentation for auth.
+- [audio/](./audio/AGENTS.md): Unit tests for the audio Pinia store and BGM player.
 - [battle/](./battle/AGENTS.md): Domain module documentation for battle.
+- [breeding/](./breeding/AGENTS.md): Unit tests for the guided MMO breeding planner.
 - [components/](./components/AGENTS.md): Domain module documentation for components.
 - [composables/](./composables/AGENTS.md): Domain module documentation for composables.
 - [data/](./data/AGENTS.md): Domain module documentation for data catalogs and O(1) dictionaries.
@@ -34,6 +36,8 @@ Frontend Developers / Systems Engineers.
 - [encounters/](./encounters/AGENTS.md): Domain module documentation for encounters.
 - [events/](./events/AGENTS.md): Domain module documentation for events.
 - [inventory/](./inventory/AGENTS.md): Domain module documentation for inventory.
+- [items/](./items/AGENTS.md): Unit tests for healing consumables and item effects parity.
+- [league/](./league/AGENTS.md): Unit tests for the Kanto Pokémon League engine and teams.
 - [loaders/](./loaders/AGENTS.md): Domain module documentation for route data loaders.
 - [maintenance/](./maintenance/AGENTS.md): Domain module documentation for maintenance.
 - [market/](./market/AGENTS.md): Domain module documentation for market.
@@ -42,8 +46,10 @@ Frontend Developers / Systems Engineers.
 - [player/](./player/AGENTS.md): Domain module documentation for player.
 - [pokemon/](./pokemon/AGENTS.md): Domain module documentation for pokemon.
 - [pvp/](./pvp/AGENTS.md): Domain module documentation for pvp.
+- [quests/](./quests/AGENTS.md): Unit tests for daily login stamps, streaks, and atomic quests.
 - [services/](./services/AGENTS.md): Domain module documentation for services.
 - [stores/](./stores/AGENTS.md): Domain module documentation for Pinia stores.
 - [system/](./system/AGENTS.md): Domain module documentation for system.
+- [ui/](./ui/AGENTS.md): Unit tests for UI hotkeys and modal navigation.
 - [views/](./views/AGENTS.md): Domain module documentation for views.
 - [world/](./world/AGENTS.md): Domain module documentation for world.

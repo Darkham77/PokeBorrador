@@ -49,4 +49,5 @@ Frontend Developers / Systems Engineers.
 - [ui/](./ui/AGENTS.md): Node.js unit tests for headless UI state logic and composables.
 - [utils/](./utils/AGENTS.md): Domain module documentation for utils.
 - [validation/](./validation/AGENTS.md): Domain module documentation for validation.
+- [war/](./war/AGENTS.md): Node.js unit tests for Faction War defenders and rewards.
 - [world/](./world/AGENTS.md): Domain module documentation for world.

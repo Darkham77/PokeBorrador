@@ -14,6 +14,7 @@ Sound Design Developers / Core Logic.
 ## Key Files
 
 - `audioEngine.ts`: Module implementation.
+- `bgmPlayer.ts`: Fail-safe Background Music (BGM) player decoupled from SFX gain.
 - `pokemonCryPlayer.ts`: Module implementation.
 - `soundDispatchMap.ts`: Module implementation.
 

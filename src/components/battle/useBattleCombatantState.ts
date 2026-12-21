@@ -344,7 +344,7 @@ export function useBattleCombatantState(
       const animKey = `escape-${props.side}`;
       gameBus.emit('REGISTER_TWEEN', { key: animKey, tween });
     } else if (type === 'knockback') {
-      gameBus.emit('PLAY_SOUND', 'damage');
+      gameBus.emit('PLAY_SOUND', 'hitNormal');
 
       const slideX = props.side === 'player' ? -FLEE_SLIDE_DISTANCE_PX : FLEE_SLIDE_DISTANCE_PX;
       const tween = gsap.to(spriteRef.value, {

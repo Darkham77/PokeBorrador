@@ -68,6 +68,7 @@ export function useBreedingActions(
 
     state.eggs = state.eggs.filter((e) => e.uid !== egg.uid);
     addPokemon(p, { notify: false });
+    gameBus.emit('EGG_HATCHED', { speciesId: p.id, isShiny: Boolean(p.isShiny) });
 
     // Criador: Eclosión Vigor (15% chance to restore vigor to a daycare parent)
     if (state.playerClass === 'criador' && Math.random() < CRIADOR_VIGOR_RESTORE_CHANCE) {

@@ -227,14 +227,13 @@ function parsePokemonPrizeOptions(prize: Record<string, unknown>): {
   };
 }
 
-export function grantPokemonAward(
+function grantSinglePokemonFromRecord(
   gameStore: EventPrizeGameStore,
   uiStore: EventPrizeUIStore,
-  prize: Record<string, unknown>,
-  silent = false
+  record: Record<string, unknown>,
+  silent: boolean
 ): number {
-  if (prize.type !== 'pokemon' && !prize.species) return 0;
-  const opts = parsePokemonPrizeOptions(prize);
+  const opts = parsePokemonPrizeOptions(record);
   if (!opts) return 0;
 
   const createdPoke = makePokemon(opts.speciesId, opts.level, {
@@ -251,4 +250,35 @@ export function grantPokemonAward(
   if (!silent)
     uiStore.notify(`¡Obtuviste a ${createdPoke.name}${opts.isShiny ? ' ✨' : ''}!`, '🎁');
   return 1;
+}
+
+export function grantPokemonAward(
+  gameStore: EventPrizeGameStore,
+  uiStore: EventPrizeUIStore,
+  prize: Record<string, unknown>,
+  silent = false
+): number {
+  const list = Array.isArray(prize.pokemonList)
+    ? prize.pokemonList
+    : Array.isArray(prize.pokemons)
+      ? prize.pokemons
+      : null;
+
+  if (list) {
+    let total = 0;
+    for (const entry of list) {
+      if (entry && typeof entry === 'object') {
+        total += grantSinglePokemonFromRecord(
+          gameStore,
+          uiStore,
+          entry as Record<string, unknown>,
+          silent
+        );
+      }
+    }
+    return total;
+  }
+
+  if (prize.type !== 'pokemon' && !prize.species) return 0;
+  return grantSinglePokemonFromRecord(gameStore, uiStore, prize, silent);
 }

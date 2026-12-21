@@ -10,6 +10,7 @@ import type { Encounter, EncounterOptions } from '@/types/pokemon/encounters';
 
 const BUG_ATTRACT_SPECIES: readonly PokemonSpeciesId[] = ['scyther', 'pinsir'];
 const CAZABICHOS_SPECIAL_ENCOUNTER_CHANCE = 0.005;
+const CAZABICHOS_SAFARI_AROMA_CHANCE = 0.1;
 
 function getDebugMultiplier(key: string): number {
   if (typeof globalThis.window === 'undefined') return 1;
@@ -30,7 +31,7 @@ function buildSearchEncounterOptions(
   return {
     activeEvents: eventStore.activeEvents,
     dominanceData: warStore.mapDominance,
-    shinyMultiplier: resolveMultiplier(globalMultipliers?.shiny, 'shiny'),
+    shinyMultiplier: getDebugMultiplier('shiny'),
     eventTrainerBonus: resolveMultiplier(globalMultipliers?.trainer, 'trainer'),
     eventFishingBonus: resolveMultiplier(globalMultipliers?.fishing, 'fishing'),
     eventRivalBonus: resolveMultiplier(globalMultipliers?.rival, 'rival'),
@@ -39,13 +40,20 @@ function buildSearchEncounterOptions(
   };
 }
 
+const CAZABICHOS_AROMA_MIN_LEVEL = 15;
+
 async function tryGenerateCazabichosEncounter(
   ctx: BattleContext,
   routeId: MapRouteId
 ): Promise<Encounter | null> {
+  const aromaChance =
+    routeId === 'safari_zone'
+      ? CAZABICHOS_SAFARI_AROMA_CHANCE
+      : CAZABICHOS_SPECIAL_ENCOUNTER_CHANCE;
   if (
     ctx.gs.state.playerClass !== 'cazabichos' ||
-    Math.random() >= CAZABICHOS_SPECIAL_ENCOUNTER_CHANCE
+    (ctx.gs.state.classLevel ?? 1) < CAZABICHOS_AROMA_MIN_LEVEL ||
+    Math.random() >= aromaChance
   ) {
     return null;
   }

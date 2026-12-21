@@ -113,7 +113,7 @@ export const useDaycareMissionsStore = defineStore('daycareMissions', () => {
     }
 
     missionRefreshes.value--;
-    const today = Temporal.Now.instant().toString().split('T')[0] as string;
+    const today = getGMT3Date().toPlainDate().toString();
     regenerateMissions(today);
     uiStore.notify('Misiones actualizadas.', '🔄');
   }
@@ -136,9 +136,16 @@ export const useDaycareMissionsStore = defineStore('daycareMissions', () => {
       return;
     }
 
+    const returnedItem = pokemon.heldItem && isItemId(pokemon.heldItem) ? pokemon.heldItem : null;
     if (!gameStore.removePokemon(pokemonUid)) {
       uiStore.notify('Error al procesar la entrega.', '❌');
       return;
+    }
+
+    if (returnedItem) {
+      incrementRecordKey(gameStore.state.inventory, returnedItem, 1);
+      const returnedData = getItemById(returnedItem);
+      uiStore.notify(`Recuperaste ${returnedData?.name || returnedItem} de tu Pokémon.`, '🎒');
     }
 
     mission.completed = true;

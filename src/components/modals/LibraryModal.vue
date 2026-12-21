@@ -69,13 +69,15 @@ const selectTab = (tabId: string): void => {
         <nav class="library-nav custom-scrollbar-vicio">
           <div
             v-for="cat in libraryCategories"
-            id="library-modal-div-1"
+            :id="'library-tab-' + cat.id"
             :key="cat.id"
             role="button"
             tabindex="0"
             class="library-nav-item"
             :class="{ active: selectedTab === cat.id }"
             @click.stop="selectTab(cat.id)"
+            @keydown.enter.prevent="selectTab(cat.id)"
+            @keydown.space.prevent="selectTab(cat.id)"
           >
             <span class="emoji">{{ cat.icon }}</span>
             <span class="nav-label">{{ cat.label }}</span>

@@ -28,7 +28,7 @@ async function loadReplays(): Promise<void> {
     const { data } = await gameStore.db
       .from('battle_replays')
       .select(
-        'id, battle_code, p1_id, p2_id, p1_data, p2_data, choice_stream, initial_seed, winner_side, total_turns, seasonal_theme_id, created_at'
+        'id, battle_code, p1_user_id, p2_user_id, p1_data, p2_data, choice_stream, initial_seed, winner_side, turns_count, theme_id, created_at'
       )
       .order('created_at', { ascending: false })
       .limit(6);
@@ -52,7 +52,7 @@ async function searchByCode(): Promise<void> {
     const { data, error } = await gameStore.db
       .from('battle_replays')
       .select(
-        'id, battle_code, p1_id, p2_id, p1_data, p2_data, choice_stream, initial_seed, winner_side, total_turns, seasonal_theme_id, created_at'
+        'id, battle_code, p1_user_id, p2_user_id, p1_data, p2_data, choice_stream, initial_seed, winner_side, turns_count, theme_id, created_at'
       )
       .eq('battle_code', code)
       .maybeSingle();

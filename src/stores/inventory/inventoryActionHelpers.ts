@@ -6,8 +6,6 @@ import type { PokemonStorageLocation } from '@/types/pokemon/pokemon';
 
 type GameStoreInstance = ReturnType<typeof useGameStore>;
 
-const SELL_ALL_QUANTITY_TOKEN = 999 as const;
-
 export function calculateBagSellTotalGain(
   bagSellSelected: Partial<Record<ItemId, number>>
 ): number {
@@ -52,13 +50,13 @@ export function confirmBagSellAction(
 export function removeItemAction(
   gameStore: GameStoreInstance,
   itemId: ItemId,
-  qty: number = 1
+  qty: number = 1,
+  removeAll: boolean = false
 ): void {
   const inv = gameStore.state.inventory;
   if (!inv || !inv[itemId]) return;
 
-  const REMOVE_ALL_ITEM_QTY_FLAG = 999;
-  if (qty === REMOVE_ALL_ITEM_QTY_FLAG) {
+  if (removeAll) {
     delete inv[itemId];
   } else {
     inv[itemId] -= qty;
@@ -81,16 +79,17 @@ export function addItemAction(gameStore: GameStoreInstance, itemId: ItemId, qty:
 export function sellItemAction(
   gameStore: GameStoreInstance,
   itemId: ItemId,
-  qty: number = 1
+  qty: number = 1,
+  sellAll: boolean = false
 ): void {
   const itemInfo = getItemById(itemId);
 
   const inventoryQty = gameStore.state.inventory[itemId] || 0;
-  const sellQty = qty === SELL_ALL_QUANTITY_TOKEN ? inventoryQty : Math.min(qty, inventoryQty);
+  const sellQty = sellAll ? inventoryQty : Math.min(qty, inventoryQty);
 
   const gain = Math.floor((itemInfo.price || 0) * ITEM_SELL_REFUND_FACTOR) * sellQty;
 
-  removeItemAction(gameStore, itemId, sellQty);
+  removeItemAction(gameStore, itemId, sellQty, sellAll);
   gameStore.state.money += gain;
   gameStore.scheduleSave();
 }
@@ -135,6 +134,7 @@ export function equipItemAction(
   if (!pokemon) return false;
 
   const inv = gameStore.state.inventory || {};
+  if ((inv[itemId] ?? 0) <= 0) return false;
 
   if (pokemon.heldItem) {
     const oldItem = pokemon.heldItem;
@@ -142,10 +142,8 @@ export function equipItemAction(
   }
 
   pokemon.heldItem = itemId;
-  if (inv[itemId] !== undefined) {
-    inv[itemId] -= 1;
-    if (inv[itemId] <= 0) delete inv[itemId];
-  }
+  inv[itemId] = (inv[itemId] ?? 1) - 1;
+  if (inv[itemId] <= 0) delete inv[itemId];
 
   gameStore.state.inventory = { ...inv };
   gameStore.scheduleSave();

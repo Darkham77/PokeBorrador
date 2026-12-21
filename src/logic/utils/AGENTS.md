@@ -34,6 +34,7 @@ Frontend Developers / Systems Engineers.
 - `resultUtils.ts`: Module implementation.
 - `routeSpawnHelpers.ts`: Module implementation.
 - `sanitizeHtml.ts`: HTML sanitization helper for safe markup rendering.
+- `semver.ts`: Pure numeric SemVer comparator (`compareSemVer`).
 - `spriteOutliner.ts`: Module implementation.
 - `spriteOutliner.worker.ts`: Module implementation.
 - `spriteOutlinerRenderer.ts`: Canvas and ImageData pixel dilation renderer for sprite outlines.

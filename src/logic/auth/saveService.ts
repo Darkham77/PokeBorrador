@@ -267,8 +267,9 @@ async function executeSaveDirect(
       return { success: true, remote: false };
     }
 
-    // Tier 2: Cloud Throttle Gatekeeper (The 60-Second Principle)
-    const canSaveCloud = options.forceRemote || saveCoordinator.shouldExecuteCloudSave();
+    // Tier 2: Cloud Throttle Gatekeeper (The 60-Second Principle — online cloud mode only)
+    const canSaveCloud =
+      db!.mode !== 'online' || options.forceRemote || saveCoordinator.shouldExecuteCloudSave();
     if (!canSaveCloud) {
       scheduleThrottledCloudSave(state, user, options);
       return { success: true, remote: false };

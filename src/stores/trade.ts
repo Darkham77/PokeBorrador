@@ -14,6 +14,7 @@ import { useLoadingStore } from '@/stores/loading.ts';
 import { useSocialStore } from '@/stores/social/social.ts';
 import { useUIStore } from '@/stores/ui.ts';
 import type { Pokemon } from '@/types/pokemon/pokemon';
+import type { TradePartnerPokemonDto } from '@/types/social/trade';
 import type { GameState } from '@/types/system/game';
 import type { TradeOffer } from '@/types/system/stores';
 
@@ -26,7 +27,7 @@ export const useTradeStore = defineStore('trade', () => {
   const loadingStore = useLoadingStore();
 
   const tradeTarget = ref<{ id: string; username: string } | null>(null); // uuid-ok: Supabase user UUID identifier
-  const tradeFriendSave = ref<GameState | null>(null);
+  const tradeFriendSave = ref<TradePartnerPokemonDto | null>(null);
 
   const tradeOfferPoke = ref<Pokemon | null>(null);
   const tradeRequestPoke = ref<Pokemon | null>(null);
@@ -101,19 +102,17 @@ export const useTradeStore = defineStore('trade', () => {
       if (isItemId(k)) delete tradeRequestItems[k];
     });
 
-    const saveRes = await gameStore.db
-      .from('game_saves')
-      .select('save_data')
-      .eq('user_id', friendId)
-      .single();
-    const data = saveRes.data as { save_data: GameState } | null; // domain-ok: Open dynamic text or non-domain string payload
+    const saveRes = await gameStore.db.rpc('fn_get_trade_partner_pokemon', {
+      p_friend_id: friendId
+    });
+    const data = saveRes.data as TradePartnerPokemonDto | null;
     const error = saveRes.error;
 
     if (error || !data) {
       tradeFriendSave.value = null;
-      uiStore.notify('No se pudo cargar el inventario del amigo.', '⚠️');
+      uiStore.notify('No se pudo cargar los Pokémon del amigo.', '⚠️');
     } else {
-      tradeFriendSave.value = data.save_data;
+      tradeFriendSave.value = { team: data.team || [], box: data.box || [] };
     }
     uiStore.open('Trade');
   }
@@ -167,41 +166,6 @@ export const useTradeStore = defineStore('trade', () => {
     return { isValid: true };
   }
 
-  function deductTradeEscrow(
-    inventory: Partial<Record<ItemId, number>>,
-    items: Partial<Record<ItemId, number>>,
-    money: number,
-    state: { money: number }
-  ): void {
-    for (const [itemName, qty] of Object.entries(items)) {
-      if (isItemId(itemName) && typeof qty === 'number' && inventory[itemName]) {
-        inventory[itemName] -= qty;
-        if (inventory[itemName] <= 0) {
-          delete inventory[itemName];
-        }
-      }
-    }
-    if (money > 0) {
-      state.money -= money;
-    }
-  }
-
-  function rollbackTradeEscrow(
-    inventory: Partial<Record<ItemId, number>>,
-    items: Partial<Record<ItemId, number>>,
-    money: number,
-    state: { money: number }
-  ): void {
-    for (const [itemName, qty] of Object.entries(items)) {
-      if (isItemId(itemName) && typeof qty === 'number') {
-        inventory[itemName] = (inventory[itemName] || 0) + qty;
-      }
-    }
-    if (money > 0) {
-      state.money += money;
-    }
-  }
-
   async function sendTradeOffer({
     isGift,
     offerMoney,
@@ -230,12 +194,9 @@ export const useTradeStore = defineStore('trade', () => {
       return false;
     }
 
-    // MANDATORY: Deduct items locally before saving to SQLite so DBs match
-    deductTradeEscrow(gameStore.state.inventory, tradeOfferItems, offerMoney, gameStore.state);
-
-    // MANDATORY: Pre-Action Flush (Always save before social actions with assets)
+    // MANDATORY: Pre-Action Flush (remote forced so RPC deducts assets atomically from server state)
     uiStore.notify('Sincronizando inventario...', '🔄');
-    await gameStore.save(false);
+    await gameStore.save(false, true, true);
 
     const { data: tradeId, error } = await gameStore.db.rpc('send_trade_offer_v2', {
       p_receiver_id: tradeTarget.value.id,
@@ -256,8 +217,6 @@ export const useTradeStore = defineStore('trade', () => {
       return true;
     }
 
-    // LOCAL ROLLBACK: If it fails, refund items
-    rollbackTradeEscrow(gameStore.state.inventory, tradeOfferItems, offerMoney, gameStore.state);
     logger.error('TRADE', `Error al enviar oferta: ${(error as Error).message}`);
     uiStore.notify('Error al enviar oferta: ' + (error as { message: string }).message, '❌');
     return false;
@@ -275,7 +234,7 @@ export const useTradeStore = defineStore('trade', () => {
 
       // MANDATORY: Pre-Action Flush
       uiStore.notify('Sincronizando inventario...', '🔄');
-      await gameStore.save(false);
+      await gameStore.save(false, true, true);
 
       const db = gameStore.db;
       const { error: rpcErr } = await db.rpc('accept_trade_v2', {
@@ -326,7 +285,7 @@ export const useTradeStore = defineStore('trade', () => {
 
       // MANDATORY: Pre-Action Flush
       uiStore.notify('Sincronizando inventario...', '🔄');
-      await gameStore.save(false);
+      await gameStore.save(false, true, true);
 
       const { error } = await gameStore.db.rpc('reject_trade_v2', {
         p_trade_id: tradeId

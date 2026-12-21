@@ -3,6 +3,8 @@
  *
  * Wrapper to export evolution tables loaded from JSON.
  */
+import { isEnabledPokemonId } from '@/data/system/constants.ts';
+
 import dbJson from './evolutionData.json' with { type: 'json' };
 import { EVOLUTION_TABLE } from './evolutionDataWrapper.ts';
 import { isPokemonSpeciesId, requirePokemonSpeciesId, type PokemonSpeciesId } from './pokedex.ts';
@@ -48,23 +50,31 @@ export function getLevelEvolution(id: string): { level: number; to: PokemonSpeci
 export function getTradeEvolution(id: string): PokemonSpeciesId | null {
   // result-ok: Operation result wrapper payload
   if (!isTradeEvolutionSpeciesId(id)) return null;
-  return requirePokemonSpeciesId(TRADE_EVOLUTIONS[id]);
+  const target = requirePokemonSpeciesId(TRADE_EVOLUTIONS[id]);
+  return isEnabledPokemonId(target) ? target : null;
 }
 
 /**
- * Looks up a stone evolution entry for a given species ID.
+ * Looks up a stone evolution entry for a given species ID (and optional stone ID for split evolutions).
  */
-export function getStoneEvolution(id: string): { stone: string; to: PokemonSpeciesId } | null {
+export function getStoneEvolution(
+  id: string,
+  stoneId?: string
+): { stone: string; to: PokemonSpeciesId } | null {
   if (isStoneEvolutionKey(id)) {
     const evolution = STONE_EVOLUTIONS[id];
-    return { stone: evolution.stone, to: requirePokemonSpeciesId(evolution.to) };
+    const target = requirePokemonSpeciesId(evolution.to);
+    if (!isEnabledPokemonId(target)) return null;
+    if (stoneId && evolution.stone !== stoneId) return null;
+    return { stone: evolution.stone, to: target };
   }
   const prefix = `${id}_`;
   for (const [key, val] of Object.entries(STONE_EVOLUTIONS)) {
-    if (key.startsWith(prefix)) {
-      const entry = val;
-      return { stone: entry.stone, to: requirePokemonSpeciesId(entry.to) };
-    }
+    if (!key.startsWith(prefix)) continue;
+    if (stoneId && val.stone !== stoneId) continue;
+    const target = requirePokemonSpeciesId(val.to);
+    if (!isEnabledPokemonId(target)) continue;
+    return { stone: val.stone, to: target };
   }
   return null;
 }

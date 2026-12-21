@@ -18,6 +18,7 @@ Frontend Developers / Systems Engineers.
 
 - `bonusEngine.ts`: Module implementation.
 - `guardianEngine.ts`: Module implementation.
+- `warDefendersLogic.ts`: Route defender slot thresholds, weekly War Coins rewards, and expiry release logic.
 - `warEngine.ts`: Module implementation.
 
 ## Work Guidance

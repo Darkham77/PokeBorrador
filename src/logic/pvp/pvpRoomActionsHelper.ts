@@ -27,7 +27,7 @@ interface RoomActionsContext {
 async function executeCreateRoom(
   config: PvpChallengeConfig | undefined,
   ctx: RoomActionsContext,
-  onPollerCreated: (poller: gsap.core.Tween) => void
+  onPollerCreated: (poller: { kill: () => void }) => void
 ): Promise<{ code: PvpRoomCode; inviteId: string } | null> {
   const code = generateRoomCode();
   const challengeConfig: PvpChallengeConfig = config || {
@@ -42,7 +42,7 @@ async function executeCreateRoom(
     .insert({
       challenger_id: ctx.userId,
       sender_id: ctx.userId,
-      opponent_id: '',
+      opponent_id: null,
       status: 'pending',
       config: challengeConfig,
       room_code: code
@@ -60,27 +60,34 @@ async function executeCreateRoom(
   return { code, inviteId: data.id };
 }
 
-function startRoomHostPoller(inviteId: string, ctx: RoomActionsContext): gsap.core.Tween {
-  let poller: gsap.core.Tween;
+function startRoomHostPoller(inviteId: string, ctx: RoomActionsContext): { kill: () => void } {
+  let cancelled = false;
+  let currentTween: gsap.core.Tween | null = null;
 
   const poll = async (): Promise<void> => {
-    if (!ctx.db) return;
+    if (cancelled || !ctx.db) return;
     const { data } = (await ctx.db
       .from('battle_invites')
       .select(ROOM_BATTLE_INVITE_COLUMNS)
       .eq('id', inviteId)
       .single()) as { data: BattleInvite | null };
 
+    if (cancelled) return;
     if (data && data.status === 'accepted' && data.opponent_id) {
       ctx.onBattleStart(data, { isHost: true, isRanked: false });
       return;
     }
 
-    poller = gsap.delayedCall(ROOM_HOST_POLL_INTERVAL_SEC, poll);
+    currentTween = gsap.delayedCall(ROOM_HOST_POLL_INTERVAL_SEC, poll);
   };
 
-  poller = gsap.delayedCall(ROOM_HOST_POLL_INTERVAL_SEC, poll);
-  return poller;
+  currentTween = gsap.delayedCall(ROOM_HOST_POLL_INTERVAL_SEC, poll);
+  return {
+    kill: () => {
+      cancelled = true;
+      currentTween?.kill();
+    }
+  };
 }
 
 async function executeCancelRoom(

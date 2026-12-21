@@ -19,6 +19,7 @@ import { isPokemonSpeciesId, requirePokemonSpeciesId } from '@/data/pokemon/poke
 import { ACTIVE_GENERATION } from '@/data/system/constants';
 import type { MapRouteId } from '@/data/world/map-assets';
 import { CAZABICHOS_STREAK_SHINY_STEP } from '@/logic/constants/gameplay';
+import { SHINY_TICKET_MULTIPLIER } from '@/logic/constants/items';
 import type { Event as GameEvent } from '@/logic/events/eventEngine';
 import { getGlobalMultipliers } from '@/logic/events/eventEngine';
 import {
@@ -43,13 +44,13 @@ import type { Pokemon, PokemonGender, PokemonIVs } from '@/types/pokemon/pokemon
 import type { FactionId } from '@/types/system/game';
 import type { DominanceInfo } from '@/types/system/stores';
 
-const MAX_CAZABICHOS_IV_FLOOR = 20;
-const CAZABICHOS_IV_FLOOR_PER_STREAK = 5;
+const MAX_CAZABICHOS_IV_FLOOR = 10;
+const CAZABICHOS_IV_FLOOR_PER_STREAK = 1;
 const DOMINANCE_IV_FLOOR = 15;
 const DOMINANCE_SHINY_MULT = 1.3;
 const ARCHAEOLOGY_EQUIPPED_TOOL_MULTIPLIER = 1.5 as const;
 const DEFAULT_TOOL_MULTIPLIER = 1.0 as const;
-const MAX_CAZABICHOS_SHINY_STREAK = 4 as const;
+const MAX_CAZABICHOS_SHINY_STREAK = 10 as const;
 const MIN_CAZABICHOS_SHINY_STREAK = 0 as const;
 const DEFAULT_SHINY_BONUS = 1 as const;
 const DEFAULT_GLOBAL_SHINY = 1 as const;
@@ -98,6 +99,9 @@ function calculateShinyMultiplier(ctx: FieldEncounterContext, isDominant: boolea
     );
     totalShinyBonus *= DEFAULT_SHINY_BONUS + CAZABICHOS_STREAK_SHINY_STEP * streak;
   }
+  if (ctx.shinyBoostSecs && ctx.shinyBoostSecs > 0) {
+    totalShinyBonus *= SHINY_TICKET_MULTIPLIER;
+  }
   if (isDominant) {
     totalShinyBonus *= DOMINANCE_SHINY_MULT;
   }
@@ -113,6 +117,7 @@ export interface FieldEncounterContext {
   weather: WeatherId;
   dayPhase?: DayPhase;
   repelSecs?: number;
+  shinyBoostSecs?: number;
   incenseSecs?: number;
   incenseType?: ItemId | null;
   fishingRodSecs?: number;

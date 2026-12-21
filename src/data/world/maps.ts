@@ -36,20 +36,17 @@ export const FIRE_RED_MAPS: MapLocation[] = [
           oddish: 50
         },
         exclusive: {
-          castform: 100
         }
       },
       sun: {
         visitors: {
           growlithe: 40,
-          vulpix: 40,
-          castform: 20
+          vulpix: 40
         }
       },
       snow: {
         visitors: {
-          dewgong: 80,
-          castform: 20
+          dewgong: 80
         }
       },
       fog: {
@@ -68,7 +65,6 @@ export const FIRE_RED_MAPS: MapLocation[] = [
           pikachu: 100
         },
         exclusive: {
-          castform: 100
         }
       }
     }
@@ -100,13 +96,10 @@ export const FIRE_RED_MAPS: MapLocation[] = [
           bellsprout: 50
         },
         exclusive: {
-          castform: 100
         }
       },
       sun: {
         visitors: {
-          bulbasaur: 10,
-          castform: 30
         },
         exclusive: {
           bellsprout: 100
@@ -139,7 +132,6 @@ export const FIRE_RED_MAPS: MapLocation[] = [
           slowbro: 50
         },
         exclusive: {
-          castform: 100
         }
       },
       thunderstorm: {
@@ -147,14 +139,12 @@ export const FIRE_RED_MAPS: MapLocation[] = [
           pikachu: 100
         },
         exclusive: {
-          castform: 100
         }
       },
       intense_sun: {
         visitors: {
           ponyta: 60,
-          tangela: 40,
-          castform: 30
+          tangela: 40
         }
       },
       strong_winds: {
@@ -169,13 +159,11 @@ export const FIRE_RED_MAPS: MapLocation[] = [
           magnemite: 40
         },
         exclusive: {
-          castform: 100
         }
       },
       cold: {
         visitors: {
-          jynx: 100,
-          castform: 30
+          jynx: 100
         }
       },
       coldwave: {
@@ -184,7 +172,6 @@ export const FIRE_RED_MAPS: MapLocation[] = [
           jynx: 50
         },
         exclusive: {
-          castform: 100
         }
       }
     }
@@ -216,7 +203,6 @@ export const FIRE_RED_MAPS: MapLocation[] = [
           paras: 80
         },
         exclusive: {
-          castform: 100
         }
       },
       storm: {
@@ -224,8 +210,7 @@ export const FIRE_RED_MAPS: MapLocation[] = [
           voltorb: 90
         },
         exclusive: {
-          raichu: 10,
-          castform: 100
+          raichu: 10
         }
       },
       fog: {
@@ -246,7 +231,6 @@ export const FIRE_RED_MAPS: MapLocation[] = [
           pinsir: 50
         },
         exclusive: {
-          castform: 100
         }
       },
       thunderstorm: {
@@ -254,28 +238,24 @@ export const FIRE_RED_MAPS: MapLocation[] = [
           electabuzz: 100
         },
         exclusive: {
-          castform: 100
         }
       },
       sun: {
         visitors: {
           growlithe: 50,
-          vulpix: 50,
-          castform: 30
+          vulpix: 50
         }
       },
       intense_sun: {
         visitors: {
           ponyta: 60,
-          tangela: 40,
-          castform: 30
+          tangela: 40
         }
       },
       heatwave: {
         visitors: {
           magmar: 50,
-          rapidash: 50,
-          castform: 30
+          rapidash: 50
         }
       },
       wind: {
@@ -286,8 +266,7 @@ export const FIRE_RED_MAPS: MapLocation[] = [
       },
       cold: {
         visitors: {
-          jynx: 100,
-          castform: 30
+          jynx: 100
         }
       },
       coldwave: {
@@ -296,13 +275,11 @@ export const FIRE_RED_MAPS: MapLocation[] = [
           jynx: 50
         },
         exclusive: {
-          castform: 100
         }
       },
       snow: {
         visitors: {
-          jynx: 100,
-          castform: 30
+          jynx: 100
         }
       },
       hail: {
@@ -310,7 +287,6 @@ export const FIRE_RED_MAPS: MapLocation[] = [
           jynx: 100
         },
         exclusive: {
-          castform: 100
         }
       },
       blizzard: {
@@ -319,7 +295,6 @@ export const FIRE_RED_MAPS: MapLocation[] = [
           lapras: 30
         },
         exclusive: {
-          castform: 100
         }
       }
     }
@@ -362,13 +337,11 @@ export const FIRE_RED_MAPS: MapLocation[] = [
           magnemite: 20
         },
         exclusive: {
-          castform: 100
         }
       },
       sun: {
         visitors: {
-          ponyta: 100,
-          castform: 30
+          ponyta: 100
         }
       },
       sandstorm: {
@@ -391,7 +364,6 @@ export const FIRE_RED_MAPS: MapLocation[] = [
           raichu: 100
         },
         exclusive: {
-          castform: 100
         }
       },
       heatwave: {
@@ -405,7 +377,6 @@ export const FIRE_RED_MAPS: MapLocation[] = [
           jynx: 100
         },
         exclusive: {
-          castform: 100
         }
       },
       blizzard: {
@@ -413,8 +384,7 @@ export const FIRE_RED_MAPS: MapLocation[] = [
           jynx: 95
         },
         exclusive: {
-          articuno: 5,
-          castform: 100
+          articuno: 5
         }
       },
       mist: {
@@ -445,14 +415,12 @@ export const FIRE_RED_MAPS: MapLocation[] = [
           psyduck: 30
         },
         exclusive: {
-          castform: 100
         }
       },
       intense_sun: {
         visitors: {
           ponyta: 60,
-          tangela: 40,
-          castform: 30
+          tangela: 40
         },
         fishingVisitors: {
           magikarp: 80,
@@ -478,13 +446,11 @@ export const FIRE_RED_MAPS: MapLocation[] = [
           golduck: 30
         },
         exclusive: {
-          castform: 100
         }
       },
       cold: {
         visitors: {
-          jynx: 100,
-          castform: 30
+          jynx: 100
         },
         fishingVisitors: {
           shellder: 60,
@@ -493,8 +459,7 @@ export const FIRE_RED_MAPS: MapLocation[] = [
       },
       snow: {
         visitors: {
-          jynx: 100,
-          castform: 30
+          jynx: 100
         },
         fishingVisitors: {
           shellder: 60,
@@ -510,7 +475,6 @@ export const FIRE_RED_MAPS: MapLocation[] = [
           seel: 40
         },
         exclusive: {
-          castform: 100
         }
       }
     }
@@ -549,8 +513,7 @@ export const FIRE_RED_MAPS: MapLocation[] = [
       },
       sun: {
         visitors: {
-          growlithe: 100,
-          castform: 30
+          growlithe: 100
         }
       },
       fog: {
@@ -561,8 +524,7 @@ export const FIRE_RED_MAPS: MapLocation[] = [
       cold: {
         visitors: {
           jynx: 50,
-          dewgong: 50,
-          castform: 30
+          dewgong: 50
         }
       },
       dust_storm: {
@@ -590,8 +552,7 @@ export const FIRE_RED_MAPS: MapLocation[] = [
       intense_sun: {
         visitors: {
           ponyta: 60,
-          tangela: 40,
-          castform: 30
+          tangela: 40
         }
       },
       strong_winds: {
@@ -606,13 +567,11 @@ export const FIRE_RED_MAPS: MapLocation[] = [
           jynx: 50
         },
         exclusive: {
-          castform: 100
         }
       },
       snow: {
         visitors: {
-          jynx: 100,
-          castform: 30
+          jynx: 100
         }
       }
     }
@@ -726,13 +685,11 @@ export const FIRE_RED_MAPS: MapLocation[] = [
           bellsprout: 50
         },
         exclusive: {
-          castform: 100
         }
       },
       sun: {
         visitors: {
-          vulpix: 100,
-          castform: 30
+          vulpix: 100
         }
       },
       sandstorm: {
@@ -755,20 +712,17 @@ export const FIRE_RED_MAPS: MapLocation[] = [
           slowbro: 100
         },
         exclusive: {
-          castform: 100
         }
       },
       heatwave: {
         visitors: {
-          ninetales: 100,
-          castform: 30
+          ninetales: 100
         }
       },
       intense_sun: {
         visitors: {
           ponyta: 60,
-          tangela: 40,
-          castform: 30
+          tangela: 40
         }
       },
       strong_winds: {
@@ -779,8 +733,7 @@ export const FIRE_RED_MAPS: MapLocation[] = [
       },
       cold: {
         visitors: {
-          jynx: 100,
-          castform: 30
+          jynx: 100
         }
       },
       coldwave: {
@@ -789,7 +742,6 @@ export const FIRE_RED_MAPS: MapLocation[] = [
           jynx: 50
         },
         exclusive: {
-          castform: 100
         }
       }
     }
@@ -828,7 +780,6 @@ export const FIRE_RED_MAPS: MapLocation[] = [
           poliwag: 100
         },
         exclusive: {
-          castform: 100
         }
       },
       storm: {
@@ -836,7 +787,6 @@ export const FIRE_RED_MAPS: MapLocation[] = [
           pikachu: 100
         },
         exclusive: {
-          castform: 100
         }
       },
       fog: {
@@ -854,7 +804,6 @@ export const FIRE_RED_MAPS: MapLocation[] = [
           poliwrath: 100
         },
         exclusive: {
-          castform: 100
         }
       },
       thunderstorm: {
@@ -863,8 +812,7 @@ export const FIRE_RED_MAPS: MapLocation[] = [
           dragonite: 10
         },
         exclusive: {
-          zapdos: 5,
-          castform: 100
+          zapdos: 5
         }
       },
       mist: {
@@ -879,8 +827,7 @@ export const FIRE_RED_MAPS: MapLocation[] = [
       sun: {
         visitors: {
           growlithe: 50,
-          vulpix: 50,
-          castform: 30
+          vulpix: 50
         },
         fishingVisitors: {
           magikarp: 80,
@@ -890,8 +837,7 @@ export const FIRE_RED_MAPS: MapLocation[] = [
       intense_sun: {
         visitors: {
           ponyta: 60,
-          tangela: 40,
-          castform: 30
+          tangela: 40
         },
         fishingVisitors: {
           magikarp: 80,
@@ -918,8 +864,7 @@ export const FIRE_RED_MAPS: MapLocation[] = [
       },
       cold: {
         visitors: {
-          jynx: 100,
-          castform: 30
+          jynx: 100
         },
         fishingVisitors: {
           shellder: 60,
@@ -936,7 +881,6 @@ export const FIRE_RED_MAPS: MapLocation[] = [
           seel: 40
         },
         exclusive: {
-          castform: 100
         }
       }
     }
@@ -968,13 +912,11 @@ export const FIRE_RED_MAPS: MapLocation[] = [
           starmie: 50
         },
         exclusive: {
-          castform: 100
         }
       },
       sun: {
         visitors: {
-          charmander: 10,
-          castform: 30
+          vulpix: 100
         }
       },
       fog: {
@@ -987,12 +929,10 @@ export const FIRE_RED_MAPS: MapLocation[] = [
           slowbro: 100
         },
         exclusive: {
-          castform: 100
         }
       },
       heatwave: {
         visitors: {
-          charmander: 50,
           charmeleon: 50
         }
       },
@@ -1001,7 +941,6 @@ export const FIRE_RED_MAPS: MapLocation[] = [
           electabuzz: 100
         },
         exclusive: {
-          castform: 100
         }
       },
       mist: {
@@ -1013,8 +952,7 @@ export const FIRE_RED_MAPS: MapLocation[] = [
       intense_sun: {
         visitors: {
           ponyta: 60,
-          tangela: 40,
-          castform: 30
+          tangela: 40
         }
       },
       storm: {
@@ -1023,7 +961,6 @@ export const FIRE_RED_MAPS: MapLocation[] = [
           magnemite: 40
         },
         exclusive: {
-          castform: 100
         }
       },
       wind: {
@@ -1033,8 +970,7 @@ export const FIRE_RED_MAPS: MapLocation[] = [
       },
       cold: {
         visitors: {
-          jynx: 100,
-          castform: 30
+          jynx: 100
         }
       },
       coldwave: {
@@ -1043,7 +979,6 @@ export const FIRE_RED_MAPS: MapLocation[] = [
           jynx: 50
         },
         exclusive: {
-          castform: 100
         }
       }
     }
@@ -1072,8 +1007,7 @@ export const FIRE_RED_MAPS: MapLocation[] = [
       sun: {
         visitors: {
           growlithe: 50,
-          vulpix: 50,
-          castform: 30
+          vulpix: 50
         }
       },
       fog: {
@@ -1087,7 +1021,6 @@ export const FIRE_RED_MAPS: MapLocation[] = [
           slowpoke: 100
         },
         exclusive: {
-          castform: 100
         }
       },
       wind: {
@@ -1106,7 +1039,6 @@ export const FIRE_RED_MAPS: MapLocation[] = [
           slowbro: 100
         },
         exclusive: {
-          castform: 100
         }
       },
       strong_winds: {
@@ -1122,14 +1054,12 @@ export const FIRE_RED_MAPS: MapLocation[] = [
       },
       intense_sun: {
         visitors: {
-          ponyta: 100,
-          castform: 30
+          ponyta: 100
         }
       },
       cold: {
         visitors: {
-          jynx: 100,
-          castform: 30
+          jynx: 100
         }
       },
       coldwave: {
@@ -1138,13 +1068,11 @@ export const FIRE_RED_MAPS: MapLocation[] = [
           jynx: 50
         },
         exclusive: {
-          castform: 100
         }
       },
       snow: {
         visitors: {
-          jynx: 100,
-          castform: 30
+          jynx: 100
         }
       }
     }
@@ -1184,7 +1112,6 @@ export const FIRE_RED_MAPS: MapLocation[] = [
           golduck: 100
         },
         exclusive: {
-          castform: 100
         }
       },
       storm: {
@@ -1192,13 +1119,11 @@ export const FIRE_RED_MAPS: MapLocation[] = [
           magnemite: 100
         },
         exclusive: {
-          castform: 100
         }
       },
       sun: {
         visitors: {
-          ponyta: 100,
-          castform: 30
+          ponyta: 100
         }
       },
       wind: {
@@ -1211,7 +1136,6 @@ export const FIRE_RED_MAPS: MapLocation[] = [
           poliwrath: 100
         },
         exclusive: {
-          castform: 100
         }
       },
       thunderstorm: {
@@ -1219,7 +1143,6 @@ export const FIRE_RED_MAPS: MapLocation[] = [
           raichu: 100
         },
         exclusive: {
-          castform: 100
         }
       },
       heatwave: {
@@ -1252,8 +1175,7 @@ export const FIRE_RED_MAPS: MapLocation[] = [
       },
       intense_sun: {
         visitors: {
-          ponyta: 100,
-          castform: 30
+          ponyta: 100
         },
         fishingVisitors: {
           magikarp: 80,
@@ -1262,8 +1184,7 @@ export const FIRE_RED_MAPS: MapLocation[] = [
       },
       cold: {
         visitors: {
-          jynx: 100,
-          castform: 30
+          jynx: 100
         },
         fishingVisitors: {
           shellder: 60,
@@ -1280,7 +1201,6 @@ export const FIRE_RED_MAPS: MapLocation[] = [
           seel: 40
         },
         exclusive: {
-          castform: 100
         }
       }
     }
@@ -1312,7 +1232,6 @@ export const FIRE_RED_MAPS: MapLocation[] = [
           electrode: 20
         },
         exclusive: {
-          castform: 100
         }
       },
       sandstorm: {
@@ -1331,7 +1250,6 @@ export const FIRE_RED_MAPS: MapLocation[] = [
           electrode: 100
         },
         exclusive: {
-          castform: 100
         }
       },
       dust_storm: {
@@ -1351,21 +1269,18 @@ export const FIRE_RED_MAPS: MapLocation[] = [
           oddish: 50
         },
         exclusive: {
-          castform: 100
         }
       },
       sun: {
         visitors: {
           growlithe: 50,
-          vulpix: 50,
-          castform: 30
+          vulpix: 50
         }
       },
       intense_sun: {
         visitors: {
           ponyta: 60,
-          tangela: 40,
-          castform: 30
+          tangela: 40
         }
       },
       heatwave: {
@@ -1380,13 +1295,11 @@ export const FIRE_RED_MAPS: MapLocation[] = [
           gloom: 50
         },
         exclusive: {
-          castform: 100
         }
       },
       cold: {
         visitors: {
-          jynx: 100,
-          castform: 30
+          jynx: 100
         }
       },
       coldwave: {
@@ -1395,7 +1308,6 @@ export const FIRE_RED_MAPS: MapLocation[] = [
           jynx: 50
         },
         exclusive: {
-          castform: 100
         }
       }
     }
@@ -1507,8 +1419,7 @@ export const FIRE_RED_MAPS: MapLocation[] = [
       },
       sun: {
         visitors: {
-          primeape: 100,
-          castform: 30
+          primeape: 100
         }
       },
       fog: {
@@ -1523,8 +1434,7 @@ export const FIRE_RED_MAPS: MapLocation[] = [
       },
       heatwave: {
         visitors: {
-          primeape: 100,
-          castform: 30
+          primeape: 100
         }
       },
       wind: {
@@ -1535,8 +1445,7 @@ export const FIRE_RED_MAPS: MapLocation[] = [
       intense_sun: {
         visitors: {
           ponyta: 60,
-          tangela: 40,
-          castform: 30
+          tangela: 40
         }
       },
       strong_winds: {
@@ -1547,8 +1456,7 @@ export const FIRE_RED_MAPS: MapLocation[] = [
       },
       cold: {
         visitors: {
-          jynx: 100,
-          castform: 30
+          jynx: 100
         }
       },
       coldwave: {
@@ -1557,7 +1465,6 @@ export const FIRE_RED_MAPS: MapLocation[] = [
           jynx: 50
         },
         exclusive: {
-          castform: 100
         }
       }
     }
@@ -1673,7 +1580,6 @@ export const FIRE_RED_MAPS: MapLocation[] = [
           electabuzz: 20
         },
         exclusive: {
-          castform: 100
         }
       },
       rain: {
@@ -1681,7 +1587,6 @@ export const FIRE_RED_MAPS: MapLocation[] = [
           slowpoke: 100
         },
         exclusive: {
-          castform: 100
         }
       },
       fog: {
@@ -1701,8 +1606,7 @@ export const FIRE_RED_MAPS: MapLocation[] = [
       },
       cold: {
         visitors: {
-          cloyster: 100,
-          castform: 30
+          cloyster: 100
         }
       },
       thunderstorm: {
@@ -1711,7 +1615,6 @@ export const FIRE_RED_MAPS: MapLocation[] = [
           zapdos: 10
         },
         exclusive: {
-          castform: 100
         }
       },
       heavy_rain: {
@@ -1719,7 +1622,6 @@ export const FIRE_RED_MAPS: MapLocation[] = [
           slowbro: 100
         },
         exclusive: {
-          castform: 100
         }
       },
       mist: {
@@ -1731,8 +1633,7 @@ export const FIRE_RED_MAPS: MapLocation[] = [
       sun: {
         visitors: {
           growlithe: 50,
-          vulpix: 50,
-          castform: 30
+          vulpix: 50
         }
       },
       heatwave: {
@@ -1767,7 +1668,6 @@ export const FIRE_RED_MAPS: MapLocation[] = [
     weather: {
       storm: {
         visitors: {
-          jolteon: 60,
           raichu: 35
         },
         exclusive: {
@@ -1787,7 +1687,6 @@ export const FIRE_RED_MAPS: MapLocation[] = [
       },
       thunderstorm: {
         visitors: {
-          jolteon: 60,
           raichu: 30
         },
         exclusive: {
@@ -1853,8 +1752,7 @@ export const FIRE_RED_MAPS: MapLocation[] = [
       sun: {
         visitors: {
           arcanine: 50,
-          ninetales: 50,
-          castform: 30
+          ninetales: 50
         }
       },
       fog: {
@@ -1870,8 +1768,7 @@ export const FIRE_RED_MAPS: MapLocation[] = [
       },
       intense_sun: {
         visitors: {
-          exeggutor: 100,
-          castform: 30
+          exeggutor: 100
         }
       },
       rain: {
@@ -1879,7 +1776,6 @@ export const FIRE_RED_MAPS: MapLocation[] = [
           slowpoke: 100
         },
         exclusive: {
-          castform: 100
         }
       },
       wind: {
@@ -1894,8 +1790,7 @@ export const FIRE_RED_MAPS: MapLocation[] = [
       },
       cold: {
         visitors: {
-          jynx: 100,
-          castform: 30
+          jynx: 100
         }
       },
       heavy_rain: {
@@ -1903,15 +1798,13 @@ export const FIRE_RED_MAPS: MapLocation[] = [
           gyarados: 100
         },
         exclusive: {
-          castform: 100
         }
       },
       thunderstorm: {
         visitors: {
-          jolteon: 100
+          electabuzz: 100
         },
         exclusive: {
-          castform: 100
         }
       },
       mist: {
@@ -1926,13 +1819,11 @@ export const FIRE_RED_MAPS: MapLocation[] = [
           jynx: 50
         },
         exclusive: {
-          castform: 100
         }
       },
       snow: {
         visitors: {
-          jynx: 100,
-          castform: 30
+          jynx: 100
         }
       }
     }
@@ -2030,7 +1921,6 @@ export const FIRE_RED_MAPS: MapLocation[] = [
           poliwhirl: 100
         },
         exclusive: {
-          castform: 100
         }
       },
       storm: {
@@ -2038,13 +1928,11 @@ export const FIRE_RED_MAPS: MapLocation[] = [
           dragonair: 100
         },
         exclusive: {
-          castform: 100
         }
       },
       sun: {
         visitors: {
-          tangela: 100,
-          castform: 30
+          tangela: 100
         }
       },
       strong_winds: {
@@ -2070,7 +1958,6 @@ export const FIRE_RED_MAPS: MapLocation[] = [
           gyarados: 100
         },
         exclusive: {
-          castform: 100
         }
       },
       thunderstorm: {
@@ -2078,7 +1965,6 @@ export const FIRE_RED_MAPS: MapLocation[] = [
           dragonite: 100
         },
         exclusive: {
-          castform: 100
         }
       },
       heatwave: {
@@ -2098,8 +1984,7 @@ export const FIRE_RED_MAPS: MapLocation[] = [
       intense_sun: {
         visitors: {
           ponyta: 60,
-          tangela: 40,
-          castform: 30
+          tangela: 40
         },
         fishingVisitors: {
           magikarp: 80,
@@ -2108,8 +1993,7 @@ export const FIRE_RED_MAPS: MapLocation[] = [
       },
       cold: {
         visitors: {
-          jynx: 100,
-          castform: 30
+          jynx: 100
         },
         fishingVisitors: {
           shellder: 60,
@@ -2126,7 +2010,6 @@ export const FIRE_RED_MAPS: MapLocation[] = [
           seel: 40
         },
         exclusive: {
-          castform: 100
         }
       }
     }
@@ -2155,8 +2038,7 @@ export const FIRE_RED_MAPS: MapLocation[] = [
       sun: {
         visitors: {
           vileplume: 50,
-          victreebel: 50,
-          castform: 30
+          victreebel: 50
         }
       },
       fog: {
@@ -2181,7 +2063,6 @@ export const FIRE_RED_MAPS: MapLocation[] = [
           poliwrath: 100
         },
         exclusive: {
-          castform: 100
         }
       },
       thunderstorm: {
@@ -2189,7 +2070,6 @@ export const FIRE_RED_MAPS: MapLocation[] = [
           dragonair: 100
         },
         exclusive: {
-          castform: 100
         }
       },
       rain: {
@@ -2198,14 +2078,12 @@ export const FIRE_RED_MAPS: MapLocation[] = [
           poliwag: 50
         },
         exclusive: {
-          castform: 100
         }
       },
       intense_sun: {
         visitors: {
           ponyta: 60,
-          tangela: 40,
-          castform: 30
+          tangela: 40
         }
       },
       storm: {
@@ -2214,7 +2092,6 @@ export const FIRE_RED_MAPS: MapLocation[] = [
           magnemite: 40
         },
         exclusive: {
-          castform: 100
         }
       },
       wind: {
@@ -2224,8 +2101,7 @@ export const FIRE_RED_MAPS: MapLocation[] = [
       },
       cold: {
         visitors: {
-          jynx: 100,
-          castform: 30
+          jynx: 100
         }
       },
       coldwave: {
@@ -2234,7 +2110,6 @@ export const FIRE_RED_MAPS: MapLocation[] = [
           jynx: 50
         },
         exclusive: {
-          castform: 100
         }
       }
     }
@@ -2262,7 +2137,9 @@ export const FIRE_RED_MAPS: MapLocation[] = [
         'rhyhorn',
         'slowpoke',
         'lickitung',
-        'poliwag'
+        'poliwag',
+        'doduo',
+        'dodrio'
       ],
       day: [
         'nidoranf',
@@ -2278,14 +2155,16 @@ export const FIRE_RED_MAPS: MapLocation[] = [
         'rhyhorn',
         'slowpoke',
         'lickitung',
-        'poliwag'
+        'poliwag',
+        'doduo',
+        'dodrio'
       ],
       dusk: ['venomoth', 'parasect', 'slowpoke'],
       night: ['venomoth', 'parasect', 'slowpoke', 'chansey']
     },
     rates: {
-      morning: [8, 8, 8, 8, 5, 5, 5, 5, 5, 15, 10, 8, 5, 5],
-      day: [8, 8, 8, 8, 5, 5, 5, 5, 5, 15, 10, 8, 5, 5],
+      morning: [7, 7, 7, 7, 5, 5, 5, 5, 5, 12, 8, 7, 5, 5, 7, 3],
+      day: [7, 7, 7, 7, 5, 5, 5, 5, 5, 12, 8, 7, 5, 5, 7, 3],
       dusk: [45, 40, 15],
       night: [30, 30, 20, 20]
     },
@@ -2306,14 +2185,12 @@ export const FIRE_RED_MAPS: MapLocation[] = [
           golduck: 30
         },
         exclusive: {
-          castform: 100
         }
       },
       sun: {
         visitors: {
           exeggutor: 60,
-          tangela: 40,
-          castform: 30
+          tangela: 40
         }
       },
       sandstorm: {
@@ -2338,8 +2215,7 @@ export const FIRE_RED_MAPS: MapLocation[] = [
       },
       intense_sun: {
         visitors: {
-          tangela: 100,
-          castform: 30
+          tangela: 100
         }
       },
       dust_storm: {
@@ -2371,7 +2247,6 @@ export const FIRE_RED_MAPS: MapLocation[] = [
           golduck: 30
         },
         exclusive: {
-          castform: 100
         }
       },
       storm: {
@@ -2384,7 +2259,6 @@ export const FIRE_RED_MAPS: MapLocation[] = [
           horsea: 40
         },
         exclusive: {
-          castform: 100
         }
       },
       thunderstorm: {
@@ -2397,13 +2271,11 @@ export const FIRE_RED_MAPS: MapLocation[] = [
           seadra: 40
         },
         exclusive: {
-          castform: 100
         }
       },
       cold: {
         visitors: {
-          jynx: 100,
-          castform: 30
+          jynx: 100
         },
         fishingVisitors: {
           shellder: 60,
@@ -2420,13 +2292,11 @@ export const FIRE_RED_MAPS: MapLocation[] = [
           seel: 40
         },
         exclusive: {
-          castform: 100
         }
       },
       snow: {
         visitors: {
-          jynx: 100,
-          castform: 30
+          jynx: 100
         },
         fishingVisitors: {
           shellder: 60,
@@ -2442,7 +2312,6 @@ export const FIRE_RED_MAPS: MapLocation[] = [
           seel: 40
         },
         exclusive: {
-          castform: 100
         }
       },
       blizzard: {
@@ -2455,7 +2324,6 @@ export const FIRE_RED_MAPS: MapLocation[] = [
           seel: 40
         },
         exclusive: {
-          castform: 100
         }
       }
     }
@@ -2672,7 +2540,6 @@ export const FIRE_RED_MAPS: MapLocation[] = [
           magneton: 100
         },
         exclusive: {
-          castform: 100
         }
       },
       wind: {
@@ -2696,7 +2563,6 @@ export const FIRE_RED_MAPS: MapLocation[] = [
           dragonite: 100
         },
         exclusive: {
-          castform: 100
         }
       },
       heatwave: {
@@ -2706,8 +2572,7 @@ export const FIRE_RED_MAPS: MapLocation[] = [
       },
       cold: {
         visitors: {
-          jynx: 100,
-          castform: 30
+          jynx: 100
         }
       },
       mist: {
@@ -2725,14 +2590,12 @@ export const FIRE_RED_MAPS: MapLocation[] = [
       sun: {
         visitors: {
           growlithe: 50,
-          vulpix: 50,
-          castform: 30
+          vulpix: 50
         }
       },
       snow: {
         visitors: {
-          jynx: 100,
-          castform: 30
+          jynx: 100
         }
       },
       hail: {
@@ -2740,7 +2603,6 @@ export const FIRE_RED_MAPS: MapLocation[] = [
           jynx: 100
         },
         exclusive: {
-          castform: 100
         }
       },
       blizzard: {
@@ -2749,7 +2611,6 @@ export const FIRE_RED_MAPS: MapLocation[] = [
           lapras: 30
         },
         exclusive: {
-          castform: 100
         }
       }
     }
@@ -2845,6 +2706,20 @@ export const FIRE_RED_MAPS: MapLocation[] = [
         }
       }
     }
+  },
+  {
+    id: 'indigo_plateau',
+    name: 'Meseta Añil',
+    icon: '🏆',
+    badges: 8,
+    desc: 'Sede del Alto Mando y el Campeón de Kanto.',
+    isIndoors: true,
+    isLeagueHub: true,
+    weatherEnabled: false,
+    allowedWeathers: ['clear'],
+    supportedCycles: ['day'],
+    fixedCycle: 'day',
+    lv: [55, 75]
   },
   {
     id: 'cerulean_cave',

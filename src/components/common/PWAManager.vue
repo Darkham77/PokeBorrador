@@ -60,6 +60,11 @@ const handlePermissions = async (): Promise<void> => {
   showPermissionsModal.value = false;
 };
 
+const dismissPermissions = (): void => {
+  audioStore.init();
+  showPermissionsModal.value = false;
+};
+
 const handleForceUpdate = (): void => {
   logger.info(
     'PWA',
@@ -107,6 +112,13 @@ onUnmounted(() => {
           @click.stop="handlePermissions"
         >
           ACEPTAR Y CONTINUAR
+        </button>
+        <button
+          id="pwamanager-btn-mas-tarde"
+          class="pv-button-secondary"
+          @click.stop="dismissPermissions"
+        >
+          MÁS TARDE
         </button>
       </div>
     </BaseModal>
@@ -177,6 +189,24 @@ onUnmounted(() => {
   &:active {
     transform: Translatey(2px);
     box-shadow: $shadow-retro-yellow-active;
+  }
+}
+
+.pv-button-secondary {
+  @include pixelated;
+
+  width: 100%;
+  padding: 10px 20px;
+  border: 1px solid Rgb(255 255 255 / 20%);
+  border-radius: $radius-sm;
+  background: transparent;
+  color: $gray;
+  font-size: var(--font-10);
+  cursor: pointer;
+
+  &:hover {
+    color: var(--white);
+    border-color: var(--white);
   }
 }
 </style>

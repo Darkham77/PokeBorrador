@@ -35,15 +35,18 @@ const gs = computed(() => gameStore.state);
 const target = computed(() => tradeStore.tradeTarget);
 
 interface FriendSave {
-  team: Pokemon[];
-  box: (Pokemon | null)[];
+  team: readonly (Pokemon | null)[];
+  box: readonly (Pokemon | null)[];
   inventory: Inventory;
   money: number;
 }
 
-const friendSave = computed<FriendSave>(
-  () => (tradeStore.tradeFriendSave as FriendSave) || { team: [], box: [], inventory: {}, money: 0 }
-);
+const friendSave = computed<FriendSave>(() => ({
+  team: tradeStore.tradeFriendSave?.team || [],
+  box: tradeStore.tradeFriendSave?.box || [],
+  inventory: {},
+  money: 0
+}));
 
 // Local state for the form
 const isSending = ref(false);

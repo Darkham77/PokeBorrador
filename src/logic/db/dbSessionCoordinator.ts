@@ -4,6 +4,7 @@ import type { SessionMode } from '@/types/system/database';
 
 import { gameBus } from '../events/gameBus.ts';
 import { logger } from '../utils/logger.ts';
+import { compareSemVer } from '../utils/semver.ts';
 import { parseAppVersion } from './dbCompatibility.ts';
 
 export class DBSessionCoordinator {
@@ -87,7 +88,7 @@ export class DBSessionCoordinator {
             const rawVal = payload?.new?.value;
             const newServerVer = parseAppVersion(rawVal);
             const clientVer = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : 'v0.5.0';
-            if (newServerVer && clientVer && clientVer < newServerVer) {
+            if (newServerVer && clientVer && compareSemVer(clientVer, newServerVer) < 0) {
               logger.warn(
                 'DBRouter',
                 `Realtime update: New server version detected (${newServerVer}) > client (${clientVer}). Emitting PWA_NEED_REFRESH.`

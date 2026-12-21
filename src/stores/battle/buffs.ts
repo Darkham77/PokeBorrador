@@ -2,7 +2,7 @@ import { gsap } from 'gsap';
 import { defineStore } from 'pinia';
 import { computed, ref } from 'vue';
 
-import { isItemId, BUFF_FIELDS } from '@/data/inventory/items';
+import { isItemId, BUFF_FIELDS, type ItemId } from '@/data/inventory/items';
 import { getServerTime, getServerInstant, getGMT3Date } from '@/logic/utils/timeUtils';
 import { useEventStore } from '@/stores/events.ts';
 import { useGameStore } from '@/stores/game.ts';
@@ -40,6 +40,10 @@ function decrementActiveBuffs(s: GameState): boolean {
   }
   if (s.brushSecs <= 0 && s.brushType !== null) {
     s.brushType = null;
+    changed = true;
+  }
+  if (s.incenseSecs <= 0 && s.incenseType !== null) {
+    s.incenseType = null;
     changed = true;
   }
 
@@ -167,7 +171,11 @@ export const useBuffsStore = defineStore('buffs', () => {
     tickInterval = gsap.delayedCall(BUFF_TICK_INTERVAL_SEC, tick);
   }
 
-  function addBuff(buffName: string, seconds: number, extraData: string | null = null): void {
+  function addBuff(
+    buffName: string,
+    seconds: number,
+    extraData: ItemId | GatheringToolTier | null = null
+  ): void {
     const s = gameStore.state;
     if (
       !applyCumulativeBuff(s, buffName, seconds) &&

@@ -6,6 +6,7 @@ import PokedexControls from '@/components/pokedex/PokedexControls.vue';
 import PokedexHeader from '@/components/pokedex/PokedexHeader.vue';
 import PokedexPokemonCard from '@/components/pokedex/PokedexPokemonCard.vue';
 import { usePokedex } from '@/composables/pokemon/usePokedex';
+import { ENABLED_POKEMON_IDS_SET } from '@/data/system/constants';
 import { usePokedexDataLoader } from '@/loaders/pokedexDataLoader';
 import { PDEX_ORDER, GEN2_PDEX_ORDER } from '@/logic/constants/pokedexConstants';
 import { useGameStore } from '@/stores/game';
@@ -19,7 +20,10 @@ const gs = computed(() => gameStore.state);
 
 const currentGen = ref(1);
 
-const currentOrder = computed(() => (currentGen.value === 1 ? PDEX_ORDER : GEN2_PDEX_ORDER));
+const currentOrder = computed(() => {
+  const rawOrder = currentGen.value === 1 ? PDEX_ORDER : GEN2_PDEX_ORDER;
+  return rawOrder.filter((id) => ENABLED_POKEMON_IDS_SET.has(id));
+});
 const {
   searchQuery,
   sortBy,
@@ -63,10 +67,14 @@ const openDetail = (p: PokedexItem): void => {
       v-model:search-query="searchQuery"
     />
 
+    <p v-if="currentGen === 2" class="pokedex-gen-notice">
+      {{ currentOrder.length }} disponibles - resto de Johto próximamente
+    </p>
+
     <div class="pokedex-grid">
       <PokedexPokemonCard
         v-for="p in pokemonList"
-        id="pokedex-view-pokedexpokemoncard-1"
+        :id="'pokedex-card-' + p.id"
         :key="p.id"
         :p="p"
         data-ignore="[PureVue-Ignore]"
@@ -78,4 +86,17 @@ const openDetail = (p: PokedexItem): void => {
 
 <style scoped lang="scss">
 @use '@/styles/views/pokedex' as *;
+
+.pokedex-gen-notice {
+  @include pixelated;
+
+  margin: 0;
+  padding: 6px 12px;
+  border: 1px solid Rgb(250 204 21 / 25%);
+  border-radius: $radius-md;
+  background: Rgb(250 204 21 / 8%);
+  color: var(--gray);
+  font-size: var(--font-8);
+  text-align: center;
+}
 </style>

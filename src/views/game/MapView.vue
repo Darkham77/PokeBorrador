@@ -50,6 +50,10 @@ const navigateToMap = async (loc: MapLocation | MapRouteId): Promise<void> => {
   }
   const maps = pokemonDataProvider.getMaps();
   const targetMap = maps.find((m) => m.id === id);
+  if (targetMap?.isLeagueHub) {
+    modalStore.open('IndigoPlateau');
+    return;
+  }
   const mapDisplayName = targetMap ? targetMap.name : id;
 
   // Team Rocket extortion logic

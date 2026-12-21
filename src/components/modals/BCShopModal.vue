@@ -7,6 +7,7 @@ import ShopSearchControls from '@/components/common/ShopSearchControls.vue';
 import UnifiedSidebar from '@/components/common/UnifiedSidebar.vue';
 import { formatCurrency } from '@/logic/utils/formatters';
 import { useGameStore } from '@/stores/game';
+import { useShopStore } from '@/stores/inventory/shop';
 import { useUIStore } from '@/stores/ui';
 
 import BCShopItemCard from './bc-shop/BCShopItemCard.vue';
@@ -22,19 +23,30 @@ const props = withDefaults(defineProps<Props>(), {
 const emit = defineEmits<(e: 'close') => void>();
 
 const gameStore = useGameStore();
+const shopStore = useShopStore();
+const PORYGON_BC_COST = 2500 as const;
+const PORYGON_REWARD_LEVEL = 20 as const;
 
 const ui = useUIStore();
 const isSmallScreen = computed(() => ui.isSmallScreen);
 
 import { useShopLogic } from '@/composables/inventory/useShopLogic';
 
-const { activeMainTab, activeTab, search, sortKey, sortOrder, filteredItems, availableCategories } =
-  useShopLogic({
-    isBCShop: true,
-    initialCategory: 'todos',
-    show: toRef(props, 'show'),
-    cardSelector: '.bc-shop-item-card'
-  });
+const {
+  activeMainTab,
+  activeTab,
+  search,
+  sortKey,
+  sortOrder,
+  affordableOnly,
+  filteredItems,
+  availableCategories
+} = useShopLogic({
+  isBCShop: true,
+  initialCategory: 'todos',
+  show: toRef(props, 'show'),
+  cardSelector: '.bc-shop-item-card'
+});
 
 const close = (): void => {
   emit('close');
@@ -111,32 +123,63 @@ const close = (): void => {
         </div>
 
         <!-- Object Search Bar -->
-        <ShopSearchControls
-          v-model:search="search"
-          v-model:sort-key="sortKey"
-          v-model:sort-order="sortOrder"
-          placeholder="Buscar artículo exclusivo..."
-          accent-color="#c084fc"
-        >
-          <template #price-icon>
-            <!-- Coin stack SVG — same technique as the star, no FA dependency -->
-            <svg
-              viewBox="0 0 24 24"
-              class="w-4 h-4 text-emerald-400 shrink-0"
-              fill="currentColor"
-              xmlns="http://www.w3.org/2000/svg"
-            >
-              <!-- Bottom coin -->
-              <ellipse cx="12" cy="17" rx="8" ry="3" opacity="0.7" />
-              <!-- Middle coin -->
-              <ellipse cx="12" cy="13" rx="8" ry="3" opacity="0.85" />
-              <!-- Top coin -->
-              <ellipse cx="12" cy="9" rx="8" ry="3" />
-              <!-- Vertical sides connecting coins -->
-              <rect x="4" y="9" width="16" height="4" opacity="0" />
-            </svg>
-          </template>
-        </ShopSearchControls>
+        <div v-if="activeMainTab === 'productos'" class="bc-featured-pokemon">
+          <div class="featured-info">
+            <span class="emoji">🔷</span>
+            <div>
+              <strong>PORYGON (Nv. {{ PORYGON_REWARD_LEVEL }})</strong>
+              <p>Canje especial de Battle Club hasta la apertura del Casino.</p>
+            </div>
+          </div>
+          <button
+            id="bc-shop-buy-porygon-btn"
+            type="button"
+            class="btn-vicio-primary"
+            :disabled="(gameStore.state.battleCoins || 0) < PORYGON_BC_COST"
+            @click="shopStore.buyPokemonBC('porygon', PORYGON_BC_COST, PORYGON_REWARD_LEVEL)"
+          >
+            CANJEAR · {{ formatCurrency(PORYGON_BC_COST) }} BC
+          </button>
+        </div>
+
+        <div class="shop-search-toolbar">
+          <ShopSearchControls
+            v-model:search="search"
+            v-model:sort-key="sortKey"
+            v-model:sort-order="sortOrder"
+            placeholder="Buscar artículo exclusivo..."
+            accent-color="#c084fc"
+          >
+            <template #price-icon>
+              <!-- Coin stack SVG — same technique as the star, no FA dependency -->
+              <svg
+                viewBox="0 0 24 24"
+                class="w-4 h-4 text-emerald-400 shrink-0"
+                fill="currentColor"
+                xmlns="http://www.w3.org/2000/svg"
+              >
+                <!-- Bottom coin -->
+                <ellipse cx="12" cy="17" rx="8" ry="3" opacity="0.7" />
+                <!-- Middle coin -->
+                <ellipse cx="12" cy="13" rx="8" ry="3" opacity="0.85" />
+                <!-- Top coin -->
+                <ellipse cx="12" cy="9" rx="8" ry="3" />
+                <!-- Vertical sides connecting coins -->
+                <rect x="4" y="9" width="16" height="4" opacity="0" />
+              </svg>
+            </template>
+          </ShopSearchControls>
+          <button
+            id="bc-shop-affordable-only-toggle"
+            type="button"
+            class="shop-affordable-toggle bc"
+            :class="{ active: affordableOnly }"
+            :aria-pressed="affordableOnly"
+            @click.stop="affordableOnly = !affordableOnly"
+          >
+            Solo lo que puedo pagar
+          </button>
+        </div>
 
         <!-- Items Grid -->
         <div class="bc-shop-grid-wrapper custom-scrollbar">
@@ -151,6 +194,46 @@ const close = (): void => {
     </div>
   </BaseModal>
 </template>
+
+<style scoped lang="scss">
+@use '@/styles/core/_mixins' as *;
+@use '@/styles/core/tools' as *;
+
+.bc-featured-pokemon {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: $spacing-md;
+  padding: 12px 16px;
+  border: 1px solid var(--purple);
+  border-radius: $radius-md;
+  background: Rgb(192 132 252 / 10%);
+  margin-bottom: $spacing-md;
+
+  .featured-info {
+    display: flex;
+    align-items: center;
+    gap: $spacing-sm;
+
+    strong {
+      @include pixelated;
+
+      color: var(--yellow);
+      font-size: var(--font-11);
+    }
+
+    p {
+      @include pixelated;
+
+      margin: 2px 0 0;
+      color: var(--white);
+      font-size: var(--font-10);
+      opacity: 0.85;
+    }
+  }
+}
+</style>
 
 <style scoped lang="scss">
 @use '@/styles/core/_mixins' as *;

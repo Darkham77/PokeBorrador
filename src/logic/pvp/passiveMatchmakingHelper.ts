@@ -139,7 +139,7 @@ async function fetchDefenderProfile(db: DBRouter, userId: string): Promise<Defen
   const defaultDetails: DefenderProfileDetails = { name: 'Entrenador Pasivo' };
   try {
     const profileRes = await db
-      .from('profiles')
+      .from('trainer_public_profiles')
       .select('username, player_class, gender')
       .eq('id', userId)
       .maybeSingle();
@@ -175,7 +175,7 @@ export async function executePassiveMatchmakingFallback(params: {
   try {
     const res = await db
       .from('passive_teams')
-      .select('user_id, elo_rating, team_data, is_active, trainer_name, player_class')
+      .select('user_id, elo_rating, team_data, is_active')
       .eq('is_active', true)
       .limit(100);
     const candidates = (res?.data || []) as PassiveTeamCandidate[];

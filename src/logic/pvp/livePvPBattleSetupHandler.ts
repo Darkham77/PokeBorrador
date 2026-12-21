@@ -29,6 +29,7 @@ import type { PvPTimerManager } from './pvpTimerHelper.ts';
 
 const BROADCAST_TEAM_INITIAL_DELAY_SEC = 0.5;
 const BROADCAST_TEAM_RETRY_DELAY_SEC = 2.0;
+export const TEAM_PREVIEW_TIMEOUT_SEC = 60 as const;
 
 export interface LiveBattleState extends PvPBattleState {
   active: boolean;

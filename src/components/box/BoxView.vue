@@ -91,7 +91,7 @@ const buyNewBox = (): void => {
 
   uiStore.openConfirm({
     title: 'COMPRAR CAJA',
-    message: `¿Querés gastar ₱${cost.toLocaleString()} para comprar la Caja ${(gs.value.boxCount || 4) + 1}?`,
+    message: `¿Querés gastar ₽${cost.toLocaleString()} para comprar la Caja ${(gs.value.boxCount || 4) + 1}?`,
     onConfirm: () => {
       const res = boxStore.buyNewBox();
       if (res.success) {

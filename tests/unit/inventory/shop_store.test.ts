@@ -73,12 +73,12 @@ describe('Shop Store', () => {
     game.state.trainerLevel = 30; // High enough for anything
     game.state.inventory = {};
 
-    // Destiny Knot costs 4800 BC
-    const item = SHOP_ITEMS.find((i) => i.id === 'destinyknot')!;
+    const item = SHOP_ITEMS.find((i) => i.showInBCShop && i.bcPrice && i.bcPrice <= 5000)!;
+    const expectedPrice = item.bcPrice!;
 
     shop.buyItemBC(item.id);
 
-    expect(game.state.battleCoins).toBe(5000 - 4800);
+    expect(game.state.battleCoins).toBe(5000 - expectedPrice);
     expect(game.state.inventory[item.id]).toBe(1);
   });
 

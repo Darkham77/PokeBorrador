@@ -54,6 +54,48 @@
   flex: 1;
 }
 
+.shop-search-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: $spacing-sm;
+  background: Rgb(0 0 0 / 10%);
+  padding-inline-end: 16px;
+  border-bottom: 1px solid Rgb(255 255 255 / 5%);
+
+  .shop-search-wrapper {
+    min-width: 240px;
+    background: transparent;
+    flex: 1;
+    border-bottom: none;
+  }
+
+  .shop-affordable-toggle {
+    @include pixelated;
+
+    padding: 7px 10px;
+    border: 1px solid Rgb(255 255 255 / 12%);
+    border-radius: $radius-lg-alt;
+    background: Rgb(0 0 0 / 30%);
+    color: var(--gray);
+    font-size: var(--font-8);
+    white-space: nowrap;
+    cursor: pointer;
+
+    &.active {
+      background: Rgb(250 204 21 / 12%);
+      color: var(--yellow);
+      border-color: var(--yellow);
+    }
+
+    &.bc.active {
+      background: Rgb(192 132 252 / 14%);
+      color: var(--purple-light);
+      border-color: var(--purple);
+    }
+  }
+}
+
 .shop-search-wrapper {
   display: flex;
   align-items: center;

@@ -107,13 +107,13 @@ export function checkLevelUpEvolution(pokemon: Pokemon): PokemonSpeciesId | null
         : pokemon.def > pokemon.atk
           ? 'hitmonchan'
           : 'hitmontop';
-    return requirePokemonSpeciesId(toId);
+    return isEnabledPokemonId(toId) ? requirePokemonSpeciesId(toId) : null;
   }
 
   // Friendship evolution check
   const friendshipTarget = FRIENDSHIP_EVOLUTION_MAP[pokemon.id];
   if (friendshipTarget) {
-    if (isReadyForFriendshipEvolution(pokemon)) {
+    if (isEnabledPokemonId(friendshipTarget) && isReadyForFriendshipEvolution(pokemon)) {
       if (pokemonDataProvider.getPokemonData(friendshipTarget, true)) {
         return requirePokemonSpeciesId(friendshipTarget);
       }
@@ -124,6 +124,7 @@ export function checkLevelUpEvolution(pokemon: Pokemon): PokemonSpeciesId | null
   const evo = getLevelEvolution(pokemon.id);
   if (!evo || pokemon.level < evo.level) return null;
   if (evo.to === pokemon.id) return null;
+  if (!isEnabledPokemonId(evo.to)) return null;
 
   if (!pokemonDataProvider.getPokemonData(evo.to, true)) return null;
   return evo.to;
@@ -134,7 +135,7 @@ export function checkLevelUpEvolution(pokemon: Pokemon): PokemonSpeciesId | null
  */
 export function checkTradeEvolution(pokemon: Pokemon): PokemonSpeciesId | null {
   const toId = getTradeEvolution(pokemon.id);
-  if (!toId || !pokemonDataProvider.getPokemonData(toId)) return null;
+  if (!toId || !isEnabledPokemonId(toId) || !pokemonDataProvider.getPokemonData(toId)) return null;
   return toId;
 }
 

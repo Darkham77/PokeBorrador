@@ -321,5 +321,6 @@ export function hasMapEncounterSpawns(loc: MapLocation): boolean {
  */
 export function isMapVisibleInWorld(loc: MapLocation): boolean {
   if (loc.visibleInWorldMap === false) return false;
+  if (loc.isLeagueHub) return true;
   return hasMapEncounterSpawns(loc);
 }

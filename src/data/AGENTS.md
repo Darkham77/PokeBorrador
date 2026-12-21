@@ -37,6 +37,8 @@ Game Designers / Data Maintainers.
 - [inventory/](./inventory/AGENTS.md): Domain module documentation for inventory.
 - [player/](./player/AGENTS.md): Domain module documentation for player.
 - [pokemon/](./pokemon/AGENTS.md): Domain module documentation for pokemon.
+- [quests/](./quests/AGENTS.md): Static daily login reward tables and quest pool definitions.
 - [system/](./system/AGENTS.md): Domain module documentation for system.
+- [ui/](./ui/AGENTS.md): Canonical GBA pixel-art UI icon catalog.
 - [weather/](./weather/AGENTS.md): Domain module documentation for weather.
 - [world/](./world/AGENTS.md): Domain module documentation for world.

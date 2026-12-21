@@ -13,6 +13,10 @@ export const SYSTEM_MODAL_REGISTRY = {
   Ranking: defineAsyncComponent(() => import('@/components/modals/RankingModal.vue')),
   Library: defineAsyncComponent(() => import('@/components/modals/LibraryModal.vue')),
   Cosmetics: defineAsyncComponent(() => import('@/components/modals/CosmeticsModal.vue')),
+  DailyLogin: defineAsyncComponent(() => import('@/components/modals/DailyLoginModal.vue')),
+  IndigoPlateau: defineAsyncComponent(() => import('@/components/modals/IndigoPlateauModal.vue')),
+  LeagueCorridor: defineAsyncComponent(() => import('@/components/modals/LeagueCorridorModal.vue')),
+  HallOfFame: defineAsyncComponent(() => import('@/components/modals/HallOfFameModal.vue')),
   ClassSelection: defineAsyncComponent(() => import('@/components/modals/ClassSelectionModal.vue')),
   ClassMissions: defineAsyncComponent(() => import('@/components/modals/ClassMissionsModal.vue')),
   PassiveTeamEditor: defineAsyncComponent(

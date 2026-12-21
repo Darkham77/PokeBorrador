@@ -15,6 +15,9 @@ export interface NickStyle {
   readonly requiredFaction?: FactionId;
 }
 
+export const COSMETIC_UNLOCK_IDS = ['league_champion'] as const;
+export type CosmeticUnlockId = (typeof COSMETIC_UNLOCK_IDS)[number];
+
 export interface AvatarStyle {
   readonly id: DisplayText;
   readonly name: DisplayText;
@@ -22,6 +25,7 @@ export interface AvatarStyle {
   readonly requiredRole?: DisplayText;
   readonly requiredClass?: PlayerClassId;
   readonly requiredFaction?: FactionId;
+  readonly requiredUnlockId?: CosmeticUnlockId;
 }
 
 export const NICK_STYLES: readonly NickStyle[] = [
@@ -259,6 +263,19 @@ export const AVATAR_STYLES: readonly AvatarStyle[] = [
     name: 'Aura Suprema (Admin - Cuadrado)',
     class: 'av-sq-admin',
     requiredRole: 'admin'
+  },
+  // Campeón de la Liga Pokémon (usable por cualquier clase)
+  {
+    id: 'av-league-champion',
+    name: 'Corona de Campeón de Kanto',
+    class: 'av-league-champion',
+    requiredUnlockId: 'league_champion'
+  },
+  {
+    id: 'av-sq-league-champion',
+    name: 'Corona de Campeón de Kanto (Cuadrado)',
+    class: 'av-sq-league-champion',
+    requiredUnlockId: 'league_champion'
   }
 ];
 

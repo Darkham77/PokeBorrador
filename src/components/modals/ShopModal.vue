@@ -30,13 +30,21 @@ const isSmallScreen = computed(() => ui.isSmallScreen);
 
 import { useShopLogic } from '@/composables/inventory/useShopLogic';
 
-const { activeMainTab, activeTab, search, sortKey, sortOrder, filteredItems, availableCategories } =
-  useShopLogic({
-    isBCShop: false,
-    initialCategory: props.initialCategory,
-    show: toRef(props, 'show'),
-    cardSelector: '.shop-item-card'
-  });
+const {
+  activeMainTab,
+  activeTab,
+  search,
+  sortKey,
+  sortOrder,
+  affordableOnly,
+  filteredItems,
+  availableCategories
+} = useShopLogic({
+  isBCShop: false,
+  initialCategory: props.initialCategory,
+  show: toRef(props, 'show'),
+  cardSelector: '.shop-item-card'
+});
 
 const close = (): void => {
   emit('close');
@@ -109,11 +117,23 @@ const close = (): void => {
         </div>
 
         <!-- Buscador de Objetos -->
-        <ShopSearchControls
-          v-model:search="search"
-          v-model:sort-key="sortKey"
-          v-model:sort-order="sortOrder"
-        />
+        <div class="shop-search-toolbar">
+          <ShopSearchControls
+            v-model:search="search"
+            v-model:sort-key="sortKey"
+            v-model:sort-order="sortOrder"
+          />
+          <button
+            id="shop-affordable-only-toggle"
+            type="button"
+            class="shop-affordable-toggle"
+            :class="{ active: affordableOnly }"
+            :aria-pressed="affordableOnly"
+            @click.stop="affordableOnly = !affordableOnly"
+          >
+            Solo lo que puedo pagar
+          </button>
+        </div>
 
         <!-- Rejilla de Objetos -->
         <div class="shop-grid-wrapper custom-scrollbar">

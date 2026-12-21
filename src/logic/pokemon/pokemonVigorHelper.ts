@@ -9,11 +9,16 @@ import {
   isFossilPokemonSpeciesId,
   type PokemonSpeciesId
 } from '@/data/pokemon/pokedex';
+import {
+  BRED_INITIAL_VIGOR,
+  MAX_POKEMON_VIGOR,
+  WILD_INITIAL_VIGOR
+} from '@/logic/constants/gameplay.ts';
 import { toID } from '@/logic/utils/strings.ts';
 import type { Pokemon, ObtainedMethod } from '@/types/pokemon/pokemon';
 
 /** Default maximum vigor value for standard non-legendary Pokémon. */
-export const DEFAULT_MAX_VIGOR = 10;
+export const DEFAULT_MAX_VIGOR = MAX_POKEMON_VIGOR;
 
 function isLegendaryOrFossil(pokemonId: PokemonSpeciesId): boolean {
   if (!pokemonId) return false;
@@ -40,11 +45,11 @@ export function initializePokemonVigor(
   }
   if (typeof p.maxVigor !== 'number' || isNaN(p.maxVigor) || p.maxVigor <= 0) {
     if (obtainedMethod === 'egg' && !isNpcEgg) {
-      p.maxVigor = Math.floor(Math.random() * 3) + 1;
-      p.vigor = Math.max(1, Math.floor(p.maxVigor / 2));
+      p.maxVigor = BRED_INITIAL_VIGOR;
+      p.vigor = BRED_INITIAL_VIGOR;
     } else {
-      p.maxVigor = Math.floor(Math.random() * 4) + 3;
-      p.vigor = p.maxVigor;
+      p.maxVigor = WILD_INITIAL_VIGOR;
+      p.vigor = WILD_INITIAL_VIGOR;
     }
   }
 }

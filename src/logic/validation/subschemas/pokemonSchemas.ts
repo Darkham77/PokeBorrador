@@ -198,6 +198,8 @@ export const pokemonSchema = object({
   _gymLeader: optional(nullable(string())),
   _gymBadge: optional(nullable(string())),
   ivs: optional(pokemonIVsSchema),
+  hyperTrainedIvs: optional(partial(pokemonIVsSchema)),
+  bankedExp: optional(number()),
   evs: optional(pokemonEVsSchema),
   nature: optional(string()),
   heldItem: optional(nullable(string())),

@@ -10,7 +10,13 @@ import { logger } from '@/logic/utils/logger';
 import { parseInstantSafe } from '@/logic/utils/timeUtils';
 import { useGameStore } from '@/stores/game.ts';
 import type { LeaderboardEntry } from '@/stores/social/social.ts';
-import type { ProfileRow, GameSaveRow } from '@/types/system/database';
+import type { ProfileRow } from '@/types/system/database';
+
+interface PlayerPresenceRow {
+  readonly user_id: string;
+  readonly last_played_at: string | null;
+  readonly is_online: boolean;
+}
 
 export const useLeaderboardStore = defineStore('leaderboard', () => {
   const gameStore = useGameStore();
@@ -40,22 +46,29 @@ export const useLeaderboardStore = defineStore('leaderboard', () => {
 
       if (data && data.length > 0) {
         const ids = data.map((p: ProfileRow) => p.id);
-        const { data: saves } = (await db
-          .from('game_saves')
-          .select('user_id, updated_at')
-          .in('user_id', ids)) as { data: GameSaveRow[] | null; error: unknown };
+        const { data: presenceRows } = (await db.rpc('fn_get_players_presence', {
+          p_user_ids: ids
+        })) as {
+          data: PlayerPresenceRow[] | null;
+          error: unknown;
+        };
 
-        const savesByUserId = new Map<string, GameSaveRow>(
-          (saves || []).map((s) => [s.user_id, s])
+        const presenceByUserId = new Map<string, PlayerPresenceRow>(
+          (presenceRows || []).map((r) => [r.user_id, r])
         );
 
         leaderboard.value = data.map((p: ProfileRow) => {
-          const saveRow = savesByUserId.get(p.id);
-          const lastSeen = parseInstantSafe(saveRow?.updated_at);
+          const presence = presenceByUserId.get(p.id);
           const isOnline =
-            lastSeen &&
-            Temporal.Now.instant().epochMilliseconds - lastSeen.epochMilliseconds <
-              ONLINE_PRESENCE_WINDOW_MS;
+            presence?.is_online ??
+            (() => {
+              const lastSeen = parseInstantSafe(presence?.last_played_at ?? undefined);
+              return Boolean(
+                lastSeen &&
+                Temporal.Now.instant().epochMilliseconds - lastSeen.epochMilliseconds <
+                  ONLINE_PRESENCE_WINDOW_MS
+              );
+            })();
 
           return {
             id: p.id,

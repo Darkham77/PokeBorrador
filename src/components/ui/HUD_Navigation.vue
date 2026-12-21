@@ -115,7 +115,7 @@ onClickOutside(
     <PVTooltip title="CRIANZA" :description="eggsBreakdown" position="top">
       <PVHUDButton
         id="nav-crianza-btn"
-        :active="activeTab === 'daycare'"
+        :active="modalStore.isOpen('Daycare')"
         :badge-value="crianzaBadgeValue"
         @click.stop="handleTabChange('daycare')"
       >

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { gsap } from 'gsap';
 import { ref, computed, onMounted, watch } from 'vue';
 
 import BaseModal from '@/components/common/BaseModal.vue';
@@ -106,30 +107,26 @@ const submitRename = async (): Promise<void> => {
   isRenaming.value = true;
 
   try {
-    const isLocal = authStore.sessionMode === 'offline' || authStore.user?.id.startsWith('local_');
     const nowStr = Temporal.Now.instant().toString();
 
     if (nameChanged.value) {
-      if (!isLocal) {
-        const res = await syncRemoteUsernameChange(gameStore, targetName);
-        if (!res.success) {
-          uiStore.notify(res.error || 'Error al cambiar el nombre', '⚠️');
-          isRenaming.value = false;
-          return;
-        }
+      const res = await syncRemoteUsernameChange(gameStore, targetName);
+      if (!res.success) {
+        uiStore.notify(res.error || 'Error al cambiar el nombre', '⚠️');
+        isRenaming.value = false;
+        return;
       }
       gameStore.state.trainer = targetName;
+      gameStore.state.last_renamed_at = nowStr;
     }
 
     if (genderChanged) {
       gameStore.state.gender = selectedGender.value;
     }
 
-    gameStore.state.last_renamed_at = nowStr;
     profileStore.updateProfile({
-      ...(nameChanged.value ? { username: targetName } : {}),
-      gender: selectedGender.value,
-      last_renamed_at: nowStr
+      ...(nameChanged.value ? { username: targetName, last_renamed_at: nowStr } : {}),
+      gender: selectedGender.value
     });
 
     if (authStore.user?.id.startsWith('local_')) {
@@ -143,7 +140,7 @@ const submitRename = async (): Promise<void> => {
       );
     }
 
-    gameStore.save(false);
+    await gameStore.save(false, true, true);
     if (authStore.user) {
       profileStore.syncProfileFromAuth(authStore.user, gameStore.state);
     }

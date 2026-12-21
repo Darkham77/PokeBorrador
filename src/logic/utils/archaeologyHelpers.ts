@@ -75,31 +75,19 @@ const ARCHAEOLOGY_STONE_REWARDS = [
   'waterstone',
   'thunderstone',
   'leafstone',
-  'moonstone',
-  'sunstone'
+  'moonstone'
 ] as const satisfies readonly ItemId[];
 
 const ARCHAEOLOGY_COMMON_REWARDS: readonly ArchaeologyRewardItem[] = [
   { id: 'pearl', icon: '⚪' },
-  { id: 'stardust', icon: '✨' },
-  { id: 'coalore', icon: '🪨' },
-  { id: 'copperore', icon: '🟫' },
-  { id: 'ironore', icon: '🧱' }
+  { id: 'stardust', icon: '✨' }
 ] as const;
 
 const ARCHAEOLOGY_RARE_REWARDS: readonly ArchaeologyRewardItem[] = [
   { id: 'nugget', icon: '🟡' },
   { id: 'bigpearl', icon: '🔘' },
   { id: 'starpiece', icon: '⭐' },
-  { id: 'silverore', icon: '⬜' },
-  { id: 'goldore', icon: '🟨' },
-  { id: 'tungstenore', icon: '🌑' },
-  { id: 'uraniumore', icon: '🟢' },
-  { id: 'rubiore', icon: '🔺' },
-  { id: 'zaphireore', icon: '🔹' },
-  { id: 'emmeraldore', icon: '💚' },
-  { id: 'topazore', icon: '🟡' },
-  { id: 'diamondore', icon: '💎' }
+  { id: 'rarebone', icon: '🦴' }
 ] as const;
 
 export function getArchaeologyMaxRolls(difficulty?: string): number {

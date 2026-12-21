@@ -1,13 +1,30 @@
 import { defineStore } from 'pinia';
 import { ref, shallowRef } from 'vue';
 
+import {
+  AUDIO_DEFAULT_BGM_VOLUME,
+  bgmPlayer,
+  clampVolume,
+  type BgmTrackId
+} from '@/logic/audio/bgmPlayer';
 import { playPokemonCry } from '@/logic/audio/pokemonCryPlayer';
 import { dispatchSound } from '@/logic/audio/soundDispatchMap';
 import { AUDIO_MASTER_GAIN_VOLUME } from '@/logic/constants/audio';
 import { gameBus } from '@/logic/events/gameBus';
 import { logger } from '@/logic/utils/logger';
+import { safeStorage } from '@/logic/utils/storage';
 
 const AUDIO_DEBOUNCE_WINDOW_MS = 60;
+const STORAGE_KEY_MUTED = 'pokevicio_audio_muted';
+const STORAGE_KEY_SFX_VOLUME = 'pokevicio_audio_sfx_vol';
+const STORAGE_KEY_BGM_VOLUME = 'pokevicio_audio_bgm_vol';
+
+function readStoredVolume(key: string, fallback: number): number {
+  const raw = safeStorage.getItem(key);
+  if (raw === null) return fallback;
+  const parsed = Number(raw);
+  return Number.isFinite(parsed) ? clampVolume(parsed) : fallback;
+}
 
 /**
  * AudioStore
@@ -17,7 +34,45 @@ export const useAudioStore = defineStore('audio', () => {
   const context = shallowRef<AudioContext | null>(null);
   const masterGain = shallowRef<GainNode | null>(null);
   const isInitialized = ref(false);
+  const isMuted = ref(safeStorage.getItem(STORAGE_KEY_MUTED) === 'true');
+  const sfxVolume = ref(readStoredVolume(STORAGE_KEY_SFX_VOLUME, AUDIO_MASTER_GAIN_VOLUME));
+  const bgmVolume = ref(readStoredVolume(STORAGE_KEY_BGM_VOLUME, AUDIO_DEFAULT_BGM_VOLUME));
   const lastPlayTimeMap = new Map<string, number>();
+
+  const syncGainNodes = (): void => {
+    if (masterGain.value) {
+      masterGain.value.gain.value = isMuted.value ? 0 : sfxVolume.value;
+    }
+    bgmPlayer.setMuted(isMuted.value);
+    bgmPlayer.setBgmVolume(bgmVolume.value);
+  };
+
+  const toggleMute = (): void => {
+    isMuted.value = !isMuted.value;
+    safeStorage.setItem(STORAGE_KEY_MUTED, String(isMuted.value));
+    syncGainNodes();
+  };
+
+  const setSfxVolume = (val: number): void => {
+    sfxVolume.value = clampVolume(val);
+    safeStorage.setItem(STORAGE_KEY_SFX_VOLUME, String(sfxVolume.value));
+    syncGainNodes();
+  };
+
+  const setBgmVolume = (val: number): void => {
+    bgmVolume.value = clampVolume(val);
+    safeStorage.setItem(STORAGE_KEY_BGM_VOLUME, String(bgmVolume.value));
+    syncGainNodes();
+  };
+
+  const playBgm = (trackId: BgmTrackId): void => {
+    syncGainNodes();
+    bgmPlayer.playTrack(trackId);
+  };
+
+  const stopBgm = (): void => {
+    bgmPlayer.stopTrack();
+  };
 
   /**
    * Initializes the audio context.
@@ -33,9 +88,10 @@ export const useAudioStore = defineStore('audio', () => {
       const ctx = new AudioContextClass();
       context.value = ctx;
       const gain = ctx.createGain();
-      gain.gain.value = AUDIO_MASTER_GAIN_VOLUME; // Global volume
+      gain.gain.value = isMuted.value ? 0 : sfxVolume.value;
       gain.connect(ctx.destination);
       masterGain.value = gain;
+      syncGainNodes();
       isInitialized.value = true;
       initListeners();
     } catch (e) {
@@ -104,6 +160,14 @@ export const useAudioStore = defineStore('audio', () => {
   return {
     init,
     resume,
-    play
+    play,
+    isMuted,
+    sfxVolume,
+    bgmVolume,
+    toggleMute,
+    setSfxVolume,
+    setBgmVolume,
+    playBgm,
+    stopBgm
   };
 });

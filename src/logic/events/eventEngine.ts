@@ -55,8 +55,7 @@ export interface EventConfig {
   trainerMult?: number;
   fishingMult?: number;
   archaeologyMult?: number;
-  bugCatchingMult?: number;
-  casinoLuckyMult?: number;
+  warPointsMult?: number;
   /** Comma-separated species IDs. Use "*" for open (any species) competitions. */
   species?: string;
   speciesRateMult?: number;
@@ -112,8 +111,7 @@ export interface GlobalMultipliers {
   trainer: number;
   fishing: number;
   archaeology: number;
-  bugCatching: number;
-  casinoLucky: number;
+  warPoints: number;
 }
 
 /**
@@ -133,8 +131,7 @@ export function getGlobalMultipliers(activeEvents: Event[]): GlobalMultipliers {
     trainer: 1,
     fishing: 1,
     archaeology: 1,
-    bugCatching: 1,
-    casinoLucky: 1
+    warPoints: 1
   };
 
   for (const ev of activeEvents) {
@@ -151,8 +148,7 @@ export function getGlobalMultipliers(activeEvents: Event[]): GlobalMultipliers {
     multipliers.trainer *= cfg.trainerMult || 1;
     multipliers.fishing *= cfg.fishingMult || 1;
     multipliers.archaeology *= cfg.archaeologyMult || 1;
-    multipliers.bugCatching *= cfg.bugCatchingMult || 1;
-    multipliers.casinoLucky *= cfg.casinoLuckyMult || 1;
+    multipliers.warPoints *= cfg.warPointsMult || 1;
   }
 
   return multipliers;
@@ -217,12 +213,6 @@ function applyShortcutMinigameBuffs(
   }
   if (minigameId === 'archaeology' && cfg.archaeologyMult) {
     buffs.rareDropMult = (buffs.rareDropMult ?? 1) * cfg.archaeologyMult;
-  }
-  if (minigameId === 'bug_catching' && cfg.bugCatchingMult) {
-    buffs.encounterRateMult = (buffs.encounterRateMult ?? 1) * cfg.bugCatchingMult;
-  }
-  if (minigameId === 'casino' && cfg.casinoLuckyMult) {
-    buffs.rareDropMult = (buffs.rareDropMult ?? 1) * cfg.casinoLuckyMult;
   }
 }
 

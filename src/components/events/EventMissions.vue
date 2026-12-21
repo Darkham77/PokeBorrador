@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted } from 'vue';
+import { onMounted, ref } from 'vue';
 
 import { getItemById } from '@/data/inventory/items';
 import { isPokemonEligibleForMission } from '@/logic/breeding/missionEngine';
@@ -7,10 +7,12 @@ import { getAssetUrl, ASSET_TYPES } from '@/logic/services/assetService';
 import { useBreedingStore } from '@/stores/breeding';
 import { useGameStore } from '@/stores/game';
 import { useModalStore } from '@/stores/modals';
+import { useQuestsStore } from '@/stores/quests';
 import { useUIStore } from '@/stores/ui';
 import type { DaycareMission } from '@/types/breeding/breeding';
 import type { Pokemon } from '@/types/pokemon/pokemon';
 
+import DailyQuestsPanel from './DailyQuestsPanel.vue';
 import EventClassMissionsSection from './EventClassMissionsSection.vue';
 import EventMissionsHeaderBar from './EventMissionsHeaderBar.vue';
 import MissionCard from './MissionCard.vue';
@@ -26,7 +28,9 @@ const props = withDefaults(defineProps<Props>(), {
 const breedingStore = useBreedingStore();
 const modalStore = useModalStore();
 const gameStore = useGameStore();
+const questsStore = useQuestsStore();
 const uiStore = useUIStore();
+const activeTab = ref<'daily' | 'daycare'>('daily');
 
 const getMatchingPokesForMission = (mission: DaycareMission): Pokemon[] => {
   const allPokes = gameStore.allPokemonList;
@@ -94,44 +98,110 @@ const getMissionRewardItem = (mission: DaycareMission): ReturnType<typeof getIte
 
 <template>
   <div class="event-missions">
-    <EventMissionsHeaderBar
-      :hide-refresh="props.hideRefresh"
-      :refresh-count="breedingStore.missionRefreshes"
-      @refresh="breedingStore.refreshMissions"
-    />
-
-    <div class="missions-grid">
-      <MissionCard
-        v-for="(mission, index) in breedingStore.dailyMissions as DaycareMission[]"
-        :id="'daily-' + index"
-        :key="index"
-        :avatar="getAssetUrl(ASSET_TYPES.TRAINER, mission.trainerSprite)"
-        is-avatar-url
-        :title="mission.trainerName + ' dice:'"
-        :dialogue="mission.dialogue"
-        :reward-icon="getMissionRewardItem(mission).icon || '🎁'"
-        reward-label="Recompensa"
-        :reward-val="getMissionRewardItem(mission).name + ' x' + mission.reward.qty"
-        :reward-id="mission.reward.id"
-        :btn-text="getDailyMissionBtnText(mission)"
-        :btn-disabled="!canDeliverMission(mission)"
-        :is-completed="mission.completed"
-        :is-available="canDeliverMission(mission)"
-        :unmet-requirement="getDailyMissionUnmetText(mission)"
-        :available-requirement="getDailyMissionAvailableText(mission)"
-        completed-badge-text="COMPLETADA"
-        @action="openDelivery(index)"
-      />
+    <div class="missions-tabs">
+      <button
+        id="missions-tab-daily"
+        type="button"
+        class="missions-tab-btn"
+        :class="{ active: activeTab === 'daily' }"
+        @click="activeTab = 'daily'"
+      >
+        Diarias
+        <span v-if="questsStore.totalPendingClaims > 0" class="tab-badge">
+          {{ questsStore.totalPendingClaims }}
+        </span>
+      </button>
+      <button
+        id="missions-tab-daycare"
+        type="button"
+        class="missions-tab-btn"
+        :class="{ active: activeTab === 'daycare' }"
+        @click="activeTab = 'daycare'"
+      >
+        Guardería y Clase
+      </button>
     </div>
 
-    <!-- Class Missions Section -->
-    <EventClassMissionsSection />
+    <DailyQuestsPanel v-if="activeTab === 'daily'" />
+
+    <template v-else>
+      <EventMissionsHeaderBar
+        :hide-refresh="props.hideRefresh"
+        :refresh-count="breedingStore.missionRefreshes"
+        @refresh="breedingStore.refreshMissions"
+      />
+
+      <div class="missions-grid">
+        <MissionCard
+          v-for="(mission, index) in breedingStore.dailyMissions as DaycareMission[]"
+          :id="'daily-' + index"
+          :key="index"
+          :avatar="getAssetUrl(ASSET_TYPES.TRAINER, mission.trainerSprite)"
+          is-avatar-url
+          :title="mission.trainerName + ' dice:'"
+          :dialogue="mission.dialogue"
+          :reward-icon="getMissionRewardItem(mission).icon || '🎁'"
+          reward-label="Recompensa"
+          :reward-val="getMissionRewardItem(mission).name + ' x' + mission.reward.qty"
+          :reward-id="mission.reward.id"
+          :btn-text="getDailyMissionBtnText(mission)"
+          :btn-disabled="!canDeliverMission(mission)"
+          :is-completed="mission.completed"
+          :is-available="canDeliverMission(mission)"
+          :unmet-requirement="getDailyMissionUnmetText(mission)"
+          :available-requirement="getDailyMissionAvailableText(mission)"
+          completed-badge-text="COMPLETADA"
+          @action="openDelivery(index)"
+        />
+      </div>
+
+      <!-- Class Missions Section -->
+      <EventClassMissionsSection />
+    </template>
   </div>
 </template>
 
 <style scoped lang="scss">
+@use '@/styles/core/_mixins' as *;
+@use '@/styles/core/tools' as *;
+
 .event-missions {
   padding: 10px 0;
+}
+
+.missions-tabs {
+  display: flex;
+  gap: $spacing-xs;
+  margin-bottom: $spacing-md;
+}
+
+.missions-tab-btn {
+  @include pixelated;
+
+  display: inline-flex;
+  align-items: center;
+  gap: $spacing-sm-alt;
+  padding: 8px 14px;
+  border: 1px solid Rgb(255 255 255 / 12%);
+  border-radius: $radius-md;
+  background: Rgb(0 0 0 / 30%);
+  color: $gray;
+  font-size: var(--font-8);
+  cursor: pointer;
+
+  &.active {
+    background: Rgb(250 204 21 / 12%);
+    color: var(--yellow);
+    border-color: var(--yellow);
+  }
+}
+
+.tab-badge {
+  padding: 1px 6px;
+  border-radius: $radius-sm;
+  background: var(--red, #ef4444);
+  color: var(--white);
+  font-size: var(--font-7);
 }
 
 .missions-grid {

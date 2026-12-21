@@ -30,6 +30,7 @@ Frontend Developers / Systems Engineers.
 
 - `EventCardCategoryPreview.styles.scss`: Module implementation.
 - `MissionCard.styles.scss`: Module implementation.
+- [`DailyQuestsPanel.vue`](./DailyQuestsPanel.vue): Atomic daily quests grid, reroll controls, and Daily Chest banner.
 - [`EventCardCategoryPreview.vue`](./EventCardCategoryPreview.vue): Module implementation.
 - [`EventCategorySlotChip.vue`](./EventCategorySlotChip.vue): Module implementation.
 - [`EventCategorySpeciesTabs.vue`](./EventCategorySpeciesTabs.vue): Module implementation.

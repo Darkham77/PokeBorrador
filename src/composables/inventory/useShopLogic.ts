@@ -2,7 +2,9 @@ import { gsap } from 'gsap';
 import { ref, computed, watch, nextTick, type Ref, type ComputedRef } from 'vue';
 
 import type { ItemId } from '@/data/inventory/items';
+import { ROCKET_SHOP_PRICE_PENALTY_MULTIPLIER } from '@/logic/constants/gameplay';
 import { logger } from '@/logic/utils/logger.ts';
+import { useGameStore } from '@/stores/game';
 import { useShopStore } from '@/stores/inventory/shop';
 import type { ItemTier, ShopMainTab } from '@/types/inventory/items';
 import type { ItemSortKey } from '@/types/system/game';
@@ -30,6 +32,7 @@ export interface UseShopLogicReturn {
   search: Ref<string>;
   sortKey: Ref<ItemSortKey>;
   sortOrder: Ref<'asc' | 'desc'>;
+  affordableOnly: Ref<boolean>;
   filteredItems: ComputedRef<ShopItem[]>;
   availableCategories: ComputedRef<string[]>;
   animateGrid: () => void;
@@ -62,6 +65,7 @@ export function useShopLogic(options: {
   show: Ref<boolean>;
   cardSelector: string;
 }): UseShopLogicReturn {
+  const gameStore = useGameStore();
   const shopStore = useShopStore();
 
   const activeMainTab = ref<ShopMainTab>('productos');
@@ -69,8 +73,25 @@ export function useShopLogic(options: {
   const search = ref('');
   const sortKey = ref<ItemSortKey>('name');
   const sortOrder = ref<'asc' | 'desc'>('asc');
+  const affordableOnly = ref(false);
+
+  const BATTLE_COINS_PRICE_DIVISOR = 30;
+
+  const getEffectivePrice = (item: ShopItem): number => {
+    if (options.isBCShop) {
+      if (item.bcPrice !== undefined) return item.bcPrice;
+      return item.price ? Math.ceil(item.price / BATTLE_COINS_PRICE_DIVISOR) : 0;
+    }
+    const mult =
+      gameStore.state.playerClass === 'rocket' ? ROCKET_SHOP_PRICE_PENALTY_MULTIPLIER : 1;
+    return Math.floor((item.price || 0) * mult);
+  };
 
   const filteredItems = computed<ShopItem[]>(() => {
+    const balance = options.isBCShop
+      ? gameStore.state.battleCoins || 0
+      : gameStore.state.money || 0;
+
     const items = (shopStore.SHOP_ITEMS as ShopItem[]).filter((item) => {
       const visibilityFlag = options.isBCShop ? item.showInBCShop : item.showInNormalShop;
       if (!visibilityFlag) return false;
@@ -83,13 +104,12 @@ export function useShopLogic(options: {
       if (activeTab.value !== 'todos' && resolvedCat !== activeTab.value) return false;
       if (search.value && !item.name.toLowerCase().includes(search.value.toLowerCase()))
         return false; // text-ok: UI text display localization string
+      if (affordableOnly.value && getEffectivePrice(item) > balance) return false;
       return true;
     });
 
     return items.toSorted((a, b) =>
-      compareShopItems(a, b, sortKey.value, sortOrder.value, (item) =>
-        options.isBCShop ? (item.bcPrice ?? item.price ?? 0) : item.price || 0
-      )
+      compareShopItems(a, b, sortKey.value, sortOrder.value, getEffectivePrice)
     );
   });
 
@@ -141,7 +161,7 @@ export function useShopLogic(options: {
     });
   };
 
-  watch([activeTab, search, activeMainTab], () => {
+  watch([activeTab, search, activeMainTab, affordableOnly], () => {
     animateGrid();
   });
 
@@ -151,6 +171,7 @@ export function useShopLogic(options: {
       if (val) {
         activeTab.value = options.initialCategory || 'todos';
         search.value = '';
+        affordableOnly.value = false;
         animateGrid();
       }
     }
@@ -162,6 +183,7 @@ export function useShopLogic(options: {
     search,
     sortKey,
     sortOrder,
+    affordableOnly,
     filteredItems,
     availableCategories,
     animateGrid

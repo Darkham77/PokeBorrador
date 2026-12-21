@@ -153,6 +153,8 @@ export interface GameState {
   last_renamed_at?: IsoDateString;
   playtime?: number;
   badges: number;
+  hasChampionTitle?: boolean;
+  unlockedCosmetics?: string[];
   balls: number;
   money: number;
   battleCoins: number;

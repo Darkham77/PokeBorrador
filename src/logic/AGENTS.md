@@ -118,6 +118,7 @@ Logic Developers / Game Designers.
 - [hover/](./hover/AGENTS.md): Domain module documentation for hover.
 - [inventory/](./inventory/AGENTS.md): Domain module documentation for inventory.
 - [items/](./items/AGENTS.md): Domain module documentation for items.
+- [league/](./league/AGENTS.md): Pure Kanto Pokémon League reward and weekly key engine.
 - [map/](./map/AGENTS.md): Domain module documentation for map.
 - [minigames/](./minigames/AGENTS.md): Domain module documentation for minigames.
 - [modals/](./modals/AGENTS.md): Domain module documentation for modals.
@@ -125,6 +126,7 @@ Logic Developers / Game Designers.
 - [pokemon/](./pokemon/AGENTS.md): Domain module documentation for pokemon.
 - [providers/](./providers/AGENTS.md): Domain module documentation for providers.
 - [pvp/](./pvp/AGENTS.md): Domain module documentation for pvp.
+- [quests/](./quests/AGENTS.md): Pure daily login stamps, streaks, and atomic daily quest engine.
 - [render/](./render/AGENTS.md): Domain module documentation for render.
 - [rules/](./rules/AGENTS.md): Domain module documentation for rules and field modifiers coordination.
 - [services/](./services/AGENTS.md): Domain module documentation for services.

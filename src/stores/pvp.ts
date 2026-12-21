@@ -147,7 +147,7 @@ export const usePvPStore = defineStore('pvp', () => {
           currentSeasonRules.value = rules;
         }
 
-        maxElo.value = gameStore.state.rankedMaxElo || elo.value;
+        maxElo.value = Math.max(maxElo.value, elo.value, gameStore.state.rankedMaxElo || 0);
         rewardsClaimed.value = gameStore.state.rankedRewardsClaimed ?? [];
 
         const { data: passive } = (await gameStore.db
@@ -333,6 +333,7 @@ export const usePvPStore = defineStore('pvp', () => {
       await gameStore.db.from('passive_teams').upsert({
         user_id: authStore.user.id,
         team_data: snapshotJson,
+        elo_rating: elo.value,
         is_active: true,
         updated_at: Temporal.Now.instant().toString()
       });
@@ -371,6 +372,7 @@ export const usePvPStore = defineStore('pvp', () => {
       const { error } = await gameStore.db.from('passive_teams').upsert({
         user_id: authStore.user.id,
         team_data: snapshotJson,
+        elo_rating: elo.value,
         is_active: true,
         updated_at: Temporal.Now.instant().toString()
       });

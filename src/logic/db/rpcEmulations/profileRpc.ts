@@ -2,7 +2,7 @@ import { MIN_TRAINER_NAME_LENGTH, MAX_TRAINER_NAME_LENGTH } from '@/logic/consta
 import { RENAME_COOLDOWN_DAYS } from '@/logic/player/identityCooldown.ts';
 import type { DBResponse } from '@/types/system/database';
 
-import { queryLocal } from '../sqliteEngine.ts';
+import { persistSQLite, queryLocal } from '../sqliteEngine.ts';
 import type { SQLiteDatabase } from '../sqliteEngine.ts';
 
 export async function emulateChangeUsername(
@@ -49,10 +49,19 @@ export async function emulateChangeUsername(
     }
   }
 
+  const duplicate = await queryLocal(
+    'SELECT id FROM profiles WHERE LOWER(username) = LOWER(?) AND id != ?',
+    [new_username.trim(), userId]
+  );
+  if (duplicate.length > 0) {
+    return { data: null, error: 'Ese nombre de entrenador ya está en uso.' };
+  }
+
   await queryLocal('UPDATE profiles SET username = ?, last_renamed_at = ? WHERE id = ?', [
     new_username.trim(),
     Temporal.Now.instant().toString(),
     userId
   ]);
+  await persistSQLite();
   return { data: { success: true }, error: null };
 }

@@ -17,6 +17,7 @@ import { POKEMON_DB } from '@/data/pokemon/pokemonDB.ts';
 import { isEnabledPokemonId } from '@/data/system/constants.ts';
 import { EGG_SPAWN_INTERVAL_MS } from '@/logic/breeding/breedingData.ts';
 import {
+  POWER_ITEM_STAT_MAP,
   calculateInheritance,
   inheritNature,
   inheritMoves,
@@ -24,7 +25,12 @@ import {
   calculateShinyChance
 } from '@/logic/breeding/breedingInheritance.ts';
 import { eggFactory } from '@/logic/breeding/eggFactory.ts';
-import { BASE_SHINY_DENOMINATOR, EGG_SCANNER_MIN_CLASS_LEVEL } from '@/logic/constants/gameplay.ts';
+import {
+  BASE_SHINY_DENOMINATOR,
+  CRIADOR_PRESERVE_ITEM_CHANCE,
+  EGG_SCANNER_MIN_CLASS_LEVEL,
+  MAX_POKEMON_VIGOR
+} from '@/logic/constants/gameplay.ts';
 import { checkPokemonLegality } from '@/logic/pokemon/pokemonLegality.ts';
 import { DEFAULT_MAX_VIGOR } from '@/logic/pokemon/pokemonUtils.ts';
 import { safeStorage, LOCAL_STORAGE_KEYS } from '@/logic/utils/storage.ts';
@@ -176,7 +182,7 @@ export function validateDaycareDeposit(
   if (!isSpeciesEligibleForBreeding(pokemon)) {
     return {
       canDeposit: false,
-      reason: 'Este Pokémon no tiene vigor y no puede reproducirse en la Guardería.',
+      reason: 'Este Pokémon ya se retiró de la crianza (Vigor 0), pero sigue listo para combatir.',
       icon: '⚠️'
     };
   }
@@ -305,21 +311,44 @@ export function buildDaycareEgg(params: GenerateEggParams): DaycareEgg {
   });
 }
 
+function isConsumableBreedingItem(itemId: string | null | undefined): boolean {
+  if (!itemId) return false;
+  return itemId === 'everstone' || Object.hasOwn(POWER_ITEM_STAT_MAP, itemId);
+}
+
 export function applyEggGenerationSideEffects(
   pA: Pokemon,
   pB: Pokemon,
   slotA: DaycareSlot,
   slotB: DaycareSlot,
-  isoNow: string
-): void {
-  pA.vigor = Math.max(0, (pA.vigor || 0) - 1);
-  pB.vigor = Math.max(0, (pB.vigor || 0) - 1);
+  isoNow: string,
+  playerClass: string | null = null,
+  classLevel: number = 1,
+  rand: () => number = Math.random
+): { preservedItems: string[] } {
+  pA.vigor = Math.max(0, Math.min(MAX_POKEMON_VIGOR, (pA.vigor || 0) - 1));
+  pB.vigor = Math.max(0, Math.min(MAX_POKEMON_VIGOR, (pB.vigor || 0) - 1));
+
+  const preservedItems: string[] = [];
+  const canPreserve = playerClass === 'criador' && classLevel >= 5;
+
+  for (const parent of [pA, pB]) {
+    if (isConsumableBreedingItem(parent.heldItem)) {
+      if (canPreserve && rand() < CRIADOR_PRESERVE_ITEM_CHANCE) {
+        preservedItems.push(parent.heldItem!);
+      } else {
+        parent.heldItem = null;
+      }
+    }
+  }
 
   slotA.deposited_at = isoNow;
   pA.daycareDepositedAt = isoNow;
 
   slotB.deposited_at = isoNow;
   pB.daycareDepositedAt = isoNow;
+
+  return { preservedItems };
 }
 
 // ─── Egg Scanner Helpers ──────────────────────────────────────────────────────

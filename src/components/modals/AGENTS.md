@@ -110,10 +110,12 @@ Frontend Developers / Systems Engineers.
 - `ArenaMilestoneTrack.vue`: Module implementation.
 - `ArenaReplaysPanel.styles.scss`: Module implementation.
 - `BCShopModal.vue`: Module implementation.
+- `BottleCapStatPickerModal.vue`: Stat picker modal for MMO Silver/Gold Bottle Cap Hyper Training (+1/+3 non-inheritable IVs).
 - `ClassMissionsModal.vue`: Module implementation.
 - `ClassSelectionModal.vue`: Module implementation.
 - `ConfirmModal.vue`: Module implementation.
 - `CosmeticsCardMeta.vue`: Reusable card metadata and lock badge for cosmetics styles and frames.
+- `DailyLoginModal.vue`: Weekly 7-day daily login stamp card and action streak modal.
 - `DaycareModal.vue`: Module implementation.
 - `DebugStackTestModal.vue`: Module implementation.
 - `DebugWeatherRouteSection.vue`: Module implementation.
@@ -123,12 +125,16 @@ Frontend Developers / Systems Engineers.
 - `FactionChoiceModal.vue`: Module implementation.
 - `FactionWarModal.vue`: Module implementation.
 - `GlobalMarketModal.vue`: Module implementation.
+- `HallOfFameModal.vue`: Champion ceremony and historical Hall of Fame gallery modal.
 - `HealModal.vue`: Module implementation.
+- `IndigoPlateauModal.vue`: Kanto Pokémon League hub modal (Nurse Joy, Shop, Challenge, Hall of Fame).
 - `InventoryModal.styles.scss`: Module implementation.
 - `InventoryModal.vue`: Module implementation.
 - `InventoryModalHeader.vue`: Module implementation.
+- `LeagueCorridorModal.vue`: Inter-room hallway modal between Elite Four and Champion battles.
 - `LibraryModal.vue`: Module implementation.
 - `MoveDetailModal.vue`: Module implementation.
+- `MovePpPickerModal.vue`: Move selection modal for restoring PP with Ether consumables.
 - `PassiveTeamEditorModal.vue`: Module implementation.
 - `PastEventCard.styles.scss`: Module implementation.
 - `PastEventPodiumBadge.vue`: Module implementation.

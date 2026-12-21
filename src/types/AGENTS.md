@@ -44,6 +44,9 @@ State & Type Architects.
 - [breeding/](./breeding/AGENTS.md): Domain module documentation for breeding.
 - [database/](./database/AGENTS.md): Domain module documentation for database.
 - [inventory/](./inventory/AGENTS.md): Domain module documentation for inventory.
+- [league/](./league/AGENTS.md): Kanto Pokémon League and Hall of Fame domain types.
 - [pokemon/](./pokemon/AGENTS.md): Domain module documentation for pokemon.
+- [quests/](./quests/AGENTS.md): Daily login stamps, action streaks, and daily quest domain types.
 - [rewards/](./rewards/AGENTS.md): Domain module documentation for rewards.
+- [social/](./social/AGENTS.md): Domain module documentation for social and peer-to-peer trade DTOs.
 - [system/](./system/AGENTS.md): Domain module documentation for system.

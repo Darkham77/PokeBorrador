@@ -44,16 +44,18 @@ const MATCHMAKING_BATTLE_INVITE_COLUMNS =
 async function checkUserOnline(db: DBRouter | null, userId: string): Promise<boolean> {
   if (!db) return false;
   try {
-    const { data } = (await db
-      .from('game_saves')
-      .select('updated_at')
-      .eq('user_id', userId)
-      .single()) as { data: { updated_at: string } | null };
+    const { data } = (await db.rpc('fn_get_players_presence', {
+      p_user_ids: [userId]
+    })) as {
+      data: { user_id: string; last_played_at: string | null; is_online: boolean }[] | null;
+    };
 
-    if (!data?.updated_at) {
+    const row = data?.[0];
+    if (!row) {
       return userId.startsWith('local_');
     }
-    const lastSeen = parseInstantSafe(data.updated_at);
+    if (typeof row.is_online === 'boolean') return row.is_online;
+    const lastSeen = parseInstantSafe(row.last_played_at ?? undefined);
     if (!lastSeen) return false;
     const now = Temporal.Now.instant().epochMilliseconds;
     return now - lastSeen.epochMilliseconds < ONLINE_PRESENCE_WINDOW_MS;

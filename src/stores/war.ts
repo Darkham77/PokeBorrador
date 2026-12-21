@@ -3,6 +3,7 @@ import { defineStore } from 'pinia';
 import { ref, computed } from 'vue';
 
 import { requireMapRouteId, type MapRouteId } from '@/data/world/map-assets';
+import { MAPS_BY_ROUTE_ID } from '@/data/world/maps';
 import { getGMT3Date } from '@/logic/utils/timeUtils';
 import { getGuardianData } from '@/logic/war/guardianEngine';
 import {
@@ -77,13 +78,13 @@ export const useWarStore = defineStore('war', () => {
     isLoading.value = true;
     inFlightPromise = (async () => {
       try {
-        // 0. Resolve previous week dominance & distribute rewards if applicable
-        await resolveWeekIfNeeded();
-        await distributeWeeklyWarCoins();
-
-        // 1. Load Faction and Coins from Game State (Synchronized via DBRouter)
+        // 1. Load Faction and Coins from Game State BEFORE resolving rewards
         faction.value = gameStore.state.faction || null;
         warCoins.value = gameStore.state.warCoins || 0;
+
+        // 0. Resolve previous/current week dominance & distribute rewards if applicable
+        await resolveWeekIfNeeded();
+        await distributeWeeklyWarCoins();
 
         // 2. Load Individual Weekly Progress
         if (authStore.user && gameStore.db) {
@@ -237,7 +238,7 @@ export const useWarStore = defineStore('war', () => {
 
     if (!authStore.user || !gameStore.db) return;
 
-    const guardian = getGuardianData(routeId, []); // In real use we pass map list
+    const guardian = getGuardianData(routeId, Object.keys(MAPS_BY_ROUTE_ID) as MapRouteId[]);
     if (!guardian) return;
 
     const ptsAwarded = calculateGuardianRewardPoints(guardian.pts, isDefeat);
@@ -296,6 +297,9 @@ export const useWarStore = defineStore('war', () => {
     if (!gameStore.db) return;
     const prevWeek = getPreviousWeekId();
     await executeResolveWeekDominance(gameStore.db, prevWeek);
+    if (!isDisputePhase()) {
+      await executeResolveWeekDominance(gameStore.db, currentWeekId.value);
+    }
   }
 
   /**

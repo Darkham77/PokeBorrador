@@ -20,6 +20,7 @@ Frontend Developers / Systems Engineers.
 ## Key Files
 
 - `fossilEngine.ts`: Module implementation.
+- `itemCapabilityGuard.ts`: Canonical guard classifying active vs. deferred/hidden items.
 - `itemMath.ts`: Module implementation.
 - [`itemEffectHandlers.ts`](./itemEffectHandlers.ts): Module implementation.
 - [`itemEffects.ts`](./itemEffects.ts): Module implementation.

@@ -182,6 +182,7 @@ Frontend Developers / Systems Engineers.
 - [`MoveTooltipStatus.vue`](./MoveTooltipStatus.vue): Module implementation.
 - [`MoveTooltipTactical.vue`](./MoveTooltipTactical.vue): Module implementation.
 - [`PvPTurnTimerClock.vue`](./PvPTurnTimerClock.vue): Module implementation.
+- [`RankedTrainerSidebar.vue`](./RankedTrainerSidebar.vue): Widescreen Ranked/Spectator trainer sidebar with avatar, ELO, and team status dots.
 - [`battleMoveSlotHelpers.ts`](./battleMoveSlotHelpers.ts): Module implementation.
 - [`moveTooltipDetailsHelper.ts`](./moveTooltipDetailsHelper.ts): Module implementation.
 - [`useBattleCombatantSpriteLoop.ts`](./useBattleCombatantSpriteLoop.ts): Module implementation.

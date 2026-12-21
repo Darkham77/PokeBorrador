@@ -229,6 +229,9 @@ const modalRootStyle = computed(() => ({
         <div
           :id="resolvedDomId"
           ref="panelRef"
+          role="dialog"
+          aria-modal="true"
+          :aria-label="title || id || 'Diálogo'"
           tabindex="-1"
           class="modal-content-premium base-modal-card"
           :class="modalCardClasses"

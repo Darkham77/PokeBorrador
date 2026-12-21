@@ -213,22 +213,10 @@ describe('Pokemon Evolution & Breeding Domain Suite', () => {
         expect(getEggSpecies('blastoise')).toBe('squirtle');
       });
 
-      it('should ALWAYS resolve to the baby Pokemon for any species in a line with baby form', () => {
-        expect(getEggSpecies('roselia')).toBe('budew');
-        expect(getEggSpecies('roserade')).toBe('budew');
-        expect(getEggSpecies('budew')).toBe('budew');
-
-        expect(getEggSpecies('marill')).toBe('azurill');
-        expect(getEggSpecies('azumarill')).toBe('azurill');
-        expect(getEggSpecies('azurill')).toBe('azurill');
-
-        expect(getEggSpecies('chansey')).toBe('happiny');
-        expect(getEggSpecies('blissey')).toBe('happiny');
-
-        expect(getEggSpecies('snorlax')).toBe('munchlax');
-
+      it('should ALWAYS resolve to the baby Pokemon for any enabled species in a line with baby form', () => {
         expect(getEggSpecies('pikachu')).toBe('pichu');
         expect(getEggSpecies('raichu')).toBe('pichu');
+        expect(getEggSpecies('pichu')).toBe('pichu');
 
         expect(getEggSpecies('clefairy')).toBe('cleffa');
         expect(getEggSpecies('clefable')).toBe('cleffa');
@@ -236,25 +224,12 @@ describe('Pokemon Evolution & Breeding Domain Suite', () => {
         expect(getEggSpecies('jigglypuff')).toBe('igglybuff');
         expect(getEggSpecies('wigglytuff')).toBe('igglybuff');
 
+        expect(getEggSpecies('jynx')).toBe('smoochum');
         expect(getEggSpecies('electabuzz')).toBe('elekid');
-        expect(getEggSpecies('electivire')).toBe('elekid');
         expect(getEggSpecies('magmar')).toBe('magby');
-        expect(getEggSpecies('magmortar')).toBe('magby');
-
         expect(getEggSpecies('hitmonlee')).toBe('tyrogue');
         expect(getEggSpecies('hitmonchan')).toBe('tyrogue');
-        expect(getEggSpecies('hitmontop')).toBe('tyrogue');
-
-        expect(getEggSpecies('jynx')).toBe('smoochum');
-        expect(getEggSpecies('sudowoodo')).toBe('bonsly');
-        expect(getEggSpecies('chimecho')).toBe('chingling');
-        expect(getEggSpecies('mantine')).toBe('mantyke');
-        expect(getEggSpecies('lucario')).toBe('riolu');
-        expect(getEggSpecies('wobbuffet')).toBe('wynaut');
-        expect(getEggSpecies('mrmime')).toBe('mimejr');
-        expect(getEggSpecies('togetic')).toBe('togepi');
-        expect(getEggSpecies('togekiss')).toBe('togepi');
-        expect(getEggSpecies('toxtricity')).toBe('toxel');
+        expect(getEggSpecies('eevee')).toBe('eevee');
       });
     });
   });

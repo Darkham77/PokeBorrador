@@ -59,6 +59,7 @@ export interface MapLocation {
   desc?: DisplayText;
   isCave?: boolean;
   isIndoors?: boolean;
+  isLeagueHub?: boolean;
   isCrystalCave?: boolean;
   isMountain?: boolean;
   isPlains?: boolean;

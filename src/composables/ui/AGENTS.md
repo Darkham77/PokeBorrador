@@ -17,6 +17,7 @@ Frontend Developers / Systems Engineers.
 - `useBodyClass.ts`: Module implementation.
 - `useElementVisibility.ts`: Module implementation.
 - `useGameAnnouncer.ts`: Module implementation.
+- `useGlobalModalHotkeys.ts`: Global desktop quick-switcher hotkeys `[1]`–`[6]`.
 - `useGridTransitions.ts`: Module implementation.
 - `useGsapTransition.ts`: Module implementation.
 - `useInputAnimations.ts`: Module implementation.

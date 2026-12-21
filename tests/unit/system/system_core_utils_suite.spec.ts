@@ -20,7 +20,6 @@ import {
   err,
   matchResult
 } from '@/logic/utils/resultUtils';
-import { useLibraryStore } from '@/stores/library';
 import { useLoadingStore } from '@/stores/loading';
 import type { Pokemon, Move } from '@/types/pokemon/pokemon';
 
@@ -81,34 +80,6 @@ describe('System Core Utilities Domain Suite', () => {
       it('debe convertir bandos desconocidos a mayúsculas', () => {
         expect(formatFaction('otro')).toBe('OTRO');
       });
-    });
-  });
-
-  describe('LibraryStore', () => {
-    it('should initialize with closed state', () => {
-      const library = useLibraryStore();
-      expect(library.isOpen).toBe(false);
-      expect(library.currentTab).toBe('gimnasios');
-    });
-
-    it('should open and set tab', () => {
-      const library = useLibraryStore();
-      library.open('captura');
-      expect(library.isOpen).toBe(true);
-      expect(library.currentTab).toBe('captura');
-    });
-
-    it('should close', () => {
-      const library = useLibraryStore();
-      library.open();
-      library.close();
-      expect(library.isOpen).toBe(false);
-    });
-
-    it('should switch tabs', () => {
-      const library = useLibraryStore();
-      library.switchTab('clases');
-      expect(library.currentTab).toBe('clases');
     });
   });
 

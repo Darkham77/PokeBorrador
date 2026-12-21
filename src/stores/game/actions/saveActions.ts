@@ -427,37 +427,6 @@ export function useSaveActions(
     });
   }
 
-  async function ensureClaimQueuePreinserted(
-    database: DBRouter,
-    userId: string,
-    localClaim: ClaimItem
-  ): Promise<void> {
-    try {
-      const { data: existing } = await database
-        .from('claim_queue')
-        .select('id')
-        .eq('id', localClaim.id)
-        .maybeSingle();
-      if (!existing) {
-        await database.from('claim_queue').insert([
-          {
-            id: localClaim.id,
-            user_id: userId,
-            source_type: localClaim.source_type || 'gts',
-            source_id: localClaim.source_id,
-            asset_data:
-              typeof localClaim.asset_data === 'string'
-                ? JSON.parse(localClaim.asset_data)
-                : localClaim.asset_data,
-            created_at: localClaim.created_at || Temporal.Now.instant().toString()
-          }
-        ]);
-      }
-    } catch (err) {
-      logger.warn('Failed to pre-insert claim item into claim_queue, continuing to RPC', err);
-    }
-  }
-
   async function syncCommittedSaveIdAfterClaim(database: DBRouter, user: AuthUser): Promise<void> {
     const { data: saveRow } = (await database
       .from('game_saves')
@@ -474,13 +443,6 @@ export function useSaveActions(
     if (isSandboxActive.value) return false;
     if (!authStore.user || !db.value) return false;
     try {
-      const localClaim = (state.claimQueue || []).find(
-        (c: ClaimItem) => String(c.id) === String(claimId)
-      );
-      if (localClaim) {
-        await ensureClaimQueuePreinserted(db.value, authStore.user.id, localClaim);
-      }
-
       // Ensure recent in-memory changes (milestones, class loot) are flushed to DB before claim_asset_v2 reads game_saves
       await save(false, true, true);
 
@@ -507,7 +469,7 @@ export function useSaveActions(
     if (!authStore.user || !db.value) return;
     const claimRes = await db.value
       .from('claim_queue')
-      .select('id, user_id, type, asset_data, source_type, source_id, created_at')
+      .select('id, user_id, asset_data, source_type, source_id, created_at')
       .eq('user_id', authStore.user.id)
       .order('created_at', { ascending: true })
       .limit(100);

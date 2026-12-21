@@ -1,5 +1,6 @@
 import { requireItemId, ITEMS_BY_ID, type ItemId } from '@/data/inventory/items';
 import { requirePokemonSpeciesId } from '@/data/pokemon/pokedex';
+import { ETHER_PP_RESTORE } from '@/logic/constants/items';
 import { gameBus } from '@/logic/events/gameBus';
 import { itemEffects as ITEM_EFFECTS, getDynamicItemEffect } from '@/logic/items/itemEffects';
 import { isGlobalItem } from '@/logic/providers/itemProvider.ts';
@@ -198,6 +199,21 @@ function applyPokemonItemUsage(params: {
   gameStore: ReturnType<typeof useGameStore>;
 }): ItemEffectResult {
   const { itemId, pokemon, context, index, uiStore, gameStore } = params;
+  if (itemId === 'ether') {
+    useModalStore().open('MovePpPicker', {
+      pokemon,
+      restoreAmount: ETHER_PP_RESTORE,
+      itemId: 'ether'
+    });
+    return { success: true, deferred: true, message: 'Elige un movimiento para restaurar PP.' };
+  }
+  if (itemId === 'bottlecap' || itemId === 'goldbottlecap') {
+    useModalStore().open('BottleCapStatPicker', {
+      pokemon,
+      itemId
+    });
+    return { success: true, deferred: true, message: 'Elige un stat para Entrenamiento Extremo.' };
+  }
   const validItemId = requireItemId(itemId);
   const effectFn = ITEM_EFFECTS[validItemId];
   const result: ItemEffectResult | null = effectFn

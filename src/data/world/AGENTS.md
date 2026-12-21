@@ -21,6 +21,7 @@ Poké Vicio Development Team.
 - `gyms.ts`: Module implementation.
 - `map-assets.ts`: Module implementation.
 - `maps.ts`: Module implementation.
+- `pokemonLeague.ts`: Kanto Pokémon League challengers (`initial` and `rematch` teams) and shop catalog.
 - `weather-tables.ts`: Module implementation.
 
 ## Work Guidance
