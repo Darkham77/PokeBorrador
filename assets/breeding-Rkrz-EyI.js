@@ -1,1 +1,0 @@
-export{t as useBreedingStore}from"./breeding-DFFx5E3C.js";

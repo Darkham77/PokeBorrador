@@ -1,1 +1,0 @@
-export{S as requireMapRouteId}from"./game-data-world-DYCYz5ij.js";

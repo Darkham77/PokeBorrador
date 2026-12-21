@@ -1,0 +1,1 @@
+export{w as toID}from"./game-data-feet-BTqguTIf.js";

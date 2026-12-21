@@ -1,0 +1,1 @@
+export{r as getSpritesForArchetype}from"./npcSpriteRouter-wTNqkodr.js";

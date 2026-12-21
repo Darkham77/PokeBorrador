@@ -1,0 +1,1 @@
+export{t as default}from"./ArchaeologyModal-e7VsoNw8.js";
