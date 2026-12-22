@@ -7,6 +7,7 @@ import { useWindowListener } from '@/composables/ui/useWindowListener';
 import { getCroquisDebugBridge } from '@/logic/adventure/croquisDebugBridge';
 import { useAuthStore } from '@/stores/auth';
 import { useDebugStore } from '@/stores/debug';
+import { useUIStore } from '@/stores/ui';
 import { GAME_UI_EVENTS } from '@/types/system/gameEvents.ts';
 
 import { DEBUG_PANEL_CATEGORIES, type DebugPanelCategoryId } from './debug/debugPanelCategories.ts';
@@ -15,6 +16,7 @@ import LocalDebugTabContent from './LocalDebugTabContent.vue';
 
 const auth = useAuthStore();
 const debugStore = useDebugStore();
+const uiStore = useUIStore();
 const canAccess = computed(() => debugStore.canAccess);
 
 const isOpen = ref(false);
@@ -38,6 +40,10 @@ const openCroquisDebug = (): void => {
 const openCroquisInventory = (): void => {
   isOpen.value = false;
   getCroquisDebugBridge()?.openInventory();
+};
+
+const toggleLegacyHudMode = (): void => {
+  uiStore.toggleLegacyHud();
 };
 
 const closeForBattleEntry = (): void => {
@@ -119,6 +125,15 @@ useWindowListener(GAME_UI_EVENTS.BATTLE_ENTERING, closeForBattleEntry);
           >
             <span class="emoji">🎒</span>
             <span class="badge-text">EQUIPO</span>
+          </button>
+          <button
+            id="debug-toggle-legacy-hud-btn"
+            class="badge adventure-btn"
+            :title="uiStore.useLegacyHud ? 'Activar nuevo HUD de Kanto' : 'Volver al HUD viejo'"
+            @click.stop="toggleLegacyHudMode"
+          >
+            <span class="emoji">🧭</span>
+            <span class="badge-text">{{ uiStore.useLegacyHud ? 'HUD: VIEJO' : 'HUD: NUEVO' }}</span>
           </button>
         </div>
 

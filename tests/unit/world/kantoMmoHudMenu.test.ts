@@ -1,0 +1,103 @@
+// @vitest-environment jsdom
+import { mount } from '@vue/test-utils';
+import { createPinia, setActivePinia } from 'pinia';
+import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
+
+import KantoMmoHudOverlay from '@/components/adventure/KantoMmoHudOverlay.vue';
+import { useModalStore } from '@/stores/modals';
+import { useUIStore } from '@/stores/ui';
+
+describe('KantoMmoHudOverlay menu & HUD button wiring', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia());
+  });
+
+  it('routes every menu drawer button to its exact canonical tab or modal', async () => {
+    const wrapper = mount(KantoMmoHudOverlay);
+    const uiStore = useUIStore();
+    const modalStore = useModalStore();
+
+    const openSpy = vi.spyOn(modalStore, 'open').mockReturnValue(null);
+    const libSpy = vi.spyOn(uiStore, 'toggleLibrary').mockImplementation(() => {});
+    const profileSpy = vi.spyOn(uiStore, 'toggleProfile').mockImplementation(() => {});
+    const settingsSpy = vi.spyOn(uiStore, 'toggleSettings').mockImplementation(() => {});
+
+    const tabCases: ReadonlyArray<{ readonly id: string; readonly expectedTab: string }> = [
+      { id: '#btn-mmo-menu-home', expectedTab: 'home' },
+      { id: '#btn-mmo-menu-box', expectedTab: 'box' },
+      { id: '#btn-mmo-menu-pokedex', expectedTab: 'pokedex' },
+      { id: '#btn-mmo-menu-gyms', expectedTab: 'gyms' }
+    ];
+
+    for (const tc of tabCases) {
+      await wrapper.get('#btn-kanto-mmo-menu').trigger('click');
+      await wrapper.get(tc.id).trigger('click');
+      expect(uiStore.activeTab).toBe(tc.expectedTab);
+      expect(wrapper.find('#kanto-mmo-menu-drawer').exists()).toBe(false);
+    }
+
+    const modalCases: ReadonlyArray<{ readonly id: string; readonly expectedModal: string }> = [
+      { id: '#btn-mmo-menu-team', expectedModal: 'TeamManagement' },
+      { id: '#btn-mmo-menu-bag', expectedModal: 'Inventory' },
+      { id: '#btn-mmo-menu-shop', expectedModal: 'Shop' },
+      { id: '#btn-mmo-menu-market', expectedModal: 'GlobalMarket' },
+      { id: '#btn-mmo-menu-league', expectedModal: 'IndigoPlateau' },
+      { id: '#btn-mmo-menu-daycare', expectedModal: 'Daycare' },
+      { id: '#btn-mmo-menu-social', expectedModal: 'SocialCenter' },
+      { id: '#btn-mmo-menu-arena', expectedModal: 'Arena' },
+      { id: '#btn-mmo-menu-war', expectedModal: 'FactionWar' }
+    ];
+
+    for (const mc of modalCases) {
+      openSpy.mockClear();
+      await wrapper.get('#btn-kanto-mmo-menu').trigger('click');
+      await wrapper.get(mc.id).trigger('click');
+      expect(openSpy).toHaveBeenCalledWith(mc.expectedModal);
+      expect(wrapper.find('#kanto-mmo-menu-drawer').exists()).toBe(false);
+    }
+
+    await wrapper.get('#btn-kanto-mmo-menu').trigger('click');
+    await wrapper.get('#btn-mmo-menu-library').trigger('click');
+    expect(libSpy).toHaveBeenCalledTimes(1);
+
+    await wrapper.get('#btn-kanto-mmo-menu').trigger('click');
+    await wrapper.get('#btn-mmo-menu-profile').trigger('click');
+    expect(profileSpy).toHaveBeenCalledTimes(1);
+
+    await wrapper.get('#btn-kanto-mmo-menu').trigger('click');
+    await wrapper.get('#btn-mmo-menu-settings').trigger('click');
+    expect(settingsSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('toggles global chat, opens TeamManagement from team rail, and toggles legacy HUD', async () => {
+    const wrapper = mount(KantoMmoHudOverlay);
+    const uiStore = useUIStore();
+    const modalStore = useModalStore();
+    const openSpy = vi.spyOn(modalStore, 'open').mockReturnValue(null);
+
+    expect(uiStore.isChatOpen).toBe(false);
+    await wrapper.get('#btn-mmo-chat').trigger('click');
+    expect(uiStore.isChatOpen).toBe(true);
+    await wrapper.get('#btn-mmo-chat').trigger('click');
+    expect(uiStore.isChatOpen).toBe(false);
+
+    await wrapper.get('#btn-team-rail-0').trigger('click');
+    expect(openSpy).toHaveBeenCalledWith('TeamManagement');
+
+    const before = uiStore.useLegacyHud;
+    uiStore.toggleLegacyHud();
+    expect(uiStore.useLegacyHud).toBe(!before);
+    uiStore.setUseLegacyHud(false);
+    expect(uiStore.useLegacyHud).toBe(false);
+  });
+
+  it('opens collapsible next-mission panel with zero spoilers', async () => {
+    const wrapper = mount(KantoMmoHudOverlay);
+    expect(wrapper.find('#kanto-quest-log-panel').exists()).toBe(false);
+
+    await wrapper.get('#btn-kanto-quest-log').trigger('click');
+    expect(wrapper.find('#kanto-quest-log-panel').exists()).toBe(true);
+    expect(wrapper.get('#btn-kanto-quest-log').text()).toContain('La Caña del Pescador');
+    expect(wrapper.get('#kanto-quest-log-panel').text()).not.toContain('Liga Pokémon');
+  });
+});

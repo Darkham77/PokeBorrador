@@ -93,6 +93,16 @@ export const useUIStore = defineStore('ui', () => {
     safeStorage.setItem('auto-battle', val ? 'true' : 'false');
   }
 
+  // Legacy HUD toggle (default false = new full-screen Kanto MMO HUD from hud_mockup.html)
+  const useLegacyHud = ref<boolean>(safeStorage.getItem('use-legacy-hud') === 'true');
+  function setUseLegacyHud(val: boolean): void {
+    useLegacyHud.value = val;
+    safeStorage.setItem('use-legacy-hud', val ? 'true' : 'false');
+  }
+  function toggleLegacyHud(): void {
+    setUseLegacyHud(!useLegacyHud.value);
+  }
+
   // Team Management Debug Flags
   const pvpAutoFillDisabled = ref(false);
   const warAutoFillDisabled = ref(false);
@@ -354,6 +364,9 @@ export const useUIStore = defineStore('ui', () => {
 
     pvpAutoFillDisabled,
     warAutoFillDisabled,
+    useLegacyHud,
+    setUseLegacyHud,
+    toggleLegacyHud,
 
     // Relearner
     activePokemonForRelearner,

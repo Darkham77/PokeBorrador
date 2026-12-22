@@ -10,12 +10,14 @@
 
 import { onBeforeMount, onMounted, onUnmounted, ref } from 'vue';
 
+import KantoMmoHudOverlay from '@/components/adventure/KantoMmoHudOverlay.vue';
 import KantoQuestLogHud from '@/components/adventure/KantoQuestLogHud.vue';
 import { useCroquisProductionAdapter } from '@/composables/adventure/useCroquisProductionAdapter';
 import {
   clearCroquisDebugBridge,
   registerCroquisDebugBridge
 } from '@/logic/adventure/croquisDebugBridge';
+import { useUIStore } from '@/stores/ui';
 
 import { useRegionalContinentStudioStore } from '../../../test_aventura/stores/continentStudioStore.ts';
 
@@ -23,6 +25,7 @@ import '../../../test_aventura/styles/animations.scss';
 import KantoAdventureView from '../../../test_aventura/views/KantoAdventureView.vue';
 
 const studioStore = useRegionalContinentStudioStore();
+const uiStore = useUIStore();
 const adapter = useCroquisProductionAdapter();
 const kantoViewRef = ref<{
   openDebugModal: () => void;
@@ -49,9 +52,10 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div class="croquis-kanto-embed">
+  <div class="croquis-kanto-embed" :class="{ 'is-fullscreen-hud': !uiStore.useLegacyHud }">
     <KantoAdventureView ref="kantoViewRef" :adapter="adapter" :production-mode="true" />
-    <KantoQuestLogHud />
+    <KantoMmoHudOverlay v-if="!uiStore.useLegacyHud" />
+    <KantoQuestLogHud v-else />
   </div>
 </template>
 
@@ -68,5 +72,56 @@ onUnmounted(() => {
   transform: Translatez(0);
   overflow: hidden;
   contain: layout paint;
+
+  &.is-fullscreen-hud {
+    height: 100dvh;
+    border-radius: 0;
+
+    :deep(.adventure-viewport-zoom-controls) {
+      top: auto;
+      left: auto;
+      right: 12px;
+      bottom: 84px;
+    }
+
+    @media (width <= 640px) {
+      :deep(.adventure-viewport-zoom-controls) {
+        flex-direction: row;
+        right: 118px;
+        bottom: 12px;
+        gap: 6px;
+      }
+
+      :deep(.adventure-location-hud) {
+        bottom: 66px;
+        left: 8px;
+        right: 8px;
+        width: auto;
+        max-width: calc(100% - 16px);
+        transform: none;
+        padding: 8px 10px;
+        gap: 6px;
+      }
+
+      :deep(.adventure-hud-identity) {
+        width: 100%;
+      }
+
+      :deep(.adventure-hud-actions) {
+        display: flex;
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        gap: 6px;
+        width: 100%;
+        padding-bottom: 2px;
+        scrollbar-width: none;
+      }
+
+      :deep(.adventure-hud-actions > button) {
+        flex: 0 0 auto;
+        white-space: nowrap;
+      }
+    }
+  }
 }
 </style>

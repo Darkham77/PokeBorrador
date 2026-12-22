@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { gsap } from 'gsap';
-import { defineAsyncComponent, onMounted, onUnmounted, ref } from 'vue';
+import { computed, defineAsyncComponent, onMounted, onUnmounted, ref } from 'vue';
 
 import HomeBreedingWidget from '@/components/home/HomeBreedingWidget.vue';
 import MapGrid from '@/components/map/MapGrid.vue';
@@ -29,6 +29,7 @@ const mapStore = useMapStore();
 const uiStore = useUIStore();
 const modalStore = useModalStore();
 const useKanto2DView = ref<boolean>(ENABLE_KANTO_2D_MAP);
+const isFullscreenKantoHud = computed(() => useKanto2DView.value && !uiStore.useLegacyHud);
 
 let expirationTicker: gsap.core.Tween | null = null;
 
@@ -139,15 +140,15 @@ const navigateToMap = async (loc: MapLocation | MapRouteId): Promise<void> => {
 </script>
 
 <template>
-  <div class="map-view-container legacy-ui">
+  <div class="map-view-container legacy-ui" :class="{ 'is-fullscreen-kanto': isFullscreenKantoHud }">
     <!-- Barra Superior: Centro Pokémon a la izquierda, Huevos a la derecha -->
-    <div class="map-top-bar">
+    <div v-if="!isFullscreenKantoHud" class="map-top-bar">
       <MapPokemonCenterBanner />
       <HomeBreedingWidget :columns="3" />
     </div>
 
     <!-- Localizaciones (Grilla de Mapas / Mapa 2D Kanto) -->
-    <div class="legacy-divider">
+    <div v-if="!isFullscreenKantoHud" class="legacy-divider">
       <span class="divider-text">REGIÓN DE KANTO</span>
       <button
         id="toggle-kanto-2d-map-btn"
@@ -185,6 +186,10 @@ const navigateToMap = async (loc: MapLocation | MapRouteId): Promise<void> => {
   width: 100%;
   padding: 0 0 40px;
   box-sizing: border-box;
+
+  &.is-fullscreen-kanto {
+    padding: 0;
+  }
 }
 
 .map-top-bar {

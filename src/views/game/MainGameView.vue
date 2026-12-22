@@ -72,7 +72,17 @@ const MIN_HUD_TOP_PADDING_PX = 90;
 const HUD_TOP_PADDING_EXTRA_PX = 15;
 const HUD_BOTTOM_PADDING_EXTRA_PX = 20;
 
+const isKantoFullscreenHud = computed(
+  () => activeTab.value === 'map' && !uiStore.useLegacyHud
+);
+
 const contentAreaStyle = computed(() => {
+  if (isKantoFullscreenHud.value) {
+    return {
+      '--hud-top-padding': '0px',
+      '--hud-bottom-padding': '0px'
+    };
+  }
   const topPadding = Math.max(MIN_HUD_TOP_PADDING_PX, hudHeight.value + HUD_TOP_PADDING_EXTRA_PX);
   const bottomPadding =
     hudBottomHeight.value > 0 ? hudBottomHeight.value + HUD_BOTTOM_PADDING_EXTRA_PX : 0;
@@ -151,6 +161,7 @@ watch(
     <div v-show="gs.starterChosen" id="game-screen" class="screen">
       <!-- HUD PRINCIPAL -->
       <div
+        v-show="!isKantoFullscreenHud"
         ref="hudRef"
         class="hud-container main-hud-desktop"
         :class="{ 'hud-hidden': isHudHidden }"
@@ -176,14 +187,17 @@ watch(
       </div>
 
       <!-- HUD SIDEBAR (HERRAMIENTAS IZQUIERDA) -->
-      <HUD_SidebarLeft class="hud-sidebar-tools">
+      <HUD_SidebarLeft
+        class="hud-sidebar-tools"
+        :class="{ 'is-kanto-fullscreen-debug': isKantoFullscreenHud }"
+      >
         <GlobalChat />
         <LocalDebugPanel v-if="isDebugActive" />
       </HUD_SidebarLeft>
 
       <!-- HUD INFERIOR (NAVIGATION MOBILE) -->
       <div
-        v-if="gs.starterChosen"
+        v-if="gs.starterChosen && !isKantoFullscreenHud"
         ref="hudBottomRef"
         class="hud-bottom-wrapper"
         :class="{ 'hud-visible-active': isHudHidden }"
@@ -193,7 +207,7 @@ watch(
 
       <!-- OVERLAYS GLOBALES -->
       <div class="global-overlays">
-        <BuffsOverlay />
+        <BuffsOverlay v-if="!isKantoFullscreenHud" />
         <CriminalityBar />
         <DirectChatWindow
           v-for="(_chat, friendId) in chatStore.privateChats"
@@ -207,4 +221,14 @@ watch(
 
 <style lang="scss">
 @use '../../styles/views/main-game-view' as *;
+
+.hud-sidebar-tools.is-kanto-fullscreen-debug {
+  left: auto;
+  right: 12px;
+  bottom: 12px;
+
+  #global-chat-btn-chat {
+    display: none;
+  }
+}
 </style>

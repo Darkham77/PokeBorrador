@@ -1,0 +1,1250 @@
+<script setup lang="ts">
+/**
+ * src/components/adventure/KantoMmoHudOverlay.vue
+ *
+ * Implements the approved full-screen Kanto MMO HUD from `hud_mockup.html`:
+ *   - Top-left: collapsible next-quest pill (`📜 <title> ▸`, no spoilers) + reward toast.
+ *   - Top-right: compact route chip (`📍 <zone> · <day/night> · <faction>`) + active buffs.
+ *   - Left edge: vertical 6-slot Team Rail with real Pokémon sprites, Lv, and HP bars.
+ *   - Bottom-left: circular Chat button, circular `☰ Menú` button + drawer, and Eggs pill.
+ *
+ * Reversible via `uiStore.useLegacyHud` inside `LocalDebugPanel.vue`.
+ */
+
+import { gsap } from 'gsap';
+import { computed, onUnmounted, ref, watch } from 'vue';
+
+import { KANTO_QUESTS } from '@/data/world/kantoQuests';
+import { canCompleteKantoQuest } from '@/logic/adventure/kantoQuestEngine';
+import {
+  activeKantoQuestToast,
+  clearKantoQuestToast
+} from '@/logic/adventure/kantoQuestEvents';
+import { ASSET_TYPES, getAssetUrl } from '@/logic/services/assetService';
+import { getDayCycle } from '@/logic/utils/timeUtils';
+import { useGameStore } from '@/stores/game';
+import { useMapStore } from '@/stores/map';
+import { useModalStore } from '@/stores/modals';
+import { useUIStore } from '@/stores/ui';
+import type { Pokemon } from '@/types/pokemon/pokemon';
+import {
+  EMPTY_KANTO_PROGRESS,
+  KANTO_QUEST_IDS,
+  type AdventureHmId,
+  type KantoKeyItemId
+} from '@/types/world/adventure';
+
+const TOAST_AUTO_DISMISS_SEC = 3.6;
+const MAX_TEAM_SLOTS = 6;
+const SECONDS_PER_MIN = 60;
+const SECONDS_PER_HOUR = 3600;
+const HP_PCT_HIGH = 50;
+const HP_PCT_LOW = 25;
+
+const HM_LABELS: Readonly<Record<AdventureHmId, string>> = {
+  cut: 'Corte',
+  surf: 'Surf',
+  strength: 'Fuerza',
+  flash: 'Destello',
+  fly: 'Vuelo',
+  bicycle: 'Bici'
+};
+
+const KEY_ITEM_LABELS: Readonly<Record<KantoKeyItemId, string>> = {
+  fishing_rod: 'Caña',
+  bike_voucher: 'Vale Bici',
+  pokeflute: 'PokéFlauta',
+  ss_anne_ticket: 'Ticket S.S. Anne',
+  silph_scope: 'Scope Silph',
+  safari_pass: 'Pase Safari',
+  secret_key: 'Llave Secreta',
+  card_key: 'Llave Magnética'
+};
+
+const DAY_PHASE_EMOJI: Readonly<Record<string, string>> = {
+  morning: '🌅',
+  day: '☀️',
+  dusk: '🌇',
+  night: '🌙'
+};
+
+interface BuffPill {
+  readonly id: string;
+  readonly icon: string;
+  readonly label: string;
+  readonly timeLabel: string;
+  readonly tone: 'amber' | 'sky' | 'emerald';
+}
+
+interface TeamRailSlot {
+  readonly index: number;
+  readonly occupied: boolean;
+  readonly name: string;
+  readonly level: number;
+  readonly hpPct: number;
+  readonly fainted: boolean;
+  readonly spriteUrl: string;
+  readonly hpTone: 'high' | 'mid' | 'low';
+}
+
+const gameStore = useGameStore();
+const mapStore = useMapStore();
+const modalStore = useModalStore();
+const uiStore = useUIStore();
+
+const isMissionOpen = ref(false);
+const isBuffsOpen = ref(false);
+const isMenuOpen = ref(false);
+let dismissTween: gsap.core.Tween | null = null;
+
+const progress = computed(() => gameStore.state.kantoProgress ?? EMPTY_KANTO_PROGRESS);
+
+const drinkCounts = computed(() => {
+  const inv = gameStore.state.inventory;
+  return {
+    freshwater: inv?.freshwater ?? 0,
+    sodapop: inv?.sodapop ?? 0,
+    lemonade: inv?.lemonade ?? 0
+  };
+});
+
+const nextQuest = computed(() => {
+  const completedSet = new Set(progress.value.completedQuests);
+  const ctx = {
+    progress: progress.value,
+    badgeCount: gameStore.state.badges ?? 0,
+    pokedexCount: (gameStore.state.pokedex ?? []).length,
+    money: gameStore.state.money ?? 0,
+    drinkCounts: drinkCounts.value
+  };
+
+  const uncompleted = KANTO_QUEST_IDS.filter((id) => !completedSet.has(id)).map((id) => {
+    const def = KANTO_QUESTS[id];
+    const check = canCompleteKantoQuest(id, ctx);
+    return {
+      id,
+      title: def.title,
+      giverLabel: def.giverLabel,
+      description: def.description,
+      missingHint: def.missingHint,
+      ready: check.eligible
+    };
+  });
+
+  return uncompleted.find((q) => q.ready) ?? uncompleted[0] ?? null;
+});
+
+const completedCount = computed(() => progress.value.completedQuests.length);
+const totalQuestCount = KANTO_QUEST_IDS.length;
+
+const ownedBadges = computed(() => [
+  ...progress.value.hms.map((id) => ({ id: `hm-${id}`, label: `MO ${HM_LABELS[id]}`, isHm: true })),
+  ...progress.value.keyItems.map((id) => ({
+    id: `ki-${id}`,
+    label: KEY_ITEM_LABELS[id],
+    isHm: false
+  }))
+]);
+
+function formatShortDuration(secs: number): string {
+  const safe = Math.max(0, Math.floor(secs));
+  if (safe >= SECONDS_PER_HOUR) {
+    const h = Math.floor(safe / SECONDS_PER_HOUR);
+    const m = Math.floor((safe % SECONDS_PER_HOUR) / SECONDS_PER_MIN);
+    return `${h}h${String(m).padStart(2, '0')}m`;
+  }
+  const m = Math.max(1, Math.ceil(safe / SECONDS_PER_MIN));
+  return `${m}m`;
+}
+
+const activeBuffs = computed<readonly BuffPill[]>(() => {
+  const s = gameStore.state;
+  const list: BuffPill[] = [];
+  if ((s.luckyEggSecs ?? 0) > 0) {
+    list.push({
+      id: 'exp',
+      icon: '🔥',
+      label: 'EXP ×2',
+      timeLabel: formatShortDuration(s.luckyEggSecs),
+      tone: 'amber'
+    });
+  }
+  if ((s.shinyBoostSecs ?? 0) > 0) {
+    list.push({
+      id: 'shiny',
+      icon: '✨',
+      label: 'Shiny',
+      timeLabel: formatShortDuration(s.shinyBoostSecs),
+      tone: 'sky'
+    });
+  }
+  if ((s.amuletCoinSecs ?? 0) > 0) {
+    list.push({
+      id: 'money',
+      icon: '💰',
+      label: '₽ ×2',
+      timeLabel: formatShortDuration(s.amuletCoinSecs),
+      tone: 'emerald'
+    });
+  }
+  if ((s.fishingRodSecs ?? 0) > 0) {
+    list.push({
+      id: 'fishing',
+      icon: '🎣',
+      label: 'Pesca',
+      timeLabel: formatShortDuration(s.fishingRodSecs),
+      tone: 'sky'
+    });
+  }
+  if ((s.repelSecs ?? 0) > 0) {
+    list.push({
+      id: 'repel',
+      icon: '🛡️',
+      label: 'Repel',
+      timeLabel: formatShortDuration(s.repelSecs),
+      tone: 'amber'
+    });
+  }
+  return list;
+});
+
+const dayPhaseEmoji = computed(() => DAY_PHASE_EMOJI[getDayCycle()] ?? '☀️');
+
+const currentLocationLabel = computed(() => {
+  const raw = mapStore.currentMap ?? gameStore.state.map?.currentMap ?? 'pallet_town';
+  return raw
+    .replaceAll('_', ' ')
+    .replace(/\b\w/g, (ch) => ch.toUpperCase());
+});
+
+const factionLabel = computed(() => {
+  if (gameStore.state.faction === 'union') return 'Unión';
+  if (gameStore.state.faction === 'poder') return 'Poder';
+  return null;
+});
+
+const teamSlots = computed<readonly TeamRailSlot[]>(() => {
+  const team = (gameStore.state.team ?? []) as (Pokemon | null)[];
+  const slots: TeamRailSlot[] = [];
+  for (let i = 0; i < MAX_TEAM_SLOTS; i++) {
+    const mon = team[i];
+    if (!mon) {
+      slots.push({
+        index: i,
+        occupied: false,
+        name: 'Ranura vacía',
+        level: 0,
+        hpPct: 0,
+        fainted: false,
+        spriteUrl: '',
+        hpTone: 'high'
+      });
+      continue;
+    }
+    const maxHp = Math.max(1, mon.maxHp ?? 1);
+    const hp = Math.max(0, mon.hp ?? 0);
+    const hpPct = Math.min(100, Math.round((hp / maxHp) * 100));
+    const fainted = hp <= 0;
+    const hpTone = hpPct > HP_PCT_HIGH ? 'high' : hpPct > HP_PCT_LOW ? 'mid' : 'low';
+    slots.push({
+      index: i,
+      occupied: true,
+      name: mon.name ?? mon.id,
+      level: mon.level ?? 1,
+      hpPct,
+      fainted,
+      spriteUrl: getAssetUrl(ASSET_TYPES.POKEMON, mon.id, { shiny: Boolean(mon.isShiny) }),
+      hpTone
+    });
+  }
+  return slots;
+});
+
+const eggSummary = computed(() => {
+  const eggs = gameStore.state.eggs ?? [];
+  const count = eggs.length;
+  if (count === 0) {
+    return { count: 0, ready: false, pct: 0 };
+  }
+  let ready = false;
+  let bestPct = 0;
+  for (const egg of eggs) {
+    const total = Math.max(1, egg.totalSteps ?? 1);
+    const cur = Math.max(0, egg.steps ?? 0);
+    const pct = Math.min(100, Math.round(((total - cur) / total) * 100));
+    if (cur <= 0 || pct >= 100) ready = true;
+    if (pct > bestPct) bestPct = pct;
+  }
+  return { count, ready, pct: ready ? 100 : bestPct };
+});
+
+const moneyFormatted = computed(() => (gameStore.state.money ?? 0).toLocaleString('es-AR'));
+const battleCoinsFormatted = computed(() =>
+  (gameStore.state.battleCoins ?? 0).toLocaleString('es-AR')
+);
+
+const toast = computed(() => activeKantoQuestToast.value);
+
+function toggleMission(): void {
+  isMissionOpen.value = !isMissionOpen.value;
+  if (isMissionOpen.value) {
+    isBuffsOpen.value = false;
+  }
+}
+
+function toggleBuffs(): void {
+  isBuffsOpen.value = !isBuffsOpen.value;
+  if (isBuffsOpen.value) {
+    isMissionOpen.value = false;
+  }
+}
+
+type MmoMenuTabId = 'home' | 'map' | 'box' | 'pokedex' | 'gyms';
+type MmoMenuModalName =
+  | 'Inventory'
+  | 'Daycare'
+  | 'TeamManagement'
+  | 'IndigoPlateau'
+  | 'Shop'
+  | 'GlobalMarket'
+  | 'SocialCenter'
+  | 'Arena'
+  | 'FactionWar';
+
+function openTab(tab: MmoMenuTabId): void {
+  isMenuOpen.value = false;
+  uiStore.activeTab = tab;
+}
+
+function openModal(name: MmoMenuModalName): void {
+  isMenuOpen.value = false;
+  modalStore.open(name);
+}
+
+function openGlobalChat(): void {
+  isMenuOpen.value = false;
+  uiStore.isChatOpen = !uiStore.isChatOpen;
+}
+
+function openProfile(): void {
+  isMenuOpen.value = false;
+  uiStore.toggleProfile();
+}
+
+function openSettings(): void {
+  isMenuOpen.value = false;
+  uiStore.toggleSettings();
+}
+
+function openLibrary(): void {
+  isMenuOpen.value = false;
+  uiStore.toggleLibrary();
+}
+
+watch(toast, (next) => {
+  if (dismissTween) {
+    dismissTween.kill();
+    dismissTween = null;
+  }
+  if (!next) return;
+  const currentId = next.id;
+  dismissTween = gsap.delayedCall(TOAST_AUTO_DISMISS_SEC, () => {
+    clearKantoQuestToast(currentId);
+  });
+});
+
+onUnmounted(() => {
+  if (dismissTween) {
+    dismissTween.kill();
+    dismissTween = null;
+  }
+});
+</script>
+
+<template>
+  <div class="kanto-mmo-hud-root">
+    <!-- Top-Left: Collapsible Next Mission Pill (no spoilers) -->
+    <div class="mmo-mission-wrap">
+      <button
+        id="btn-kanto-quest-log"
+        type="button"
+        class="mmo-mission-trigger"
+        :class="{ 'is-ready': nextQuest?.ready }"
+        aria-label="Misión actual de Kanto"
+        @click.stop="toggleMission"
+      >
+        <span class="emoji">📜</span>
+        <span class="mmo-mission-title">{{
+          nextQuest ? nextQuest.title : `Kanto ${completedCount}/${totalQuestCount}`
+        }}</span>
+        <span class="mmo-mission-count">{{ completedCount }}/{{ totalQuestCount }}</span>
+        <span class="mmo-mission-arrow">{{ isMissionOpen ? '▾' : '▸' }}</span>
+      </button>
+
+      <section
+        v-if="isMissionOpen"
+        id="kanto-quest-log-panel"
+        class="mmo-mission-body"
+        aria-label="Detalle de siguiente misión"
+      >
+        <template v-if="nextQuest">
+          <div class="mmo-mission-head">
+            <span class="mmo-mission-giver">📍 {{ nextQuest.giverLabel }}</span>
+            <span v-if="nextQuest.ready" class="mmo-badge-ready">¡Lista!</span>
+          </div>
+          <p class="mmo-mission-desc">
+            {{ nextQuest.ready ? nextQuest.description : nextQuest.missingHint }}
+          </p>
+        </template>
+        <p v-else class="mmo-mission-desc">
+          🏆 ¡Completaste las {{ totalQuestCount }} misiones de Kanto!
+        </p>
+
+        <div v-if="ownedBadges.length > 0" class="mmo-owned-bar">
+          <span
+            v-for="badge in ownedBadges"
+            :key="badge.id"
+            class="mmo-owned-pill"
+            :class="badge.isHm ? 'is-hm' : 'is-key'"
+          >
+            {{ badge.label }}
+          </span>
+        </div>
+      </section>
+    </div>
+
+    <!-- Top-Right: Route Chip + Active Buffs -->
+    <div class="mmo-top-right-wrap">
+      <button
+        id="btn-mmo-route-chip"
+        type="button"
+        class="mmo-route-chip"
+        aria-label="Ubicación actual"
+        @click.stop="openTab('map')"
+      >
+        <span class="emoji">📍</span>
+        <span class="mmo-route-name">{{ currentLocationLabel }}</span>
+        <span class="mmo-chip-sep">·</span>
+        <span class="emoji">{{ dayPhaseEmoji }}</span>
+        <template v-if="factionLabel">
+          <span class="mmo-chip-sep">·</span>
+          <span class="mmo-faction-text">{{ factionLabel }}</span>
+        </template>
+      </button>
+
+      <!-- Desktop Buff Pills -->
+      <div v-if="activeBuffs.length > 0" class="mmo-buffs-desktop">
+        <span
+          v-for="buff in activeBuffs"
+          :key="buff.id"
+          class="mmo-buff-pill"
+          :class="`is-${buff.tone}`"
+        >
+          <span class="emoji">{{ buff.icon }}</span>
+          <span>{{ buff.label }} · {{ buff.timeLabel }}</span>
+        </span>
+      </div>
+
+      <!-- Mobile Compact Buff Dropdown -->
+      <div v-if="activeBuffs.length > 0" class="mmo-buffs-mobile">
+        <button
+          id="btn-mmo-buffs-toggle"
+          type="button"
+          class="mmo-buffs-toggle"
+          aria-label="Eventos y buffs activos"
+          @click.stop="toggleBuffs"
+        >
+          <span v-for="buff in activeBuffs.slice(0, 3)" :key="buff.id" class="mmo-buff-mini">
+            {{ buff.icon }}{{ buff.timeLabel }}
+          </span>
+          <span>{{ isBuffsOpen ? '▴' : '▾' }}</span>
+        </button>
+
+        <div v-if="isBuffsOpen" class="mmo-buffs-dropdown">
+          <div class="mmo-buffs-dd-title">⚡ Activos ({{ activeBuffs.length }})</div>
+          <div v-for="buff in activeBuffs" :key="buff.id" class="mmo-buffs-dd-row">
+            <span>{{ buff.icon }} {{ buff.label }}</span>
+            <span class="mmo-buffs-dd-time">{{ buff.timeLabel }}</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Left Edge: Vertical 6-Slot Team Rail -->
+    <aside id="kanto-team-rail" class="mmo-team-rail" aria-label="Equipo Pokémon">
+      <button
+        v-for="slot in teamSlots"
+        :key="slot.index"
+        :id="`btn-team-rail-${slot.index}`"
+        type="button"
+        class="mmo-team-slot"
+        :class="{ 'is-empty': !slot.occupied, 'is-fainted': slot.fainted }"
+        :title="slot.occupied ? `${slot.name} Nv.${slot.level} (${slot.hpPct}% HP)` : 'Ranura vacía'"
+        @click.stop="openModal('TeamManagement')"
+      >
+        <span class="mmo-slot-num">{{ slot.index + 1 }}</span>
+        <img
+          v-if="slot.occupied"
+          :src="slot.spriteUrl"
+          :alt="slot.name"
+          class="mmo-slot-sprite"
+        />
+        <span v-else class="mmo-slot-empty-dot">—</span>
+        <span v-if="slot.occupied" class="mmo-slot-lv">Nv.{{ slot.level }}</span>
+        <div v-if="slot.occupied" class="mmo-slot-hp-track">
+          <div
+            class="mmo-slot-hp-fill"
+            :class="`is-${slot.hpTone}`"
+            :style="{ width: `${slot.hpPct}%` }"
+          />
+        </div>
+      </button>
+    </aside>
+
+    <!-- Bottom-Left: Chat + Circular Menu Button + Drawer + Eggs Pill -->
+    <div class="mmo-bottom-left-cluster">
+      <div class="mmo-left-stack">
+        <button
+          id="btn-mmo-chat"
+          type="button"
+          class="mmo-chat-circle"
+          aria-label="Abrir chat global"
+          @click.stop="openGlobalChat"
+        >
+          <span class="emoji">💬</span>
+        </button>
+
+        <div class="mmo-menu-anchor">
+          <nav
+            v-if="isMenuOpen"
+            id="kanto-mmo-menu-drawer"
+            class="mmo-menu-drawer"
+            aria-label="Menú principal"
+          >
+            <div class="mmo-menu-profile">
+              <span class="mmo-menu-trainer">🧢 {{ gameStore.state.trainer || 'Entrenador' }}</span>
+              <span class="mmo-menu-currencies">₽{{ moneyFormatted }} · {{ battleCoinsFormatted }} BC</span>
+            </div>
+
+            <button id="btn-mmo-menu-home" type="button" class="mmo-menu-item" @click.stop="openTab('home')">
+              <span>🏠 Inicio</span>
+              <span class="mmo-menu-hint">🏆 {{ gameStore.state.badges ?? 0 }}/8</span>
+            </button>
+            <button id="btn-mmo-menu-team" type="button" class="mmo-menu-item" @click.stop="openModal('TeamManagement')">
+              <span>⚡ Equipo</span>
+              <span class="mmo-menu-hint">E</span>
+            </button>
+            <button id="btn-mmo-menu-bag" type="button" class="mmo-menu-item" @click.stop="openModal('Inventory')">
+              <span>🎒 Mochila</span>
+              <span class="mmo-menu-hint">B</span>
+            </button>
+            <button id="btn-mmo-menu-box" type="button" class="mmo-menu-item" @click.stop="openTab('box')">
+              <span>💻 Caja PC</span>
+              <span class="mmo-menu-hint">2</span>
+            </button>
+            <button id="btn-mmo-menu-pokedex" type="button" class="mmo-menu-item" @click.stop="openTab('pokedex')">
+              <span>📖 Pokédex</span>
+              <span class="mmo-menu-hint">6</span>
+            </button>
+            <button id="btn-mmo-menu-shop" type="button" class="mmo-menu-item" @click.stop="openModal('Shop')">
+              <span>🛒 Tienda</span>
+              <span class="mmo-menu-hint">4</span>
+            </button>
+            <button id="btn-mmo-menu-market" type="button" class="mmo-menu-item" @click.stop="openModal('GlobalMarket')">
+              <span>🌎 Market Global</span>
+            </button>
+            <button id="btn-mmo-menu-gyms" type="button" class="mmo-menu-item" @click.stop="openTab('gyms')">
+              <span>🏆 Gimnasios</span>
+            </button>
+            <button id="btn-mmo-menu-league" type="button" class="mmo-menu-item" @click.stop="openModal('IndigoPlateau')">
+              <span>👑 Liga Pokémon</span>
+            </button>
+            <button id="btn-mmo-menu-daycare" type="button" class="mmo-menu-item" @click.stop="openModal('Daycare')">
+              <span>🥚 Guardería</span>
+              <span class="mmo-menu-hint">5</span>
+            </button>
+            <button id="btn-mmo-menu-social" type="button" class="mmo-menu-item" @click.stop="openModal('SocialCenter')">
+              <span>🤝 Amigos</span>
+            </button>
+            <button id="btn-mmo-menu-arena" type="button" class="mmo-menu-item" @click.stop="openModal('Arena')">
+              <span>🏟️ Coliseo</span>
+            </button>
+            <button id="btn-mmo-menu-war" type="button" class="mmo-menu-item" @click.stop="openModal('FactionWar')">
+              <span>⚔️ Dominancia</span>
+            </button>
+            <div class="mmo-menu-divider" />
+            <button id="btn-mmo-menu-library" type="button" class="mmo-menu-item" @click.stop="openLibrary">
+              <span>📘 Biblioteca</span>
+            </button>
+            <button id="btn-mmo-menu-profile" type="button" class="mmo-menu-item" @click.stop="openProfile">
+              <span>👤 Perfil</span>
+            </button>
+            <button id="btn-mmo-menu-settings" type="button" class="mmo-menu-item" @click.stop="openSettings">
+              <span>⚙️ Ajustes</span>
+            </button>
+          </nav>
+
+          <button
+            id="btn-kanto-mmo-menu"
+            type="button"
+            class="mmo-menu-circle"
+            aria-label="Abrir menú principal"
+            @click.stop="isMenuOpen = !isMenuOpen"
+          >
+            <span class="mmo-menu-icon">{{ isMenuOpen ? '✕' : '☰' }}</span>
+            <span class="mmo-menu-label">Menú</span>
+          </button>
+        </div>
+      </div>
+
+      <button
+        v-if="eggSummary.count > 0"
+        id="btn-mmo-eggs-pill"
+        type="button"
+        class="mmo-eggs-pill"
+        :class="{ 'is-ready': eggSummary.ready }"
+        aria-label="Abrir incubadora de huevos"
+        @click.stop="openModal('Daycare')"
+      >
+        <span class="emoji">🥚</span>
+        <span class="mmo-eggs-count">{{ eggSummary.count }}</span>
+        <div v-if="!eggSummary.ready" class="mmo-eggs-bar">
+          <div class="mmo-eggs-fill" :style="{ width: `${eggSummary.pct}%` }" />
+        </div>
+        <span class="mmo-eggs-pct">{{ eggSummary.ready ? '¡LISTO!' : `${eggSummary.pct}%` }}</span>
+      </button>
+    </div>
+
+    <!-- Reward / Mission Completed Popup -->
+    <section
+      v-if="toast"
+      id="kanto-quest-toast"
+      class="mmo-quest-toast"
+      aria-label="Notificación de misión"
+    >
+      <span class="emoji mmo-toast-icon">{{ toast.kind === 'quest_completed' ? '🎉' : '🎁' }}</span>
+      <div class="mmo-toast-body">
+        <strong class="mmo-toast-title">{{ toast.title }}</strong>
+        <span class="mmo-toast-sub">{{ toast.subtitle }}</span>
+      </div>
+      <button
+        type="button"
+        class="mmo-toast-close"
+        aria-label="Cerrar aviso"
+        @click.stop="clearKantoQuestToast(toast.id)"
+      >
+        ✕
+      </button>
+    </section>
+  </div>
+</template>
+
+<style scoped lang="scss">
+.kanto-mmo-hud-root {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  z-index: 42;
+}
+
+/* --- Top-Left: Mission Pill --- */
+.mmo-mission-wrap {
+  pointer-events: auto;
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  max-width: min(230px, 56vw);
+  border: 1px solid Rgb(250 204 21 / 55%);
+  border-radius: 10px;
+  background: Rgb(15 23 42 / 92%);
+  color: var(--white, #fff);
+  box-shadow: 0 6px 18px Rgb(0 0 0 / 45%);
+  overflow: hidden;
+}
+
+.mmo-mission-trigger {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font-size: 0.75rem;
+  font-weight: 800;
+  cursor: pointer;
+
+  &.is-ready .mmo-mission-title {
+    color: var(--emerald-300, #6ee7b7);
+  }
+}
+
+.mmo-mission-title {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: left;
+}
+
+.mmo-mission-count {
+  color: var(--amber-300, #fcd34d);
+  font-size: 0.68rem;
+}
+
+.mmo-mission-arrow {
+  color: var(--gray, #94a3b8);
+  font-size: 0.72rem;
+}
+
+.mmo-mission-body {
+  padding: 7px 10px 9px;
+  border-top: 1px solid Rgb(255 255 255 / 12%);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.mmo-mission-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.mmo-mission-giver {
+  font-size: 0.67rem;
+  color: var(--amber-300, #fcd34d);
+  font-weight: 700;
+}
+
+.mmo-badge-ready {
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--emerald-500, #10b981);
+  color: #020617;
+  font-size: 0.6rem;
+  font-weight: 900;
+}
+
+.mmo-mission-desc {
+  margin: 0;
+  font-size: 0.71rem;
+  line-height: 1.3;
+  color: var(--slate-200, #e2e8f0);
+}
+
+.mmo-owned-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.mmo-owned-pill {
+  padding: 2px 6px;
+  border-radius: 999px;
+  font-size: 0.62rem;
+  font-weight: 800;
+
+  &.is-hm {
+    background: #0369a1;
+    color: #fff;
+  }
+
+  &.is-key {
+    background: #b45309;
+    color: #fef3c7;
+  }
+}
+
+/* --- Top-Right: Route Chip + Buffs --- */
+.mmo-top-right-wrap {
+  pointer-events: auto;
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+}
+
+.mmo-route-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 11px;
+  border: 1px solid Rgb(148 163 184 / 45%);
+  border-radius: 999px;
+  background: Rgb(15 23 42 / 92%);
+  color: var(--white, #fff);
+  font-size: 0.74rem;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow: 0 4px 14px Rgb(0 0 0 / 45%);
+}
+
+.mmo-chip-sep {
+  color: var(--gray, #94a3b8);
+}
+
+.mmo-faction-text {
+  color: #38bdf8;
+  font-weight: 800;
+}
+
+.mmo-buffs-desktop {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 4px;
+}
+
+.mmo-buff-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  font-size: 0.66rem;
+  font-weight: 700;
+  background: Rgb(15 23 42 / 90%);
+  border: 1px solid Rgb(255 255 255 / 20%);
+
+  &.is-amber {
+    color: #fde68a;
+    border-color: Rgb(251 191 36 / 55%);
+  }
+
+  &.is-sky {
+    color: #bae6fd;
+    border-color: Rgb(56 189 248 / 55%);
+  }
+
+  &.is-emerald {
+    color: #a7f3d0;
+    border-color: Rgb(52 211 153 / 55%);
+  }
+}
+
+.mmo-buffs-mobile {
+  display: none;
+  flex-direction: column;
+  align-items: flex-end;
+}
+
+.mmo-buffs-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 9px;
+  border-radius: 999px;
+  border: 1px solid Rgb(251 191 36 / 55%);
+  background: Rgb(15 23 42 / 92%);
+  color: var(--white, #fff);
+  font-size: 0.66rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.mmo-buffs-dropdown {
+  margin-top: 4px;
+  min-width: 185px;
+  padding: 8px;
+  border-radius: 10px;
+  border: 1px solid Rgb(148 163 184 / 45%);
+  background: Rgb(15 23 42 / 96%);
+  color: var(--white, #fff);
+  box-shadow: 0 10px 24px Rgb(0 0 0 / 55%);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.7rem;
+}
+
+.mmo-buffs-dd-title {
+  font-weight: 800;
+  border-bottom: 1px solid Rgb(255 255 255 / 12%);
+  padding-bottom: 3px;
+}
+
+.mmo-buffs-dd-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.mmo-buffs-dd-time {
+  color: var(--gray, #94a3b8);
+}
+
+/* --- Left Edge: Vertical 6-Slot Team Rail --- */
+.mmo-team-rail {
+  pointer-events: auto;
+  position: absolute;
+  top: 56px;
+  left: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.mmo-team-slot {
+  position: relative;
+  width: 48px;
+  min-height: 52px;
+  padding: 3px 4px 4px;
+  border: 1px solid Rgb(148 163 184 / 40%);
+  border-radius: 8px;
+  background: Rgb(15 23 42 / 88%);
+  color: var(--white, #fff);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: 0 4px 10px Rgb(0 0 0 / 35%);
+
+  &:hover {
+    border-color: var(--amber-300, #fcd34d);
+  }
+
+  &.is-empty {
+    opacity: 0.45;
+  }
+
+  &.is-fainted {
+    opacity: 0.6;
+    border-color: Rgb(244 63 94 / 55%);
+  }
+}
+
+.mmo-slot-num {
+  position: absolute;
+  top: 1px;
+  left: 4px;
+  font-size: 0.52rem;
+  font-weight: 800;
+  color: var(--gray, #94a3b8);
+}
+
+.mmo-slot-sprite {
+  width: 28px;
+  height: 28px;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+
+.mmo-slot-empty-dot {
+  font-size: 0.8rem;
+  color: var(--gray, #94a3b8);
+}
+
+.mmo-slot-lv {
+  font-size: 0.58rem;
+  font-weight: 800;
+  line-height: 1.1;
+}
+
+.mmo-slot-hp-track {
+  width: 100%;
+  height: 4px;
+  margin-top: 2px;
+  border-radius: 999px;
+  background: Rgb(51 65 85 / 90%);
+  overflow: hidden;
+}
+
+.mmo-slot-hp-fill {
+  height: 100%;
+  border-radius: 999px;
+
+  &.is-high {
+    background: #34d399;
+  }
+
+  &.is-mid {
+    background: #fbbf24;
+  }
+
+  &.is-low {
+    background: #f43f5e;
+  }
+}
+
+/* --- Bottom-Left: Chat + Circular Menu + Eggs Pill --- */
+.mmo-bottom-left-cluster {
+  pointer-events: auto;
+  position: absolute;
+  bottom: 12px;
+  left: 12px;
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.mmo-left-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.mmo-chat-circle {
+  width: 40px;
+  height: 40px;
+  border-radius: 999px;
+  border: 1px solid Rgb(148 163 184 / 45%);
+  background: Rgb(15 23 42 / 92%);
+  color: var(--white, #fff);
+  font-size: 1rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: 0 6px 16px Rgb(0 0 0 / 45%);
+}
+
+.mmo-menu-anchor {
+  position: relative;
+}
+
+.mmo-menu-circle {
+  width: 52px;
+  height: 52px;
+  border-radius: 999px;
+  border: 2px solid Rgb(255 255 255 / 35%);
+  background: #f59e0b;
+  color: #020617;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: 0 8px 20px Rgb(0 0 0 / 55%);
+}
+
+.mmo-menu-icon {
+  font-size: 1rem;
+  font-weight: 900;
+  line-height: 1;
+}
+
+.mmo-menu-label {
+  font-size: 0.62rem;
+  font-weight: 900;
+  line-height: 1.15;
+}
+
+.mmo-menu-drawer {
+  position: absolute;
+  bottom: 60px;
+  left: 0;
+  z-index: 60;
+  min-width: 220px;
+  max-height: calc(100dvh - 100px);
+  overflow-y: auto;
+  padding: 6px 8px;
+  border-radius: 14px;
+  border: 1px solid Rgb(250 204 21 / 50%);
+  background: Rgb(15 23 42 / 96%);
+  color: var(--white, #fff);
+  box-shadow: 0 14px 32px Rgb(0 0 0 / 65%);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.mmo-menu-profile {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  margin-bottom: 4px;
+  border-radius: 8px;
+  background: #1e293b;
+  font-size: 0.7rem;
+}
+
+.mmo-menu-trainer {
+  font-weight: 800;
+}
+
+.mmo-menu-currencies {
+  color: var(--amber-300, #fcd34d);
+  font-weight: 700;
+}
+
+.mmo-menu-item {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 4px 9px;
+  border: none;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--white, #fff);
+  font-size: 0.72rem;
+  font-weight: 700;
+  cursor: pointer;
+
+  &:hover {
+    background: #1e293b;
+  }
+}
+
+.mmo-menu-hint {
+  color: var(--gray, #94a3b8);
+  font-size: 0.66rem;
+  font-weight: 700;
+}
+
+.mmo-menu-divider {
+  height: 1px;
+  margin: 3px 0;
+  background: Rgb(255 255 255 / 12%);
+}
+
+.mmo-eggs-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 12px;
+  border-radius: 999px;
+  border: 1px solid Rgb(148 163 184 / 45%);
+  background: Rgb(15 23 42 / 92%);
+  color: var(--white, #fff);
+  font-size: 0.74rem;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: 0 6px 16px Rgb(0 0 0 / 45%);
+
+  &.is-ready {
+    border: 2px solid #fbbf24;
+    background: Rgb(120 53 15 / 92%);
+    color: #fde68a;
+  }
+}
+
+.mmo-eggs-bar {
+  width: 44px;
+  height: 6px;
+  border-radius: 999px;
+  background: #334155;
+  overflow: hidden;
+}
+
+.mmo-eggs-fill {
+  height: 100%;
+  background: #fbbf24;
+  border-radius: 999px;
+}
+
+.mmo-eggs-pct {
+  color: #fcd34d;
+  font-size: 0.7rem;
+}
+
+/* --- Toast --- */
+.mmo-quest-toast {
+  pointer-events: auto;
+  position: absolute;
+  top: 14px;
+  left: 50%;
+  transform: Translatex(-50%);
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  border: 2px solid var(--emerald-400, #34d399);
+  border-radius: 14px;
+  background: Rgb(15 23 42 / 96%);
+  color: var(--white, #fff);
+  min-width: 240px;
+  max-width: 90%;
+  box-shadow: 0 10px 26px Rgb(0 0 0 / 60%);
+}
+
+.mmo-toast-icon {
+  font-size: 1.2rem;
+}
+
+.mmo-toast-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1;
+}
+
+.mmo-toast-title {
+  font-size: 0.82rem;
+  color: var(--emerald-300, #6ee7b7);
+}
+
+.mmo-toast-sub {
+  font-size: 0.7rem;
+  color: var(--slate-200, #e2e8f0);
+}
+
+.mmo-toast-close {
+  border: none;
+  background: transparent;
+  color: var(--gray, #94a3b8);
+  cursor: pointer;
+  font-size: 0.9rem;
+}
+
+@media (width <= 640px) {
+  .mmo-mission-wrap {
+    top: 54px;
+    max-width: 56vw;
+  }
+
+  .mmo-top-right-wrap {
+    left: 10px;
+    right: 10px;
+    align-items: center;
+  }
+
+  .mmo-buffs-desktop {
+    display: none;
+  }
+
+  .mmo-buffs-mobile {
+    display: flex;
+    align-self: flex-end;
+    margin-top: 2px;
+  }
+
+  .mmo-team-rail {
+    top: 96px;
+  }
+
+  .mmo-bottom-left-cluster {
+    bottom: 10px;
+    left: 10px;
+    z-index: 46;
+  }
+
+  .mmo-left-stack {
+    flex-direction: row;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .mmo-chat-circle {
+    width: 38px;
+    height: 38px;
+  }
+
+  .mmo-menu-circle {
+    width: 46px;
+    height: 46px;
+  }
+}
+</style>
