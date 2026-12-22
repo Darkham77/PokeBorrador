@@ -7,8 +7,6 @@
     "skipLibCheck": true,
     "types": ["node"],
     "forceConsistentCasingInFileNames": true,
-
-    /* Bundler mode */
     "incremental": true,
     "tsBuildInfoFile": ".tsbuildinfo/tsconfig.app.tsbuildinfo",
     "moduleResolution": "bundler",
@@ -19,8 +17,6 @@
     "composite": false,
     "noEmit": false,
     "jsx": "preserve",
-
-    /* Linting & Strict Mode */
     "strict": true,
     "noImplicitAny": true,
     "strictNullChecks": true,
@@ -36,16 +32,15 @@
     "strictPropertyInitialization": true,
     "allowUnreachableCode": false,
     "allowUnusedLabels": false,
-
-    /* Incremental JS Support */
     "allowJs": false,
     "checkJs": false,
-
     "allowArbitraryExtensions": true,
     "paths": {
       "@/*": ["./src/*"],
       "@/styles/*": ["./src/styles/*"]
-    }
+    },
+    "verbatimModuleSyntax": true,
+    "useUnknownInCatchVariables": true
   },
   "include": ["src/**/*.ts", "src/**/*.tsx", "src/**/*.vue", "ui-demo/**/*.ts", "ui-demo/**/*.vue"]
 }

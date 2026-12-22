@@ -282,7 +282,7 @@ export default defineConfig({
     }
   },
   build: {
-    target: 'esnext',
+    target: 'es2025',
     cssMinify: 'lightningcss',
     cssCodeSplit: true,
     modulePreload: {
