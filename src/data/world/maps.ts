@@ -320,6 +320,11 @@ export const FIRE_RED_MAPS: MapLocation[] = [
       night: [70, 30]
     },
     lv: [3, 5],
+    surf: {
+      pool: ['psyduck', 'poliwag', 'slowpoke', 'poliwhirl', 'golduck'],
+      rates: [30, 30, 20, 15, 5],
+      lv: [15, 30]
+    },
     fishing: {
       pool: ['magikarp', 'goldeen', 'poliwag'],
       rates: [40, 40, 20],
@@ -673,6 +678,11 @@ export const FIRE_RED_MAPS: MapLocation[] = [
       night: [50, 30, 20]
     },
     lv: [10, 14],
+    surf: {
+      pool: ['tentacool', 'psyduck', 'slowpoke', 'magikarp'],
+      rates: [35, 30, 20, 15],
+      lv: [15, 28]
+    },
     archaeology: {
       pool: ['kabuto', 'omanyte'],
       rates: [50, 50],
@@ -766,6 +776,11 @@ export const FIRE_RED_MAPS: MapLocation[] = [
       night: [40, 40, 20]
     },
     lv: [12, 16],
+    surf: {
+      pool: ['tentacool', 'psyduck', 'slowpoke', 'magikarp'],
+      rates: [35, 30, 20, 15],
+      lv: [15, 28]
+    },
     fishing: {
       pool: ['psyduck', 'krabby', 'horsea'],
       rates: [35, 35, 30],
@@ -905,6 +920,11 @@ export const FIRE_RED_MAPS: MapLocation[] = [
       night: [50, 50]
     },
     lv: [12, 16],
+    surf: {
+      pool: ['tentacool', 'psyduck', 'slowpoke', 'magikarp'],
+      rates: [35, 30, 20, 15],
+      lv: [15, 28]
+    },
     weather: {
       rain: {
         visitors: {
@@ -1098,6 +1118,11 @@ export const FIRE_RED_MAPS: MapLocation[] = [
       night: [60, 40]
     },
     lv: [13, 16],
+    surf: {
+      pool: ['psyduck', 'poliwag', 'slowpoke', 'poliwhirl', 'golduck'],
+      rates: [30, 30, 20, 15, 5],
+      lv: [18, 30]
+    },
     fishing: {
       pool: ['slowpoke', 'shellder', 'poliwhirl'],
       rates: [45, 45, 10],
@@ -1225,6 +1250,11 @@ export const FIRE_RED_MAPS: MapLocation[] = [
       night: [90, 10]
     },
     lv: [15, 19],
+    surf: {
+      pool: ['tentacool', 'tentacruel'],
+      rates: [90, 10],
+      lv: [5, 40]
+    },
     weather: {
       storm: {
         visitors: {
@@ -1568,6 +1598,11 @@ export const FIRE_RED_MAPS: MapLocation[] = [
       night: [60, 40]
     },
     lv: [16, 20],
+    surf: {
+      pool: ['tentacool', 'psyduck', 'slowpoke', 'magikarp'],
+      rates: [35, 30, 20, 15],
+      lv: [18, 30]
+    },
     archaeology: {
       pool: ['kabuto', 'omanyte'],
       rates: [50, 50],
@@ -1907,6 +1942,11 @@ export const FIRE_RED_MAPS: MapLocation[] = [
       night: [50, 40, 10]
     },
     lv: [22, 26],
+    surf: {
+      pool: ['tentacool', 'tentacruel'],
+      rates: [90, 10],
+      lv: [5, 40]
+    },
     fishing: {
       pool: ['tentacool', 'seel', 'staryu'],
       rates: [40, 40, 20],
@@ -2034,6 +2074,11 @@ export const FIRE_RED_MAPS: MapLocation[] = [
       night: [60, 40]
     },
     lv: [24, 28],
+    surf: {
+      pool: ['tentacool', 'tentacruel'],
+      rates: [90, 10],
+      lv: [5, 40]
+    },
     weather: {
       sun: {
         visitors: {
@@ -2169,6 +2214,11 @@ export const FIRE_RED_MAPS: MapLocation[] = [
       night: [30, 30, 20, 20]
     },
     lv: [25, 35],
+    surf: {
+      pool: ['psyduck', 'slowpoke'],
+      rates: [60, 40],
+      lv: [20, 35]
+    },
     fishing: {
       pool: ['seaking', 'dratini', 'dragonair'],
       rates: [90, 8, 2],
@@ -2349,6 +2399,11 @@ export const FIRE_RED_MAPS: MapLocation[] = [
       night: [50, 30, 20]
     },
     lv: [30, 40],
+    surf: {
+      pool: ['seel', 'dewgong', 'psyduck', 'slowpoke', 'horsea', 'tentacool'],
+      rates: [25, 10, 20, 20, 15, 10],
+      lv: [25, 38]
+    },
     fishing: {
       pool: ['shellder', 'dewgong', 'tentacruel'],
       rates: [50, 25, 25],
@@ -2523,6 +2578,11 @@ export const FIRE_RED_MAPS: MapLocation[] = [
       night: [50, 50]
     },
     lv: [40, 45],
+    surf: {
+      pool: ['psyduck', 'poliwag', 'slowpoke', 'poliwhirl', 'golduck'],
+      rates: [25, 25, 20, 20, 10],
+      lv: [25, 40]
+    },
     archaeology: {
       pool: ['kabuto', 'omanyte', 'aerodactyl'],
       rates: [40, 40, 20],
@@ -2743,6 +2803,11 @@ export const FIRE_RED_MAPS: MapLocation[] = [
       night: [40, 40, 20]
     },
     lv: [50, 65],
+    surf: {
+      pool: ['psyduck', 'golduck', 'slowpoke', 'slowbro'],
+      rates: [30, 20, 30, 20],
+      lv: [35, 55]
+    },
     fishing: {
       pool: ['golduck', 'poliwhirl', 'gyarados'],
       rates: [50, 40, 10],
@@ -2802,6 +2867,257 @@ export const FIRE_RED_MAPS: MapLocation[] = [
     supportedCycles: ['day'],
     fixedCycle: 'day',
     lv: [1, 100]
+  },
+  {
+    id: 'route7',
+    name: 'Ruta 7',
+    icon: '🌿',
+    badges: 3,
+    desc: 'Ciudad Azulona - Ciudad Azafrán.',
+    isPlains: true,
+    visibleInWorldMap: false,
+    wild: {
+      morning: ['meowth', 'pidgey', 'growlithe', 'vulpix', 'oddish', 'bellsprout'],
+      day: ['meowth', 'pidgey', 'growlithe', 'vulpix', 'oddish', 'bellsprout'],
+      dusk: ['meowth', 'vulpix', 'growlithe', 'pidgey', 'oddish', 'bellsprout'],
+      night: ['meowth', 'vulpix', 'growlithe', 'pidgey', 'oddish', 'bellsprout']
+    },
+    rates: {
+      morning: [35, 25, 10, 10, 10, 10],
+      day: [35, 25, 10, 10, 10, 10],
+      dusk: [40, 15, 15, 10, 10, 10],
+      night: [40, 15, 15, 10, 10, 10]
+    },
+    lv: [17, 20],
+    weather: {
+      sun: { visitors: { vulpix: 50, growlithe: 50 } },
+      fog: { visitors: { gastly: 60, abra: 40 } },
+      rain: { visitors: { oddish: 50, bellsprout: 50 } }
+    }
+  },
+  {
+    id: 'route14',
+    name: 'Ruta 14',
+    icon: '🌿',
+    badges: 4,
+    desc: 'Ruta 13 - Ruta 15.',
+    isPlains: true,
+    visibleInWorldMap: false,
+    wild: {
+      morning: ['oddish', 'gloom', 'bellsprout', 'weepinbell', 'venonat', 'pidgey', 'pidgeotto', 'ditto'],
+      day: ['oddish', 'gloom', 'bellsprout', 'weepinbell', 'venonat', 'pidgey', 'pidgeotto', 'ditto'],
+      dusk: ['venonat', 'venomoth', 'gloom', 'weepinbell', 'ditto'],
+      night: ['venonat', 'venomoth', 'gloom', 'weepinbell', 'ditto']
+    },
+    rates: {
+      morning: [18, 8, 18, 8, 23, 10, 5, 10],
+      day: [18, 8, 18, 8, 23, 10, 5, 10],
+      dusk: [35, 15, 20, 20, 10],
+      night: [35, 15, 20, 20, 10]
+    },
+    lv: [23, 30],
+    weather: {
+      rain: { visitors: { slowpoke: 100 } },
+      fog: { visitors: { haunter: 100 } },
+      wind: { visitors: { pidgeotto: 70, scyther: 30 } }
+    }
+  },
+  {
+    id: 'route15',
+    name: 'Ruta 15',
+    icon: '🌿',
+    badges: 4,
+    desc: 'Ruta 14 - Ciudad Fucsia.',
+    isPlains: true,
+    visibleInWorldMap: false,
+    wild: {
+      morning: ['oddish', 'gloom', 'bellsprout', 'weepinbell', 'venonat', 'pidgey', 'pidgeotto', 'ditto'],
+      day: ['oddish', 'gloom', 'bellsprout', 'weepinbell', 'venonat', 'pidgey', 'pidgeotto', 'ditto'],
+      dusk: ['venonat', 'venomoth', 'gloom', 'weepinbell', 'ditto'],
+      night: ['venonat', 'venomoth', 'gloom', 'weepinbell', 'ditto']
+    },
+    rates: {
+      morning: [18, 8, 18, 8, 23, 10, 5, 10],
+      day: [18, 8, 18, 8, 23, 10, 5, 10],
+      dusk: [35, 15, 20, 20, 10],
+      night: [35, 15, 20, 20, 10]
+    },
+    lv: [22, 30],
+    weather: {
+      rain: { visitors: { gloom: 100 } },
+      sun: { visitors: { tangela: 60, pinsir: 40 } }
+    }
+  },
+  {
+    id: 'route16',
+    name: 'Ruta 16',
+    icon: '🚴',
+    badges: 4,
+    desc: 'Ciudad Azulona - Camino de Bicis.',
+    isPlains: true,
+    visibleInWorldMap: false,
+    wild: {
+      morning: ['spearow', 'rattata', 'raticate', 'doduo'],
+      day: ['spearow', 'rattata', 'raticate', 'doduo'],
+      dusk: ['raticate', 'rattata', 'spearow', 'doduo'],
+      night: ['raticate', 'rattata', 'spearow', 'doduo']
+    },
+    rates: {
+      morning: [30, 30, 5, 35],
+      day: [30, 30, 5, 35],
+      dusk: [25, 35, 25, 15],
+      night: [25, 35, 25, 15]
+    },
+    lv: [18, 22],
+    weather: {
+      wind: { visitors: { dodrio: 50, fearow: 50 } },
+      fog: { visitors: { koffing: 60, gastly: 40 } }
+    }
+  },
+  {
+    id: 'route17',
+    name: 'Ruta 17',
+    icon: '🚴',
+    badges: 4,
+    desc: 'Camino de Bicis.',
+    isPlains: true,
+    visibleInWorldMap: false,
+    wild: {
+      morning: ['doduo', 'dodrio', 'spearow', 'fearow', 'rattata', 'raticate'],
+      day: ['doduo', 'dodrio', 'spearow', 'fearow', 'rattata', 'raticate'],
+      dusk: ['raticate', 'fearow', 'doduo', 'spearow'],
+      night: ['raticate', 'fearow', 'doduo', 'spearow']
+    },
+    rates: {
+      morning: [35, 5, 25, 5, 10, 20],
+      day: [35, 5, 25, 5, 10, 20],
+      dusk: [35, 20, 25, 20],
+      night: [35, 20, 25, 20]
+    },
+    lv: [20, 29],
+    weather: {
+      wind: { visitors: { fearow: 50, dodrio: 50 } },
+      fog: { visitors: { weezing: 100 } }
+    }
+  },
+  {
+    id: 'route18',
+    name: 'Ruta 18',
+    icon: '🚴',
+    badges: 4,
+    desc: 'Camino de Bicis - Ciudad Fucsia.',
+    isPlains: true,
+    visibleInWorldMap: false,
+    wild: {
+      morning: ['spearow', 'fearow', 'doduo', 'rattata', 'raticate'],
+      day: ['spearow', 'fearow', 'doduo', 'rattata', 'raticate'],
+      dusk: ['raticate', 'fearow', 'rattata', 'spearow'],
+      night: ['raticate', 'fearow', 'rattata', 'spearow']
+    },
+    rates: {
+      morning: [25, 15, 35, 15, 10],
+      day: [25, 15, 35, 15, 10],
+      dusk: [30, 25, 25, 20],
+      night: [30, 25, 25, 20]
+    },
+    lv: [20, 27],
+    surf: {
+      pool: ['tentacool', 'tentacruel'],
+      rates: [90, 10],
+      lv: [5, 35]
+    },
+    fishing: {
+      pool: ['magikarp', 'krabby', 'horsea', 'gyarados'],
+      rates: [45, 30, 20, 5],
+      lv: [15, 30]
+    },
+    weather: {
+      wind: { visitors: { dodrio: 100 } },
+      rain: { visitors: { psyduck: 100 } }
+    }
+  },
+  {
+    id: 'route19',
+    name: 'Ruta 19',
+    icon: '🌊',
+    badges: 5,
+    desc: 'Ciudad Fucsia - Islas Espuma.',
+    isCoastal: true,
+    visibleInWorldMap: false,
+    lv: [5, 40],
+    surf: {
+      pool: ['tentacool', 'tentacruel'],
+      rates: [90, 10],
+      lv: [5, 40]
+    },
+    fishing: {
+      pool: ['magikarp', 'horsea', 'krabby', 'staryu', 'shellder', 'gyarados'],
+      rates: [30, 25, 20, 10, 10, 5],
+      lv: [15, 35]
+    },
+    weather: {
+      thunderstorm: { fishingVisitors: { gyarados: 60, starmie: 40 } },
+      coldwave: { fishingVisitors: { seel: 50, shellder: 50 } }
+    }
+  },
+  {
+    id: 'route20',
+    name: 'Ruta 20',
+    icon: '🌊',
+    badges: 6,
+    desc: 'Islas Espuma - Isla Canela.',
+    isCoastal: true,
+    visibleInWorldMap: false,
+    lv: [5, 40],
+    surf: {
+      pool: ['tentacool', 'tentacruel'],
+      rates: [90, 10],
+      lv: [5, 40]
+    },
+    fishing: {
+      pool: ['magikarp', 'horsea', 'krabby', 'staryu', 'shellder', 'gyarados', 'seadra'],
+      rates: [25, 25, 15, 12, 12, 6, 5],
+      lv: [15, 35]
+    },
+    weather: {
+      coldwave: { fishingVisitors: { seel: 40, dewgong: 40, lapras: 20 } }
+    }
+  },
+  {
+    id: 'route21',
+    name: 'Ruta 21',
+    icon: '🌊',
+    badges: 7,
+    desc: 'Isla Canela - Pueblo Paleta.',
+    isCoastal: true,
+    visibleInWorldMap: false,
+    wild: {
+      morning: ['tangela'],
+      day: ['tangela'],
+      dusk: ['tangela'],
+      night: ['tangela']
+    },
+    rates: {
+      morning: [100],
+      day: [100],
+      dusk: [100],
+      night: [100]
+    },
+    lv: [17, 40],
+    surf: {
+      pool: ['tentacool', 'tentacruel'],
+      rates: [90, 10],
+      lv: [5, 40]
+    },
+    fishing: {
+      pool: ['magikarp', 'horsea', 'krabby', 'staryu', 'shellder', 'gyarados', 'seadra'],
+      rates: [25, 25, 15, 12, 12, 6, 5],
+      lv: [15, 35]
+    },
+    weather: {
+      sun: { visitors: { exeggutor: 100 } },
+      thunderstorm: { fishingVisitors: { gyarados: 60, starmie: 40 } }
+    }
   }
 ];
 

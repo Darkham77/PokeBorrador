@@ -52,7 +52,7 @@ describe('official Kanto adventureNodeMap & domain contracts', () => {
   it('retains previous valid MapRouteId when arriving at a null-mapped connector node', () => {
     expect(ADVENTURE_NODE_TO_MAP_ROUTE.bills_house).toBeNull();
     expect(resolveSyncedMapRouteId('bills_house', 'route25')).toBe('route25');
-    expect(resolveSyncedMapRouteId('route7', 'celadon_city')).toBe('celadon_city');
+    expect(resolveSyncedMapRouteId('route7', 'celadon_city')).toBe('route7');
     expect(resolveSyncedMapRouteId('viridian', 'route1')).toBe('viridian_city');
   });
 
@@ -69,7 +69,10 @@ describe('official Kanto adventureNodeMap & domain contracts', () => {
     expect(resolveCroquisNodeToMapRouteId('city_kanto_vermilion')).toBe('vermilion_city');
     expect(resolveCroquisNodeToMapRouteId('vermilion')).toBe('vermilion_city');
     expect(resolveCroquisNodeToMapRouteId('route1')).toBe('route1');
-    expect(resolveCroquisNodeToMapRouteId('route_kanto_r19_sea')).toBeNull();
+    expect(resolveCroquisNodeToMapRouteId('route_kanto_r19_sea')).toBe('route19');
+    expect(resolveCroquisNodeToMapRouteId('route_kanto_r20_water')).toBe('route20');
+    expect(resolveCroquisNodeToMapRouteId('route_kanto_r21_sea')).toBe('route21');
+    expect(resolveCroquisNodeToMapRouteId('route_kanto_r7')).toBe('route7');
     expect(resolveCroquisNodeToMapRouteId('')).toBeNull();
   });
 });

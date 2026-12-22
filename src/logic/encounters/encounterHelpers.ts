@@ -310,6 +310,7 @@ function hasWeatherConfigSpawns(weather?: MapLocation['weather']): boolean {
  */
 export function hasMapEncounterSpawns(loc: MapLocation): boolean {
   if (hasWildSpawns(loc.wild)) return true;
+  if (loc.surf?.pool?.length) return true;
   if (loc.fishing?.pool?.length) return true;
   if (loc.archaeology?.pool?.length) return true;
   return hasWeatherConfigSpawns(loc.weather);

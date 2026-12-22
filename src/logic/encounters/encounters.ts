@@ -182,6 +182,27 @@ function resolveActivityEncounter(
   return null;
 }
 
+function generateSurfEncounter(
+  loc: MapLocation,
+  weather: WeatherId,
+  state: EncounterState,
+  options: EncounterOptions
+): Encounter | null {
+  if (!loc.surf || loc.surf.pool.length === 0) return null;
+  const speciesId = selectFromPool(loc.surf.pool, loc.surf.rates);
+  const minLv = loc.surf.lv[0] ?? loc.lv[0] ?? 5;
+  const maxLv = loc.surf.lv[1] ?? loc.lv[1] ?? minLv;
+  const lv = minLv + Math.floor(Math.random() * Math.max(1, maxLv - minLv + 1));
+  const pokemon = makePokemon(speciesId, lv, {
+    weather,
+    shinyMultiplier: options.shinyMultiplier
+  });
+  return {
+    type: 'wild',
+    pokemon: applyEncounterBonuses(pokemon, loc.id, state.faction, options.dominanceData)
+  };
+}
+
 /**
  * Main logic to generate a wild encounter.
  * Decomposes complex logic flows into single-responsibility utilities.
@@ -217,16 +238,26 @@ export async function generateEncounter(
 
   // 4. Explicit surface override (2D map Grass / Surf / Fishing) or weighted roll
   const weather = requireWeatherId(options.weather || 'clear');
-  if (options.surface === 'fishing' || options.surface === 'water') {
+  if (options.surface === 'water') {
+    const surfEnc = generateSurfEncounter(loc, weather, state, options);
+    if (surfEnc) return surfEnc;
     if (loc.fishing) {
       return generateFishingEncounter(loc, weather, state, options);
     }
-    // Fall through to ground encounter only if this route has no water/fishing table yet
+  } else if (options.surface === 'fishing') {
+    if (loc.fishing) {
+      return generateFishingEncounter(loc, weather, state, options);
+    }
   } else if (options.surface !== 'grass') {
     const activityEncounter = resolveActivityEncounter(loc, weather, state, options);
     if (activityEncounter) return activityEncounter;
   }
 
-  // 5. Wild Pokemon Pool Selection (Normal)
+  // 5. Water-only routes (e.g., Route 19, Route 20) fall back to surf table instead of returning null
+  if (!loc.wild && loc.surf) {
+    return generateSurfEncounter(loc, weather, state, options);
+  }
+
+  // 6. Wild Pokemon Pool Selection (Normal)
   return generateGroundEncounter(loc, cycle, weather, state, options, activeEvents, routeId);
 }

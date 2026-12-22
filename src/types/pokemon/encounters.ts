@@ -94,6 +94,11 @@ export interface MapLocation {
     rates: number[];
     lv: number[];
   };
+  surf?: {
+    pool: PokemonSpeciesId[];
+    rates: number[];
+    lv: number[];
+  };
   archaeology?: {
     pool: PokemonSpeciesId[];
     rates: number[];
