@@ -20,12 +20,13 @@ describe('Slice 4 - Kanto routeGateEvaluator & deferred-gate policy', () => {
     expect(res.deferredBypass).toBe(false);
   });
 
-  it('allows deferred HM, key item, and story flag gates when enforceDeferredGates is false', () => {
+  it('enforces HM, key item, and story flag gates by default now that all Kanto quests are live', () => {
     const res = evaluateKantoEdgeGate(
       { requiredHm: 'surf', requiredKeyItem: 'pokeflute', requiredStoryFlag: 'snorlax_awake' },
       { ...emptyCtx, enforceDeferredGates: false }
     );
-    expect(res).toEqual({ allowed: true, deferredBypass: true, reason: null });
+    expect(res.allowed).toBe(false);
+    expect(res.deferredBypass).toBe(false);
   });
 
   it('strictly blocks missing HM, key item, and story flag gates when enforceDeferredGates is true', () => {

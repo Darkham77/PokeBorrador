@@ -384,11 +384,11 @@ export function useCroquisProductionAdapter(): AdventurePlayerAdapter {
           );
           return;
         }
-        if (event.poiId === 'route2') {
+        if (event.poiId === 'route2' || /^route_kanto_r2(?:_|$)/.test(event.poiId)) {
           tryClaimQuest('route2_hm_flash');
           return;
         }
-        if (event.poiId === 'route16') {
+        if (event.poiId === 'route16' || /^route_kanto_r16(?:_|$)/.test(event.poiId)) {
           tryClaimFirstAvailable(['route16_snorlax', 'route16_hm_fly'], event.label);
           return;
         }
@@ -415,7 +415,7 @@ export function useCroquisProductionAdapter(): AdventurePlayerAdapter {
           tryClaimQuest('cinnabar_secret_key');
           return;
         }
-        if (event.poiId === 'route23') {
+        if (event.poiId === 'route23' || /^route_kanto_r23(?:_|$)/.test(event.poiId)) {
           tryClaimQuest('indigo_league_unlocked');
           return;
         }
