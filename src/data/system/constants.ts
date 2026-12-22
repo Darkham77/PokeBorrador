@@ -40,6 +40,12 @@ export const STARTER_POKEMON_IDS_SET: ReadonlySet<string> = new Set(STARTER_POKE
 export const MAX_POKEMON_LEVEL = 100;
 export const MAX_BATTLE_TURNS = 300;
 /**
+ * Rollout feature flag for the promoted official Kanto 2D runtime map.
+ * Defaults to `false` until Slice 5 cutover; enable locally via `VITE_KANTO_2D_MAP=true`.
+ */
+export const ENABLE_KANTO_2D_MAP =
+  typeof import.meta !== 'undefined' && import.meta.env?.VITE_KANTO_2D_MAP === 'true';
+/**
  * Effective duration of the volatile state Disable in Pokémon Showdown (Gen 5-9).
  * Source of truth: `external/pokemon-showdown-code/sim/data/moves.ts` (line 3664: `duration: 5`, decremented to 4 on `onStart` when the target has not yet acted in that turn).
  */

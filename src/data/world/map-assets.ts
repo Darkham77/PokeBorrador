@@ -31,17 +31,17 @@ export const MAP_ROUTE_MAPPING = {
   indigo_plateau: 'callevictoria',
   cerulean_cave: 'cuevaceleste',
 
-  // Kanto Cities (test_aventura)
-  pallet_town: '/test_aventura/imagenes/Pallet_Town_FRLG.png',
-  viridian_city: '/test_aventura/imagenes/Viridian_City_FRLG.png',
-  pewter_city: '/test_aventura/imagenes/Pewter_City_FRLG.png',
-  cerulean_city: '/test_aventura/imagenes/Cerulean_City_FRLG.png',
-  vermilion_city: '/test_aventura/imagenes/Vermilion_City_FRLG.png',
-  lavender_town: '/test_aventura/imagenes/Lavender_Town_FRLG.png',
-  celadon_city: '/test_aventura/imagenes/Celadon_City_FRLG.png',
-  saffron_city: '/test_aventura/imagenes/Saffron_City_FRLG.png',
-  fuchsia_city: '/test_aventura/imagenes/Fuchsia_City_FRLG.png',
-  cinnabar_island: '/test_aventura/imagenes/Cinnabar_Island_FRLG.png',
+  // Kanto Cities (baked under public/assets/world/kanto/cities/)
+  pallet_town: 'pallet_town',
+  viridian_city: 'viridian_city',
+  pewter_city: 'pewter_city',
+  cerulean_city: 'cerulean_city',
+  vermilion_city: 'vermilion_city',
+  lavender_town: 'lavender_town',
+  celadon_city: 'celadon_city',
+  saffron_city: 'saffron_city',
+  fuchsia_city: 'fuchsia_city',
+  cinnabar_island: 'cinnabar_island',
   stadium: 'gimnasio',
   gym: 'gimnasio'
 } as const;

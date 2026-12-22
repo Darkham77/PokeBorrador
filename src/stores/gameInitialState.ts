@@ -23,9 +23,10 @@ export function createInitialGameState(): GameState {
     trainerExpNeeded: 100,
     inventory: { potion: 3, pokeball: INITIAL_POKEBALL_COUNT },
     map: {
-      currentMap: 'route1',
+      currentMap: 'pallet_town',
       region: 'kanto',
-      lastNavigateAt: 0
+      lastNavigateAt: 0,
+      adventureNodeId: 'pallet'
     },
     team: [],
     box: [],

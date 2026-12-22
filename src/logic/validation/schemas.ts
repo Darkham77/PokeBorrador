@@ -145,7 +145,8 @@ export const saveDataSchema = object({
     object({
       currentMap: string(),
       region: string(),
-      lastNavigateAt: number()
+      lastNavigateAt: number(),
+      adventureNodeId: optional(string())
     })
   ),
   team: array(pokemonSchema),

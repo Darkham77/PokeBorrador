@@ -22,7 +22,7 @@ const TIME_TICK_SAMPLE_INTERVAL_SEC = 10 as const;
 export const useMapStore = defineStore('map', () => {
   const gs = useGameStore();
   const currentMap = computed<MapRouteId>({
-    get: () => requireMapRouteId(gs.state.map?.currentMap || 'route1'),
+    get: () => requireMapRouteId(gs.state.map?.currentMap || 'pallet_town'),
     set: (val: MapRouteId) => {
       if (gs.state.map) gs.state.map.currentMap = val;
     }

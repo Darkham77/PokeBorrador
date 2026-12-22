@@ -36,7 +36,8 @@ export const ASSET_TYPES = {
   ENVIRONMENT: 'environment',
   FX: 'fx',
   DATA: 'data',
-  BADGE: 'badge'
+  BADGE: 'badge',
+  WORLD_KANTO: 'world_kanto'
 } as const;
 
 import type { TrainerAssetView, GenderId } from '@/types/system/game';
@@ -242,7 +243,8 @@ const ASSET_RESOLVERS: Partial<Record<AssetType, AssetResolverFn>> = {
   [ASSET_TYPES.ICON]: (id, _, ext) => resolveAsset(`/assets/ui/icons/${id}${ext}`),
   [ASSET_TYPES.DATA]: (id) => resolveAsset(`/assets/data/${id}.json`),
   [ASSET_TYPES.ITEM]: (id, _, ext) => resolveItemAsset(id, ext),
-  [ASSET_TYPES.BADGE]: (id, _, ext) => resolveAsset(`/assets/sprites/badges/${id}${ext}`)
+  [ASSET_TYPES.BADGE]: (id, _, ext) => resolveAsset(`/assets/sprites/badges/${id}${ext}`),
+  [ASSET_TYPES.WORLD_KANTO]: (id, _, ext) => resolveAsset(`/assets/world/kanto/${id}${ext}`)
 };
 
 const assetUrlCache = new Map<string, string>();
@@ -307,14 +309,8 @@ export function getAssetUrl(
     );
   }
 
-  // If it's already a full URL or local test path, return it directly
-  if (
-    typeof rawId === 'string' &&
-    (rawId.startsWith('http') ||
-      rawId.startsWith('data:') ||
-      rawId.startsWith('/test_aventura/') ||
-      rawId.startsWith('/test aventura/'))
-  ) {
+  // If it's already a full URL or data URI, return it directly
+  if (typeof rawId === 'string' && (rawId.startsWith('http') || rawId.startsWith('data:'))) {
     return rawId;
   }
 

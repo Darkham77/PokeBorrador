@@ -1,17 +1,22 @@
 <script setup lang="ts">
 import { gsap } from 'gsap';
-import { onMounted, onUnmounted } from 'vue';
+import { defineAsyncComponent, onMounted, onUnmounted, ref } from 'vue';
 
 import HomeBreedingWidget from '@/components/home/HomeBreedingWidget.vue';
 import MapGrid from '@/components/map/MapGrid.vue';
 import MapPokemonCenterBanner from '@/components/map/MapPokemonCenterBanner.vue';
+import { ENABLE_KANTO_2D_MAP } from '@/data/system/constants';
 import type { MapRouteId } from '@/data/world/map-assets';
+
+const CroquisKantoEmbed = defineAsyncComponent(
+  () => import('@/components/adventure/CroquisKantoEmbed.vue')
+);
 import { EGG_POLLER_INTERVAL_SEC } from '@/logic/constants/gameplay';
 import {
-  isMapExtortable,
   getExtortionConfirmMessage,
   getOfficialRouteConfirmMessage
 } from '@/logic/map/mapCardHelper';
+import { evaluateMapNavigation } from '@/logic/map/mapNavigationGuard';
 import { pokemonDataProvider } from '@/logic/providers/pokemonDataProvider';
 import { useGameStore } from '@/stores/game';
 import { useMapStore } from '@/stores/map';
@@ -23,6 +28,7 @@ const gameStore = useGameStore();
 const mapStore = useMapStore();
 const uiStore = useUIStore();
 const modalStore = useModalStore();
+const useKanto2DView = ref<boolean>(ENABLE_KANTO_2D_MAP);
 
 let expirationTicker: gsap.core.Tween | null = null;
 
@@ -42,31 +48,35 @@ onUnmounted(() => {
 });
 
 const navigateToMap = async (loc: MapLocation | MapRouteId): Promise<void> => {
-  if (modalStore.isOpen('Confirm')) return;
   const id = typeof loc === 'object' ? loc.id : loc;
-  if (id === 'stadium' || id === 'gym') {
-    uiStore.activeTab = 'gyms';
-    return;
-  }
   const maps = pokemonDataProvider.getMaps();
   const targetMap = maps.find((m) => m.id === id);
-  if (targetMap?.isLeagueHub) {
-    modalStore.open('IndigoPlateau');
-    return;
-  }
-  const mapDisplayName = targetMap ? targetMap.name : id;
+  const now = Temporal.Now.instant().epochMilliseconds;
+  const classData = gameStore.state.classData || {};
 
-  // Team Rocket extortion logic
-  if (gameStore.state.playerClass === 'rocket' && isMapExtortable(targetMap)) {
-    const classData = gameStore.state.classData || {};
-    const now = Temporal.Now.instant().epochMilliseconds;
-    const extTimestamp = Number(classData.extortedRouteTimestamp || 0);
-    const isExpired = !extTimestamp || now - extTimestamp > 24 * 3600 * 1000;
+  const decision = evaluateMapNavigation({
+    targetRouteId: id,
+    targetMap,
+    playerClass: gameStore.state.playerClass,
+    isConfirmModalOpen: modalStore.isOpen('Confirm'),
+    nowMs: now,
+    extortedRouteTimestamp: classData.extortedRouteTimestamp,
+    officialRouteTimestamp: classData.officialRouteTimestamp
+  });
 
-    if (isExpired) {
+  switch (decision.kind) {
+    case 'blocked_modal_open':
+      return;
+    case 'open_gym_tab':
+      uiStore.activeTab = 'gyms';
+      return;
+    case 'open_league_hub':
+      modalStore.open('IndigoPlateau');
+      return;
+    case 'confirm_rocket_extortion':
       modalStore.open('Confirm', {
         title: '🏴‍☠️ RUTA DE EXTORSISÓN',
-        message: getExtortionConfirmMessage(mapDisplayName),
+        message: getExtortionConfirmMessage(decision.mapName),
         confirmText: 'EXTORSIONAR',
         cancelText: 'IGNORAR',
         variant: 'retro',
@@ -81,31 +91,21 @@ const navigateToMap = async (loc: MapLocation | MapRouteId): Promise<void> => {
               blackMarketDaily: { date: '', items: [], purchased: [] }
             };
           }
-          gameStore.state.classData.extortedRouteId = id;
+          gameStore.state.classData.extortedRouteId = decision.routeId;
           gameStore.state.classData.extortedRouteTimestamp = String(now);
-          uiStore.notify(`¡Has tomado control y extorsionado la ${mapDisplayName}!`, '💰');
+          uiStore.notify(`¡Has tomado control y extorsionado la ${decision.mapName}!`, '💰');
           await gameStore.save(false);
-          mapStore.navigate(id);
+          mapStore.navigate(decision.routeId);
         },
         onCancel: () => {
-          mapStore.navigate(id);
+          mapStore.navigate(decision.routeId);
         }
       });
       return;
-    }
-  }
-
-  // Trainer Official Route logic
-  if (gameStore.state.playerClass === 'entrenador' && isMapExtortable(targetMap)) {
-    const classData = gameStore.state.classData || {};
-    const now = Temporal.Now.instant().epochMilliseconds;
-    const offTimestamp = Number(classData.officialRouteTimestamp || 0);
-    const isExpired = !offTimestamp || now - offTimestamp > 24 * 3600 * 1000;
-
-    if (isExpired) {
+    case 'confirm_official_route':
       modalStore.open('Confirm', {
         title: '📍 RUTA OFICIAL',
-        message: getOfficialRouteConfirmMessage(mapDisplayName),
+        message: getOfficialRouteConfirmMessage(decision.mapName),
         confirmText: 'ESTABLECER',
         cancelText: 'IGNORAR',
         variant: 'retro',
@@ -120,21 +120,21 @@ const navigateToMap = async (loc: MapLocation | MapRouteId): Promise<void> => {
               blackMarketDaily: { date: '', items: [], purchased: [] }
             };
           }
-          gameStore.state.classData.officialRouteId = id;
+          gameStore.state.classData.officialRouteId = decision.routeId;
           gameStore.state.classData.officialRouteTimestamp = String(now);
-          uiStore.notify(`¡Estableciste la ${mapDisplayName} como tu Ruta Oficial!`, '📍');
+          uiStore.notify(`¡Estableciste la ${decision.mapName} como tu Ruta Oficial!`, '📍');
           await gameStore.save(false);
-          mapStore.navigate(id);
+          mapStore.navigate(decision.routeId);
         },
         onCancel: () => {
-          mapStore.navigate(id);
+          mapStore.navigate(decision.routeId);
         }
       });
       return;
-    }
+    case 'navigate':
+      mapStore.navigate(decision.routeId);
+      return;
   }
-
-  mapStore.navigate(id);
 };
 </script>
 
@@ -146,12 +146,23 @@ const navigateToMap = async (loc: MapLocation | MapRouteId): Promise<void> => {
       <HomeBreedingWidget :columns="3" />
     </div>
 
-    <!-- Localizaciones (Grilla de Mapas) -->
+    <!-- Localizaciones (Grilla de Mapas / Mapa 2D Kanto) -->
     <div class="legacy-divider">
       <span class="divider-text">REGIÓN DE KANTO</span>
+      <button
+        id="toggle-kanto-2d-map-btn"
+        type="button"
+        class="map-mode-toggle-btn"
+        @click="useKanto2DView = !useKanto2DView"
+      >
+        {{ useKanto2DView ? 'Ver tarjetas' : 'Mapa 2D (Beta)' }}
+      </button>
     </div>
 
+    <CroquisKantoEmbed v-if="useKanto2DView" />
+
     <MapGrid
+      v-else
       :maps="mapStore.maps"
       :badge-count="gameStore.state.badges || 0"
       :cycle="mapStore.currentCycle"
@@ -206,5 +217,18 @@ const navigateToMap = async (loc: MapLocation | MapRouteId): Promise<void> => {
   color: var(--gray, var(--slate-400));
   font-size: var(--font-10);
   letter-spacing: 2px;
+}
+
+.map-mode-toggle-btn {
+  @include pixelated;
+
+  padding: 5px 10px;
+  border: 1px solid Rgb(250 204 21 / 35%);
+  border-radius: $radius-md;
+  background: Rgb(15 23 42 / 85%);
+  color: var(--yellow);
+  font-size: var(--font-7);
+  white-space: nowrap;
+  cursor: pointer;
 }
 </style>

@@ -130,6 +130,7 @@ const IN_CAVE_FACING_CYCLE: readonly SpriteFacingDirection[] = ['down', 'left', 
 
 const props = defineProps<{
   readonly adapter?: AdventurePlayerAdapter;
+  readonly productionMode?: boolean;
 }>();
 
 const emit = defineEmits<(e: 'wild-hunt-encounter', payload: WildHuntEncounterEvent) => void>();
@@ -995,13 +996,23 @@ function executeTravelRoute(route: AdventurePlannedRoute): void {
   activeTravelTimeline = tl;
 }
 
+function ensureHealthyTeamToAct(): boolean {
+  if (playerAdapter.value.hasHealthyTeam.value) return true;
+  showActionAlert(
+    '🚫 No podés salir de la ciudad con todo tu equipo debilitado.\nCurá al menos 1 Pokémon en el Centro Pokémon.'
+  );
+  return false;
+}
+
 function confirmTravel(): void {
+  if (!ensureHealthyTeamToAct()) return;
   const route = selectedPlanRoute.value;
   if (!route) return;
   executeTravelRoute(route);
 }
 
 function travelToAdjacent(targetId: DisplayText): void {
+  if (!ensureHealthyTeamToAct()) return;
   const graph = worldGraph.value;
   if (!graph || isMoving.value) return;
 
@@ -1288,6 +1299,7 @@ function runNextFishingCastCycle(): void {
 }
 
 function startWildHunt(surface: AdventureHuntSurface): void {
+  if (!ensureHealthyTeamToAct()) return;
   const graph = worldGraph.value;
   const node = currentNodeObj.value;
   if (!graph || !node || isMoving.value || isHunting.value) return;
@@ -1652,12 +1664,17 @@ onUnmounted(() => {
   dayNightTimer?.kill();
   dayNightTimer = null;
 });
+
+defineExpose({
+  openDebugModal: toggleDebugModal,
+  openInventoryModal: toggleInventoryModal
+});
 </script>
 
 <template>
   <div class="kanto-adventure-view">
-    <!-- Header -->
-    <header class="kanto-header">
+    <!-- Header (hidden in production embed; dev controls live inside global DEBUG button) -->
+    <header v-if="!props.productionMode" class="kanto-header">
       <div class="kanto-header-left">
         <div class="kanto-title-wrap">
           <h1 class="kanto-title">
@@ -1778,6 +1795,7 @@ onUnmounted(() => {
         <span class="emoji">🧭</span>
       </button>
       <button
+        v-if="!props.productionMode"
         id="btn-debug"
         v-gsap-hover="'button'"
         type="button"

@@ -1119,7 +1119,10 @@ const renderedPoiPins = computed<readonly RenderedPoiPinItem[]>(() => {
     const isDiscovered = discovered.has(node.id);
     const isCurrent = currentId === node.id;
     const isSwarm = swarmId === node.id;
-    const isHidden = parked && isCurrent;
+    const isZoomedOutOverview = zoom.value < 0.35;
+    const isHidden =
+      (parked && isCurrent) ||
+      (isZoomedOutOverview && node.role === 'route_stop' && !isCurrent && !isSwarm);
     const isEnlarged = enlargedId === node.id;
     const pinClass: AdventurePoiPinClassMap = {
       'is-primary': node.isPrimary && node.type !== 'pokemon_league',

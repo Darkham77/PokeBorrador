@@ -14,9 +14,10 @@ import { parseMarketSoldSeenIds } from './saveSanitizerHelpers.ts';
 
 function serializeMapData(map: (GameState | SaveDataDto)['map']): SaveDataDto['map'] {
   return {
-    currentMap: map?.currentMap ?? 'route1',
+    currentMap: map?.currentMap ?? 'pallet_town',
     region: map?.region ?? 'kanto',
-    lastNavigateAt: map?.lastNavigateAt ?? 0
+    lastNavigateAt: map?.lastNavigateAt ?? 0,
+    ...(map?.adventureNodeId ? { adventureNodeId: map.adventureNodeId } : {})
   };
 }
 
@@ -329,7 +330,9 @@ function serializeSessionState(state: GameState | SaveDataDto): {
   lastPokemonCenterHeal: number;
   playtime: number;
   activeBattle: SaveDataDto['activeBattle'];
-  map: { currentMap: string; region: string; lastNavigateAt: number } | undefined;
+  map:
+    | { currentMap: string; region: string; lastNavigateAt: number; adventureNodeId?: string }
+    | undefined;
 } {
   return {
     boxCount: state.boxCount,

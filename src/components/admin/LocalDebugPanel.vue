@@ -4,6 +4,7 @@ import { ref, computed } from 'vue';
 import BaseModal from '@/components/common/BaseModal.vue';
 import PVTooltip from '@/components/common/PVTooltip.vue';
 import { useWindowListener } from '@/composables/ui/useWindowListener';
+import { getCroquisDebugBridge } from '@/logic/adventure/croquisDebugBridge';
 import { useAuthStore } from '@/stores/auth';
 import { useDebugStore } from '@/stores/debug';
 import { GAME_UI_EVENTS } from '@/types/system/gameEvents.ts';
@@ -27,6 +28,16 @@ const openShadowEditor = (): void => {
 const openAdventureSuite = (): void => {
   isOpen.value = false;
   globalThis.open('/test_aventura/index.html', '_blank');
+};
+
+const openCroquisDebug = (): void => {
+  isOpen.value = false;
+  getCroquisDebugBridge()?.openDebug();
+};
+
+const openCroquisInventory = (): void => {
+  isOpen.value = false;
+  getCroquisDebugBridge()?.openInventory();
 };
 
 const closeForBattleEntry = (): void => {
@@ -90,6 +101,24 @@ useWindowListener(GAME_UI_EVENTS.BATTLE_ENTERING, closeForBattleEntry);
           >
             <span class="emoji">🗺️</span>
             <span class="badge-text">AVENTURA</span>
+          </button>
+          <button
+            id="debug-croquis-debug-btn"
+            class="badge adventure-btn"
+            title="Abrir Debug de Croquis Kanto"
+            @click.stop="openCroquisDebug"
+          >
+            <span class="emoji">🐛</span>
+            <span class="badge-text">CROQUIS</span>
+          </button>
+          <button
+            id="debug-croquis-inventory-btn"
+            class="badge adventure-btn"
+            title="Abrir Equipo/MOs/Skins de prueba de Croquis"
+            @click.stop="openCroquisInventory"
+          >
+            <span class="emoji">🎒</span>
+            <span class="badge-text">EQUIPO</span>
           </button>
         </div>
 

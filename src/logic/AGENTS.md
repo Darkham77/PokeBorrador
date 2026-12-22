@@ -101,6 +101,7 @@ Logic Developers / Game Designers.
 
 ## Child DOX Index
 
+- [adventure/](./adventure/AGENTS.md): Pure Kanto 2D runtime map and route gate evaluator.
 - [audio/](./audio/AGENTS.md): Domain module documentation for audio.
 - [auth/](./auth/AGENTS.md): Domain module documentation for auth.
 - [battle/](./battle/AGENTS.md): Domain module documentation for battle.
