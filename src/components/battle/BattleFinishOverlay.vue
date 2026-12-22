@@ -1,16 +1,89 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, watch } from 'vue';
 
+import { requestStopKantoHunt } from '@/logic/adventure/croquisDebugBridge';
 import { getActiveMinigame } from '@/logic/battle/battleMinigames';
 import { useBattleStore } from '@/stores/battle/battle';
+import { useGameStore } from '@/stores/game';
+import { useUIStore } from '@/stores/ui';
+import type { Pokemon } from '@/types/pokemon/pokemon';
 
 interface Props {
   isRewardsWait: boolean;
 }
 
-defineProps<Props>();
+const props = defineProps<Props>();
 
 const battleStore = useBattleStore();
+const gameStore = useGameStore();
+const uiStore = useUIStore();
+
+const isKanto2DHuntFlow = computed(() => {
+  const returnTab = battleStore.state?.returnTab;
+  return (
+    uiStore.activeTab === 'map' &&
+    !uiStore.useLegacyHud &&
+    !battleStore.isPvP &&
+    !battleStore.state?.isGym &&
+    returnTab !== 'arena' &&
+    returnTab !== 'home' &&
+    returnTab !== 'gyms'
+  );
+});
+
+const hasHealthyTeam = computed(() =>
+  ((gameStore.state.team ?? []) as (Pokemon | null)[]).some((p) => Boolean(p && p.hp > 0))
+);
+
+const isKantoDefeatWhiteout = computed(
+  () =>
+    isKanto2DHuntFlow.value &&
+    Boolean(battleStore.isReadyToExit || props.isRewardsWait) &&
+    !hasHealthyTeam.value
+);
+
+// On defeat (0 healthy Pokémon left), skip the hunt finish buttons and return straight to the map
+// so CroquisKantoEmbed heals the team and returns the player to the last visited PokéCenter.
+watch(
+  isKantoDefeatWhiteout,
+  (isWhiteout) => {
+    if (!isWhiteout) return;
+    requestStopKantoHunt();
+    battleStore.completeBattleFlow('map');
+  },
+  { immediate: true }
+);
+
+// On the new 2D Kanto map, post-battle SEARCH_PHASE is disabled in `searchLoop.ts`,
+// so `isSearching` only happens on the INITIAL wild encounter preview ("???" bush).
+// Skip that preview straight into combat while keeping trainer intros and the legacy HUD intact.
+watch(
+  () =>
+    [
+      isKanto2DHuntFlow.value,
+      battleStore.isSearching,
+      Boolean(battleStore.isReadyToExit || props.isRewardsWait),
+      Boolean(battleStore.state?.isTrainer),
+      Boolean(battleStore.state?.over)
+    ] as const,
+  ([isKanto, isSearching, isFinished, isTrainer, isOver]) => {
+    if (isKanto && isSearching && !isFinished && !isTrainer && !isOver) {
+      battleStore.startEncounter();
+    }
+  },
+  { immediate: true }
+);
+
+const isFishingFlow = computed(() => getActiveMinigame(battleStore.state) === 'fishing');
+
+function handleContinueKantoHunt(): void {
+  battleStore.completeBattleFlow('map');
+}
+
+function handleStopKantoHunt(): void {
+  requestStopKantoHunt();
+  battleStore.completeBattleFlow('map');
+}
 
 const encounterBtnEmoji = computed(() => {
   const mg = getActiveMinigame(battleStore.state);
@@ -42,8 +115,46 @@ const exitButtonConfig = computed(() => {
 </script>
 
 <template>
-  <div class="battle-finish-overlay" :class="{ 'is-search-mode': battleStore.isSearching }">
-    <div class="finish-actions-group">
+  <div
+    v-if="
+      !isKantoDefeatWhiteout &&
+      !(
+        isKanto2DHuntFlow &&
+        battleStore.isSearching &&
+        !battleStore.isReadyToExit &&
+        !isRewardsWait &&
+        !battleStore.state?.isTrainer &&
+        !battleStore.state?.over
+      )
+    "
+    class="battle-finish-overlay"
+    :class="{
+      'is-search-mode': battleStore.isSearching,
+      'is-kanto-hunt-overlay': isKanto2DHuntFlow && (battleStore.isReadyToExit || isRewardsWait)
+    }"
+  >
+    <div
+      v-if="isKanto2DHuntFlow && (battleStore.isReadyToExit || isRewardsWait)"
+      class="finish-actions-group"
+    >
+      <button
+        id="kanto-continue-hunt-btn"
+        class="continue-btn-final fight-btn"
+        @click.stop="handleContinueKantoHunt"
+      >
+        <span class="emoji">{{ isFishingFlow ? '🎣' : '🔍' }}</span>
+        <span class="btn-text">{{ isFishingFlow ? 'SEGUIR PESCANDO' : 'SEGUIR CAZANDO' }}</span>
+      </button>
+      <button
+        id="kanto-stop-hunt-btn"
+        class="continue-btn-final map-btn"
+        @click.stop="handleStopKantoHunt"
+      >
+        <span class="emoji">🛑</span>
+        <span class="btn-text">{{ isFishingFlow ? 'DEJAR DE PESCAR' : 'DEJAR DE CAZAR' }}</span>
+      </button>
+    </div>
+    <div v-else class="finish-actions-group">
       <button
         v-if="battleStore.isSearching && battleStore.state?.wasSearching !== false"
         id="start-encounter-btn"
@@ -93,6 +204,10 @@ const exitButtonConfig = computed(() => {
   &.is-search-mode {
     align-items: flex-end;
     padding-bottom: 20px;
+  }
+
+  &.is-kanto-hunt-overlay {
+    background: Rgb(2 6 23 / 88%);
   }
 }
 

@@ -159,7 +159,11 @@ describe('useCroquisProductionAdapter - building modals & whiteout safety', () =
       tileY: 1,
       stepsTaken: 4
     });
-    expect(notifySpy).toHaveBeenCalledWith(expect.stringContaining('equipo debilitado'), '🏥');
+    expect(notifySpy).toHaveBeenCalledWith(
+      'Has sido derrotado en combate, tus Pokémon fueron atendidos.',
+      '🏥'
+    );
+    expect(gameStore.state.team[0]!.hp).toBe(gameStore.state.team[0]!.maxHp);
   });
 
   it('recovers fainted team on loadMapProgress and notifies with defeat message', () => {

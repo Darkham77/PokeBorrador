@@ -215,10 +215,17 @@ export async function generateEncounter(
     return { type: 'trainer' };
   }
 
-  // 4. Weighted Encounter Roll (Walking vs Fishing vs Archaeology)
+  // 4. Explicit surface override (2D map Grass / Surf / Fishing) or weighted roll
   const weather = requireWeatherId(options.weather || 'clear');
-  const activityEncounter = resolveActivityEncounter(loc, weather, state, options);
-  if (activityEncounter) return activityEncounter;
+  if (options.surface === 'fishing' || options.surface === 'water') {
+    if (loc.fishing) {
+      return generateFishingEncounter(loc, weather, state, options);
+    }
+    // Fall through to ground encounter only if this route has no water/fishing table yet
+  } else if (options.surface !== 'grass') {
+    const activityEncounter = resolveActivityEncounter(loc, weather, state, options);
+    if (activityEncounter) return activityEncounter;
+  }
 
   // 5. Wild Pokemon Pool Selection (Normal)
   return generateGroundEncounter(loc, cycle, weather, state, options, activeEvents, routeId);

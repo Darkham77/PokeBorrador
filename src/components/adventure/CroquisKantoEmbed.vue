@@ -8,15 +8,17 @@
  * hidden from players and exposed inside the global DEBUG panel instead.
  */
 
-import { onBeforeMount, onMounted, onUnmounted, ref } from 'vue';
+import { onBeforeMount, onMounted, onUnmounted, ref, watch } from 'vue';
 
 import KantoMmoHudOverlay from '@/components/adventure/KantoMmoHudOverlay.vue';
 import KantoQuestLogHud from '@/components/adventure/KantoQuestLogHud.vue';
 import { useCroquisProductionAdapter } from '@/composables/adventure/useCroquisProductionAdapter';
 import {
   clearCroquisDebugBridge,
+  kantoStopHuntSignal,
   registerCroquisDebugBridge
 } from '@/logic/adventure/croquisDebugBridge';
+import { useBattleStore } from '@/stores/battle/battle';
 import { useUIStore } from '@/stores/ui';
 
 import { useRegionalContinentStudioStore } from '../../../test_aventura/stores/continentStudioStore.ts';
@@ -25,12 +27,45 @@ import '../../../test_aventura/styles/animations.scss';
 import KantoAdventureView from '../../../test_aventura/views/KantoAdventureView.vue';
 
 const studioStore = useRegionalContinentStudioStore();
+const battleStore = useBattleStore();
 const uiStore = useUIStore();
 const adapter = useCroquisProductionAdapter();
 const kantoViewRef = ref<{
   openDebugModal: () => void;
   openInventoryModal: () => void;
+  stopHuntImmediate: () => void;
+  teleportToNode: (nodeId: string) => void;
 } | null>(null);
+
+function recoverFromWhiteoutIfNeeded(): void {
+  const recoveryNodeId = adapter.handleWhiteoutIfNeeded();
+  if (recoveryNodeId) {
+    kantoViewRef.value?.stopHuntImmediate();
+    kantoViewRef.value?.teleportToNode(recoveryNodeId);
+  }
+}
+
+watch(
+  () => battleStore.isBattleActive,
+  (isActive, wasActive) => {
+    if (wasActive && !isActive && !adapter.hasHealthyTeam.value) {
+      recoverFromWhiteoutIfNeeded();
+    }
+  }
+);
+
+watch(
+  () => adapter.hasHealthyTeam.value,
+  (isHealthy) => {
+    if (!isHealthy && !battleStore.isBattleActive) {
+      recoverFromWhiteoutIfNeeded();
+    }
+  }
+);
+
+watch(kantoStopHuntSignal, () => {
+  kantoViewRef.value?.stopHuntImmediate();
+});
 
 onBeforeMount(() => {
   studioStore.setOfficialFillerMode('organic');
@@ -53,7 +88,12 @@ onUnmounted(() => {
 
 <template>
   <div class="croquis-kanto-embed" :class="{ 'is-fullscreen-hud': !uiStore.useLegacyHud }">
-    <KantoAdventureView ref="kantoViewRef" :adapter="adapter" :production-mode="true" />
+    <KantoAdventureView
+      ref="kantoViewRef"
+      :adapter="adapter"
+      :production-mode="true"
+      :paused="battleStore.isBattleActive"
+    />
     <KantoMmoHudOverlay v-if="!uiStore.useLegacyHud" />
     <KantoQuestLogHud v-else />
   </div>

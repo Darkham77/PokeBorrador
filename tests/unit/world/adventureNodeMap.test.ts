@@ -4,6 +4,7 @@ import {
   ADVENTURE_NODE_TO_MAP_ROUTE,
   isAdventureNodeId,
   mapRouteIdToAdventureNodeId,
+  resolveCroquisNodeToMapRouteId,
   resolveSyncedMapRouteId
 } from '@/data/world/adventureNodeMap';
 import {
@@ -58,5 +59,17 @@ describe('official Kanto adventureNodeMap & domain contracts', () => {
   it('falls back to pallet when reverse-mapping an unmapped route ID', () => {
     expect(mapRouteIdToAdventureNodeId('stadium')).toBe('pallet');
     expect(mapRouteIdToAdventureNodeId('fishing_island')).toBe('pallet');
+  });
+
+  it('resolves Croquis prefixed route and city node IDs to canonical MapRouteId', () => {
+    expect(resolveCroquisNodeToMapRouteId('route_kanto_r1')).toBe('route1');
+    expect(resolveCroquisNodeToMapRouteId('route_kanto_r11')).toBe('route11');
+    expect(resolveCroquisNodeToMapRouteId('route_kanto_r12_north')).toBe('route12');
+    expect(resolveCroquisNodeToMapRouteId('route_kanto_viridian_forest')).toBe('forest');
+    expect(resolveCroquisNodeToMapRouteId('city_kanto_vermilion')).toBe('vermilion_city');
+    expect(resolveCroquisNodeToMapRouteId('vermilion')).toBe('vermilion_city');
+    expect(resolveCroquisNodeToMapRouteId('route1')).toBe('route1');
+    expect(resolveCroquisNodeToMapRouteId('route_kanto_r19_sea')).toBeNull();
+    expect(resolveCroquisNodeToMapRouteId('')).toBeNull();
   });
 });

@@ -131,6 +131,7 @@ const IN_CAVE_FACING_CYCLE: readonly SpriteFacingDirection[] = ['down', 'left', 
 const props = defineProps<{
   readonly adapter?: AdventurePlayerAdapter;
   readonly productionMode?: boolean;
+  readonly paused?: boolean;
 }>();
 
 const emit = defineEmits<(e: 'wild-hunt-encounter', payload: WildHuntEncounterEvent) => void>();
@@ -1098,6 +1099,7 @@ function runNextWildHuntPatrolStep(): void {
   const node = currentNodeObj.value;
   const surface = activeHuntSurface.value;
   if (!isHunting.value || !node || !surface || !currentHuntTile) return;
+  if (props.paused) return;
   if (isStoppingHunt.value) {
     finishHuntAndReturnToRoad();
     return;
@@ -1194,6 +1196,7 @@ function runNextInCaveHuntPulseStep(): void {
   const node = currentNodeObj.value;
   const surface = activeHuntSurface.value;
   if (!isHunting.value || !node || !surface) return;
+  if (props.paused) return;
   if (isStoppingHunt.value) {
     finishHuntAndReturnToRoad();
     return;
@@ -1258,6 +1261,7 @@ function runNextFishingCastCycle(): void {
   const node = currentNodeObj.value;
   const waterTile = activeFishingWaterTile;
   if (!isHunting.value || activeHuntSurface.value !== 'fishing' || !node || !waterTile) return;
+  if (props.paused) return;
   if (isStoppingHunt.value) {
     clearFishingTimers();
     finishHuntAndReturnToRoad();
@@ -1665,9 +1669,78 @@ onUnmounted(() => {
   dayNightTimer = null;
 });
 
+function clearHuntTimersAndTween(): void {
+  if (activeHuntTween) {
+    activeHuntTween.kill();
+    activeHuntTween = null;
+  }
+  if (fishingCastTimer) {
+    fishingCastTimer.kill();
+    fishingCastTimer = null;
+  }
+  if (fishingBiteTimer) {
+    fishingBiteTimer.kill();
+    fishingBiteTimer = null;
+  }
+}
+
+function resumeActiveHuntLoop(): void {
+  const node = currentNodeObj.value;
+  const surface = activeHuntSurface.value;
+  if (!isHunting.value || isStoppingHunt.value || props.paused || !node || !surface) return;
+  if (surface === 'fishing') {
+    runNextFishingCastCycle();
+  } else if (isCaveDungeonNode(node)) {
+    runNextInCaveHuntPulseStep();
+  } else {
+    runNextWildHuntPatrolStep();
+  }
+}
+
+function stopHuntImmediate(): void {
+  clearHuntTimersAndTween();
+  isHunting.value = false;
+  isStoppingHunt.value = false;
+  activeHuntSurface.value = null;
+  fishingBobberWorldPos.value = null;
+  isFishingBite.value = false;
+  playerOpacity.value = 1;
+  enterParkedMode(false);
+}
+
+function teleportToNode(targetNodeId: DisplayText): void {
+  const graph = worldGraph.value;
+  if (!graph || !graph.nodesById.has(targetNodeId)) return;
+  clearHuntTimersAndTween();
+  abortActiveTravel();
+  isHunting.value = false;
+  isStoppingHunt.value = false;
+  activeHuntSurface.value = null;
+  fishingBobberWorldPos.value = null;
+  isFishingBite.value = false;
+  playerOpacity.value = 1;
+  currentNodeId.value = targetNodeId;
+  enterParkedMode(false);
+}
+
+watch(
+  () => props.paused,
+  (isPaused, wasPaused) => {
+    if (isPaused) {
+      clearHuntTimersAndTween();
+      return;
+    }
+    if (wasPaused && isHunting.value && !isStoppingHunt.value) {
+      resumeActiveHuntLoop();
+    }
+  }
+);
+
 defineExpose({
   openDebugModal: toggleDebugModal,
-  openInventoryModal: toggleInventoryModal
+  openInventoryModal: toggleInventoryModal,
+  stopHuntImmediate,
+  teleportToNode
 });
 </script>
 

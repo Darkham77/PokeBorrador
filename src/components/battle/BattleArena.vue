@@ -14,6 +14,7 @@ import {
   type ComponentPublicInstance
 } from 'vue';
 
+import { requestStopKantoHunt } from '@/logic/adventure/croquisDebugBridge';
 import { logger } from '@/logic/utils/logger';
 
 const PILL_GLOW_DURATION_SEC = 1.5;
@@ -485,6 +486,7 @@ watch(
 );
 
 const handleClose = (): void => {
+  requestStopKantoHunt();
   if (battleStore.isFinishing) {
     battleStore.completeBattleFlow('map');
   } else {

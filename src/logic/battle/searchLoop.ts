@@ -54,6 +54,20 @@ export async function handleBattleFlowCompletion(
     return;
   }
 
+  // On the new 2D Kanto map, the overworld hunt loop owns searching between fights.
+  // Never roll a next wild/trainer encounter (or "???" bush preview) inside the battle modal;
+  // stay in REWARDS_PHASE/EMPTY_WAIT so BattleFinishOverlay shows SEGUIR / DEJAR DE CAZAR.
+  const active = ctx.activeBattle.value;
+  if (active && !active.isGym && !active.isPvP) {
+    const { useUIStore } = await import('@/stores/ui');
+    const uiStore = useUIStore();
+    if (uiStore.activeTab === 'map' && !uiStore.useLegacyHud) {
+      await ctx.fsm.transition(ctx.BATTLE_STATES.REWARDS_PHASE, ctx.BATTLE_SUBSTATES.EMPTY_WAIT);
+      ctx.isProcessing.value = false;
+      return;
+    }
+  }
+
   const locId = initSearchBattleState(ctx);
   if (!ctx.activeBattle.value) return;
 

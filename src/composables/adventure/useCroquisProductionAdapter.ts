@@ -10,9 +10,9 @@ import type { DisplayText } from '@francogp/auditor';
 import { computed, ref } from 'vue';
 
 import {
-  ADVENTURE_NODE_TO_MAP_ROUTE,
   isAdventureNodeId,
   mapRouteIdToAdventureNodeId,
+  resolveCroquisNodeToMapRouteId,
   resolveSyncedMapRouteId
 } from '@/data/world/adventureNodeMap';
 import { KANTO_QUESTS } from '@/data/world/kantoQuests';
@@ -22,6 +22,7 @@ import { emitKantoQuestToast } from '@/logic/adventure/kantoQuestEvents';
 import { pokemonNeedsHealing } from '@/logic/economy/economyFormulas';
 import { evaluateMapNavigation } from '@/logic/map/mapNavigationGuard';
 import { pokemonDataProvider } from '@/logic/providers/pokemonDataProvider';
+import { useBattleStore } from '@/stores/battle/battle';
 import { useGameStore } from '@/stores/game';
 import { useMapStore } from '@/stores/map';
 import { useModalStore } from '@/stores/modals';
@@ -65,7 +66,12 @@ const READONLY_INVENTORY: AdventureInventoryState = {
   Bicicleta: false
 };
 
-export function useCroquisProductionAdapter(): AdventurePlayerAdapter {
+export interface CroquisProductionAdapter extends AdventurePlayerAdapter {
+  handleWhiteoutIfNeeded(): AdventureNodeId | null;
+}
+
+export function useCroquisProductionAdapter(): CroquisProductionAdapter {
+  const battleStore = useBattleStore();
   const gameStore = useGameStore();
   const mapStore = useMapStore();
   const modalStore = useModalStore();
@@ -203,12 +209,34 @@ export function useCroquisProductionAdapter(): AdventurePlayerAdapter {
     };
   }
 
+  const POKEMON_CENTER_NODES: ReadonlySet<AdventureNodeId> = new Set([
+    'pallet',
+    'viridian',
+    'pewter',
+    'cerulean',
+    'vermilion',
+    'lavender',
+    'celadon',
+    'saffron',
+    'fuchsia',
+    'cinnabar',
+    'indigo_plateau'
+  ]);
+
   function saveMapProgress(_mapKey: DisplayText, snapshot: AdventureMapProgressSnapshot): void {
-    const nodeId = snapshot.currentNodeId;
-    if (!isAdventureNodeId(nodeId)) return;
-    const syncedRoute = resolveSyncedMapRouteId(nodeId, mapStore.currentMap);
+    const rawId = snapshot.currentNodeId;
+    const syncedRoute =
+      resolveCroquisNodeToMapRouteId(rawId) ??
+      (isAdventureNodeId(rawId)
+        ? resolveSyncedMapRouteId(rawId, mapStore.currentMap)
+        : mapStore.currentMap);
+    if (isAdventureNodeId(rawId) && POKEMON_CENTER_NODES.has(rawId)) {
+      lastVisitedCenterNodeId.value = rawId;
+    }
     if (gameStore.state.map) {
-      gameStore.state.map.adventureNodeId = nodeId;
+      if (isAdventureNodeId(rawId)) {
+        gameStore.state.map.adventureNodeId = rawId;
+      }
       gameStore.state.map.currentMap = syncedRoute;
       gameStore.state.map.lastNavigateAt = Temporal.Now.instant().epochMilliseconds;
     }
@@ -223,9 +251,7 @@ export function useCroquisProductionAdapter(): AdventurePlayerAdapter {
       );
       return;
     }
-    const nodeId = isAdventureNodeId(node.id) ? node.id : null;
-    if (!nodeId) return;
-    const routeId = ADVENTURE_NODE_TO_MAP_ROUTE[nodeId];
+    const routeId = resolveCroquisNodeToMapRouteId(node.id);
     if (!routeId) {
       uiStore.notify('Esta zona es un punto de paso sin encuentros salvajes.', '🗺️');
       return;
@@ -253,21 +279,25 @@ export function useCroquisProductionAdapter(): AdventurePlayerAdapter {
   }
 
   function onWildHuntEncounter(event: WildHuntEncounterEvent): void {
+    if (battleStore.isBattleActive) return;
     if (!hasHealthyTeam.value) {
-      uiStore.notify(
-        'No podés combatir con todo tu equipo debilitado. Curá al menos 1 Pokémon en el Centro Pokémon.',
-        '🏥'
-      );
+      handleWhiteoutIfNeeded();
       return;
     }
+    const routeId = resolveCroquisNodeToMapRouteId(event.routeNodeId);
     if (event.surface === 'fishing') {
+      if (routeId && gameStore.state.map) {
+        gameStore.state.map.currentMap = routeId;
+      }
       modalStore.open('Fishing');
       return;
     }
-    const nodeId = isAdventureNodeId(event.routeNodeId) ? event.routeNodeId : null;
-    const routeId = nodeId ? ADVENTURE_NODE_TO_MAP_ROUTE[nodeId] : null;
-    if (!routeId) return;
-    void mapStore.navigate(routeId);
+    if (!routeId) {
+      uiStore.notify('Esta zona no tiene encuentros salvajes configurados.', '🗺️');
+      return;
+    }
+    const surface = event.surface === 'water' ? 'water' : 'grass';
+    void mapStore.navigate(routeId, { surface });
   }
 
   function openPokemonCenter(): void {
@@ -473,6 +503,7 @@ export function useCroquisProductionAdapter(): AdventurePlayerAdapter {
     saveMapProgress,
     onExploreZone,
     onWildHuntEncounter,
-    onBuildingInteract
+    onBuildingInteract,
+    handleWhiteoutIfNeeded
   };
 }

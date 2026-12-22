@@ -103,8 +103,11 @@ export interface MapLocation {
   trainerChances?: Partial<Record<NpcArchetype, number>>;
 }
 
+export type EncounterSurface = 'grass' | 'water' | 'fishing';
+
 export interface EncounterOptions {
   forceEncounter?: boolean;
+  surface?: EncounterSurface;
   activeEvents?: Event[];
   shinyMultiplier?: number;
   weather?: WeatherId;

@@ -519,6 +519,7 @@ const parkedSubtitleText = computed<string>(() => {
 
             <button
               v-if="
+                isCurrentNodeCave &&
                 !canHuntGrass &&
                 !isGrassHuntBlocked &&
                 !canHuntWater &&

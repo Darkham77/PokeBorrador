@@ -151,7 +151,10 @@ export const useMapStore = defineStore('map', () => {
     forcedCycle.value = c;
   };
 
-  const navigate = async (locId: MapRouteId): Promise<void> => {
+  const navigate = async (
+    locId: MapRouteId,
+    options?: { readonly surface?: 'grass' | 'water' | 'fishing' }
+  ): Promise<void> => {
     const targetWeather = globalWeather.value
       ? globalWeather.value
       : getRouteWeather(
@@ -172,7 +175,8 @@ export const useMapStore = defineStore('map', () => {
         currentWeather: targetWeather,
         currentCycle: currentCycle.value,
         activeEvents: activeEvents.value,
-        mapWinners: mapWinners.value
+        mapWinners: mapWinners.value,
+        ...(options?.surface ? { surface: options.surface } : {})
       },
       {
         setCurrentMap: (val: MapRouteId) => {

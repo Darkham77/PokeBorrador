@@ -81,6 +81,35 @@ export function mapRouteIdToAdventureNodeId(routeId: MapRouteId): AdventureNodeI
 }
 
 /**
+ * Resolves ANY canonical `AdventureNodeId` OR Croquis prefixed node ID
+ * (e.g., `route_kanto_r1`, `route_kanto_r12_north`, `route_kanto_r19_sea`,
+ * `route_kanto_viridian_forest`, `city_kanto_vermilion`, future `route_johto_*`)
+ * into a production `MapRouteId | null` without duplicating spawn tables.
+ */
+export function resolveCroquisNodeToMapRouteId(rawNodeId: string): MapRouteId | null {
+  if (!rawNodeId) return null;
+  if (isAdventureNodeId(rawNodeId)) {
+    return ADVENTURE_NODE_TO_MAP_ROUTE[rawNodeId];
+  }
+
+  // Strip Croquis regional route/city prefixes (extensible for future Johto maps)
+  const routeMatch = /^route_[a-z]+_r(\d+)(?:_|$)/.exec(rawNodeId);
+  if (routeMatch) {
+    const candidate = `route${routeMatch[1]}`;
+    if (isAdventureNodeId(candidate)) {
+      return ADVENTURE_NODE_TO_MAP_ROUTE[candidate];
+    }
+  }
+
+  const stripped = rawNodeId.replace(/^(?:route|city)_[a-z]+_/, '');
+  if (isAdventureNodeId(stripped)) {
+    return ADVENTURE_NODE_TO_MAP_ROUTE[stripped];
+  }
+
+  return null;
+}
+
+/**
  * Resolves the safe `MapRouteId` to keep in `gameStore.state.map.currentMap` on arrival.
  * Null-mapped connector nodes retain the previous valid `MapRouteId` so rollback to `MapGrid`
  * never stores null or throws in `requireMapRouteId`.
