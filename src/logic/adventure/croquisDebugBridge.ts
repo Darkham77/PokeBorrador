@@ -1,6 +1,30 @@
-import { ref } from 'vue';
+import { reactive, ref } from 'vue';
 
 export type KantoBattleActivityContext = 'hunt' | 'fishing' | 'transit';
+
+export interface KantoTuningState {
+  walkSpeedPx: number;
+  bikeSpeedPx: number;
+  surfSpeedPx: number;
+  flySpeedPx: number;
+  transitEncounterPct: number;
+}
+
+export const DEFAULT_KANTO_TUNING: Readonly<KantoTuningState> = {
+  walkSpeedPx: 340,
+  bikeSpeedPx: 620,
+  surfSpeedPx: 360,
+  flySpeedPx: 1600,
+  transitEncounterPct: 38
+};
+
+export const kantoTuning = reactive<KantoTuningState>({
+  ...DEFAULT_KANTO_TUNING
+});
+
+export function resetKantoTuning(): void {
+  Object.assign(kantoTuning, DEFAULT_KANTO_TUNING);
+}
 
 export interface CroquisDebugBridge {
   readonly openDebug: () => void;

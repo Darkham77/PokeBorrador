@@ -1,8 +1,9 @@
 import type { MapLocation } from '@/types/pokemon/encounters';
 
 import { requireMapRouteId, type MapRouteId } from './map-assets.ts';
+import { ROUTE_TRAINER_CHANCES } from './routeTrainerChances.ts';
 
-export const FIRE_RED_MAPS: MapLocation[] = [
+const RAW_FIRE_RED_MAPS: MapLocation[] = [
   {
     id: 'route1',
     name: 'Ruta 1',
@@ -3120,6 +3121,11 @@ export const FIRE_RED_MAPS: MapLocation[] = [
     }
   }
 ];
+
+export const FIRE_RED_MAPS: MapLocation[] = RAW_FIRE_RED_MAPS.map((m) => ({
+  ...m,
+  trainerChances: m.trainerChances ?? ROUTE_TRAINER_CHANCES[m.id]
+}));
 
 export const MAPS_BY_ROUTE_ID: Record<MapRouteId, MapLocation> = Object.freeze(
   Object.fromEntries(FIRE_RED_MAPS.map((m) => [m.id, m])) as Record<MapRouteId, MapLocation>

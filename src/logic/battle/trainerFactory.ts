@@ -73,6 +73,7 @@ export async function buildTrainerTeam(
   }
 
   const { makePokemon } = await import('@/logic/pokemon/pokemonFactory');
+  const { devolveForLevel } = await import('@/logic/evolution/evolutionLogic');
   const { requestTrainerTeam } = await import('./showdownWorkerClient');
   const { requirePokemonSpeciesId } = await import('@/data/pokemon/pokedex');
 
@@ -85,16 +86,19 @@ export async function buildTrainerTeam(
   const enemyTeam: Pokemon[] = [];
 
   for (const set of generatedSets) {
-    const speciesId = requirePokemonSpeciesId(toID(set.species));
-    if (!isEnabledPokemonId(speciesId)) {
+    const rawSpeciesId = requirePokemonSpeciesId(toID(set.species));
+    if (!isEnabledPokemonId(rawSpeciesId)) {
       throw new Error(
-        `[trainerFactory] Cannot create trainer pokemon for non-enabled species: ${speciesId}`
+        `[trainerFactory] Cannot create trainer pokemon for non-enabled species: ${rawSpeciesId}`
       );
     }
 
+    const speciesId = devolveForLevel(rawSpeciesId, trainerLv);
     const p = makePokemon(speciesId, trainerLv) as Pokemon;
     if (p) {
-      await applyCompetitiveSet(p, set);
+      if (speciesId === rawSpeciesId) {
+        await applyCompetitiveSet(p, set);
+      }
       (p as Pokemon & { _revealed?: boolean })._revealed = true;
       enemyTeam.push(p);
     }

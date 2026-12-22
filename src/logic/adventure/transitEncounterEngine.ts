@@ -84,6 +84,7 @@ export interface TransitEncounterRollInput {
   readonly incenseActive: boolean;
   readonly weather?: string;
   readonly randomValue?: number;
+  readonly baseChanceOverride?: number;
 }
 
 /**
@@ -94,12 +95,13 @@ export function computeTransitEncounterChance(input: TransitEncounterRollInput):
   if (input.mode === 'fly') return 0;
   if (input.repelActive) return REPEL_ENCOUNTER_MULTIPLIER;
 
+  const baseChance = input.baseChanceOverride ?? BASE_TRANSIT_ENCOUNTER_CHANCE;
   const modeMult = TRAVEL_TRANSPORT_OPTIONS[input.mode].encounterMultiplier;
   const weatherMult =
     input.weather && RAIN_OR_SNOW_WEATHER_IDS.has(input.weather) ? WEATHER_CALM_MULTIPLIER : 1;
   const incenseMult = input.incenseActive ? INCENSE_ENCOUNTER_BONUS : 1;
 
-  return Math.min(1, Math.max(0, BASE_TRANSIT_ENCOUNTER_CHANCE * modeMult * weatherMult * incenseMult));
+  return Math.min(1, Math.max(0, baseChance * modeMult * weatherMult * incenseMult));
 }
 
 export function shouldTriggerTransitEncounter(input: TransitEncounterRollInput): boolean {

@@ -4,7 +4,11 @@ import { ref, computed } from 'vue';
 import BaseModal from '@/components/common/BaseModal.vue';
 import PVTooltip from '@/components/common/PVTooltip.vue';
 import { useWindowListener } from '@/composables/ui/useWindowListener';
-import { getCroquisDebugBridge } from '@/logic/adventure/croquisDebugBridge';
+import {
+  getCroquisDebugBridge,
+  kantoTuning,
+  resetKantoTuning
+} from '@/logic/adventure/croquisDebugBridge';
 import { useAuthStore } from '@/stores/auth';
 import { useDebugStore } from '@/stores/debug';
 import { useUIStore } from '@/stores/ui';
@@ -45,6 +49,8 @@ const openCroquisInventory = (): void => {
 const toggleLegacyHudMode = (): void => {
   uiStore.toggleLegacyHud();
 };
+
+const showKantoTuning = ref(false);
 
 const closeForBattleEntry = (): void => {
   isOpen.value = false;
@@ -135,7 +141,50 @@ useWindowListener(GAME_UI_EVENTS.BATTLE_ENTERING, closeForBattleEntry);
             <span class="emoji">🧭</span>
             <span class="badge-text">{{ uiStore.useLegacyHud ? 'HUD: VIEJO' : 'HUD: NUEVO' }}</span>
           </button>
+          <button
+            id="debug-kanto-tuning-btn"
+            class="badge adventure-btn"
+            title="Ajustar velocidades y ratio de encuentros de Kanto"
+            @click.stop="showKantoTuning = !showKantoTuning"
+          >
+            <span class="emoji">⚡</span>
+            <span class="badge-text">VELOCIDAD</span>
+          </button>
         </div>
+
+        <section v-if="showKantoTuning" id="debug-kanto-tuning-panel" class="kanto-tuning-panel">
+          <div class="kanto-tuning-header">
+            <span>⚡ Velocidades Kanto & Ratio de Viaje</span>
+            <button
+              id="debug-kanto-tuning-reset-btn"
+              type="button"
+              class="kanto-tuning-reset"
+              @click.stop="resetKantoTuning"
+            >
+              Reset
+            </button>
+          </div>
+          <label class="kanto-tuning-row">
+            <span>🚶 Caminar: {{ kantoTuning.walkSpeedPx }} px/s</span>
+            <input v-model.number="kantoTuning.walkSpeedPx" type="range" min="100" max="1200" step="20" />
+          </label>
+          <label class="kanto-tuning-row">
+            <span>🚲 Bici: {{ kantoTuning.bikeSpeedPx }} px/s</span>
+            <input v-model.number="kantoTuning.bikeSpeedPx" type="range" min="200" max="1800" step="20" />
+          </label>
+          <label class="kanto-tuning-row">
+            <span>🌊 Surf: {{ kantoTuning.surfSpeedPx }} px/s</span>
+            <input v-model.number="kantoTuning.surfSpeedPx" type="range" min="100" max="1200" step="20" />
+          </label>
+          <label class="kanto-tuning-row">
+            <span>🦅 Vuelo: {{ kantoTuning.flySpeedPx }} px/s</span>
+            <input v-model.number="kantoTuning.flySpeedPx" type="range" min="400" max="3200" step="50" />
+          </label>
+          <label class="kanto-tuning-row">
+            <span>🎯 Encuentros en viaje: {{ kantoTuning.transitEncounterPct }}%</span>
+            <input v-model.number="kantoTuning.transitEncounterPct" type="range" min="0" max="100" step="1" />
+          </label>
+        </section>
 
         <nav id="debug-nav" class="debug-nav">
           <PVTooltip v-for="cat in DEBUG_PANEL_CATEGORIES" :key="cat.id" :title="cat.desc">
@@ -157,6 +206,45 @@ useWindowListener(GAME_UI_EVENTS.BATTLE_ENTERING, closeForBattleEntry);
 
 <style scoped lang="scss">
 @use '@/styles/core/tools' as *;
+
+.kanto-tuning-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 8px 10px 4px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid Rgb(250 204 21 / 40%);
+  background: Rgb(15 23 42 / 90%);
+  color: var(--white, #fff);
+  font-size: 0.74rem;
+}
+
+.kanto-tuning-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-weight: 800;
+  color: var(--amber-300, #fcd34d);
+}
+
+.kanto-tuning-reset {
+  padding: 2px 8px;
+  border: 1px solid Rgb(148 163 184 / 45%);
+  border-radius: 6px;
+  background: #1e293b;
+  color: var(--white, #fff);
+  font-size: 0.68rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.kanto-tuning-row {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-weight: 700;
+}
 
 .debug-trigger {
   position: relative;
@@ -195,9 +283,12 @@ useWindowListener(GAME_UI_EVENTS.BATTLE_ENTERING, closeForBattleEntry);
 
 .debug-status-bar {
   display: flex;
+  flex-wrap: nowrap;
   align-items: center;
   gap: $spacing-md-alt;
   padding: 12px 20px;
+  overflow-x: auto;
+  scrollbar-width: thin;
   background: Rgb(0 0 0 / 20%);
   border-bottom: 1px solid Rgb(255 255 255 / 5%);
 }
@@ -206,6 +297,7 @@ useWindowListener(GAME_UI_EVENTS.BATTLE_ENTERING, closeForBattleEntry);
   @include pixelated;
 
   display: inline-flex;
+  flex-shrink: 0;
   justify-content: center;
   align-items: center;
   gap: $spacing-xs-alt;
@@ -217,6 +309,7 @@ useWindowListener(GAME_UI_EVENTS.BATTLE_ENTERING, closeForBattleEntry);
   font-weight: $font-weight-extrabold;
   line-height: 1;
   text-transform: uppercase;
+  white-space: nowrap;
 
   &.offline {
     border: 1px solid Rgb(52 211 153 / 20%);

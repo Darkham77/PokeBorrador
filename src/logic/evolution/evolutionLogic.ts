@@ -237,6 +237,47 @@ export function getEvolvedForm(id: string, level: number): PokemonSpeciesId {
   return evolved;
 }
 
+function getMinEvolutionLevel(preEvo: PokemonSpeciesId, target: PokemonSpeciesId): number | null {
+  const levelEvo = getLevelEvolution(preEvo);
+  if (levelEvo && levelEvo.to === target) {
+    return levelEvo.level;
+  }
+
+  for (const evo of Object.values(STONE_EVOLUTIONS)) {
+    if (evo.to === target) {
+      return WILD_STONE_EVO_MIN_LEVEL;
+    }
+  }
+
+  if (getTradeEvolution(preEvo) === target) {
+    return WILD_TRADE_EVO_MIN_LEVEL;
+  }
+
+  return null;
+}
+
+/**
+ * Devolves a species to its highest pre-evolution legal for the given level.
+ * Deterministic and never evolves upward or uses RNG.
+ */
+export function devolveForLevel(id: PokemonSpeciesId, level: number): PokemonSpeciesId {
+  let current = requirePokemonSpeciesId(id);
+  const visited = new Set<PokemonSpeciesId>(); // runtime-set: Cycle guard for evolution graph
+
+  while (!visited.has(current)) {
+    visited.add(current);
+    const preEvo = PRE_EVO_MAP[current];
+    if (!preEvo) break;
+
+    const minLevel = getMinEvolutionLevel(preEvo, current);
+    if (minLevel === null || level >= minLevel) break;
+
+    current = preEvo;
+  }
+
+  return current;
+}
+
 /**
  * Checks whether a Pokémon can evolve using a specific evolutionary stone.
  * @param stoneId - Official Showdown item ID (e.g. 'waterstone', 'thunderstone')

@@ -97,6 +97,12 @@ export const TRAVEL_LEG_SPEED_PX_PER_SEC: Readonly<Record<AdventureLegKind, numb
   gate_pass: 520
 };
 
+let travelSpeedOverrides: Partial<Record<AdventureLegKind, number>> = {};
+
+export function setTravelSpeedOverrides(overrides: Partial<Record<AdventureLegKind, number>>): void {
+  travelSpeedOverrides = { ...overrides };
+}
+
 const MIN_LEG_DURATION_SEC = 0.04;
 const CAVE_WARP_DURATION_SEC = 0.55;
 const FLY_MIN_DURATION_SEC = 0.45;
@@ -107,10 +113,12 @@ const FLY_MIN_DURATION_SEC = 0.45;
  */
 export function computeTravelLegDurationSec(lengthPx: number, kind: AdventureLegKind): number {
   if (kind === 'cave_warp') return CAVE_WARP_DURATION_SEC;
+  const speed = travelSpeedOverrides[kind] ?? TRAVEL_LEG_SPEED_PX_PER_SEC[kind];
+  const safeSpeed = Math.max(20, speed);
   if (kind === 'fly') {
-    return Math.max(FLY_MIN_DURATION_SEC, lengthPx / TRAVEL_LEG_SPEED_PX_PER_SEC.fly);
+    return Math.max(FLY_MIN_DURATION_SEC, lengthPx / safeSpeed);
   }
-  return Math.max(MIN_LEG_DURATION_SEC, lengthPx / TRAVEL_LEG_SPEED_PX_PER_SEC[kind]);
+  return Math.max(MIN_LEG_DURATION_SEC, lengthPx / safeSpeed);
 }
 const FLY_COST_DISTANCE_FACTOR = 0.35;
 const MAX_ALTERNATIVE_ROUTES = 3;

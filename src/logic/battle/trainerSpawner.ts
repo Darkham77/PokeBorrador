@@ -108,6 +108,7 @@ export interface RivalEncounter {
 
 export async function buildRivalEncounter(playerTeam: Pokemon[] = []): Promise<RivalEncounter> {
   const { makePokemon } = await import('@/logic/pokemon/pokemonFactory');
+  const { devolveForLevel } = await import('@/logic/evolution/evolutionLogic');
   const { getSpritesForArchetype } = await import('@/logic/utils/npcSpriteRouter');
   const { toID } = await import('@/logic/utils/strings');
   const { isEnabledPokemonId, MAX_POKEMON_LEVEL } = await import('@/data/system/constants');
@@ -148,16 +149,19 @@ export async function buildRivalEncounter(playerTeam: Pokemon[] = []): Promise<R
   // 3. Convert generated PokemonSet[] into active Pokemon[] domain instances
   const enemyTeam: Pokemon[] = [];
   for (const set of generatedSets) {
-    const speciesId = requirePokemonSpeciesId(toID(set.species));
-    if (!isEnabledPokemonId(speciesId)) {
+    const rawSpeciesId = requirePokemonSpeciesId(toID(set.species));
+    if (!isEnabledPokemonId(rawSpeciesId)) {
       throw new Error(
-        `[buildRivalEncounter] Non-enabled species returned by generator: ${speciesId}`
+        `[buildRivalEncounter] Non-enabled species returned by generator: ${rawSpeciesId}`
       );
     }
 
+    const speciesId = devolveForLevel(rawSpeciesId, rivalLevel);
     const p = makePokemon(speciesId, rivalLevel) as Pokemon;
     if (p) {
-      await applyCompetitiveSet(p, set);
+      if (speciesId === rawSpeciesId) {
+        await applyCompetitiveSet(p, set);
+      }
       (p as Pokemon & { _revealed?: boolean })._revealed = true;
       enemyTeam.push(p);
     }

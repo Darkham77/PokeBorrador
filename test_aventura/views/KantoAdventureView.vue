@@ -121,7 +121,18 @@ const CAVE_EXIT_DURATION_SEC = 0.26;
 const GATE_FADE_DURATION_SEC = 0.14;
 const GATE_MIN_INTERIOR_GLIDE_SEC = 0.22;
 const GATE_INTERIOR_DURATION_RATIO = 0.7;
-const HUNT_ENCOUNTER_SIGNAL_INTERVAL_STEPS = 4;
+const HUNT_STEP_ENCOUNTER_CHANCE = 0.2;
+const HUNT_STEP_PITY_CAP = 14;
+let stepsSinceLastEncounter = 0;
+
+function rollHuntStepEncounter(): boolean {
+  stepsSinceLastEncounter += 1;
+  if (stepsSinceLastEncounter >= HUNT_STEP_PITY_CAP || Math.random() < HUNT_STEP_ENCOUNTER_CHANCE) {
+    stepsSinceLastEncounter = 0;
+    return true;
+  }
+  return false;
+}
 const IN_CAVE_HUNT_STEP_DURATION_SEC = 0.42;
 const IN_CAVE_PULSE_MIN_OPACITY = 0.58;
 const FISHING_CAST_WAIT_SEC = 2.4;
@@ -517,15 +528,140 @@ function abortActiveHunt(): void {
   playerOpacity.value = 1;
 }
 
+interface ActiveTravelContext {
+  readonly legs: readonly AdventureTravelLeg[];
+  readonly legStartTimes: readonly number[];
+  readonly proxy: { x: number; y: number; opacity: number };
+  safeNodeId: DisplayText;
+  safeStopTimeSec: number;
+}
+
+let activeTravelContext: ActiveTravelContext | null = null;
+
+function flipFacingDirection(dir: SpriteFacingDirection): SpriteFacingDirection {
+  if (dir === 'left') return 'right';
+  if (dir === 'right') return 'left';
+  if (dir === 'up') return 'down';
+  return 'up';
+}
+
+function buildReversedTravelLegs(
+  ctx: ActiveTravelContext,
+  elapsedSec: number
+): AdventureTravelLeg[] {
+  const reversed: AdventureTravelLeg[] = [];
+  const stopSec = Math.max(0, Math.min(elapsedSec, ctx.safeStopTimeSec));
+
+  for (let i = ctx.legs.length - 1; i >= 0; i -= 1) {
+    const leg = ctx.legs[i]!;
+    const legStart = ctx.legStartTimes[i] ?? 0;
+    const legEnd = legStart + leg.durationSec;
+
+    if (legStart >= elapsedSec) continue;
+    if (legEnd <= stopSec) break;
+
+    const activeEnd = Math.min(elapsedSec, legEnd);
+    const activeStart = Math.max(stopSec, legStart);
+    const span = Math.max(0, activeEnd - activeStart);
+    if (span <= 0.001 && leg.kind !== 'cave_warp') continue;
+
+    const tEnd = leg.durationSec > 0 ? Math.min(1, Math.max(0, (activeEnd - legStart) / leg.durationSec)) : 1;
+    const tStart = leg.durationSec > 0 ? Math.min(1, Math.max(0, (activeStart - legStart) / leg.durationSec)) : 0;
+
+    const startX = leg.startX + (leg.endX - leg.startX) * tEnd;
+    const startY = leg.startY + (leg.endY - leg.startY) * tEnd;
+    const endX = leg.startX + (leg.endX - leg.startX) * tStart;
+    const endY = leg.startY + (leg.endY - leg.startY) * tStart;
+
+    reversed.push({
+      ...leg,
+      startX,
+      startY,
+      endX,
+      endY,
+      durationSec: Math.max(0.05, span),
+      direction: flipFacingDirection(leg.direction),
+      progressPct: 0
+    });
+  }
+
+  return reversed;
+}
+
 function abortActiveTravel(): void {
   abortActiveHunt();
   activeTravelTimeline?.kill();
   activeTravelTimeline = null;
+  activeTravelContext = null;
   isMoving.value = false;
   travelProgressPct.value = 0;
   playerOpacity.value = 1;
   activeTravelTerrain.value = 'land';
   updatePlayerIdleFrame();
+}
+
+function cancelActiveTravelAndReturn(): void {
+  const ctx = activeTravelContext;
+  const tl = activeTravelTimeline;
+  if (!ctx || !tl || !isMoving.value) {
+    abortActiveTravel();
+    enterParkedMode(true);
+    return;
+  }
+
+  const elapsedSec = tl.time();
+  const safeNodeId = ctx.safeNodeId;
+  const currentX = ctx.proxy.x;
+  const currentY = ctx.proxy.y;
+  const currentOpacity = ctx.proxy.opacity;
+  const reversedLegs = buildReversedTravelLegs(ctx, elapsedSec);
+
+  tl.kill();
+  activeTravelTimeline = null;
+  activeTravelContext = null;
+  travelProgressPct.value = 0;
+  abortActiveHunt();
+
+  if (reversedLegs.length === 0) {
+    isMoving.value = false;
+    currentNodeId.value = safeNodeId;
+    persistCurrentMapProgress();
+    setStatus('Estacionado', false);
+    enterParkedMode(true);
+    return;
+  }
+
+  const returnProxy = { x: currentX, y: currentY, opacity: currentOpacity };
+  const firstLeg = reversedLegs[0]!;
+  isMoving.value = true;
+  playerDirection.value = firstLeg.direction;
+  activeTravelTerrain.value = firstLeg.terrain;
+  walkFrame.value = resolvePlayerIdleFrame(resolveLegMotionMode(firstLeg));
+
+  const returnTl = gsap.timeline({
+    onComplete: () => {
+      activeTravelTimeline = null;
+      activeTravelContext = null;
+      isMoving.value = false;
+      travelProgressPct.value = 0;
+      currentNodeId.value = safeNodeId;
+      persistCurrentMapProgress();
+      setStatus('Estacionado', false);
+      enterParkedMode(true);
+    }
+  });
+
+  const animTracker: TravelAnimTracker = {
+    lastX: returnProxy.x,
+    lastY: returnProxy.y,
+    distancePx: 0
+  };
+  appendLegListToTimeline(returnTl, returnProxy, reversedLegs, true, animTracker);
+
+  if (props.paused) {
+    returnTl.pause();
+  }
+  activeTravelTimeline = returnTl;
 }
 
 function cancelPlanning(): void {
@@ -987,6 +1123,7 @@ function executeTravelRoute(route: AdventurePlannedRoute): void {
   const tl = gsap.timeline({
     onComplete: () => {
       activeTravelTimeline = null;
+      activeTravelContext = null;
       isMoving.value = false;
       travelProgressPct.value = 100;
       const destinationId = route.nodeIds[route.nodeIds.length - 1] ?? currentNodeId.value;
@@ -1007,6 +1144,23 @@ function executeTravelRoute(route: AdventurePlannedRoute): void {
     }
   });
 
+  const legStartTimes: number[] = [];
+  let accumSec = 0;
+  for (const leg of compiled.legs) {
+    legStartTimes.push(accumSec);
+    accumSec += leg.durationSec;
+  }
+
+  const originNodeId = route.nodeIds[0] ?? currentNodeId.value;
+  const ctx: ActiveTravelContext = {
+    legs: compiled.legs,
+    legStartTimes,
+    proxy,
+    safeNodeId: originNodeId,
+    safeStopTimeSec: 0
+  };
+  activeTravelContext = ctx;
+
   const animTracker: TravelAnimTracker = {
     lastX: proxy.x,
     lastY: proxy.y,
@@ -1016,12 +1170,12 @@ function executeTravelRoute(route: AdventurePlannedRoute): void {
 
   if (!route.isFly && route.nodeIds.length >= 2) {
     const totalDuration = tl.duration();
-    // For 1-leg trips (2 nodes), check the destination route midway if it's not a settlement.
+    // For 1-leg trips (2 nodes), check the destination route midway without committing arrival.
     // For multi-leg trips (>2 nodes), check each intermediate node along the path.
-    const checkIds =
-      route.nodeIds.length === 2
-        ? [route.nodeIds[1]]
-        : route.nodeIds.slice(1, route.nodeIds.length - 1);
+    const isSingleLeg = route.nodeIds.length === 2;
+    const checkIds = isSingleLeg
+      ? [route.nodeIds[1]]
+      : route.nodeIds.slice(1, route.nodeIds.length - 1);
     const checkCount = checkIds.length;
     for (let idx = 0; idx < checkCount; idx += 1) {
       const midId = checkIds[idx];
@@ -1031,7 +1185,11 @@ function executeTravelRoute(route: AdventurePlannedRoute): void {
       const triggerAt = (totalDuration * (idx + 1)) / (checkCount + 1);
       tl.call(
         () => {
-          currentNodeId.value = midNode.id;
+          if (!isSingleLeg) {
+            currentNodeId.value = midNode.id;
+            ctx.safeNodeId = midNode.id;
+            ctx.safeStopTimeSec = triggerAt;
+          }
           emit('transit-node-entered', {
             nodeId: midNode.id,
             nodeName: midNode.name,
@@ -1196,7 +1354,8 @@ function runNextWildHuntPatrolStep(): void {
   const proxy = { x: playerPixelX.value, y: playerPixelY.value };
   const stepDistancePx = Math.hypot(targetX - proxy.x, targetY - proxy.y);
   const facing = resolveStepFacing(proxy.x, proxy.y, targetX, targetY);
-  const patrolMode: PlayerMotionMode = surface === 'water' ? 'surf' : 'walk';
+  const patrolMode: PlayerMotionMode =
+    surface === 'water' ? 'surf' : playerInventory.value.Bicicleta ? 'bike' : 'walk';
   const stepDurationSec = computeTravelLegDurationSec(stepDistancePx, patrolMode);
   const tracker: TravelAnimTracker = {
     lastX: proxy.x,
@@ -1234,7 +1393,7 @@ function runNextWildHuntPatrolStep(): void {
       currentHuntTile = nextTile;
       huntStepsCount.value += 1;
 
-      if (huntStepsCount.value % HUNT_ENCOUNTER_SIGNAL_INTERVAL_STEPS === 0) {
+      if (rollHuntStepEncounter()) {
         const encounterPayload: WildHuntEncounterEvent = {
           routeNodeId: node.id,
           routeName: node.name,
@@ -1270,7 +1429,8 @@ function runNextInCaveHuntPulseStep(): void {
     return;
   }
 
-  const patrolMode: PlayerMotionMode = surface === 'water' ? 'surf' : 'walk';
+  const patrolMode: PlayerMotionMode =
+    surface === 'water' ? 'surf' : playerInventory.value.Bicicleta ? 'bike' : 'walk';
   const facing = IN_CAVE_FACING_CYCLE[huntStepsCount.value % IN_CAVE_FACING_CYCLE.length]!;
   const stepFrame = resolvePlayerStepFrame(patrolMode, (huntStepsCount.value + 1) * HALF_TILE_PX);
   const proxy = { phase: 0 };
@@ -1293,7 +1453,7 @@ function runNextInCaveHuntPulseStep(): void {
       playerOpacity.value = 1;
       huntStepsCount.value += 1;
 
-      if (huntStepsCount.value % HUNT_ENCOUNTER_SIGNAL_INTERVAL_STEPS === 0) {
+      if (rollHuntStepEncounter()) {
         const encounterPayload: WildHuntEncounterEvent = {
           routeNodeId: node.id,
           routeName: node.name,
@@ -1815,6 +1975,7 @@ defineExpose({
   openInventoryModal: toggleInventoryModal,
   stopHuntImmediate,
   abortActiveTravel,
+  cancelActiveTravelAndReturn,
   executePendingTravel,
   cancelPendingTravel: cancelPlanning,
   teleportToNode

@@ -20,6 +20,7 @@ import {
   kantoBattleContext,
   kantoCancelTravelSignal,
   kantoStopHuntSignal,
+  kantoTuning,
   registerCroquisDebugBridge
 } from '@/logic/adventure/croquisDebugBridge';
 import {
@@ -31,6 +32,7 @@ import { useGameStore } from '@/stores/game';
 import { useMapStore } from '@/stores/map';
 import { useUIStore } from '@/stores/ui';
 
+import { setTravelSpeedOverrides } from '../../../test_aventura/logic/adventure/continentAdventureGraph.ts';
 import { useRegionalContinentStudioStore } from '../../../test_aventura/stores/continentStudioStore.ts';
 
 import '../../../test_aventura/styles/animations.scss';
@@ -101,7 +103,8 @@ function handleTransitNodeEntered(event: TransitNodeStepEvent): void {
     isSettlementNode: event.isSettlement,
     repelActive: (gameStore.state.repelSecs ?? 0) > 0,
     incenseActive: (gameStore.state.incenseSecs ?? 0) > 0,
-    weather: mapStore.currentWeather
+    weather: mapStore.currentWeather,
+    baseChanceOverride: kantoTuning.transitEncounterPct / 100
   });
   if (!shouldFight) return;
 
@@ -116,6 +119,7 @@ const kantoViewRef = ref<{
   openInventoryModal: () => void;
   stopHuntImmediate: () => void;
   abortActiveTravel: () => void;
+  cancelActiveTravelAndReturn: () => void;
   executePendingTravel: () => void;
   cancelPendingTravel: () => void;
   teleportToNode: (nodeId: string) => void;
@@ -152,8 +156,21 @@ watch(kantoStopHuntSignal, () => {
 });
 
 watch(kantoCancelTravelSignal, () => {
-  kantoViewRef.value?.abortActiveTravel();
+  kantoViewRef.value?.cancelActiveTravelAndReturn();
 });
+
+watch(
+  () => [
+    kantoTuning.walkSpeedPx,
+    kantoTuning.bikeSpeedPx,
+    kantoTuning.surfSpeedPx,
+    kantoTuning.flySpeedPx
+  ] as const,
+  ([walk, bike, surf, fly]) => {
+    setTravelSpeedOverrides({ walk, bike, surf, fly });
+  },
+  { immediate: true }
+);
 
 onBeforeMount(() => {
   studioStore.setOfficialFillerMode('organic');

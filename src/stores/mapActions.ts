@@ -186,6 +186,7 @@ export async function executeNavigation(
     currentCycle: DayPhase;
     activeEvents: Event[];
     mapWinners: Partial<Record<MapRouteId, DominanceInfo>>;
+    surface?: 'grass' | 'water' | 'fishing';
   },
   callbacks: {
     setCurrentMap: (val: MapRouteId) => void;
@@ -238,6 +239,7 @@ export async function executeNavigation(
         activeEvents: state.activeEvents,
         dominanceData: state.mapWinners,
         shinyMultiplier: eventStore.globalMultipliers?.shiny || 1,
+        ...(state.surface ? { surface: state.surface } : {}),
         weather: state.currentWeather,
         cycle: state.currentCycle,
         eventFishingBonus: eventStore.globalMultipliers?.fishing || 1
