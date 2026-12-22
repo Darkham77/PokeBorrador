@@ -188,7 +188,9 @@ const navigateToMap = async (loc: MapLocation | MapRouteId): Promise<void> => {
   box-sizing: border-box;
 
   &.is-fullscreen-kanto {
+    height: 100%;
     padding: 0;
+    overflow: hidden;
   }
 }
 

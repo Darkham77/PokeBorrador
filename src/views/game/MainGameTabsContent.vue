@@ -1,5 +1,8 @@
 <script setup lang="ts">
+import { computed } from 'vue';
+
 import { defineResilientAsyncComponent } from '@/logic/utils/resilientComponent';
+import { useUIStore } from '@/stores/ui';
 import HomeView from '@/views/game/HomeView.vue';
 
 const PokedexView = defineResilientAsyncComponent(() => import('@/views/pokemon/PokedexView.vue'));
@@ -11,6 +14,9 @@ const BoxView = defineResilientAsyncComponent(() => import('@/components/box/Box
 defineProps<{
   activeTab: string;
 }>();
+
+const uiStore = useUIStore();
+const isFullscreenKantoMap = computed(() => !uiStore.useLegacyHud);
 </script>
 
 <template>
@@ -22,9 +28,14 @@ defineProps<{
         <div class="hud-spacer-bottom" />
       </div>
 
-      <div v-else-if="activeTab === 'map'" key="map" class="tab-content">
+      <div
+        v-else-if="activeTab === 'map'"
+        key="map"
+        class="tab-content"
+        :class="{ 'is-fullscreen-map': isFullscreenKantoMap }"
+      >
         <MapView />
-        <div class="hud-spacer-bottom" />
+        <div v-if="!isFullscreenKantoMap" class="hud-spacer-bottom" />
       </div>
 
       <div v-else-if="activeTab === 'pokedex'" key="pokedex" class="tab-content">

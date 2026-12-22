@@ -848,8 +848,8 @@ function zoomOut(): void {
 }
 
 function handleWheel(event: WheelEvent): void {
-  if (props.isMoving || props.isHunting) return;
   event.preventDefault();
+  if (props.isMoving || props.isHunting) return;
   const rect = viewportRectCache.get();
   const anchorX = rect ? event.clientX - rect.left : viewportWidth.value / 2;
   const anchorY = rect ? event.clientY - rect.top : viewportHeight.value / 2;

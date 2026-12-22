@@ -5,6 +5,7 @@ import { GAME_RATIOS } from '@/data/system/constants';
 import { requireMapRouteId, type MapRouteId } from '@/data/world/map-assets';
 import { getMapLocationById } from '@/data/world/maps';
 import type { Event as GameEvent } from '@/logic/events/eventEngine';
+import { devolveForLevel } from '@/logic/evolution/evolutionLogic';
 import { makePokemon } from '@/logic/pokemon/pokemonFactory';
 import { pokemonDataProvider } from '@/logic/providers/pokemonDataProvider';
 import { getDayCycle, requireDayPhase } from '@/logic/utils/timeUtils';
@@ -121,7 +122,8 @@ function generateGroundEncounter(
     level = Math.max(level, maxLv);
   }
 
-  const pokemon = makePokemon(selectedId, level, {
+  const legalSpeciesId = devolveForLevel(selectedId, level);
+  const pokemon = makePokemon(legalSpeciesId, level, {
     nature: modifiers.natureOverride ?? undefined,
     gender: modifiers.genderOverride ?? undefined,
     heldItemRates: modifiers.heldItemRates,
@@ -131,7 +133,7 @@ function generateGroundEncounter(
   }) as Pokemon;
   if (!pokemon) return null;
 
-  applyAtmosphericStatus(pokemon, loc, weather, selectedId);
+  applyAtmosphericStatus(pokemon, loc, weather, legalSpeciesId);
 
   return {
     type: 'wild',
@@ -193,7 +195,8 @@ function generateSurfEncounter(
   const minLv = loc.surf.lv[0] ?? loc.lv[0] ?? 5;
   const maxLv = loc.surf.lv[1] ?? loc.lv[1] ?? minLv;
   const lv = minLv + Math.floor(Math.random() * Math.max(1, maxLv - minLv + 1));
-  const pokemon = makePokemon(speciesId, lv, {
+  const legalSpeciesId = devolveForLevel(speciesId, lv);
+  const pokemon = makePokemon(legalSpeciesId, lv, {
     weather,
     shinyMultiplier: options.shinyMultiplier
   });

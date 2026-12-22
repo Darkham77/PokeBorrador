@@ -1304,9 +1304,12 @@ function finishHuntAndReturnToRoad(): void {
     y: playerPixelY.value,
     opacity: 1
   };
+  isMoving.value = true;
   const tl = gsap.timeline({
     onComplete: () => {
       activeTravelTimeline = null;
+      activeTravelContext = null;
+      isMoving.value = false;
       abortActiveHunt();
       setStatus('Estacionado', false);
       enterParkedMode(true);
@@ -1410,6 +1413,7 @@ function runNextWildHuntPatrolStep(): void {
         finishHuntAndReturnToRoad();
         return;
       }
+      if (props.paused) return;
       runNextWildHuntPatrolStep();
     }
   });
@@ -1616,6 +1620,10 @@ function startWildHunt(surface: AdventureHuntSurface): void {
 
   const beginAfterApproach = (): void => {
     currentHuntTile = entryPlan?.targetTile ?? null;
+    if (currentHuntTile) {
+      playerPixelX.value = currentHuntTile.x * CANVAS_TILE_SIZE + HALF_TILE_PX;
+      playerPixelY.value = currentHuntTile.y * CANVAS_TILE_SIZE + HALF_TILE_PX;
+    }
     if (isStoppingHunt.value) {
       clearFishingTimers();
       finishHuntAndReturnToRoad();
@@ -1925,6 +1933,26 @@ function resumeActiveHuntLoop(): void {
   }
 }
 
+function stopHuntAndReturn(): void {
+  clearHuntTimersAndTween();
+  fishingBobberWorldPos.value = null;
+  isFishingBite.value = false;
+  playerOpacity.value = 1;
+  if (!isHunting.value) {
+    if (isMoving.value && activeTravelContext) {
+      cancelActiveTravelAndReturn();
+      return;
+    }
+    enterParkedMode(true);
+    return;
+  }
+  isStoppingHunt.value = true;
+  finishHuntAndReturnToRoad();
+  if (props.paused && activeTravelTimeline) {
+    activeTravelTimeline.pause();
+  }
+}
+
 function stopHuntImmediate(): void {
   clearHuntTimersAndTween();
   isHunting.value = false;
@@ -1970,10 +1998,22 @@ watch(
   }
 );
 
+function toggleOverviewMap(): void {
+  if (isParked.value) {
+    exitParkedMode();
+  } else {
+    enterParkedMode();
+  }
+}
+
 defineExpose({
   openDebugModal: toggleDebugModal,
   openInventoryModal: toggleInventoryModal,
+  openRadarModal: toggleRadarModal,
+  toggleOverviewMap,
+  isParked,
   stopHuntImmediate,
+  stopHuntAndReturn,
   abortActiveTravel,
   cancelActiveTravelAndReturn,
   executePendingTravel,
@@ -2079,8 +2119,9 @@ defineExpose({
       @camera-change="handleCameraChange"
     />
 
-    <!-- Floating Action Tools -->
+    <!-- Floating Action Tools (standalone sandbox only; production uses KantoMmoHudOverlay map_tools widget) -->
     <aside
+      v-if="!props.productionMode"
       id="floating-tools"
       class="floating-tools-container"
       :class="{ 'tools-hidden': isMoving || isHunting || isPlanning }"

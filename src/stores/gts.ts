@@ -79,6 +79,8 @@ export const useGTSStore = defineStore('gts', () => {
     ivTotalMin: 0,
     ivTotalMax: MAX_TOTAL_IVS_STAT_SUM,
     ivAny31: false,
+    shinyOnly: false,
+    affordableOnly: false,
     itemCat: 'all'
   });
 
@@ -86,7 +88,10 @@ export const useGTSStore = defineStore('gts', () => {
 
   // Getters
   const filteredListings = computed(() => {
-    return applyMarketFilters(listings.value, filters.value, 'explore');
+    const gameStore = useGameStore();
+    return applyMarketFilters(listings.value, filters.value, 'explore', {
+      playerMoney: gameStore.state.money ?? 0
+    });
   });
 
   const activeMyListings = computed(() => {

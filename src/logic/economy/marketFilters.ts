@@ -47,6 +47,7 @@ function matchesPokemonFilters(
   getPokemonTier?: (offer: Pokemon) => { tier: string }
 ): boolean {
   if (!matchesPokemonSearch(poke, filters.search)) return false;
+  if (filters.shinyOnly && !poke.isShiny) return false;
 
   if (filters.tier !== 'all') {
     const { tier } = typeof getPokemonTier === 'function' ? getPokemonTier(poke) : { tier: '?' };
@@ -87,12 +88,20 @@ export function applyMarketFilters(
   list: MarketListing[],
   filters: MarketFilters,
   context: MarketViewContext,
-  options: { getPokemonTier?: (offer: Pokemon) => { tier: string } } = {}
+  options: { getPokemonTier?: (offer: Pokemon) => { tier: string }; playerMoney?: number } = {}
 ): MarketListing[] {
-  const { getPokemonTier } = options;
+  const { getPokemonTier, playerMoney } = options;
 
   return list.filter((item) => {
     if (!matchesExploreListingTypeAndPrice(item, filters, context)) return false;
+    if (
+      context === 'explore' &&
+      filters.affordableOnly &&
+      typeof playerMoney === 'number' &&
+      (item.price || 0) > playerMoney
+    ) {
+      return false;
+    }
 
     if (item.listing_type === 'pokemon') {
       return matchesPokemonFilters(item.data, filters, getPokemonTier);

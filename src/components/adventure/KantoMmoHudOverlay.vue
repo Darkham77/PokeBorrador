@@ -12,21 +12,29 @@
  */
 
 import { gsap } from 'gsap';
-import { computed, onUnmounted, ref, watch } from 'vue';
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 
 import KantoMmoViewModal, { type MmoHostedViewId } from '@/components/adventure/KantoMmoViewModal.vue';
 import { KANTO_QUESTS } from '@/data/world/kantoQuests';
+import { getMapLocationById } from '@/data/world/maps';
 import { canCompleteKantoQuest } from '@/logic/adventure/kantoQuestEngine';
 import {
   activeKantoQuestToast,
   clearKantoQuestToast
 } from '@/logic/adventure/kantoQuestEvents';
+import type { Event as GameEvent } from '@/logic/events/eventEngine';
 import { ASSET_TYPES, getAssetUrl } from '@/logic/services/assetService';
 import { getDayCycle } from '@/logic/utils/timeUtils';
+import { WEATHER_REGISTRY } from '@/logic/weather/weatherRegistry';
+import { useEventStore } from '@/stores/events';
 import { useGameStore } from '@/stores/game';
+import { useGTSStore } from '@/stores/gts';
+import { useHudLayoutStore } from '@/stores/hudLayout';
 import { useMapStore } from '@/stores/map';
 import { useModalStore } from '@/stores/modals';
+import { useSocialStore } from '@/stores/social/social';
 import { useUIStore } from '@/stores/ui';
+import type { HudWidgetId } from '@/types/ui/hudLayout';
 import type { Pokemon } from '@/types/pokemon/pokemon';
 import {
   EMPTY_KANTO_PROGRESS,
@@ -71,10 +79,12 @@ const DAY_PHASE_EMOJI: Readonly<Record<string, string>> = {
 
 interface BuffPill {
   readonly id: string;
+  readonly kind: 'buff' | 'event';
   readonly icon: string;
   readonly label: string;
   readonly timeLabel: string;
   readonly tone: 'amber' | 'sky' | 'emerald';
+  readonly event?: GameEvent;
 }
 
 interface TeamRailSlot {
@@ -88,10 +98,110 @@ interface TeamRailSlot {
   readonly hpTone: 'high' | 'mid' | 'low';
 }
 
+const props = withDefaults(
+  defineProps<{
+    isMapOverviewParked?: boolean;
+  }>(),
+  {
+    isMapOverviewParked: true
+  }
+);
+
+const emit = defineEmits<{
+  (e: 'toggle-overview-map'): void;
+  (e: 'open-radar'): void;
+}>();
+
 const gameStore = useGameStore();
 const mapStore = useMapStore();
+const eventStore = useEventStore();
+const gtsStore = useGTSStore();
+const socialStore = useSocialStore();
+const hudLayout = useHudLayoutStore();
 const modalStore = useModalStore();
 const uiStore = useUIStore();
+
+const hudRootRef = ref<HTMLElement | null>(null);
+let activeDrag: {
+  id: HudWidgetId;
+  offsetX: number;
+  offsetY: number;
+  moved: boolean;
+} | null = null;
+
+function handleWidgetPointerDown(id: HudWidgetId, e: PointerEvent): void {
+  if (!hudLayout.isEditMode) return;
+  const rootEl = hudRootRef.value;
+  const target = e.currentTarget as HTMLElement | null;
+  if (!rootEl || !target) return;
+  e.preventDefault();
+  e.stopPropagation();
+
+  const targetRect = target.getBoundingClientRect();
+  activeDrag = {
+    id,
+    offsetX: e.clientX - targetRect.left,
+    offsetY: e.clientY - targetRect.top,
+    moved: false
+  };
+  globalThis.addEventListener('pointermove', handleWidgetPointerMove);
+  globalThis.addEventListener('pointerup', handleWidgetPointerUp);
+}
+
+function handleWidgetPointerMove(e: PointerEvent): void {
+  if (!activeDrag || !hudRootRef.value) return;
+  const rootRect = hudRootRef.value.getBoundingClientRect();
+  if (rootRect.width <= 0 || rootRect.height <= 0) return;
+
+  const xPx = e.clientX - rootRect.left - activeDrag.offsetX;
+  const yPx = e.clientY - rootRect.top - activeDrag.offsetY;
+  const xPct = (xPx / rootRect.width) * 100;
+  const yPct = (yPx / rootRect.height) * 100;
+  activeDrag.moved = true;
+  hudLayout.setWidgetPosition(activeDrag.id, xPct, yPct);
+}
+
+function handleWidgetPointerUp(): void {
+  activeDrag = null;
+  globalThis.removeEventListener('pointermove', handleWidgetPointerMove);
+  globalThis.removeEventListener('pointerup', handleWidgetPointerUp);
+}
+
+function handleExternalToggleMenu(): void {
+  isMenuOpen.value = !isMenuOpen.value;
+}
+
+function handleExternalOpenTab(event: Event): void {
+  const custom = event as CustomEvent<'map' | 'box' | 'pokedex'>;
+  const target = custom.detail;
+  if (!target) return;
+  isMenuOpen.value = false;
+  if (target === 'map') {
+    activeViewModal.value = null;
+    uiStore.activeTab = 'map';
+    return;
+  }
+  activeViewModal.value = activeViewModal.value === target ? null : target;
+}
+
+function openTeamSlot(index: number): void {
+  const team = (gameStore.state.team ?? []) as (Pokemon | null)[];
+  const mon = team[index];
+  if (!mon) {
+    openModal('TeamManagement');
+    return;
+  }
+  modalStore.open('PokemonDetail', {
+    pokemon: mon,
+    index,
+    context: 'team'
+  });
+}
+
+onMounted(() => {
+  globalThis.addEventListener('kanto-mmo-toggle-menu', handleExternalToggleMenu);
+  globalThis.addEventListener('kanto-mmo-open-tab', handleExternalOpenTab);
+});
 
 const isMissionOpen = ref(false);
 const isBuffsOpen = ref(false);
@@ -165,6 +275,7 @@ const activeBuffs = computed<readonly BuffPill[]>(() => {
   if ((s.luckyEggSecs ?? 0) > 0) {
     list.push({
       id: 'exp',
+      kind: 'buff',
       icon: '🔥',
       label: 'EXP ×2',
       timeLabel: formatShortDuration(s.luckyEggSecs),
@@ -174,6 +285,7 @@ const activeBuffs = computed<readonly BuffPill[]>(() => {
   if ((s.shinyBoostSecs ?? 0) > 0) {
     list.push({
       id: 'shiny',
+      kind: 'buff',
       icon: '✨',
       label: 'Shiny',
       timeLabel: formatShortDuration(s.shinyBoostSecs),
@@ -183,6 +295,7 @@ const activeBuffs = computed<readonly BuffPill[]>(() => {
   if ((s.amuletCoinSecs ?? 0) > 0) {
     list.push({
       id: 'money',
+      kind: 'buff',
       icon: '💰',
       label: '₽ ×2',
       timeLabel: formatShortDuration(s.amuletCoinSecs),
@@ -192,6 +305,7 @@ const activeBuffs = computed<readonly BuffPill[]>(() => {
   if ((s.fishingRodSecs ?? 0) > 0) {
     list.push({
       id: 'fishing',
+      kind: 'buff',
       icon: '🎣',
       label: 'Pesca',
       timeLabel: formatShortDuration(s.fishingRodSecs),
@@ -201,14 +315,49 @@ const activeBuffs = computed<readonly BuffPill[]>(() => {
   if ((s.repelSecs ?? 0) > 0) {
     list.push({
       id: 'repel',
+      kind: 'buff',
       icon: '🛡️',
       label: 'Repel',
       timeLabel: formatShortDuration(s.repelSecs),
       tone: 'amber'
     });
   }
+  for (const ev of eventStore.activeEvents ?? []) {
+    list.push({
+      id: `ev-${ev.id}`,
+      kind: 'event',
+      icon: '🎉',
+      label: ev.name || 'Evento activo',
+      timeLabel: 'ACTIVO',
+      tone: 'emerald',
+      event: ev
+    });
+  }
   return list;
 });
+
+const weatherMeta = computed(() => {
+  const weatherId = mapStore.currentWeather ?? 'clear';
+  const def = WEATHER_REGISTRY[weatherId];
+  if (!def || !def.icon) return null;
+  return { icon: def.icon, label: def.name };
+});
+
+const isEntrenadorClass = computed(() => gameStore.state.playerClass === 'entrenador');
+const isRocketBlackMarketUnlocked = computed(
+  () => gameStore.state.playerClass === 'rocket' && (gameStore.state.classLevel ?? 1) >= 10
+);
+const gtsUnclaimedCount = computed(() => gtsStore.unclaimedGtsCount ?? 0);
+const socialUnreadCount = computed(
+  () =>
+    (socialStore.notifications?.chats ?? 0) +
+    (socialStore.notifications?.friends ?? 0) +
+    (socialStore.notifications?.trades ?? 0)
+);
+const arenaBattleCount = computed(() => socialStore.notifications?.battles ?? 0);
+const totalMenuBadge = computed(
+  () => gtsUnclaimedCount.value + socialUnreadCount.value + arenaBattleCount.value
+);
 
 const dayPhaseEmoji = computed(() => DAY_PHASE_EMOJI[getDayCycle()] ?? '☀️');
 
@@ -308,10 +457,36 @@ type MmoMenuModalName =
   | 'TeamManagement'
   | 'IndigoPlateau'
   | 'Shop'
+  | 'BCShop'
+  | 'WarShop'
+  | 'ReputationShop'
+  | 'BlackMarket'
   | 'GlobalMarket'
   | 'SocialCenter'
   | 'Arena'
   | 'FactionWar';
+
+function handleStatusPillClick(pill: BuffPill): void {
+  if (pill.kind === 'event' && pill.event) {
+    isBuffsOpen.value = false;
+    modalStore.open('EventDetail', { event: pill.event });
+  }
+}
+
+function openRouteSpawns(): void {
+  const routeId = mapStore.currentMap ?? gameStore.state.map?.currentMap;
+  if (!routeId) return;
+  try {
+    const loc = getMapLocationById(routeId);
+    modalStore.open('RouteSpawns', {
+      map: loc,
+      weather: mapStore.currentWeather ?? 'clear',
+      cycle: getDayCycle()
+    });
+  } catch {
+    openTab('map');
+  }
+}
 
 function openTab(tab: MmoMenuTabId): void {
   isMenuOpen.value = false;
@@ -360,6 +535,9 @@ watch(toast, (next) => {
 });
 
 onUnmounted(() => {
+  handleWidgetPointerUp();
+  globalThis.removeEventListener('kanto-mmo-toggle-menu', handleExternalToggleMenu);
+  globalThis.removeEventListener('kanto-mmo-open-tab', handleExternalOpenTab);
   if (dismissTween) {
     dismissTween.kill();
     dismissTween = null;
@@ -368,9 +546,30 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div class="kanto-mmo-hud-root">
+  <div ref="hudRootRef" class="kanto-mmo-hud-root" :class="{ 'is-hud-edit-mode': hudLayout.isEditMode }">
+    <!-- HUD Edit Mode Banner -->
+    <div v-if="hudLayout.isEditMode" class="mmo-edit-banner" aria-label="Modo edición de HUD">
+      <span>✋ Arrastrá las ventanitas para acomodarlas</span>
+      <button type="button" class="mmo-edit-btn" @click.stop="hudLayout.resetLayout()">
+        Restablecer
+      </button>
+      <button
+        type="button"
+        class="mmo-edit-btn is-done"
+        @click.stop="hudLayout.setEditMode(false)"
+      >
+        Listo
+      </button>
+    </div>
+
     <!-- Top-Left: Collapsible Next Mission Pill (no spoilers) -->
-    <div class="mmo-mission-wrap">
+    <div
+      v-show="hudLayout.isEditMode || hudLayout.widgets.mission.visible"
+      class="mmo-mission-wrap"
+      :class="{ 'is-editable-widget': hudLayout.isEditMode }"
+      :style="hudLayout.getWidgetStyle('mission')"
+      @pointerdown.capture="handleWidgetPointerDown('mission', $event)"
+    >
       <button
         id="btn-kanto-quest-log"
         type="button"
@@ -419,40 +618,62 @@ onUnmounted(() => {
       </section>
     </div>
 
-    <!-- Top-Right: Route Chip + Active Buffs -->
-    <div class="mmo-top-right-wrap">
-      <button
-        id="btn-mmo-route-chip"
-        type="button"
-        class="mmo-route-chip"
-        aria-label="Ubicación actual"
-        @click.stop="openTab('map')"
-      >
-        <span class="emoji">📍</span>
-        <span class="mmo-route-name">{{ currentLocationLabel }}</span>
-        <span class="mmo-chip-sep">·</span>
-        <span class="emoji">{{ dayPhaseEmoji }}</span>
-        <template v-if="factionLabel">
-          <span class="mmo-chip-sep">·</span>
-          <span class="mmo-faction-text">{{ factionLabel }}</span>
-        </template>
-      </button>
-
-      <!-- Desktop Buff Pills -->
-      <div v-if="activeBuffs.length > 0" class="mmo-buffs-desktop">
-        <span
-          v-for="buff in activeBuffs"
-          :key="buff.id"
-          class="mmo-buff-pill"
-          :class="`is-${buff.tone}`"
+    <!-- Top-Right: Route Chip + Weather + Spawns + Unified Events/Buffs Dropdown -->
+    <div
+      v-show="hudLayout.isEditMode || hudLayout.widgets.route_chip.visible"
+      class="mmo-top-right-wrap"
+      :class="{ 'is-editable-widget': hudLayout.isEditMode }"
+      :style="hudLayout.getWidgetStyle('route_chip')"
+      @pointerdown.capture="handleWidgetPointerDown('route_chip', $event)"
+    >
+      <div class="mmo-route-row">
+        <button
+          id="btn-mmo-route-chip"
+          type="button"
+          class="mmo-route-chip"
+          aria-label="Ubicación actual"
+          @click.stop="openTab('map')"
         >
-          <span class="emoji">{{ buff.icon }}</span>
-          <span>{{ buff.label }} · {{ buff.timeLabel }}</span>
-        </span>
+          <span class="emoji">📍</span>
+          <span class="mmo-route-name">{{ currentLocationLabel }}</span>
+          <template v-if="weatherMeta">
+            <span class="mmo-chip-sep">·</span>
+            <span class="emoji" :title="weatherMeta.label">{{ weatherMeta.icon }}</span>
+          </template>
+          <span class="mmo-chip-sep">·</span>
+          <span class="emoji">{{ dayPhaseEmoji }}</span>
+          <template v-if="factionLabel">
+            <span class="mmo-chip-sep">·</span>
+            <span class="mmo-faction-text">{{ factionLabel }}</span>
+          </template>
+        </button>
+
+        <button
+          id="btn-mmo-route-spawns"
+          type="button"
+          class="mmo-spawns-chip"
+          title="Ver spawns de la ruta"
+          aria-label="Ver spawns de la ruta actual"
+          @click.stop="openRouteSpawns"
+        >
+          <span class="emoji">🔍</span>
+        </button>
       </div>
 
-      <!-- Mobile Compact Buff Dropdown -->
-      <div v-if="activeBuffs.length > 0" class="mmo-buffs-mobile">
+      <!-- Unified Events & Buffs: single pill directly, collapses into dropdown when > 1 -->
+      <div v-if="activeBuffs.length === 1" class="mmo-buffs-single">
+        <button
+          type="button"
+          class="mmo-buff-pill"
+          :class="`is-${activeBuffs[0]!.tone}`"
+          @click.stop="handleStatusPillClick(activeBuffs[0]!)"
+        >
+          <span class="emoji">{{ activeBuffs[0]!.icon }}</span>
+          <span>{{ activeBuffs[0]!.label }} · {{ activeBuffs[0]!.timeLabel }}</span>
+        </button>
+      </div>
+
+      <div v-else-if="activeBuffs.length > 1" class="mmo-buffs-collapsible">
         <button
           id="btn-mmo-buffs-toggle"
           type="button"
@@ -460,24 +681,73 @@ onUnmounted(() => {
           aria-label="Eventos y buffs activos"
           @click.stop="toggleBuffs"
         >
+          <span class="emoji">⚡</span>
+          <span>{{ activeBuffs.length }} activos</span>
           <span v-for="buff in activeBuffs.slice(0, 3)" :key="buff.id" class="mmo-buff-mini">
-            {{ buff.icon }}{{ buff.timeLabel }}
+            {{ buff.icon }}
           </span>
           <span>{{ isBuffsOpen ? '▴' : '▾' }}</span>
         </button>
 
         <div v-if="isBuffsOpen" class="mmo-buffs-dropdown">
-          <div class="mmo-buffs-dd-title">⚡ Activos ({{ activeBuffs.length }})</div>
-          <div v-for="buff in activeBuffs" :key="buff.id" class="mmo-buffs-dd-row">
+          <div class="mmo-buffs-dd-title">⚡ Eventos y Buffs ({{ activeBuffs.length }})</div>
+          <button
+            v-for="buff in activeBuffs"
+            :key="buff.id"
+            type="button"
+            class="mmo-buffs-dd-row"
+            :class="{ 'is-event': buff.kind === 'event' }"
+            @click.stop="handleStatusPillClick(buff)"
+          >
             <span>{{ buff.icon }} {{ buff.label }}</span>
             <span class="mmo-buffs-dd-time">{{ buff.timeLabel }}</span>
-          </div>
+          </button>
         </div>
       </div>
     </div>
 
+    <!-- Map & Radar Tools (Editable HUD widget matching MMO aesthetics) -->
+    <aside
+      v-show="hudLayout.isEditMode || hudLayout.widgets.map_tools.visible"
+      id="kanto-map-tools"
+      class="mmo-map-tools"
+      :class="{ 'is-editable-widget': hudLayout.isEditMode }"
+      :style="hudLayout.getWidgetStyle('map_tools')"
+      aria-label="Herramientas de mapa y radar"
+      @pointerdown.capture="handleWidgetPointerDown('map_tools', $event)"
+    >
+      <button
+        id="btn-free-map"
+        type="button"
+        class="mmo-tool-circle"
+        :title="props.isMapOverviewParked ? 'Ver Mapa Completo' : 'Volver a Ubicación'"
+        :aria-label="props.isMapOverviewParked ? 'Ver Mapa Completo' : 'Volver a Ubicación'"
+        @click.stop="emit('toggle-overview-map')"
+      >
+        <span class="emoji">{{ props.isMapOverviewParked ? '🗺️' : '📍' }}</span>
+      </button>
+      <button
+        id="btn-radar"
+        type="button"
+        class="mmo-tool-circle"
+        title="Radar Rápido"
+        aria-label="Abrir Radar Rápido"
+        @click.stop="emit('open-radar')"
+      >
+        <span class="emoji">🧭</span>
+      </button>
+    </aside>
+
     <!-- Left Edge: Vertical 6-Slot Team Rail -->
-    <aside id="kanto-team-rail" class="mmo-team-rail" aria-label="Equipo Pokémon">
+    <aside
+      v-show="hudLayout.isEditMode || hudLayout.widgets.team_rail.visible"
+      id="kanto-team-rail"
+      class="mmo-team-rail"
+      :class="{ 'is-editable-widget': hudLayout.isEditMode }"
+      :style="hudLayout.getWidgetStyle('team_rail')"
+      aria-label="Equipo Pokémon"
+      @pointerdown.capture="handleWidgetPointerDown('team_rail', $event)"
+    >
       <button
         v-for="slot in teamSlots"
         :key="slot.index"
@@ -486,7 +756,7 @@ onUnmounted(() => {
         class="mmo-team-slot"
         :class="{ 'is-empty': !slot.occupied, 'is-fainted': slot.fainted }"
         :title="slot.occupied ? `${slot.name} Nv.${slot.level} (${slot.hpPct}% HP)` : 'Ranura vacía'"
-        @click.stop="openModal('TeamManagement')"
+        @click.stop="openTeamSlot(slot.index)"
       >
         <span class="mmo-slot-num">{{ slot.index + 1 }}</span>
         <img
@@ -508,7 +778,13 @@ onUnmounted(() => {
     </aside>
 
     <!-- Bottom-Left: Chat + Circular Menu Button + Drawer + Eggs Pill -->
-    <div class="mmo-bottom-left-cluster">
+    <div
+      v-show="hudLayout.isEditMode || hudLayout.widgets.menu_cluster.visible"
+      class="mmo-bottom-left-cluster"
+      :class="{ 'is-editable-widget': hudLayout.isEditMode }"
+      :style="hudLayout.getWidgetStyle('menu_cluster')"
+      @pointerdown.capture="handleWidgetPointerDown('menu_cluster', $event)"
+    >
       <div class="mmo-left-stack">
         <button
           id="btn-mmo-chat"
@@ -538,26 +814,51 @@ onUnmounted(() => {
             </button>
             <button id="btn-mmo-menu-team" type="button" class="mmo-menu-item" @click.stop="openModal('TeamManagement')">
               <span>⚡ Equipo</span>
-              <span class="mmo-menu-hint">E</span>
+              <span class="mmo-menu-hint">{{ hudLayout.keybinds.team.toUpperCase() }}</span>
             </button>
             <button id="btn-mmo-menu-bag" type="button" class="mmo-menu-item" @click.stop="openModal('Inventory')">
               <span>🎒 Mochila</span>
-              <span class="mmo-menu-hint">B</span>
+              <span class="mmo-menu-hint">{{ hudLayout.keybinds.bag.toUpperCase() }}</span>
             </button>
             <button id="btn-mmo-menu-box" type="button" class="mmo-menu-item" @click.stop="openTab('box')">
               <span>💻 Caja PC</span>
-              <span class="mmo-menu-hint">2</span>
+              <span class="mmo-menu-hint">{{ hudLayout.keybinds.box.toUpperCase() }}</span>
             </button>
             <button id="btn-mmo-menu-pokedex" type="button" class="mmo-menu-item" @click.stop="openTab('pokedex')">
               <span>📖 Pokédex</span>
-              <span class="mmo-menu-hint">6</span>
+              <span class="mmo-menu-hint">{{ hudLayout.keybinds.pokedex.toUpperCase() }}</span>
             </button>
             <button id="btn-mmo-menu-shop" type="button" class="mmo-menu-item" @click.stop="openModal('Shop')">
               <span>🛒 Tienda</span>
-              <span class="mmo-menu-hint">4</span>
+              <span class="mmo-menu-hint">{{ hudLayout.keybinds.shop.toUpperCase() }}</span>
             </button>
             <button id="btn-mmo-menu-market" type="button" class="mmo-menu-item" @click.stop="openModal('GlobalMarket')">
               <span>🌎 Market Global</span>
+              <span v-if="gtsUnclaimedCount > 0" class="mmo-menu-badge">{{ gtsUnclaimedCount }}</span>
+            </button>
+            <button id="btn-mmo-menu-bc-shop" type="button" class="mmo-menu-item" @click.stop="openModal('BCShop')">
+              <span>🎖️ BC Shop</span>
+            </button>
+            <button id="btn-mmo-menu-war-shop" type="button" class="mmo-menu-item" @click.stop="openModal('WarShop')">
+              <span>🚩 Tienda Guerra</span>
+            </button>
+            <button
+              v-if="isEntrenadorClass"
+              id="btn-mmo-menu-rep-shop"
+              type="button"
+              class="mmo-menu-item"
+              @click.stop="openModal('ReputationShop')"
+            >
+              <span>★ Reputación</span>
+            </button>
+            <button
+              v-if="isRocketBlackMarketUnlocked"
+              id="btn-mmo-menu-black-market"
+              type="button"
+              class="mmo-menu-item"
+              @click.stop="openModal('BlackMarket')"
+            >
+              <span>🚀 Mercado Negro</span>
             </button>
             <button id="btn-mmo-menu-gyms" type="button" class="mmo-menu-item" @click.stop="openTab('gyms')">
               <span>🏆 Gimnasios</span>
@@ -567,13 +868,15 @@ onUnmounted(() => {
             </button>
             <button id="btn-mmo-menu-daycare" type="button" class="mmo-menu-item" @click.stop="openModal('Daycare')">
               <span>🥚 Guardería</span>
-              <span class="mmo-menu-hint">5</span>
+              <span class="mmo-menu-hint">{{ hudLayout.keybinds.daycare.toUpperCase() }}</span>
             </button>
             <button id="btn-mmo-menu-social" type="button" class="mmo-menu-item" @click.stop="openModal('SocialCenter')">
               <span>🤝 Amigos</span>
+              <span v-if="socialUnreadCount > 0" class="mmo-menu-badge">{{ socialUnreadCount }}</span>
             </button>
             <button id="btn-mmo-menu-arena" type="button" class="mmo-menu-item" @click.stop="openModal('Arena')">
               <span>🏟️ Coliseo</span>
+              <span v-if="arenaBattleCount > 0" class="mmo-menu-badge">{{ arenaBattleCount }}</span>
             </button>
             <button id="btn-mmo-menu-war" type="button" class="mmo-menu-item" @click.stop="openModal('FactionWar')">
               <span>⚔️ Dominancia</span>
@@ -599,18 +902,24 @@ onUnmounted(() => {
           >
             <span class="mmo-menu-icon">{{ isMenuOpen ? '✕' : '☰' }}</span>
             <span class="mmo-menu-label">Menú</span>
+            <span v-if="!isMenuOpen && totalMenuBadge > 0" class="mmo-menu-circle-badge">
+              {{ totalMenuBadge > 99 ? '99+' : totalMenuBadge }}
+            </span>
           </button>
         </div>
       </div>
 
       <button
-        v-if="eggSummary.count > 0"
+        v-if="eggSummary.count > 0 || hudLayout.isEditMode"
+        v-show="hudLayout.isEditMode || hudLayout.widgets.eggs_pill.visible"
         id="btn-mmo-eggs-pill"
         type="button"
         class="mmo-eggs-pill"
-        :class="{ 'is-ready': eggSummary.ready }"
+        :class="{ 'is-ready': eggSummary.ready, 'is-editable-widget': hudLayout.isEditMode }"
+        :style="hudLayout.getWidgetStyle('eggs_pill')"
         aria-label="Abrir incubadora de huevos"
-        @click.stop="openModal('Daycare')"
+        @pointerdown.capture="handleWidgetPointerDown('eggs_pill', $event)"
+        @click.stop="!hudLayout.isEditMode && openModal('Daycare')"
       >
         <span class="emoji">🥚</span>
         <span class="mmo-eggs-count">{{ eggSummary.count }}</span>
@@ -657,6 +966,58 @@ onUnmounted(() => {
   position: absolute;
   inset: 0;
   z-index: 42;
+}
+
+.mmo-edit-banner {
+  pointer-events: auto;
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  transform: Translatex(-50%);
+  z-index: 60;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 12px;
+  border-radius: 999px;
+  border: 2px solid #fbbf24;
+  background: Rgb(15 23 42 / 96%);
+  color: #fef3c7;
+  font-size: 0.75rem;
+  font-weight: 800;
+  box-shadow: 0 10px 26px Rgb(0 0 0 / 60%);
+}
+
+.mmo-edit-btn {
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid Rgb(148 163 184 / 45%);
+  background: #1e293b;
+  color: #fff;
+  font-size: 0.7rem;
+  font-weight: 800;
+  cursor: pointer;
+
+  &.is-done {
+    border-color: #10b981;
+    background: #10b981;
+    color: #020617;
+  }
+}
+
+.is-editable-widget {
+  outline: 2px dashed #fbbf24;
+  outline-offset: 4px;
+  border-radius: 10px;
+  cursor: grab !important;
+
+  &:active {
+    cursor: grabbing !important;
+  }
+
+  * {
+    pointer-events: none;
+  }
 }
 
 /* --- Top-Left: Mission Pill --- */
@@ -776,10 +1137,41 @@ onUnmounted(() => {
   position: absolute;
   top: 10px;
   right: 10px;
+  z-index: 48;
   display: flex;
   flex-direction: column;
   align-items: flex-end;
   gap: 6px;
+}
+
+.mmo-map-tools {
+  pointer-events: auto;
+  position: absolute;
+  top: 90px;
+  right: 12px;
+  z-index: 44;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.mmo-tool-circle {
+  width: 38px;
+  height: 38px;
+  border-radius: 999px;
+  border: 1px solid Rgb(148 163 184 / 45%);
+  background: Rgb(15 23 42 / 92%);
+  color: var(--white, #fff);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1rem;
+  cursor: pointer;
+  box-shadow: 0 4px 14px Rgb(0 0 0 / 45%);
+
+  &:hover {
+    border-color: var(--amber-300, #fcd34d);
+  }
 }
 
 .mmo-route-chip {
@@ -807,11 +1199,37 @@ onUnmounted(() => {
   font-weight: 800;
 }
 
-.mmo-buffs-desktop {
+.mmo-route-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.mmo-spawns-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border: 1px solid Rgb(148 163 184 / 45%);
+  border-radius: 999px;
+  background: Rgb(15 23 42 / 92%);
+  color: var(--white, #fff);
+  font-size: 0.78rem;
+  cursor: pointer;
+  box-shadow: 0 4px 14px Rgb(0 0 0 / 45%);
+
+  &:hover {
+    border-color: var(--amber-300, #fcd34d);
+  }
+}
+
+.mmo-buffs-single,
+.mmo-buffs-collapsible {
+  position: relative;
   display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 4px;
+  flex-direction: column;
+  align-items: flex-end;
 }
 
 .mmo-buff-pill {
@@ -824,6 +1242,7 @@ onUnmounted(() => {
   font-weight: 700;
   background: Rgb(15 23 42 / 90%);
   border: 1px solid Rgb(255 255 255 / 20%);
+  cursor: pointer;
 
   &.is-amber {
     color: #fde68a;
@@ -841,12 +1260,6 @@ onUnmounted(() => {
   }
 }
 
-.mmo-buffs-mobile {
-  display: none;
-  flex-direction: column;
-  align-items: flex-end;
-}
-
 .mmo-buffs-toggle {
   display: inline-flex;
   align-items: center;
@@ -862,8 +1275,11 @@ onUnmounted(() => {
 }
 
 .mmo-buffs-dropdown {
-  margin-top: 4px;
-  min-width: 185px;
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  z-index: 55;
+  min-width: 215px;
   padding: 8px;
   border-radius: 10px;
   border: 1px solid Rgb(148 163 184 / 45%);
@@ -883,9 +1299,27 @@ onUnmounted(() => {
 }
 
 .mmo-buffs-dd-row {
+  width: 100%;
   display: flex;
   justify-content: space-between;
   gap: 8px;
+  padding: 3px 5px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font-size: inherit;
+  text-align: left;
+  cursor: default;
+
+  &.is-event {
+    color: #a7f3d0;
+    cursor: pointer;
+
+    &:hover {
+      background: #1e293b;
+    }
+  }
 }
 
 .mmo-buffs-dd-time {
@@ -1024,6 +1458,7 @@ onUnmounted(() => {
 }
 
 .mmo-menu-circle {
+  position: relative;
   width: 52px;
   height: 52px;
   border-radius: 999px;
@@ -1113,6 +1548,38 @@ onUnmounted(() => {
   color: var(--gray, #94a3b8);
   font-size: 0.66rem;
   font-weight: 700;
+}
+
+.mmo-menu-badge {
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: #e11d48;
+  color: #fff;
+  font-size: 0.62rem;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.mmo-menu-circle-badge {
+  position: absolute;
+  top: -3px;
+  right: -3px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border-radius: 999px;
+  border: 2px solid #0f172a;
+  background: #e11d48;
+  color: #fff;
+  font-size: 0.6rem;
+  font-weight: 900;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .mmo-menu-divider {
@@ -1223,12 +1690,8 @@ onUnmounted(() => {
     align-items: center;
   }
 
-  .mmo-buffs-desktop {
-    display: none;
-  }
-
-  .mmo-buffs-mobile {
-    display: flex;
+  .mmo-buffs-single,
+  .mmo-buffs-collapsible {
     align-self: flex-end;
     margin-top: 2px;
   }

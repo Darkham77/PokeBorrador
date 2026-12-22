@@ -21,6 +21,7 @@ import {
   DEFAULT_WEATHER_MULTIPLIER_NORMAL
 } from '@/logic/constants/encounters';
 import type { Event as GameEvent } from '@/logic/events/eventEngine';
+import { devolveForLevel } from '@/logic/evolution/evolutionLogic';
 import { makePokemon } from '@/logic/pokemon/pokemonFactory';
 import {
   getEffectiveLeaderAbility,
@@ -168,7 +169,7 @@ export function handleRepellentEncounter(
     if (!firstPokemon || level >= firstPokemon.level) {
       return {
         type: 'wild',
-        pokemon: makePokemon(selectedId, level, {
+        pokemon: makePokemon(devolveForLevel(selectedId, level), level, {
           shinyMultiplier: options.shinyMultiplier
         }) as Pokemon
       };
@@ -199,7 +200,7 @@ export function generateArchaeologyEncounter(
 
   return {
     type: 'archaeology',
-    pokemon: makePokemon(selectedId, level, {
+    pokemon: makePokemon(devolveForLevel(selectedId, level), level, {
       shinyMultiplier: options.shinyMultiplier
     }) as Pokemon,
     rarity

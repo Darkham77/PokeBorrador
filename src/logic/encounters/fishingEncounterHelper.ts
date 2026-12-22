@@ -1,4 +1,5 @@
 import type { PokemonSpeciesId } from '@/data/pokemon/pokedex';
+import { devolveForLevel } from '@/logic/evolution/evolutionLogic';
 import { makePokemon } from '@/logic/pokemon/pokemonFactory';
 import { resolveFieldEncounterModifiers } from '@/logic/rules/fieldRulesCoordinator';
 import { redistributeWeatherSpawns, applyFishingRodBudget } from '@/logic/utils/routeSpawnHelpers';
@@ -106,7 +107,8 @@ export function generateFishingEncounter(
     (options.shinyMultiplier || 1) *
     (fishingType === 'super' ? SUPER_ROD_SHINY_MULT : STANDARD_ROD_SHINY_MULT) *
     (modifiers.shinyMultiplier || 1);
-  const pokemon = makePokemon(selectedId, level, {
+  const legalSpeciesId = devolveForLevel(selectedId, level);
+  const pokemon = makePokemon(legalSpeciesId, level, {
     nature: modifiers.natureOverride ?? undefined,
     gender: modifiers.genderOverride ?? undefined,
     heldItemRates: modifiers.heldItemRates,
@@ -115,7 +117,7 @@ export function generateFishingEncounter(
     mapId: loc.id
   }) as Pokemon;
   if (pokemon) {
-    applyAtmosphericStatus(pokemon, loc, weather, selectedId);
+    applyAtmosphericStatus(pokemon, loc, weather, legalSpeciesId);
   }
 
   return {

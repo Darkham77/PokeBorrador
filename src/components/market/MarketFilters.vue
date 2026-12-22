@@ -47,6 +47,16 @@ const formattedPriceRange = computed(() => {
   return `${minText} - ${maxText}`;
 });
 
+const IV_PCT_CHIPS = [
+  { label: 'IV 60%+', min: 112 },
+  { label: 'IV 80%+', min: 149 },
+  { label: 'IV 90%+', min: 168 }
+] as const;
+
+const toggleIvPctChip = (min: number): void => {
+  gtsStore.filters.ivTotalMin = filters.value.ivTotalMin === min ? 0 : min;
+};
+
 const resetFilters = (): void => {
   gtsStore.filters = {
     mode: 'pokemon',
@@ -60,6 +70,8 @@ const resetFilters = (): void => {
     ivTotalMin: 0,
     ivTotalMax: MARKET_FILTER_IV_TOTAL_MAX_LIMIT,
     ivAny31: false,
+    shinyOnly: false,
+    affordableOnly: false,
     itemCat: 'all'
   };
 };
@@ -109,6 +121,50 @@ const resetFilters = (): void => {
         :aria-label="filters.mode === 'pokemon' ? 'Buscar Pokémon' : 'Buscar objetos'"
         class="search-input"
       />
+    </div>
+
+    <div class="quick-chips-row">
+      <button
+        v-if="context === 'explore'"
+        id="market-quick-affordable-btn"
+        type="button"
+        class="tag-btn"
+        :class="{ active: filters.affordableOnly }"
+        @click.stop="setFilter('affordableOnly', !filters.affordableOnly)"
+      >
+        💰 En mi saldo
+      </button>
+      <template v-if="filters.mode === 'pokemon'">
+        <button
+          id="market-quick-shiny-btn"
+          type="button"
+          class="tag-btn"
+          :class="{ active: filters.shinyOnly }"
+          @click.stop="setFilter('shinyOnly', !filters.shinyOnly)"
+        >
+          ✨ Shiny
+        </button>
+        <button
+          id="market-quick-iv31-btn"
+          type="button"
+          class="tag-btn"
+          :class="{ active: filters.ivAny31 }"
+          @click.stop="setFilter('ivAny31', !filters.ivAny31)"
+        >
+          31 IV
+        </button>
+        <button
+          v-for="chip in IV_PCT_CHIPS"
+          :id="`market-quick-iv-${chip.min}-btn`"
+          :key="chip.min"
+          type="button"
+          class="tag-btn"
+          :class="{ active: filters.ivTotalMin === chip.min }"
+          @click.stop="toggleIvPctChip(chip.min)"
+        >
+          {{ chip.label }}
+        </button>
+      </template>
     </div>
 
     <div v-show="isExpanded" class="filter-body">
@@ -295,6 +351,13 @@ const resetFilters = (): void => {
 
 .search-input:focus {
   border-color: var(--blue);
+}
+
+.quick-chips-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 8px 0 6px;
 }
 
 .filter-body {

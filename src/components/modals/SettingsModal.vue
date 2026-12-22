@@ -1,9 +1,19 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, onUnmounted, ref } from 'vue';
 
 import BaseModal from '@/components/common/BaseModal.vue';
 import { useAudioStore } from '@/stores/audio';
+import { useHudLayoutStore } from '@/stores/hudLayout';
 import { useUIStore } from '@/stores/ui';
+import {
+  HUD_LAYOUT_PRESET_IDS,
+  HUD_LAYOUT_PRESET_LABELS,
+  HUD_WIDGET_IDS,
+  HUD_WIDGET_LABELS,
+  KEYBIND_ACTION_IDS,
+  KEYBIND_ACTION_LABELS,
+  type KeybindActionId
+} from '@/types/ui/hudLayout';
 
 interface Props {
   show?: boolean;
@@ -15,11 +25,19 @@ withDefaults(defineProps<Props>(), {
 
 const emit = defineEmits<(e: 'close') => void>();
 
+type SettingsTabId = 'general' | 'hud' | 'audio' | 'controls';
+
 const uiStore = useUIStore();
 const audioStore = useAudioStore();
+const hudLayout = useHudLayoutStore();
+
+const activeTab = ref<SettingsTabId>('general');
+const capturingAction = ref<KeybindActionId | null>(null);
 
 const sfxPct = computed(() => Math.round(audioStore.sfxVolume * 100));
 const bgmPct = computed(() => Math.round(audioStore.bgmVolume * 100));
+const currentZoom = computed(() => Math.round(uiStore.appZoom * 100));
+const hudGlobalScalePct = computed(() => Math.round(hudLayout.globalScale * 100));
 
 const handleSfxInput = (e: Event): void => {
   if (e.target) {
@@ -32,10 +50,6 @@ const handleBgmInput = (e: Event): void => {
     audioStore.setBgmVolume(Number((e.target as HTMLInputElement).value) / 100);
   }
 };
-
-const currentZoom = computed(() => {
-  return Math.round(uiStore.appZoom * 100);
-});
 
 const updateZoom = (val: number): void => {
   const zoomVal = val / 100;
@@ -50,6 +64,51 @@ const handleZoomInput = (e: Event): void => {
     updateZoom(Number((e.target as HTMLInputElement).value));
   }
 };
+
+const handleGlobalHudScaleInput = (e: Event): void => {
+  if (e.target) {
+    hudLayout.setGlobalScale(Number((e.target as HTMLInputElement).value) / 100);
+  }
+};
+
+const startHudEditMode = (): void => {
+  hudLayout.setEditMode(true);
+  emit('close');
+};
+
+const stopCapturing = (): void => {
+  capturingAction.value = null;
+  globalThis.removeEventListener('keydown', onCaptureKeyDown, true);
+};
+
+const onCaptureKeyDown = (e: KeyboardEvent): void => {
+  if (!capturingAction.value) return;
+  e.preventDefault();
+  e.stopPropagation();
+
+  if (e.key === 'Escape') {
+    stopCapturing();
+    return;
+  }
+
+  hudLayout.setKeybind(capturingAction.value, e.key);
+  stopCapturing();
+};
+
+const startCapturing = (action: KeybindActionId): void => {
+  stopCapturing();
+  capturingAction.value = action;
+  globalThis.addEventListener('keydown', onCaptureKeyDown, true);
+};
+
+onUnmounted(() => {
+  stopCapturing();
+});
+
+const formatKeyLabel = (key: string): string => {
+  if (key === ' ') return 'ESPACIO';
+  return key.toUpperCase();
+};
 </script>
 
 <template>
@@ -58,191 +117,410 @@ const handleZoomInput = (e: Event): void => {
     title="CONFIGURACIÓN"
     title-color="var(--yellow)"
     header-background="Rgba(26, 28, 46, 1)"
-    max-width="440px"
+    max-width="500px"
     variant="retro"
-    @close="emit('close')"
+    @close="
+      stopCapturing();
+      emit('close');
+    "
   >
     <div class="settings-container">
-      <div class="zoom-section">
-        <label for="settings-modal-input-1" class="zoom-label">
-          Zoom de la Interfaz: <span class="zoom-value">{{ currentZoom }}%</span>
-        </label>
-
-        <input
-          id="settings-modal-input-1"
-          type="range"
-          :value="currentZoom"
-          min="50"
-          max="150"
-          step="5"
-          aria-label="Zoom de la interfaz"
-          class="zoom-slider"
-          @input="handleZoomInput"
-        />
-
-        <div class="zoom-labels">
-          <span>50%</span>
-          <span>100%</span>
-          <span>150%</span>
-        </div>
+      <!-- Tabs -->
+      <div class="settings-tabs" role="tablist" aria-label="Secciones de configuración">
+        <button
+          id="settings-tab-general"
+          type="button"
+          class="settings-tab-btn"
+          :class="{ 'is-active': activeTab === 'general' }"
+          @click="activeTab = 'general'"
+        >
+          General
+        </button>
+        <button
+          id="settings-tab-hud"
+          type="button"
+          class="settings-tab-btn"
+          :class="{ 'is-active': activeTab === 'hud' }"
+          @click="activeTab = 'hud'"
+        >
+          HUD
+        </button>
+        <button
+          id="settings-tab-audio"
+          type="button"
+          class="settings-tab-btn"
+          :class="{ 'is-active': activeTab === 'audio' }"
+          @click="activeTab = 'audio'"
+        >
+          Audio
+        </button>
+        <button
+          id="settings-tab-controls"
+          type="button"
+          class="settings-tab-btn"
+          :class="{ 'is-active': activeTab === 'controls' }"
+          @click="activeTab = 'controls'"
+        >
+          Controles
+        </button>
       </div>
 
-      <div class="zoom-section">
-        <div class="audio-header-row">
-          <label for="settings-sfx-volume-slider" class="zoom-label">
-            Efectos y Gritos: <span class="zoom-value">{{ sfxPct }}%</span>
+      <!-- TAB: GENERAL -->
+      <div v-if="activeTab === 'general'" class="tab-panel">
+        <div class="zoom-section">
+          <label for="settings-modal-input-1" class="zoom-label">
+            Zoom de Modales / Vista Clásica: <span class="zoom-value">{{ currentZoom }}%</span>
           </label>
-          <button
-            id="settings-audio-mute-btn"
-            type="button"
-            class="btn-vicio-sm"
-            :class="audioStore.isMuted ? 'btn-vicio-neutral' : 'btn-vicio-primary'"
-            @click="audioStore.toggleMute()"
-          >
-            {{ audioStore.isMuted ? '🔇 SILENCIADO' : '🔊 AUDIO ON' }}
-          </button>
+          <input
+            id="settings-modal-input-1"
+            type="range"
+            :value="currentZoom"
+            min="50"
+            max="150"
+            step="5"
+            aria-label="Zoom de la interfaz"
+            class="zoom-slider"
+            @input="handleZoomInput"
+          />
+          <div class="zoom-labels">
+            <span>50%</span>
+            <span>100%</span>
+            <span>150%</span>
+          </div>
         </div>
 
-        <input
-          id="settings-sfx-volume-slider"
-          type="range"
-          :value="sfxPct"
-          min="0"
-          max="100"
-          step="5"
-          aria-label="Volumen de efectos y gritos"
-          class="zoom-slider"
-          @input="handleSfxInput"
-        />
+        <div class="setting-section">
+          <label class="setting-label">Modo Bajo Consumo:</label>
+          <div class="power-buttons">
+            <button
+              id="settings-auto-battle-on-btn"
+              type="button"
+              class="btn-vicio-sm"
+              :class="uiStore.lowPowerMode === 'auto' ? 'btn-vicio-primary' : 'btn-vicio-neutral'"
+              @click="uiStore.setLowPowerMode('auto')"
+            >
+              AUTO
+            </button>
+            <button
+              id="settings-auto-battle-off-btn"
+              type="button"
+              class="btn-vicio-sm"
+              :class="
+                uiStore.lowPowerMode === 'enabled' ? 'btn-vicio-primary' : 'btn-vicio-neutral'
+              "
+              @click="uiStore.setLowPowerMode('enabled')"
+            >
+              ACTIVADO
+            </button>
+            <button
+              id="settings-modal-btn-desactivado"
+              type="button"
+              class="btn-vicio-sm"
+              :class="
+                uiStore.lowPowerMode === 'disabled' ? 'btn-vicio-primary' : 'btn-vicio-neutral'
+              "
+              @click="uiStore.setLowPowerMode('disabled')"
+            >
+              DESACTIVADO
+            </button>
+          </div>
+          <p class="power-desc">
+            <span v-if="uiStore.lowPowerMode === 'auto'">
+              Activo automáticamente si el ancho de pantalla es menor a 768px (Móviles).
+            </span>
+            <span v-else-if="uiStore.lowPowerMode === 'enabled'">
+              Optimización forzada (Reduce resolución y simplifica efectos visuales).
+            </span>
+            <span v-else>Efectos visuales y resolución completa en todas las pantallas.</span>
+          </p>
+        </div>
 
-        <label for="settings-bgm-volume-slider" class="zoom-label bgm-label">
-          Música (BGM): <span class="zoom-value">{{ bgmPct }}%</span>
-        </label>
+        <div class="setting-section">
+          <label class="setting-label">Ocultar Pokémon en Mapa:</label>
+          <div class="power-buttons">
+            <button
+              id="settings-modal-btn-activado"
+              type="button"
+              class="btn-vicio-sm"
+              :class="uiStore.hideMapPokemon ? 'btn-vicio-primary' : 'btn-vicio-neutral'"
+              @click="uiStore.setHideMapPokemon(true)"
+            >
+              ACTIVADO
+            </button>
+            <button
+              id="settings-modal-btn-desactivado-2"
+              type="button"
+              class="btn-vicio-sm"
+              :class="!uiStore.hideMapPokemon ? 'btn-vicio-primary' : 'btn-vicio-neutral'"
+              @click="uiStore.setHideMapPokemon(false)"
+            >
+              DESACTIVADO
+            </button>
+          </div>
+        </div>
 
-        <input
-          id="settings-bgm-volume-slider"
-          type="range"
-          :value="bgmPct"
-          min="0"
-          max="100"
-          step="5"
-          aria-label="Volumen de música"
-          class="zoom-slider"
-          @input="handleBgmInput"
-        />
+        <div class="setting-section">
+          <label class="setting-label">Auto-combatir:</label>
+          <div class="power-buttons">
+            <button
+              id="settings-modal-btn-activado-2"
+              type="button"
+              class="btn-vicio-sm"
+              :class="uiStore.autoBattle ? 'btn-vicio-primary' : 'btn-vicio-neutral'"
+              @click="uiStore.setAutoBattle(true)"
+            >
+              ACTIVADO
+            </button>
+            <button
+              id="settings-modal-btn-desactivado-3"
+              type="button"
+              class="btn-vicio-sm"
+              :class="!uiStore.autoBattle ? 'btn-vicio-primary' : 'btn-vicio-neutral'"
+              @click="uiStore.setAutoBattle(false)"
+            >
+              DESACTIVADO
+            </button>
+          </div>
+        </div>
+
+        <div class="setting-section">
+          <label class="setting-label">Viaje Automático (Omitir Pre-Viaje):</label>
+          <div class="power-buttons">
+            <button
+              id="settings-auto-travel-on-btn"
+              type="button"
+              class="btn-vicio-sm"
+              :class="uiStore.autoTravel ? 'btn-vicio-primary' : 'btn-vicio-neutral'"
+              @click="uiStore.setAutoTravel(true)"
+            >
+              ACTIVADO
+            </button>
+            <button
+              id="settings-auto-travel-off-btn"
+              type="button"
+              class="btn-vicio-sm"
+              :class="!uiStore.autoTravel ? 'btn-vicio-primary' : 'btn-vicio-neutral'"
+              @click="uiStore.setAutoTravel(false)"
+            >
+              DESACTIVADO
+            </button>
+          </div>
+          <p class="power-desc">
+            Si está activado, los viajes de varias rutas inician directo con el transporte más
+            rápido disponible.
+          </p>
+        </div>
       </div>
 
-      <div class="setting-section">
-        <label class="setting-label"> Modo Bajo Consumo: </label>
-        <div class="power-buttons">
-          <button
-            id="settings-auto-battle-on-btn"
-            type="button"
-            class="btn-vicio-sm"
-            :class="uiStore.lowPowerMode === 'auto' ? 'btn-vicio-primary' : 'btn-vicio-neutral'"
-            @click="uiStore.setLowPowerMode('auto')"
-          >
-            AUTO
-          </button>
-          <button
-            id="settings-auto-battle-off-btn"
-            type="button"
-            class="btn-vicio-sm"
-            :class="uiStore.lowPowerMode === 'enabled' ? 'btn-vicio-primary' : 'btn-vicio-neutral'"
-            @click="uiStore.setLowPowerMode('enabled')"
-          >
-            ACTIVADO
-          </button>
-          <button
-            id="settings-modal-btn-desactivado"
-            type="button"
-            class="btn-vicio-sm"
-            :class="uiStore.lowPowerMode === 'disabled' ? 'btn-vicio-primary' : 'btn-vicio-neutral'"
-            @click="uiStore.setLowPowerMode('disabled')"
-          >
-            DESACTIVADO
-          </button>
+      <!-- TAB: HUD Y DISEÑO -->
+      <div v-else-if="activeTab === 'hud'" class="tab-panel">
+        <div class="zoom-section">
+          <label for="settings-hud-global-scale" class="zoom-label">
+            Escala Global del HUD: <span class="zoom-value">{{ hudGlobalScalePct }}%</span>
+          </label>
+          <input
+            id="settings-hud-global-scale"
+            type="range"
+            :value="hudGlobalScalePct"
+            min="70"
+            max="150"
+            step="5"
+            aria-label="Escala global del HUD"
+            class="zoom-slider"
+            @input="handleGlobalHudScaleInput"
+          />
+          <div class="zoom-labels">
+            <span>70%</span>
+            <span>100%</span>
+            <span>150%</span>
+          </div>
         </div>
-        <p class="power-desc">
-          <span v-if="uiStore.lowPowerMode === 'auto'">
-            Activo automáticamente si el ancho de pantalla es menor a 768px (Móviles).
-          </span>
-          <span v-else-if="uiStore.lowPowerMode === 'enabled'">
-            Optimización forzada (Reduce resolución y simplifica efectos visuales).
-          </span>
-          <span v-else> Efectos visuales y resolución completa en todas las pantallas. </span>
-        </p>
+
+        <div class="hud-edit-actions">
+          <button
+            id="settings-hud-edit-mode-btn"
+            type="button"
+            class="btn-vicio-primary btn-vicio-full"
+            @click.stop="startHudEditMode"
+          >
+            ✋ EDITAR DISEÑO DEL HUD (ARRASTRAR)
+          </button>
+
+          <div class="power-buttons">
+            <button
+              v-for="presetId in HUD_LAYOUT_PRESET_IDS"
+              :key="presetId"
+              :id="`settings-hud-preset-${presetId}`"
+              type="button"
+              class="btn-vicio-sm btn-vicio-neutral"
+              @click.stop="hudLayout.applyPreset(presetId)"
+            >
+              {{ HUD_LAYOUT_PRESET_LABELS[presetId] }}
+            </button>
+          </div>
+        </div>
+
+        <div class="hud-widgets-list">
+          <div v-for="widgetId in HUD_WIDGET_IDS" :key="widgetId" class="hud-widget-row">
+            <div class="hud-widget-head">
+              <label class="hud-widget-toggle">
+                <input
+                  type="checkbox"
+                  :checked="hudLayout.widgets[widgetId].visible"
+                  @change="
+                    hudLayout.setWidgetVisible(
+                      widgetId,
+                      ($event.target as HTMLInputElement).checked
+                    )
+                  "
+                />
+                <span>{{ HUD_WIDGET_LABELS[widgetId] }}</span>
+              </label>
+              <span class="hud-widget-meta">
+                {{ Math.round(hudLayout.widgets[widgetId].scale * 100) }}% ·
+                {{ Math.round(hudLayout.widgets[widgetId].opacity * 100) }}%
+              </span>
+            </div>
+
+            <div class="hud-widget-sliders">
+              <label class="mini-slider-label">
+                <span>Escala</span>
+                <input
+                  type="range"
+                  min="70"
+                  max="150"
+                  step="5"
+                  :value="Math.round(hudLayout.widgets[widgetId].scale * 100)"
+                  @input="
+                    hudLayout.setWidgetScale(
+                      widgetId,
+                      Number(($event.target as HTMLInputElement).value) / 100
+                    )
+                  "
+                />
+              </label>
+              <label class="mini-slider-label">
+                <span>Opacidad</span>
+                <input
+                  type="range"
+                  min="40"
+                  max="100"
+                  step="5"
+                  :value="Math.round(hudLayout.widgets[widgetId].opacity * 100)"
+                  @input="
+                    hudLayout.setWidgetOpacity(
+                      widgetId,
+                      Number(($event.target as HTMLInputElement).value) / 100
+                    )
+                  "
+                />
+              </label>
+            </div>
+          </div>
+        </div>
+
+        <button
+          id="settings-hud-reset-btn"
+          type="button"
+          class="btn-vicio-sm btn-vicio-neutral btn-vicio-full"
+          @click.stop="hudLayout.resetLayout()"
+        >
+          RESTABLECER POSICIONES Y ESCALAS
+        </button>
       </div>
 
-      <div class="setting-section">
-        <label class="setting-label"> Ocultar Pokémon en Mapa: </label>
-        <div class="power-buttons">
-          <button
-            id="settings-modal-btn-activado"
-            type="button"
-            class="btn-vicio-sm"
-            :class="uiStore.hideMapPokemon ? 'btn-vicio-primary' : 'btn-vicio-neutral'"
-            @click="uiStore.setHideMapPokemon(true)"
-          >
-            ACTIVADO
-          </button>
-          <button
-            id="settings-modal-btn-desactivado-2"
-            type="button"
-            class="btn-vicio-sm"
-            :class="!uiStore.hideMapPokemon ? 'btn-vicio-primary' : 'btn-vicio-neutral'"
-            @click="uiStore.setHideMapPokemon(false)"
-          >
-            DESACTIVADO
-          </button>
+      <!-- TAB: AUDIO -->
+      <div v-else-if="activeTab === 'audio'" class="tab-panel">
+        <div class="zoom-section">
+          <div class="audio-header-row">
+            <label for="settings-sfx-volume-slider" class="zoom-label">
+              Efectos y Gritos: <span class="zoom-value">{{ sfxPct }}%</span>
+            </label>
+            <button
+              id="settings-audio-mute-btn"
+              type="button"
+              class="btn-vicio-sm"
+              :class="audioStore.isMuted ? 'btn-vicio-neutral' : 'btn-vicio-primary'"
+              @click="audioStore.toggleMute()"
+            >
+              {{ audioStore.isMuted ? '🔇 SILENCIADO' : '🔊 AUDIO ON' }}
+            </button>
+          </div>
+
+          <input
+            id="settings-sfx-volume-slider"
+            type="range"
+            :value="sfxPct"
+            min="0"
+            max="100"
+            step="5"
+            aria-label="Volumen de efectos y gritos"
+            class="zoom-slider"
+            @input="handleSfxInput"
+          />
+
+          <label for="settings-bgm-volume-slider" class="zoom-label bgm-label">
+            Música (BGM): <span class="zoom-value">{{ bgmPct }}%</span>
+          </label>
+
+          <input
+            id="settings-bgm-volume-slider"
+            type="range"
+            :value="bgmPct"
+            min="0"
+            max="100"
+            step="5"
+            aria-label="Volumen de música"
+            class="zoom-slider"
+            @input="handleBgmInput"
+          />
         </div>
-        <p class="power-desc">
-          <span v-if="uiStore.hideMapPokemon">
-            Oculta los Pokémon salvajes del mapa. Solo podrás verlos en el reporte de encuentros
-            (botón Poké Ball).
-          </span>
-          <span v-else> Los Pokémon salvajes se muestran directamente sobre el mapa. </span>
-        </p>
       </div>
 
-      <div class="setting-section">
-        <label class="setting-label"> Auto-combatir: </label>
-        <div class="power-buttons">
-          <button
-            id="settings-modal-btn-activado-2"
-            type="button"
-            class="btn-vicio-sm"
-            :class="uiStore.autoBattle ? 'btn-vicio-primary' : 'btn-vicio-neutral'"
-            @click="uiStore.setAutoBattle(true)"
-          >
-            ACTIVADO
-          </button>
-          <button
-            id="settings-modal-btn-desactivado-3"
-            type="button"
-            class="btn-vicio-sm"
-            :class="!uiStore.autoBattle ? 'btn-vicio-primary' : 'btn-vicio-neutral'"
-            @click="uiStore.setAutoBattle(false)"
-          >
-            DESACTIVADO
-          </button>
-        </div>
-        <p class="power-desc">
-          <span v-if="uiStore.autoBattle">
-            Los encuentros salvajes iniciarán el combate automáticamente sin preguntar si deseas
-            combatir o volver al mapa.
-          </span>
-          <span v-else>
-            Pregunta si deseas combatir o volver al mapa al encontrar un Pokémon salvaje.
-          </span>
+      <!-- TAB: CONTROLES -->
+      <div v-else-if="activeTab === 'controls'" class="tab-panel">
+        <p class="power-desc controls-intro">
+          Hacé click en una tecla y presioná la nueva combinación (<strong>Esc</strong> para
+          cancelar).
         </p>
+
+        <div class="keybinds-list">
+          <div v-for="actionId in KEYBIND_ACTION_IDS" :key="actionId" class="keybind-row">
+            <span class="keybind-label">{{ KEYBIND_ACTION_LABELS[actionId] }}</span>
+            <button
+              :id="`settings-keybind-${actionId}`"
+              type="button"
+              class="keybind-btn"
+              :class="{ 'is-capturing': capturingAction === actionId }"
+              @click.stop="startCapturing(actionId)"
+            >
+              {{
+                capturingAction === actionId
+                  ? 'PRESIONÁ TECLA...'
+                  : formatKeyLabel(hudLayout.keybinds[actionId])
+              }}
+            </button>
+          </div>
+        </div>
+
+        <button
+          id="settings-keybinds-reset-btn"
+          type="button"
+          class="btn-vicio-sm btn-vicio-neutral btn-vicio-full"
+          @click.stop="hudLayout.resetKeybinds()"
+        >
+          RESTABLECER TECLAS
+        </button>
       </div>
 
       <div class="settings-actions">
         <button
           id="settings-save-close-btn"
           class="btn-vicio-primary btn-vicio-full"
-          @click.stop="emit('close')"
+          @click.stop="
+            stopCapturing();
+            emit('close');
+          "
         >
           GUARDAR Y CERRAR
         </button>
@@ -255,6 +533,41 @@ const handleZoomInput = (e: Event): void => {
 @use '@/styles/core/_mixins' as *;
 @use '@/styles/core/tools' as *;
 
+.settings-container {
+  padding: 8px 16px 16px;
+}
+
+.settings-tabs {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+  margin-bottom: 16px;
+}
+
+.settings-tab-btn {
+  padding: 7px 6px;
+  border-radius: 8px;
+  border: 1px solid Rgb(148 163 184 / 35%);
+  background: Rgb(15 23 42 / 80%);
+  color: var(--gray, #94a3b8);
+  font-size: var(--font-10);
+  font-weight: $font-weight-bold;
+  cursor: pointer;
+
+  &.is-active {
+    border-color: var(--yellow);
+    background: Rgb(250 204 21 / 16%);
+    color: var(--yellow);
+  }
+}
+
+.tab-panel {
+  max-height: 56vh;
+  overflow-y: auto;
+  padding-right: 4px;
+  margin-bottom: 14px;
+}
+
 .audio-header-row {
   display: flex;
   justify-content: space-between;
@@ -266,20 +579,16 @@ const handleZoomInput = (e: Event): void => {
   margin-top: $spacing-sm;
 }
 
-.settings-container {
-  padding: 8px 16px 16px;
-}
-
 .zoom-section {
-  margin-bottom: 24px;
+  margin-bottom: 20px;
 }
 
 .zoom-label {
   display: block;
   color: var(--white);
-  font-size: var(--font-14);
+  font-size: var(--font-12);
   font-weight: $font-weight-bold;
-  margin-bottom: 20px;
+  margin-bottom: 10px;
 }
 
 .zoom-value {
@@ -290,7 +599,7 @@ const handleZoomInput = (e: Event): void => {
 .zoom-slider {
   width: 100%;
   height: 12px;
-  margin: 10px 0;
+  margin: 6px 0;
   cursor: pointer;
   accent-color: var(--yellow);
 }
@@ -300,21 +609,21 @@ const handleZoomInput = (e: Event): void => {
 
   display: flex;
   justify-content: space-between;
-  color: Rgb(255 255 255 / 20%);
+  color: Rgb(255 255 255 / 35%);
   font-size: var(--font-8);
-  margin-top: 16px;
+  margin-top: 6px;
 }
 
 .setting-section {
-  margin-bottom: 32px;
+  margin-bottom: 20px;
 }
 
 .setting-label {
   display: block;
   color: var(--white);
-  font-size: var(--font-14);
+  font-size: var(--font-12);
   font-weight: $font-weight-bold;
-  margin-bottom: 12px;
+  margin-bottom: 8px;
 }
 
 .power-buttons {
@@ -328,10 +637,120 @@ const handleZoomInput = (e: Event): void => {
 }
 
 .power-desc {
-  min-height: 26px;
-  color: Rgb(255 255 255 / 50%);
+  color: Rgb(255 255 255 / 60%);
   font-size: var(--font-9);
-  line-height: 1.4;
-  margin-top: 12px;
+  line-height: 1.35;
+  margin: 8px 0 0;
+}
+
+.hud-edit-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.hud-widgets-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.hud-widget-row {
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid Rgb(148 163 184 / 25%);
+  background: Rgb(15 23 42 / 75%);
+}
+
+.hud-widget-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 6px;
+  color: var(--white);
+  font-size: var(--font-10);
+  font-weight: $font-weight-bold;
+}
+
+.hud-widget-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+
+.hud-widget-meta {
+  color: var(--yellow);
+  font-size: var(--font-9);
+}
+
+.hud-widget-sliders {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.mini-slider-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--gray, #94a3b8);
+  font-size: var(--font-9);
+
+  input {
+    width: 100%;
+    accent-color: var(--yellow);
+  }
+}
+
+.controls-intro {
+  margin: 0 0 12px;
+}
+
+.keybinds-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+
+.keybind-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: 1px solid Rgb(148 163 184 / 22%);
+  background: Rgb(15 23 42 / 75%);
+}
+
+.keybind-label {
+  color: var(--white);
+  font-size: var(--font-10);
+  font-weight: $font-weight-bold;
+}
+
+.keybind-btn {
+  min-width: 106px;
+  padding: 5px 10px;
+  border-radius: 6px;
+  border: 1px solid Rgb(148 163 184 / 45%);
+  background: #1e293b;
+  color: var(--yellow);
+  font-size: var(--font-9);
+  font-weight: $font-weight-extrabold;
+  cursor: pointer;
+
+  &.is-capturing {
+    border-color: #10b981;
+    background: Rgb(16 185 129 / 20%);
+    color: #6ee7b7;
+  }
+}
+
+.settings-actions {
+  margin-top: 8px;
 }
 </style>

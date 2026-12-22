@@ -37,6 +37,12 @@
   padding-bottom: var(--hud-bottom-padding, 100px);
   padding-inline: var(--ui-h-padding);
   box-sizing: border-box;
+
+  &.is-fullscreen-map {
+    overflow: hidden !important;
+    padding: 0 !important;
+    overscroll-behavior: none !important;
+  }
 }
 
 .hud-bottom-wrapper {

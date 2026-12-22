@@ -117,7 +117,11 @@ function handleTransitNodeEntered(event: TransitNodeStepEvent): void {
 const kantoViewRef = ref<{
   openDebugModal: () => void;
   openInventoryModal: () => void;
+  openRadarModal: () => void;
+  toggleOverviewMap: () => void;
+  isParked: boolean;
   stopHuntImmediate: () => void;
+  stopHuntAndReturn: () => void;
   abortActiveTravel: () => void;
   cancelActiveTravelAndReturn: () => void;
   executePendingTravel: () => void;
@@ -152,7 +156,7 @@ watch(
 );
 
 watch(kantoStopHuntSignal, () => {
-  kantoViewRef.value?.stopHuntImmediate();
+  kantoViewRef.value?.stopHuntAndReturn();
 });
 
 watch(kantoCancelTravelSignal, () => {
@@ -216,7 +220,12 @@ onUnmounted(() => {
       @confirm="handleConfirmPreTravel"
       @cancel="handleCancelPreTravel"
     />
-    <KantoMmoHudOverlay v-if="!uiStore.useLegacyHud" />
+    <KantoMmoHudOverlay
+      v-if="!uiStore.useLegacyHud"
+      :is-map-overview-parked="Boolean(kantoViewRef?.isParked)"
+      @toggle-overview-map="kantoViewRef?.toggleOverviewMap()"
+      @open-radar="kantoViewRef?.openRadarModal()"
+    />
     <KantoQuestLogHud v-else />
   </div>
 </template>
@@ -236,8 +245,12 @@ onUnmounted(() => {
   contain: layout paint;
 
   &.is-fullscreen-hud {
+    position: fixed;
+    inset: 0;
+    width: 100%;
     height: 100dvh;
     border-radius: 0;
+    z-index: 1;
 
     :deep(.adventure-viewport-zoom-controls) {
       top: auto;

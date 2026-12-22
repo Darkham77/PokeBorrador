@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vite-plus/test';
 
 import { FIRE_RED_MAPS } from '@/data/world/maps';
 import { buildTrainerTeam } from '@/logic/battle/trainerFactory';
+import { devolveForLevel } from '@/logic/evolution/evolutionLogic';
 import { recalcPokemonStats, validatePokemon } from '@/logic/pokemon/pokemonFactory';
 
 vi.mock('@/logic/pokemon/pokemonFactory', () => ({
@@ -123,5 +124,12 @@ describe('FIRE_RED_MAPS - lore-accurate trainerChances', () => {
     expect(byId.get('route17')?.nadador).toBe(0);
     expect(byId.get('route19')?.nadador).toBeGreaterThan(0);
     expect(byId.get('route19')?.motorista).toBe(0);
+  });
+
+  it('devolves wild weather visitors like venomoth at low levels to venonat', () => {
+    expect(devolveForLevel('venomoth', 4)).toBe('venonat');
+    expect(devolveForLevel('venomoth', 5)).toBe('venonat');
+    expect(devolveForLevel('venomoth', 30)).toBe('venonat');
+    expect(devolveForLevel('venomoth', 31)).toBe('venomoth');
   });
 });

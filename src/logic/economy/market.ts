@@ -51,6 +51,8 @@ export interface MarketFilters {
   ivTotalMin: number;
   ivTotalMax: number;
   ivAny31: boolean;
+  shinyOnly?: boolean;
+  affordableOnly?: boolean;
   itemCat: string;
 }
 

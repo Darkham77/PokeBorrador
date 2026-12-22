@@ -182,7 +182,12 @@ watch(
       </div>
 
       <!-- MAIN CONTENT -->
-      <div id="zoomable-content" class="zoom-target content-area" :style="contentAreaStyle">
+      <div
+        id="zoomable-content"
+        class="zoom-target content-area"
+        :class="{ 'is-kanto-no-zoom': isKantoFullscreenHud }"
+        :style="contentAreaStyle"
+      >
         <MainGameTabsContent :active-tab="activeTab" />
       </div>
 
@@ -230,5 +235,9 @@ watch(
   #global-chat-btn-chat {
     display: none;
   }
+}
+
+#zoomable-content.is-kanto-no-zoom {
+  zoom: 1 !important;
 }
 </style>

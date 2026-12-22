@@ -1,8 +1,24 @@
 import { onMounted, onUnmounted } from 'vue';
 
-import { getModalMetadata, resolveQuickSwitcherModal } from '@/logic/modals/metadata';
+import { getModalMetadata } from '@/logic/modals/metadata';
 import { useBattleStore } from '@/stores/battle/battle';
+import { useHudLayoutStore } from '@/stores/hudLayout';
 import { useModalStore } from '@/stores/modals';
+import { useUIStore } from '@/stores/ui';
+import type { KeybindActionId } from '@/types/ui/hudLayout';
+
+const ACTION_TO_MODAL: Partial<Record<KeybindActionId, string>> = {
+  bag: 'Inventory',
+  shop: 'Shop',
+  daycare: 'Daycare',
+  team: 'TeamManagement'
+};
+
+const ACTION_TO_TAB: Partial<Record<KeybindActionId, 'map' | 'box' | 'pokedex'>> = {
+  map: 'map',
+  box: 'box',
+  pokedex: 'pokedex'
+};
 
 export function isEditableHotkeyTarget(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false;
@@ -12,20 +28,48 @@ export function isEditableHotkeyTarget(target: EventTarget | null): boolean {
 }
 
 /**
- * Registers global desktop quick-switcher hotkeys [1]–[6].
+ * Registers global desktop hotkeys driven by `useHudLayoutStore().keybinds`.
  * Automatically ignored when focused in an editable field, during active battle,
  * or while a background-obscuring modal is on top of the stack.
  */
 export function useGlobalModalHotkeys(): void {
   const modalStore = useModalStore();
   const battleStore = useBattleStore();
+  const hudLayout = useHudLayoutStore();
+  const uiStore = useUIStore();
 
   const onKeyDown = (e: KeyboardEvent): void => {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     if (isEditableHotkeyTarget(e.target)) return;
     if (battleStore.isBattleActive) return;
 
-    const targetModal = resolveQuickSwitcherModal(e.key);
+    const action = hudLayout.resolveKeybindAction(e.key);
+    if (!action) return;
+
+    if (action === 'chat') {
+      e.preventDefault();
+      uiStore.isChatOpen = !uiStore.isChatOpen;
+      return;
+    }
+
+    if (action === 'menu') {
+      e.preventDefault();
+      globalThis.dispatchEvent(new CustomEvent('kanto-mmo-toggle-menu'));
+      return;
+    }
+
+    const targetTab = ACTION_TO_TAB[action];
+    if (targetTab) {
+      e.preventDefault();
+      if (!uiStore.useLegacyHud) {
+        globalThis.dispatchEvent(new CustomEvent('kanto-mmo-open-tab', { detail: targetTab }));
+        return;
+      }
+      uiStore.activeTab = targetTab;
+      return;
+    }
+
+    const targetModal = ACTION_TO_MODAL[action];
     if (!targetModal) return;
 
     const top = modalStore.stack[modalStore.stack.length - 1];
