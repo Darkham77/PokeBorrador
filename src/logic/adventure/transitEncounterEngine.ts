@@ -1,0 +1,127 @@
+/**
+ * src/logic/adventure/transitEncounterEngine.ts
+ *
+ * Pure domain logic for overworld transit encounters when walking, biking,
+ * surfing, or flying between Kanto 2D nodes. Zero Vue/Pinia/DOM dependencies.
+ */
+
+export const TRAVEL_TRANSPORT_MODES = ['walk', 'bike', 'surf', 'fly'] as const;
+export type TravelTransportMode = (typeof TRAVEL_TRANSPORT_MODES)[number];
+
+export interface TravelTransportOption {
+  readonly mode: TravelTransportMode;
+  readonly label: string;
+  readonly emoji: string;
+  readonly encounterMultiplier: number;
+  readonly hint: string;
+}
+
+export const TRAVEL_TRANSPORT_OPTIONS: Readonly<
+  Record<TravelTransportMode, TravelTransportOption>
+> = {
+  walk: {
+    mode: 'walk',
+    label: 'Caminar',
+    emoji: '🚶',
+    encounterMultiplier: 1,
+    hint: 'Probabilidad normal de encuentros en el camino.'
+  },
+  bike: {
+    mode: 'bike',
+    label: 'Bicicleta',
+    emoji: '🚲',
+    encounterMultiplier: 0.72,
+    hint: 'Más rápido y reduce levemente los encuentros en tránsito.'
+  },
+  surf: {
+    mode: 'surf',
+    label: 'Surf',
+    emoji: '🌊',
+    encounterMultiplier: 0.85,
+    hint: 'Permite cruzar rutas de agua y mares.'
+  },
+  fly: {
+    mode: 'fly',
+    label: 'Vuelo',
+    emoji: '🦅',
+    encounterMultiplier: 0,
+    hint: 'Viaje directo sin encuentros a ciudades descubiertas.'
+  }
+};
+
+export const BASE_TRANSIT_ENCOUNTER_CHANCE = 0.38;
+const RAIN_OR_SNOW_WEATHER_IDS: ReadonlySet<string> = new Set([
+  'rain',
+  'thunderstorm',
+  'snow',
+  'coldwave'
+]);
+const INCENSE_ENCOUNTER_BONUS = 1.25;
+const WEATHER_CALM_MULTIPLIER = 0.82;
+const REPEL_ENCOUNTER_MULTIPLIER = 0;
+
+export interface TransitCapabilities {
+  readonly hasBike: boolean;
+  readonly hasSurf: boolean;
+  readonly hasFly: boolean;
+}
+
+export function getAvailableTransportOptions(
+  caps: TransitCapabilities,
+  options?: { readonly allowFly?: boolean }
+): TravelTransportOption[] {
+  const list: TravelTransportOption[] = [TRAVEL_TRANSPORT_OPTIONS.walk];
+  if (caps.hasBike) list.push(TRAVEL_TRANSPORT_OPTIONS.bike);
+  if (caps.hasSurf) list.push(TRAVEL_TRANSPORT_OPTIONS.surf);
+  if (caps.hasFly && options?.allowFly !== false) list.push(TRAVEL_TRANSPORT_OPTIONS.fly);
+  return list;
+}
+
+export interface TransitEncounterRollInput {
+  readonly mode: TravelTransportMode;
+  readonly isSettlementNode: boolean;
+  readonly repelActive: boolean;
+  readonly incenseActive: boolean;
+  readonly weather?: string;
+  readonly randomValue?: number;
+}
+
+/**
+ * Computes the effective encounter probability [0..1] for crossing one intermediate route node.
+ */
+export function computeTransitEncounterChance(input: TransitEncounterRollInput): number {
+  if (input.isSettlementNode) return 0;
+  if (input.mode === 'fly') return 0;
+  if (input.repelActive) return REPEL_ENCOUNTER_MULTIPLIER;
+
+  const modeMult = TRAVEL_TRANSPORT_OPTIONS[input.mode].encounterMultiplier;
+  const weatherMult =
+    input.weather && RAIN_OR_SNOW_WEATHER_IDS.has(input.weather) ? WEATHER_CALM_MULTIPLIER : 1;
+  const incenseMult = input.incenseActive ? INCENSE_ENCOUNTER_BONUS : 1;
+
+  return Math.min(1, Math.max(0, BASE_TRANSIT_ENCOUNTER_CHANCE * modeMult * weatherMult * incenseMult));
+}
+
+export function shouldTriggerTransitEncounter(input: TransitEncounterRollInput): boolean {
+  const chance = computeTransitEncounterChance(input);
+  if (chance <= 0) return false;
+  const roll = input.randomValue ?? Math.random();
+  return roll < chance;
+}
+
+export function shouldOpenPreTravelModal(
+  routeLegCount: number,
+  autoTravelEnabled: boolean
+): boolean {
+  return routeLegCount > 1 && !autoTravelEnabled;
+}
+
+export function pickFastestTransportMode(
+  caps: TransitCapabilities,
+  allowFly = true
+): TravelTransportMode {
+  if (caps.hasFly && allowFly) return 'fly';
+  if (caps.hasBike) return 'bike';
+  if (caps.hasSurf) return 'surf';
+  return 'walk';
+}

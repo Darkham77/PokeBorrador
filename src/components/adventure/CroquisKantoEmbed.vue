@@ -12,28 +12,112 @@ import { onBeforeMount, onMounted, onUnmounted, ref, watch } from 'vue';
 
 import KantoMmoHudOverlay from '@/components/adventure/KantoMmoHudOverlay.vue';
 import KantoQuestLogHud from '@/components/adventure/KantoQuestLogHud.vue';
+import PreTravelModal from '@/components/adventure/PreTravelModal.vue';
 import { useCroquisProductionAdapter } from '@/composables/adventure/useCroquisProductionAdapter';
+import { resolveCroquisNodeToMapRouteId } from '@/data/world/adventureNodeMap';
 import {
   clearCroquisDebugBridge,
+  kantoBattleContext,
+  kantoCancelTravelSignal,
   kantoStopHuntSignal,
   registerCroquisDebugBridge
 } from '@/logic/adventure/croquisDebugBridge';
+import {
+  shouldTriggerTransitEncounter,
+  type TravelTransportMode
+} from '@/logic/adventure/transitEncounterEngine';
 import { useBattleStore } from '@/stores/battle/battle';
+import { useGameStore } from '@/stores/game';
+import { useMapStore } from '@/stores/map';
 import { useUIStore } from '@/stores/ui';
 
 import { useRegionalContinentStudioStore } from '../../../test_aventura/stores/continentStudioStore.ts';
 
 import '../../../test_aventura/styles/animations.scss';
-import KantoAdventureView from '../../../test_aventura/views/KantoAdventureView.vue';
+import KantoAdventureView, {
+  type PreTravelRequestEvent,
+  type TransitNodeStepEvent
+} from '../../../test_aventura/views/KantoAdventureView.vue';
 
 const studioStore = useRegionalContinentStudioStore();
 const battleStore = useBattleStore();
+const gameStore = useGameStore();
+const mapStore = useMapStore();
 const uiStore = useUIStore();
 const adapter = useCroquisProductionAdapter();
+
+const pendingPreTravel = ref<PreTravelRequestEvent | null>(null);
+const activeTransitMode = ref<TravelTransportMode | null>(null);
+
+const ownedRepelCount = ref(0);
+function refreshRepelCount(): void {
+  ownedRepelCount.value = gameStore.state.inventory?.repel ?? 0;
+}
+
+function handleRequestPreTravel(payload: PreTravelRequestEvent): void {
+  if (uiStore.autoTravel) {
+    kantoViewRef.value?.executePendingTravel();
+    return;
+  }
+  refreshRepelCount();
+  pendingPreTravel.value = payload;
+}
+
+function handleConfirmPreTravel(payload: {
+  readonly mode: TravelTransportMode;
+  readonly useRepel: boolean;
+}): void {
+  activeTransitMode.value = payload.mode;
+  if (payload.useRepel && gameStore.state.inventory) {
+    const qty = gameStore.state.inventory.repel ?? 0;
+    if (qty > 0) {
+      gameStore.state.inventory.repel = qty - 1;
+      gameStore.state.repelSecs = (gameStore.state.repelSecs ?? 0) + 300;
+      gameStore.scheduleSave();
+    }
+  }
+  pendingPreTravel.value = null;
+  kantoViewRef.value?.executePendingTravel();
+}
+
+function handleCancelPreTravel(): void {
+  pendingPreTravel.value = null;
+  kantoViewRef.value?.cancelPendingTravel();
+}
+
+function handleTransitNodeEntered(event: TransitNodeStepEvent): void {
+  if (battleStore.isBattleActive || !adapter.hasHealthyTeam.value) return;
+  const mode = event.isFly
+    ? 'fly'
+    : activeTransitMode.value ??
+      (event.terrain === 'water'
+        ? 'surf'
+        : adapter.inventory.value.Bicicleta
+          ? 'bike'
+          : 'walk');
+
+  const shouldFight = shouldTriggerTransitEncounter({
+    mode,
+    isSettlementNode: event.isSettlement,
+    repelActive: (gameStore.state.repelSecs ?? 0) > 0,
+    incenseActive: (gameStore.state.incenseSecs ?? 0) > 0,
+    weather: mapStore.currentWeather
+  });
+  if (!shouldFight) return;
+
+  const routeId = resolveCroquisNodeToMapRouteId(event.nodeId);
+  if (!routeId) return;
+
+  kantoBattleContext.value = 'transit';
+  void mapStore.navigate(routeId, { surface: event.terrain === 'water' ? 'water' : 'grass' });
+}
 const kantoViewRef = ref<{
   openDebugModal: () => void;
   openInventoryModal: () => void;
   stopHuntImmediate: () => void;
+  abortActiveTravel: () => void;
+  executePendingTravel: () => void;
+  cancelPendingTravel: () => void;
   teleportToNode: (nodeId: string) => void;
 } | null>(null);
 
@@ -67,6 +151,10 @@ watch(kantoStopHuntSignal, () => {
   kantoViewRef.value?.stopHuntImmediate();
 });
 
+watch(kantoCancelTravelSignal, () => {
+  kantoViewRef.value?.abortActiveTravel();
+});
+
 onBeforeMount(() => {
   studioStore.setOfficialFillerMode('organic');
   if (studioStore.activeCanonicalPresetId !== 'kanto_official' || !studioStore.continentMap) {
@@ -93,6 +181,23 @@ onUnmounted(() => {
       :adapter="adapter"
       :production-mode="true"
       :paused="battleStore.isBattleActive"
+      @transit-node-entered="handleTransitNodeEntered"
+      @request-pre-travel="handleRequestPreTravel"
+    />
+    <PreTravelModal
+      :show="pendingPreTravel !== null"
+      :destination-name="pendingPreTravel?.destinationName ?? ''"
+      :leg-count="pendingPreTravel?.legCount ?? 0"
+      :capabilities="{
+        hasBike: adapter.inventory.value.Bicicleta,
+        hasSurf: adapter.inventory.value.Surf,
+        hasFly: adapter.inventory.value.Vuelo
+      }"
+      :allow-fly="Boolean(pendingPreTravel?.allowFly)"
+      :repel-secs="gameStore.state.repelSecs ?? 0"
+      :repel-owned-count="ownedRepelCount"
+      @confirm="handleConfirmPreTravel"
+      @cancel="handleCancelPreTravel"
     />
     <KantoMmoHudOverlay v-if="!uiStore.useLegacyHud" />
     <KantoQuestLogHud v-else />

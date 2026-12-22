@@ -134,7 +134,27 @@ const props = defineProps<{
   readonly paused?: boolean;
 }>();
 
-const emit = defineEmits<(e: 'wild-hunt-encounter', payload: WildHuntEncounterEvent) => void>();
+export interface TransitNodeStepEvent {
+  readonly nodeId: DisplayText;
+  readonly nodeName: string;
+  readonly isSettlement: boolean;
+  readonly terrain: TravelTerrainMode;
+  readonly isFly: boolean;
+  readonly stepIndex: number;
+  readonly totalSteps: number;
+}
+
+export interface PreTravelRequestEvent {
+  readonly destinationName: string;
+  readonly legCount: number;
+  readonly allowFly: boolean;
+}
+
+const emit = defineEmits<{
+  (e: 'wild-hunt-encounter', payload: WildHuntEncounterEvent): void;
+  (e: 'transit-node-entered', payload: TransitNodeStepEvent): void;
+  (e: 'request-pre-travel', payload: PreTravelRequestEvent): void;
+}>();
 
 const HM_ID_SET: ReadonlySet<string> = new Set(ADVENTURE_HM_IDS);
 const COMPANION_ID_SET: ReadonlySet<string> = new Set(ADVENTURE_COMPANION_IDS);
@@ -994,6 +1014,40 @@ function executeTravelRoute(route: AdventurePlannedRoute): void {
   };
   appendLegListToTimeline(tl, proxy, compiled.legs, true, animTracker);
 
+  if (!route.isFly && route.nodeIds.length >= 2) {
+    const totalDuration = tl.duration();
+    // For 1-leg trips (2 nodes), check the destination route midway if it's not a settlement.
+    // For multi-leg trips (>2 nodes), check each intermediate node along the path.
+    const checkIds =
+      route.nodeIds.length === 2
+        ? [route.nodeIds[1]]
+        : route.nodeIds.slice(1, route.nodeIds.length - 1);
+    const checkCount = checkIds.length;
+    for (let idx = 0; idx < checkCount; idx += 1) {
+      const midId = checkIds[idx];
+      if (!midId) continue;
+      const midNode = graph.nodesById.get(midId);
+      if (!midNode || midNode.isPrimary) continue;
+      const triggerAt = (totalDuration * (idx + 1)) / (checkCount + 1);
+      tl.call(
+        () => {
+          currentNodeId.value = midNode.id;
+          emit('transit-node-entered', {
+            nodeId: midNode.id,
+            nodeName: midNode.name,
+            isSettlement: Boolean(midNode.isPrimary),
+            terrain: midNode.isOnWater ? 'water' : 'land',
+            isFly: route.isFly,
+            stepIndex: idx + 1,
+            totalSteps: route.nodeIds.length - 1
+          });
+        },
+        undefined,
+        triggerAt
+      );
+    }
+  }
+
   activeTravelTimeline = tl;
 }
 
@@ -1005,10 +1059,24 @@ function ensureHealthyTeamToAct(): boolean {
   return false;
 }
 
+function executePendingTravel(): void {
+  const route = selectedPlanRoute.value;
+  if (!route) return;
+  executeTravelRoute(route);
+}
+
 function confirmTravel(): void {
   if (!ensureHealthyTeamToAct()) return;
   const route = selectedPlanRoute.value;
   if (!route) return;
+  if (props.productionMode && route.nodeIds.length > 2) {
+    emit('request-pre-travel', {
+      destinationName: planningTargetLabel.value,
+      legCount: route.nodeIds.length - 1,
+      allowFly: Boolean(route.isFly)
+    });
+    return;
+  }
   executeTravelRoute(route);
 }
 
@@ -1728,10 +1796,16 @@ watch(
   (isPaused, wasPaused) => {
     if (isPaused) {
       clearHuntTimersAndTween();
+      activeTravelTimeline?.pause();
       return;
     }
-    if (wasPaused && isHunting.value && !isStoppingHunt.value) {
-      resumeActiveHuntLoop();
+    if (wasPaused) {
+      if (isMoving.value && activeTravelTimeline) {
+        activeTravelTimeline.resume();
+      }
+      if (isHunting.value && !isStoppingHunt.value) {
+        resumeActiveHuntLoop();
+      }
     }
   }
 );
@@ -1740,6 +1814,9 @@ defineExpose({
   openDebugModal: toggleDebugModal,
   openInventoryModal: toggleInventoryModal,
   stopHuntImmediate,
+  abortActiveTravel,
+  executePendingTravel,
+  cancelPendingTravel: cancelPlanning,
   teleportToNode
 });
 </script>

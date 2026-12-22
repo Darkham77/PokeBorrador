@@ -1,7 +1,11 @@
 <script setup lang="ts">
 import { computed, watch } from 'vue';
 
-import { requestStopKantoHunt } from '@/logic/adventure/croquisDebugBridge';
+import {
+  kantoBattleContext,
+  requestCancelKantoTravel,
+  requestStopKantoHunt
+} from '@/logic/adventure/croquisDebugBridge';
 import { getActiveMinigame } from '@/logic/battle/battleMinigames';
 import { useBattleStore } from '@/stores/battle/battle';
 import { useGameStore } from '@/stores/game';
@@ -74,14 +78,38 @@ watch(
   { immediate: true }
 );
 
-const isFishingFlow = computed(() => getActiveMinigame(battleStore.state) === 'fishing');
+const isFishingFlow = computed(
+  () => kantoBattleContext.value === 'fishing' || getActiveMinigame(battleStore.state) === 'fishing'
+);
+const isTransitFlow = computed(() => kantoBattleContext.value === 'transit');
+
+const continueBtnEmoji = computed(() => {
+  if (isTransitFlow.value) return '🚶';
+  return isFishingFlow.value ? '🎣' : '🔍';
+});
+
+const continueBtnLabel = computed(() => {
+  if (isTransitFlow.value) return 'SEGUIR VIAJE';
+  return isFishingFlow.value ? 'SEGUIR PESCANDO' : 'SEGUIR CAZANDO';
+});
+
+const stopBtnEmoji = computed(() => (isTransitFlow.value ? '✕' : '🛑'));
+
+const stopBtnLabel = computed(() => {
+  if (isTransitFlow.value) return 'CANCELAR VIAJE';
+  return isFishingFlow.value ? 'DEJAR DE PESCAR' : 'DEJAR DE CAZAR';
+});
 
 function handleContinueKantoHunt(): void {
   battleStore.completeBattleFlow('map');
 }
 
 function handleStopKantoHunt(): void {
-  requestStopKantoHunt();
+  if (isTransitFlow.value) {
+    requestCancelKantoTravel();
+  } else {
+    requestStopKantoHunt();
+  }
   battleStore.completeBattleFlow('map');
 }
 
@@ -142,16 +170,16 @@ const exitButtonConfig = computed(() => {
         class="continue-btn-final fight-btn"
         @click.stop="handleContinueKantoHunt"
       >
-        <span class="emoji">{{ isFishingFlow ? '🎣' : '🔍' }}</span>
-        <span class="btn-text">{{ isFishingFlow ? 'SEGUIR PESCANDO' : 'SEGUIR CAZANDO' }}</span>
+        <span class="emoji">{{ continueBtnEmoji }}</span>
+        <span class="btn-text">{{ continueBtnLabel }}</span>
       </button>
       <button
         id="kanto-stop-hunt-btn"
         class="continue-btn-final map-btn"
         @click.stop="handleStopKantoHunt"
       >
-        <span class="emoji">🛑</span>
-        <span class="btn-text">{{ isFishingFlow ? 'DEJAR DE PESCAR' : 'DEJAR DE CAZAR' }}</span>
+        <span class="emoji">{{ stopBtnEmoji }}</span>
+        <span class="btn-text">{{ stopBtnLabel }}</span>
       </button>
     </div>
     <div v-else class="finish-actions-group">

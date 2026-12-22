@@ -1,0 +1,130 @@
+import { describe, expect, it } from 'vite-plus/test';
+
+import {
+  BASE_TRANSIT_ENCOUNTER_CHANCE,
+  computeTransitEncounterChance,
+  getAvailableTransportOptions,
+  pickFastestTransportMode,
+  shouldOpenPreTravelModal,
+  shouldTriggerTransitEncounter
+} from '@/logic/adventure/transitEncounterEngine';
+
+describe('transitEncounterEngine', () => {
+  it('returns only unlocked transport modes', () => {
+    expect(
+      getAvailableTransportOptions({ hasBike: false, hasSurf: false, hasFly: false }).map(
+        (o) => o.mode
+      )
+    ).toEqual(['walk']);
+
+    expect(
+      getAvailableTransportOptions({ hasBike: true, hasSurf: true, hasFly: false }).map(
+        (o) => o.mode
+      )
+    ).toEqual(['walk', 'bike', 'surf']);
+
+    expect(
+      getAvailableTransportOptions(
+        { hasBike: true, hasSurf: true, hasFly: true },
+        { allowFly: true }
+      ).map((o) => o.mode)
+    ).toEqual(['walk', 'bike', 'surf', 'fly']);
+  });
+
+  it('guarantees zero encounters on fly, settlements, and active repel', () => {
+    expect(
+      computeTransitEncounterChance({
+        mode: 'fly',
+        isSettlementNode: false,
+        repelActive: false,
+        incenseActive: true
+      })
+    ).toBe(0);
+
+    expect(
+      computeTransitEncounterChance({
+        mode: 'walk',
+        isSettlementNode: true,
+        repelActive: false,
+        incenseActive: false
+      })
+    ).toBe(0);
+
+    expect(
+      computeTransitEncounterChance({
+        mode: 'walk',
+        isSettlementNode: false,
+        repelActive: true,
+        incenseActive: true
+      })
+    ).toBe(0);
+  });
+
+  it('reduces chance on bike and rain/snow, increases with incense', () => {
+    const walkClear = computeTransitEncounterChance({
+      mode: 'walk',
+      isSettlementNode: false,
+      repelActive: false,
+      incenseActive: false,
+      weather: 'clear'
+    });
+    const bikeClear = computeTransitEncounterChance({
+      mode: 'bike',
+      isSettlementNode: false,
+      repelActive: false,
+      incenseActive: false,
+      weather: 'clear'
+    });
+    const walkRain = computeTransitEncounterChance({
+      mode: 'walk',
+      isSettlementNode: false,
+      repelActive: false,
+      incenseActive: false,
+      weather: 'rain'
+    });
+    const walkIncense = computeTransitEncounterChance({
+      mode: 'walk',
+      isSettlementNode: false,
+      repelActive: false,
+      incenseActive: true,
+      weather: 'clear'
+    });
+
+    expect(walkClear).toBeCloseTo(BASE_TRANSIT_ENCOUNTER_CHANCE);
+    expect(bikeClear).toBeLessThan(walkClear);
+    expect(walkRain).toBeLessThan(walkClear);
+    expect(walkIncense).toBeGreaterThan(walkClear);
+  });
+
+  it('triggers deterministically when roll is below computed chance', () => {
+    expect(
+      shouldTriggerTransitEncounter({
+        mode: 'walk',
+        isSettlementNode: false,
+        repelActive: false,
+        incenseActive: false,
+        randomValue: 0.05
+      })
+    ).toBe(true);
+
+    expect(
+      shouldTriggerTransitEncounter({
+        mode: 'walk',
+        isSettlementNode: false,
+        repelActive: false,
+        incenseActive: false,
+        randomValue: 0.99
+      })
+    ).toBe(false);
+  });
+
+  it('opens PreTravelModal only for multi-leg routes when autoTravel is disabled', () => {
+    expect(shouldOpenPreTravelModal(1, false)).toBe(false);
+    expect(shouldOpenPreTravelModal(2, false)).toBe(true);
+    expect(shouldOpenPreTravelModal(4, true)).toBe(false);
+    expect(pickFastestTransportMode({ hasBike: true, hasSurf: false, hasFly: true })).toBe('fly');
+    expect(pickFastestTransportMode({ hasBike: true, hasSurf: false, hasFly: true }, false)).toBe(
+      'bike'
+    );
+  });
+});

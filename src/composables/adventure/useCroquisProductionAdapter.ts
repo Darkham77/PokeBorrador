@@ -16,6 +16,7 @@ import {
   resolveSyncedMapRouteId
 } from '@/data/world/adventureNodeMap';
 import { KANTO_QUESTS } from '@/data/world/kantoQuests';
+import { kantoBattleContext } from '@/logic/adventure/croquisDebugBridge';
 import { applyKantoQuestCompletion } from '@/logic/adventure/kantoQuestEngine';
 import { resolveTrainerSkinKey } from '@/logic/adventure/kantoSpriteAnimator';
 import { emitKantoQuestToast } from '@/logic/adventure/kantoQuestEvents';
@@ -286,6 +287,7 @@ export function useCroquisProductionAdapter(): CroquisProductionAdapter {
     }
     const routeId = resolveCroquisNodeToMapRouteId(event.routeNodeId);
     if (event.surface === 'fishing') {
+      kantoBattleContext.value = 'fishing';
       if (routeId && gameStore.state.map) {
         gameStore.state.map.currentMap = routeId;
       }
@@ -296,6 +298,7 @@ export function useCroquisProductionAdapter(): CroquisProductionAdapter {
       uiStore.notify('Esta zona no tiene encuentros salvajes configurados.', '🗺️');
       return;
     }
+    kantoBattleContext.value = 'hunt';
     const surface = event.surface === 'water' ? 'water' : 'grass';
     void mapStore.navigate(routeId, { surface });
   }

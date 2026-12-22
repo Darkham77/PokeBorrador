@@ -1,247 +1,248 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+/**
+ * src/components/adventure/PreTravelModal.vue
+ *
+ * Pre-travel confirmation sheet shown for multi-leg Kanto 2D journeys (>1 route)
+ * when `uiStore.autoTravel` is disabled. Displays only unlocked transport modes
+ * and quick Repel status before launching travel.
+ */
+
+import { computed, ref, watch } from 'vue';
 
 import BaseModal from '@/components/common/BaseModal.vue';
-import type { ShopItemData } from '@/data/inventory/items';
 import {
-  calculateActiveTravelModifiers,
-  type TravelBuffItemId
-} from '@/logic/utils/routeSpawnHelpers';
-import type { Inventory } from '@/types/inventory/items';
+  getAvailableTransportOptions,
+  pickFastestTransportMode,
+  type TransitCapabilities,
+  type TravelTransportMode
+} from '@/logic/adventure/transitEncounterEngine';
 
 const props = defineProps<{
-  show: boolean;
-  hasBicycle: boolean;
-  filteredBuffItems: Array<ShopItemData & { id: TravelBuffItemId }>;
-  selectedTravelItems: Set<TravelBuffItemId>;
-  inventory: Inventory;
+  readonly show: boolean;
+  readonly destinationName: string;
+  readonly legCount: number;
+  readonly capabilities: TransitCapabilities;
+  readonly allowFly: boolean;
+  readonly repelSecs: number;
+  readonly repelOwnedCount: number;
 }>();
 
 const emit = defineEmits<{
-  (e: 'toggleItem', itemId: TravelBuffItemId): void;
-  (e: 'confirm'): void;
+  (e: 'confirm', payload: { readonly mode: TravelTransportMode; readonly useRepel: boolean }): void;
   (e: 'cancel'): void;
 }>();
 
-const NO_ENCOUNTER_RATE_SENTINEL = -100;
+const options = computed(() =>
+  getAvailableTransportOptions(props.capabilities, { allowFly: props.allowFly })
+);
 
-const activeTravelModifiers = computed(() => {
-  return calculateActiveTravelModifiers(props.selectedTravelItems);
-});
+const selectedMode = ref<TravelTransportMode>('walk');
+const useRepel = ref(false);
 
-const encounterRateText = computed(() => {
-  const mod = activeTravelModifiers.value.encounterRateMod;
-  if (mod === NO_ENCOUNTER_RATE_SENTINEL) return 'Ninguno';
-  if (mod < 0) return `${mod}%`;
-  return 'Estándar';
-});
+watch(
+  () => props.show,
+  (isOpen) => {
+    if (!isOpen) return;
+    selectedMode.value = pickFastestTransportMode(props.capabilities, props.allowFly);
+    useRepel.value = false;
+  },
+  { immediate: true }
+);
 
-const isEncounterRateReduced = computed(() => activeTravelModifiers.value.encounterRateMod < 0);
-const isExpBoosted = computed(() => activeTravelModifiers.value.expMultiplier > 1);
-const isMoneyBoosted = computed(() => activeTravelModifiers.value.moneyMultiplier > 1);
-const isShinyBoosted = computed(() => activeTravelModifiers.value.shinyChanceMod > 1);
+const canToggleRepel = computed(() => props.repelSecs <= 0 && props.repelOwnedCount > 0);
+
+function handleConfirm(): void {
+  emit('confirm', { mode: selectedMode.value, useRepel: useRepel.value });
+}
 </script>
 
 <template>
   <BaseModal
-    :show="show"
-    emoji="🚲"
-    title="PREPARANDO VIAJE"
-    title-color="var(--yellow)"
-    max-width="600px"
-    variant="retro"
+    id="kanto-pre-travel-modal"
+    :show="props.show"
+    title="Planificar viaje"
+    emoji="🧭"
+    max-width="440px"
+    padding="compact"
     @close="emit('cancel')"
   >
-    <div
-      style="
-        display: flex;
-        flex-direction: column;
-        gap: $spacing-md;
-        font-family: var(--font-pixel);
-      "
-    >
-      <div style="display: flex; gap: $spacing-md; overflow: hidden; flex: 1">
-        <!-- Left Column: Active Buffs Preview -->
-        <div
-          style="
-            display: flex;
-            flex-direction: column;
-            gap: $spacing-sm;
-            padding: 10px;
-            border: 2px solid #3c5aa6;
-            border-radius: $radius-sm;
-            background: rgb(0 0 0 / 30%);
-            flex: 1;
-          "
-        >
-          <h4
-            class="adv-pixel-text"
-            style="
-              margin: 0 0 4px;
-              color: var(--gold);
-              font-size: var(--font-8);
-              border-bottom: 1px solid #3c5aa6;
-              padding-bottom: 4px;
-            "
-          >
-            Buffs de Ruta Activos
-          </h4>
-          <div
-            style="
-              display: flex;
-              flex-direction: column;
-              gap: $spacing-sm-alt;
-              font-size: var(--font-8);
-              line-height: 1.4;
-            "
-          >
-            <div style="display: flex; justify-content: space-between; align-items: center">
-              <span><span class="emoji">🚲</span> Velocidad:</span>
-              <span :style="{ color: hasBicycle ? '#4caf50' : '#888' }">
-                {{ hasBicycle ? 'Rápido' : 'Normal' }}
-              </span>
-            </div>
-            <div style="display: flex; justify-content: space-between; align-items: center">
-              <span><span class="emoji">🚫</span> Encuentros:</span>
-              <span :style="{ color: isEncounterRateReduced ? '#ff9800' : '#fff' }">
-                {{ encounterRateText }}
-              </span>
-            </div>
-            <div style="display: flex; justify-content: space-between; align-items: center">
-              <span><span class="emoji">🧠</span> Exp. Combate:</span>
-              <span :style="{ color: isExpBoosted ? '#4caf50' : '#fff' }">
-                x{{ activeTravelModifiers.expMultiplier.toFixed(1) }}
-              </span>
-            </div>
-            <div style="display: flex; justify-content: space-between; align-items: center">
-              <span><span class="emoji">💰</span> Recompensas:</span>
-              <span :style="{ color: isMoneyBoosted ? '#4caf50' : '#fff' }">
-                x{{ activeTravelModifiers.moneyMultiplier.toFixed(1) }}
-              </span>
-            </div>
-            <div style="display: flex; justify-content: space-between; align-items: center">
-              <span><span class="emoji">✨</span> Chance Shiny:</span>
-              <span :style="{ color: isShinyBoosted ? '#e91e63' : '#fff' }">
-                x{{ activeTravelModifiers.shinyChanceMod.toFixed(1) }}
-              </span>
-            </div>
-            <div style="display: flex; justify-content: space-between; align-items: center">
-              <span><span class="emoji">🔥</span> Tipo Foco:</span>
-              <span
-                :style="{
-                  color: activeTravelModifiers.typeFocus ? '#00bcd4' : '#fff',
-                  textTransform: activeTravelModifiers.typeFocus ? 'uppercase' : 'none'
-                }"
-              >
-                {{ activeTravelModifiers.typeFocus ? activeTravelModifiers.typeFocus : 'Ninguno' }}
-              </span>
-            </div>
-          </div>
-        </div>
+    <div class="pre-travel-body">
+      <div class="pre-travel-summary">
+        <span class="pre-travel-dest">📍 {{ props.destinationName }}</span>
+        <span class="pre-travel-legs">{{ props.legCount }} tramos</span>
+      </div>
 
-        <!-- Right Column: Selectable Buff Consumibles -->
-        <div style="display: flex; flex-direction: column; gap: $spacing-sm-alt; flex: 1.2">
-          <h4
-            class="adv-pixel-text"
-            style="margin: 0; color: var(--gold); font-size: var(--font-8)"
+      <div class="pre-travel-section">
+        <p class="pre-travel-label">Modo de transporte</p>
+        <div class="pre-travel-modes">
+          <button
+            v-for="opt in options"
+            :key="opt.mode"
+            :id="`btn-pre-travel-mode-${opt.mode}`"
+            type="button"
+            class="pre-travel-mode-btn"
+            :class="{ 'is-selected': selectedMode === opt.mode }"
+            @click.stop="selectedMode = opt.mode"
           >
-            Seleccionar Consumibles
-          </h4>
-          <div
-            style="
-              display: flex;
-              flex-direction: column;
-              gap: $spacing-xs;
-              max-height: 180px;
-              overflow-y: auto;
-              flex: 1;
-              padding-right: 4px;
-            "
-          >
-            <div
-              v-for="item in filteredBuffItems"
-              id="pre-travel-modal-div-emit"
-              :key="item.id"
-              class="adv-toggle-control"
-              style="
-                display: flex;
-                align-items: center;
-                gap: $spacing-sm;
-                margin: 0;
-                padding: 4px 8px;
-                border-radius: $radius-sm;
-                background: rgb(255 255 255 / 5%);
-                cursor: pointer;
-              "
-              role="button"
-              tabindex="0"
-              @click="emit('toggleItem', item.id)"
-            >
-              <input
-                id="pre-travel-modal-input-1"
-                type="checkbox"
-                :checked="selectedTravelItems.has(item.id)"
-                :aria-label="item.name"
-                style="margin: 0; pointer-events: none"
-              />
-              <div
-                style="
-                  display: flex;
-                  justify-content: space-between;
-                  align-items: center;
-                  width: 100%;
-                  font-size: var(--font-8);
-                "
-              >
-                <span><span class="emoji">{{ item.icon }}</span> {{ item.name }}</span>
-                <span style="color: var(--gold)">x{{ inventory?.[item.id] || 0 }}</span>
-              </div>
-            </div>
-            <div
-              v-if="filteredBuffItems.length === 0"
-              style="
-                color: var(--slate-400);
-                font-size: var(--font-8);
-                text-align: center;
-                margin-top: 20px;
-              "
-            >
-              No tienes consumibles de buffs en tu mochila. ¡Inyéctalos en el panel lateral para
-              probar!
-            </div>
-          </div>
+            <span class="pre-travel-mode-top">
+              <span class="emoji">{{ opt.emoji }}</span>
+              <span class="pre-travel-mode-name">{{ opt.label }}</span>
+            </span>
+            <span class="pre-travel-mode-hint">{{ opt.hint }}</span>
+          </button>
         </div>
       </div>
 
-      <!-- Buttons -->
-      <div
-        style="
-          display: flex;
-          justify-content: flex-end;
-          gap: $spacing-sm;
-          margin-top: 8px;
-          flex-shrink: 0;
-        "
-      >
+      <div v-if="props.repelSecs > 0" class="pre-travel-buff-active">
+        🛡️ Repelente activo ({{ Math.ceil(props.repelSecs / 60) }}m) — sin encuentros salvajes.
+      </div>
+      <label v-else-if="canToggleRepel" class="pre-travel-repel-toggle">
+        <input v-model="useRepel" type="checkbox" />
+        <span>🛡️ Usar Repelente en el camino (disponibles: {{ props.repelOwnedCount }})</span>
+      </label>
+
+      <div class="pre-travel-actions">
         <button
-          id="pre-travel-modal-btn-cancelar"
-          class="btn-vicio-danger"
-          style="min-width: auto; height: auto; padding: 6px 12px; font-size: var(--font-8)"
-          @click="emit('cancel')"
+          id="btn-pre-travel-cancel"
+          type="button"
+          class="pre-travel-btn is-cancel"
+          @click.stop="emit('cancel')"
         >
           Cancelar
         </button>
         <button
-          id="pre-travel-modal-btn-confirmar-y-partir"
-          class="btn-vicio-primary"
-          style="min-width: auto; height: auto; padding: 6px 12px; font-size: var(--font-8)"
-          @click="emit('confirm')"
+          id="btn-pre-travel-confirm"
+          type="button"
+          class="pre-travel-btn is-confirm"
+          @click.stop="handleConfirm"
         >
-          Confirmar y Partir <span class="emoji">🚲</span>
+          Iniciar viaje
         </button>
       </div>
     </div>
   </BaseModal>
 </template>
 
-<style scoped lang="scss" src="@/views/adventure/AdventureTestView.styles.scss"></style>
+<style scoped lang="scss">
+.pre-travel-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  color: var(--white, #fff);
+}
+
+.pre-travel-summary {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: #1e293b;
+  border: 1px solid Rgb(148 163 184 / 25%);
+}
+
+.pre-travel-dest {
+  font-weight: 800;
+  font-size: 0.9rem;
+}
+
+.pre-travel-legs {
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--amber-300, #fcd34d);
+}
+
+.pre-travel-label {
+  margin: 0 0 6px;
+  font-size: 0.72rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--gray, #94a3b8);
+}
+
+.pre-travel-modes {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.pre-travel-mode-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  width: 100%;
+  padding: 8px 11px;
+  border-radius: 10px;
+  border: 1px solid Rgb(148 163 184 / 28%);
+  background: #0f172a;
+  color: var(--white, #fff);
+  text-align: left;
+  cursor: pointer;
+
+  &.is-selected {
+    border-color: var(--amber-300, #fcd34d);
+    background: #1e293b;
+  }
+}
+
+.pre-travel-mode-top {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 800;
+  font-size: 0.82rem;
+}
+
+.pre-travel-mode-hint {
+  font-size: 0.7rem;
+  color: var(--gray, #94a3b8);
+}
+
+.pre-travel-buff-active {
+  padding: 7px 10px;
+  border-radius: 8px;
+  background: Rgb(16 185 129 / 15%);
+  border: 1px solid Rgb(52 211 153 / 45%);
+  font-size: 0.74rem;
+  color: #a7f3d0;
+}
+
+.pre-travel-repel-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: #1e293b;
+  font-size: 0.76rem;
+  cursor: pointer;
+}
+
+.pre-travel-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding-top: 4px;
+}
+
+.pre-travel-btn {
+  padding: 8px 14px;
+  border-radius: 10px;
+  border: none;
+  font-size: 0.8rem;
+  font-weight: 800;
+  cursor: pointer;
+
+  &.is-cancel {
+    background: #334155;
+    color: var(--white, #fff);
+  }
+
+  &.is-confirm {
+    background: #f59e0b;
+    color: #020617;
+  }
+}
+</style>
