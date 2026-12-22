@@ -13,7 +13,16 @@ describe('KantoMmoHudOverlay menu & HUD button wiring', () => {
   });
 
   it('routes every menu drawer button to its exact canonical tab or modal', async () => {
-    const wrapper = mount(KantoMmoHudOverlay);
+    const wrapper = mount(KantoMmoHudOverlay, {
+      global: {
+        stubs: {
+          KantoMmoViewModal: {
+            props: ['viewId'],
+            template: '<div v-if="viewId" :id="`kanto-mmo-view-modal-${viewId}`" />'
+          }
+        }
+      }
+    });
     const uiStore = useUIStore();
     const modalStore = useModalStore();
 
@@ -29,12 +38,26 @@ describe('KantoMmoHudOverlay menu & HUD button wiring', () => {
       { id: '#btn-mmo-menu-gyms', expectedTab: 'gyms' }
     ];
 
+    // New HUD mode: opens hosted modal without switching away from the map
+    uiStore.activeTab = 'map';
+    uiStore.setUseLegacyHud(false);
+    for (const tc of tabCases) {
+      await wrapper.get('#btn-kanto-mmo-menu').trigger('click');
+      await wrapper.get(tc.id).trigger('click');
+      expect(uiStore.activeTab).toBe('map');
+      expect(wrapper.find(`#kanto-mmo-view-modal-${tc.expectedTab}`).exists()).toBe(true);
+      expect(wrapper.find('#kanto-mmo-menu-drawer').exists()).toBe(false);
+    }
+
+    // Legacy HUD mode: switches activeTab directly as before
+    uiStore.setUseLegacyHud(true);
     for (const tc of tabCases) {
       await wrapper.get('#btn-kanto-mmo-menu').trigger('click');
       await wrapper.get(tc.id).trigger('click');
       expect(uiStore.activeTab).toBe(tc.expectedTab);
       expect(wrapper.find('#kanto-mmo-menu-drawer').exists()).toBe(false);
     }
+    uiStore.setUseLegacyHud(false);
 
     const modalCases: ReadonlyArray<{ readonly id: string; readonly expectedModal: string }> = [
       { id: '#btn-mmo-menu-team', expectedModal: 'TeamManagement' },
@@ -70,7 +93,16 @@ describe('KantoMmoHudOverlay menu & HUD button wiring', () => {
   });
 
   it('toggles global chat, opens TeamManagement from team rail, and toggles legacy HUD', async () => {
-    const wrapper = mount(KantoMmoHudOverlay);
+    const wrapper = mount(KantoMmoHudOverlay, {
+      global: {
+        stubs: {
+          KantoMmoViewModal: {
+            props: ['viewId'],
+            template: '<div v-if="viewId" :id="`kanto-mmo-view-modal-${viewId}`" />'
+          }
+        }
+      }
+    });
     const uiStore = useUIStore();
     const modalStore = useModalStore();
     const openSpy = vi.spyOn(modalStore, 'open').mockReturnValue(null);
@@ -92,7 +124,16 @@ describe('KantoMmoHudOverlay menu & HUD button wiring', () => {
   });
 
   it('opens collapsible next-mission panel with zero spoilers', async () => {
-    const wrapper = mount(KantoMmoHudOverlay);
+    const wrapper = mount(KantoMmoHudOverlay, {
+      global: {
+        stubs: {
+          KantoMmoViewModal: {
+            props: ['viewId'],
+            template: '<div v-if="viewId" :id="`kanto-mmo-view-modal-${viewId}`" />'
+          }
+        }
+      }
+    });
     expect(wrapper.find('#kanto-quest-log-panel').exists()).toBe(false);
 
     await wrapper.get('#btn-kanto-quest-log').trigger('click');

@@ -14,6 +14,7 @@
 import { gsap } from 'gsap';
 import { computed, onUnmounted, ref, watch } from 'vue';
 
+import KantoMmoViewModal, { type MmoHostedViewId } from '@/components/adventure/KantoMmoViewModal.vue';
 import { KANTO_QUESTS } from '@/data/world/kantoQuests';
 import { canCompleteKantoQuest } from '@/logic/adventure/kantoQuestEngine';
 import {
@@ -95,6 +96,7 @@ const uiStore = useUIStore();
 const isMissionOpen = ref(false);
 const isBuffsOpen = ref(false);
 const isMenuOpen = ref(false);
+const activeViewModal = ref<MmoHostedViewId | null>(null);
 let dismissTween: gsap.core.Tween | null = null;
 
 const progress = computed(() => gameStore.state.kantoProgress ?? EMPTY_KANTO_PROGRESS);
@@ -313,6 +315,10 @@ type MmoMenuModalName =
 
 function openTab(tab: MmoMenuTabId): void {
   isMenuOpen.value = false;
+  if (!uiStore.useLegacyHud && tab !== 'map') {
+    activeViewModal.value = tab;
+    return;
+  }
   uiStore.activeTab = tab;
 }
 
@@ -636,6 +642,12 @@ onUnmounted(() => {
         ✕
       </button>
     </section>
+
+    <!-- Hosted Modal Wrapper for Home / Box / Pokédex / Gyms (keeps player inside new HUD) -->
+    <KantoMmoViewModal
+      :view-id="activeViewModal"
+      @close="activeViewModal = null"
+    />
   </div>
 </template>
 

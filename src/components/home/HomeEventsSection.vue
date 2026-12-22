@@ -56,6 +56,7 @@ const eventsRowRef = ref<HTMLElement | null>(null);
 const containerWidth = ref(DEFAULT_FALLBACK_CONTAINER_WIDTH_PX);
 let gsapCtx: gsap.Context | null = null;
 let resizeObserver: ResizeObserver | null = null;
+let pendingWidthRafId: number | null = null;
 
 // Touch / Mouse Drag & Swipe State
 const isDragging = ref(false);
@@ -82,17 +83,25 @@ onMounted(() => {
   updateLayout();
   if (typeof ResizeObserver !== 'undefined' && containerRef.value) {
     resizeObserver = new ResizeObserver((entries) => {
-      for (const entry of entries) {
-        if (entry.contentRect.width > 0) {
-          containerWidth.value = entry.contentRect.width;
-        }
+      const nextWidth = entries.find((e) => e.contentRect.width > 0)?.contentRect.width ?? 0;
+      if (nextWidth <= 0 || Math.abs(nextWidth - containerWidth.value) < 0.5) return;
+      if (pendingWidthRafId !== null) {
+        cancelAnimationFrame(pendingWidthRafId);
       }
+      pendingWidthRafId = requestAnimationFrame(() => {
+        pendingWidthRafId = null;
+        containerWidth.value = nextWidth;
+      });
     });
     resizeObserver.observe(containerRef.value);
   }
 });
 
 onUnmounted(() => {
+  if (pendingWidthRafId !== null) {
+    cancelAnimationFrame(pendingWidthRafId);
+    pendingWidthRafId = null;
+  }
   if (resizeObserver) {
     resizeObserver.disconnect();
     resizeObserver = null;
