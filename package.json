@@ -1,6 +1,6 @@
 {
   "name": "pokemon-online",
-  "version": "0.7.4-build.20261222-102841",
+  "version": "0.7.5-build.20261222-105051",
   "private": true,
   "type": "module",
   "scripts": {
@@ -283,7 +283,7 @@
     "vue-router": "^5.7.6"
   },
   "devDependencies": {
-    "@francogp/auditor": "github:francogp/auditor#v10.24.12",
+    "@francogp/auditor": "github:francogp/auditor#v10.24.13",
     "@pkmn/sim": "0.11.0",
     "@pkmn/types": "5.0.0",
     "@playwright/test": "^1.66.1",
