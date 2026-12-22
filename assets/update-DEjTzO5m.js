@@ -1,0 +1,1 @@
+export{t as useUpdateStore}from"./update-BS1sWYId.js";

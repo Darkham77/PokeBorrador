@@ -1,1 +1,0 @@
-export{t as default,t as supabase}from"./supabase-Bx62Z91F.js";
