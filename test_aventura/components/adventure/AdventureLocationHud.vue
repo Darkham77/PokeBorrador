@@ -113,35 +113,45 @@ const DIRECTION_GROUPS_META: readonly DirectionGroupMeta[] = [
 ];
 
 const locationHudRef = useTemplateRef<HTMLElement>('locationHudRef');
+const orbitNavRef = useTemplateRef<HTMLElement>('orbitNavRef');
 const measuredDockTopPx = ref<number | null>(null);
+const navOrigin = ref<ScreenPoint>({ x: 0, y: 0 });
 
-function measureLocationHudTop(el: HTMLElement | null): void {
+function measureLayoutOffsets(el: HTMLElement | null): void {
+  const navRect = orbitNavRef.value?.getBoundingClientRect() ?? null;
+  const originX = navRect && Number.isFinite(navRect.left) ? navRect.left : 0;
+  const originY = navRect && Number.isFinite(navRect.top) ? navRect.top : 0;
+  navOrigin.value = { x: originX, y: originY };
+
   if (!el) {
     measuredDockTopPx.value = null;
     return;
   }
   const top = el.getBoundingClientRect().top;
-  measuredDockTopPx.value = Number.isFinite(top) && top > 0 ? Math.round(top) : null;
+  measuredDockTopPx.value = Number.isFinite(top) && top > 0 ? Math.round(top - originY) : null;
 }
 
 watch(
-  locationHudRef,
-  (el) => {
-    measureLocationHudTop(el);
-    if (!el) return;
+  [locationHudRef, orbitNavRef],
+  ([el]) => {
+    measureLayoutOffsets(el);
+    if (!el && !orbitNavRef.value) return;
 
     const handleResize = (): void => {
-      measureLocationHudTop(el);
+      measureLayoutOffsets(el);
     };
 
     const observer =
       typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(handleResize);
-    observer?.observe(el);
+    if (el) observer?.observe(el);
+    if (orbitNavRef.value) observer?.observe(orbitNavRef.value);
     window.addEventListener('resize', handleResize, { passive: true });
+    window.addEventListener('scroll', handleResize, { passive: true });
 
     onWatcherCleanup(() => {
       observer?.disconnect();
       window.removeEventListener('resize', handleResize);
+      window.removeEventListener('scroll', handleResize);
     });
   },
   { flush: 'post' }
@@ -174,9 +184,22 @@ const showOrbitNav = computed<boolean>(() => shouldShowOrbitTravelButtons(props.
 
 const orbitLayout = computed<OrbitLayoutResult>(() => {
   const buckets = adjacentBuckets.value;
+  const ox = navOrigin.value.x;
+  const oy = navOrigin.value.y;
+  const localPlayerPos = props.playerScreenPos
+    ? { x: props.playerScreenPos.x - ox, y: props.playerScreenPos.y - oy }
+    : null;
+  const localViewportBounds = props.viewportBounds
+    ? {
+        left: props.viewportBounds.left - ox,
+        top: props.viewportBounds.top - oy,
+        width: props.viewportBounds.width,
+        height: props.viewportBounds.height
+      }
+    : null;
   return computeDirectionalOrbitPositions({
-    playerScreenPos: props.playerScreenPos ?? null,
-    viewportBounds: props.viewportBounds ?? null,
+    playerScreenPos: localPlayerPos,
+    viewportBounds: localViewportBounds,
     buttonCounts: {
       N: buckets.N.length,
       S: buckets.S.length,
@@ -368,6 +391,7 @@ const parkedSubtitleText = computed<string>(() => {
   <div v-else-if="props.visible && props.currentNode" class="adventure-parked-hud-root">
     <nav
       v-if="showOrbitNav"
+      ref="orbitNavRef"
       class="pokedex-orbit-nav"
       :class="orbitSizeTierClass"
       aria-label="Rutas adyacentes"

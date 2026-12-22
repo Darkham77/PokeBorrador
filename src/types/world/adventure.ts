@@ -71,6 +71,7 @@ export type AdventureHmId = (typeof ADVENTURE_HM_IDS)[number];
 
 export const KANTO_KEY_ITEM_IDS = [
   'fishing_rod',
+  'bike_voucher',
   'pokeflute',
   'ss_anne_ticket',
   'silph_scope',
@@ -88,6 +89,45 @@ export const KANTO_STORY_FLAG_IDS = [
   'league_unlocked'
 ] as const;
 export type KantoStoryFlagId = (typeof KANTO_STORY_FLAG_IDS)[number];
+
+export const KANTO_QUEST_IDS = [
+  'vermilion_old_rod',
+  'vermilion_bike_voucher',
+  'cerulean_bicycle',
+  'cape_ss_anne_ticket',
+  'vermilion_hm_cut',
+  'route2_hm_flash',
+  'saffron_guard_drink',
+  'celadon_silph_scope',
+  'lavender_pokemon_tower',
+  'route12_snorlax',
+  'route16_snorlax',
+  'route16_hm_fly',
+  'fuchsia_safari_pass',
+  'fuchsia_hm_surf',
+  'fuchsia_hm_strength',
+  'cinnabar_secret_key',
+  'saffron_silph_card_key',
+  'saffron_silph_co_cleared',
+  'indigo_league_unlocked'
+] as const;
+export type KantoQuestId = (typeof KANTO_QUEST_IDS)[number];
+
+export interface KantoProgressState {
+  readonly hms: readonly AdventureHmId[];
+  readonly keyItems: readonly KantoKeyItemId[];
+  readonly storyFlags: readonly KantoStoryFlagId[];
+  readonly completedQuests: readonly KantoQuestId[];
+  readonly activeQuests: readonly KantoQuestId[];
+}
+
+export const EMPTY_KANTO_PROGRESS: KantoProgressState = {
+  hms: [],
+  keyItems: [],
+  storyFlags: [],
+  completedQuests: [],
+  activeQuests: []
+};
 
 export const ADVENTURE_BUILDING_KINDS = [
   'pokecenter',

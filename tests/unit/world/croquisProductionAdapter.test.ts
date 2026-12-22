@@ -202,4 +202,50 @@ describe('useCroquisProductionAdapter - building modals & whiteout safety', () =
     expect(adapter.inventory.value.Bicicleta).toBe(true);
     expect(adapter.keyItems.value.has('cana_pescar')).toBe(true);
   });
+
+  it('completes quests via onBuildingInteract (Vermilion -> Cerulean Bike Shop consuming voucher)', () => {
+    const gameStore = useGameStore();
+    const uiStore = useUIStore();
+    vi.spyOn(uiStore, 'notify').mockImplementation(() => {});
+    gameStore.state.inventory = {};
+    gameStore.state.money = 0;
+    const adapter = useCroquisProductionAdapter();
+
+    // 1. Old Rod from Vermilion Fisherman
+    adapter.onBuildingInteract({
+      poiId: 'vermilion',
+      poiName: 'Ciudad Carmín',
+      buildingId: 'vermilion_dock',
+      buildingType: 'house',
+      label: 'Pescador',
+      actionKind: 'landmark_info'
+    });
+    expect(gameStore.state.kantoProgress?.keyItems).toContain('fishing_rod');
+    expect(gameStore.state.inventory.fishingrod).toBe(1);
+
+    // 2. Bike Voucher from Vermilion Fan Club
+    adapter.onBuildingInteract({
+      poiId: 'vermilion',
+      poiName: 'Ciudad Carmín',
+      buildingId: 'vermilion_fan_club',
+      buildingType: 'house',
+      label: 'Club de Fans',
+      actionKind: 'landmark_info'
+    });
+    expect(gameStore.state.kantoProgress?.keyItems).toContain('bike_voucher');
+
+    // 3. Exchange Bike Voucher for Bicycle in Cerulean Bike Shop (consumes voucher)
+    adapter.onBuildingInteract({
+      poiId: 'cerulean',
+      poiName: 'Ciudad Celeste',
+      buildingId: 'cerulean_bike_shop',
+      buildingType: 'bike_shop',
+      label: 'Tienda de Bicis',
+      actionKind: 'bike_shop'
+    });
+    expect(gameStore.state.kantoProgress?.keyItems).not.toContain('bike_voucher');
+    expect(gameStore.state.kantoProgress?.hms).toContain('bicycle');
+    expect(gameStore.state.inventory.bicycle).toBe(1);
+    expect(adapter.inventory.value.Bicicleta).toBe(true);
+  });
 });

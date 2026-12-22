@@ -15,7 +15,10 @@ import {
   mapRouteIdToAdventureNodeId,
   resolveSyncedMapRouteId
 } from '@/data/world/adventureNodeMap';
+import { KANTO_QUESTS } from '@/data/world/kantoQuests';
+import { applyKantoQuestCompletion } from '@/logic/adventure/kantoQuestEngine';
 import { resolveTrainerSkinKey } from '@/logic/adventure/kantoSpriteAnimator';
+import { emitKantoQuestToast } from '@/logic/adventure/kantoQuestEvents';
 import { pokemonNeedsHealing } from '@/logic/economy/economyFormulas';
 import { evaluateMapNavigation } from '@/logic/map/mapNavigationGuard';
 import { pokemonDataProvider } from '@/logic/providers/pokemonDataProvider';
@@ -24,7 +27,12 @@ import { useMapStore } from '@/stores/map';
 import { useModalStore } from '@/stores/modals';
 import { useUIStore } from '@/stores/ui';
 import type { Pokemon } from '@/types/pokemon/pokemon';
-import { DEFAULT_ADVENTURE_NODE_ID, type AdventureNodeId } from '@/types/world/adventure';
+import {
+  DEFAULT_ADVENTURE_NODE_ID,
+  EMPTY_KANTO_PROGRESS,
+  type AdventureNodeId,
+  type KantoQuestId
+} from '@/types/world/adventure';
 
 import {
   resolveSafePlayerSkinId,
@@ -65,31 +73,56 @@ export function useCroquisProductionAdapter(): AdventurePlayerAdapter {
 
   const debugInventoryOverrides = ref<Partial<AdventureInventoryState>>({});
   const debugKeyItemOverrides = ref<ReadonlySet<RouteGateKeyItemId>>(new Set());
+  const debugStoryFlagOverrides = ref<ReadonlySet<RouteGateStoryFlagId>>(new Set());
   const activeCompanion = ref<AdventureCompanionId>('none');
-  const storyFlags = ref<ReadonlySet<RouteGateStoryFlagId>>(new Set());
+
+  const kantoProgress = computed(() => gameStore.state.kantoProgress);
 
   const hasOwnedRod = computed<boolean>(() => {
     const inv = gameStore.state.inventory;
-    if (!inv) return false;
-    return Boolean(
-      (inv.fishingrod ?? 0) > 0 || (inv.fishingrodgood ?? 0) > 0 || (inv.fishingrodsuper ?? 0) > 0
-    );
+    if (inv && ((inv.fishingrod ?? 0) > 0 || (inv.fishingrodgood ?? 0) > 0 || (inv.fishingrodsuper ?? 0) > 0)) {
+      return true;
+    }
+    return Boolean(kantoProgress.value?.keyItems.includes('fishing_rod'));
   });
 
   const hasOwnedBicycle = computed<boolean>(() => {
     const inv = gameStore.state.inventory;
-    return Boolean(inv && (inv.bicycle ?? 0) > 0);
+    if (inv && (inv.bicycle ?? 0) > 0) return true;
+    return Boolean(kantoProgress.value?.hms.includes('bicycle'));
   });
 
-  const inventory = computed<AdventureInventoryState>(() => ({
-    ...READONLY_INVENTORY,
-    Bicicleta: hasOwnedBicycle.value,
-    ...debugInventoryOverrides.value
-  }));
+  const inventory = computed<AdventureInventoryState>(() => {
+    const hms = new Set(kantoProgress.value?.hms ?? []);
+    return {
+      ...READONLY_INVENTORY,
+      Corte: hms.has('cut'),
+      Surf: hms.has('surf'),
+      Fuerza: hms.has('strength'),
+      Vuelo: hms.has('fly'),
+      Bicicleta: hasOwnedBicycle.value,
+      ...debugInventoryOverrides.value
+    };
+  });
 
   const keyItems = computed<ReadonlySet<RouteGateKeyItemId>>(() => {
     const next = new Set(debugKeyItemOverrides.value);
     if (hasOwnedRod.value) next.add('cana_pescar');
+    const savedKeys = new Set(kantoProgress.value?.keyItems ?? []);
+    if (savedKeys.has('ss_anne_ticket')) next.add('ticket_ss_anne');
+    if (savedKeys.has('silph_scope')) next.add('silph_scope');
+    if (savedKeys.has('safari_pass')) next.add('safari_pass');
+    if (savedKeys.has('secret_key')) next.add('llave_secreta');
+    if (savedKeys.has('card_key')) next.add('llave_magnetica');
+    return next;
+  });
+
+  const storyFlags = computed<ReadonlySet<RouteGateStoryFlagId>>(() => {
+    const next = new Set(debugStoryFlagOverrides.value);
+    const savedFlags = new Set(kantoProgress.value?.storyFlags ?? []);
+    if (savedFlags.has('silph_co_cleared')) next.add('silph_liberada');
+    if (savedFlags.has('pokemon_tower_cleared')) next.add('torre_pokemon_despejada');
+    if (savedFlags.has('saffron_guard_drink')) next.add('guardia_azafran_bebida');
     return next;
   });
 
@@ -252,6 +285,62 @@ export function useCroquisProductionAdapter(): AdventurePlayerAdapter {
     modalStore.open('PokemonCenter');
   }
 
+  function tryClaimQuest(questId: KantoQuestId): void {
+    const progress = gameStore.state.kantoProgress ?? EMPTY_KANTO_PROGRESS;
+    const inv = gameStore.state.inventory;
+    const outcome = applyKantoQuestCompletion(questId, {
+      progress,
+      badgeCount: badgeCount.value,
+      pokedexCount: (gameStore.state.pokedex ?? []).length,
+      money: gameStore.state.money ?? 0,
+      drinkCounts: {
+        freshwater: inv?.freshwater ?? 0,
+        sodapop: inv?.sodapop ?? 0,
+        lemonade: inv?.lemonade ?? 0
+      }
+    });
+
+    if (!outcome) {
+      const quest = KANTO_QUESTS[questId];
+      const alreadyDone = progress.completedQuests.includes(questId);
+      uiStore.notify(
+        alreadyDone ? `Ya completaste: ${quest.title}.` : quest.missingHint,
+        alreadyDone ? '✅' : 'ℹ️'
+      );
+      return;
+    }
+
+    gameStore.state.kantoProgress = outcome.nextProgress;
+    gameStore.state.money = outcome.nextMoney;
+
+    if (outcome.consumedDrinkId && gameStore.state.inventory) {
+      const d = outcome.consumedDrinkId;
+      const cur = gameStore.state.inventory[d] ?? 0;
+      gameStore.state.inventory[d] = Math.max(0, cur - 1);
+    }
+
+    for (const item of outcome.grantedInventoryItems) {
+      if (!gameStore.state.inventory) continue;
+      const cur = gameStore.state.inventory[item.itemId] ?? 0;
+      gameStore.state.inventory[item.itemId] = cur + item.qty;
+    }
+
+    gameStore.scheduleSave();
+    const quest = KANTO_QUESTS[questId];
+    emitKantoQuestToast('quest_completed', `¡Misión completada: ${quest.title}!`, quest.giverLabel, questId);
+    uiStore.notify(`¡Misión completada: ${quest.title}!`, '🎉');
+  }
+
+  function tryClaimFirstAvailable(questIds: readonly KantoQuestId[], fallbackLabel: string): void {
+    const completed = new Set(gameStore.state.kantoProgress?.completedQuests ?? []);
+    const nextQuest = questIds.find((id) => !completed.has(id));
+    if (!nextQuest) {
+      uiStore.notify(fallbackLabel, '📍');
+      return;
+    }
+    tryClaimQuest(nextQuest);
+  }
+
   function onBuildingInteract(event: BuildingInteractionEvent): void {
     const lowerId = event.buildingId.toLowerCase();
     const lowerLabel = event.label.toLowerCase();
@@ -272,9 +361,67 @@ export function useCroquisProductionAdapter(): AdventurePlayerAdapter {
       case 'league_challenge':
         modalStore.open('IndigoPlateau');
         break;
-      default:
+      case 'bike_shop':
+        tryClaimQuest('cerulean_bicycle');
+        break;
+      case 'safari_gate':
+        tryClaimQuest('fuchsia_safari_pass');
+        break;
+      case 'lab_visit': {
+        const count = (gameStore.state.pokedex ?? []).length;
+        uiStore.notify(`El Profesor Oak revisa tu Pokédex: ${count} especies registradas.`, '📘');
+        break;
+      }
+      default: {
+        if (event.poiId === 'bills_house') {
+          tryClaimQuest('cape_ss_anne_ticket');
+          return;
+        }
+        if (event.poiId === 'vermilion') {
+          tryClaimFirstAvailable(
+            ['vermilion_old_rod', 'vermilion_bike_voucher', 'vermilion_hm_cut'],
+            event.label
+          );
+          return;
+        }
+        if (event.poiId === 'route2') {
+          tryClaimQuest('route2_hm_flash');
+          return;
+        }
+        if (event.poiId === 'route16') {
+          tryClaimFirstAvailable(['route16_snorlax', 'route16_hm_fly'], event.label);
+          return;
+        }
+        if (event.poiId === 'celadon') {
+          tryClaimQuest('celadon_silph_scope');
+          return;
+        }
+        if (event.poiId === 'lavender') {
+          tryClaimQuest('lavender_pokemon_tower');
+          return;
+        }
+        if (event.poiId === 'saffron') {
+          tryClaimFirstAvailable(
+            ['saffron_guard_drink', 'saffron_silph_card_key', 'saffron_silph_co_cleared'],
+            event.label
+          );
+          return;
+        }
+        if (event.poiId === 'fuchsia') {
+          tryClaimFirstAvailable(['fuchsia_hm_surf', 'fuchsia_hm_strength'], event.label);
+          return;
+        }
+        if (event.poiId === 'cinnabar') {
+          tryClaimQuest('cinnabar_secret_key');
+          return;
+        }
+        if (event.poiId === 'route23') {
+          tryClaimQuest('indigo_league_unlocked');
+          return;
+        }
         uiStore.notify(event.label, '📍');
         break;
+      }
     }
   }
 
@@ -301,10 +448,10 @@ export function useCroquisProductionAdapter(): AdventurePlayerAdapter {
     debugKeyItemOverrides.value = next;
   }
   function toggleStoryFlag(flagId: RouteGateStoryFlagId): void {
-    const next = new Set(storyFlags.value);
+    const next = new Set(debugStoryFlagOverrides.value);
     if (next.has(flagId)) next.delete(flagId);
     else next.add(flagId);
-    storyFlags.value = next;
+    debugStoryFlagOverrides.value = next;
   }
 
   return {

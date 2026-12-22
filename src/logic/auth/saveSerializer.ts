@@ -8,9 +8,23 @@
 import { MAX_POKEMON_TEAM_SIZE } from '@/logic/constants/gameplay';
 import type { SaveDataDto } from '@/logic/validation/schemas';
 import type { GameState } from '@/types/system/game';
+import { EMPTY_KANTO_PROGRESS } from '@/types/world/adventure';
 
 import { serializeActiveBattle } from './battleSerializerHelper.ts';
 import { parseMarketSoldSeenIds } from './saveSanitizerHelpers.ts';
+
+function serializeKantoProgress(
+  progress: (GameState | SaveDataDto)['kantoProgress']
+): NonNullable<SaveDataDto['kantoProgress']> {
+  const src = progress ?? EMPTY_KANTO_PROGRESS;
+  return {
+    hms: [...src.hms],
+    keyItems: [...src.keyItems],
+    storyFlags: [...src.storyFlags],
+    completedQuests: [...src.completedQuests],
+    activeQuests: [...src.activeQuests]
+  };
+}
 
 function serializeMapData(map: (GameState | SaveDataDto)['map']): SaveDataDto['map'] {
   return {
@@ -445,6 +459,7 @@ export function serializeState(state: GameState | SaveDataDto): SaveDataDto {
     ...serializeRankedAndPvP(state),
     ...serializeDaycareAndPassive(state),
     ...serializeTimedBuffs(state),
-    ...serializeWarState(state)
+    ...serializeWarState(state),
+    kantoProgress: serializeKantoProgress(state.kantoProgress)
   };
 }

@@ -1,4 +1,5 @@
 import { getItemById, isItemId, type ItemId } from '@/data/inventory/items';
+import { isProtectedKeyItem } from '@/logic/adventure/kantoQuestEngine';
 import { ITEM_SELL_REFUND_FACTOR } from '@/logic/constants/items.ts';
 import type { useGameStore } from '@/stores/game.ts';
 import type { ItemDiscardAction } from '@/types/inventory/items';
@@ -82,6 +83,7 @@ export function sellItemAction(
   qty: number = 1,
   sellAll: boolean = false
 ): void {
+  if (isProtectedKeyItem(itemId)) return;
   const itemInfo = getItemById(itemId);
 
   const inventoryQty = gameStore.state.inventory[itemId] || 0;
@@ -103,7 +105,7 @@ export async function processBatchActionHandler(
   const inventory = gameStore.state.inventory || {};
 
   for (const [id, qty] of itemMap.entries()) {
-    if (!inventory[id]) continue;
+    if (!inventory[id] || isProtectedKeyItem(id)) continue;
 
     const actualQty = Math.min(qty, inventory[id]);
 

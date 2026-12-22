@@ -10,6 +10,7 @@
 
 import { onBeforeMount, onMounted, onUnmounted, ref } from 'vue';
 
+import KantoQuestLogHud from '@/components/adventure/KantoQuestLogHud.vue';
 import { useCroquisProductionAdapter } from '@/composables/adventure/useCroquisProductionAdapter';
 import {
   clearCroquisDebugBridge,
@@ -50,6 +51,7 @@ onUnmounted(() => {
 <template>
   <div class="croquis-kanto-embed">
     <KantoAdventureView ref="kantoViewRef" :adapter="adapter" :production-mode="true" />
+    <KantoQuestLogHud />
   </div>
 </template>
 

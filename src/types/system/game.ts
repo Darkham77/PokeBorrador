@@ -12,7 +12,7 @@ import type { DaycareMission, DaycareWarehouseItem } from '@/types/breeding/bree
 import type { Inventory } from '@/types/inventory/items';
 import type { GatheringToolTier } from '@/types/pokemon/encounters';
 import type { Pokemon, PokemonEgg } from '@/types/pokemon/pokemon';
-import type { AdventureNodeId } from '@/types/world/adventure';
+import type { AdventureNodeId, KantoProgressState } from '@/types/world/adventure';
 
 export const CLAIM_ITEM_TYPES = ['pokemon', 'item', 'currency'] as const;
 export type ClaimItemType = (typeof CLAIM_ITEM_TYPES)[number];
@@ -171,6 +171,7 @@ export interface GameState {
     lastNavigateAt: number;
     adventureNodeId?: AdventureNodeId;
   };
+  kantoProgress?: KantoProgressState;
   team: Pokemon[];
   box: (Pokemon | null)[];
   pokedex: PokemonSpeciesId[];

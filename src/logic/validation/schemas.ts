@@ -26,6 +26,12 @@ import {
 } from 'valibot';
 
 import type { PersistedGameState } from '@/types/system/game.ts';
+import {
+  ADVENTURE_HM_IDS,
+  KANTO_KEY_ITEM_IDS,
+  KANTO_QUEST_IDS,
+  KANTO_STORY_FLAG_IDS
+} from '@/types/world/adventure.ts';
 
 import {
   userProfileSchema,
@@ -127,6 +133,14 @@ export const classDataSchema = object({
   kitCaptures: optional(number())
 });
 
+export const kantoProgressSchema = object({
+  hms: array(picklist(ADVENTURE_HM_IDS)),
+  keyItems: array(picklist(KANTO_KEY_ITEM_IDS)),
+  storyFlags: array(picklist(KANTO_STORY_FLAG_IDS)),
+  completedQuests: array(picklist(KANTO_QUEST_IDS)),
+  activeQuests: array(picklist(KANTO_QUEST_IDS))
+});
+
 export const saveDataSchema = object({
   trainer: string(),
   gender: optional(union([literal('h'), literal('m')])),
@@ -149,6 +163,7 @@ export const saveDataSchema = object({
       adventureNodeId: optional(string())
     })
   ),
+  kantoProgress: optional(kantoProgressSchema),
   team: array(pokemonSchema),
   box: array(nullable(pokemonSchema)),
   pokedex: array(string()),
