@@ -2,7 +2,7 @@ import { defineAuditConfig } from '@francogp/auditor';
 
 export default defineAuditConfig({
   name: 'Poké Vicio',
-  auditorVersion: '10.24.8-build.20261221-063723',
+  auditorVersion: '10.24.12-build.20261222-094745',
   paths: {
     srcRoots: ['src', 'test_aventura'],
     testRoots: ['tests', 'test_aventura/tests'],
@@ -97,7 +97,7 @@ export default defineAuditConfig({
   documentation: {
     allowedNpxBinaries: ['kill-port', 'playwright', 'tsx', 'vitest'],
     language: 'en',
-    languageExemptions: ['docs/**', 'test_aventura/**'],
+    languageExemptions: ['docs/**', 'test_aventura/**', 'PROTOCOLO.md'],
     enabled: true,
     chatLanguage: 'es',
     skillsRoots: ['.agents/skills'],

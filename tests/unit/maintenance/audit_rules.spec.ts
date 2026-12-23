@@ -68,16 +68,6 @@ describe('audit_rules.ts - Zero-Timer & Anti-Pattern Rules', () => {
       }
     });
 
-    it('flags species or ID derivation fallbacks', () => {
-      const code = `const name = speciesData.name || speciesData.id`;
-      const match = matchRule(forbiddenFallbacks, code);
-      expect(match).not.toBeNull();
-      if (match && forbiddenFallbacks.check) {
-        const isViolation = forbiddenFallbacks.check(code, match, 'src/logic/pokemon/helper.ts');
-        expect(isViolation).toBe(true);
-      }
-    });
-
     it('flags data provider lookups with fallback operator (lookup() || ...)', () => {
       const code = `const data = pokemonDataProvider.getPokemonData(id) || fallback`;
       const match = matchRule(forbiddenFallbacks, code);
@@ -137,6 +127,16 @@ describe('audit_rules.ts - Zero-Timer & Anti-Pattern Rules', () => {
           match,
           'src/logic/pokemon/pokemonFieldAbilities.ts'
         );
+        expect(isViolation).toBe(true);
+      }
+    });
+
+    it('flags species or ID derivation fallbacks', () => {
+      const code = `const name = speciesData.name || speciesData.speciesId`;
+      const match = matchRule(noDomainIdFallbacks, code);
+      expect(match).not.toBeNull();
+      if (match && noDomainIdFallbacks.check) {
+        const isViolation = noDomainIdFallbacks.check(code, match, 'src/logic/pokemon/helper.ts');
         expect(isViolation).toBe(true);
       }
     });

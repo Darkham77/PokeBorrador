@@ -18,7 +18,7 @@
     "useUnknownInCatchVariables": true,
     "moduleResolution": "bundler",
     "allowImportingTsExtensions": true,
-    "target": "ES2025"
+    "target": "ESNext"
   },
   "include": [
     "src/**/*.ts",
