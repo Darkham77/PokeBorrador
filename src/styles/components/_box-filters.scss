@@ -10,16 +10,8 @@
 .filters-grid-columns {
   display: grid;
   align-items: stretch;
-  gap: $spacing-xl;
-  grid-template-columns: repeat(3, 1fr);
-
-  @media (width <= 1100px) {
-    grid-template-columns: 1fr 1fr;
-  }
-
-  @media (width <= 768px) {
-    grid-template-columns: 1fr;
-  }
+  gap: $spacing-md;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
 }
 
 .filter-column {
@@ -30,10 +22,12 @@
 }
 
 .compact-section {
-  padding: 16px;
+  min-width: 0;
+  padding: 14px;
   border: 1px solid Rgb(255 255 255 / 5%);
   border-radius: $radius-2xl;
   background: Rgb(0 0 0 / 20%);
+  overflow: hidden;
 
   &.full-width {
     grid-column: span 2;
@@ -76,14 +70,16 @@
 .iv-slider-row-mini {
   display: flex;
   align-items: center;
-  gap: $spacing-md;
+  gap: $spacing-sm;
+  min-width: 0;
   padding: 2px 0;
 
   .label,
   .stat-name {
     @include pixelated;
 
-    width: 70px;
+    width: 56px;
+    flex-shrink: 0;
     color: var(--gray);
     font-size: var(--font-7);
     opacity: 0.8;
@@ -91,6 +87,8 @@
   }
 
   input[type='range'] {
+    width: 100%;
+    min-width: 0;
     height: 4px;
     border-radius: $radius-xs;
     flex: 1;
@@ -113,7 +111,8 @@
   .stat-val {
     @include pixelated;
 
-    min-width: 25px;
+    min-width: 24px;
+    flex-shrink: 0;
     font-size: var(--font-8);
     text-align: right;
   }

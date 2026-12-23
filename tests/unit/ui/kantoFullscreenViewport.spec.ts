@@ -79,4 +79,30 @@ describe('Kanto fullscreen map viewport & HUD layout regression', () => {
     expect(hudLayout.globalScale).toBe(1);
     expect(hudLayout.widgets.route_chip.xPct).toBeNull();
   });
+
+  it('pins and unpins menu favorites up to the max limit of 6', () => {
+    const hudLayout = useHudLayoutStore();
+    hudLayout.favoriteMenuIds.splice(0);
+
+    hudLayout.toggleFavoriteMenuItem('bag');
+    hudLayout.toggleFavoriteMenuItem('box');
+    hudLayout.toggleFavoriteMenuItem('pokedex');
+    hudLayout.toggleFavoriteMenuItem('shop');
+    hudLayout.toggleFavoriteMenuItem('market');
+    hudLayout.toggleFavoriteMenuItem('social');
+    expect(hudLayout.favoriteMenuIds).toHaveLength(6);
+    expect(hudLayout.isFavoriteMenuItem('bag')).toBe(true);
+
+    // 7th item should be ignored while 6 are already pinned
+    hudLayout.toggleFavoriteMenuItem('arena');
+    expect(hudLayout.isFavoriteMenuItem('arena')).toBe(false);
+    expect(hudLayout.favoriteMenuIds).toHaveLength(6);
+
+    // Unpinning allows pinning another item
+    hudLayout.toggleFavoriteMenuItem('bag');
+    expect(hudLayout.isFavoriteMenuItem('bag')).toBe(false);
+    hudLayout.toggleFavoriteMenuItem('arena');
+    expect(hudLayout.isFavoriteMenuItem('arena')).toBe(true);
+    expect(hudLayout.favoriteMenuIds).toHaveLength(6);
+  });
 });

@@ -30,7 +30,8 @@ function loadInitialSnapshot(): HudLayoutSnapshot {
   const fallback: HudLayoutSnapshot = {
     globalScale: 1,
     widgets: createDefaultHudWidgets(),
-    keybinds: { ...DEFAULT_KEYBINDS }
+    keybinds: { ...DEFAULT_KEYBINDS },
+    favoriteMenuIds: []
   };
 
   try {
@@ -65,13 +66,18 @@ function loadInitialSnapshot(): HudLayoutSnapshot {
       }
     }
 
+    const favoriteMenuIds = Array.isArray(parsed.favoriteMenuIds)
+      ? parsed.favoriteMenuIds.filter((id): id is string => typeof id === 'string').slice(0, 6)
+      : [];
+
     return {
       globalScale:
         typeof parsed.globalScale === 'number'
           ? clamp(parsed.globalScale, MIN_SCALE, MAX_SCALE)
           : 1,
       widgets,
-      keybinds
+      keybinds,
+      favoriteMenuIds
     };
   } catch {
     return fallback;
@@ -83,13 +89,28 @@ export const useHudLayoutStore = defineStore('hudLayout', () => {
   const globalScale = ref<number>(initial.globalScale);
   const widgets = ref<Record<HudWidgetId, HudWidgetConfig>>(initial.widgets);
   const keybinds = ref<Record<KeybindActionId, string>>(initial.keybinds);
+  const favoriteMenuIds = ref<string[]>(initial.favoriteMenuIds);
   const isEditMode = ref<boolean>(false);
+  const viewportWidth = ref<number>(
+    typeof globalThis.window !== 'undefined' ? globalThis.window.innerWidth : 1280
+  );
+
+  if (typeof globalThis.window !== 'undefined') {
+    globalThis.window.addEventListener(
+      'resize',
+      () => {
+        viewportWidth.value = globalThis.window.innerWidth;
+      },
+      { passive: true }
+    );
+  }
 
   function persist(): void {
     const payload: HudLayoutSnapshot = {
       globalScale: globalScale.value,
       widgets: widgets.value,
-      keybinds: keybinds.value
+      keybinds: keybinds.value,
+      favoriteMenuIds: favoriteMenuIds.value
     };
     try {
       safeStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
@@ -165,6 +186,22 @@ export const useHudLayoutStore = defineStore('hudLayout', () => {
     persist();
   }
 
+  function toggleFavoriteMenuItem(id: string): void {
+    const idx = favoriteMenuIds.value.indexOf(id);
+    if (idx !== -1) {
+      favoriteMenuIds.value.splice(idx, 1);
+      persist();
+      return;
+    }
+    if (favoriteMenuIds.value.length >= 6) return;
+    favoriteMenuIds.value.push(id);
+    persist();
+  }
+
+  function isFavoriteMenuItem(id: string): boolean {
+    return favoriteMenuIds.value.includes(id);
+  }
+
   function resolveKeybindAction(key: string): KeybindActionId | null {
     const lower = key.toLowerCase();
     for (const action of KEYBIND_ACTION_IDS) {
@@ -183,7 +220,7 @@ export const useHudLayoutStore = defineStore('hudLayout', () => {
       zoom: combinedScale
     };
 
-    if (cfg.xPct !== null && cfg.yPct !== null) {
+    if (viewportWidth.value > 640 && cfg.xPct !== null && cfg.yPct !== null) {
       style.left = `${cfg.xPct}%`;
       style.top = `${cfg.yPct}%`;
       style.right = 'auto';
@@ -197,6 +234,7 @@ export const useHudLayoutStore = defineStore('hudLayout', () => {
     globalScale,
     widgets,
     keybinds,
+    favoriteMenuIds,
     isEditMode,
     setGlobalScale,
     setWidgetPosition,
@@ -208,6 +246,8 @@ export const useHudLayoutStore = defineStore('hudLayout', () => {
     resetLayout,
     setKeybind,
     resetKeybinds,
+    toggleFavoriteMenuItem,
+    isFavoriteMenuItem,
     resolveKeybindAction,
     getWidgetStyle
   };

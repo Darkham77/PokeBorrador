@@ -238,11 +238,10 @@ const worldHeightPx = computed<number>(() => props.graph?.heightPx ?? store.heig
 const effectiveMinZoom = computed<number>(() => {
   const vpW = viewportWidth.value || FALLBACK_VIEWPORT_WIDTH_PX;
   const vpH = viewportHeight.value || FALLBACK_VIEWPORT_HEIGHT_PX;
-  const tilesW =
-    store.continentMap?.width ?? Math.max(1, Math.round(worldWidthPx.value / CANVAS_TILE_SIZE));
-  const tilesH =
-    store.continentMap?.height ?? Math.max(1, Math.round(worldHeightPx.value / CANVAS_TILE_SIZE));
-  return Math.min(MIN_ADVENTURE_ZOOM, computeContinentFitZoom(vpW, vpH, tilesW, tilesH));
+  const worldW = Math.max(1, worldWidthPx.value);
+  const worldH = Math.max(1, worldHeightPx.value);
+  // Cover-fit: never allow zooming out past the map edges (zero black bars on any side)
+  return Math.min(MAX_ADVENTURE_ZOOM, Math.max(vpW / worldW, vpH / worldH));
 });
 
 const playerBeaconScale = computed<number>(() =>

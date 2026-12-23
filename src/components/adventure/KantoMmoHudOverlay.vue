@@ -198,6 +198,58 @@ function openTeamSlot(index: number): void {
   });
 }
 
+const draggedTeamIndex = ref<number | null>(null);
+const dragOverTeamIndex = ref<number | null>(null);
+
+function onTeamDragStart(index: number, e: DragEvent): void {
+  if (hudLayout.isEditMode) {
+    e.preventDefault();
+    return;
+  }
+  const team = (gameStore.state.team ?? []) as (Pokemon | null)[];
+  if (!team[index]) {
+    e.preventDefault();
+    return;
+  }
+  draggedTeamIndex.value = index;
+  if (e.dataTransfer) {
+    e.dataTransfer.effectAllowed = 'move';
+    e.dataTransfer.setData('text/plain', String(index));
+  }
+}
+
+function onTeamDragOver(index: number): void {
+  if (draggedTeamIndex.value === null || draggedTeamIndex.value === index) return;
+  dragOverTeamIndex.value = index;
+}
+
+function onTeamDragLeave(index: number): void {
+  if (dragOverTeamIndex.value === index) {
+    dragOverTeamIndex.value = null;
+  }
+}
+
+function onTeamDrop(targetIndex: number): void {
+  const fromIndex = draggedTeamIndex.value;
+  onTeamDragEnd();
+  if (fromIndex === null || fromIndex === targetIndex) return;
+  const team = [...((gameStore.state.team ?? []) as (Pokemon | null)[])];
+  if (fromIndex < 0 || fromIndex >= team.length || targetIndex < 0 || targetIndex >= team.length) {
+    return;
+  }
+  const moved = team[fromIndex];
+  if (!moved) return;
+  team.splice(fromIndex, 1);
+  team.splice(targetIndex, 0, moved);
+  gameStore.state.team = team as Pokemon[];
+  gameStore.scheduleSave();
+}
+
+function onTeamDragEnd(): void {
+  draggedTeamIndex.value = null;
+  dragOverTeamIndex.value = null;
+}
+
 onMounted(() => {
   globalThis.addEventListener('kanto-mmo-toggle-menu', handleExternalToggleMenu);
   globalThis.addEventListener('kanto-mmo-open-tab', handleExternalOpenTab);
@@ -206,8 +258,15 @@ onMounted(() => {
 const isMissionOpen = ref(false);
 const isBuffsOpen = ref(false);
 const isMenuOpen = ref(false);
+const menuSearchQuery = ref('');
 const activeViewModal = ref<MmoHostedViewId | null>(null);
 let dismissTween: gsap.core.Tween | null = null;
+
+watch(isMenuOpen, (open) => {
+  if (!open) {
+    menuSearchQuery.value = '';
+  }
+});
 
 const progress = computed(() => gameStore.state.kantoProgress ?? EMPTY_KANTO_PROGRESS);
 
@@ -522,6 +581,181 @@ function openLibrary(): void {
   uiStore.toggleLibrary();
 }
 
+interface MmoMenuItemEntry {
+  readonly id: string;
+  readonly icon: string;
+  readonly label: string;
+  readonly section: 'main' | 'secondary';
+  readonly hint?: string;
+  readonly badge?: number;
+  readonly run: () => void;
+}
+
+const allMenuItems = computed<readonly MmoMenuItemEntry[]>(() => {
+  const items: MmoMenuItemEntry[] = [
+    {
+      id: 'home',
+      icon: '🏠',
+      label: 'Inicio',
+      section: 'main',
+      hint: `🏆 ${gameStore.state.badges ?? 0}/8`,
+      run: () => openTab('home')
+    },
+    {
+      id: 'team',
+      icon: '⚡',
+      label: 'Equipo',
+      section: 'main',
+      hint: hudLayout.keybinds.team.toUpperCase(),
+      run: () => openModal('TeamManagement')
+    },
+    {
+      id: 'bag',
+      icon: '🎒',
+      label: 'Mochila',
+      section: 'main',
+      hint: hudLayout.keybinds.bag.toUpperCase(),
+      run: () => openModal('Inventory')
+    },
+    {
+      id: 'box',
+      icon: '💻',
+      label: 'Caja PC',
+      section: 'main',
+      hint: hudLayout.keybinds.box.toUpperCase(),
+      run: () => openTab('box')
+    },
+    {
+      id: 'pokedex',
+      icon: '📖',
+      label: 'Pokédex',
+      section: 'main',
+      hint: hudLayout.keybinds.pokedex.toUpperCase(),
+      run: () => openTab('pokedex')
+    },
+    {
+      id: 'shop',
+      icon: '🛒',
+      label: 'Tienda',
+      section: 'main',
+      hint: hudLayout.keybinds.shop.toUpperCase(),
+      run: () => openModal('Shop')
+    },
+    {
+      id: 'market',
+      icon: '🌎',
+      label: 'Market Global',
+      section: 'main',
+      badge: gtsUnclaimedCount.value,
+      run: () => openModal('GlobalMarket')
+    },
+    {
+      id: 'bc-shop',
+      icon: '🎖️',
+      label: 'BC Shop',
+      section: 'main',
+      run: () => openModal('BCShop')
+    },
+    {
+      id: 'war-shop',
+      icon: '🚩',
+      label: 'Tienda Guerra',
+      section: 'main',
+      run: () => openModal('WarShop')
+    }
+  ];
+
+  if (isEntrenadorClass.value) {
+    items.push({
+      id: 'rep-shop',
+      icon: '★',
+      label: 'Reputación',
+      section: 'main',
+      run: () => openModal('ReputationShop')
+    });
+  }
+  if (isRocketBlackMarketUnlocked.value) {
+    items.push({
+      id: 'black-market',
+      icon: '🚀',
+      label: 'Mercado Negro',
+      section: 'main',
+      run: () => openModal('BlackMarket')
+    });
+  }
+
+  items.push(
+    { id: 'gyms', icon: '🏆', label: 'Gimnasios', section: 'main', run: () => openTab('gyms') },
+    {
+      id: 'league',
+      icon: '👑',
+      label: 'Liga Pokémon',
+      section: 'main',
+      run: () => openModal('IndigoPlateau')
+    },
+    {
+      id: 'daycare',
+      icon: '🥚',
+      label: 'Guardería',
+      section: 'main',
+      hint: hudLayout.keybinds.daycare.toUpperCase(),
+      run: () => openModal('Daycare')
+    },
+    {
+      id: 'social',
+      icon: '🤝',
+      label: 'Amigos',
+      section: 'main',
+      badge: socialUnreadCount.value,
+      run: () => openModal('SocialCenter')
+    },
+    {
+      id: 'arena',
+      icon: '🏟️',
+      label: 'Coliseo',
+      section: 'main',
+      badge: arenaBattleCount.value,
+      run: () => openModal('Arena')
+    },
+    {
+      id: 'war',
+      icon: '⚔️',
+      label: 'Dominancia',
+      section: 'main',
+      run: () => openModal('FactionWar')
+    },
+    { id: 'library', icon: '📘', label: 'Biblioteca', section: 'secondary', run: openLibrary },
+    { id: 'profile', icon: '👤', label: 'Perfil', section: 'secondary', run: openProfile },
+    { id: 'settings', icon: '⚙️', label: 'Ajustes', section: 'secondary', run: openSettings }
+  );
+
+  return items;
+});
+
+const normalizedMenuQuery = computed(() => menuSearchQuery.value.trim().toLowerCase());
+
+const filteredMainMenuItems = computed(() =>
+  allMenuItems.value.filter(
+    (item) =>
+      item.section === 'main' &&
+      (!normalizedMenuQuery.value || item.label.toLowerCase().includes(normalizedMenuQuery.value))
+  )
+);
+
+const filteredSecondaryMenuItems = computed(() =>
+  allMenuItems.value.filter(
+    (item) =>
+      item.section === 'secondary' &&
+      (!normalizedMenuQuery.value || item.label.toLowerCase().includes(normalizedMenuQuery.value))
+  )
+);
+
+const favoriteMenuItems = computed(() =>
+  hudLayout.favoriteMenuIds
+    .map((id) => allMenuItems.value.find((item) => item.id === id))
+    .filter((item): item is MmoMenuItemEntry => Boolean(item))
+);
+
 watch(toast, (next) => {
   if (dismissTween) {
     dismissTween.kill();
@@ -754,8 +988,23 @@ onUnmounted(() => {
         :id="`btn-team-rail-${slot.index}`"
         type="button"
         class="mmo-team-slot"
-        :class="{ 'is-empty': !slot.occupied, 'is-fainted': slot.fainted }"
-        :title="slot.occupied ? `${slot.name} Nv.${slot.level} (${slot.hpPct}% HP)` : 'Ranura vacía'"
+        :class="{
+          'is-empty': !slot.occupied,
+          'is-fainted': slot.fainted,
+          'is-dragging': draggedTeamIndex === slot.index,
+          'is-drag-over': dragOverTeamIndex === slot.index
+        }"
+        :draggable="!hudLayout.isEditMode && slot.occupied"
+        :title="
+          slot.occupied
+            ? `${slot.name} Nv.${slot.level} (${slot.hpPct}% HP) · Arrastrá para reordenar`
+            : 'Ranura vacía'
+        "
+        @dragstart="onTeamDragStart(slot.index, $event)"
+        @dragover.prevent="onTeamDragOver(slot.index)"
+        @dragleave="onTeamDragLeave(slot.index)"
+        @drop.prevent="onTeamDrop(slot.index)"
+        @dragend="onTeamDragEnd"
         @click.stop="openTeamSlot(slot.index)"
       >
         <span class="mmo-slot-num">{{ slot.index + 1 }}</span>
@@ -808,89 +1057,101 @@ onUnmounted(() => {
               <span class="mmo-menu-currencies">₽{{ moneyFormatted }} · {{ battleCoinsFormatted }} BC</span>
             </div>
 
-            <button id="btn-mmo-menu-home" type="button" class="mmo-menu-item" @click.stop="openTab('home')">
-              <span>🏠 Inicio</span>
-              <span class="mmo-menu-hint">🏆 {{ gameStore.state.badges ?? 0 }}/8</span>
-            </button>
-            <button id="btn-mmo-menu-team" type="button" class="mmo-menu-item" @click.stop="openModal('TeamManagement')">
-              <span>⚡ Equipo</span>
-              <span class="mmo-menu-hint">{{ hudLayout.keybinds.team.toUpperCase() }}</span>
-            </button>
-            <button id="btn-mmo-menu-bag" type="button" class="mmo-menu-item" @click.stop="openModal('Inventory')">
-              <span>🎒 Mochila</span>
-              <span class="mmo-menu-hint">{{ hudLayout.keybinds.bag.toUpperCase() }}</span>
-            </button>
-            <button id="btn-mmo-menu-box" type="button" class="mmo-menu-item" @click.stop="openTab('box')">
-              <span>💻 Caja PC</span>
-              <span class="mmo-menu-hint">{{ hudLayout.keybinds.box.toUpperCase() }}</span>
-            </button>
-            <button id="btn-mmo-menu-pokedex" type="button" class="mmo-menu-item" @click.stop="openTab('pokedex')">
-              <span>📖 Pokédex</span>
-              <span class="mmo-menu-hint">{{ hudLayout.keybinds.pokedex.toUpperCase() }}</span>
-            </button>
-            <button id="btn-mmo-menu-shop" type="button" class="mmo-menu-item" @click.stop="openModal('Shop')">
-              <span>🛒 Tienda</span>
-              <span class="mmo-menu-hint">{{ hudLayout.keybinds.shop.toUpperCase() }}</span>
-            </button>
-            <button id="btn-mmo-menu-market" type="button" class="mmo-menu-item" @click.stop="openModal('GlobalMarket')">
-              <span>🌎 Market Global</span>
-              <span v-if="gtsUnclaimedCount > 0" class="mmo-menu-badge">{{ gtsUnclaimedCount }}</span>
-            </button>
-            <button id="btn-mmo-menu-bc-shop" type="button" class="mmo-menu-item" @click.stop="openModal('BCShop')">
-              <span>🎖️ BC Shop</span>
-            </button>
-            <button id="btn-mmo-menu-war-shop" type="button" class="mmo-menu-item" @click.stop="openModal('WarShop')">
-              <span>🚩 Tienda Guerra</span>
-            </button>
-            <button
-              v-if="isEntrenadorClass"
-              id="btn-mmo-menu-rep-shop"
-              type="button"
-              class="mmo-menu-item"
-              @click.stop="openModal('ReputationShop')"
+            <div class="mmo-menu-search-wrap">
+              <input
+                id="mmo-menu-search-input"
+                v-model="menuSearchQuery"
+                type="text"
+                class="mmo-menu-search"
+                placeholder="Buscar en el menú..."
+                aria-label="Buscar en el menú principal"
+                @click.stop
+              />
+            </div>
+
+            <div v-if="!normalizedMenuQuery && favoriteMenuItems.length > 0" class="mmo-menu-favs">
+              <div class="mmo-menu-favs-label">FAVORITOS</div>
+              <div class="mmo-menu-favs-grid">
+                <button
+                  v-for="fav in favoriteMenuItems"
+                  :key="`fav-${fav.id}`"
+                  :id="`btn-mmo-menu-fav-quick-${fav.id}`"
+                  type="button"
+                  class="mmo-fav-chip"
+                  :title="fav.label"
+                  @click.stop="fav.run()"
+                >
+                  <span class="emoji">{{ fav.icon }}</span>
+                  <span class="mmo-fav-chip-text">{{ fav.label }}</span>
+                </button>
+              </div>
+            </div>
+
+            <div v-for="item in filteredMainMenuItems" :key="item.id" class="mmo-menu-row">
+              <button
+                :id="`btn-mmo-menu-${item.id}`"
+                type="button"
+                class="mmo-menu-item"
+                @click.stop="item.run()"
+              >
+                <span>{{ item.icon }} {{ item.label }}</span>
+                <span v-if="item.badge && item.badge > 0" class="mmo-menu-badge">{{
+                  item.badge
+                }}</span>
+                <span v-else-if="item.hint" class="mmo-menu-hint">{{ item.hint }}</span>
+              </button>
+              <button
+                :id="`btn-mmo-fav-toggle-${item.id}`"
+                type="button"
+                class="mmo-fav-star"
+                :class="{ 'is-pinned': hudLayout.isFavoriteMenuItem(item.id) }"
+                :aria-label="
+                  hudLayout.isFavoriteMenuItem(item.id)
+                    ? `Quitar ${item.label} de favoritos`
+                    : `Fijar ${item.label} en favoritos`
+                "
+                @click.stop="hudLayout.toggleFavoriteMenuItem(item.id)"
+              >
+                {{ hudLayout.isFavoriteMenuItem(item.id) ? '★' : '☆' }}
+              </button>
+            </div>
+
+            <div
+              v-if="filteredMainMenuItems.length > 0 && filteredSecondaryMenuItems.length > 0"
+              class="mmo-menu-divider"
+            />
+
+            <div v-for="item in filteredSecondaryMenuItems" :key="item.id" class="mmo-menu-row">
+              <button
+                :id="`btn-mmo-menu-${item.id}`"
+                type="button"
+                class="mmo-menu-item"
+                @click.stop="item.run()"
+              >
+                <span>{{ item.icon }} {{ item.label }}</span>
+              </button>
+              <button
+                :id="`btn-mmo-fav-toggle-${item.id}`"
+                type="button"
+                class="mmo-fav-star"
+                :class="{ 'is-pinned': hudLayout.isFavoriteMenuItem(item.id) }"
+                :aria-label="
+                  hudLayout.isFavoriteMenuItem(item.id)
+                    ? `Quitar ${item.label} de favoritos`
+                    : `Fijar ${item.label} en favoritos`
+                "
+                @click.stop="hudLayout.toggleFavoriteMenuItem(item.id)"
+              >
+                {{ hudLayout.isFavoriteMenuItem(item.id) ? '★' : '☆' }}
+              </button>
+            </div>
+
+            <div
+              v-if="filteredMainMenuItems.length === 0 && filteredSecondaryMenuItems.length === 0"
+              class="mmo-menu-empty"
             >
-              <span>★ Reputación</span>
-            </button>
-            <button
-              v-if="isRocketBlackMarketUnlocked"
-              id="btn-mmo-menu-black-market"
-              type="button"
-              class="mmo-menu-item"
-              @click.stop="openModal('BlackMarket')"
-            >
-              <span>🚀 Mercado Negro</span>
-            </button>
-            <button id="btn-mmo-menu-gyms" type="button" class="mmo-menu-item" @click.stop="openTab('gyms')">
-              <span>🏆 Gimnasios</span>
-            </button>
-            <button id="btn-mmo-menu-league" type="button" class="mmo-menu-item" @click.stop="openModal('IndigoPlateau')">
-              <span>👑 Liga Pokémon</span>
-            </button>
-            <button id="btn-mmo-menu-daycare" type="button" class="mmo-menu-item" @click.stop="openModal('Daycare')">
-              <span>🥚 Guardería</span>
-              <span class="mmo-menu-hint">{{ hudLayout.keybinds.daycare.toUpperCase() }}</span>
-            </button>
-            <button id="btn-mmo-menu-social" type="button" class="mmo-menu-item" @click.stop="openModal('SocialCenter')">
-              <span>🤝 Amigos</span>
-              <span v-if="socialUnreadCount > 0" class="mmo-menu-badge">{{ socialUnreadCount }}</span>
-            </button>
-            <button id="btn-mmo-menu-arena" type="button" class="mmo-menu-item" @click.stop="openModal('Arena')">
-              <span>🏟️ Coliseo</span>
-              <span v-if="arenaBattleCount > 0" class="mmo-menu-badge">{{ arenaBattleCount }}</span>
-            </button>
-            <button id="btn-mmo-menu-war" type="button" class="mmo-menu-item" @click.stop="openModal('FactionWar')">
-              <span>⚔️ Dominancia</span>
-            </button>
-            <div class="mmo-menu-divider" />
-            <button id="btn-mmo-menu-library" type="button" class="mmo-menu-item" @click.stop="openLibrary">
-              <span>📘 Biblioteca</span>
-            </button>
-            <button id="btn-mmo-menu-profile" type="button" class="mmo-menu-item" @click.stop="openProfile">
-              <span>👤 Perfil</span>
-            </button>
-            <button id="btn-mmo-menu-settings" type="button" class="mmo-menu-item" @click.stop="openSettings">
-              <span>⚙️ Ajustes</span>
-            </button>
+              Sin resultados para "{{ menuSearchQuery }}"
+            </div>
           </nav>
 
           <button
@@ -1365,6 +1626,16 @@ onUnmounted(() => {
     opacity: 0.6;
     border-color: Rgb(244 63 94 / 55%);
   }
+
+  &.is-dragging {
+    opacity: 0.45;
+  }
+
+  &.is-drag-over {
+    border-color: #fbbf24;
+    outline: 2px dashed #fbbf24;
+    outline-offset: -2px;
+  }
 }
 
 .mmo-slot-num {
@@ -1525,8 +1796,107 @@ onUnmounted(() => {
   font-weight: 700;
 }
 
-.mmo-menu-item {
+.mmo-menu-search-wrap {
+  margin-bottom: 5px;
+}
+
+.mmo-menu-search {
   width: 100%;
+  padding: 5px 8px;
+  border-radius: 7px;
+  border: 1px solid Rgb(148 163 184 / 35%);
+  background: #0f172a;
+  color: var(--white, #fff);
+  font-size: 0.7rem;
+  box-sizing: border-box;
+
+  &::placeholder {
+    color: var(--gray, #94a3b8);
+  }
+}
+
+.mmo-menu-favs {
+  margin-bottom: 5px;
+  padding: 5px;
+  border-radius: 8px;
+  background: Rgb(250 204 21 / 8%);
+  border: 1px solid Rgb(250 204 21 / 25%);
+}
+
+.mmo-menu-favs-label {
+  font-size: 0.56rem;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  color: var(--amber-300, #fcd34d);
+  margin-bottom: 4px;
+}
+
+.mmo-menu-favs-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.mmo-fav-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 7px;
+  border-radius: 999px;
+  border: 1px solid Rgb(250 204 21 / 40%);
+  background: #1e293b;
+  color: var(--white, #fff);
+  font-size: 0.64rem;
+  font-weight: 700;
+  cursor: pointer;
+
+  &:hover {
+    border-color: var(--amber-300, #fcd34d);
+  }
+}
+
+.mmo-fav-chip-text {
+  max-width: 78px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mmo-menu-row {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.mmo-fav-star {
+  flex: 0 0 22px;
+  height: 24px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--gray, #94a3b8);
+  font-size: 0.72rem;
+  cursor: pointer;
+
+  &.is-pinned {
+    color: #fbbf24;
+  }
+
+  &:hover {
+    background: #1e293b;
+  }
+}
+
+.mmo-menu-empty {
+  padding: 10px 6px;
+  text-align: center;
+  font-size: 0.68rem;
+  color: var(--gray, #94a3b8);
+}
+
+.mmo-menu-item {
+  flex: 1;
+  min-width: 0;
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -1680,14 +2050,46 @@ onUnmounted(() => {
 
 @media (width <= 640px) {
   .mmo-mission-wrap {
-    top: 54px;
-    max-width: 56vw;
+    top: 52px;
+    left: 8px;
+    max-width: min(200px, calc(100vw - 180px));
   }
 
   .mmo-top-right-wrap {
-    left: 10px;
-    right: 10px;
-    align-items: center;
+    top: 8px;
+    left: 8px;
+    right: 8px;
+    align-items: flex-end;
+    max-width: calc(100% - 16px);
+  }
+
+  .mmo-route-row {
+    max-width: 100%;
+    justify-content: flex-end;
+  }
+
+  .mmo-route-chip {
+    max-width: calc(100vw - 56px);
+    overflow: hidden;
+  }
+
+  .mmo-route-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .mmo-map-tools {
+    top: auto;
+    bottom: 156px;
+    right: 8px;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .mmo-tool-circle {
+    width: 34px;
+    height: 34px;
+    font-size: 0.9rem;
   }
 
   .mmo-buffs-single,
@@ -1698,6 +2100,7 @@ onUnmounted(() => {
 
   .mmo-team-rail {
     top: 96px;
+    left: 8px;
   }
 
   .mmo-bottom-left-cluster {

@@ -1,10 +1,13 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, onMounted, onUnmounted, ref } from 'vue';
 
 import { useBoxFilters } from '@/composables/pokemon/useBoxFilters';
+import { isEditableHotkeyTarget } from '@/composables/ui/useGlobalModalHotkeys';
 import { POKEMON_BOX_SLOT_CAPACITY, DEFAULT_POKEMON_BOX_COUNT } from '@/logic/constants/gameplay';
+import { ASSET_TYPES, getAssetUrl } from '@/logic/services/assetService';
 import { useBoxStore } from '@/stores/box';
 import { useGameStore } from '@/stores/game';
+import { useModalStore } from '@/stores/modals';
 import { usePlayerClassStore } from '@/stores/player/playerClass';
 import { useUIStore } from '@/stores/ui';
 import type { Pokemon } from '@/types/pokemon/pokemon';
@@ -19,8 +22,15 @@ import BoxTabs from './BoxTabs.vue';
 const gameStore = useGameStore();
 const boxStore = useBoxStore();
 const uiStore = useUIStore();
+const modalStore = useModalStore();
 const classStore = usePlayerClassStore();
 const gs = computed(() => gameStore.state);
+const inspectedSource = ref<'box' | 'team'>('box');
+const inspectedBoxIndex = ref<number | null>(null);
+const inspectedTeamIndex = ref<number | null>(null);
+
+const isDesktopSplit = (): boolean =>
+  typeof globalThis.window !== 'undefined' && globalThis.window.innerWidth >= 1024;
 
 // Clase Rocket: fuente canónica reactiva
 const isRocket = computed(() => classStore.playerClass === 'rocket');
@@ -148,89 +158,358 @@ const handlePokemonClick = (index: number): void => {
       boxStore.toggleBoxReleaseSelect(index);
     }
   } else {
-    uiStore.open('BoxPokemonMenu', { boxIndex: index });
+    inspectedSource.value = 'box';
+    inspectedBoxIndex.value = index;
+    inspectedTeamIndex.value = null;
+    if (!isDesktopSplit()) {
+      uiStore.open('BoxPokemonMenu', { boxIndex: index });
+    }
   }
 };
+
+const teamMembers = computed(() =>
+  ((gs.value.team ?? []) as (Pokemon | null)[]).map((mon, idx) => ({ mon, idx }))
+);
+
+const occupiedTeamCount = computed(() => teamMembers.value.filter((entry) => entry.mon).length);
+
+const inspectedPokemon = computed<Pokemon | null>(() => {
+  if (inspectedSource.value === 'team' && inspectedTeamIndex.value !== null) {
+    const teamMon = gs.value.team[inspectedTeamIndex.value];
+    if (teamMon) return teamMon;
+  }
+  if (inspectedBoxIndex.value !== null) {
+    const picked = gs.value.box[inspectedBoxIndex.value];
+    if (picked) return picked;
+  }
+  return displayList.value[0]?.p ?? null;
+});
+
+const inspectedIndex = computed<number>(() => {
+  if (inspectedSource.value === 'team' && inspectedTeamIndex.value !== null) {
+    return gs.value.team[inspectedTeamIndex.value] ? inspectedTeamIndex.value : -1;
+  }
+  if (inspectedBoxIndex.value !== null && gs.value.box[inspectedBoxIndex.value]) {
+    return inspectedBoxIndex.value;
+  }
+  return displayList.value[0]?.index ?? -1;
+});
+
+const inspectedIvTotal = computed(() => {
+  const ivs = inspectedPokemon.value?.ivs;
+  if (!ivs) return 0;
+  return (
+    (Number(ivs.hp) || 0) +
+    (Number(ivs.atk) || 0) +
+    (Number(ivs.def) || 0) +
+    (Number(ivs.spa) || 0) +
+    (Number(ivs.spd) || 0) +
+    (Number(ivs.spe) || 0)
+  );
+});
+
+const inspectedIvPct = computed(() => Math.round((inspectedIvTotal.value / 186) * 100));
+
+const openTeamMemberDetail = (mon: Pokemon, idx: number): void => {
+  inspectedSource.value = 'team';
+  inspectedTeamIndex.value = idx;
+  inspectedBoxIndex.value = null;
+  if (!isDesktopSplit()) {
+    modalStore.open('PokemonDetail', {
+      pokemon: mon,
+      index: idx,
+      context: 'team'
+    });
+  }
+};
+
+const withdrawInspectedToTeam = (): void => {
+  if (inspectedSource.value !== 'box' || inspectedIndex.value < 0) return;
+  const res = boxStore.moveBoxToTeam(inspectedIndex.value);
+  uiStore.notify(res.msg, res.success ? '⚡' : '🔒');
+  if (res.success) {
+    inspectedBoxIndex.value = null;
+  }
+};
+
+const openInspectedDetails = (): void => {
+  const mon = inspectedPokemon.value;
+  if (!mon || inspectedIndex.value < 0) return;
+  if (inspectedSource.value === 'team') {
+    modalStore.open('PokemonDetail', {
+      pokemon: mon,
+      index: inspectedIndex.value,
+      context: 'team'
+    });
+    return;
+  }
+  uiStore.open('BoxPokemonMenu', { boxIndex: inspectedIndex.value });
+};
+
+const depositTeamMemberToBox = (idx: number, name: string): void => {
+  if (occupiedTeamCount.value <= 1) {
+    uiStore.notify('Debés conservar al menos 1 Pokémon en tu equipo.', '🔒');
+    return;
+  }
+  const ok = gameStore.sendToBox(idx);
+  if (ok) {
+    uiStore.notify(`¡${name} enviado a la Caja PC!`, '📦');
+  } else {
+    uiStore.notify(`No se pudo mover a ${name} a la caja.`, '❌');
+  }
+};
+
+const getPokemonSprite = (mon: Pokemon): string =>
+  getAssetUrl(ASSET_TYPES.POKEMON, mon.id, { shiny: Boolean(mon.isShiny) });
+
+const onBoxKeyDown = (e: KeyboardEvent): void => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (isEditableHotkeyTarget(e.target)) return;
+  if (modalStore.stack.length > 0) return;
+
+  const key = e.key.toLowerCase();
+  const boxCount = gs.value.boxCount || DEFAULT_POKEMON_BOX_COUNT;
+  if (key === 'q') {
+    e.preventDefault();
+    switchBox((currentBoxIndex.value - 1 + boxCount) % boxCount);
+  } else if (key === 'e') {
+    e.preventDefault();
+    switchBox((currentBoxIndex.value + 1) % boxCount);
+  }
+};
+
+onMounted(() => {
+  globalThis.addEventListener('keydown', onBoxKeyDown);
+});
+
+onUnmounted(() => {
+  globalThis.removeEventListener('keydown', onBoxKeyDown);
+});
 </script>
 
 <template>
   <div class="box-view">
-    <BoxHeader
-      :count="gs.box?.length || 0"
-      :max="maxCapacity"
-      :hint="isRocketMode ? 'Venta en Mercado Negro activa.' : 'Intercambio con equipo disponible.'"
-    />
-
-    <BoxTabs
-      :box-count="gs.boxCount"
-      :current-index="currentBoxIndex"
-      :buy-cost="getBoxBuyCost()"
-      @switch="switchBox"
-      @buy="buyNewBox"
-    >
-      <template #extra>
-        <div v-if="!isRocketMode && !boxStore.boxReleaseMode" class="mode-trigger-bar-inline">
-          <PVTooltip
-            v-if="isRocket"
-            title="MODO MERCADO NEGRO"
-            description="Seleccioná Pokémon para vender por pesos al Team Rocket."
-            position="top"
+    <div class="box-split-layout">
+      <!-- Left Column (Desktop): Active Team 0/6 -->
+      <aside class="box-team-sidebar" aria-label="Equipo activo">
+        <div class="sidebar-panel-title">EQUIPO ({{ occupiedTeamCount }}/6)</div>
+        <div class="box-team-list">
+          <div
+            v-for="entry in teamMembers"
+            :key="entry.idx"
+            class="box-team-row"
+            :class="{ 'is-empty': !entry.mon }"
           >
             <button
-              id="box-view-rocket-trigger-btn"
-              class="rocket-trigger-btn"
-              @click.stop="toggleRocketMode"
+              type="button"
+              class="box-team-card"
+              :class="{
+                'is-empty': !entry.mon,
+                'is-inspected': inspectedSource === 'team' && inspectedTeamIndex === entry.idx
+              }"
+              @click.stop="entry.mon && openTeamMemberDetail(entry.mon, entry.idx)"
+              @dblclick.stop="
+                entry.mon &&
+                  modalStore.open('PokemonDetail', {
+                    pokemon: entry.mon,
+                    index: entry.idx,
+                    context: 'team'
+                  })
+              "
             >
-              <span class="emoji">💀</span> MERCADO NEGRO
+              <template v-if="entry.mon">
+                <img :src="getPokemonSprite(entry.mon)" :alt="entry.mon.name" class="team-mini-img" />
+                <div class="team-mini-meta">
+                  <span class="team-mini-name">{{ entry.mon.name }}</span>
+                  <span class="team-mini-lv">Nv. {{ entry.mon.level }}</span>
+                </div>
+              </template>
+              <span v-else class="team-mini-empty">Ranura {{ entry.idx + 1 }} vacía</span>
             </button>
-          </PVTooltip>
-
-          <PVTooltip
-            title="MODO LIBERACIÓN"
-            description="Seleccioná Pokémon para soltarlos permanentemente al bosque."
-            position="top"
-          >
             <button
-              id="box-view-release-trigger-btn"
-              class="release-trigger-btn"
-              @click.stop="toggleReleaseMode"
+              v-if="entry.mon"
+              :id="`box-team-deposit-${entry.idx}`"
+              type="button"
+              class="team-deposit-btn"
+              :disabled="occupiedTeamCount <= 1"
+              title="Enviar a la Caja PC"
+              @click.stop="depositTeamMemberToBox(entry.idx, entry.mon.name)"
             >
-              <span class="emoji">⚡</span> LIBERAR POKÉMON
+              →
             </button>
-          </PVTooltip>
+          </div>
         </div>
-      </template>
-    </BoxTabs>
+      </aside>
 
-    <BoxFilters
-      v-model:filters="filters"
-      v-model:is-filters-open="isFiltersOpen"
-      v-model:sort-mode="sortMode"
-      v-model:sort-direction="sortDirection"
-      :has-active-filters="hasActiveFilters"
-      :results-count="(processedBoxList || []).length"
-      @reset="resetFilters"
-    />
+      <!-- Center Column: Box Tabs, Filters & Grid -->
+      <div class="box-center-col">
+        <BoxHeader
+          :count="gs.box?.length || 0"
+          :max="maxCapacity"
+          :hint="
+            isRocketMode
+              ? 'Venta en Mercado Negro activa.'
+              : 'Intercambio con equipo disponible. (Q/E cambia caja)'
+          "
+        />
 
-    <!-- Barra de Acciones de Modo (Venta/Liberación) -->
-    <BoxModeActionsBar
-      v-if="isRocketMode || boxStore.boxReleaseMode"
-      :is-rocket-mode="isRocketMode"
-      :selected-count="activeModeSelectedCount"
-      :rocket-sell-value="boxStore.getRocketSellValue()"
-      @cancel="isRocketMode ? toggleRocketMode() : toggleReleaseMode()"
-      @confirm-rocket="handleConfirmRocketSell"
-      @confirm-release="handleConfirmRelease"
-    />
+        <BoxTabs
+          :box-count="gs.boxCount"
+          :current-index="currentBoxIndex"
+          :buy-cost="getBoxBuyCost()"
+          @switch="switchBox"
+          @buy="buyNewBox"
+        >
+          <template #extra>
+            <div v-if="!isRocketMode && !boxStore.boxReleaseMode" class="mode-trigger-bar-inline">
+              <button
+                id="box-quick-iv31-chip"
+                type="button"
+                class="iv31-chip-btn"
+                :class="{ active: filters.ivAny31 }"
+                @click.stop="filters.ivAny31 = !filters.ivAny31"
+              >
+                31 IV
+              </button>
 
-    <BoxGrid
-      :display-list="displayList"
-      :selection="isRocketMode ? rocketSelection : boxStore.boxReleaseSelected"
-      :selection-type="isRocketMode ? 'rocket' : boxStore.boxReleaseMode ? 'release' : null"
-      :is-box-empty="!gs.box || gs.box.length === 0"
-      :has-active-filters="hasActiveFilters"
-      @pokemon-click="handlePokemonClick"
-    />
+              <PVTooltip
+                v-if="isRocket"
+                title="MODO MERCADO NEGRO"
+                description="Seleccioná Pokémon para vender por pesos al Team Rocket."
+                position="top"
+              >
+                <button
+                  id="box-view-rocket-trigger-btn"
+                  class="rocket-trigger-btn"
+                  @click.stop="toggleRocketMode"
+                >
+                  <span class="emoji">💀</span> MERCADO NEGRO
+                </button>
+              </PVTooltip>
+
+              <PVTooltip
+                title="MODO LIBERACIÓN"
+                description="Seleccioná Pokémon para soltarlos permanentemente al bosque."
+                position="top"
+              >
+                <button
+                  id="box-view-release-trigger-btn"
+                  class="release-trigger-btn"
+                  @click.stop="toggleReleaseMode"
+                >
+                  <span class="emoji">⚡</span> LIBERAR POKÉMON
+                </button>
+              </PVTooltip>
+            </div>
+          </template>
+        </BoxTabs>
+
+        <BoxFilters
+          v-model:filters="filters"
+          v-model:is-filters-open="isFiltersOpen"
+          v-model:sort-mode="sortMode"
+          v-model:sort-direction="sortDirection"
+          :has-active-filters="hasActiveFilters"
+          :results-count="(processedBoxList || []).length"
+          @reset="resetFilters"
+        />
+
+        <!-- Barra de Acciones de Modo (Venta/Liberación) -->
+        <BoxModeActionsBar
+          v-if="isRocketMode || boxStore.boxReleaseMode"
+          :is-rocket-mode="isRocketMode"
+          :selected-count="activeModeSelectedCount"
+          :rocket-sell-value="boxStore.getRocketSellValue()"
+          @cancel="isRocketMode ? toggleRocketMode() : toggleReleaseMode()"
+          @confirm-rocket="handleConfirmRocketSell"
+          @confirm-release="handleConfirmRelease"
+        />
+
+        <BoxGrid
+          :display-list="displayList"
+          :selection="isRocketMode ? rocketSelection : boxStore.boxReleaseSelected"
+          :selection-type="isRocketMode ? 'rocket' : boxStore.boxReleaseMode ? 'release' : null"
+          :is-box-empty="!gs.box || gs.box.length === 0"
+          :has-active-filters="hasActiveFilters"
+          @pokemon-click="handlePokemonClick"
+        />
+      </div>
+
+      <!-- Right Column (Desktop): Quick Inspector -->
+      <aside class="box-inspector-sidebar" aria-label="Inspector Pokémon">
+        <div class="sidebar-panel-title">INSPECTOR</div>
+        <template v-if="inspectedPokemon">
+          <div class="inspector-hero">
+            <img
+              :src="getPokemonSprite(inspectedPokemon)"
+              :alt="inspectedPokemon.name"
+              class="inspector-sprite"
+            />
+            <strong class="inspector-name">{{ inspectedPokemon.name }}</strong>
+            <span class="inspector-sub">
+              Nv. {{ inspectedPokemon.level }} · {{ inspectedPokemon.nature || 'Neutra' }}
+            </span>
+          </div>
+
+          <div class="inspector-ivs">
+            <div class="inspector-iv-head">
+              <span>IVs</span>
+              <span class="inspector-iv-pct">{{ inspectedIvTotal }}/186 ({{ inspectedIvPct }}%)</span>
+            </div>
+            <div class="inspector-iv-grid">
+              <div
+                v-for="stat in [
+                  { label: 'PS', val: inspectedPokemon.ivs?.hp ?? 0 },
+                  { label: 'ATQ', val: inspectedPokemon.ivs?.atk ?? 0 },
+                  { label: 'DEF', val: inspectedPokemon.ivs?.def ?? 0 },
+                  { label: 'ESP', val: inspectedPokemon.ivs?.spa ?? 0 },
+                  { label: 'DF.E', val: inspectedPokemon.ivs?.spd ?? 0 },
+                  { label: 'VEL', val: inspectedPokemon.ivs?.spe ?? 0 }
+                ]"
+                :key="stat.label"
+                class="inspector-iv-cell"
+                :class="{ 'is-perfect': stat.val === 31 }"
+              >
+                <span>{{ stat.label }}</span>
+                <strong>{{ stat.val }}</strong>
+              </div>
+            </div>
+          </div>
+
+          <div v-if="inspectedIndex >= 0" class="inspector-actions">
+            <button
+              v-if="inspectedSource === 'box'"
+              id="box-inspector-to-team-btn"
+              type="button"
+              class="btn-vicio-primary btn-vicio-sm"
+              :disabled="occupiedTeamCount >= 6"
+              @click.stop="withdrawInspectedToTeam"
+            >
+              {{ occupiedTeamCount >= 6 ? 'Equipo lleno' : '← Al equipo' }}
+            </button>
+            <button
+              v-else
+              id="box-inspector-to-box-btn"
+              type="button"
+              class="btn-vicio-primary btn-vicio-sm"
+              :disabled="occupiedTeamCount <= 1"
+              @click.stop="depositTeamMemberToBox(inspectedIndex, inspectedPokemon.name)"
+            >
+              → A la caja
+            </button>
+            <button
+              id="box-inspector-manage-btn"
+              type="button"
+              class="btn-vicio-neutral btn-vicio-sm"
+              @click.stop="openInspectedDetails"
+            >
+              {{ inspectedSource === 'team' ? 'Ver detalle' : 'Gestionar' }}
+            </button>
+          </div>
+        </template>
+        <p v-else class="inspector-empty">Seleccioná un Pokémon para inspeccionarlo.</p>
+      </aside>
+    </div>
   </div>
 </template>
 
@@ -242,6 +521,239 @@ const handlePokemonClick = (index: number): void => {
   display: flex;
   align-items: center;
   gap: $spacing-md;
+}
+
+.iv31-chip-btn {
+  padding: 6px 10px;
+  border-radius: $radius-md;
+  border: 1px solid Rgb(148 163 184 / 40%);
+  background: Rgb(15 23 42 / 80%);
+  color: var(--gray, #94a3b8);
+  font-size: var(--font-9);
+  font-weight: $font-weight-extrabold;
+  cursor: pointer;
+
+  &.active {
+    border-color: var(--yellow);
+    background: Rgb(250 204 21 / 18%);
+    color: var(--yellow);
+  }
+}
+
+.box-split-layout {
+  display: block;
+
+  @media (width >= 1024px) {
+    display: grid;
+    grid-template-columns: 185px minmax(0, 1fr) 210px;
+    gap: 14px;
+    align-items: start;
+  }
+}
+
+.box-team-sidebar,
+.box-inspector-sidebar {
+  display: none;
+
+  @media (width >= 1024px) {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 12px;
+    border-radius: $radius-lg;
+    border: 1px solid Rgb(148 163 184 / 28%);
+    background: Rgb(15 23 42 / 86%);
+    position: sticky;
+    top: 8px;
+  }
+}
+
+.sidebar-panel-title {
+  font-size: var(--font-9);
+  font-weight: $font-weight-extrabold;
+  letter-spacing: 0.06em;
+  color: var(--yellow);
+}
+
+.box-team-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.box-team-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+
+  &.is-empty {
+    opacity: 0.5;
+  }
+}
+
+.box-team-card {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: $radius-md;
+  border: 1px solid Rgb(148 163 184 / 25%);
+  background: Rgb(30 41 59 / 75%);
+  color: var(--white);
+  text-align: left;
+  cursor: pointer;
+
+  &:hover:not(.is-empty) {
+    border-color: var(--yellow);
+  }
+
+  &.is-empty {
+    cursor: default;
+  }
+
+  &.is-inspected {
+    border-color: var(--yellow);
+    background: Rgb(250 204 21 / 12%);
+  }
+}
+
+.team-deposit-btn {
+  flex: 0 0 26px;
+  height: 36px;
+  border-radius: $radius-md;
+  border: 1px solid Rgb(148 163 184 / 35%);
+  background: Rgb(15 23 42 / 90%);
+  color: var(--yellow);
+  font-size: 0.85rem;
+  font-weight: $font-weight-extrabold;
+  cursor: pointer;
+
+  &:hover:not(:disabled) {
+    border-color: var(--yellow);
+    background: Rgb(250 204 21 / 16%);
+  }
+
+  &:disabled {
+    opacity: 0.3;
+    cursor: not-allowed;
+  }
+}
+
+.team-mini-img {
+  width: 32px;
+  height: 32px;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+
+.team-mini-meta {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.team-mini-name {
+  font-size: var(--font-10);
+  font-weight: $font-weight-bold;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.team-mini-lv,
+.team-mini-empty {
+  font-size: var(--font-8);
+  color: var(--gray, #94a3b8);
+}
+
+.inspector-hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.inspector-sprite {
+  width: 72px;
+  height: 72px;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+
+.inspector-name {
+  font-size: var(--font-12);
+  color: var(--white);
+}
+
+.inspector-sub {
+  font-size: var(--font-9);
+  color: var(--gray, #94a3b8);
+  text-transform: capitalize;
+}
+
+.inspector-ivs {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.inspector-iv-head {
+  display: flex;
+  justify-content: space-between;
+  font-size: var(--font-9);
+  color: var(--gray, #94a3b8);
+}
+
+.inspector-iv-pct {
+  color: var(--yellow);
+  font-weight: $font-weight-bold;
+}
+
+.inspector-iv-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 5px;
+}
+
+.inspector-iv-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 4px;
+  border-radius: 6px;
+  background: Rgb(30 41 59 / 85%);
+  font-size: var(--font-8);
+  line-height: 1.25;
+  color: var(--gray, #94a3b8);
+
+  strong {
+    font-size: var(--font-10);
+    line-height: 1.25;
+    color: var(--white);
+  }
+
+  &.is-perfect {
+    border: 1px solid Rgb(250 204 21 / 55%);
+
+    strong {
+      color: var(--yellow);
+    }
+  }
+}
+
+.inspector-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.inspector-empty {
+  margin: 0;
+  font-size: var(--font-9);
+  color: var(--gray, #94a3b8);
 }
 
 .rocket-trigger-btn {

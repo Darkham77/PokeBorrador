@@ -38,6 +38,7 @@ export interface HudLayoutSnapshot {
   globalScale: number;
   widgets: Record<HudWidgetId, HudWidgetConfig>;
   keybinds: Record<KeybindActionId, string>;
+  favoriteMenuIds: string[];
 }
 
 export const HUD_WIDGET_LABELS: Readonly<Record<HudWidgetId, string>> = {

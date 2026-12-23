@@ -46,6 +46,13 @@ export function useGlobalModalHotkeys(): void {
     const action = hudLayout.resolveKeybindAction(e.key);
     if (!action) return;
 
+    // Never fire outside hotkeys when any modal or hosted view dialog is open
+    const hasModalStack = modalStore.stack.length > 0;
+    const hasOpenDialog =
+      typeof globalThis.document !== 'undefined' &&
+      Boolean(globalThis.document.querySelector('[role="dialog"]'));
+    if (hasModalStack || hasOpenDialog) return;
+
     if (action === 'chat') {
       e.preventDefault();
       uiStore.isChatOpen = !uiStore.isChatOpen;
