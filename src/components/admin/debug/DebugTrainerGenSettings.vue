@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PVIcon from '@/components/common/PVIcon.vue';
 import { MAX_POKEMON_LEVEL } from '@/data/system/constants';
 
 import { ARCHETYPE_PRESETS } from './useDebugTrainers.ts';
@@ -101,7 +102,7 @@ const emit = defineEmits<(e: 'generate') => void>();
         style="width: 100%; height: 32px"
         @click.stop="emit('generate')"
       >
-        <span class="emoji">🎲</span> GENERAR NUEVO EQUIPO AL AZAR
+        <PVIcon name="dice" :size="16" /> GENERAR NUEVO EQUIPO AL AZAR
       </button>
     </div>
   </div>

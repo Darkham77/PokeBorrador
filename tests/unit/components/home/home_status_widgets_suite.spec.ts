@@ -227,7 +227,7 @@ describe('Home Status & Activity Widgets Suite', () => {
       expect(wrapper.text()).toContain('UNIÓN');
       expect(wrapper.text()).toContain('PODER');
       expect(wrapper.text()).toContain('350 PT');
-      expect(wrapper.text()).toContain('75 🪙');
+      expect(wrapper.text()).toContain('75');
     });
 
     it('does not render redundant HUD navigation buttons (war map and shop)', () => {

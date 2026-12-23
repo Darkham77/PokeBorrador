@@ -68,7 +68,9 @@ State Architects / Frontend Developers.
 - `errorStore.ts`: Module implementation.
 - `evolution.ts`: Module implementation.
 - `game.ts`: Module implementation.
+- `gauntlet.ts`: Kanto dungeon gauntlet run state, completion rewards, and quest synchronization store.
 - `gyms.ts`: Module implementation.
+- `hudLayout.ts`: Persistent HUD widget layout, drag positioning, scale, and opacity store.
 - `leaderboard.ts`: Module implementation.
 - `league.ts`: Kanto Pokémon League run state, rewards, and Hall of Fame store.
 - `loading.ts`: Module implementation.

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PVIcon from '@/components/common/PVIcon.vue';
 import { useBattleStore } from '@/stores/battle/battle';
 import { useUIStore } from '@/stores/ui';
 
@@ -84,9 +85,10 @@ const copyReplay = async (): Promise<void> => {
       id="camera-zoom-controls-btn-copiar-replay-de-combate"
       class="zoom-btn"
       title="Copiar Replay de Combate"
+      aria-label="Copiar replay de combate"
       @click.stop="copyReplay"
     >
-      <span class="emoji">📋</span>
+      <PVIcon name="clipboard" :size="16" />
     </button>
   </div>
 </template>

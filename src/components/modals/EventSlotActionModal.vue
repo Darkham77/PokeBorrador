@@ -2,6 +2,7 @@
 import { computed } from 'vue';
 
 import BaseModal from '@/components/common/BaseModal.vue';
+import PVIcon from '@/components/common/PVIcon.vue';
 import { isPokemonSpeciesId } from '@/data/pokemon/pokedex';
 import {
   getSubCompTitle,
@@ -77,7 +78,7 @@ const handleWithdraw = (): void => {
     <div class="slot-action-modal-body">
       <!-- Category Header Pill -->
       <div class="category-header-pill">
-        <span class="emoji">🏆</span>
+        <PVIcon name="trophy" :size="16" />
         <span class="cat-label">{{ categoryTitle }}</span>
       </div>
 
@@ -92,7 +93,9 @@ const handleWithdraw = (): void => {
             width="32"
             height="32"
           />
-          <span v-if="participant.isShiny" class="shiny-badge"><span class="emoji">✨</span></span>
+          <span v-if="participant.isShiny" class="shiny-badge"
+            ><PVIcon name="shiny" :size="16"
+          /></span>
         </div>
 
         <div class="pokemon-details">
@@ -113,12 +116,12 @@ const handleWithdraw = (): void => {
       <!-- Action Buttons -->
       <div class="action-buttons-list">
         <button id="event-slot-change-btn" class="btn-change" @click.stop="handleChange">
-          <span class="emoji">🔄</span>
+          <PVIcon name="refresh" :size="16" />
           CAMBIAR POKÉMON
         </button>
 
         <button id="event-slot-withdraw-btn" class="btn-withdraw" @click.stop="handleWithdraw">
-          <span class="emoji">❌</span>
+          <PVIcon name="error" :size="16" />
           SACAR / DESINSCRIBIR POKÉMON
         </button>
       </div>

@@ -2,6 +2,7 @@
 import { gsap } from 'gsap';
 import { computed, watch, ref } from 'vue';
 
+import PVIcon from '@/components/common/PVIcon.vue';
 import PVTooltip from '@/components/common/PVTooltip.vue';
 import { usePastEventAwards } from '@/composables/events/usePastEventAwards';
 import { getEventDisplayName, type Event as GameEvent } from '@/logic/events/eventEngine';
@@ -170,6 +171,7 @@ const {
             >
               <button
                 :id="'past-event-info-btn-' + (item.id || item.event_id)"
+                aria-label="Ver detalles del evento"
                 class="event-info-btn"
                 :class="{ 'disabled-btn': !canOpenDetail }"
                 :disabled="!canOpenDetail"
@@ -177,7 +179,7 @@ const {
                 @mouseleave="onBtnHover($event, false)"
                 @click.stop="openEventDetail"
               >
-                <span class="emoji info-icon">ℹ️</span>
+                <PVIcon name="info" :size="16" class="info-icon" />
               </button>
             </PVTooltip>
           </div>
@@ -235,7 +237,7 @@ const {
         <!-- Other Unmatched Awards Block -->
         <div v-if="unmatchedAwards.length > 0" class="category-podium-block other-awards-block">
           <div class="category-block-header pixelated">
-            <span class="emoji cat-icon">🎁</span>
+            <PVIcon name="gift" :size="16" class="cat-icon" />
             <span class="cat-name">OTRAS RECOMPENSAS GANADAS</span>
           </div>
 

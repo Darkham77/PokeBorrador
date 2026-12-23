@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, computed } from 'vue';
 
+import PVIcon from '@/components/common/PVIcon.vue';
 import PokemonTypeTag from '@/components/shared/PokemonTypeTag.vue';
 import { toPokemonType } from '@/data/battle/types';
 import { GAME_TMS, TM_COMPAT_SETS } from '@/data/pokemon/pokedex';
@@ -46,7 +47,7 @@ const tms = computed(() => {
   <div class="tab-pane tms-pane">
     <div class="tm-controls">
       <div class="search-box">
-        <span class="emoji">🔍</span>
+        <PVIcon name="search" :size="16" />
         <input
           id="pokemon-tms-tab-input-tmsearchquery"
           v-model="tmSearchQuery"

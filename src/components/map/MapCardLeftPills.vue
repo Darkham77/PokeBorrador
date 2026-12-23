@@ -7,6 +7,7 @@
 
 import { computed } from 'vue';
 
+import PVIcon from '@/components/common/PVIcon.vue';
 import PVTooltip from '@/components/common/PVTooltip.vue';
 import type { MapLocation } from '@/types/pokemon/encounters';
 import type { DominanceInfo } from '@/types/system/stores';
@@ -37,7 +38,7 @@ const isFast = computed(() => props.isFastMode ?? props.isPerformanceMode ?? fal
       position="top"
     >
       <div :class="['interactive-pill fishing-pill map-pill', { 'is-low-power': isLowPower }]">
-        <span class="emoji pill-icon">🎣</span>
+        <PVIcon name="fishing" :size="16" class="pill-icon" />
       </div>
     </PVTooltip>
 
@@ -50,7 +51,7 @@ const isFast = computed(() => props.isFastMode ?? props.isPerformanceMode ?? fal
       position="top"
     >
       <div :class="['interactive-pill archaeology-pill map-pill', { 'is-low-power': isLowPower }]">
-        <span class="emoji pill-icon">⛏️</span>
+        <PVIcon name="fossil" :size="16" class="pill-icon" />
       </div>
     </PVTooltip>
 
@@ -63,9 +64,11 @@ const isFast = computed(() => props.isFastMode ?? props.isPerformanceMode ?? fal
       position="top"
     >
       <div class="pill-content">
-        <span class="emoji faction-emoji">
-          {{ dominance.winner === 'union' ? '⭐' : '✊' }}
-        </span>
+        <PVIcon
+          :name="dominance.winner === 'union' ? 'faction_union' : 'faction_poder'"
+          :size="16"
+          class="faction-emoji"
+        />
       </div>
     </PVTooltip>
 
@@ -79,7 +82,7 @@ const isFast = computed(() => props.isFastMode ?? props.isPerformanceMode ?? fal
     >
       <div class="crown-glow-wrapper">
         <div v-if="!isLowPower" class="crown-shine-aura" />
-        <span class="emoji pill-content icon">👑</span>
+        <PVIcon name="crown" :size="16" class="pill-content icon" />
       </div>
     </PVTooltip>
   </div>

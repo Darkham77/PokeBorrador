@@ -5,6 +5,7 @@
  * Sidebar for adventure test simulator: HMs, bike, team passives, field moves, cheats, and logs.
  */
 
+import PVIcon from '@/components/common/PVIcon.vue';
 import {
   ADVENTURE_MO_TYPES,
   type AdventureMoType
@@ -106,7 +107,7 @@ const emit = defineEmits<{
           "
         >
           <span style="color: var(--emerald); font-weight: bold"
-            ><span class="emoji">🌟</span> {{ passive.label }}</span
+            ><PVIcon name="shiny" :size="16" /> {{ passive.label }}</span
           >
           <span style="color: var(--slate-300); font-size: var(--font-6)">{{ passive.desc }}</span>
         </div>
@@ -186,7 +187,7 @@ const emit = defineEmits<{
         "
         @click="emit('cancel-travel')"
       >
-        Cancelar Viaje <span class="emoji">🛑</span>
+        Cancelar Viaje <PVIcon name="blocked" :size="16" />
       </button>
     </div>
   </div>

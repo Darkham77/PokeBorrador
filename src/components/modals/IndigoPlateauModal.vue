@@ -3,6 +3,7 @@ import { storeToRefs } from 'pinia';
 import { computed } from 'vue';
 
 import BaseModal from '@/components/common/BaseModal.vue';
+import PVIcon from '@/components/common/PVIcon.vue';
 import {
   LEAGUE_FIRST_CLEAR_BC,
   LEAGUE_FIRST_CLEAR_MONEY,
@@ -100,17 +101,17 @@ const openShop = (): void => {
           class="hub-btn"
           @click="leagueStore.healTeamAtLobby"
         >
-          <span class="emoji">💖</span>
+          <PVIcon name="potion" :size="16" />
           <span>Enfermera Joy</span>
         </button>
 
         <button id="league-shop-btn" type="button" class="hub-btn" @click="openShop">
-          <span class="emoji">🏪</span>
+          <PVIcon name="shop" :size="16" />
           <span>Tienda de Liga</span>
         </button>
 
         <button id="league-hof-btn" type="button" class="hub-btn" @click="openHallOfFame">
-          <span class="emoji">🏛️</span>
+          <PVIcon name="crown" :size="16" />
           <span>Salón de la Fama</span>
         </button>
 
@@ -121,7 +122,7 @@ const openShop = (): void => {
           :disabled="!isEligibleForLeague"
           @click="leagueStore.startLeagueRun()"
         >
-          <span class="emoji">⚔️</span>
+          <PVIcon name="battle" :size="16" />
           <span>{{ hasChampionTitle ? 'Revancha Liga' : 'Desafiar Liga' }}</span>
         </button>
       </div>

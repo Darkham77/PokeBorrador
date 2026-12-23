@@ -5,6 +5,7 @@ import {
   requireMapRouteId,
   type MapRouteId
 } from '@/data/world/map-assets';
+import { MAPS_BY_ROUTE_ID } from '@/data/world/maps';
 import { getAssetUrl, ASSET_TYPES } from '@/logic/services/assetService';
 
 const CYCLE_SUFFIXES = {
@@ -45,24 +46,34 @@ export function useBattleBackground(): {
   getBackgroundUrl: (
     locationId: BattleBackgroundLocationId,
     cycle?: string,
-    _isFishing?: boolean
+    isWater?: boolean
   ) => { url: string; isBakedIn: boolean };
 } {
   /**
    * Returns the asset URL for a given location and time of day.
+   * Uses the pure open-water background whenever fishing or surfing.
    * @param {BattleBackgroundLocationId} locationId
    * @param {string} cycle - morning | day | dusk | night
-   * @param {boolean} _isFishing - Unused (same as normal battle background)
+   * @param {boolean} isWater - True for fishing/surf encounters regardless of route/city
    * @returns {{ url: string, isBakedIn: boolean }}
    */
   function getBackgroundUrl(
     locationId: BattleBackgroundLocationId,
     cycle = 'day',
-    _isFishing = false
+    isWater = false
   ): { url: string; isBakedIn: boolean } {
-    const baseName = MAP_ROUTE_MAPPING[requireMapRouteId(locationId)];
-
+    const resolvedLocationId = requireMapRouteId(locationId);
     const suffix = CYCLE_SUFFIXES[requireBattleBackgroundCycle(cycle.toLowerCase())]; // text-ok: UI text display localization string
+    const mappedBaseName = MAP_ROUTE_MAPPING[resolvedLocationId];
+    const hasCustomBase =
+      !isWater &&
+      (isBattleMapAssetId(`${mappedBaseName}${suffix}`) ||
+        isBattleMapAssetId(`${mappedBaseName}_dia`) ||
+        isBattleMapAssetId(mappedBaseName));
+    const baseName =
+      isWater || (!hasCustomBase && Boolean(MAPS_BY_ROUTE_ID[resolvedLocationId]?.fishing))
+        ? 'agua'
+        : mappedBaseName;
 
     let fileName = `${baseName}${suffix}`;
     let isBakedIn: boolean;

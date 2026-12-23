@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref } from 'vue';
 
+import PVIcon from '@/components/common/PVIcon.vue';
 import { useGameStore } from '@/stores/game';
 import { useLivePvPStore } from '@/stores/livePvP';
 import { useUIStore } from '@/stores/ui';
@@ -55,7 +56,7 @@ async function handleWatch(): Promise<void> {
 <template>
   <div class="chat-battle-code-badge">
     <div class="badge-code-info">
-      <span class="swords-icon emoji">⚔️</span>
+      <PVIcon name="battle" :size="16" class="swords-icon" />
       <span class="code-text">{{ props.battleCode }}</span>
     </div>
     <button

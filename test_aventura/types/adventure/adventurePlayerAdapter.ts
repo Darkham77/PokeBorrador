@@ -49,6 +49,7 @@ export interface AdventurePlayerAdapter {
   readonly badgeCount: Readonly<Ref<number>> | ComputedRef<number>;
   readonly keyItems: Readonly<Ref<ReadonlySet<RouteGateKeyItemId>>>;
   readonly storyFlags: Readonly<Ref<ReadonlySet<RouteGateStoryFlagId>>>;
+  readonly isDebugFlyEnabled?: Readonly<Ref<boolean>> | ComputedRef<boolean>;
 
   setInventoryFlag(hm: AdventureHmId, enabled: boolean): void;
   setAllInventoryFlags(next: AdventureInventoryState): void;
@@ -63,6 +64,18 @@ export interface AdventurePlayerAdapter {
   onExploreZone(node: AdventureWorldNode): void | Promise<void>;
   onWildHuntEncounter(event: WildHuntEncounterEvent): void | Promise<void>;
   onBuildingInteract(event: BuildingInteractionEvent): void | Promise<void>;
+  onGateObstacleClick?(
+    obstacle: {
+      readonly baseEdgeId: DisplayText;
+      readonly reason: DisplayText;
+    },
+    context: {
+      readonly currentNodeId: DisplayText;
+      readonly isMoving: boolean;
+    }
+  ): boolean | string;
+  getNodeEntryBlockReason?(nodeId: DisplayText): string | null;
+  beforeEnterNode?(nodeId: DisplayText): boolean;
 }
 
 export interface SandboxAdventureAdapterOptions {

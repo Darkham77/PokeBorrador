@@ -33,7 +33,8 @@ export interface LearnItem {
 
 export const useUIStore = defineStore('ui', () => {
   const libraryTab = ref('gimnasios');
-  const activeTab = ref('home');
+  const initialUseLegacyHud = safeStorage.getItem('use-legacy-hud') === 'true';
+  const activeTab = ref(initialUseLegacyHud ? 'home' : 'map');
   const notificationStore = useNotificationStore();
 
   // Notifications
@@ -94,7 +95,7 @@ export const useUIStore = defineStore('ui', () => {
   }
 
   // Legacy HUD toggle (default false = new full-screen Kanto MMO HUD from hud_mockup.html)
-  const useLegacyHud = ref<boolean>(safeStorage.getItem('use-legacy-hud') === 'true');
+  const useLegacyHud = ref<boolean>(initialUseLegacyHud);
   function setUseLegacyHud(val: boolean): void {
     useLegacyHud.value = val;
     safeStorage.setItem('use-legacy-hud', val ? 'true' : 'false');

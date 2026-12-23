@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PVIcon from '@/components/common/PVIcon.vue';
 import { formatCurrency } from '@/logic/utils/formatters';
 
 interface Props {
@@ -12,7 +13,7 @@ defineProps<Props>();
 <template>
   <div class="bm-modal-header">
     <div class="bm-title-group">
-      <span class="emoji title-icon">🚀</span>
+      <PVIcon name="rocket" :size="16" class="title-icon" />
       <div class="title-text-wrap">
         <span class="main-title">
           MERCADO NEGRO

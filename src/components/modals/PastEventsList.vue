@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PVIcon from '@/components/common/PVIcon.vue';
 import { useEventStore } from '@/stores/events';
 import type { PastEventHistoryItem } from '@/types/system/stores';
 
@@ -22,7 +23,7 @@ const handleClaim = async (awardId: string): Promise<void> => {
   <div id="past-events-history-section" class="past-events-section">
     <div class="section-header">
       <div class="section-title-wrap">
-        <span class="emoji section-icon">📜</span>
+        <PVIcon name="scroll" :size="16" class="section-icon" />
         <h3 class="section-title">ÚLTIMOS CONCURSOS Y GANADORES</h3>
       </div>
       <span class="section-subtitle">Últimos 20 eventos con recompensa</span>

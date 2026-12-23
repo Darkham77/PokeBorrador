@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref } from 'vue';
 
+import PVIcon from '@/components/common/PVIcon.vue';
 import {
   simulatePastEventAndMissionsReward,
   clearDebugSimulatedRewards
@@ -140,7 +141,7 @@ function triggerSampleError(): void {
           >
             <template v-if="isSimulatingRewards"> SIMULANDO... </template>
             <template v-else>
-              <span class="emoji">🎯</span> SIMULAR RECOMPENSAS COMPLETAS
+              <PVIcon name="target" :size="16" /> SIMULAR RECOMPENSAS COMPLETAS
             </template>
           </button>
         </PVTooltip>

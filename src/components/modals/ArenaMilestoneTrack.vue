@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PVIcon from '@/components/common/PVIcon.vue';
 const MILESTONE_CARD_ENTER_X_PX = 4;
 const MILESTONE_SPRITE_ENTER_Y_PX = -4;
 const MILESTONE_SPRITE_ENTER_SCALE = 1.2;
@@ -235,7 +236,7 @@ function handlePillLeave(e: MouseEvent): void {
           <span class="emoji">✓</span> RECLAMADO
         </span>
         <span v-else class="locked-pill text-outline">
-          <span class="emoji">🔒</span> BLOQUEADO
+          <PVIcon name="lock" :size="16" /> BLOQUEADO
         </span>
       </div>
     </div>

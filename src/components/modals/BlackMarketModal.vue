@@ -3,6 +3,7 @@ import { gsap } from 'gsap';
 import { computed, ref, watch, nextTick } from 'vue';
 
 import BaseModal from '@/components/common/BaseModal.vue';
+import PVIcon from '@/components/common/PVIcon.vue';
 import { isItemId, type ItemId } from '@/data/inventory/items';
 import { PLAYER_CLASSES } from '@/data/player/playerClasses';
 import {
@@ -118,7 +119,7 @@ const close = (): void => {
     <div class="bm-modal-body custom-scrollbar">
       <!-- Unauthorized State -->
       <div v-if="!isAuthorized" class="bm-unauthorized-box">
-        <span class="emoji lock-icon">🔒</span>
+        <PVIcon name="lock" :size="16" class="lock-icon" />
         <h3>ACCESO RESTRINGIDO</h3>
         <p>
           Solo los miembros del Team Rocket de nivel 10 o superior tienen autorización para negociar

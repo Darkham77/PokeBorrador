@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 
+import PVIcon from '@/components/common/PVIcon.vue';
 import { getItemById } from '@/data/inventory/items';
 import type { Gym } from '@/data/world/gyms';
 import {
@@ -94,7 +95,7 @@ const tmRewardText = computed(() => {
         <div class="reward-extras">
           <template v-if="!isDifficultyDefeated">
             <span class="reward-pill exp"
-              ><span class="emoji">✨</span> {{ estimatedRewards.exp }} XP (Bono 1ª vez)</span
+              ><PVIcon name="shiny" :size="16" /> {{ estimatedRewards.exp }} XP (Bono 1ª vez)</span
             >
             <span class="reward-pill money">₽ {{ estimatedRewards.money }} (Bono 1ª vez)</span>
           </template>
@@ -103,7 +104,7 @@ const tmRewardText = computed(() => {
               class="reward-pill exp claimed"
               title="Bono ya reclamado. Solo recompensa estándar de combate."
             >
-              <s><span class="emoji">✨</span> {{ estimatedRewards.exp }} XP</s> (Reclamado)
+              <s><PVIcon name="shiny" :size="16" /> {{ estimatedRewards.exp }} XP</s> (Reclamado)
             </span>
             <span
               class="reward-pill money claimed"

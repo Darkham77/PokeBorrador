@@ -7,8 +7,6 @@
  * - Automatic release of expired `onDefense` flags when the week rotates.
  */
 
-import type { Pokemon } from '@/types/pokemon/pokemon';
-
 export const WAR_DEFENDER_SLOT_THRESHOLDS = [75, 225, 450] as const;
 export const WAR_COINS_PER_DEFENSE_WIN = 10 as const;
 export const MAX_WEEKLY_DEFENSE_WAR_COINS = 100 as const;
@@ -36,28 +34,4 @@ export function getAllowedDefenderSlots(weeklyMapContributionPts: number): Defen
 export function calculateDefenseWarCoinsReward(totalDefenseWins: number): number {
   const wins = Math.max(0, Math.floor(totalDefenseWins));
   return Math.min(MAX_WEEKLY_DEFENSE_WAR_COINS, wins * WAR_COINS_PER_DEFENSE_WIN);
-}
-
-/**
- * Releases `onDefense` flags from all Pokémon when a war week finishes.
- * Returns the count of released Pokémon.
- */
-export function releaseExpiredWarDefenders(
-  team: readonly (Pokemon | null)[],
-  box: readonly (Pokemon | null)[]
-): number {
-  let released = 0;
-  for (const p of team) {
-    if (p && p.onDefense) {
-      p.onDefense = false;
-      released++;
-    }
-  }
-  for (const p of box) {
-    if (p && p.onDefense) {
-      p.onDefense = false;
-      released++;
-    }
-  }
-  return released;
 }

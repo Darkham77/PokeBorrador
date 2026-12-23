@@ -2,6 +2,7 @@
 import { useResizeObserver } from '@vueuse/core';
 import { computed, onMounted, nextTick, watch, useTemplateRef } from 'vue';
 
+import PVIcon from '@/components/common/PVIcon.vue';
 import PVTooltip from '@/components/common/PVTooltip.vue';
 import { formatCurrency } from '@/logic/utils/formatters';
 import { useGameStore } from '@/stores/game';
@@ -137,7 +138,7 @@ onMounted(async () => {
         tabindex="0"
         @click.stop="modalStore.open('WarShop')"
       >
-        <span class="emoji war-icon">⚔️</span>
+        <PVIcon name="battle" :size="16" class="war-icon" />
         <span id="hud-war-coins" ref="warRef" class="pill-value">{{
           formatCurrency(warCoins)
         }}</span>

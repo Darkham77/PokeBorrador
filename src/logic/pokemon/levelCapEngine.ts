@@ -1,169 +1,167 @@
 /**
  * src/logic/pokemon/levelCapEngine.ts
  *
- * Pure domain logic for the Regional Hard Level Cap by Badges + banked EXP (`bankedExp`).
- * Replaces RNG disobedience with deterministic cap enforcement and automatic release
- * when the player earns a new gym badge.
+ * Pure domain logic for badge-based Pokémon obedience caps and Gen V–IX style
+ * turn disobedience (+10% per level above cap, no EXP banking or hard level cap).
  */
-
-import { getExpNeededPure } from '@/logic/pokemon/statsMath';
-import type { Pokemon } from '@/types/pokemon/pokemon';
 
 const REGION_IDS = ['kanto', 'johto', 'hoenn'] as const;
 export type RegionId = (typeof REGION_IDS)[number];
 
-const DEFAULT_BADGE_CAPS = [20, 25, 30, 35, 45, 55, 65, 70, 75] as const;
+/** Canonical obedience caps by badge count (0..8). SSoT for code and manuals. */
+export const CANONICAL_BADGE_OBEDIENCE_CAPS = [20, 30, 40, 50, 60, 70, 80, 90, 100] as const;
 
-const REGIONAL_LEVEL_CAPS: Readonly<Record<RegionId, readonly number[]>> = Object.freeze({
-  kanto: DEFAULT_BADGE_CAPS,
-  johto: DEFAULT_BADGE_CAPS,
-  hoenn: DEFAULT_BADGE_CAPS
+const DISOBEDIENCE_CHANCE_PER_LEVEL = 0.1 as const;
+const DISOBEDIENCE_SLEEP_THRESHOLD = 0.15 as const;
+const DISOBEDIENCE_CONFUSION_THRESHOLD = 0.3 as const; // [0.15, 0.30) => 15%
+
+export const LOAFING_BEHAVIORS = [
+  'loaf_around',
+  'turned_away',
+  'wont_obey',
+  'pretended_not_to_notice'
+] as const;
+export type LoafingBehavior = (typeof LOAFING_BEHAVIORS)[number];
+
+const OBEDIENCE_DISOBEY_BEHAVIORS = [
+  ...LOAFING_BEHAVIORS,
+  'fell_asleep',
+  'hurt_self_in_confusion',
+  'stayed_asleep'
+] as const;
+export type ObedienceDisobeyBehavior = (typeof OBEDIENCE_DISOBEY_BEHAVIORS)[number];
+
+export type ObedienceEvaluation =
+  | { readonly status: 'obey'; readonly chance: number }
+  | {
+      readonly status: 'disobey';
+      readonly chance: number;
+      readonly behavior: ObedienceDisobeyBehavior;
+      readonly message: string;
+    };
+
+const REGIONAL_OBEDIENCE_CAPS: Readonly<Record<RegionId, readonly number[]>> = Object.freeze({
+  kanto: CANONICAL_BADGE_OBEDIENCE_CAPS,
+  johto: CANONICAL_BADGE_OBEDIENCE_CAPS,
+  hoenn: CANONICAL_BADGE_OBEDIENCE_CAPS
 });
 
-export type PokemonWithBankedExp = Pokemon & { bankedExp?: number };
-
-export interface ExpApplicationResult {
-  readonly levelsGained: number;
-  readonly newLevel: number;
-  readonly bankedAdded: number;
-  readonly hitCap: boolean;
-}
-
-export interface LevelUpSummary {
-  readonly uid: string;
-  readonly name: string;
-  readonly oldLevel: number;
-  readonly newLevel: number;
-  readonly remainingBankedExp: number;
-}
-
-export interface RegionTravelValidation {
-  readonly allowed: boolean;
-  readonly maxAllowedLevel: number;
-  readonly overleveledNames: string[];
-}
+const LOAFING_MESSAGES: Readonly<Record<LoafingBehavior, (name: string) => string>> = Object.freeze(
+  {
+    loaf_around: (name) => `¡${name} está holgazaneando!`,
+    turned_away: (name) => `¡${name} se dio la vuelta!`,
+    wont_obey: (name) => `¡${name} no quiere obedecer!`,
+    pretended_not_to_notice: (name) => `¡${name} fingió no darse cuenta!`
+  }
+);
 
 /**
- * Returns the strict maximum level allowed for a region given its local badge count.
- * `hasChampionTitle` is reserved for the Pokémon League expansion (Exp 02).
+ * Returns the maximum level at which a Pokémon obeys unconditionally for the given badge count.
+ * Validates finite `regionBadges`, floors fractional values, and clamps to `[0, 8]`.
  */
-export function getRegionalLevelCap(
-  regionId: RegionId,
-  regionBadges: number,
-  hasChampionTitle = false
-): number {
-  if (hasChampionTitle) return 100;
-  const table = REGIONAL_LEVEL_CAPS[regionId] ?? DEFAULT_BADGE_CAPS;
+export function getRegionalLevelCap(regionId: RegionId, regionBadges: number): number {
+  if (!Number.isFinite(regionBadges)) {
+    throw new Error(`[ObedienceEngine] Invalid regionBadges: ${String(regionBadges)}`);
+  }
+  const table = REGIONAL_OBEDIENCE_CAPS[regionId];
   const idx = Math.max(0, Math.min(table.length - 1, Math.floor(regionBadges)));
   return table[idx] ?? 100;
 }
 
 /**
- * Applies EXP to a Pokémon while respecting the strict regional level cap.
- * Any EXP earned at or above `levelCap` is stored in `pokemon.bankedExp`.
+ * Pure probability calculation: `clamp((pokemonLevel - obedienceCap) * 0.10, 0, 1)`.
+ * Throws if `pokemonLevel <= 0` or either input is non-finite.
  */
-export function applyExpWithLevelCap(
-  pokemon: PokemonWithBankedExp,
-  expGain: number,
-  levelCap: number
-): ExpApplicationResult {
-  const safeGain = Math.max(0, Math.floor(expGain));
-  if (safeGain === 0) {
+export function getDisobedienceChance(pokemonLevel: number, obedienceCap: number): number {
+  if (!Number.isFinite(pokemonLevel) || pokemonLevel <= 0) {
+    throw new Error(`[ObedienceEngine] Invalid pokemonLevel: ${String(pokemonLevel)}`);
+  }
+  if (!Number.isFinite(obedienceCap) || obedienceCap < 0) {
+    throw new Error(`[ObedienceEngine] Invalid obedienceCap: ${String(obedienceCap)}`);
+  }
+  if (pokemonLevel <= obedienceCap) return 0;
+  return Math.min(1, Math.max(0, (pokemonLevel - obedienceCap) * DISOBEDIENCE_CHANCE_PER_LEVEL));
+}
+
+/**
+ * Pure SSoT selector for localized loafing messages (reused on sleep immunity/status fallback).
+ */
+export function getLoafingMessage(
+  pokemonName: string,
+  loafVariantRoll: number
+): { readonly behavior: LoafingBehavior; readonly message: string } {
+  const safeRoll = Math.min(0.9999999, Math.max(0, loafVariantRoll));
+  const idx = Math.floor(safeRoll * LOAFING_BEHAVIORS.length);
+  const behavior = LOAFING_BEHAVIORS[idx] ?? 'loaf_around';
+  return { behavior, message: LOAFING_MESSAGES[behavior](pokemonName) };
+}
+
+/**
+ * Deterministic obedience evaluation using lazy roll callbacks (backed by `battle.prng.random()`).
+ *
+ * Roll consumption contract:
+ * - `level <= cap || cap >= 100`: 0 rolls
+ * - `obeys === true`: 1 roll (primary check)
+ * - `isSleepingUsingSleepMove && disobeys`: 1 roll -> `stayed_asleep`
+ * - `fell_asleep` / `hurt_self_in_confusion`: 2 rolls (primary + behavior)
+ * - loafing variants: 3 rolls (primary + behavior + loafVariant)
+ */
+export function evaluateObedience(params: {
+  readonly pokemonName: string;
+  readonly pokemonLevel: number;
+  readonly obedienceCap: number;
+  readonly isSleepingUsingSleepMove: boolean;
+  readonly nextRoll: () => number;
+}): ObedienceEvaluation {
+  const { pokemonName, pokemonLevel, obedienceCap, isSleepingUsingSleepMove, nextRoll } = params;
+
+  if (obedienceCap >= 100) {
+    return { status: 'obey', chance: 0 };
+  }
+
+  const chance = getDisobedienceChance(pokemonLevel, obedienceCap);
+  if (chance <= 0) {
+    return { status: 'obey', chance: 0 };
+  }
+
+  const primaryRoll = nextRoll();
+  if (primaryRoll >= chance) {
+    return { status: 'obey', chance };
+  }
+
+  if (isSleepingUsingSleepMove) {
     return {
-      levelsGained: 0,
-      newLevel: pokemon.level,
-      bankedAdded: 0,
-      hitCap: pokemon.level >= levelCap
+      status: 'disobey',
+      chance,
+      behavior: 'stayed_asleep',
+      message: `¡${pokemonName} ignoró las órdenes y siguió durmiendo!`
     };
   }
 
-  if (pokemon.level >= levelCap) {
-    pokemon.bankedExp = (pokemon.bankedExp ?? 0) + safeGain;
-    return { levelsGained: 0, newLevel: pokemon.level, bankedAdded: safeGain, hitCap: true };
+  const behaviorRoll = nextRoll();
+  if (behaviorRoll < DISOBEDIENCE_SLEEP_THRESHOLD) {
+    return {
+      status: 'disobey',
+      chance,
+      behavior: 'fell_asleep',
+      message: `¡${pokemonName} se puso a dormir!`
+    };
   }
 
-  let remaining = safeGain;
-  let levelsGained = 0;
-  let curExp = pokemon.exp ?? 0;
-
-  while (remaining > 0 && pokemon.level < levelCap) {
-    const needed = pokemon.expNeeded || getExpNeededPure(pokemon.level) || 100;
-    const toNext = Math.max(1, needed - curExp);
-    if (remaining >= toNext) {
-      remaining -= toNext;
-      pokemon.level += 1;
-      levelsGained += 1;
-      curExp = 0;
-      pokemon.expNeeded = getExpNeededPure(pokemon.level) || needed;
-    } else {
-      curExp += remaining;
-      remaining = 0;
-    }
+  if (behaviorRoll < DISOBEDIENCE_CONFUSION_THRESHOLD) {
+    return {
+      status: 'disobey',
+      chance,
+      behavior: 'hurt_self_in_confusion',
+      message: `¡${pokemonName} no obedece! ¡Está tan confuso que se hirió a sí mismo!`
+    };
   }
 
-  pokemon.exp = curExp;
-  let bankedAdded = 0;
-  if (remaining > 0 && pokemon.level >= levelCap) {
-    pokemon.bankedExp = (pokemon.bankedExp ?? 0) + remaining;
-    bankedAdded = remaining;
-  }
-
+  const loafing = getLoafingMessage(pokemonName, nextRoll());
   return {
-    levelsGained,
-    newLevel: pokemon.level,
-    bankedAdded,
-    hitCap: pokemon.level >= levelCap
-  };
-}
-
-/**
- * Automatically applies stored `bankedExp` across team and box Pokémon when a new badge raises the cap.
- */
-export function releaseBankedExpForNewCap(
-  teamAndBox: readonly (PokemonWithBankedExp | null)[],
-  newLevelCap: number
-): LevelUpSummary[] {
-  const summaries: LevelUpSummary[] = [];
-
-  for (const poke of teamAndBox) {
-    if (!poke) continue;
-    const banked = poke.bankedExp ?? 0;
-    if (banked <= 0 || poke.level >= newLevelCap) continue;
-
-    const oldLevel = poke.level;
-    poke.bankedExp = 0;
-    applyExpWithLevelCap(poke, banked, newLevelCap);
-
-    if (poke.level > oldLevel) {
-      summaries.push({
-        uid: poke.uid,
-        name: poke.name,
-        oldLevel,
-        newLevel: poke.level,
-        remainingBankedExp: poke.bankedExp ?? 0
-      });
-    }
-  }
-
-  return summaries;
-}
-
-/**
- * Validates whether a player's active team is eligible to travel to a region with the given badge count.
- */
-export function validateRegionTravelTeam(
-  team: readonly (Pokemon | null)[],
-  targetRegionId: RegionId,
-  targetRegionBadges: number
-): RegionTravelValidation {
-  const maxAllowedLevel = getRegionalLevelCap(targetRegionId, targetRegionBadges);
-  const overleveledNames = team
-    .filter((p): p is Pokemon => p !== null && p.level > maxAllowedLevel)
-    .map((p) => p.name);
-
-  return {
-    allowed: overleveledNames.length === 0,
-    maxAllowedLevel,
-    overleveledNames
+    status: 'disobey',
+    chance,
+    behavior: loafing.behavior,
+    message: loafing.message
   };
 }

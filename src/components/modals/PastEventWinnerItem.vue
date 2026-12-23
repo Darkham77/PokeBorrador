@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 
+import PVIcon from '@/components/common/PVIcon.vue';
 import PVTooltip from '@/components/common/PVTooltip.vue';
 import TrainerAvatar from '@/components/profile/TrainerAvatar.vue';
 import type { PokemonSpeciesId } from '@/data/pokemon/pokedex';
@@ -185,13 +186,13 @@ const fallbackPokeName = computed(
                 height="96"
               />
               <span class="entry-poke" :class="{ shiny: isShiny }">
-                <span v-if="isShiny" class="emoji">✨</span> {{ pokemonDisplayName }}
+                <PVIcon v-if="isShiny" name="shiny" :size="16" /> {{ pokemonDisplayName }}
               </span>
             </div>
           </PVTooltip>
 
           <span v-else-if="winner.entry_data?.name" class="entry-poke" :class="{ shiny: isShiny }">
-            <span v-if="isShiny" class="emoji">✨</span> {{ fallbackPokeName }}
+            <PVIcon v-if="isShiny" name="shiny" :size="16" /> {{ fallbackPokeName }}
           </span>
         </div>
 

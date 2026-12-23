@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 
+import PVIcon from '@/components/common/PVIcon.vue';
 import type { ArchaeologyRewardData } from '@/composables/modals/useRouteSpawnsArchaeology';
 import type { PokemonSpeciesId } from '@/data/pokemon/pokedex';
 import type { RouteSpawnMappedItem } from '@/logic/utils/routeSpawnHelpers';
@@ -76,7 +77,7 @@ defineEmits<(e: 'select-pokemon', id: PokemonSpeciesId, isSeen: boolean) => void
         <template v-if="mode === 'npc'">(PROBABILIDAD: VARIABLE)</template>
         <template v-else>
           (PROBABILIDAD: {{ probability }}%<template v-if="eventMultiplier && eventMultiplier > 1">
-            · <span class="emoji">✨</span> EVENTO x{{ eventMultiplier }}</template
+            · <PVIcon name="shiny" :size="16" /> EVENTO x{{ eventMultiplier }}</template
           >)
         </template>
       </span>

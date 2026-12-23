@@ -5,6 +5,7 @@
  * Modular award banner for past event category awards and unmatched prizes.
  */
 
+import PVIcon from '@/components/common/PVIcon.vue';
 import RewardPillsGroup from '@/components/shared/RewardPillsGroup.vue';
 import type { PendingAward } from '@/types/system/stores.ts';
 
@@ -27,7 +28,9 @@ const emit = defineEmits<{
 <template>
   <div class="category-user-award">
     <div class="user-award-left">
-      <span class="user-award-label pixelated"> <span class="emoji">🎁</span> {{ label }} </span>
+      <span class="user-award-label pixelated">
+        <PVIcon name="gift" :size="16" /> {{ label }}
+      </span>
       <div class="award-pills-wrap">
         <RewardPillsGroup :prize="prize" />
       </div>
@@ -43,7 +46,7 @@ const emit = defineEmits<{
           @mouseleave="emit('hover', $event, false)"
           @click.stop="emit('claim', award.id)"
         >
-          <span class="emoji">🎁</span> EN INICIO
+          <PVIcon name="gift" :size="16" /> EN INICIO
         </button>
         <button
           :id="`discard-cat-award-btn-${award.id}`"
@@ -53,10 +56,10 @@ const emit = defineEmits<{
           @mouseleave="emit('discardHover', $event, false)"
           @click.stop="emit('discard', award.id, categoryName)"
         >
-          <span class="emoji">🗑️</span> DESCARTAR
+          <PVIcon name="trash" :size="16" /> DESCARTAR
         </button>
       </template>
-      <div v-else class="claimed-badge mini"><span class="emoji">✓</span> RECLAMADA</div>
+      <div v-else class="claimed-badge mini"><PVIcon name="check" :size="16" /> RECLAMADA</div>
     </div>
   </div>
 </template>

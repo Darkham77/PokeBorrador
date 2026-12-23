@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 
+import PVIcon from '@/components/common/PVIcon.vue';
 import SortControls from '@/components/common/SortControls.vue';
 import type { SortOrder, ItemSortKey } from '@/types/system/game';
 
@@ -44,7 +45,7 @@ const localSortOrder = computed({
 <template>
   <div class="shop-search-wrapper">
     <div class="search-input-container">
-      <span class="emoji search-icon">🔍</span>
+      <PVIcon name="search" :size="16" class="search-icon" />
       <input
         id="shop-search-controls-input-localsearch"
         v-model="localSearch"

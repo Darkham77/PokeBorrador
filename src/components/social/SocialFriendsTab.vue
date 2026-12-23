@@ -3,6 +3,7 @@ import type { DisplayText } from '@francogp/auditor';
 import { gsap } from 'gsap';
 import { computed, onMounted, ref, watch, nextTick } from 'vue';
 
+import PVIcon from '@/components/common/PVIcon.vue';
 import PVTooltip from '@/components/common/PVTooltip.vue';
 import { useModalStore } from '@/stores/modals';
 import { useChatStore } from '@/stores/social/chat';
@@ -105,7 +106,7 @@ defineEmits<(e: 'search-tab') => void>();
 <template>
   <div class="social-tab-content">
     <div v-if="socialStore.friends.length === 0" class="empty-state">
-      <div class="icon emoji">👥</div>
+      <PVIcon name="users" :size="32" class="icon" />
       <p>Aún no tenés amigos agregados.</p>
       <button
         id="social-friends-tab-btn-buscar-entrenadores"
@@ -138,7 +139,7 @@ defineEmits<(e: 'search-tab') => void>();
                 :disabled="isChatActive(friend.id)"
                 @click.stop="openChat(friend)"
               >
-                <span class="emoji">💬</span>
+                <PVIcon name="chat" :size="16" />
                 <span v-if="getUnreadCount(friend.id) > 0" class="hud-notification-badge">{{
                   getUnreadCount(friend.id)
                 }}</span>
@@ -147,7 +148,7 @@ defineEmits<(e: 'search-tab') => void>();
 
             <PVTooltip title="INTERCAMBIO" description="Solicitar comercio Pokémon." position="top">
               <button v-gsap-hover class="action-btn trade" @click.stop="openTrade(friend)">
-                <span class="emoji">🔄</span>
+                <PVIcon name="refresh" :size="16" />
               </button>
             </PVTooltip>
 
@@ -166,7 +167,7 @@ defineEmits<(e: 'search-tab') => void>();
                 :disabled="!friend.isOnline"
                 @click.stop="openPvPChallenge(friend)"
               >
-                <span class="emoji">⚔️</span>
+                <PVIcon name="battle" :size="16" />
               </button>
             </PVTooltip>
 

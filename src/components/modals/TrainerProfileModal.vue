@@ -3,6 +3,7 @@ import { gsap } from 'gsap';
 import { watch, nextTick, computed } from 'vue';
 
 import BaseModal from '@/components/common/BaseModal.vue';
+import PVIcon from '@/components/common/PVIcon.vue';
 import ProfileAchievementsGrid from '@/components/profile/ProfileAchievementsGrid.vue';
 import ProfileBadgesCard from '@/components/profile/ProfileBadgesCard.vue';
 import ProfileEventStatsCard from '@/components/profile/ProfileEventStatsCard.vue';
@@ -210,7 +211,7 @@ const factionAssetUrl = computed(() => {
 
       <!-- Error State -->
       <div v-else-if="error" class="error-state">
-        <span class="emoji error-icon">⚠️</span>
+        <PVIcon name="warning" :size="16" class="error-icon" />
         <span class="error-message">{{ error }}</span>
         <button id="trainer-profile-modal-btn-reintentar" class="retry-btn" @click="fetchData">
           REINTENTAR

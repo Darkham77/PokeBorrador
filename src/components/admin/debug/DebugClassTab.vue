@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, computed } from 'vue';
 
+import PVIcon from '@/components/common/PVIcon.vue';
 import { useDebugStore } from '@/stores/debug';
 import { useGameStore } from '@/stores/game';
 
@@ -78,7 +79,7 @@ function toggleFastRanked(): void {
             class="btn-vicio-danger btn-vicio-sm"
             @click.stop="clearClassCooldowns"
           >
-            <span class="emoji">⚡</span> ELIMINAR COOLDOWNS
+            <PVIcon name="bolt" :size="16" /> ELIMINAR COOLDOWNS
           </button>
         </PVTooltip>
       </div>

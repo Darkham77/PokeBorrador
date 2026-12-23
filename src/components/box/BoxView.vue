@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue';
 
+import PVIcon from '@/components/common/PVIcon.vue';
 import { useBoxFilters } from '@/composables/pokemon/useBoxFilters';
 import { isEditableHotkeyTarget } from '@/composables/ui/useGlobalModalHotkeys';
 import { POKEMON_BOX_SLOT_CAPACITY, DEFAULT_POKEMON_BOX_COUNT } from '@/logic/constants/gameplay';
@@ -301,6 +302,7 @@ onUnmounted(() => {
             :class="{ 'is-empty': !entry.mon }"
           >
             <button
+              :id="`box-team-card-${entry.idx}`"
               type="button"
               class="box-team-card"
               :class="{
@@ -310,15 +312,21 @@ onUnmounted(() => {
               @click.stop="entry.mon && openTeamMemberDetail(entry.mon, entry.idx)"
               @dblclick.stop="
                 entry.mon &&
-                  modalStore.open('PokemonDetail', {
-                    pokemon: entry.mon,
-                    index: entry.idx,
-                    context: 'team'
-                  })
+                modalStore.open('PokemonDetail', {
+                  pokemon: entry.mon,
+                  index: entry.idx,
+                  context: 'team'
+                })
               "
             >
               <template v-if="entry.mon">
-                <img :src="getPokemonSprite(entry.mon)" :alt="entry.mon.name" class="team-mini-img" />
+                <img
+                  :src="getPokemonSprite(entry.mon)"
+                  :alt="entry.mon.name"
+                  width="40"
+                  height="40"
+                  class="team-mini-img"
+                />
                 <div class="team-mini-meta">
                   <span class="team-mini-name">{{ entry.mon.name }}</span>
                   <span class="team-mini-lv">Nv. {{ entry.mon.level }}</span>
@@ -383,7 +391,7 @@ onUnmounted(() => {
                   class="rocket-trigger-btn"
                   @click.stop="toggleRocketMode"
                 >
-                  <span class="emoji">💀</span> MERCADO NEGRO
+                  <PVIcon name="skull" :size="16" /> MERCADO NEGRO
                 </button>
               </PVTooltip>
 
@@ -397,7 +405,7 @@ onUnmounted(() => {
                   class="release-trigger-btn"
                   @click.stop="toggleReleaseMode"
                 >
-                  <span class="emoji">⚡</span> LIBERAR POKÉMON
+                  <PVIcon name="bolt" :size="16" /> LIBERAR POKÉMON
                 </button>
               </PVTooltip>
             </div>
@@ -443,6 +451,8 @@ onUnmounted(() => {
             <img
               :src="getPokemonSprite(inspectedPokemon)"
               :alt="inspectedPokemon.name"
+              width="96"
+              height="96"
               class="inspector-sprite"
             />
             <strong class="inspector-name">{{ inspectedPokemon.name }}</strong>
@@ -454,7 +464,9 @@ onUnmounted(() => {
           <div class="inspector-ivs">
             <div class="inspector-iv-head">
               <span>IVs</span>
-              <span class="inspector-iv-pct">{{ inspectedIvTotal }}/186 ({{ inspectedIvPct }}%)</span>
+              <span class="inspector-iv-pct"
+                >{{ inspectedIvTotal }}/186 ({{ inspectedIvPct }}%)</span
+              >
             </div>
             <div class="inspector-iv-grid">
               <div
@@ -525,8 +537,8 @@ onUnmounted(() => {
 
 .iv31-chip-btn {
   padding: 6px 10px;
-  border-radius: $radius-md;
   border: 1px solid Rgb(148 163 184 / 40%);
+  border-radius: $radius-md;
   background: Rgb(15 23 42 / 80%);
   color: var(--gray, #94a3b8);
   font-size: var(--font-9);
@@ -534,9 +546,9 @@ onUnmounted(() => {
   cursor: pointer;
 
   &.active {
-    border-color: var(--yellow);
     background: Rgb(250 204 21 / 18%);
     color: var(--yellow);
+    border-color: var(--yellow);
   }
 }
 
@@ -545,9 +557,9 @@ onUnmounted(() => {
 
   @media (width >= 1024px) {
     display: grid;
-    grid-template-columns: 185px minmax(0, 1fr) 210px;
-    gap: 14px;
     align-items: start;
+    gap: $spacing-md-lg;
+    grid-template-columns: 185px minmax(0, 1fr) 210px;
   }
 }
 
@@ -556,35 +568,35 @@ onUnmounted(() => {
   display: none;
 
   @media (width >= 1024px) {
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-    padding: 12px;
-    border-radius: $radius-lg;
-    border: 1px solid Rgb(148 163 184 / 28%);
-    background: Rgb(15 23 42 / 86%);
     position: sticky;
     top: 8px;
+    display: flex;
+    flex-direction: column;
+    gap: $spacing-md-alt;
+    padding: 12px;
+    border: 1px solid Rgb(148 163 184 / 28%);
+    border-radius: $radius-lg;
+    background: Rgb(15 23 42 / 86%);
   }
 }
 
 .sidebar-panel-title {
+  color: var(--yellow);
   font-size: var(--font-9);
   font-weight: $font-weight-extrabold;
   letter-spacing: 0.06em;
-  color: var(--yellow);
 }
 
 .box-team-list {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: $spacing-sm-alt;
 }
 
 .box-team-row {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: $spacing-xs;
 
   &.is-empty {
     opacity: 0.5;
@@ -592,17 +604,17 @@ onUnmounted(() => {
 }
 
 .box-team-card {
-  flex: 1;
-  min-width: 0;
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: $spacing-sm;
+  min-width: 0;
   padding: 6px 8px;
-  border-radius: $radius-md;
   border: 1px solid Rgb(148 163 184 / 25%);
+  border-radius: $radius-md;
   background: Rgb(30 41 59 / 75%);
   color: var(--white);
   text-align: left;
+  flex: 1;
   cursor: pointer;
 
   &:hover:not(.is-empty) {
@@ -614,25 +626,25 @@ onUnmounted(() => {
   }
 
   &.is-inspected {
-    border-color: var(--yellow);
     background: Rgb(250 204 21 / 12%);
+    border-color: var(--yellow);
   }
 }
 
 .team-deposit-btn {
-  flex: 0 0 26px;
   height: 36px;
-  border-radius: $radius-md;
   border: 1px solid Rgb(148 163 184 / 35%);
+  border-radius: $radius-md;
   background: Rgb(15 23 42 / 90%);
   color: var(--yellow);
-  font-size: 0.85rem;
+  font-size: $font-size-14;
   font-weight: $font-weight-extrabold;
+  flex: 0 0 26px;
   cursor: pointer;
 
   &:hover:not(:disabled) {
-    border-color: var(--yellow);
     background: Rgb(250 204 21 / 16%);
+    border-color: var(--yellow);
   }
 
   &:disabled {
@@ -664,15 +676,15 @@ onUnmounted(() => {
 
 .team-mini-lv,
 .team-mini-empty {
-  font-size: var(--font-8);
   color: var(--gray, #94a3b8);
+  font-size: var(--font-8);
 }
 
 .inspector-hero {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 4px;
+  gap: $spacing-xs;
 }
 
 .inspector-sprite {
@@ -683,27 +695,27 @@ onUnmounted(() => {
 }
 
 .inspector-name {
-  font-size: var(--font-12);
   color: var(--white);
+  font-size: var(--font-12);
 }
 
 .inspector-sub {
-  font-size: var(--font-9);
   color: var(--gray, #94a3b8);
+  font-size: var(--font-9);
   text-transform: capitalize;
 }
 
 .inspector-ivs {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: $spacing-sm-alt;
 }
 
 .inspector-iv-head {
   display: flex;
   justify-content: space-between;
-  font-size: var(--font-9);
   color: var(--gray, #94a3b8);
+  font-size: var(--font-9);
 }
 
 .inspector-iv-pct {
@@ -713,26 +725,26 @@ onUnmounted(() => {
 
 .inspector-iv-grid {
   display: grid;
+  gap: $spacing-xs-5;
   grid-template-columns: repeat(3, 1fr);
-  gap: 5px;
 }
 
 .inspector-iv-cell {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 5px;
+  gap: $spacing-xs-5;
   padding: 6px 4px;
-  border-radius: 6px;
+  border-radius: $radius-md;
   background: Rgb(30 41 59 / 85%);
+  color: var(--gray, #94a3b8);
   font-size: var(--font-8);
   line-height: 1.25;
-  color: var(--gray, #94a3b8);
 
   strong {
+    color: var(--white);
     font-size: var(--font-10);
     line-height: 1.25;
-    color: var(--white);
   }
 
   &.is-perfect {
@@ -747,13 +759,13 @@ onUnmounted(() => {
 .inspector-actions {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: $spacing-sm-alt;
 }
 
 .inspector-empty {
   margin: 0;
-  font-size: var(--font-9);
   color: var(--gray, #94a3b8);
+  font-size: var(--font-9);
 }
 
 .rocket-trigger-btn {

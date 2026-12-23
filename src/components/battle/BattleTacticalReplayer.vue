@@ -3,6 +3,7 @@ import { useClipboard } from '@vueuse/core';
 import { gsap } from 'gsap';
 import { ref, computed, watch, onMounted, onUnmounted, nextTick } from 'vue';
 
+import PVIcon from '@/components/common/PVIcon.vue';
 import type { ITacticalReplayEngine } from '@/logic/battle/replay/tacticalReplayEngine.ts';
 import { CLIPBOARD_COPIED_DUR_MS } from '@/logic/constants/visuals';
 
@@ -165,7 +166,9 @@ onUnmounted(() => {
         :title="isPlaying ? 'Pausar' : 'Reproducir'"
         @click="togglePlayPause"
       >
-        <span class="emoji">{{ isPlaying ? '⏸' : isOver ? '↺' : '▶' }}</span>
+        <span v-if="isPlaying" class="emoji">⏸</span>
+        <span v-else-if="isOver" class="emoji">↺</span>
+        <PVIcon v-else name="play" :size="16" />
         {{ isPlaying ? 'PAUSA' : isOver ? 'REPETIR' : 'PLAY' }}
       </button>
 
@@ -177,7 +180,7 @@ onUnmounted(() => {
         title="Avanzar Siguiente Turno"
         @click="handleNextTurn"
       >
-        SIGUIENTE <span class="emoji">▶</span>
+        SIGUIENTE <PVIcon name="play" :size="16" />
       </button>
 
       <div class="turn-counter">
@@ -195,7 +198,7 @@ onUnmounted(() => {
         @click="copyCode"
       >
         <span class="code-lbl">{{ battleCode }}</span>
-        <span class="copy-icon emoji">📋</span>
+        <PVIcon name="clipboard" :size="16" class="copy-icon" />
         <span v-if="copied" ref="copyIndicatorRef" class="copy-indicator">¡COPIADO!</span>
       </button>
 

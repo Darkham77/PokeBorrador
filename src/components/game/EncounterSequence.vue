@@ -3,6 +3,7 @@ import { gsap } from 'gsap';
 import { ref, watch, nextTick, useTemplateRef } from 'vue';
 
 import BaseModal from '@/components/common/BaseModal.vue';
+import PVIcon from '@/components/common/PVIcon.vue';
 import type { Pokemon } from '@/types/pokemon/pokemon';
 
 interface Props {
@@ -154,11 +155,11 @@ const handleArchaeologyStart = (): void => {
       max-width="380px"
     >
       <div ref="fishingCard" class="fishing-card">
-        <div ref="fishingIcon" class="emoji fishing-icon">🎣</div>
+        <div ref="fishingIcon" class="fishing-icon"><PVIcon name="fishing" :size="48" /></div>
         <div class="fishing-title">¡ALGO PICÓ!</div>
         <div class="fishing-text">¡Un Pokémon ha mordido el anzuelo!</div>
         <button class="btn-fishing" @click.stop="handleFishingStart">
-          <span class="emoji icon">🎣</span> ¡MINIJUEGO DE PESCA!
+          <PVIcon name="fishing" :size="16" class="icon" /> ¡MINIJUEGO DE PESCA!
         </button>
       </div>
     </BaseModal>
@@ -180,11 +181,11 @@ const handleArchaeologyStart = (): void => {
         class="fishing-card"
         style="border-color: var(--amber-dark); box-shadow: var(--shadow-glow-amber-lg)"
       >
-        <div ref="fishingIcon" class="emoji fishing-icon">⛏️</div>
+        <div ref="fishingIcon" class="fishing-icon"><PVIcon name="fossil" :size="48" /></div>
         <div class="fishing-title" style="color: var(--amber-dark)">¡FÓSIL DETECTADO!</div>
         <div class="fishing-text">¡Se han encontrado rastros antiguos en la roca!</div>
         <button class="btn-archaeology" @click.stop="handleArchaeologyStart">
-          <span class="emoji icon">⛏️</span> ¡MINIJUEGO DE ARQUEOLOGÍA!
+          <PVIcon name="fossil" :size="16" class="icon" /> ¡MINIJUEGO DE ARQUEOLOGÍA!
         </button>
       </div>
     </BaseModal>

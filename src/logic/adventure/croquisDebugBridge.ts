@@ -1,6 +1,9 @@
 import { reactive, ref } from 'vue';
 
+import type { StaticEncounterId } from '@/types/world/adventure';
+
 export type KantoBattleActivityContext = 'hunt' | 'fishing' | 'transit';
+export type KantoBattleSurface = 'grass' | 'water' | 'fishing';
 
 export interface KantoTuningState {
   walkSpeedPx: number;
@@ -10,7 +13,7 @@ export interface KantoTuningState {
   transitEncounterPct: number;
 }
 
-export const DEFAULT_KANTO_TUNING: Readonly<KantoTuningState> = {
+const DEFAULT_KANTO_TUNING: Readonly<KantoTuningState> = {
   walkSpeedPx: 340,
   bikeSpeedPx: 620,
   surfSpeedPx: 360,
@@ -41,6 +44,12 @@ export const kantoCancelTravelSignal = ref(0);
 
 /** Current Kanto 2D activity that triggered the active battle (determines finish overlay labels). */
 export const kantoBattleContext = ref<KantoBattleActivityContext>('hunt');
+
+/** Surface of the active Kanto 2D encounter (drives pure-water battle background for fishing/surf). */
+export const kantoBattleSurface = ref<KantoBattleSurface>('grass');
+
+/** Static overworld encounter ID currently in battle (e.g. `snorlax_r12`, `snorlax_r16`). */
+export const activeStaticEncounterId = ref<StaticEncounterId | null>(null);
 
 export function requestStopKantoHunt(): void {
   kantoStopHuntSignal.value += 1;

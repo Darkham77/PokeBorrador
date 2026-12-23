@@ -1,17 +1,11 @@
 import {
-  LEAGUE_CHALLENGERS_BY_ID,
   LEAGUE_FIRST_CLEAR_BC,
   LEAGUE_FIRST_CLEAR_MONEY,
   LEAGUE_REMATCH_BC,
   LEAGUE_REMATCH_MONEY
 } from '@/data/world/pokemonLeague';
 import { GAME_TIMEZONE, getGMT3Date } from '@/logic/utils/timeUtils';
-import type {
-  LeagueChallengerId,
-  LeagueCompletionRewards,
-  LeagueTeamMember,
-  LeagueTier
-} from '@/types/league/league';
+import type { LeagueCompletionRewards } from '@/types/league/league';
 
 /**
  * Returns a deterministic ISO week key (YYYY-Www) in GMT-3 (Monday 00:00 reset).
@@ -21,14 +15,6 @@ export function getLeagueWeekKey(instant?: Temporal.Instant): string {
   const year = zdt.yearOfWeek ?? zdt.year;
   const week = String(zdt.weekOfYear ?? 1).padStart(2, '0');
   return `${year}-W${week}`;
-}
-
-export function getLeagueChallengerTeam(
-  challengerId: LeagueChallengerId,
-  tier: LeagueTier
-): readonly LeagueTeamMember[] {
-  const challenger = LEAGUE_CHALLENGERS_BY_ID[challengerId];
-  return tier === 'initial' ? challenger.initialTeam : challenger.rematchTeam;
 }
 
 export interface ResolveLeagueRewardsParams {

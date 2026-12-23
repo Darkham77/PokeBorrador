@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PVIcon from '@/components/common/PVIcon.vue';
 interface StyleData {
   readonly name: string;
   readonly requiredClass?: string;
@@ -24,7 +25,7 @@ defineProps<Props>();
       class="lock-tag locked"
       :class="[styleData.requiredClass, styleData.requiredFaction]"
     >
-      <span class="emoji">🔒</span> {{ requirementLabel }}
+      <PVIcon name="lock" :size="16" /> {{ requirementLabel }}
     </span>
     <span
       v-else-if="hasRequirements"

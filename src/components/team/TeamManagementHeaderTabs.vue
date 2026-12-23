@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PVIcon from '@/components/common/PVIcon.vue';
 import PVTooltip from '@/components/common/PVTooltip.vue';
 import { MAX_POKEMON_TEAM_SIZE } from '@/logic/constants/gameplay';
 import type { TeamManagementTab } from '@/types/battle/pvp';
@@ -37,7 +38,7 @@ const emit = defineEmits<(e: 'select-tab', tab: TeamManagementTab) => void>();
         :class="{ active: activeTab === 'adventure' }"
         @click="emit('select-tab', 'adventure')"
       >
-        <span class="emoji">🎒</span>
+        <PVIcon name="bag" :size="16" />
         <span>AVENTURA</span>
         <span class="tab-count">{{ adventureCount }}/6</span>
       </button>
@@ -54,7 +55,7 @@ const emit = defineEmits<(e: 'select-tab', tab: TeamManagementTab) => void>();
         :class="{ active: activeTab === 'pvp' }"
         @click="emit('select-tab', 'pvp')"
       >
-        <span class="emoji">⚔️</span>
+        <PVIcon name="battle" :size="16" />
         <span>PVP 3v3</span>
         <span class="tab-count">{{ pvpCount }}/3</span>
       </button>
@@ -71,7 +72,7 @@ const emit = defineEmits<(e: 'select-tab', tab: TeamManagementTab) => void>();
         :class="{ active: activeTab === 'pvp6' }"
         @click="emit('select-tab', 'pvp6')"
       >
-        <span class="emoji">⚔️</span>
+        <PVIcon name="battle" :size="16" />
         <span>PVP 6v6</span>
         <span class="tab-count">{{ pvp6Count }}/6</span>
       </button>
@@ -88,7 +89,7 @@ const emit = defineEmits<(e: 'select-tab', tab: TeamManagementTab) => void>();
         :class="{ active: activeTab === 'war' }"
         @click="emit('select-tab', 'war')"
       >
-        <span class="emoji">🛡️</span>
+        <PVIcon name="defense" :size="16" />
         <span>GUERRA</span>
         <span class="tab-count">{{ warCount }}/{{ maxWarSlots }}</span>
       </button>

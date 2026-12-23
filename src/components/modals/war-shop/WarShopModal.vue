@@ -3,6 +3,7 @@ import { gsap } from 'gsap';
 import { ref, computed, watch, nextTick, onMounted } from 'vue';
 
 import BaseModal from '@/components/common/BaseModal.vue';
+import PVIcon from '@/components/common/PVIcon.vue';
 import ShopEmptyState from '@/components/common/ShopEmptyState.vue';
 import ShopSearchControls from '@/components/common/ShopSearchControls.vue';
 import UnifiedSidebar from '@/components/common/UnifiedSidebar.vue';
@@ -206,7 +207,7 @@ if (typeof globalThis.window !== 'undefined') {
         <div class="shop-grid-wrapper custom-scrollbar">
           <!-- Hint Message Banner -->
           <div class="war-shop-hint-banner">
-            <span class="emoji info-icon">ℹ️</span>
+            <PVIcon name="info" :size="16" class="info-icon" />
             <span class="hint-text">Gana monedas participando en la Dominancia de Kanto.</span>
           </div>
 

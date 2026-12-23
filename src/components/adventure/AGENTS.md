@@ -11,8 +11,9 @@ Frontend Developers / Systems Engineers.
 - Follow standard repository modularity guidelines.
 - **Adventure Modular Controls (`AdventureDirectionPad.vue`, `AdventureDirectionButton.vue`, `AdventureCheatPanel.vue`, `AdventureCheatTeamCard.vue`, `AdventureManualSidebar.vue`)**: Components encapsulate directional travel controls, sandbox item injection, team passives, active field moves, and event logs for adventure test simulations. `AdventureDirectionButton.vue` isolates directional buttons, icons, and HM requirement badges across all 4 movement columns. `AdventureCheatTeamCard.vue` encapsulates active team Pokémon metrics and move slots.
 
-## Key Files
-
+- [`DungeonGauntletModal.vue`](./DungeonGauntletModal.vue): Module implementation.
+- [`KantoMmoHudOverlay.vue`](./KantoMmoHudOverlay.vue): Module implementation.
+- [`KantoQuestLogHud.vue`](./KantoQuestLogHud.vue): Module implementation.
 - `AdventureEventModal.vue`: Module implementation.
 - `PreTravelModal.vue`: Module implementation.
 - `adventureDirectionTypes.ts`: Module implementation.

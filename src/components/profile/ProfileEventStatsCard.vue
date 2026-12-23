@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PVIcon from '@/components/common/PVIcon.vue';
 import { formatCurrency } from '@/logic/utils/formatters';
 
 interface Props {
@@ -48,7 +49,7 @@ const formatNum = (num: number): string => formatCurrency(num);
         @mouseleave="handleStatLeave"
       >
         <span class="stat-val">
-          <span class="emoji event-stat-icon">🏆</span>
+          <PVIcon name="trophy" :size="16" class="event-stat-icon" />
           {{ formatNum(medalsTotal) }}
         </span>
         <span class="stat-lbl">Medallas Totales</span>

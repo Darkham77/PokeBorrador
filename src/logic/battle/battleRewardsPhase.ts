@@ -128,7 +128,9 @@ export async function processBattleRewardsPhase(
     await calculateBattleRewards(ctx);
     if (ctx.activeBattle.value !== active || hasExitedBattle(ctx)) return;
     await handleStolenResources(ctx, active, uiStore);
-    await handleFieldPassiveRewards(ctx, active, uiStore);
+    if (!active.isGauntlet) {
+      await handleFieldPassiveRewards(ctx, active, uiStore);
+    }
     handleHatchTimers(active);
 
     if (active.isCapture && active.capturedPokemon) {

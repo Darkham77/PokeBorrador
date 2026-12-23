@@ -2,6 +2,7 @@
 import { gsap } from 'gsap';
 import { useTemplateRef } from 'vue';
 
+import PVIcon from '@/components/common/PVIcon.vue';
 import type { ItemId } from '@/data/inventory/items';
 import type { DetailedMissionReward } from '@/logic/player/classMissionsData';
 
@@ -212,7 +213,7 @@ const handleImgError = (e: Event): void => {
       v-if="unmetRequirement && !isCompleted && !isActiveMission"
       class="requirement-banner is-unmet"
     >
-      <span class="emoji req-icon">⚠️</span>
+      <PVIcon name="warning" :size="16" class="req-icon" />
       <span class="req-text">{{ unmetRequirement }}</span>
     </div>
 
@@ -221,7 +222,7 @@ const handleImgError = (e: Event): void => {
       v-else-if="availableRequirement && isAvailable && !isCompleted && !isActiveMission"
       class="requirement-banner is-available-req"
     >
-      <span class="emoji req-icon">✨</span>
+      <PVIcon name="shiny" :size="16" class="req-icon" />
       <span class="req-text">{{ availableRequirement }}</span>
     </div>
 

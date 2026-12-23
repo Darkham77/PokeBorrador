@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 
+import PVIcon from '@/components/common/PVIcon.vue';
 import PVTooltip from '@/components/common/PVTooltip.vue';
 import PokemonSortBar from '@/components/pokemon/PokemonSortBar.vue';
 import PokemonTagBar from '@/components/pokemon/PokemonTagBar.vue';
@@ -41,7 +42,7 @@ function clearFilters(): void {
 <template>
   <div class="filters-bar" :class="{ 'is-compact': isCompact }">
     <div class="ps-search-row">
-      <span class="emoji ps-search-icon">🔍</span>
+      <PVIcon name="search" :size="16" class="ps-search-icon" />
       <input
         id="pokemon-selection-filters-input-searchquery"
         v-model="searchQuery"

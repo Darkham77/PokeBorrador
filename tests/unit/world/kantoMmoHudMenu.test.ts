@@ -14,13 +14,8 @@ describe('KantoMmoHudOverlay menu & HUD button wiring', () => {
 
   it('routes every menu drawer button to its exact canonical tab or modal', async () => {
     const wrapper = mount(KantoMmoHudOverlay, {
-      global: {
-        stubs: {
-          KantoMmoViewModal: {
-            props: ['viewId'],
-            template: '<div v-if="viewId" :id="`kanto-mmo-view-modal-${viewId}`" />'
-          }
-        }
+      slots: {
+        'view-modal': `<template #view-modal="{ viewId }"><div v-if="viewId" :id="'kanto-mmo-view-modal-' + viewId" /></template>`
       }
     });
     const uiStore = useUIStore();
@@ -94,13 +89,8 @@ describe('KantoMmoHudOverlay menu & HUD button wiring', () => {
 
   it('toggles global chat, opens TeamManagement from team rail, and toggles legacy HUD', async () => {
     const wrapper = mount(KantoMmoHudOverlay, {
-      global: {
-        stubs: {
-          KantoMmoViewModal: {
-            props: ['viewId'],
-            template: '<div v-if="viewId" :id="`kanto-mmo-view-modal-${viewId}`" />'
-          }
-        }
+      slots: {
+        'view-modal': `<template #view-modal="{ viewId }"><div v-if="viewId" :id="'kanto-mmo-view-modal-' + viewId" /></template>`
       }
     });
     const uiStore = useUIStore();
@@ -125,13 +115,8 @@ describe('KantoMmoHudOverlay menu & HUD button wiring', () => {
 
   it('opens collapsible next-mission panel with zero spoilers', async () => {
     const wrapper = mount(KantoMmoHudOverlay, {
-      global: {
-        stubs: {
-          KantoMmoViewModal: {
-            props: ['viewId'],
-            template: '<div v-if="viewId" :id="`kanto-mmo-view-modal-${viewId}`" />'
-          }
-        }
+      slots: {
+        'view-modal': `<template #view-modal="{ viewId }"><div v-if="viewId" :id="'kanto-mmo-view-modal-' + viewId" /></template>`
       }
     });
     expect(wrapper.find('#kanto-quest-log-panel').exists()).toBe(false);

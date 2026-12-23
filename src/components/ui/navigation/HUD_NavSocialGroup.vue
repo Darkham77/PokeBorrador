@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import PVHUDButton from '@/components/common/PVHUDButton.vue';
+import PVIcon from '@/components/common/PVIcon.vue';
 import { useNavigationState } from '@/composables/navigation/useNavigationState';
 
 withDefaults(
@@ -113,7 +114,7 @@ const {
             uiStore.openHudGroup = null;
           "
         >
-          <span class="emoji">⚔️</span>
+          <PVIcon name="battle" :size="16" />
           <span class="nav-item-label">DOMINANCIA</span>
         </button>
       </div>

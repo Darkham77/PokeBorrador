@@ -145,7 +145,7 @@ export const POKEMON_LEAGUE_CHALLENGERS: readonly LeagueChallenger[] = [
   }
 ] as const;
 
-export const LEAGUE_CHALLENGERS_BY_ID: Readonly<Record<LeagueChallengerId, LeagueChallenger>> =
+const LEAGUE_CHALLENGERS_BY_ID: Readonly<Record<LeagueChallengerId, LeagueChallenger>> =
   Object.fromEntries(POKEMON_LEAGUE_CHALLENGERS.map((c) => [c.id, c])) as Record<
     LeagueChallengerId,
     LeagueChallenger

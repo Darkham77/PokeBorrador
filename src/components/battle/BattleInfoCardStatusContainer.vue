@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PVIcon from '@/components/common/PVIcon.vue';
 import PVTooltip from '@/components/common/PVTooltip.vue';
 import type { UnifiedStatusItem, AdminStatConfigItem } from '@/types/battle/status';
 import type { Pokemon } from '@/types/pokemon/pokemon';
@@ -47,7 +48,7 @@ function shouldShowStatsTable(status: UnifiedStatusItem, showStatsTable: boolean
       <template v-if="shouldShowTooltipContent(status, showStatsTable)" #content>
         <div class="status-pro-tooltip">
           <div v-if="status.isAdminOnly" class="admin-only-disclaimer">
-            <span class="emoji">⚠️</span> esto es visible solo para administradores
+            <PVIcon name="warning" :size="16" /> esto es visible solo para administradores
           </div>
 
           <template v-if="shouldShowStatsTable(status, showStatsTable)">

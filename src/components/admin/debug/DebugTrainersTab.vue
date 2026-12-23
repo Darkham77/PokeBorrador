@@ -2,6 +2,7 @@
 import type { DisplayText } from '@francogp/auditor';
 import { computed, onMounted, ref } from 'vue';
 
+import PVIcon from '@/components/common/PVIcon.vue';
 import { MAX_POKEMON_TEAM_SIZE } from '@/logic/constants/gameplay';
 import { pokemonDataProvider } from '@/logic/providers/pokemonDataProvider';
 import { POKEMON_SPRITE_IDS } from '@/logic/services/assetService';
@@ -91,7 +92,7 @@ onMounted(() => {
         style="width: 100%; height: 36px; font-weight: bold"
         @click.stop="startCombat"
       >
-        <span class="emoji">⚔️</span> INICIAR COMBATE
+        <PVIcon name="battle" :size="16" /> INICIAR COMBATE
       </button>
     </div>
 

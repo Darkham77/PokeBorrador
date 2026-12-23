@@ -28,9 +28,11 @@ import {
 import type { PersistedGameState } from '@/types/system/game.ts';
 import {
   ADVENTURE_HM_IDS,
+  GAUNTLET_IDS,
   KANTO_KEY_ITEM_IDS,
   KANTO_QUEST_IDS,
-  KANTO_STORY_FLAG_IDS
+  KANTO_STORY_FLAG_IDS,
+  STATIC_ENCOUNTER_IDS
 } from '@/types/world/adventure.ts';
 
 import {
@@ -138,7 +140,10 @@ export const kantoProgressSchema = object({
   keyItems: array(picklist(KANTO_KEY_ITEM_IDS)),
   storyFlags: array(picklist(KANTO_STORY_FLAG_IDS)),
   completedQuests: array(picklist(KANTO_QUEST_IDS)),
-  activeQuests: array(picklist(KANTO_QUEST_IDS))
+  activeQuests: array(picklist(KANTO_QUEST_IDS)),
+  completedGauntlets: optional(array(picklist(GAUNTLET_IDS))),
+  clearedStaticEncounters: optional(array(picklist(STATIC_ENCOUNTER_IDS))),
+  discoveredNodeIds: optional(array(string()))
 });
 
 export const saveDataSchema = object({

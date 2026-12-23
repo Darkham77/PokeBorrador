@@ -1,3 +1,4 @@
+import { safeParse } from 'valibot';
 import { describe, expect, it } from 'vite-plus/test';
 
 import { KANTO_BICYCLE_PRICE } from '@/data/world/kantoQuests';
@@ -9,7 +10,6 @@ import {
 import { serializeState } from '@/logic/auth/saveSerializer';
 import { kantoProgressSchema } from '@/logic/validation/schemas';
 import { EMPTY_KANTO_PROGRESS, type KantoProgressState } from '@/types/world/adventure';
-import { safeParse } from 'valibot';
 
 describe('Kanto Tanda 1 Quest Engine & Key Item Protection', () => {
   it('protects key items, HMs, bicycle, and fishing rods from being sold or dropped', () => {
@@ -253,14 +253,11 @@ describe('Kanto Tanda 1 Quest Engine & Key Item Protection', () => {
     });
     expect(silphDenied.eligible).toBe(false);
 
-    const cardRes = applyKantoQuestCompletion('saffron_silph_card_key', {
-      progress: EMPTY_KANTO_PROGRESS,
-      badgeCount: 7,
-      pokedexCount: 1,
-      money: 0
-    });
     const silphRes = applyKantoQuestCompletion('saffron_silph_co_cleared', {
-      progress: cardRes!.nextProgress,
+      progress: {
+        ...EMPTY_KANTO_PROGRESS,
+        storyFlags: ['saffron_guard_drink', 'pokemon_tower_cleared']
+      },
       badgeCount: 7,
       pokedexCount: 1,
       money: 0

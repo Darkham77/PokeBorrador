@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 
+import PVIcon from '@/components/common/PVIcon.vue';
 import { ITEMS_BY_ID, isItemId, type ItemId } from '@/data/inventory/items';
 import { makePokemon } from '@/logic/pokemon/pokemonFactory';
 import { useGameStore } from '@/stores/game';
@@ -110,7 +111,7 @@ const healActiveTeam = (): void => {
           style="padding: 4px; font-family: var(--font-pixel); font-size: var(--font-6); flex: 1"
           @click="injectTestTeam"
         >
-          <span class="emoji">🐣</span> Inyectar Equipo
+          <PVIcon name="egg" :size="16" /> Inyectar Equipo
         </button>
         <button
           id="adventure-cheat-panel-btn-curar-todo"
@@ -168,7 +169,7 @@ const healActiveTeam = (): void => {
         style="width: 100%; padding: 4px; font-family: var(--font-pixel); font-size: var(--font-8)"
         @click="clearTestItems"
       >
-        <span class="emoji">🗑️</span> Limpiar Test Items
+        <PVIcon name="trash" :size="16" /> Limpiar Test Items
       </button>
       <div
         class="adv-cheat-item-scroll"

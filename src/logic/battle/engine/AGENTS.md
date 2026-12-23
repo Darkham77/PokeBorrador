@@ -20,6 +20,7 @@ Poké Vicio Development Team.
 - `pokemonLegalityValidator.ts`: Module implementation.
 - `rivalTeamGenerator.ts`: Module implementation.
 - `showdownChoiceResolver.ts`: Module implementation.
+- `showdownObedienceHook.ts`: Idempotent `@pkmn/sim` BeforeMove obedience hook (Gen V–IX style, 0 PP deducted, priority `0`).
 - `showdownSpreadModifyHelper.ts`: Module implementation.
 - [`showdownBattleEngine.ts`](./showdownBattleEngine.ts): Module implementation.
 - [`showdownSeatSyncHelper.ts`](./showdownSeatSyncHelper.ts): Module implementation.

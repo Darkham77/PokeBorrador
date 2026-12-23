@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 
+import PVIcon from '@/components/common/PVIcon.vue';
 import PVTooltip from '@/components/common/PVTooltip.vue';
 import { isItemId, type ItemId } from '@/data/inventory/items';
 import { PLAYER_CLASSES } from '@/data/player/playerClasses';
@@ -61,7 +62,7 @@ function handleImageError(e: Event): void {
     <!-- Header -->
     <div class="widget-header-row">
       <div class="header-left">
-        <span class="emoji widget-icon">🚀</span>
+        <PVIcon name="rocket" :size="32" class="widget-icon" />
         <div class="title-wrap">
           <h3 class="widget-title">MERCADO NEGRO</h3>
           <span class="widget-sub"> Stock exclusivo Team Rocket (-20%) </span>
@@ -112,7 +113,7 @@ function handleImageError(e: Event): void {
 
     <!-- Empty / Fallback state -->
     <div v-else class="bm-mini-empty">
-      <span class="emoji">💼</span>
+      <PVIcon name="bag" :size="16" />
       <span>Sin ofertas activas registradas en el mercado negro.</span>
     </div>
 

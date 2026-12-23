@@ -10,6 +10,7 @@ import { gsap } from 'gsap';
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue';
 
 import CombatShadow from '@/components/battle/CombatShadow.vue';
+import PVIcon from '@/components/common/PVIcon.vue';
 import { getShadowWidth } from '@/composables/battle/useBattleShadows';
 import {
   ANIMATED_SPRITE_DATABASE,
@@ -571,18 +572,20 @@ const handleReset = (): void => {
             type="button"
             class="slider-action-btn"
             title="Copiar valor X"
+            aria-label="Copiar valor X"
             @click="handleCopyValue('x', currentFeetX)"
           >
-            <span class="emoji">{{ copiedField === 'x' ? '✅' : '📋' }}</span>
+            <PVIcon :name="copiedField === 'x' ? 'check' : 'clipboard'" :size="16" />
           </button>
           <button
             id="shadow-editor-card-btn-pastevalue"
             type="button"
             class="slider-action-btn"
             title="Pegar valor en X"
+            aria-label="Pegar valor en X"
             @click="handlePasteValue('x')"
           >
-            <span class="emoji">📥</span>
+            <PVIcon name="download" :size="16" />
           </button>
         </div>
       </div>
@@ -619,18 +622,20 @@ const handleReset = (): void => {
             type="button"
             class="slider-action-btn"
             title="Copiar valor Y"
+            aria-label="Copiar valor Y"
             @click="handleCopyValue('y', currentFeetY)"
           >
-            <span class="emoji">{{ copiedField === 'y' ? '✅' : '📋' }}</span>
+            <PVIcon :name="copiedField === 'y' ? 'check' : 'clipboard'" :size="16" />
           </button>
           <button
             id="shadow-editor-card-btn-pastevalue-2"
             type="button"
             class="slider-action-btn"
             title="Pegar valor en Y"
+            aria-label="Pegar valor en Y"
             @click="handlePasteValue('y')"
           >
-            <span class="emoji">📥</span>
+            <PVIcon name="download" :size="16" />
           </button>
         </div>
       </div>
@@ -667,18 +672,20 @@ const handleReset = (): void => {
             type="button"
             class="slider-action-btn"
             title="Copiar valor Tamaño"
+            aria-label="Copiar valor Tamaño"
             @click="handleCopyValue('scale', currentShadowScale)"
           >
-            <span class="emoji">{{ copiedField === 'scale' ? '✅' : '📋' }}</span>
+            <PVIcon :name="copiedField === 'scale' ? 'check' : 'clipboard'" :size="16" />
           </button>
           <button
             id="shadow-editor-card-btn-pastevalue-3"
             type="button"
             class="slider-action-btn"
             title="Pegar valor en Tamaño"
+            aria-label="Pegar valor en Tamaño"
             @click="handlePasteValue('scale')"
           >
-            <span class="emoji">📥</span>
+            <PVIcon name="download" :size="16" />
           </button>
         </div>
       </div>
@@ -703,18 +710,20 @@ const handleReset = (): void => {
             type="button"
             class="footer-icon-btn"
             title="Copiar todos los valores (X, Y, Tam, Volador)"
+            aria-label="Copiar todos los valores"
             @click="handleCopyAll"
           >
-            <span class="emoji">{{ copiedAll ? '✅' : '📋' }}</span>
+            <PVIcon :name="copiedAll ? 'check' : 'clipboard'" :size="16" />
           </button>
           <button
             id="shadow-editor-card-btn-pasteall"
             type="button"
             class="footer-icon-btn"
             title="Pegar todos los valores (X, Y, Tam, Volador)"
+            aria-label="Pegar todos los valores"
             @click="handlePasteAll"
           >
-            <span class="emoji">📥</span>
+            <PVIcon name="download" :size="16" />
           </button>
           <button
             id="shadow-editor-card-btn-reset"

@@ -3,6 +3,7 @@ import { storeToRefs } from 'pinia';
 import { onMounted } from 'vue';
 
 import BaseModal from '@/components/common/BaseModal.vue';
+import PVIcon from '@/components/common/PVIcon.vue';
 import { useLeagueStore } from '@/stores/league';
 
 interface Props {
@@ -41,7 +42,7 @@ onMounted(() => {
     <div class="hof-body">
       <p v-if="isLoadingHof" class="hof-empty">Cargando registros del Salón de la Fama...</p>
       <div v-else-if="hallOfFameEntries.length === 0" class="hof-empty">
-        <span class="emoji hof-empty-icon">🏛️</span>
+        <PVIcon name="hall" :size="16" class="hof-empty-icon" />
         <span>Todavía no hay equipos registrados. ¡Vencé al Campeón Azul en Meseta Añil!</span>
       </div>
       <div v-else class="hof-list">

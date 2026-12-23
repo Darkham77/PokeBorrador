@@ -1,11 +1,11 @@
 <script setup lang="ts">
+import PVIcon from '@/components/common/PVIcon.vue';
 /**
  * src/views/dev/components/DevShadowFilterBar.vue
  *
  * Filter toolbar with categories, generation/gender dropdowns, and search
  * for the Developer Shadow Calibration View.
  */
-
 import { type ShadowEntityCategory } from '@/types/pokemon/spriteShadows';
 
 import {
@@ -169,7 +169,7 @@ const handleClearSearch = (): void => {
           class="filter-checkbox"
           @change="handleShinyChange"
         />
-        <span><span class="emoji">✨</span> Shiny</span>
+        <span><PVIcon name="shiny" :size="16" /> Shiny</span>
       </label>
 
       <!-- View Filter -->

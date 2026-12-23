@@ -7,6 +7,7 @@
 
 import { gsap } from 'gsap';
 
+import PVIcon from '@/components/common/PVIcon.vue';
 import PVTooltip from '@/components/common/PVTooltip.vue';
 import { type PlayerClassId } from '@/data/player/playerClasses';
 import { getAssetUrl, ASSET_TYPES } from '@/logic/services/assetService';
@@ -160,7 +161,7 @@ const onCardHover = (event: MouseEvent, isEntering: boolean): void => {
 
     <div class="stats-comparison">
       <div class="stats-section pros">
-        <h3><span class="emoji">✅</span> VENTAJAS</h3>
+        <h3><PVIcon name="check" :size="16" /> VENTAJAS</h3>
         <ul>
           <li v-for="(bonus, idx) in cls.bonuses" :key="idx">
             <PVTooltip
@@ -181,7 +182,7 @@ const onCardHover = (event: MouseEvent, isEntering: boolean): void => {
       </div>
 
       <div class="stats-section cons">
-        <h3><span class="emoji">❌</span> PENALIZACIONES</h3>
+        <h3><PVIcon name="error" :size="16" /> PENALIZACIONES</h3>
         <ul>
           <li v-for="(penalty, idx) in cls.penalties" :key="idx">
             <PVTooltip

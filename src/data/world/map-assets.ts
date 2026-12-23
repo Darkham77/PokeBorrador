@@ -99,6 +99,10 @@ export function isMapWithCycleId(value: string): value is MapWithCycleId {
 }
 
 export const AVAILABLE_BATTLE_MAPS = [
+  'agua_amanecer',
+  'agua_atardecer',
+  'agua_dia',
+  'agua_noche',
   'bosqueviridian_amanecer',
   'bosqueviridian_atardecer',
   'bosqueviridian_dia',

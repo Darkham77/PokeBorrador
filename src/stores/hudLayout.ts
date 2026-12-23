@@ -47,8 +47,7 @@ function loadInitialSnapshot(): HudLayoutSnapshot {
         widgets[id] = {
           xPct: typeof entry.xPct === 'number' ? clamp(entry.xPct, 0, MAX_POS_PCT) : null,
           yPct: typeof entry.yPct === 'number' ? clamp(entry.yPct, 0, MAX_POS_PCT) : null,
-          scale:
-            typeof entry.scale === 'number' ? clamp(entry.scale, MIN_SCALE, MAX_SCALE) : 1,
+          scale: typeof entry.scale === 'number' ? clamp(entry.scale, MIN_SCALE, MAX_SCALE) : 1,
           opacity:
             typeof entry.opacity === 'number' ? clamp(entry.opacity, MIN_OPACITY, MAX_OPACITY) : 1,
           visible: typeof entry.visible === 'boolean' ? entry.visible : true

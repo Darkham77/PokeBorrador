@@ -54,6 +54,7 @@ export function removeItemAction(
   qty: number = 1,
   removeAll: boolean = false
 ): void {
+  if (isProtectedKeyItem(itemId)) return;
   const inv = gameStore.state.inventory;
   if (!inv || !inv[itemId]) return;
 

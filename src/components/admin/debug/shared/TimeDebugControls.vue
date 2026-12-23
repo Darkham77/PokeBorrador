@@ -8,6 +8,7 @@
 
 import { ref } from 'vue';
 
+import PVIcon from '@/components/common/PVIcon.vue';
 import PVTooltip from '@/components/common/PVTooltip.vue';
 import { getGMT3Date } from '@/logic/utils/timeUtils.ts';
 import {
@@ -200,7 +201,7 @@ function toggleSeason(s: string | null): void {
             :class="{ active: mapStore.forcedSeason?.id === 'winter' }"
             @click.stop="toggleSeason('winter')"
           >
-            <span class="emoji">❄️</span> INV
+            <PVIcon name="type_ice" :size="16" /> INV
           </button>
         </PVTooltip>
       </div>
@@ -257,7 +258,7 @@ function toggleSeason(s: string | null): void {
             class="btn-vicio-neutral btn-vicio-sm"
             @click.stop="modalStore.open('DebugWeatherTables')"
           >
-            <span class="emoji">📋</span> VER TABLAS
+            <PVIcon name="clipboard" :size="16" /> VER TABLAS
           </button>
         </PVTooltip>
       </div>

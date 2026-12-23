@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, computed } from 'vue';
 
+import PVIcon from '@/components/common/PVIcon.vue';
 import type { ITacticalReplayEngine } from '@/logic/battle/replay/tacticalReplayEngine';
 
 interface Props {
@@ -72,7 +73,8 @@ const cycleSpeed = (): void => {
         :title="isPlaying ? 'Pausar' : 'Reproducir'"
         @click="togglePlay"
       >
-        <span class="emoji">{{ isPlaying ? '⏸️' : '▶️' }}</span>
+        <span v-if="isPlaying" class="emoji">⏸️</span>
+        <PVIcon v-else name="play" :size="16" />
       </button>
       <button id="replay-btn-next" class="replay-btn" title="Siguiente Turno" @click="handleNext">
         <span class="emoji">⏭️</span>

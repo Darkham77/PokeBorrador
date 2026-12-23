@@ -2,6 +2,7 @@
 import { gsap } from 'gsap';
 import { computed, useTemplateRef, onMounted, onUnmounted, nextTick } from 'vue';
 
+import PVIcon from '@/components/common/PVIcon.vue';
 import { formatTime } from '@/logic/utils/timeUtils';
 import { useGameStore } from '@/stores/game';
 import type { NotificationItem } from '@/types/system/game';
@@ -73,7 +74,7 @@ onUnmounted(() => {
     <!-- Header -->
     <div class="feed-header-row">
       <div class="header-left">
-        <span class="emoji">📜</span>
+        <PVIcon name="scroll" :size="16" />
         <h3 class="feed-title">HISTORIAL DE ACTIVIDAD ({{ history.length }}/50)</h3>
       </div>
       <div class="header-actions">
@@ -103,7 +104,7 @@ onUnmounted(() => {
 
       <!-- Empty State -->
       <div v-if="history.length === 0" class="empty-feed">
-        <span class="emoji empty-icon">📭</span>
+        <PVIcon name="bell" :size="32" class="empty-icon" />
         <span class="empty-text">Sin actividad reciente registrada.</span>
       </div>
     </div>

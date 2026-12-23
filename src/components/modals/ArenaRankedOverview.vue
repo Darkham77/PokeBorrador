@@ -2,6 +2,7 @@
 import { gsap } from 'gsap';
 import { ref, computed, onMounted, watch } from 'vue';
 
+import PVIcon from '@/components/common/PVIcon.vue';
 import SeasonTournamentCard from '@/components/modals/SeasonTournamentCard.vue';
 import { toPokemonType, type PokemonType } from '@/data/battle/types';
 import { getSeasonalThemeForMonth, type RankedTierId } from '@/data/system/rankedData';
@@ -205,7 +206,7 @@ function handleEmojiLeave(e: MouseEvent): void {
 
       <!-- Matchmaking Search Indicator -->
       <div v-if="livePvP.isSearching" class="search-status-box">
-        <span class="emoji icon">⏳</span>
+        <PVIcon name="hourglass" :size="16" class="icon" />
         <span class="status-msg">
           {{ searchMessage }}
         </span>
@@ -220,7 +221,7 @@ function handleEmojiLeave(e: MouseEvent): void {
           :disabled="!seasonActive"
           @click.stop="startSearch"
         >
-          <span class="emoji icon">🔍</span>
+          <PVIcon name="search" :size="16" class="icon" />
           {{ seasonActive ? 'BUSCAR PARTIDA RANKED' : 'TEMPORADA CERRADA' }}
         </button>
         <button
@@ -229,7 +230,7 @@ function handleEmojiLeave(e: MouseEvent): void {
           class="search-btn is-searching"
           @click.stop="startSearch"
         >
-          <span class="emoji icon">🛑</span>
+          <PVIcon name="error" :size="16" class="icon" />
           CANCELAR BÚSQUEDA
         </button>
       </div>

@@ -6,6 +6,7 @@
 import { ref, computed, watch } from 'vue';
 
 import BaseModal from '@/components/common/BaseModal.vue';
+import PVIcon from '@/components/common/PVIcon.vue';
 import { getItemById, type ItemId, isItemId } from '@/data/inventory/items';
 import { STONE_EVOLUTIONS, isStoneEvolutionKey } from '@/data/pokemon/evolutionData';
 import { type PokemonSpeciesId, isPokemonSpeciesId } from '@/data/pokemon/pokedex';
@@ -133,7 +134,7 @@ const getPokemonName = (id: string): string => {
               height="32"
               @error="handleImageError(opt.stone)"
             />
-            <span v-else class="fallback-icon"><span class="emoji">🚫</span></span>
+            <span v-else class="fallback-icon"><PVIcon name="blocked" :size="16" /></span>
           </div>
 
           <div class="stone-details">

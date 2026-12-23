@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 
+import PVIcon from '@/components/common/PVIcon.vue';
 import { useLivePvPStore } from '@/stores/livePvP';
 
 interface Props {
@@ -29,12 +30,12 @@ const statusText = computed(() => {
         <span class="live-text">EN VIVO</span>
       </div>
       <div class="viewer-count">
-        <span class="emoji icon">👥</span>
+        <PVIcon name="users" :size="16" class="icon" />
         <span class="count">{{ props.viewerCount }}</span>
       </div>
     </div>
     <div class="spectator-status-banner">
-      <span class="emoji status-icon">⚔️</span>
+      <PVIcon name="battle" :size="16" class="status-icon" />
       <span class="status-msg">{{ statusText }}</span>
     </div>
   </div>

@@ -2,6 +2,7 @@
 import { gsap } from 'gsap';
 import { computed, watch, onWatcherCleanup, useTemplateRef } from 'vue';
 
+import PVIcon from '@/components/common/PVIcon.vue';
 import { useLivePvPStore } from '@/stores/livePvP';
 import { PVP_TURN_TIMEOUT_SEC } from '@/types/battle/pvp';
 
@@ -99,7 +100,7 @@ watch(isUrgent, (urgent) => {
           id="pvp-afk-strikes"
           class="strike-badge text-outline"
         >
-          <span class="emoji">⚠️</span> STRIKE {{ afkStrikes }}/2
+          <PVIcon name="warning" :size="16" /> STRIKE {{ afkStrikes }}/2
         </span>
       </div>
     </div>

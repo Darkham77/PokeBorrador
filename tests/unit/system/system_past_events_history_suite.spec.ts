@@ -187,7 +187,7 @@ describe('System Past Events & Rewards Claiming Suite', () => {
 
     const claimedBadge = wrapper.find('.claimed-badge');
     expect(claimedBadge.exists()).toBe(true);
-    expect(claimedBadge.text()).toContain('✓ RECLAMADA');
+    expect(claimedBadge.text()).toContain('RECLAMADA');
   });
 
   it('triggers a toast notification on login when there are pending awards', async () => {

@@ -3,6 +3,7 @@ import { gsap } from 'gsap';
 import { ref, computed, watch, nextTick } from 'vue';
 
 import BaseModal from '@/components/common/BaseModal.vue';
+import PVIcon from '@/components/common/PVIcon.vue';
 import { isPokemonSpeciesId } from '@/data/pokemon/pokedex';
 import type { RankedTierId } from '@/data/system/rankedData';
 import { makePokemon } from '@/logic/pokemon/pokemonFactory';
@@ -208,7 +209,7 @@ function handleClose(): void {
 
       <!-- Soft Reset Info Banner -->
       <div class="soft-reset-banner soft-reset-preview">
-        <span class="emoji reset-icon">⚖️</span>
+        <PVIcon name="scale" :size="16" class="reset-icon" />
         <div class="reset-text">
           <span>Soft Reset Proporcional:</span>
           <strong>Tu ELO para la próxima temporada será {{ softResetElo }} LP</strong>
@@ -236,9 +237,9 @@ function handleClose(): void {
           :disabled="isClaiming || isClaimed || props.awards.length === 0"
           @click="handleClaimAll"
         >
-          <span v-if="isClaiming" class="emoji">⏳ RECLAMANDO...</span>
-          <span v-else-if="isClaimed" class="emoji">✓ RECLAMADO</span>
-          <span v-else class="emoji">🎁 RECLAMAR RECOMPENSAS</span>
+          <span v-if="isClaiming"><PVIcon name="hourglass" :size="16" /> RECLAMANDO...</span>
+          <span v-else-if="isClaimed">✓ RECLAMADO</span>
+          <span v-else><PVIcon name="gift" :size="16" /> RECLAMAR RECOMPENSAS</span>
         </button>
       </div>
     </div>

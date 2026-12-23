@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PVIcon from '@/components/common/PVIcon.vue';
 import type { PersonalPvPMatchSummary } from '@/types/battle/pvp';
 
 defineProps<{
@@ -49,7 +50,7 @@ const emit = defineEmits<{
         title="Reproducir combate"
         @click.stop="emit('watch-replay', item)"
       >
-        <span class="emoji">▶️</span>
+        <PVIcon name="play" :size="16" />
         <span>VER</span>
       </button>
       <button
@@ -59,7 +60,7 @@ const emit = defineEmits<{
         title="Copiar código de repetición"
         @click.stop="emit('copy-code', item.battleCode)"
       >
-        <span class="emoji">📋</span>
+        <PVIcon name="clipboard" :size="16" />
         <span class="code-snippet">{{ item.battleCode }}</span>
       </button>
     </div>

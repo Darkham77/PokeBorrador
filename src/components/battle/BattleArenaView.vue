@@ -6,6 +6,7 @@ import { computed, watch, onMounted, onUnmounted, provide, ref, nextTick } from 
 import { useBattleAnimations } from '@/composables/battle/useBattleAnimations';
 import { useBattleArenaCoordinator } from '@/composables/battle/useBattleArenaCoordinator';
 import { useBattleAtmosphere } from '@/composables/battle/useBattleAtmosphere';
+import { useBattleBackground } from '@/composables/battle/useBattleBackground';
 import { useBattleCombatants } from '@/composables/battle/useBattleCombatants';
 import { useBattleHud } from '@/composables/battle/useBattleHud';
 import { useBattleMinigames } from '@/composables/battle/useBattleMinigames';
@@ -16,6 +17,8 @@ import { useCombatCamera } from '@/composables/battle/useCombatCamera';
 import { useGsapTransition } from '@/composables/ui/useGsapTransition';
 import { isMapRouteId } from '@/data/world/map-assets';
 import { requireWeatherSeasonId } from '@/data/world/weather-tables';
+import { kantoBattleSurface } from '@/logic/adventure/croquisDebugBridge';
+import { getActiveMinigame } from '@/logic/battle/battleMinigames';
 import { getCombatantPosition, WORLD_CONSTANTS } from '@/logic/combat/spatialCoordinator';
 import { GSAP_FAST_DURATION_SEC, ARENA_INITIAL_LOAD_DELAY_SEC } from '@/logic/constants/animations';
 import { MAX_PRNG_SEED_RANGE } from '@/logic/constants/visuals';
@@ -52,6 +55,7 @@ import PvPTurnTimerClock from './PvPTurnTimerClock.vue';
 import VirtualEntity from './VirtualEntity.vue';
 // Componentes
 import VirtualSpace from './VirtualSpace.vue';
+import WaterBattlePlatforms from './WaterBattlePlatforms.vue';
 
 const {
   BASE_ENTITY_SIZE_PLAYER,
@@ -346,7 +350,20 @@ watch(
 );
 
 // Zoom controls are now managed by CameraZoomControls component
+const { getBackgroundUrl } = useBattleBackground();
 const isGrassVisible = computed(() => shouldShowEncounterLayers.value && !enemyIsFloating.value);
+const isWaterBattle = computed(() => {
+  if (
+    kantoBattleSurface.value === 'fishing' ||
+    kantoBattleSurface.value === 'water' ||
+    getActiveMinigame(battle.value) === 'fishing'
+  ) {
+    return true;
+  }
+  const locId = battle.value?.locationId;
+  if (!locId) return false;
+  return getBackgroundUrl(locId, effectiveCycle.value, false).url.includes('/agua_');
+});
 const enemySparkles = computed(() => catchSparkles.value.filter((s) => s.side === 'enemy'));
 const playerSparkles = computed(() => catchSparkles.value.filter((s) => s.side === 'player'));
 
@@ -438,6 +455,19 @@ function getCombatantKey(prefix: string, uid?: string, id?: string): string {
         />
 
         <div class="battle-sprites">
+          <!-- Plataformas de agua (Opción B: piedra para el jugador, ondas para el rival) -->
+          <WaterBattlePlatforms
+            v-if="isWaterBattle"
+            :p1-pos="p1Pos"
+            :p2-pos="p2Pos"
+            :player-base-size="BASE_ENTITY_SIZE_PLAYER"
+            :enemy-base-size="BASE_ENTITY_SIZE_ENEMY"
+            :player-ground-y="playerGroundY"
+            :enemy-ground-y="enemyGroundY"
+            :show-player-trainer-rock="showStandingTrainers"
+            :show-enemy-trainer-rock="showStandingTrainers && battleStore.uiConfig.isNpc"
+          />
+
           <!-- Arbustos Atrás -->
           <VirtualEntity
             class="back-bush-entity"

@@ -15,8 +15,12 @@ Poké Vicio Development Team.
   - Non-wild combat arenas (such as `stadium`) declare `visibleInWorldMap: false` and are excluded from the exploration map grid (`VISIBLE_WORLD_MAPS`).
   - Gym leaders fighting in `stadium` strictly adhere to `stadium` boundaries (e.g. ambient weather disabled). Future gym leaders with custom environmental conditions must declare their own specialized stadium map in `FIRE_RED_MAPS`.
 
-## Key Files
-
+- [`adventureNodeMap.ts`](./adventureNodeMap.ts): Module implementation.
+- [`deferredKantoGates.ts`](./deferredKantoGates.ts): Module implementation.
+- [`kantoGauntlets.ts`](./kantoGauntlets.ts): Module implementation.
+- [`kantoQuests.ts`](./kantoQuests.ts): Module implementation.
+- [`routeTrainerChances.ts`](./routeTrainerChances.ts): Module implementation.
+- [`staticEncounters.ts`](./staticEncounters.ts): Module implementation.
 - `gymRematches.ts`: Module implementation.
 - `gyms.ts`: Module implementation.
 - `map-assets.ts`: Module implementation.

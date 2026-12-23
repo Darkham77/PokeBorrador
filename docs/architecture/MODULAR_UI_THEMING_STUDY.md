@@ -19,10 +19,10 @@
 1. **GSAP Exclusivo (cero CSS `transition` y cero `transform: none !important`):**
    - Orquestar micro-interacciones táctiles con `v-gsap-hover` o un composable GSAP usando constantes `_SEC` centralizadas en `src/logic/constants/animations.ts`.
 2. **Sin colores crudos en `<style scoped>` (`scssArchitecture.allowScopedColors: false`):**
-   - En `PVPanel.vue`, consumir exclusivamente custom properties definidas en `src/styles/tokens/_contracts.scss` (`var(--ui-panel-shadow-color)`, `var(--ui-panel-surface-bg)`, `var(--ui-panel-bevel-color)`).
+   - En `PVPanel.vue`, consumir exclusivamente custom properties definidas en el futuro contrato `_contracts.scss` (`var(--ui-panel-shadow-color)`, `var(--ui-panel-surface-bg)`, `var(--ui-panel-bevel-color)`).
 3. **`/domain-type-first` Estricto:**
    - En `PVPanel.vue`, definir `PV_PANEL_TAGS = ['div', 'section', 'form', 'dialog', 'article'] as const` en un archivo compañero `pvPanelTypes.ts` (evitando `export` dentro de `<script setup>`).
-   - En `src/stores/theme.ts` (Pinia 4 Setup Store), definir `UI_THEME_IDS = ['gba-wingull', 'modern', 'cyber-neon'] as const` y `PIXEL_SCALE_VALUES = [2, 3, 4] as const`, persistiendo en `safeStorage` con clave en `LOCAL_STORAGE_KEYS`.
+   - En el futuro store `theme.ts` (Pinia 4 Setup Store), definir `UI_THEME_IDS = ['gba-wingull', 'modern', 'cyber-neon'] as const` y `PIXEL_SCALE_VALUES = [2, 3, 4] as const`, persistiendo en `safeStorage` con clave en `LOCAL_STORAGE_KEYS`.
 4. **Sin capa de retrocompatibilidad (`AGENTS.md`):**
    - Migrar clases `.btn-vicio-*` hacia la primitiva unificada por lotes limpios, sin shims ni aliases duplicados.
 
@@ -32,7 +32,7 @@
 
 1. **Fase 1 — Contratos de Tokens (`src/styles/tokens/`):**
    - `_contracts.scss`, `_theme-gba-wingull.scss`, `_theme-modern.scss`, `_theme-cyber-neon.scss`, conectados en `src/styles/_index.scss` vía `[data-ui-theme="..."]` en `<html>`.
-2. **Fase 2 — Store y Primitivas (`src/stores/theme.ts`, `src/components/common/PVPanel.vue` + `pvPanelTypes.ts`):**
+2. **Fase 2 — Store y Primitivas (futuros `theme.ts`, `PVPanel.vue` + `pvPanelTypes.ts`):**
    - Store Pinia 4 (`useThemeStore`) + selector de tema en `SettingsModal.vue`.
    - Integrar `BaseModal.vue` con `var(--ui-panel-clip)` / `var(--ui-panel-radius)`.
 3. **Fase 3 — Migración de Controles e Inputs:**

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PVIcon from '@/components/common/PVIcon.vue';
 import type { PokemonSpeciesId } from '@/data/pokemon/pokedex';
 import { resolveTrophyDisplayName } from '@/logic/events/eventEngine';
 import { GAME_TIMEZONE } from '@/logic/utils/timeUtils';
@@ -46,7 +47,7 @@ const formatDate = (timestamp: number): string => {
 <template>
   <div class="pokemon-trophies-tab">
     <div v-if="!props.trophies || props.trophies.length === 0" class="trophies-empty-state">
-      <span class="emoji empty-icon">🏆</span>
+      <PVIcon name="trophy" :size="16" class="empty-icon" />
       <p class="empty-title pixelated">SIN TROFEOS AÚN</p>
       <p class="empty-desc">
         Este Pokémon aún no ha ganado torneos o competencias globales. ¡Inscríbelo en los eventos

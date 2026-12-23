@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 
+import PVIcon from '@/components/common/PVIcon.vue';
 import PVTooltip from '@/components/common/PVTooltip.vue';
 import SortControls from '@/components/common/SortControls.vue';
 import { useInventoryStore } from '@/stores/inventory/inventory';
@@ -41,7 +42,7 @@ const startMode = (mode: string): void => {
     <div class="search-section">
       <div class="search-wrapper">
         <div class="search-input-wrap">
-          <span class="emoji search-icon">🔍</span>
+          <PVIcon name="search" :size="16" class="search-icon" />
           <input
             id="inventory-search-input"
             v-model="searchQuery"
@@ -80,7 +81,7 @@ const startMode = (mode: string): void => {
             class="vicio-btn secondary sm"
             @click.stop="startMode('sell')"
           >
-            <span class="emoji">💰</span>
+            <PVIcon name="money" :size="16" />
             <span class="label">MODO VENTA</span>
           </button>
         </PVTooltip>
@@ -95,7 +96,7 @@ const startMode = (mode: string): void => {
             class="vicio-btn danger sm"
             @click.stop="startMode('release')"
           >
-            <span class="emoji">🗑️</span>
+            <PVIcon name="trash" :size="16" />
             <span class="label">TIRAR OBJETOS</span>
           </button>
         </PVTooltip>

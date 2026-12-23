@@ -89,7 +89,7 @@ describe('useCroquisProductionAdapter - building modals & whiteout safety', () =
     expect(openSpy).toHaveBeenCalledWith('PokemonCenter');
   });
 
-  it('wires Shop, Daycare, IndigoPlateau, and Fishing modals', () => {
+  it('wires Shop, Daycare, IndigoPlateau, and Fishing modals', async () => {
     const gameStore = useGameStore();
     const modalStore = useModalStore();
     const openSpy = vi.spyOn(modalStore, 'open').mockImplementation(() => null);
@@ -128,14 +128,16 @@ describe('useCroquisProductionAdapter - building modals & whiteout safety', () =
     expect(openSpy).toHaveBeenCalledWith('IndigoPlateau');
 
     adapter.onWildHuntEncounter({
-      routeNodeId: 'route1',
-      routeName: 'Ruta 1',
+      routeNodeId: 'route12',
+      routeName: 'Ruta 12',
       surface: 'fishing',
       tileX: 1,
       tileY: 1,
       stepsTaken: 1
     });
-    expect(openSpy).toHaveBeenCalledWith('Fishing');
+    await vi.waitFor(() => {
+      expect(openSpy).toHaveBeenCalledWith('Fishing', expect.anything());
+    });
   });
 
   it('blocks explore and wild hunt when entire team is fainted', () => {
@@ -215,24 +217,24 @@ describe('useCroquisProductionAdapter - building modals & whiteout safety', () =
     gameStore.state.money = 0;
     const adapter = useCroquisProductionAdapter();
 
-    // 1. Old Rod from Vermilion Fisherman
+    // 1. Old Rod from Vermilion Fan Club (1st click)
     adapter.onBuildingInteract({
       poiId: 'vermilion',
       poiName: 'Ciudad Carmín',
-      buildingId: 'vermilion_dock',
-      buildingType: 'house',
-      label: 'Pescador',
+      buildingId: 'vermilion_fan_club',
+      buildingType: 'fan_club',
+      label: 'Club de Fans',
       actionKind: 'landmark_info'
     });
     expect(gameStore.state.kantoProgress?.keyItems).toContain('fishing_rod');
     expect(gameStore.state.inventory.fishingrod).toBe(1);
 
-    // 2. Bike Voucher from Vermilion Fan Club
+    // 2. Bike Voucher from Vermilion Fan Club (2nd click)
     adapter.onBuildingInteract({
       poiId: 'vermilion',
       poiName: 'Ciudad Carmín',
       buildingId: 'vermilion_fan_club',
-      buildingType: 'house',
+      buildingType: 'fan_club',
       label: 'Club de Fans',
       actionKind: 'landmark_info'
     });
@@ -251,5 +253,102 @@ describe('useCroquisProductionAdapter - building modals & whiteout safety', () =
     expect(gameStore.state.kantoProgress?.hms).toContain('bicycle');
     expect(gameStore.state.inventory.bicycle).toBe(1);
     expect(adapter.inventory.value.Bicicleta).toBe(true);
+  });
+
+  it('grants Bill ticket, Route 16 Fly HM (even without Pokéflute), Safari HMs x3, and Saffron guard drink', () => {
+    const gameStore = useGameStore();
+    const uiStore = useUIStore();
+    vi.spyOn(uiStore, 'notify').mockImplementation(() => {});
+    gameStore.state.inventory = { freshwater: 1 };
+    gameStore.state.kantoProgress = {
+      hms: ['cut'],
+      keyItems: [],
+      storyFlags: [],
+      completedQuests: [],
+      activeQuests: []
+    };
+    const adapter = useCroquisProductionAdapter();
+
+    // Bill's cottage must grant ss_anne_ticket instead of Oak lab message
+    adapter.onBuildingInteract({
+      poiId: 'bills_house',
+      poiName: 'Casa de Bill',
+      buildingId: 'bills_cottage',
+      buildingType: 'lab',
+      label: 'Laboratorio',
+      actionKind: 'lab_visit'
+    });
+    expect(gameStore.state.kantoProgress.keyItems).toContain('ss_anne_ticket');
+
+    // Route 16 Fly House grants fly HM + hm02 item even without Pokéflute
+    adapter.onBuildingInteract({
+      poiId: 'gate_r16_fly_north',
+      poiName: 'Caseta Ruta 16',
+      buildingId: 'r16_fly_house',
+      buildingType: 'fan_club',
+      label: 'Club de Fans',
+      actionKind: 'landmark_info'
+    });
+    expect(gameStore.state.kantoProgress.hms).toContain('fly');
+    expect(gameStore.state.inventory.hm02).toBe(1);
+    expect(adapter.inventory.value.Vuelo).toBe(false);
+
+    // Vuelo unlocks only once a team Pokémon knows 'fly'
+    gameStore.state.team = [
+      makePokemon({ moves: [{ id: 'fly', name: 'Vuelo', pp: 15, maxPP: 15 }] })
+    ];
+    expect(adapter.inventory.value.Vuelo).toBe(true);
+
+    // Safari Zone x3: Pass -> Surf -> Strength
+    const clickSafari = () =>
+      adapter.onBuildingInteract({
+        poiId: 'fuchsia',
+        poiName: 'Ciudad Fucsia',
+        buildingId: 'fuchsia_safari_gate',
+        buildingType: 'safari_zone_gate',
+        label: 'Zona Safari',
+        actionKind: 'safari_gate'
+      });
+    clickSafari();
+    expect(gameStore.state.kantoProgress.keyItems).toContain('safari_pass');
+    clickSafari();
+    expect(gameStore.state.kantoProgress.hms).toContain('surf');
+    expect(gameStore.state.inventory.hm03).toBe(1);
+    clickSafari();
+    expect(gameStore.state.kantoProgress.hms).toContain('strength');
+    expect(gameStore.state.inventory.hm04).toBe(1);
+
+    // Saffron guard obstacle rejects when far, consumes drink when near
+    const farRes = adapter.onGateObstacleClick?.(
+      { baseEdgeId: 'kanto_r5_gate_link', reason: 'guardia' },
+      { currentNodeId: 'pallet', isMoving: false }
+    );
+    expect(typeof farRes).toBe('string');
+    expect(gameStore.state.kantoProgress.storyFlags).not.toContain('saffron_guard_drink');
+
+    const nearRes = adapter.onGateObstacleClick?.(
+      { baseEdgeId: 'kanto_r5_gate_link', reason: 'guardia' },
+      { currentNodeId: 'route_kanto_r5', isMoving: false }
+    );
+    expect(nearRes).toBe(true);
+    expect(gameStore.state.kantoProgress.storyFlags).toContain('saffron_guard_drink');
+    expect(gameStore.state.inventory.freshwater).toBe(0);
+    expect(adapter.storyFlags.value.has('guardia_azafran_agua')).toBe(true);
+  });
+
+  it('maps pokeflute and league_unlocked flags properly', () => {
+    const gameStore = useGameStore();
+    gameStore.state.kantoProgress = {
+      hms: [],
+      keyItems: ['pokeflute'],
+      storyFlags: ['league_unlocked'],
+      completedQuests: [],
+      activeQuests: []
+    };
+    const adapter = useCroquisProductionAdapter();
+
+    expect(adapter.inventory.value.Flauta).toBe(true);
+    expect(adapter.keyItems.value.has('pokeflauta')).toBe(true);
+    expect(adapter.storyFlags.value.has('liga_desbloqueada')).toBe(true);
   });
 });

@@ -3,6 +3,7 @@ import gsap from 'gsap';
 import { computed, onMounted, watch } from 'vue';
 
 import BaseModal from '@/components/common/BaseModal.vue';
+import PVIcon from '@/components/common/PVIcon.vue';
 import WarDashboard from '@/components/war/WarDashboard.vue';
 import { getAssetUrl, ASSET_TYPES } from '@/logic/services/assetService';
 import { useGameStore } from '@/stores/game';
@@ -80,7 +81,7 @@ function onDashboardEnter(el: Element, done: () => void): void {
     <template #header>
       <div class="faction-war-modal-header">
         <div class="faction-war-title-group">
-          <span class="emoji">⚔️</span>
+          <PVIcon name="battle" :size="16" />
           <div class="title-text-wrap">
             <span class="main-title">DOMINANCIA DE KANTO</span>
             <span class="sub-title"

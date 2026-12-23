@@ -2,6 +2,7 @@
 import type { DisplayText } from '@francogp/auditor';
 import { gsap } from 'gsap';
 
+import PVIcon from '@/components/common/PVIcon.vue';
 import PVTooltip from '@/components/common/PVTooltip.vue';
 import PokemonSortBar from '@/components/pokemon/PokemonSortBar.vue';
 import PokemonTagBar from '@/components/pokemon/PokemonTagBar.vue';
@@ -153,7 +154,7 @@ const leave = (el: Element, done: () => void): void => {
       <!-- Renglón 1: Buscador + Filtros + Orden -->
       <div class="search-row-integrated">
         <div class="box-search-wrapper">
-          <span class="emoji box-search-icon">🔍</span>
+          <PVIcon name="search" :size="16" class="box-search-icon" />
           <input
             id="box-filters-input-buscar"
             :value="filters.search"
@@ -184,7 +185,7 @@ const leave = (el: Element, done: () => void): void => {
             :class="{ active: isFiltersOpen }"
             @click.stop="toggleFilters"
           >
-            <span class="emoji">⚙️</span>
+            <PVIcon name="settings" :size="16" />
             <span class="text">FILTROS</span>
           </button>
         </PVTooltip>
@@ -474,7 +475,7 @@ const leave = (el: Element, done: () => void): void => {
 
         <div class="filter-footer-compact">
           <div class="results-badge-mini">
-            <span class="emoji">⚡</span> {{ resultsCount }} POKÉMON ENCONTRADOS
+            <PVIcon name="bolt" :size="16" /> {{ resultsCount }} POKÉMON ENCONTRADOS
           </div>
           <button
             id="box-filters-btn-reiniciar-todo"

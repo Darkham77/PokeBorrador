@@ -3,6 +3,7 @@ import { storeToRefs } from 'pinia';
 import { computed } from 'vue';
 
 import BaseModal from '@/components/common/BaseModal.vue';
+import PVIcon from '@/components/common/PVIcon.vue';
 import { useGameStore } from '@/stores/game';
 import { useLeagueStore } from '@/stores/league';
 import { useModalStore } from '@/stores/modals';
@@ -80,11 +81,11 @@ const handleStartRoom = (): void => {
 
       <div class="corridor-actions">
         <button id="league-corridor-bag-btn" type="button" class="corr-btn" @click="openBag">
-          <span class="emoji">🎒</span>
+          <PVIcon name="bag" :size="16" />
           <span>Mochila</span>
         </button>
         <button id="league-corridor-team-btn" type="button" class="corr-btn" @click="openTeam">
-          <span class="emoji">⚡</span>
+          <PVIcon name="bolt" :size="16" />
           <span>Equipo</span>
         </button>
         <button

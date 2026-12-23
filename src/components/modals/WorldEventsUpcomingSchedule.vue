@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 
+import PVIcon from '@/components/common/PVIcon.vue';
 import {
   getUpcomingEventOccurrences,
   getEventDisplayName,
@@ -62,7 +63,7 @@ const upcomingDayGroups = computed<UpcomingDayGroup[]>(() => {
     <div class="events-section-header">
       <div class="section-title-wrap">
         <h3 class="events-section-title">
-          <span class="emoji section-title-icon">📅</span>
+          <PVIcon name="calendar" :size="16" class="section-title-icon" />
           <span>PRÓXIMOS EVENTOS (7 DÍAS)</span>
         </h3>
         <span class="events-section-subtitle">Calendario semanal (Hora Argentina ARG)</span>
@@ -115,7 +116,7 @@ const upcomingDayGroups = computed<UpcomingDayGroup[]>(() => {
 
             <div class="upcoming-right-column">
               <span v-if="occ.isActiveNow" class="status-live pixelated"
-                ><span class="emoji">🟢</span> ACTIVO AHORA</span
+                ><PVIcon name="check" :size="16" /> ACTIVO AHORA</span
               >
               <span v-else class="status-starts pixelated">{{ occ.startsInLabel }}</span>
               <button

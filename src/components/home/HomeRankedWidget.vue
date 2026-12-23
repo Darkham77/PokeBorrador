@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PVIcon from '@/components/common/PVIcon.vue';
 import ArenaRankedOverview from '@/components/modals/ArenaRankedOverview.vue';
 
 import HomeWidgetMinimizeBtn from './HomeWidgetMinimizeBtn.vue';
@@ -9,7 +10,7 @@ import HomeWidgetMinimizeBtn from './HomeWidgetMinimizeBtn.vue';
     <!-- Card Header -->
     <div class="card-header-bar">
       <div class="title-wrap">
-        <span class="emoji card-icon">🏆</span>
+        <PVIcon name="trophy" :size="32" class="card-icon" />
         <div class="title-text-group">
           <h3 class="card-title">ARENA CLASIFICATORIA</h3>
           <span class="card-subtitle">Temporada competitiva activa y emparejamiento ELO</span>

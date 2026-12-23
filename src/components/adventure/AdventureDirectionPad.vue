@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 
+import PVIcon from '@/components/common/PVIcon.vue';
 import MapCard from '@/components/map/MapCard.vue';
 import type { PokemonSpeciesId } from '@/data/pokemon/pokedex';
 import { gsapHover as vGsapHover } from '@/directives/gsapHover';
@@ -96,7 +97,7 @@ const emit = defineEmits<{
             :disabled="!hasHealthyTeam"
             @click="emit('explore')"
           >
-            <span class="emoji">🔍</span> Explorar Zona
+            <PVIcon name="search" :size="16" /> Explorar Zona
           </button>
           <button
             v-if="pokemonCenterNodes.includes(originMap)"
@@ -105,7 +106,7 @@ const emit = defineEmits<{
             class="adv-action-btn heal-btn"
             @click="emit('heal')"
           >
-            <span class="emoji">🏥</span> Centro Pokémon
+            <PVIcon name="potion" :size="16" /> Centro Pokémon
           </button>
         </div>
       </div>

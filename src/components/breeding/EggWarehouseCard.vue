@@ -3,6 +3,7 @@ import { gsap } from 'gsap';
 import { computed } from 'vue';
 
 import EggSprite from '@/components/common/EggSprite.vue';
+import PVIcon from '@/components/common/PVIcon.vue';
 import { requirePokemonSpeciesId } from '@/data/pokemon/pokedex';
 import { POKEMON_DB } from '@/data/pokemon/pokemonDB';
 import { getPokemonTier } from '@/logic/pokemon/tierEngine';
@@ -172,11 +173,12 @@ const handleTrashMouseLeave = (e: MouseEvent): void => {
       id="egg-warehouse-card-btn-tirar-huevo"
       class="egg-trash-btn"
       title="Tirar huevo"
+      aria-label="Tirar huevo"
       @click.stop="emit('delete', egg)"
       @mouseenter="handleTrashMouseEnter"
       @mouseleave="handleTrashMouseLeave"
     >
-      <span class="emoji">🗑️</span>
+      <PVIcon name="trash" :size="16" />
     </button>
 
     <div class="egg-visual">
@@ -184,7 +186,7 @@ const handleTrashMouseLeave = (e: MouseEvent): void => {
         <EggSprite :tint="egg.tint" size="48" class="egg-sprite-img" />
       </div>
       <div v-if="egg.inherited_ivs?._scanned" class="scanned-badge">
-        <span class="emoji">🔍</span> ESCANEADO
+        <PVIcon name="search" :size="16" /> ESCANEADO
       </div>
     </div>
 

@@ -1,16 +1,32 @@
 import type {
   AdventureHmId,
   AdventureNodeId,
+  GauntletId,
   KantoKeyItemId,
   KantoQuestId,
-  KantoStoryFlagId
+  KantoStoryFlagId,
+  StaticEncounterId
 } from '@/types/world/adventure';
+
+export type KantoQuestTrigger =
+  | { readonly kind: 'building'; readonly buildingIdMatchers: readonly string[] }
+  | {
+      readonly kind: 'gate_obstacle';
+      readonly edgeIdMatches: readonly string[];
+      readonly allowedNearNodeIds: readonly AdventureNodeId[];
+    }
+  | { readonly kind: 'gauntlet'; readonly gauntletId: GauntletId }
+  | { readonly kind: 'static_encounter'; readonly encounterId: StaticEncounterId }
+  | { readonly kind: 'automatic_milestone' };
 
 export interface KantoQuestReward {
   readonly hms?: readonly AdventureHmId[];
   readonly keyItems?: readonly KantoKeyItemId[];
   readonly storyFlags?: readonly KantoStoryFlagId[];
-  readonly inventoryItems?: ReadonlyArray<{ readonly itemId: 'bicycle' | 'fishingrod'; readonly qty: number }>;
+  readonly inventoryItems?: ReadonlyArray<{
+    readonly itemId: 'bicycle' | 'fishingrod';
+    readonly qty: number;
+  }>;
 }
 
 export type KantoConsumableDrinkId = 'freshwater' | 'sodapop' | 'lemonade';
@@ -21,6 +37,7 @@ export interface KantoQuestDefinition {
   readonly description: string;
   readonly giverNodeId: AdventureNodeId;
   readonly giverLabel: string;
+  readonly trigger: KantoQuestTrigger;
   readonly requiredMinBadges?: number;
   readonly requiredMinPokedex?: number;
   readonly requiredHms?: readonly AdventureHmId[];
@@ -34,10 +51,11 @@ export interface KantoQuestDefinition {
   readonly alternativePriceMoney?: number;
   readonly reward: KantoQuestReward;
   readonly missingHint: string;
+  readonly followUpHint?: string;
 }
 
 export const KANTO_BICYCLE_PRICE = 1_000_000;
-export const ROUTE2_FLASH_MIN_POKEDEX = 10;
+const ROUTE2_FLASH_MIN_POKEDEX = 10;
 
 export const KANTO_QUESTS: Readonly<Record<KantoQuestId, KantoQuestDefinition>> = {
   vermilion_old_rod: {
@@ -46,6 +64,7 @@ export const KANTO_QUESTS: Readonly<Record<KantoQuestId, KantoQuestDefinition>> 
     description: 'Habla con el Pescador en Ciudad Carmín para recibir tu primera Caña de Pescar.',
     giverNodeId: 'vermilion',
     giverLabel: 'Pescador de Ciudad Carmín',
+    trigger: { kind: 'building', buildingIdMatchers: ['vermilion_fan_club'] },
     reward: {
       keyItems: ['fishing_rod'],
       inventoryItems: [{ itemId: 'fishingrod', qty: 1 }]
@@ -59,6 +78,7 @@ export const KANTO_QUESTS: Readonly<Record<KantoQuestId, KantoQuestDefinition>> 
       'Escuchá la historia del Presidente del Club de Fans en Ciudad Carmín y recibí un Vale por una Bici.',
     giverNodeId: 'vermilion',
     giverLabel: 'Presidente del Club de Fans',
+    trigger: { kind: 'building', buildingIdMatchers: ['vermilion_fan_club'] },
     reward: {
       keyItems: ['bike_voucher']
     },
@@ -71,6 +91,7 @@ export const KANTO_QUESTS: Readonly<Record<KantoQuestId, KantoQuestDefinition>> 
       'Canjeá tu Vale por una Bici en la Tienda de Bicis de Ciudad Celeste (se consume el vale) o comprala por ₽1.000.000.',
     giverNodeId: 'cerulean',
     giverLabel: 'Tienda de Bicis',
+    trigger: { kind: 'building', buildingIdMatchers: ['cerulean_bike_shop'] },
     requiredKeyItems: ['bike_voucher'],
     consumedKeyItems: ['bike_voucher'],
     alternativePriceMoney: KANTO_BICYCLE_PRICE,
@@ -87,6 +108,7 @@ export const KANTO_QUESTS: Readonly<Record<KantoQuestId, KantoQuestDefinition>> 
     description: 'Visitá a Bill en Cabo Celeste (Ruta 25) para recibir el Ticket del S.S. Anne.',
     giverNodeId: 'bills_house',
     giverLabel: 'Bill (Cabo Celeste)',
+    trigger: { kind: 'building', buildingIdMatchers: ['bills_cottage'] },
     reward: {
       keyItems: ['ss_anne_ticket']
     },
@@ -98,6 +120,7 @@ export const KANTO_QUESTS: Readonly<Record<KantoQuestId, KantoQuestDefinition>> 
     description: 'Presentá el Ticket S.S. Anne en Puerto Carmín para ayudar al Capitán y obtener MO Corte.',
     giverNodeId: 'vermilion',
     giverLabel: 'Capitán del S.S. Anne',
+    trigger: { kind: 'gauntlet', gauntletId: 'ss_anne' },
     requiredKeyItems: ['ss_anne_ticket'],
     reward: {
       hms: ['cut']
@@ -108,28 +131,39 @@ export const KANTO_QUESTS: Readonly<Record<KantoQuestId, KantoQuestDefinition>> 
   route2_hm_flash: {
     id: 'route2_hm_flash',
     title: 'Investigación de Oak',
-    description: `Registrá al menos ${ROUTE2_FLASH_MIN_POKEDEX} especies en la Pokédex y hablá con el Ayudante de Oak en Ruta 2.`,
+    description: `Registrá al menos ${ROUTE2_FLASH_MIN_POKEDEX} especies en la Pokédex para desbloquear MO Destello.`,
     giverNodeId: 'route2',
     giverLabel: 'Ayudante de Oak (Ruta 2)',
+    trigger: { kind: 'automatic_milestone' },
     requiredMinPokedex: ROUTE2_FLASH_MIN_POKEDEX,
     reward: {
       hms: ['flash']
     },
-    missingHint: `Registrá ${ROUTE2_FLASH_MIN_POKEDEX} especies en la Pokédex para recibir MO Destello en Ruta 2.`
+    missingHint: `Registrá ${ROUTE2_FLASH_MIN_POKEDEX} especies en la Pokédex para recibir MO Destello.`
   },
   saffron_guard_drink: {
     id: 'saffron_guard_drink',
     title: 'El guardia sediento',
     description:
-      'Entregá 1 Agua Fresca, Refresco o Limonada (Centro Comercial de Azulona) al guardia de Ciudad Azafrán.',
+      'Entregá 1 Agua Fresca, Refresco o Limonada al guardia de cualquiera de los 4 accesos a Ciudad Azafrán.',
     giverNodeId: 'saffron',
     giverLabel: 'Guardia de Ciudad Azafrán',
+    trigger: {
+      kind: 'gate_obstacle',
+      edgeIdMatches: [
+        'kanto_r5_gate_link',
+        'kanto_r6_gate_link',
+        'kanto_r7_gate_link',
+        'kanto_r8_gate_link'
+      ],
+      allowedNearNodeIds: ['route5', 'route6', 'route7', 'route8', 'saffron']
+    },
     requiredAnyConsumableDrink: ['freshwater', 'sodapop', 'lemonade'],
     reward: {
       storyFlags: ['saffron_guard_drink']
     },
     missingHint:
-      'Necesitás 1 Agua Fresca, Refresco o Limonada (compralos en Ciudad Azulona).'
+      'Necesitás 1 Agua Fresca, Refresco o Limonada (disponibles en Tienda Pokémon).'
   },
   celadon_silph_scope: {
     id: 'celadon_silph_scope',
@@ -137,6 +171,7 @@ export const KANTO_QUESTS: Readonly<Record<KantoQuestId, KantoQuestDefinition>> 
     description: 'Recuperá el Scope Silph en el escondite del Team Rocket en Ciudad Azulona.',
     giverNodeId: 'celadon',
     giverLabel: 'Escondite Rocket',
+    trigger: { kind: 'gauntlet', gauntletId: 'celadon_game_corner' },
     reward: {
       keyItems: ['silph_scope']
     },
@@ -149,6 +184,7 @@ export const KANTO_QUESTS: Readonly<Record<KantoQuestId, KantoQuestDefinition>> 
       'Usá el Scope Silph en la Torre Pokémon de Pueblo Lavanda para rescatar al Sr. Fuji y recibir la PokéFlauta.',
     giverNodeId: 'lavender',
     giverLabel: 'Sr. Fuji (Torre Pokémon)',
+    trigger: { kind: 'gauntlet', gauntletId: 'pokemon_tower' },
     requiredKeyItems: ['silph_scope'],
     reward: {
       storyFlags: ['pokemon_tower_cleared'],
@@ -163,6 +199,7 @@ export const KANTO_QUESTS: Readonly<Record<KantoQuestId, KantoQuestDefinition>> 
     description: 'Tocá la PokéFlauta para despertar al Snorlax que bloquea la Ruta 12.',
     giverNodeId: 'route12',
     giverLabel: 'Snorlax (Ruta 12)',
+    trigger: { kind: 'static_encounter', encounterId: 'snorlax_r12' },
     requiredKeyItems: ['pokeflute'],
     reward: {
       storyFlags: ['snorlax_awake']
@@ -175,6 +212,7 @@ export const KANTO_QUESTS: Readonly<Record<KantoQuestId, KantoQuestDefinition>> 
     description: 'Tocá la PokéFlauta para despertar al Snorlax que bloquea la Ruta 16.',
     giverNodeId: 'route16',
     giverLabel: 'Snorlax (Ruta 16)',
+    trigger: { kind: 'static_encounter', encounterId: 'snorlax_r16' },
     requiredKeyItems: ['pokeflute'],
     reward: {
       storyFlags: ['snorlax_awake']
@@ -188,6 +226,7 @@ export const KANTO_QUESTS: Readonly<Record<KantoQuestId, KantoQuestDefinition>> 
       'Usá MO Corte en la Ruta 16 para llegar a la casa escondida y recibir la MO Vuelo.',
     giverNodeId: 'route16',
     giverLabel: 'Casa de Vuelo (Ruta 16)',
+    trigger: { kind: 'building', buildingIdMatchers: ['r16_fly_house'] },
     requiredHms: ['cut'],
     reward: {
       hms: ['fly']
@@ -200,29 +239,34 @@ export const KANTO_QUESTS: Readonly<Record<KantoQuestId, KantoQuestDefinition>> 
     description: 'Obtené el Pase Safari en Ciudad Fucsia para ingresar a la reserva.',
     giverNodeId: 'fuchsia',
     giverLabel: 'Recepción Zona Safari',
+    trigger: { kind: 'building', buildingIdMatchers: ['fuchsia_safari_gate'] },
     reward: {
       keyItems: ['safari_pass']
     },
-    missingHint: 'Visitá la recepción de la Zona Safari en Ciudad Fucsia.'
+    missingHint: 'Visitá la recepción de la Zona Safari en Ciudad Fucsia.',
+    followUpHint: ' Volvé a interactuar con la Zona Safari para obtener MO03 Surf.'
   },
   fuchsia_hm_surf: {
     id: 'fuchsia_hm_surf',
     title: 'La Casa Secreta del Safari',
-    description: 'Recorré la Zona Safari de Ciudad Fucsia para conseguir la MO Surf.',
+    description: 'Volvé a interactuar con la Zona Safari de Ciudad Fucsia para conseguir la MO Surf.',
     giverNodeId: 'fuchsia',
     giverLabel: 'Casa Secreta (Zona Safari)',
+    trigger: { kind: 'building', buildingIdMatchers: ['fuchsia_safari_gate'] },
     requiredKeyItems: ['safari_pass'],
     reward: {
       hms: ['surf']
     },
-    missingHint: 'Necesitás el Pase Safari para obtener la MO Surf en Ciudad Fucsia.'
+    missingHint: 'Necesitás el Pase Safari para obtener la MO Surf en Ciudad Fucsia.',
+    followUpHint: ' Volvé a interactuar con la Zona Safari para obtener MO04 Fuerza.'
   },
   fuchsia_hm_strength: {
     id: 'fuchsia_hm_strength',
     title: 'Los Dientes de Oro',
-    description: 'Ayudá al Guardián de la Zona Safari en Ciudad Fucsia para obtener la MO Fuerza.',
+    description: 'Volvé a interactuar con la Zona Safari en Ciudad Fucsia para obtener la MO Fuerza.',
     giverNodeId: 'fuchsia',
     giverLabel: 'Guardián del Safari',
+    trigger: { kind: 'building', buildingIdMatchers: ['fuchsia_safari_gate'] },
     requiredKeyItems: ['safari_pass'],
     reward: {
       hms: ['strength']
@@ -235,6 +279,7 @@ export const KANTO_QUESTS: Readonly<Record<KantoQuestId, KantoQuestDefinition>> 
     description: 'Explorá la Mansión Pokémon en Isla Canela para recuperar la Llave Secreta.',
     giverNodeId: 'cinnabar',
     giverLabel: 'Mansión Pokémon',
+    trigger: { kind: 'gauntlet', gauntletId: 'cinnabar_mansion' },
     reward: {
       keyItems: ['secret_key']
     },
@@ -243,26 +288,27 @@ export const KANTO_QUESTS: Readonly<Record<KantoQuestId, KantoQuestDefinition>> 
   saffron_silph_card_key: {
     id: 'saffron_silph_card_key',
     title: 'Llave Magnética de Silph',
-    description: 'Encontrá la Llave Magnética dentro de la torre Silph S.A. en Ciudad Azafrán.',
+    description: 'Completá la torre Silph S.A. en Ciudad Azafrán para obtener la Llave Magnética.',
     giverNodeId: 'saffron',
     giverLabel: 'Torre Silph S.A.',
+    trigger: { kind: 'gauntlet', gauntletId: 'silph_co' },
     reward: {
       keyItems: ['card_key']
     },
-    missingHint: 'Buscá la Llave Magnética en Silph S.A. (Ciudad Azafrán).'
+    missingHint: 'Superá el desafío de Silph S.A. (Ciudad Azafrán) para obtener la Llave Magnética.'
   },
   saffron_silph_co_cleared: {
     id: 'saffron_silph_co_cleared',
     title: 'Liberar Silph S.A.',
-    description:
-      'Usá la Llave Magnética para derrotar al Team Rocket en Silph S.A. y liberar Ciudad Azafrán.',
+    description: 'Derrotá al Team Rocket en Silph S.A. para liberar Ciudad Azafrán.',
     giverNodeId: 'saffron',
     giverLabel: 'Presidente de Silph S.A.',
-    requiredKeyItems: ['card_key'],
+    trigger: { kind: 'gauntlet', gauntletId: 'silph_co' },
+    requiredStoryFlags: ['saffron_guard_drink', 'pokemon_tower_cleared'],
     reward: {
       storyFlags: ['silph_co_cleared']
     },
-    missingHint: 'Necesitás la Llave Magnética para liberar Silph S.A.'
+    missingHint: 'Liberá primero la Torre Pokémon y entregá la bebida al guardia de Azafrán.'
   },
   indigo_league_unlocked: {
     id: 'indigo_league_unlocked',
@@ -270,6 +316,7 @@ export const KANTO_QUESTS: Readonly<Record<KantoQuestId, KantoQuestDefinition>> 
     description: 'Reuní las 8 medallas de Kanto para abrir el acceso a la Meseta Añil.',
     giverNodeId: 'route23',
     giverLabel: 'Control de Medallas (Ruta 23)',
+    trigger: { kind: 'automatic_milestone' },
     requiredMinBadges: 8,
     reward: {
       storyFlags: ['league_unlocked']

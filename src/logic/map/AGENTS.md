@@ -10,8 +10,7 @@ Frontend Developers / Systems Engineers.
 
 - Follow standard repository modularity guidelines.
 
-## Key Files
-
+- [`mapNavigationGuard.ts`](./mapNavigationGuard.ts): Module implementation.
 - `mapCardHelper.ts`: Module implementation.
 
 ## Work Guidance

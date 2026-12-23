@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PVIcon from '@/components/common/PVIcon.vue';
 import type { ActiveMoveDetails } from '@/composables/battle/useMoveTooltip';
 
 defineProps<{
@@ -25,7 +26,7 @@ defineProps<{
     <div class="extra-effect-section tactical-section">
       <!-- Assault Vest -->
       <div v-if="activeDetails.tacticalInfo.hasAssaultVest" class="field-condition-row">
-        <span class="emoji">🛡️</span>
+        <PVIcon name="defense" :size="16" />
         <span class="field-condition-text penalized"
           >Chaleco Asalto Rival: Activo (<span class="emoji">↓</span> daño especial)</span
         >
@@ -41,7 +42,7 @@ defineProps<{
 
       <!-- Leech Seed -->
       <div v-if="activeDetails.tacticalInfo.isLeechSeedActive" class="field-condition-row">
-        <span class="emoji">🌱</span>
+        <PVIcon name="type_grass" :size="16" />
         <span class="field-condition-text boosted">Drenadoras Activas (Drenaje pasivo)</span>
       </div>
 
@@ -55,7 +56,7 @@ defineProps<{
 
       <!-- Attacker Tera -->
       <div v-if="activeDetails.tacticalInfo.attackerTera" class="field-condition-row">
-        <span class="emoji">🌟</span>
+        <PVIcon name="shiny" :size="16" />
         <span class="field-condition-text boosted"
           >Tu Tipo Tera: {{ activeDetails.tacticalInfo.attackerTera }}</span
         >
@@ -63,7 +64,7 @@ defineProps<{
 
       <!-- Defender Tera -->
       <div v-if="activeDetails.tacticalInfo.defenderTera" class="field-condition-row">
-        <span class="emoji">🌟</span>
+        <PVIcon name="shiny" :size="16" />
         <span class="field-condition-text penalized"
           >Tipo Tera Rival: {{ activeDetails.tacticalInfo.defenderTera }}</span
         >

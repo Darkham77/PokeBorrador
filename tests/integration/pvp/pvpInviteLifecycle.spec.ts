@@ -129,6 +129,22 @@ describe('PvP Invite Lifecycle & Safety Integration', () => {
           eq: vi.fn().mockReturnThis()
         };
       }),
+      rpc: vi.fn().mockImplementation((fnName: string, args: { p_user_ids?: string[] }) => {
+        if (fnName === 'fn_get_players_presence') {
+          const userId = args?.p_user_ids?.[0] ?? '';
+          const save = dbSaves[userId];
+          if (!save) return Promise.resolve({ data: [], error: null });
+          const isOnline =
+            Temporal.Now.instant().epochMilliseconds -
+              Temporal.Instant.from(save.updated_at).epochMilliseconds <
+            5 * 60 * 1000;
+          return Promise.resolve({
+            data: [{ user_id: userId, last_played_at: save.updated_at, is_online: isOnline }],
+            error: null
+          });
+        }
+        return Promise.resolve({ data: null, error: null });
+      }),
       channel: vi.fn().mockReturnValue({
         on: vi.fn().mockReturnThis(),
         subscribe: vi.fn().mockImplementation((cb: (status: string) => void) => {

@@ -3,17 +3,17 @@ import { computed } from 'vue';
 
 import { resolveUiIconSrc, type UiIconId } from '@/data/ui/uiIcons';
 
-interface Props {
+type PVIconProps = {
   name: UiIconId;
-  size?: number;
-  alt?: string;
+  size?: 16 | 32 | 48;
   decorative?: boolean;
-}
+  alt?: string;
+};
 
-const props = withDefaults(defineProps<Props>(), {
-  size: 20,
-  alt: '',
-  decorative: true
+const props = withDefaults(defineProps<PVIconProps>(), {
+  size: 16,
+  decorative: true,
+  alt: ''
 });
 
 const iconSrc = computed(() => resolveUiIconSrc(props.name));

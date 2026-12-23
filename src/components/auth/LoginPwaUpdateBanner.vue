@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import PVIcon from '@/components/common/PVIcon.vue';
+
 defineProps<{
   isUpdating: boolean;
   animatedProgress: number;
@@ -10,7 +12,7 @@ const emit = defineEmits<(e: 'update') => void>();
 
 <template>
   <div class="auth-pwa-update-panel">
-    <div class="update-icon emoji">🔄</div>
+    <div class="update-icon"><PVIcon name="refresh" :size="32" /></div>
     <div class="update-title">NUEVA VERSIÓN</div>
     <div class="update-message">
       ¡Hay una nueva actualización disponible! Es necesario actualizar para mantener la

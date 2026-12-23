@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PVIcon from '@/components/common/PVIcon.vue';
 import { useUnifiedRewards } from '@/composables/rewards/useUnifiedRewards';
 
 import HomePendingRewardItem from './HomePendingRewardItem.vue';
@@ -23,7 +24,7 @@ const {
     <div class="box-inner">
       <div class="awards-header-row">
         <h3 class="pixelated">
-          <span class="emoji">🎁</span> RECOMPENSAS PENDIENTES ({{ unifiedRewards.length }})
+          <PVIcon name="gift" :size="16" /> RECOMPENSAS PENDIENTES ({{ unifiedRewards.length }})
         </h3>
 
         <div class="header-actions">
@@ -35,7 +36,7 @@ const {
             :disabled="isClaiming"
             @click.stop="claimAllRewards"
           >
-            <span class="emoji">{{ isClaiming ? '⏳' : '✨' }}</span>
+            <PVIcon :name="isClaiming ? 'hourglass' : 'shiny'" :size="16" />
             {{ isClaiming ? 'RECLAMANDO...' : `RECLAMAR TODO (${totalClaimableRewards})` }}
           </button>
           <HomeWidgetMinimizeBtn widget-id="pending_rewards" />

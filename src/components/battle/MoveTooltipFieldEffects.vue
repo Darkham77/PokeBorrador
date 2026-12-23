@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PVIcon from '@/components/common/PVIcon.vue';
 import type { ActiveMoveDetails } from '@/composables/battle/useMoveTooltip';
 
 defineProps<{
@@ -27,7 +28,7 @@ defineProps<{
     >
       <div class="calc-section-title">RETROCESO</div>
       <div class="extra-effect-row">
-        <span class="emoji">🔥</span>
+        <PVIcon name="type_fire" :size="16" />
         <span class="extra-effect-text penalized">{{ activeDetails.recoil.text }}</span>
       </div>
     </div>

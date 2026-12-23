@@ -12,7 +12,7 @@ Frontend & Audio Systems.
 
 ## Key Files
 
-- `audio_store_and_bgm.spec.ts`: Verifies mute/volume persistence, BGM state, and SFX dispatch keys.
+- Consolidated into [`../stores/audio_and_cosmetics_suite.spec.ts`](../stores/audio_and_cosmetics_suite.spec.ts): Verifies mute/volume persistence, BGM state, and SFX dispatch keys.
 
 ## Work Guidance
 

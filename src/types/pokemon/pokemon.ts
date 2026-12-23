@@ -256,7 +256,6 @@ export interface Pokemon {
   isBoxed?: boolean;
   ivs: PokemonIVs;
   hyperTrainedIvs?: Partial<PokemonIVs>;
-  bankedExp?: number;
   evs?: PokemonEVs;
   pokerus?: PokerusStatus;
   nature: NatureId;

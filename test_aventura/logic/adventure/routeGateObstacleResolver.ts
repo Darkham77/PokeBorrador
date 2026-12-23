@@ -129,6 +129,8 @@ const KEY_ITEM_OBSTACLE_PREFAB: Readonly<Record<RouteGateKeyItemId, AssetUri>> =
 
 const STORY_FLAG_OBSTACLE_PREFAB: Readonly<Record<RouteGateStoryFlagId, AssetUri>> = {
   snorlax_despierto: SNORLAX_PREFAB,
+  snorlax_r12_cleared: SNORLAX_PREFAB,
+  snorlax_r16_cleared: SNORLAX_PREFAB,
   guardia_azafran_agua: GUARD_NPC_PREFAB,
   torre_pokemon_libre: ROCKET_FALLBACK_PREFAB,
   silph_co_liberada: ROCKET_FALLBACK_PREFAB,
@@ -920,7 +922,10 @@ export function resolveActiveRouteGateObstacles(
       seenRouteStopIds.add(stopId);
     }
 
-    const sizeTiles = resolveObstacleSizeTiles(visual.prefabFile, visual.trainerSkinId);
+    const isInside = isObstacleInsideStructure(placement.center.x, placement.center.y, pois, graph);
+    const resolvedPrefab =
+      isInside && visual.prefabFile === SNORLAX_PREFAB ? GUARD_NPC_PREFAB : visual.prefabFile;
+    const sizeTiles = resolveObstacleSizeTiles(resolvedPrefab, visual.trainerSkinId);
     appendGateObstacleWithExtras(
       obstacles,
       {
@@ -930,17 +935,12 @@ export function resolveActiveRouteGateObstacles(
         gridX: placement.center.x,
         gridY: placement.center.y,
         pixelX: placement.center.x * CANVAS_TILE_SIZE + HALF_TILE_PX,
-        pixelY: resolveObstaclePixelY(placement.center.y, visual.prefabFile, visual.trainerSkinId),
-        prefabFile: visual.prefabFile,
+        pixelY: resolveObstaclePixelY(placement.center.y, resolvedPrefab, visual.trainerSkinId),
+        prefabFile: resolvedPrefab,
         trainerSkinId: visual.trainerSkinId,
         sizeTiles,
         sizePx: sizeTiles * CANVAS_TILE_SIZE,
-        isInsideStructure: isObstacleInsideStructure(
-          placement.center.x,
-          placement.center.y,
-          pois,
-          graph
-        ),
+        isInsideStructure: isInside,
         throatWidth: placement.throatWidth,
         label: formatRouteGateConditionLabel(visual.condition),
         reason: evalRes.reason ?? formatRouteGateConditionLabel(visual.condition),

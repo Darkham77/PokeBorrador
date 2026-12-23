@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PVIcon from '@/components/common/PVIcon.vue';
 import { useStatHover } from '@/composables/ui/useStatHover';
 import type { BattleReplayRecord } from '@/types/battle/pvp.ts';
 
@@ -89,9 +90,10 @@ function getResultIcon(replay: BattleReplayRecord): string {
             v-gsap-hover="'button'"
             class="action-btn watch"
             title="Ver repetición"
+            aria-label="Ver repetición"
             @click="emit('watch-replay', replay)"
           >
-            <span class="emoji">▶</span>
+            <PVIcon name="play" :size="16" />
           </button>
           <button
             v-if="props.isOwnProfile"

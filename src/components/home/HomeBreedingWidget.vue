@@ -2,6 +2,7 @@
 import { computed, onMounted } from 'vue';
 
 import EggSprite from '@/components/common/EggSprite.vue';
+import PVIcon from '@/components/common/PVIcon.vue';
 import { useBreedingStore } from '@/stores/breeding';
 import { useGameStore } from '@/stores/game';
 import { useModalStore } from '@/stores/modals';
@@ -65,7 +66,7 @@ const isThreeColumns = computed(() => props.columns === 3);
     <!-- Header -->
     <div class="widget-header-row">
       <div class="header-left">
-        <span class="emoji">🥚</span>
+        <PVIcon name="egg" :size="16" />
         <h3 class="widget-title">EN CAMINATA &amp; CRIANZA</h3>
       </div>
       <div class="header-actions">
@@ -89,7 +90,7 @@ const isThreeColumns = computed(() => props.columns === 3);
         <!-- Egg Icon -->
         <div class="egg-icon">
           <EggSprite :tint="egg.tint" size="28" class="egg-sprite-img" />
-          <span v-if="egg.isShiny" class="shiny-star emoji">✨</span>
+          <PVIcon v-if="egg.isShiny" name="shiny" :size="16" class="shiny-star" />
         </div>
 
         <!-- Egg Progress Body -->
@@ -128,7 +129,7 @@ const isThreeColumns = computed(() => props.columns === 3);
       tabindex="0"
       @click="openDaycare"
     >
-      <span class="emoji empty-icon">🧺</span>
+      <PVIcon name="egg" :size="32" class="empty-icon" />
       <div class="empty-info">
         <span class="empty-title">No hay huevos en caminata</span>
         <span class="empty-sub">

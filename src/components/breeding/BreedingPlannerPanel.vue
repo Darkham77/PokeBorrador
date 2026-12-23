@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 
+import PVIcon from '@/components/common/PVIcon.vue';
 import { NATURES } from '@/data/battle/natures';
 import { ENABLED_POKEMON_IDS, type EnabledPokemonId } from '@/data/system/constants';
 import {
@@ -155,7 +156,7 @@ const openShop = (): void => {
         :disabled="savedPlans.length >= MAX_SAVED_BREEDING_PLANS"
         @click="saveCurrentPlan"
       >
-        <span class="emoji">💾</span>
+        <PVIcon name="save" :size="16" />
         <span>Guardar ({{ savedPlans.length }}/{{ MAX_SAVED_BREEDING_PLANS }})</span>
       </button>
     </div>
@@ -184,7 +185,7 @@ const openShop = (): void => {
     </div>
 
     <div class="planner-controls">
-      <label class="ctrl-field" for="planner-species-select">
+      <label class="ctrl-field">
         <span>Especie</span>
         <select
           id="planner-species-select"
@@ -198,7 +199,7 @@ const openShop = (): void => {
         </select>
       </label>
 
-      <label class="ctrl-field" for="planner-nature-select">
+      <label class="ctrl-field">
         <span>Naturaleza</span>
         <select
           id="planner-nature-select"
@@ -233,7 +234,9 @@ const openShop = (): void => {
 
     <div class="checklist-grid">
       <div class="checklist-col">
-        <div class="col-title ok">✅ Qué ya tenés ({{ checklist.have.length }})</div>
+        <div class="col-title ok">
+          <PVIcon name="check" :size="16" /> Qué ya tenés ({{ checklist.have.length }})
+        </div>
         <div v-if="checklist.have.length === 0" class="empty-note">Todavía nada listo</div>
         <div v-for="item in checklist.have" :key="item.key" class="chk-row">
           <span class="chk-label">{{ item.label }}</span>
@@ -242,7 +245,9 @@ const openShop = (): void => {
       </div>
 
       <div class="checklist-col">
-        <div class="col-title miss">❌ Qué te falta ({{ checklist.missing.length }})</div>
+        <div class="col-title miss">
+          <PVIcon name="error" :size="16" /> Qué te falta ({{ checklist.missing.length }})
+        </div>
         <div v-if="checklist.missing.length === 0" class="empty-note">¡Listo para criar!</div>
         <div v-for="item in checklist.missing" :key="item.key" class="chk-row">
           <span class="chk-label">{{ item.label }}</span>
@@ -259,7 +264,7 @@ const openShop = (): void => {
         class="roadmap-step"
         :class="{ 'is-done': step.done }"
       >
-        <span class="emoji step-icon">{{ step.done ? '✅' : '⏳' }}</span>
+        <PVIcon :name="step.done ? 'check' : 'hourglass'" :size="16" class="step-icon" />
         <div class="step-copy">
           <span class="step-head">Paso {{ step.stepNumber }}: {{ step.title }}</span>
           <span class="step-detail">{{ step.detail }}</span>
@@ -288,15 +293,15 @@ const openShop = (): void => {
         :disabled="!canEquipPair"
         @click="handleEquipPair"
       >
-        <span class="emoji">🥚</span>
+        <PVIcon name="egg" :size="16" />
         <span>Armar pareja y equipar</span>
       </button>
       <button id="planner-search-market-btn" type="button" class="act-btn" @click="openMarket">
-        <span class="emoji">🏪</span>
+        <PVIcon name="shop" :size="16" />
         <span>Buscar en Mercado</span>
       </button>
       <button id="planner-buy-item-btn" type="button" class="act-btn" @click="openShop">
-        <span class="emoji">🎒</span>
+        <PVIcon name="bag" :size="16" />
         <span>Ir a Tienda</span>
       </button>
     </div>

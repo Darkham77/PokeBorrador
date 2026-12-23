@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 
+import PVIcon from '@/components/common/PVIcon.vue';
 import InventoryItemCard from '@/components/modals/inventory/InventoryItemCard.vue';
 import PokemonDisplayCard from '@/components/pokemon/PokemonDisplayCard.vue';
 import {
@@ -89,7 +90,7 @@ const handleIncrement = (itemId: ItemId): void => {
       >
         <PokemonDisplayCard :pokemon="pokemon" :disable-card-click="true" :actions="[]" />
         <div class="change-hint-overlay">
-          <span><span class="emoji">🔄</span> CAMBIAR POKÉMON</span>
+          <span><PVIcon name="refresh" :size="16" /> CAMBIAR POKÉMON</span>
         </div>
       </div>
       <button
@@ -176,7 +177,7 @@ const handleIncrement = (itemId: ItemId): void => {
     <!-- Gift Overlay -->
     <div v-if="isGiftMode" class="gift-overlay">
       <div class="gift-content">
-        <span class="emoji gift-icon">🎁</span>
+        <PVIcon name="gift" :size="32" class="gift-icon" />
         <span class="gift-title">ESTÁS ENVIANDO UN REGALO</span>
         <p class="gift-text">No pedirás nada a cambio de tu oferta.</p>
       </div>

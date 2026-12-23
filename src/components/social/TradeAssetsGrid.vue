@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 
+import PVIcon from '@/components/common/PVIcon.vue';
 import type { TradeOffer, TradeCardMode } from '@/types/system/stores';
 
 const props = defineProps<{
@@ -50,7 +51,7 @@ const requestItems = computed(() =>
           <span class="badge-val">{{ trade.offer_money.toLocaleString() }}</span>
         </div>
         <div v-for="[name, qty] in offerItems" :key="name" class="asset-badge item">
-          <span class="emoji">🎒</span>
+          <PVIcon name="bag" :size="16" />
           <span class="badge-name">{{ name }}</span>
           <span class="badge-qty">x{{ qty }}</span>
         </div>
@@ -72,12 +73,12 @@ const requestItems = computed(() =>
           <span class="badge-val">{{ trade.request_money.toLocaleString() }}</span>
         </div>
         <div v-for="[name, qty] in requestItems" :key="name" class="asset-badge item requested">
-          <span class="emoji">🎒</span>
+          <PVIcon name="bag" :size="16" />
           <span class="badge-name">{{ name }}</span>
           <span class="badge-qty">x{{ qty }}</span>
         </div>
         <div v-if="!hasRequest" class="no-assets gift">
-          ¡Es un Regalo! <span class="emoji">🎁</span>
+          ¡Es un Regalo! <PVIcon name="gift" :size="16" />
         </div>
       </div>
     </div>

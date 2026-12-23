@@ -2,6 +2,7 @@
 import { ref, shallowRef, computed, watch } from 'vue';
 
 import BaseModal from '@/components/common/BaseModal.vue';
+import PVIcon from '@/components/common/PVIcon.vue';
 import { TacticalReplayEngine } from '@/logic/battle/replay/tacticalReplayEngine.ts';
 import { useLivePvPStore } from '@/stores/livePvP.ts';
 import { useModalStore } from '@/stores/modals.ts';
@@ -127,7 +128,7 @@ function handleClose(): void {
 
         <!-- MATCH OVER OVERLAY -->
         <div v-if="isOver" class="match-over-banner">
-          <span class="trophy emoji">🏆</span>
+          <PVIcon name="trophy" :size="32" class="trophy" />
           <span class="winner-title">{{ winnerText }}</span>
         </div>
       </div>

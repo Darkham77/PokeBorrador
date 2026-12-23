@@ -9,7 +9,7 @@ import { ENABLE_KANTO_2D_MAP } from '@/data/system/constants';
 import type { MapRouteId } from '@/data/world/map-assets';
 
 const CroquisKantoEmbed = defineAsyncComponent(
-  () => import('@/components/adventure/CroquisKantoEmbed.vue')
+  () => import('@/views/adventure/CroquisKantoEmbed.vue')
 );
 import { EGG_POLLER_INTERVAL_SEC } from '@/logic/constants/gameplay';
 import {
@@ -28,7 +28,7 @@ const gameStore = useGameStore();
 const mapStore = useMapStore();
 const uiStore = useUIStore();
 const modalStore = useModalStore();
-const useKanto2DView = ref<boolean>(ENABLE_KANTO_2D_MAP);
+const useKanto2DView = ref<boolean>(!uiStore.useLegacyHud || ENABLE_KANTO_2D_MAP);
 const isFullscreenKantoHud = computed(() => useKanto2DView.value && !uiStore.useLegacyHud);
 
 let expirationTicker: gsap.core.Tween | null = null;
@@ -140,7 +140,10 @@ const navigateToMap = async (loc: MapLocation | MapRouteId): Promise<void> => {
 </script>
 
 <template>
-  <div class="map-view-container legacy-ui" :class="{ 'is-fullscreen-kanto': isFullscreenKantoHud }">
+  <div
+    class="map-view-container legacy-ui"
+    :class="{ 'is-fullscreen-kanto': isFullscreenKantoHud }"
+  >
     <!-- Barra Superior: Centro Pokémon a la izquierda, Huevos a la derecha -->
     <div v-if="!isFullscreenKantoHud" class="map-top-bar">
       <MapPokemonCenterBanner />

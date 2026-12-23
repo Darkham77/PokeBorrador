@@ -12,7 +12,7 @@ Frontend & UI Systems.
 
 ## Key Files
 
-- `globalModalHotkeys.test.ts`: Tests `[1]`–`[6]` quick-switcher mappings.
+- Consolidated into [`../pvp/pvp_ui_config_suite.spec.ts`](../pvp/pvp_ui_config_suite.spec.ts): Tests `[1]`–`[6]` quick-switcher mappings.
 
 ## Work Guidance
 

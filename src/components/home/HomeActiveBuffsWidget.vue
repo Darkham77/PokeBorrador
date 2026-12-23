@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted } from 'vue';
 
+import PVIcon from '@/components/common/PVIcon.vue';
 import PVTooltip from '@/components/common/PVTooltip.vue';
 import { useBuffsStore, type ActiveBuffItem } from '@/stores/battle/buffs';
 import { useModalStore } from '@/stores/modals';
@@ -46,7 +47,7 @@ const handleBuffClick = (buff: ActiveBuffItem): void => {
     <!-- Header -->
     <div class="card-header-bar">
       <div class="title-wrap">
-        <span class="emoji card-icon">⚡</span>
+        <PVIcon name="bolt" :size="32" class="card-icon" />
         <div class="title-text-group">
           <h3 class="card-title">POTENCIADORES &amp; AURAS</h3>
           <span class="buffs-sub">
@@ -66,7 +67,7 @@ const handleBuffClick = (buff: ActiveBuffItem): void => {
       <PVTooltip
         v-for="buff in activeBuffs"
         :key="buff.id"
-        :title="buff.isEvent ? `📅 ${buff.name}` : buff.name"
+        :title="buff.name"
         :description="
           buff.isEvent
             ? `${buff.desc} (Haz clic para ver detalles del evento)`
@@ -106,7 +107,8 @@ const handleBuffClick = (buff: ActiveBuffItem): void => {
 
             <div class="buff-time-row">
               <span class="buff-time-text">
-                <span class="emoji timer-icon">⏱️</span> {{ formatTime(buff.secs) }}
+                <PVIcon name="hourglass" :size="16" class="timer-icon" />
+                {{ formatTime(buff.secs) }}
               </span>
             </div>
           </div>
@@ -124,7 +126,7 @@ const handleBuffClick = (buff: ActiveBuffItem): void => {
       tabindex="0"
       @click.stop="openInventory"
     >
-      <span class="emoji empty-icon">🧪</span>
+      <PVIcon name="potion" :size="32" class="empty-icon" />
       <div class="empty-info">
         <span class="empty-title">Sin potenciadores activos</span>
         <span class="empty-sub">Usa inciensos, huevos suerte o repelentes desde tu mochila.</span>

@@ -2,6 +2,8 @@
 import { gsap } from 'gsap';
 import { ref, onMounted, onUnmounted } from 'vue';
 
+import PVIcon from '@/components/common/PVIcon.vue';
+
 interface Props {
   cardTimerLabel: string;
   formattedRemainingTime: string;
@@ -52,7 +54,9 @@ onUnmounted(() => {
       }}</span>
     </div>
 
-    <div v-if="props.isUpcoming" class="upcoming-badge"><span class="emoji">⏳</span> PRÓXIMO</div>
+    <div v-if="props.isUpcoming" class="upcoming-badge">
+      <PVIcon name="hourglass" :size="16" /> PRÓXIMO
+    </div>
     <div v-else-if="props.isCompetition" class="comp-footer-actions">
       <button
         :id="props.rulesBtnElementId"
@@ -60,10 +64,10 @@ onUnmounted(() => {
         type="button"
         @click.stop="emit('openDetail')"
       >
-        <span class="emoji">📋</span> REGLAS
+        <PVIcon name="clipboard" :size="16" /> REGLAS
       </button>
     </div>
-    <div v-else ref="badgeRef" class="active-badge"><span class="emoji">✨</span> ACTIVO</div>
+    <div v-else ref="badgeRef" class="active-badge"><PVIcon name="shiny" :size="16" /> ACTIVO</div>
   </footer>
 </template>
 

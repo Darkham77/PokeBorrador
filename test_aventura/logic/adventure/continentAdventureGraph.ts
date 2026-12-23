@@ -99,7 +99,9 @@ export const TRAVEL_LEG_SPEED_PX_PER_SEC: Readonly<Record<AdventureLegKind, numb
 
 let travelSpeedOverrides: Partial<Record<AdventureLegKind, number>> = {};
 
-export function setTravelSpeedOverrides(overrides: Partial<Record<AdventureLegKind, number>>): void {
+export function setTravelSpeedOverrides(
+  overrides: Partial<Record<AdventureLegKind, number>>
+): void {
   travelSpeedOverrides = { ...overrides };
 }
 
@@ -2510,7 +2512,8 @@ export function findAdventureRoutes(
   toId: DisplayText,
   inventory: AdventureInventoryState,
   discoveredSet: ReadonlySet<DisplayText>,
-  gateContext?: AdventureGateContext
+  gateContext?: AdventureGateContext,
+  options?: { readonly bypassFlyDiscovery?: boolean }
 ): AdventureRouteSearchResult {
   if (fromId === toId) {
     return { routes: [], blockedByHm: null, blockReason: null };
@@ -2524,7 +2527,11 @@ export function findAdventureRoutes(
   const effectiveGateCtx = gateContext ?? buildDefaultGateContext(inventory);
   const routes = findKShortestGroundRoutes(graph, fromId, toId, effectiveGateCtx);
 
-  if (inventory.Vuelo && toNode.isFlyable && discoveredSet.has(toId)) {
+  if (
+    inventory.Vuelo &&
+    toNode.isFlyable &&
+    (discoveredSet.has(toId) || options?.bypassFlyDiscovery === true)
+  ) {
     const dx = toNode.gridX - fromNode.gridX;
     const dy = toNode.gridY - fromNode.gridY;
     routes.push({

@@ -3,6 +3,7 @@ import { gsap } from 'gsap';
 import { computed, inject, ref, watch, onUnmounted, type Ref } from 'vue';
 
 import PVGenderBadge from '@/components/common/PVGenderBadge.vue';
+import PVIcon from '@/components/common/PVIcon.vue';
 import PVSpriteFX from '@/components/common/PVSpriteFX.vue';
 import PVTooltip from '@/components/common/PVTooltip.vue';
 import FriendshipSealBadge from '@/components/pokemon/FriendshipSealBadge.vue';
@@ -247,7 +248,7 @@ onUnmounted(() => {
         class="box-illegal-danger-badge"
         :title="props.pokemon.illegalReasons?.join('\n') || 'Pokémon Ilegal'"
       >
-        <span class="emoji danger-icon">⚠️</span>
+        <PVIcon name="warning" :size="32" class="danger-icon" />
         <span class="danger-label">ILEGAL</span>
       </div>
       <PVSpriteFX

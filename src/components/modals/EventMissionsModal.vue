@@ -2,6 +2,7 @@
 import { onMounted, computed } from 'vue';
 
 import BaseModal from '@/components/common/BaseModal.vue';
+import PVIcon from '@/components/common/PVIcon.vue';
 import EventMissions from '@/components/events/EventMissions.vue';
 import { useBreedingStore } from '@/stores/breeding';
 import { useUIStore } from '@/stores/ui';
@@ -44,7 +45,7 @@ onMounted(() => {
     <template #header>
       <div class="missions-modal-header">
         <div class="missions-title-group">
-          <span class="emoji">📜</span>
+          <PVIcon name="scroll" :size="16" />
           <div class="title-text-wrap">
             <span class="main-title">MISIONES</span>
             <span class="sub-title">EVENTOS</span>

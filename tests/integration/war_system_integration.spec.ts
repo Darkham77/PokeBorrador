@@ -2,6 +2,7 @@ import { setActivePinia, createPinia } from 'pinia';
 import { describe, it, expect, beforeEach, vi } from 'vite-plus/test';
 
 import type { MapRouteId } from '@/data/world/map-assets';
+import { MAPS_BY_ROUTE_ID } from '@/data/world/maps';
 import type { DBRouter } from '@/logic/db/dbRouter';
 import { getConflictZones, getGuardianData } from '@/logic/war/guardianEngine';
 import { getPreviousWeekId } from '@/logic/war/warEngine';
@@ -123,23 +124,7 @@ describe('War System Integration', () => {
 
     await warStore.loadWarData();
 
-    const allMaps: MapRouteId[] = [
-      'route1',
-      'route2',
-      'forest',
-      'route3',
-      'mt_moon',
-      'route4',
-      'route24',
-      'route25',
-      'route5',
-      'route6',
-      'route8',
-      'route9',
-      'route10',
-      'rock_tunnel',
-      'power_plant'
-    ];
+    const allMaps = Object.keys(MAPS_BY_ROUTE_ID) as MapRouteId[];
     const today = Temporal.Instant.from('2026-04-15T12:00:00Z');
 
     // 1. Verify 12 conflict zones generated

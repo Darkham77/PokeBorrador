@@ -3,6 +3,7 @@ import { gsap } from 'gsap';
 import { computed, onMounted, onBeforeUnmount, watch } from 'vue';
 
 import BoxPokemonCard from '@/components/box/BoxPokemonCard.vue';
+import PVIcon from '@/components/common/PVIcon.vue';
 import { DEFENSE_TOGGLE_BTN_HOVER_DURATION_SEC } from '@/logic/constants/animations';
 import { resolveDefendingTeam } from '@/logic/pvp/pvpTeamHelper';
 import { evaluatePokemonForSeason } from '@/logic/pvp/seasonTeamFilter';
@@ -111,7 +112,7 @@ function openTeamManagement(): void {
     <!-- Header -->
     <div class="card-header-bar">
       <div class="title-wrap">
-        <span class="emoji card-icon">🛡️</span>
+        <PVIcon name="defense" :size="32" class="card-icon" />
         <div class="title-text-group">
           <h3 class="card-title">DEFENSA PASIVA</h3>
           <span class="card-subtitle"
@@ -153,7 +154,7 @@ function openTeamManagement(): void {
           class="card-action-btn text-outline"
           @click.stop="openTeamManagement"
         >
-          <span class="emoji">👥</span> CAMBIAR EQUIPO
+          <PVIcon name="users" :size="16" /> CAMBIAR EQUIPO
         </button>
       </div>
       <div
@@ -180,7 +181,8 @@ function openTeamManagement(): void {
             v-if="teamEligibility.get(mon.uid || mon.id)?.eligible === false"
             class="ineligible-cartel text-outline"
           >
-            <span class="emoji">⚠️</span> {{ teamEligibility.get(mon.uid || mon.id)?.reason }}
+            <PVIcon name="warning" :size="16" />
+            {{ teamEligibility.get(mon.uid || mon.id)?.reason }}
           </div>
         </div>
       </div>

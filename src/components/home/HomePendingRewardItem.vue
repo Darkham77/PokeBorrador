@@ -1,5 +1,7 @@
 <script setup lang="ts">
+import PVIcon from '@/components/common/PVIcon.vue';
 import RewardPillsGroup from '@/components/shared/RewardPillsGroup.vue';
+import type { UiIconId } from '@/data/ui/uiIcons';
 import type { UnifiedRewardItem } from '@/types/rewards/rewards';
 
 defineProps<{
@@ -12,18 +14,18 @@ const emit = defineEmits<{
   (e: 'discard', item: UnifiedRewardItem): void;
 }>();
 
-const getSourceLabel = (item: UnifiedRewardItem): { icon: string; text: string } => {
+const getSourceLabel = (item: UnifiedRewardItem): { icon: UiIconId; text: string } => {
   switch (item.source) {
     case 'event':
-      return { icon: '🏆', text: 'TORNEO' };
+      return { icon: 'trophy', text: 'TORNEO' };
     case 'ranked_milestone':
-      return { icon: '⚔️', text: 'ARENA' };
+      return { icon: 'battle', text: 'ARENA' };
     case 'class_mission':
-      return { icon: '⚡', text: 'MISIÓN' };
+      return { icon: 'bolt', text: 'MISIÓN' };
     case 'gts_claim':
-      return { icon: '🏪', text: 'MERCADO' };
+      return { icon: 'shop', text: 'MERCADO' };
     default:
-      return { icon: '🎁', text: 'PREMIO' };
+      return { icon: 'gift', text: 'PREMIO' };
   }
 };
 </script>
@@ -37,14 +39,14 @@ const getSourceLabel = (item: UnifiedRewardItem): { icon: string; text: string }
     <div class="award-info">
       <div class="award-name-row">
         <span class="source-badge">
-          <span class="emoji">{{ getSourceLabel(item).icon }}</span> {{ getSourceLabel(item).text }}
+          <PVIcon :name="getSourceLabel(item).icon" :size="16" /> {{ getSourceLabel(item).text }}
         </span>
         <span class="award-name text-outline">{{ item.title }}</span>
         <span v-if="item.categoryBadge" class="category-badge">
           <span class="emoji">{{ item.categoryBadge.icon }}</span> {{ item.categoryBadge.name }}
         </span>
         <span v-if="item.isLegacy" class="legacy-badge">
-          <span class="emoji">⚠️</span> ARCHIVADO
+          <PVIcon name="warning" :size="16" /> ARCHIVADO
         </span>
       </div>
 
@@ -66,7 +68,7 @@ const getSourceLabel = (item: UnifiedRewardItem): { icon: string; text: string }
         :disabled="isClaiming"
         @click.stop="emit('claim', item)"
       >
-        <span class="emoji">🎁</span> RECLAMAR
+        <PVIcon name="gift" :size="16" /> RECLAMAR
       </button>
       <button
         v-if="item.source === 'event'"
@@ -76,7 +78,7 @@ const getSourceLabel = (item: UnifiedRewardItem): { icon: string; text: string }
         :disabled="isClaiming"
         @click.stop="emit('discard', item)"
       >
-        <span class="emoji">🗑️</span> DESCARTAR
+        <PVIcon name="trash" :size="16" /> DESCARTAR
       </button>
     </div>
   </div>

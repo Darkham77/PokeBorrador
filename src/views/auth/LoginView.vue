@@ -10,6 +10,7 @@ import AuthOnlineSignup from '@/components/auth/AuthOnlineSignup.vue';
 import AuthServerSelector from '@/components/auth/AuthServerSelector.vue';
 import LoginExpiredNotice from '@/components/auth/LoginExpiredNotice.vue';
 import LoginPwaUpdateBanner from '@/components/auth/LoginPwaUpdateBanner.vue';
+import PVIcon from '@/components/common/PVIcon.vue';
 import { usePWA } from '@/composables/system/usePWA';
 import { OFFICIAL_SERVERS, DEFAULT_SERVER } from '@/data/system/official_servers';
 import { LOGIN_LOGO_FLOAT_Y_PX, LOGIN_CARD_ENTER_Y_PX } from '@/logic/constants/animations.ts';
@@ -320,7 +321,7 @@ const handleServerChange = (): void => {
         </div>
 
         <div v-if="banStatus.isBanned" class="auth-ban-card show">
-          <div class="ban-title"><span class="emoji">🚫</span> ACCESO DENEGADO</div>
+          <div class="ban-title"><PVIcon name="blocked" :size="16" /> ACCESO DENEGADO</div>
           <div class="ban-reason">
             {{ banStatus.reason }}
           </div>
@@ -378,7 +379,7 @@ const handleServerChange = (): void => {
           />
 
           <div v-if="loading" class="auth-loading-text">
-            Cargando partida... <span class="emoji">⌛</span>
+            Cargando partida... <PVIcon name="hourglass" :size="16" />
           </div>
         </div>
       </template>

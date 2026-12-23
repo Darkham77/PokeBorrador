@@ -2,6 +2,7 @@
 import { gsap } from 'gsap';
 import { useTemplateRef, onMounted, onUnmounted, nextTick, computed } from 'vue';
 
+import PVIcon from '@/components/common/PVIcon.vue';
 import EventMissions from '@/components/events/EventMissions.vue';
 import HomeActiveBuffsWidget from '@/components/home/HomeActiveBuffsWidget.vue';
 import HomeBlackMarketWidget from '@/components/home/HomeBlackMarketWidget.vue';
@@ -86,28 +87,28 @@ onUnmounted(() => {
           <HomeCollapsibleWidget
             widget-id="pending_rewards"
             title="RECOMPENSAS PENDIENTES"
-            icon="🎁"
+            icon="gift"
             :badge="unifiedRewards.length"
           >
             <HomePendingRewardsWidget />
           </HomeCollapsibleWidget>
         </div>
         <div id="widget-events-section" class="home-widget-block widget-events">
-          <HomeCollapsibleWidget widget-id="events" title="EVENTOS MUNDIALES" icon="🏆">
+          <HomeCollapsibleWidget widget-id="events" title="EVENTOS MUNDIALES" icon="trophy">
             <HomeEventsSection />
           </HomeCollapsibleWidget>
         </div>
         <div id="widget-gyms-progress" class="home-widget-block widget-gyms">
-          <HomeCollapsibleWidget widget-id="gyms" title="GIMNASIOS DE KANTO" icon="🏆">
+          <HomeCollapsibleWidget widget-id="gyms" title="GIMNASIOS DE KANTO" icon="trophy">
             <HomeGymsProgress />
           </HomeCollapsibleWidget>
         </div>
         <div id="widget-coliseum-dual-section" class="home-widget-block widget-coliseum-dual">
           <div class="dual-widgets-grid">
-            <HomeCollapsibleWidget widget-id="ranked" title="ARENA CLASIFICATORIA" icon="🏆">
+            <HomeCollapsibleWidget widget-id="ranked" title="ARENA CLASIFICATORIA" icon="trophy">
               <HomeRankedWidget />
             </HomeCollapsibleWidget>
-            <HomeCollapsibleWidget widget-id="defense" title="DEFENSA PASIVA" icon="🛡️">
+            <HomeCollapsibleWidget widget-id="defense" title="DEFENSA PASIVA" icon="defense">
               <HomePassiveDefenseWidget />
             </HomeCollapsibleWidget>
           </div>
@@ -116,12 +117,12 @@ onUnmounted(() => {
           <HomeCollapsibleWidget
             widget-id="missions"
             title="MISIONES DIARIAS & DESPLIEGUES"
-            icon="📜"
+            icon="scroll"
           >
             <div class="home-section-card missions-card">
               <div class="card-header-bar">
                 <div class="title-wrap">
-                  <span class="emoji card-icon">📜</span>
+                  <PVIcon name="scroll" :size="16" class="card-icon" />
                   <h2 class="card-title">MISIONES DIARIAS &amp; DESPLIEGUES</h2>
                 </div>
                 <div class="header-actions">
@@ -144,7 +145,7 @@ onUnmounted(() => {
           </HomeCollapsibleWidget>
         </div>
         <div id="widget-class-missions" class="home-widget-block widget-class">
-          <HomeCollapsibleWidget widget-id="class" title="MAESTRÍA DE CLASE" icon="🎓">
+          <HomeCollapsibleWidget widget-id="class" title="MAESTRÍA DE CLASE" icon="crown">
             <HomeClassMissionsWidget />
           </HomeCollapsibleWidget>
         </div>
@@ -153,17 +154,17 @@ onUnmounted(() => {
       <!-- Columna Lateral / Widgets (Derecha en desktop) -->
       <aside class="home-column-sidebar">
         <div id="widget-buffs-section" class="home-widget-block widget-buffs">
-          <HomeCollapsibleWidget widget-id="buffs" title="POTENCIADORES & AURAS" icon="⚡">
+          <HomeCollapsibleWidget widget-id="buffs" title="POTENCIADORES & AURAS" icon="bolt">
             <HomeActiveBuffsWidget />
           </HomeCollapsibleWidget>
         </div>
         <div id="widget-breeding-section" class="home-widget-block widget-breeding">
-          <HomeCollapsibleWidget widget-id="breeding" title="EN CAMINATA & CRIANZA" icon="🥚">
+          <HomeCollapsibleWidget widget-id="breeding" title="EN CAMINATA & CRIANZA" icon="egg">
             <HomeBreedingWidget />
           </HomeCollapsibleWidget>
         </div>
         <div id="widget-economy-section" class="home-widget-block widget-economy">
-          <HomeCollapsibleWidget widget-id="economy" title="MERCADO GTS" icon="🏪">
+          <HomeCollapsibleWidget widget-id="economy" title="MERCADO GTS" icon="shop">
             <HomeEconomyWidget />
           </HomeCollapsibleWidget>
         </div>
@@ -172,7 +173,7 @@ onUnmounted(() => {
           id="widget-black-market-section"
           class="home-widget-block widget-black-market"
         >
-          <HomeCollapsibleWidget widget-id="black_market" title="MERCADO NEGRO" icon="🚀">
+          <HomeCollapsibleWidget widget-id="black_market" title="MERCADO NEGRO" icon="rocket">
             <HomeBlackMarketWidget />
           </HomeCollapsibleWidget>
         </div>
@@ -180,13 +181,17 @@ onUnmounted(() => {
           <HomeCollapsibleWidget
             widget-id="faction"
             title="GUERRA TERRITORIAL DE FACCIONES"
-            icon="⚔️"
+            icon="battle"
           >
             <HomeFactionWar />
           </HomeCollapsibleWidget>
         </div>
         <div id="widget-notifications-section" class="home-widget-block widget-notifications">
-          <HomeCollapsibleWidget widget-id="notifications" title="HISTORIAL DE ACTIVIDAD" icon="🔔">
+          <HomeCollapsibleWidget
+            widget-id="notifications"
+            title="HISTORIAL DE ACTIVIDAD"
+            icon="bell"
+          >
             <HomeNotificationsFeed />
           </HomeCollapsibleWidget>
         </div>

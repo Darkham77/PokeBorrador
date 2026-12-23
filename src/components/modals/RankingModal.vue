@@ -4,6 +4,7 @@ import { ref, onMounted, watch, nextTick, computed } from 'vue';
 
 import BaseModal from '@/components/common/BaseModal.vue';
 import BaseRefreshButton from '@/components/common/BaseRefreshButton.vue';
+import PVIcon from '@/components/common/PVIcon.vue';
 import SeasonTournamentCard from '@/components/modals/SeasonTournamentCard.vue';
 import { useRankTabHover } from '@/composables/arena/useRankCardHover';
 import { toPokemonType, type PokemonType } from '@/data/battle/types';
@@ -132,7 +133,7 @@ watch(
     <template #header>
       <div class="ranking-modal-header">
         <div class="ranking-title-group">
-          <span class="emoji">🏆</span>
+          <PVIcon name="trophy" :size="16" />
           <div class="title-text-wrap">
             <span class="main-title text-outline">SALÓN DE LA FAMA</span>
             <span class="sub-title">Top 100 entrenadores globales</span>

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 
+import PVIcon from '@/components/common/PVIcon.vue';
 import TrainerAvatar from '@/components/profile/TrainerAvatar.vue';
 import { useAuthStore } from '@/stores/auth';
 import { useGameStore } from '@/stores/game';
@@ -127,12 +128,12 @@ async function onClaim(): Promise<void> {
           <span v-if="mode === 'incoming'" class="meta">te ofrece un trato</span>
           <span v-else-if="mode === 'outgoing'" class="meta">esperando respuesta...</span>
           <span v-else-if="mode === 'accepted'" class="meta text-success"
-            >¡ACEPTÓ TU OFERTA! <span class="emoji">🎉</span></span
-          >
+            >¡ACEPTÓ TU OFERTA! <PVIcon name="trophy" :size="16"
+          /></span>
         </div>
       </div>
       <span v-if="mode === 'outgoing'" class="waiting-badge"
-        ><span class="emoji">⏳</span> ENVIADA</span
+        ><PVIcon name="hourglass" :size="16" /> ENVIADA</span
       >
     </div>
 
@@ -153,7 +154,7 @@ async function onClaim(): Promise<void> {
 
     <!-- VALIDATION WARNING -->
     <div v-if="mode === 'incoming' && canFulfill && !canFulfill.can" class="trade-warning-banner">
-      <span class="emoji">⚠️</span> {{ canFulfill.reason }}
+      <PVIcon name="warning" :size="16" /> {{ canFulfill.reason }}
     </div>
 
     <!-- ACTIONS -->

@@ -3,17 +3,10 @@ import type { ItemId } from '@/data/inventory/itemIds';
 import type { PokemonSpeciesId } from '@/data/pokemon/pokedex';
 import type { SoundDispatchType } from '@/logic/audio/soundDispatchMap';
 
-export const BATTLE_OPPONENT_KINDS = [
-  'wild',
-  'trainer',
-  'gym',
-  'pvp',
-  'war_defender',
-  'league'
-] as const;
+const BATTLE_OPPONENT_KINDS = ['wild', 'trainer', 'gym', 'pvp', 'war_defender', 'league'] as const;
 export type BattleOpponentKind = (typeof BATTLE_OPPONENT_KINDS)[number];
 
-export const MINIGAME_IDS = ['fishing', 'archaeology', 'voltorb_flip', 'safari'] as const;
+const MINIGAME_IDS = ['fishing', 'archaeology', 'voltorb_flip', 'safari'] as const;
 export type MinigameId = (typeof MINIGAME_IDS)[number];
 
 export interface BattleEndedPayload {

@@ -4,6 +4,7 @@ import { ref } from 'vue';
 
 import EggSprite from '@/components/common/EggSprite.vue';
 import PVHUDButton from '@/components/common/PVHUDButton.vue';
+import PVIcon from '@/components/common/PVIcon.vue';
 import PVTooltip from '@/components/common/PVTooltip.vue';
 import { useNavigationState } from '@/composables/navigation/useNavigationState';
 
@@ -59,7 +60,7 @@ onClickOutside(
         @click.stop="handleTabChange('home')"
       >
         <template #icon>
-          <span class="emoji">🏠</span>
+          <PVIcon name="home" :size="16" />
         </template>
         INICIO
       </PVHUDButton>
@@ -74,7 +75,7 @@ onClickOutside(
       @click.stop="handleTabChange('map')"
     >
       <template #icon>
-        <span class="emoji">🗺️</span>
+        <PVIcon name="map" :size="16" />
       </template>
       MAPA
     </PVHUDButton>
@@ -90,7 +91,7 @@ onClickOutside(
         @click.stop="handleTabChange('bag')"
       >
         <template #icon>
-          <span class="emoji">🎒</span>
+          <PVIcon name="bag" :size="16" />
         </template>
         MOCHILA
       </PVHUDButton>
@@ -105,7 +106,7 @@ onClickOutside(
         @click.stop="handleTabChange('gyms')"
       >
         <template #icon>
-          <span class="emoji">🏆</span>
+          <PVIcon name="trophy" :size="16" />
         </template>
         GIMS
       </PVHUDButton>

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 
+import PVIcon from '@/components/common/PVIcon.vue';
 import TrainerAvatar from '@/components/profile/TrainerAvatar.vue';
 import { getEloTier } from '@/logic/pvp/rankedEngine';
 import type { LeaderboardEntry } from '@/stores/social/social';
@@ -90,9 +91,10 @@ const isFactionValid = (faction: string | undefined | null): boolean => {
         v-gsap-hover="'button'"
         class="btn-challenge"
         title="Desafiar en PvP"
+        aria-label="Desafiar en PvP"
         @click="emit('challenge', props.player)"
       >
-        <span class="emoji">⚔️</span>
+        <PVIcon name="battle" :size="16" />
       </button>
     </div>
   </div>

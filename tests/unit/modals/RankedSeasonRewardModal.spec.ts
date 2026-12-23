@@ -81,7 +81,8 @@ describe('RankedSeasonRewardModal.vue', () => {
     });
 
     expect(wrapper.text()).toContain('RECOMPENSAS DESBLOQUEADAS (4)');
-    expect(wrapper.text()).toContain('EEVEE ✨ SHINY');
+    expect(wrapper.text()).toContain('EEVEE');
+    expect(wrapper.text()).toContain('SHINY');
     expect(wrapper.text()).toContain('Ticket Cueva Celeste');
     expect(wrapper.text()).toContain('500 Battle Coins');
     expect(wrapper.text()).toContain('Medalla de Temporada Temporada 1');

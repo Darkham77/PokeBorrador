@@ -67,6 +67,8 @@ const CANONICAL_DRY_CAVE_IDS: ReadonlySet<DisplayText> = new Set([
   'digletts_cave',
   'rock_tunnel',
   'victory_road',
+  'pokemon_tower',
+  'cinnabar_mansion',
   // Johto
   'ice_path'
 ]);

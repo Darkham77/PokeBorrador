@@ -56,7 +56,7 @@ export async function handleBattleFlowCompletion(
 
   // On the new 2D Kanto map, the overworld hunt loop owns searching between fights.
   // Never roll a next wild/trainer encounter (or "???" bush preview) inside the battle modal;
-  // stay in REWARDS_PHASE/EMPTY_WAIT so BattleFinishOverlay shows SEGUIR / DEJAR DE CAZAR.
+  // stay in REWARDS_PHASE/EMPTY_WAIT so BattleFinishOverlay renders the overworld continue controls.
   const active = ctx.activeBattle.value;
   if (active && !active.isGym && !active.isPvP) {
     const { useUIStore } = await import('@/stores/ui');

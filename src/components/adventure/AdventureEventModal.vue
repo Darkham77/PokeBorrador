@@ -3,6 +3,7 @@ import type { DisplayText } from '@francogp/auditor';
 import { computed } from 'vue';
 
 import BaseModal from '@/components/common/BaseModal.vue';
+import PVIcon from '@/components/common/PVIcon.vue';
 
 interface ActiveAdventureEvent {
   title?: string;
@@ -89,7 +90,7 @@ const eventAction = computed<EventTypeAction>(() => {
         style="width: 100%; padding: 10px; font-size: var(--font-8)"
         @click="emit('resume')"
       >
-        <span class="emoji">🚶</span> Continuar Viaje
+        <PVIcon name="walk" :size="16" /> Continuar Viaje
       </button>
       <template v-else>
         <button
@@ -109,7 +110,7 @@ const eventAction = computed<EventTypeAction>(() => {
           style="width: 100%; padding: 10px; font-size: var(--font-8)"
           @click="emit('resolve')"
         >
-          <span class="emoji">🚶</span> Rodear Obstáculo
+          <PVIcon name="walk" :size="16" /> Rodear Obstáculo
         </button>
       </template>
     </div>

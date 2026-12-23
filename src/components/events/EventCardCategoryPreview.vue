@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, computed, watch } from 'vue';
 
+import PVIcon from '@/components/common/PVIcon.vue';
 import { isPokemonSpeciesId, type PokemonSpeciesId } from '@/data/pokemon/pokedex';
 import {
   resolveSubCompetitionDirection,
@@ -303,7 +304,7 @@ const activeSubComps = computed<ResolvedSubCompetition[]>(() => {
     <div class="comp-preview-header">
       <div class="header-title-group">
         <span class="comp-preview-title pixelated"
-          ><span class="emoji title-icon">🏆</span> CATEGORÍAS EN JUEGO</span
+          ><PVIcon name="trophy" :size="16" class="title-icon" /> CATEGORÍAS EN JUEGO</span
         >
         <span v-if="enrolledCategoriesCount > 0" class="comp-preview-badge pixelated enrolled">
           <span class="emoji">✓</span> {{ enrolledCategoriesCount }}/{{ resolvedSubComps.length }}
@@ -316,7 +317,7 @@ const activeSubComps = computed<ResolvedSubCompetition[]>(() => {
         :disabled="isAutoFilling"
         @click.stop="handleAutoFill"
       >
-        <span class="emoji">⚡</span> AUTO-RELLENAR
+        <PVIcon name="bolt" :size="16" /> AUTO-RELLENAR
       </button>
     </div>
 

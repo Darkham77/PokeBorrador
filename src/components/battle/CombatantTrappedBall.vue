@@ -2,6 +2,7 @@
 import type { DisplayText } from '@francogp/auditor';
 import { ref } from 'vue';
 
+import PVIcon from '@/components/common/PVIcon.vue';
 import type { ItemId } from '@/data/inventory/items';
 import { getAssetUrl, ASSET_TYPES } from '@/logic/services/assetService';
 import type { BattleSide, SparkleData } from '@/types/battle/battle';
@@ -73,9 +74,9 @@ defineExpose({
       <!-- Critical Capture Arcade Banner -->
       <Transition :css="false" @enter="onCriticalBannerEnter">
         <div v-if="isCriticalCapture" class="critical-capture-banner">
-          <span class="crit-icon emoji">⚡</span>
+          <PVIcon name="bolt" :size="16" class="crit-icon" />
           <span class="crit-text">¡CAPTURA CRÍTICA!</span>
-          <span class="crit-icon emoji">⚡</span>
+          <PVIcon name="bolt" :size="16" class="crit-icon" />
         </div>
       </Transition>
 
@@ -111,9 +112,9 @@ defineExpose({
   <!-- Standalone Critical Capture Banner & Sparkles (when ball is not active) -->
   <Transition :css="false" @enter="onCriticalBannerEnter">
     <div v-if="isCriticalCapture && !isBallVisible" class="critical-capture-banner standalone">
-      <span class="crit-icon emoji">⚡</span>
+      <PVIcon name="bolt" :size="16" class="crit-icon" />
       <span class="crit-text">¡CAPTURA CRÍTICA!</span>
-      <span class="crit-icon emoji">⚡</span>
+      <PVIcon name="bolt" :size="16" class="crit-icon" />
     </div>
   </Transition>
 

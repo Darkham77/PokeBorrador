@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import PVGenderBadge from '@/components/common/PVGenderBadge.vue';
+import PVIcon from '@/components/common/PVIcon.vue';
 import PVSpriteFX from '@/components/common/PVSpriteFX.vue';
 import PVTooltip from '@/components/common/PVTooltip.vue';
 import type { PokemonGender } from '@/types/pokemon/pokemon';
@@ -44,11 +45,12 @@ const emit = defineEmits<{
       >
         <button
           id="debug-btn-toggle-shiny"
+          aria-label="Alternar shiny"
           class="flag-btn shiny"
           :class="{ active: isShiny }"
           @click.stop="emit('toggleShiny')"
         >
-          <span class="emoji">✨</span>
+          <PVIcon name="shiny" :size="16" />
         </button>
       </PVTooltip>
       <PVTooltip
@@ -62,7 +64,7 @@ const emit = defineEmits<{
           aria-label="Marcar como guardián"
           @click.stop="emit('toggleGuardian')"
         >
-          <span class="emoji">🛡️</span>
+          <PVIcon name="defense" :size="16" />
         </button>
       </PVTooltip>
       <PVTooltip title="Género" description="Cambia entre macho y hembra.">

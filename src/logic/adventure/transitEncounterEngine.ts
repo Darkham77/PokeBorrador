@@ -5,7 +5,7 @@
  * surfing, or flying between Kanto 2D nodes. Zero Vue/Pinia/DOM dependencies.
  */
 
-export const TRAVEL_TRANSPORT_MODES = ['walk', 'bike', 'surf', 'fly'] as const;
+const TRAVEL_TRANSPORT_MODES = ['walk', 'bike', 'surf', 'fly'] as const;
 export type TravelTransportMode = (typeof TRAVEL_TRANSPORT_MODES)[number];
 
 export interface TravelTransportOption {
@@ -16,9 +16,7 @@ export interface TravelTransportOption {
   readonly hint: string;
 }
 
-export const TRAVEL_TRANSPORT_OPTIONS: Readonly<
-  Record<TravelTransportMode, TravelTransportOption>
-> = {
+const TRAVEL_TRANSPORT_OPTIONS: Readonly<Record<TravelTransportMode, TravelTransportOption>> = {
   walk: {
     mode: 'walk',
     label: 'Caminar',
@@ -64,6 +62,23 @@ export interface TransitCapabilities {
   readonly hasBike: boolean;
   readonly hasSurf: boolean;
   readonly hasFly: boolean;
+}
+
+export interface FlyAccessInput {
+  readonly teamHasFlyMove: boolean;
+  readonly isDestinationFlyable: boolean;
+  readonly isDestinationDiscovered: boolean;
+  readonly debugFlyOverride?: boolean;
+}
+
+/**
+ * Determines whether Fly travel is allowed to a destination:
+ * - Admin debug override explicitly enables/disables Fly when defined.
+ * - Otherwise requires a team Pokémon with the Fly move AND a discovered flyable destination.
+ */
+export function canUseFlyToDestination(input: FlyAccessInput): boolean {
+  if (input.debugFlyOverride !== undefined) return input.debugFlyOverride;
+  return input.teamHasFlyMove && input.isDestinationFlyable && input.isDestinationDiscovered;
 }
 
 export function getAvailableTransportOptions(

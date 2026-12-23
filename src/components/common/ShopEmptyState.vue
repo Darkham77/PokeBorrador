@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import PVIcon from '@/components/common/PVIcon.vue';
+
 interface Props {
   readonly title?: string;
   readonly message?: string;
@@ -12,7 +14,7 @@ withDefaults(defineProps<Props>(), {
 
 <template>
   <div class="shop-empty-state">
-    <span class="emoji empty-icon">🔍</span>
+    <PVIcon name="search" :size="32" class="empty-icon" />
     <div class="empty-text">
       <h3>{{ title }}</h3>
       <p>{{ message }}</p>

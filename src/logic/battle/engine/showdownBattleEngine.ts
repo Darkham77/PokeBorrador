@@ -40,6 +40,7 @@ export interface ShowdownBattleEngineOptions {
   history?: CertifiedBattleHistoryEntry[];
   p1Agent?: BattleAgent;
   p2Agent?: BattleAgent;
+  p1ObedienceCap?: number;
 }
 
 export interface TurnExecutionOutput {
@@ -76,7 +77,12 @@ export class ShowdownBattleEngine {
   public constructor(options: ShowdownBattleEngineOptions) {
     this.mode = options.mode;
 
-    this.battle = createShowdownBattle(options.format || ACTIVE_SHOWDOWN_FORMAT, options.seed);
+    this.battle = createShowdownBattle(
+      options.format || ACTIVE_SHOWDOWN_FORMAT,
+      options.seed,
+      false,
+      options.p1ObedienceCap
+    );
     // p1 = player seat, all others (p2, p3, p4) use the enemyChoices stream.
     this.seatChoices = new Map<ShowdownSeatKey, string[]>([
       ['p1', options.playerChoices ?? []],

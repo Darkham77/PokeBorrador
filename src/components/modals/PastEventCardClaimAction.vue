@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 
+import PVIcon from '@/components/common/PVIcon.vue';
 import type { Event as GameEvent } from '@/logic/events/eventEngine';
 import { isAwardClaimable } from '@/logic/events/eventValidators';
 import type { PendingAward } from '@/types/system/stores';
@@ -51,7 +52,7 @@ const isClaimedBadgeVisible = computed(
         @mouseleave="emit('btnHover', $event, false)"
         @click.stop="emit('claimAll')"
       >
-        <span class="emoji">🎁</span>
+        <PVIcon name="gift" :size="16" />
         RECLAMAR TODAS EN INICIO ({{ props.pendingMyAwards.length }})
       </button>
     </template>
@@ -65,7 +66,7 @@ const isClaimedBadgeVisible = computed(
         @mouseleave="emit('btnHover', $event, false)"
         @click.stop="emit('claim', singlePendingAward.id)"
       >
-        <span class="emoji">🎁</span>
+        <PVIcon name="gift" :size="16" />
         RECLAMAR EN INICIO
       </button>
       <button
@@ -76,16 +77,18 @@ const isClaimedBadgeVisible = computed(
         @mouseleave="emit('discardHover', $event, false)"
         @click.stop="emit('discard', singlePendingAward.id)"
       >
-        <span class="emoji">🗑️</span>
+        <PVIcon name="trash" :size="16" />
         DESCARTAR
       </button>
     </template>
 
     <div v-else-if="isClaimedBadgeVisible" class="claimed-badge">
-      <span class="emoji">✓</span> RECLAMADA
+      <PVIcon name="check" :size="16" /> RECLAMADA
     </div>
 
-    <div v-else-if="props.isWinner" class="winner-badge"><span class="emoji">🏆</span> GANADOR</div>
+    <div v-else-if="props.isWinner" class="winner-badge">
+      <PVIcon name="trophy" :size="16" /> GANADOR
+    </div>
   </div>
 </template>
 

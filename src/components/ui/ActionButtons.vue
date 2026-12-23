@@ -2,6 +2,7 @@
 import { onMounted } from 'vue';
 
 import PVHUDButton from '@/components/common/PVHUDButton.vue';
+import PVIcon from '@/components/common/PVIcon.vue';
 import { logger } from '@/logic/utils/logger';
 import { useModalStore } from '@/stores/modals';
 import { useUIStore } from '@/stores/ui';
@@ -38,7 +39,7 @@ onMounted(() => {
       @click.stop="uiStore.toggleProfile()"
     >
       <template #icon>
-        <span class="emoji">👤</span>
+        <PVIcon name="users" :size="16" />
       </template>
       Perfil
     </PVHUDButton>
@@ -49,7 +50,7 @@ onMounted(() => {
       @click.stop="uiStore.toggleSettings()"
     >
       <template #icon>
-        <span class="emoji">⚙️</span>
+        <PVIcon name="settings" :size="16" />
       </template>
       Ajustes
     </PVHUDButton>
@@ -60,7 +61,7 @@ onMounted(() => {
       @click.stop="uiStore.toggleLibrary()"
     >
       <template #icon>
-        <span class="emoji">📖</span>
+        <PVIcon name="pokedex" :size="16" />
       </template>
       Libro
     </PVHUDButton>

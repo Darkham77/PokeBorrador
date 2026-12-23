@@ -39,6 +39,8 @@ export type RouteGateKeyItemId = (typeof ROUTE_GATE_KEY_ITEM_IDS)[number];
 
 const ROUTE_GATE_STORY_FLAG_IDS = [
   'snorlax_despierto',
+  'snorlax_r12_cleared',
+  'snorlax_r16_cleared',
   'guardia_azafran_agua',
   'torre_pokemon_libre',
   'silph_co_liberada',
@@ -88,6 +90,16 @@ export const ROUTE_GATE_STORY_FLAG_CATALOG: Readonly<
   Record<RouteGateStoryFlagId, RouteGateCatalogEntry<RouteGateStoryFlagId>>
 > = {
   snorlax_despierto: { id: 'snorlax_despierto', label: 'Snorlax despierto', emoji: '😴' },
+  snorlax_r12_cleared: {
+    id: 'snorlax_r12_cleared',
+    label: 'Snorlax Ruta 12 despejado',
+    emoji: '😴'
+  },
+  snorlax_r16_cleared: {
+    id: 'snorlax_r16_cleared',
+    label: 'Snorlax Ruta 16 despejado',
+    emoji: '😴'
+  },
   guardia_azafran_agua: { id: 'guardia_azafran_agua', label: 'Guardia Azafrán (Té)', emoji: '🍵' },
   torre_pokemon_libre: { id: 'torre_pokemon_libre', label: 'Torre Pokémon libre', emoji: '👻' },
   silph_co_liberada: { id: 'silph_co_liberada', label: 'Silph S.A. liberada', emoji: '🏢' },

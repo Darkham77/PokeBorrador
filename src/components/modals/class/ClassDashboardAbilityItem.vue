@@ -2,6 +2,7 @@
 import { gsap } from 'gsap';
 import { computed } from 'vue';
 
+import PVIcon from '@/components/common/PVIcon.vue';
 import PVTooltip from '@/components/common/PVTooltip.vue';
 
 import { CLASS_DASHBOARD_HOVER_DURATION_SEC } from './classSelectionTypes';
@@ -55,7 +56,7 @@ const onMouseLeave = (event: MouseEvent): void => {
     @mouseleave="onMouseLeave"
   >
     <div class="ability-checkbox">
-      <span class="emoji">{{ !isLocked ? '✅' : '🔒' }}</span>
+      <PVIcon :name="!isLocked ? 'check' : 'lock'" :size="16" />
     </div>
     <div class="ability-content">
       <p :class="{ 'text-locked': isLocked }">
@@ -67,7 +68,7 @@ const onMouseLeave = (event: MouseEvent): void => {
     </div>
     <div v-if="showLevelBadge" class="lv-badge">NV. {{ effectiveReqLevel }}</div>
     <PVTooltip :description="tooltipText" position="top" :delay="100" style="cursor: help">
-      <span class="ability-help"><span class="emoji">❓</span></span>
+      <span class="ability-help"><PVIcon name="info" :size="16" /></span>
     </PVTooltip>
   </div>
 </template>

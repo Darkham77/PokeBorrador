@@ -5,8 +5,7 @@ import { LEAGUE_REQUIRED_BADGES, getLeagueChallengerByRoom } from '@/data/world/
 import { supabase as db } from '@/logic/db/supabase';
 import { gameBus } from '@/logic/events/gameBus';
 import { getLeagueWeekKey, resolveLeagueCompletionRewards } from '@/logic/league/leagueEngine';
-import { getRegionalLevelCap, releaseBankedExpForNewCap } from '@/logic/pokemon/levelCapEngine';
-import { recalcPokemonStats } from '@/logic/pokemon/pokemonFactory';
+import { getRegionalLevelCap } from '@/logic/pokemon/levelCapEngine';
 import { logger } from '@/logic/utils/logger';
 import { useAuthStore } from '@/stores/auth';
 import { useGameStore } from '@/stores/game';
@@ -59,7 +58,7 @@ export const useLeagueStore = defineStore('league', () => {
   });
 
   const currentLevelCap = computed<number>(() =>
-    getRegionalLevelCap('kanto', gameStore.state.badges ?? 0, hasChampionTitle.value)
+    getRegionalLevelCap('kanto', gameStore.state.badges ?? 0)
   );
 
   function healTeamAtLobby(): void {
@@ -196,14 +195,6 @@ export const useLeagueStore = defineStore('league', () => {
       unlocked.add('av-league-champion');
       unlocked.add('av-sq-league-champion');
       gameStore.state.unlockedCosmetics = [...unlocked];
-      const allPokes = [...gameStore.state.team, ...gameStore.state.box];
-      const levelUps = releaseBankedExpForNewCap(allPokes, 100);
-      const leveledUids = new Set(levelUps.map((u) => u.uid));
-      for (const poke of allPokes) {
-        if (poke && leveledUids.has(poke.uid)) {
-          recalcPokemonStats(poke);
-        }
-      }
     }
     if (!isFirstTime && rewards.money > 0) {
       lastRematchRewardWeek.value = currentWeekKey.value;

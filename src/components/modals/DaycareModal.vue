@@ -8,6 +8,7 @@ import EggWarehouse from '@/components/breeding/EggWarehouse.vue';
 import FossilCloning from '@/components/breeding/FossilCloning.vue';
 import IncubatingEggs from '@/components/breeding/IncubatingEggs.vue';
 import BaseModal from '@/components/common/BaseModal.vue';
+import PVIcon from '@/components/common/PVIcon.vue';
 import { useBreedingStore } from '@/stores/breeding';
 import { useModalStore } from '@/stores/modals';
 import { useUIStore } from '@/stores/ui';
@@ -82,7 +83,7 @@ onMounted(() => {
   >
     <div class="daycare-modal-container custom-scrollbar-vicio">
       <div class="daycare-header-hint">
-        <span class="emoji hint-icon">🔮</span>
+        <PVIcon name="psychic" :size="16" class="hint-icon" />
         <p>
           Deposita dos Pokémon compatibles para conseguir huevos (máx. 1 huevo listo por ciclo).
           Brazales Recios clavan 1 stat al 100% y Piedra Eterna clava la naturaleza — ambos se
@@ -94,7 +95,7 @@ onMounted(() => {
           class="daycare-help-toggle-btn"
           @click="showPlannerPanel = !showPlannerPanel"
         >
-          <span class="emoji">🎯</span>
+          <PVIcon name="target" :size="16" />
           <span>{{ showPlannerPanel ? 'Ocultar Planificador' : 'Planear' }}</span>
         </button>
         <button
@@ -103,7 +104,8 @@ onMounted(() => {
           class="daycare-help-toggle"
           @click="showHelpPanel = !showHelpPanel"
         >
-          {{ showHelpPanel ? 'Ocultar guía' : '❓ ¿Cómo funciona la crianza?' }}
+          <template v-if="showHelpPanel">Ocultar guía</template>
+          <template v-else><PVIcon name="info" :size="16" /> ¿Cómo funciona la crianza?</template>
         </button>
       </div>
 
@@ -111,7 +113,7 @@ onMounted(() => {
 
       <div v-if="showHelpPanel" class="daycare-help-panel">
         <div class="help-block">
-          <strong>🧬 Herencia realista</strong>
+          <strong><PVIcon name="genetics" :size="16" /> Herencia realista</strong>
           <p>
             Cada stat hereda de los padres (85%) con chance de salto genético (15%) y variación
             natural de ±1–2 puntos.
@@ -125,7 +127,7 @@ onMounted(() => {
           </p>
         </div>
         <div class="help-block">
-          <strong>⚡ Vigor y retiro</strong>
+          <strong><PVIcon name="bolt" :size="16" /> Vigor y retiro</strong>
           <p>
             Salvajes nacen con 6 de Vigor y crías con 3. Al llegar a 0 se retiran de la Guardería,
             pero siguen combatiendo al 100%.

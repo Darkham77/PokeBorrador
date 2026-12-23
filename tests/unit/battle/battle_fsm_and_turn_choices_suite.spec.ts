@@ -234,6 +234,8 @@ describe('Battle Stale Flow Safety Tests', () => {
   });
 
   it('should transition to COMBAT_OR_FLEE when entering search phase and keep logs intact', async () => {
+    const { useUIStore } = await import('@/stores/ui');
+    useUIStore().useLegacyHud = true;
     mockCtx.fsm.currentState.value = BATTLE_STATES.ACTIVE_BATTLE;
 
     await handleBattleFlowCompletion(mockCtx, 'search');

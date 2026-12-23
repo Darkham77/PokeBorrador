@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 
+import PVIcon from '@/components/common/PVIcon.vue';
 import { useGameStore } from '@/stores/game';
 import { useModalStore } from '@/stores/modals';
 import { useUIStore } from '@/stores/ui';
@@ -69,7 +70,7 @@ const hatchAllReady = async (): Promise<void> => {
           :disabled="isBatchHatching"
           @click="hatchAllReady"
         >
-          <span class="emoji">🐣</span> Abrir los listos ({{ readyEggs.length }})
+          <PVIcon name="egg" :size="16" /> Abrir los listos ({{ readyEggs.length }})
         </button>
         <div class="count-badge" :class="{ empty: regularEggs.length === 0 }">
           {{ regularEggs.length }} / 6
@@ -81,7 +82,7 @@ const hatchAllReady = async (): Promise<void> => {
     </header>
 
     <div v-if="eggs.length === 0" class="empty-state">
-      <div class="emoji icon">🎒</div>
+      <PVIcon name="bag" :size="32" class="icon" />
       <p>No tienes huevos en tu mochila. ¡Recoge huevos del almacén de la guardería!</p>
     </div>
 

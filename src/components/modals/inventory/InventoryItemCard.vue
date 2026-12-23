@@ -2,6 +2,7 @@
 import { gsap } from 'gsap';
 import { ref, computed, watch, onMounted } from 'vue';
 
+import PVIcon from '@/components/common/PVIcon.vue';
 import PVTooltip from '@/components/common/PVTooltip.vue';
 import { SHOP_SELLBACK_PRICE_RATIO } from '@/logic/constants/gameplay';
 import { getAssetUrl, ASSET_TYPES } from '@/logic/services/assetService';
@@ -228,7 +229,7 @@ onMounted(() => {
           height="32"
           @error="hasError = true"
         />
-        <span v-else class="fallback-icon"><span class="emoji">🚫</span></span>
+        <span v-else class="fallback-icon"><PVIcon name="blocked" :size="16" /></span>
 
         <!-- QUANTITY PILL -->
         <div class="quantity-pill">

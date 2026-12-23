@@ -537,6 +537,8 @@ describe('Battle Orchestrator & F5 State Restoration Suite', () => {
     });
 
     it('should generate active encounter directly during search loop', async () => {
+      const { useUIStore } = await import('@/stores/ui');
+      useUIStore().useLegacyHud = true;
       await searchLoop.handleBattleFlowCompletion(mockSearchCtx, 'search');
 
       expect(mockSearchCtx.activeBattle.value!._initialEnemy).toBeDefined();
@@ -548,6 +550,8 @@ describe('Battle Orchestrator & F5 State Restoration Suite', () => {
     });
 
     it('should clear escape flags before returning to the search loop', async () => {
+      const { useUIStore } = await import('@/stores/ui');
+      useUIStore().useLegacyHud = true;
       await searchLoop.handleBattleFlowCompletion(mockSearchCtx, 'search');
 
       expect(mockSearchCtx.activeBattle.value!.fled).toBe(false);

@@ -3,24 +3,123 @@ import {
   type KantoConsumableDrinkId,
   type KantoQuestDefinition
 } from '@/data/world/kantoQuests';
+import { ADVENTURE_HM_TO_ITEM_ID, HM_ITEM_IDS, type HmItemId } from '@/logic/items/helpers/hmItems';
 import {
   ADVENTURE_HM_IDS,
   KANTO_KEY_ITEM_IDS,
+  KANTO_QUEST_IDS,
   type AdventureHmId,
+  type AdventureNodeId,
+  type GauntletId,
   type KantoKeyItemId,
   type KantoProgressState,
   type KantoQuestId,
-  type KantoStoryFlagId
+  type KantoStoryFlagId,
+  type StaticEncounterId
 } from '@/types/world/adventure';
 
 const PROTECTED_ITEM_IDS: ReadonlySet<string> = new Set([
   ...KANTO_KEY_ITEM_IDS,
   ...ADVENTURE_HM_IDS,
+  ...HM_ITEM_IDS,
   'bicycle',
   'fishingrod',
   'fishingrodgood',
   'fishingrodsuper'
 ]);
+
+function buildQuestIdsByGauntlet(): Readonly<Record<GauntletId, readonly KantoQuestId[]>> {
+  const result: Record<GauntletId, KantoQuestId[]> = {
+    ss_anne: [],
+    celadon_game_corner: [],
+    pokemon_tower: [],
+    silph_co: [],
+    cinnabar_mansion: []
+  };
+  for (const qid of KANTO_QUEST_IDS) {
+    const trigger = KANTO_QUESTS[qid].trigger;
+    if (trigger.kind === 'gauntlet') {
+      result[trigger.gauntletId].push(qid);
+    }
+  }
+  return Object.freeze(result);
+}
+
+function buildQuestIdsByStaticEncounter(): Readonly<
+  Record<StaticEncounterId, readonly KantoQuestId[]>
+> {
+  const result: Record<StaticEncounterId, KantoQuestId[]> = {
+    snorlax_r12: [],
+    snorlax_r16: []
+  };
+  for (const qid of KANTO_QUEST_IDS) {
+    const trigger = KANTO_QUESTS[qid].trigger;
+    if (trigger.kind === 'static_encounter') {
+      result[trigger.encounterId].push(qid);
+    }
+  }
+  return Object.freeze(result);
+}
+
+/** O(1) lookup from gauntlet completion to linked quest IDs. */
+export const QUEST_IDS_BY_GAUNTLET_ID: Readonly<Record<GauntletId, readonly KantoQuestId[]>> =
+  buildQuestIdsByGauntlet();
+
+/** O(1) lookup from cleared static encounter to linked quest IDs. */
+export const QUEST_IDS_BY_STATIC_ENCOUNTER_ID: Readonly<
+  Record<StaticEncounterId, readonly KantoQuestId[]>
+> = buildQuestIdsByStaticEncounter();
+
+const BUILDING_QUEST_IDS: readonly KantoQuestId[] = KANTO_QUEST_IDS.filter(
+  (qid) => KANTO_QUESTS[qid].trigger.kind === 'building'
+);
+
+const GATE_OBSTACLE_QUEST_IDS: readonly KantoQuestId[] = KANTO_QUEST_IDS.filter(
+  (qid) => KANTO_QUESTS[qid].trigger.kind === 'gate_obstacle'
+);
+
+const AUTOMATIC_MILESTONE_QUEST_IDS: readonly KantoQuestId[] = KANTO_QUEST_IDS.filter(
+  (qid) => KANTO_QUESTS[qid].trigger.kind === 'automatic_milestone'
+);
+
+export function resolveBuildingQuestCandidates(buildingId: string): readonly KantoQuestId[] {
+  const lowerId = buildingId.toLowerCase();
+  return BUILDING_QUEST_IDS.filter((qid) => {
+    const trigger = KANTO_QUESTS[qid].trigger;
+    return (
+      trigger.kind === 'building' &&
+      trigger.buildingIdMatchers.some((m) => lowerId.includes(m.toLowerCase()))
+    );
+  });
+}
+
+export function resolveGateObstacleQuestMatch(baseEdgeId: string): {
+  readonly questId: KantoQuestId;
+  readonly allowedNearNodeIds: readonly AdventureNodeId[];
+} | null {
+  const lowerEdge = baseEdgeId.toLowerCase();
+  for (const qid of GATE_OBSTACLE_QUEST_IDS) {
+    const trigger = KANTO_QUESTS[qid].trigger;
+    if (
+      trigger.kind === 'gate_obstacle' &&
+      trigger.edgeIdMatches.some((m) => lowerEdge.includes(m.toLowerCase()))
+    ) {
+      return { questId: qid, allowedNearNodeIds: trigger.allowedNearNodeIds };
+    }
+  }
+  return null;
+}
+
+export function getHmInventoryItemsForHms(
+  hms: readonly AdventureHmId[]
+): ReadonlyArray<{ readonly itemId: HmItemId; readonly qty: 1 }> {
+  const items: Array<{ readonly itemId: HmItemId; readonly qty: 1 }> = [];
+  for (const hm of hms) {
+    const itemId = ADVENTURE_HM_TO_ITEM_ID[hm];
+    if (itemId) items.push({ itemId, qty: 1 });
+  }
+  return items;
+}
 
 /**
  * Key items, HMs, bicycles, and fishing rods can NEVER be sold, dropped, or lost.
@@ -38,9 +137,11 @@ export interface QuestEvaluationContext {
   readonly drinkCounts?: Readonly<Partial<Record<KantoConsumableDrinkId, number>>>;
 }
 
-export type QuestEligibilityResult =
-  | { readonly eligible: true; readonly usedCashAlternative: boolean; readonly reason: null }
-  | { readonly eligible: false; readonly usedCashAlternative: false; readonly reason: string };
+export interface QuestEligibilityResult {
+  readonly eligible: boolean;
+  readonly usedCashAlternative: boolean;
+  readonly reason: string | null;
+}
 
 export function canCompleteKantoQuest(
   questId: KantoQuestId,
@@ -82,10 +183,7 @@ export function canCompleteKantoQuest(
   const ownedKeyItems = new Set(progress.keyItems);
   const missingKeyItem = (quest.requiredKeyItems ?? []).some((id) => !ownedKeyItems.has(id));
   if (missingKeyItem) {
-    if (
-      quest.alternativePriceMoney !== undefined &&
-      ctx.money >= quest.alternativePriceMoney
-    ) {
+    if (quest.alternativePriceMoney !== undefined && ctx.money >= quest.alternativePriceMoney) {
       return { eligible: true, usedCashAlternative: true, reason: null };
     }
     return { eligible: false, usedCashAlternative: false, reason: quest.missingHint };
@@ -164,7 +262,16 @@ export function applyKantoQuestCompletion(
       keyItems: [...nextKeyItems],
       storyFlags: [...nextFlags],
       completedQuests: nextCompleted,
-      activeQuests: nextActive
+      activeQuests: nextActive,
+      ...(ctx.progress.completedGauntlets
+        ? { completedGauntlets: [...ctx.progress.completedGauntlets] }
+        : {}),
+      ...(ctx.progress.clearedStaticEncounters
+        ? { clearedStaticEncounters: [...ctx.progress.clearedStaticEncounters] }
+        : {}),
+      ...(ctx.progress.discoveredNodeIds
+        ? { discoveredNodeIds: [...ctx.progress.discoveredNodeIds] }
+        : {})
     },
     nextMoney,
     consumedKeyItems: consumed,
@@ -173,5 +280,36 @@ export function applyKantoQuestCompletion(
     grantedKeyItems: quest.reward.keyItems ?? [],
     grantedStoryFlags: quest.reward.storyFlags ?? [],
     grantedInventoryItems: quest.reward.inventoryItems ?? []
+  };
+}
+
+export interface AutomaticMilestonesOutcome {
+  readonly nextProgress: KantoProgressState;
+  readonly completedQuestIds: readonly KantoQuestId[];
+  readonly grantedHmItemIds: readonly HmItemId[];
+}
+
+export function evaluateAutomaticKantoMilestones(
+  ctx: QuestEvaluationContext
+): AutomaticMilestonesOutcome | null {
+  let workingProgress = ctx.progress;
+  const completedQuestIds: KantoQuestId[] = [];
+  const grantedHmItems = new Set<HmItemId>();
+
+  for (const qid of AUTOMATIC_MILESTONE_QUEST_IDS) {
+    const outcome = applyKantoQuestCompletion(qid, { ...ctx, progress: workingProgress });
+    if (!outcome) continue;
+    workingProgress = outcome.nextProgress;
+    completedQuestIds.push(qid);
+    for (const entry of getHmInventoryItemsForHms(outcome.grantedHms)) {
+      grantedHmItems.add(entry.itemId);
+    }
+  }
+
+  if (completedQuestIds.length === 0) return null;
+  return {
+    nextProgress: workingProgress,
+    completedQuestIds,
+    grantedHmItemIds: [...grantedHmItems]
   };
 }

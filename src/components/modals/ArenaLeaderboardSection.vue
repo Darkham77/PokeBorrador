@@ -3,6 +3,7 @@ import { gsap } from 'gsap';
 import { ref, computed, onMounted, watch, nextTick } from 'vue';
 
 import BaseRefreshButton from '@/components/common/BaseRefreshButton.vue';
+import PVIcon from '@/components/common/PVIcon.vue';
 import { resolveFactionColor } from '@/components/modals/trainerProfileResolver';
 import TrainerAvatar from '@/components/profile/TrainerAvatar.vue';
 import { useRankCardHover, useRankTabHover } from '@/composables/arena/useRankCardHover';
@@ -93,7 +94,9 @@ watch(activeSort, () => {
     <!-- Header Row -->
     <div class="leaderboard-header-row">
       <div class="header-title-wrap">
-        <h3 class="section-title text-outline"><span class="emoji">🏆</span> SALÓN DE LA FAMA</h3>
+        <h3 class="section-title text-outline">
+          <PVIcon name="trophy" :size="16" /> SALÓN DE LA FAMA
+        </h3>
         <span class="sub-title">Top 100 entrenadores globales</span>
       </div>
 

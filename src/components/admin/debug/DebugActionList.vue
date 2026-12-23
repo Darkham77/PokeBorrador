@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import type { StyleValue } from 'vue';
 
+import PVIcon from '@/components/common/PVIcon.vue';
+
 interface ActionItem {
   id: string;
   icon: string;
@@ -42,7 +44,7 @@ defineEmits<(e: 'action', id: string) => void>();
             <span v-if="item.desc" class="desc" :style="descStyle">{{ item.desc }}</span>
           </span>
         </span>
-        <span class="emoji arrow" :style="arrowStyle">▶</span>
+        <PVIcon name="play" :size="16" class="arrow" :style="arrowStyle" />
       </button>
     </div>
   </div>

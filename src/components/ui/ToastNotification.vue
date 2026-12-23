@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { gsap } from 'gsap';
 
+import PVIcon from '@/components/common/PVIcon.vue';
 import PvPChallengeToast from '@/components/social/PvPChallengeToast.vue';
 import { useUIStore } from '@/stores/ui';
 
@@ -50,8 +51,9 @@ function onLeave(el: Element, done: () => void): void {
           :key="n.id"
           class="toast-item"
         >
+          <PVIcon v-if="n.iconId" :name="n.iconId" :size="16" class="toast-icon-img" />
           <img
-            v-if="
+            v-else-if="
               n.icon && (n.icon.includes('/') || n.icon.includes('.') || n.icon.startsWith('http'))
             "
             :src="n.icon"

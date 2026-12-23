@@ -10,8 +10,7 @@ Frontend Developers.
 
 - Must support responsive rendering for inventory categories (e.g. items, berries, key items).
 
-## Key Files
-
+- [`InventoryKeyItemsGrid.vue`](./InventoryKeyItemsGrid.vue): Module implementation.
 - `InventoryActionMenu.vue`: Module implementation.
 - `InventoryControls.vue`: Module implementation.
 - `InventoryItemCard.vue`: Module implementation.

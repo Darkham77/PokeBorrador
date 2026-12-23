@@ -5,6 +5,7 @@ import { ScrollToPlugin } from 'gsap/ScrollToPlugin';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { ref, computed } from 'vue';
 
+import PVIcon from '@/components/common/PVIcon.vue';
 import PVTooltip from '@/components/common/PVTooltip.vue';
 import { getItemById, isItemId, type ItemId } from '@/data/inventory/items';
 import { getAssetUrl, ASSET_TYPES } from '@/logic/services/assetService';
@@ -191,7 +192,7 @@ defineExpose({
             </span>
             <span class="ball-qty"> x{{ ball.qty }} </span>
             <span class="ball-action-arrow">
-              <span class="emoji">▶</span>
+              <PVIcon name="play" :size="16" />
             </span>
           </button>
         </PVTooltip>

@@ -362,6 +362,8 @@ export function buildInitialBattleState(p: BuildBattleStateParams): BattleState 
     rarity: DEFAULT_RARITY_WEIGHT_BASE,
     wasSearching,
     cannotEscape: cfg.cannotEscape || Boolean(battleOptions.cannotEscape),
+    uncatchable: Boolean(options.uncatchable || battleOptions.uncatchable),
+    isGauntlet: Boolean(options.isGauntlet || battleOptions.isGauntlet),
     weather,
     playerTeamIndex: effectivePlayerTeam.indexOf(playerPoke),
     enemyTeamIndex: 0,

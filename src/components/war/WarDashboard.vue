@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted } from 'vue';
 
+import PVIcon from '@/components/common/PVIcon.vue';
 import { getAssetUrl, ASSET_TYPES } from '@/logic/services/assetService';
 import { formatCurrency } from '@/logic/utils/formatters';
 import { WEEKLY_REWARD_MILESTONES } from '@/logic/war/warEngine';
@@ -51,7 +52,7 @@ onMounted(async () => {
     <!-- Faction Banner -->
     <div class="phase-banner" :class="dispute ? 'dispute' : 'dominance'">
       <div class="phase-title">
-        <span class="emoji">{{ dispute ? '⚔️' : '🏆' }}</span>
+        <PVIcon :name="dispute ? 'battle' : 'trophy'" :size="16" />
         {{ dispute ? 'FASE DE DISPUTA' : 'FASE DE DOMINANCIA' }}
       </div>
       <div class="phase-desc">
@@ -107,7 +108,7 @@ onMounted(async () => {
       <div class="reward-preview">
         Próximo premio:
         <span class="highlight">
-          <span class="emoji">⚡</span>{{ formatCurrency(nextReward?.coins || 0) }} Monedas de
+          <PVIcon name="bolt" :size="16" />{{ formatCurrency(nextReward?.coins || 0) }} Monedas de
           Guerra
         </span>
         al llegar a {{ formatCurrency(nextReward?.pt || 0) }} PT
@@ -119,7 +120,7 @@ onMounted(async () => {
       <div class="stat-item">
         <div class="label">Saldo de Guerra</div>
         <div class="value">
-          <span class="emoji">⚡</span>{{ formatCurrency(warStore.warCoins) }}
+          <PVIcon name="bolt" :size="16" />{{ formatCurrency(warStore.warCoins) }}
         </div>
       </div>
       <div class="stat-item">

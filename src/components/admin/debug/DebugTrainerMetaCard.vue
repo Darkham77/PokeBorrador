@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PVIcon from '@/components/common/PVIcon.vue';
 import { getAssetUrl, ASSET_TYPES } from '@/logic/services/assetService';
 
 interface Props {
@@ -36,7 +37,7 @@ function onTrainerImgError(e: Event): void {
         class="btn-vicio-secondary sm"
         @click.stop="emit('randomizeTrainer')"
       >
-        <span class="emoji">🎲</span> ALEATORIO
+        <PVIcon name="dice" :size="16" /> ALEATORIO
       </button>
     </div>
 
@@ -60,10 +61,11 @@ function onTrainerImgError(e: Event): void {
             <span class="field-label" style="margin-bottom: 0">Nombre del Entrenador</span>
             <button
               id="debug-trainer-meta-card-btn-1"
+              aria-label="Aleatorizar nombre del entrenador"
               class="btn-magic-fill btn-random-fill"
               @click.stop="emit('randomizeName')"
             >
-              <span class="emoji">🎲</span>
+              <PVIcon name="dice" :size="16" />
             </button>
           </div>
           <input
@@ -83,10 +85,11 @@ function onTrainerImgError(e: Event): void {
             <span class="field-label" style="margin-bottom: 0">Sprite del Entrenador</span>
             <button
               id="debug-trainer-meta-card-btn-2"
+              aria-label="Aleatorizar sprite del entrenador"
               class="btn-magic-fill btn-random-fill"
               @click.stop="emit('randomizeSprite')"
             >
-              <span class="emoji">🎲</span>
+              <PVIcon name="dice" :size="16" />
             </button>
           </div>
           <select

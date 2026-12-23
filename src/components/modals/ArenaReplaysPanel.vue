@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, onMounted } from 'vue';
 
+import PVIcon from '@/components/common/PVIcon.vue';
 import { parseBattleReplayRecord } from '@/logic/pvp/replayCodeGenerator';
 import { logger } from '@/logic/utils/logger';
 import { useGameStore } from '@/stores/game';
@@ -92,7 +93,7 @@ onMounted(() => {
         :class="{ active: currentSubTab === 'my_matches' }"
         @click="currentSubTab = 'my_matches'"
       >
-        <span class="emoji">📜</span> MIS COMBATES
+        <PVIcon name="scroll" :size="16" /> MIS COMBATES
       </button>
       <button
         id="btn-replay-subtab-community"
@@ -101,7 +102,7 @@ onMounted(() => {
         :class="{ active: currentSubTab === 'community' }"
         @click="currentSubTab = 'community'"
       >
-        <span class="emoji">📺</span> COMUNIDAD
+        <PVIcon name="tv" :size="16" /> COMUNIDAD
       </button>
       <button
         id="btn-replay-subtab-search"
@@ -110,7 +111,7 @@ onMounted(() => {
         :class="{ active: currentSubTab === 'search' }"
         @click="currentSubTab = 'search'"
       >
-        <span class="emoji">🔍</span> BUSCAR CÓDIGO
+        <PVIcon name="search" :size="16" /> BUSCAR CÓDIGO
       </button>
     </div>
 
@@ -120,7 +121,7 @@ onMounted(() => {
     <!-- Battle Code Direct Search Card -->
     <section v-else-if="currentSubTab === 'search'" class="replay-search-card">
       <div class="card-header">
-        <span class="header-icon"><span class="emoji">🔍</span></span>
+        <span class="header-icon"><PVIcon name="search" :size="16" /></span>
         <div class="header-text">
           <h3 class="panel-subtitle text-outline">BUSCAR BATALLA POR CÓDIGO</h3>
           <p class="panel-desc">
@@ -150,7 +151,7 @@ onMounted(() => {
           :disabled="!searchBattleCode.trim() || isSearching"
           @click="searchByCode"
         >
-          <span class="emoji icon">▶️</span>
+          <PVIcon name="play" :size="16" class="icon" />
           {{ isSearching ? 'BUSCANDO...' : 'VER BATALLA' }}
         </button>
       </div>
@@ -194,7 +195,7 @@ onMounted(() => {
     <!-- Recent Replays Card -->
     <section v-if="currentSubTab === 'community'" class="recent-replays-card">
       <div class="card-header">
-        <span class="header-icon"><span class="emoji">📺</span></span>
+        <span class="header-icon"><PVIcon name="tv" :size="16" /></span>
         <div class="header-text">
           <h3 class="panel-subtitle text-outline">REPETICIONES RECIENTES</h3>
           <p class="panel-desc">Últimos enfrentamientos registrados en el coliseo</p>
@@ -231,7 +232,7 @@ onMounted(() => {
               v-gsap-hover="'button'"
               class="watch-replay-btn"
             >
-              <span class="emoji">▶️</span> VER REPETICIÓN
+              <PVIcon name="play" :size="16" /> VER REPETICIÓN
             </button>
           </div>
         </div>
@@ -239,7 +240,7 @@ onMounted(() => {
         <!-- Retro-Modern Empty State -->
         <div v-else class="empty-replays-box">
           <div class="empty-icon-halo">
-            <span class="emoji empty-icon">📺</span>
+            <PVIcon name="tv" :size="16" class="empty-icon" />
           </div>
           <h4 class="empty-title text-outline">SIN REPETICIONES REGISTRADAS</h4>
           <p class="empty-desc">

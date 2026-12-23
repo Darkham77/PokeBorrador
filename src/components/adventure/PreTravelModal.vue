@@ -10,6 +10,7 @@
 import { computed, ref, watch } from 'vue';
 
 import BaseModal from '@/components/common/BaseModal.vue';
+import PVIcon from '@/components/common/PVIcon.vue';
 import {
   getAvailableTransportOptions,
   pickFastestTransportMode,
@@ -68,7 +69,9 @@ function handleConfirm(): void {
   >
     <div class="pre-travel-body">
       <div class="pre-travel-summary">
-        <span class="pre-travel-dest">📍 {{ props.destinationName }}</span>
+        <span class="pre-travel-dest"
+          ><PVIcon name="location" :size="16" /> {{ props.destinationName }}</span
+        >
         <span class="pre-travel-legs">{{ props.legCount }} tramos</span>
       </div>
 
@@ -94,11 +97,21 @@ function handleConfirm(): void {
       </div>
 
       <div v-if="props.repelSecs > 0" class="pre-travel-buff-active">
-        🛡️ Repelente activo ({{ Math.ceil(props.repelSecs / 60) }}m) — sin encuentros salvajes.
+        <PVIcon name="defense" :size="16" /> Repelente activo ({{
+          Math.ceil(props.repelSecs / 60)
+        }}m) — sin encuentros salvajes.
       </div>
       <label v-else-if="canToggleRepel" class="pre-travel-repel-toggle">
-        <input v-model="useRepel" type="checkbox" />
-        <span>🛡️ Usar Repelente en el camino (disponibles: {{ props.repelOwnedCount }})</span>
+        <input
+          id="pre-travel-repel-checkbox"
+          v-model="useRepel"
+          type="checkbox"
+          aria-label="Usar Repelente en el camino"
+        />
+        <span
+          ><PVIcon name="defense" :size="16" /> Usar Repelente en el camino (disponibles:
+          {{ props.repelOwnedCount }})</span
+        >
       </label>
 
       <div class="pre-travel-actions">
@@ -127,7 +140,7 @@ function handleConfirm(): void {
 .pre-travel-body {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: $spacing-md;
   color: var(--white, #fff);
 }
 
@@ -136,113 +149,113 @@ function handleConfirm(): void {
   justify-content: space-between;
   align-items: center;
   padding: 8px 12px;
-  border-radius: 10px;
-  background: #1e293b;
   border: 1px solid Rgb(148 163 184 / 25%);
+  border-radius: $radius-lg-alt;
+  background: $slate-800;
 }
 
 .pre-travel-dest {
-  font-weight: 800;
-  font-size: 0.9rem;
+  font-size: $font-size-14;
+  font-weight: $font-weight-extrabold;
 }
 
 .pre-travel-legs {
-  font-size: 0.75rem;
-  font-weight: 700;
   color: var(--amber-300, #fcd34d);
+  font-size: $font-size-12;
+  font-weight: $font-weight-bold;
 }
 
 .pre-travel-label {
   margin: 0 0 6px;
-  font-size: 0.72rem;
-  font-weight: 800;
+  color: var(--gray, #94a3b8);
+  font-size: $font-size-12;
+  font-weight: $font-weight-extrabold;
   text-transform: uppercase;
   letter-spacing: 0.04em;
-  color: var(--gray, #94a3b8);
 }
 
 .pre-travel-modes {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: $spacing-sm-alt;
 }
 
 .pre-travel-mode-btn {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 2px;
+  gap: $spacing-2xs;
   width: 100%;
   padding: 8px 11px;
-  border-radius: 10px;
   border: 1px solid Rgb(148 163 184 / 28%);
-  background: #0f172a;
+  border-radius: $radius-lg-alt;
+  background: $slate-900;
   color: var(--white, #fff);
   text-align: left;
   cursor: pointer;
 
   &.is-selected {
+    background: $slate-800;
     border-color: var(--amber-300, #fcd34d);
-    background: #1e293b;
   }
 }
 
 .pre-travel-mode-top {
   display: flex;
   align-items: center;
-  gap: 6px;
-  font-weight: 800;
-  font-size: 0.82rem;
+  gap: $spacing-sm-alt;
+  font-size: $font-size-13;
+  font-weight: $font-weight-extrabold;
 }
 
 .pre-travel-mode-hint {
-  font-size: 0.7rem;
   color: var(--gray, #94a3b8);
+  font-size: $font-size-11;
 }
 
 .pre-travel-buff-active {
   padding: 7px 10px;
-  border-radius: 8px;
-  background: Rgb(16 185 129 / 15%);
   border: 1px solid Rgb(52 211 153 / 45%);
-  font-size: 0.74rem;
-  color: #a7f3d0;
+  border-radius: $radius-lg;
+  background: Rgb(16 185 129 / 15%);
+  color: $emerald-400;
+  font-size: $font-size-12;
 }
 
 .pre-travel-repel-toggle {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: $spacing-sm;
   padding: 8px 10px;
-  border-radius: 8px;
-  background: #1e293b;
-  font-size: 0.76rem;
+  border-radius: $radius-lg;
+  background: $slate-800;
+  font-size: $font-size-12;
   cursor: pointer;
 }
 
 .pre-travel-actions {
   display: flex;
   justify-content: flex-end;
-  gap: 8px;
+  gap: $spacing-sm;
   padding-top: 4px;
 }
 
 .pre-travel-btn {
   padding: 8px 14px;
-  border-radius: 10px;
   border: none;
-  font-size: 0.8rem;
-  font-weight: 800;
+  border-radius: $radius-lg-alt;
+  font-size: $font-size-13;
+  font-weight: $font-weight-extrabold;
   cursor: pointer;
 
   &.is-cancel {
-    background: #334155;
+    background: $slate-700;
     color: var(--white, #fff);
   }
 
   &.is-confirm {
-    background: #f59e0b;
-    color: #020617;
+    background: $amber-dark;
+    color: $slate-900;
   }
 }
 </style>

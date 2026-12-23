@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 
+import PVIcon from '@/components/common/PVIcon.vue';
 import type { EventConfig, UpcomingEventOccurrence } from '@/logic/events/eventEngine';
 import type { EventTypeKind } from '@/types/system/stores.ts';
 
@@ -34,21 +35,21 @@ const isUpcomingDateValid = computed(() =>
     <span class="type-tag" :class="props.eventType">{{ typeTagLabel }}</span>
 
     <span v-if="isUpcomingDateValid && props.occurrence" class="catch-window-tag">
-      <span class="emoji">🗓️</span> {{ props.occurrence.dateLabel }} ·
+      <PVIcon name="calendar" :size="16" /> {{ props.occurrence.dateLabel }} ·
       {{ props.occurrence.timeLabel }}
     </span>
     <template v-else>
       <span v-if="hasShinyMult" class="type-tag shiny"
-        ><span class="emoji">✨</span> x{{ props.parsedConfig.speciesShinyMult }} SHINY</span
+        ><PVIcon name="shiny" :size="16" /> x{{ props.parsedConfig.speciesShinyMult }} SHINY</span
       >
       <span v-if="hasSpawnMult" class="type-tag spawn"
-        ><span class="emoji">🎯</span> x{{ props.parsedConfig.speciesRateMult }} SPAWN</span
+        ><PVIcon name="target" :size="16" /> x{{ props.parsedConfig.speciesRateMult }} SPAWN</span
       >
       <span v-if="hasFishingMult" class="type-tag fishing"
-        ><span class="emoji">🎣</span> x{{ props.parsedConfig.fishingMult }} PESCA</span
+        ><PVIcon name="fishing" :size="16" /> x{{ props.parsedConfig.fishingMult }} PESCA</span
       >
       <span v-if="hasRequireCaught" class="catch-window-tag"
-        ><span class="emoji">🕒</span> SOLO CAPTURAS DEL EVENTO</span
+        ><PVIcon name="hourglass" :size="16" /> SOLO CAPTURAS DEL EVENTO</span
       >
     </template>
   </div>

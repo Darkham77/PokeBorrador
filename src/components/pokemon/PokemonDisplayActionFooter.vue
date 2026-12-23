@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PVIcon from '@/components/common/PVIcon.vue';
 import type { VisibleCardActions } from '@/components/pokemon/pokemonDisplayCardHelper.ts';
 
 interface Props {
@@ -28,7 +29,7 @@ const emit = defineEmits<{
         class="footer-btn item-btn"
         @click.stop="emit('openItem', props.index)"
       >
-        <span class="emoji">🎒</span> USAR OBJETO
+        <PVIcon name="bag" :size="16" /> USAR OBJETO
       </button>
       <button
         v-if="props.visibleActions.item"
@@ -37,7 +38,7 @@ const emit = defineEmits<{
         :disabled="!props.hasHeldItem"
         @click.stop="emit('unequipItem', props.index)"
       >
-        <span class="emoji">❌</span> QUITAR OBJETO
+        <PVIcon name="error" :size="16" /> QUITAR OBJETO
       </button>
       <button
         v-if="props.visibleActions.details"
@@ -53,7 +54,7 @@ const emit = defineEmits<{
         class="footer-btn box-btn"
         @click.stop="emit('sendToBox', props.index)"
       >
-        <span class="emoji">📦</span> CAJA
+        <PVIcon name="box" :size="16" /> CAJA
       </button>
       <button
         v-if="props.visibleActions.replace"
@@ -61,7 +62,7 @@ const emit = defineEmits<{
         class="footer-btn replace-btn"
         @click.stop="emit('select', props.index)"
       >
-        <span class="emoji">🔄</span> REEMPLAZAR
+        <PVIcon name="refresh" :size="16" /> REEMPLAZAR
       </button>
     </div>
   </div>

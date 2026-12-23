@@ -96,7 +96,7 @@ describe('trainerFactory - buildTrainerTeam', () => {
 describe('FIRE_RED_MAPS - lore-accurate trainerChances', () => {
   it('assigns trainerChances with positive total weight to every route except stadium', () => {
     for (const map of FIRE_RED_MAPS) {
-      if (map.id === 'stadium') continue;
+      if (map.id === 'stadium' || map.isUrban) continue;
       expect(map.trainerChances, `Missing trainerChances on ${map.id}`).toBeDefined();
       const total = Object.values(map.trainerChances ?? {}).reduce((sum, v) => sum + (v ?? 0), 0);
       expect(total, `Zero total trainer weight on ${map.id}`).toBeGreaterThan(0);

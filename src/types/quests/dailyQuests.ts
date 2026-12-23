@@ -6,7 +6,7 @@ import { isItemId, type ItemId } from '@/data/inventory/items';
 export const DAILY_QUEST_CATEGORIES = ['combat', 'capture', 'activity'] as const;
 export type DailyQuestCategory = (typeof DAILY_QUEST_CATEGORIES)[number];
 
-export const DAILY_QUEST_TEMPLATE_IDS = [
+const DAILY_QUEST_TEMPLATE_IDS = [
   'win_battles_3',
   'win_supereffective_3',
   'win_trainer_1',
@@ -19,7 +19,7 @@ export const DAILY_QUEST_TEMPLATE_IDS = [
 ] as const;
 export type DailyQuestTemplateId = (typeof DAILY_QUEST_TEMPLATE_IDS)[number];
 
-export const DAILY_STAMP_DAYS = [1, 2, 3, 4, 5, 6, 7] as const;
+const DAILY_STAMP_DAYS = [1, 2, 3, 4, 5, 6, 7] as const;
 export type DailyStampDay = (typeof DAILY_STAMP_DAYS)[number];
 
 export const DAY7_CHOICE_ITEM_IDS = [
@@ -103,7 +103,7 @@ export interface DailyRewardPayload {
   readonly itemQty?: number;
 }
 
-export const DailyQuestSlotSchema = v.object({
+const DailyQuestSlotSchema = v.object({
   templateId: v.picklist(DAILY_QUEST_TEMPLATE_IDS),
   category: v.picklist(DAILY_QUEST_CATEGORIES),
   targetType: v.optional(v.string()),
@@ -114,6 +114,8 @@ export const DailyQuestSlotSchema = v.object({
 
 export const DailyQuestsArraySchema = v.array(DailyQuestSlotSchema);
 
+const DAY7_CHOICE_ITEM_ID_SET: ReadonlySet<string> = new Set(DAY7_CHOICE_ITEM_IDS);
+
 export function isValidDay7Choice(value: string): value is Day7ChoiceItemId {
-  return (DAY7_CHOICE_ITEM_IDS as readonly string[]).includes(value) && isItemId(value);
+  return DAY7_CHOICE_ITEM_ID_SET.has(value) && isItemId(value);
 }

@@ -2,6 +2,7 @@
 import type { DisplayText } from '@francogp/auditor';
 import { computed } from 'vue';
 
+import PVIcon from '@/components/common/PVIcon.vue';
 import { isItemId, getItemById } from '@/data/inventory/items';
 import { useGameStore } from '@/stores/game';
 import { useTradeStore } from '@/stores/trade';
@@ -91,7 +92,7 @@ const validationMap = computed(() => {
       :key="t.id"
       class="trade-notif-card-legacy accepted"
     >
-      <div class="notif-header"><span class="emoji">✅</span> ¡OFERTA ACEPTADA!</div>
+      <div class="notif-header"><PVIcon name="check" :size="16" /> ¡OFERTA ACEPTADA!</div>
       <button
         id="profile-trade-notifs-btn-entendido"
         class="notif-action-btn"
@@ -106,7 +107,7 @@ const validationMap = computed(() => {
       :key="t.id"
       class="trade-notif-card-legacy pending"
     >
-      <div class="notif-header"><span class="emoji">🔄</span> NUEVA OFERTA</div>
+      <div class="notif-header"><PVIcon name="refresh" :size="16" /> NUEVA OFERTA</div>
 
       <div class="offer-details">
         <div class="detail-section">
@@ -125,7 +126,7 @@ const validationMap = computed(() => {
 
       <!-- Warning if contract cannot be met -->
       <div v-if="!validationMap[t.id]?.can" class="notif-warning">
-        <span class="emoji">⚠️</span> {{ validationMap[t.id]?.reason }}
+        <PVIcon name="warning" :size="16" /> {{ validationMap[t.id]?.reason }}
       </div>
 
       <div class="notif-actions">

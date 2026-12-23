@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 
+import PVIcon from '@/components/common/PVIcon.vue';
 import PVTooltip from '@/components/common/PVTooltip.vue';
 import { isPokemonSpeciesId } from '@/data/pokemon/pokedex';
 import { MAX_POKEMON_LEVEL } from '@/data/system/constants';
@@ -79,7 +80,7 @@ const currentSprite = computed(() =>
         class="btn-vicio-secondary sm"
         @click.stop="handleRandomize"
       >
-        <span class="emoji">🎲</span> ALEATORIO
+        <PVIcon name="dice" :size="16" /> ALEATORIO
       </button>
     </div>
 
@@ -95,10 +96,11 @@ const currentSprite = computed(() =>
             >
               <button
                 id="debug-creator-random-base-btn"
+                aria-label="Aleatorizar base y atributos"
                 class="btn-magic-fill btn-random-fill lg"
                 @click.stop="randomizeBase"
               >
-                <span class="emoji">🎲</span>
+                <PVIcon name="dice" :size="16" />
               </button>
             </PVTooltip>
           </div>
@@ -124,10 +126,11 @@ const currentSprite = computed(() =>
             >
               <button
                 id="debug-creator-random-species-btn"
+                aria-label="Especie al azar"
                 class="btn-magic-fill btn-random-fill"
                 @click.stop="randomizeSpecies"
               >
-                <span class="emoji">🎲</span>
+                <PVIcon name="dice" :size="16" />
               </button>
             </PVTooltip>
           </template>
@@ -148,7 +151,7 @@ const currentSprite = computed(() =>
                 class="btn-magic-fill btn-random-fill"
                 @click.stop="randomizeLevel"
               >
-                <span class="emoji">🎲</span>
+                <PVIcon name="dice" :size="16" />
               </button>
             </PVTooltip>
           </div>
@@ -183,7 +186,7 @@ const currentSprite = computed(() =>
                 class="btn-magic-fill btn-random-fill"
                 @click.stop="randomizeIVs"
               >
-                <span class="emoji">🎲</span>
+                <PVIcon name="dice" :size="16" />
               </button>
             </PVTooltip>
           </div>
@@ -208,7 +211,7 @@ const currentSprite = computed(() =>
                 class="btn-magic-fill btn-random-fill"
                 @click.stop="randomizeNature"
               >
-                <span class="emoji">🎲</span>
+                <PVIcon name="dice" :size="16" />
               </button>
             </PVTooltip>
           </template>
@@ -231,7 +234,7 @@ const currentSprite = computed(() =>
                 class="btn-magic-fill btn-random-fill"
                 @click.stop="randomizeAbility"
               >
-                <span class="emoji">🎲</span>
+                <PVIcon name="dice" :size="16" />
               </button>
             </PVTooltip>
           </template>
@@ -252,7 +255,7 @@ const currentSprite = computed(() =>
                 class="btn-magic-fill btn-random-fill lg"
                 @click.stop="randomizeVisuals"
               >
-                <span class="emoji">🎲</span>
+                <PVIcon name="dice" :size="16" />
               </button>
             </PVTooltip>
           </div>
@@ -281,7 +284,7 @@ const currentSprite = computed(() =>
           style="margin-top: 12px; margin-bottom: 4px"
           @click.stop="handleRandomize"
         >
-          <span class="emoji">🎲</span> ALEATORIO
+          <PVIcon name="dice" :size="16" /> ALEATORIO
         </button>
       </div>
 
@@ -299,7 +302,7 @@ const currentSprite = computed(() =>
                 class="btn-magic-fill btn-random-fill lg"
                 @click.stop="randomizeExtras"
               >
-                <span class="emoji">🎲</span>
+                <PVIcon name="dice" :size="16" />
               </button>
             </PVTooltip>
           </div>
@@ -320,7 +323,7 @@ const currentSprite = computed(() =>
                 class="btn-magic-fill btn-random-fill"
                 @click.stop="randomizeNickname"
               >
-                <span class="emoji">🎲</span>
+                <PVIcon name="dice" :size="16" />
               </button>
             </PVTooltip>
           </div>
@@ -349,7 +352,7 @@ const currentSprite = computed(() =>
                 class="btn-magic-fill btn-random-fill"
                 @click.stop="randomizeMinigame"
               >
-                <span class="emoji">🎲</span>
+                <PVIcon name="dice" :size="16" />
               </button>
             </PVTooltip>
           </div>
@@ -362,8 +365,8 @@ const currentSprite = computed(() =>
               v-model="selectedMinigame"
               class="debug-select-standard"
             >
-              <option value="fishing">🎣 PESCA</option>
-              <option value="archaeology">⛏️ ARQUEOLOGÍA</option>
+              <option value="fishing">PESCA</option>
+              <option value="archaeology">ARQUEOLOGÍA</option>
             </select>
           </PVTooltip>
         </div>
@@ -383,7 +386,7 @@ const currentSprite = computed(() =>
                 class="btn-magic-fill btn-random-fill"
                 @click.stop="randomizeMinigameDifficulty"
               >
-                <span class="emoji">🎲</span>
+                <PVIcon name="dice" :size="16" />
               </button>
             </PVTooltip>
           </div>
@@ -396,11 +399,11 @@ const currentSprite = computed(() =>
               v-model="selectedMinigameDifficulty"
               class="debug-select-standard"
             >
-              <option value="auto">🎲 AUTOMÁTICA (Nivel / Rareza)</option>
-              <option value="easy">🟢 FÁCIL</option>
-              <option value="medium">🟡 MEDIO</option>
-              <option value="hard">🟠 DIFÍCIL</option>
-              <option value="expert">🔴 EXPERTO</option>
+              <option value="auto">AUTOMÁTICA (Nivel / Rareza)</option>
+              <option value="easy">FÁCIL</option>
+              <option value="medium">MEDIO</option>
+              <option value="hard">DIFÍCIL</option>
+              <option value="expert">EXPERTO</option>
             </select>
           </PVTooltip>
         </div>
@@ -420,7 +423,7 @@ const currentSprite = computed(() =>
                 class="btn-magic-fill btn-random-fill"
                 @click.stop="randomizeOrigin"
               >
-                <span class="emoji">🎲</span>
+                <PVIcon name="dice" :size="16" />
               </button>
             </PVTooltip>
           </template>

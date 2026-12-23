@@ -5,6 +5,7 @@ import DebugAudioAnimTab from '@/components/admin/debug/DebugAudioAnimTab.vue';
 import SpawnDebugControls from '@/components/admin/debug/shared/SpawnDebugControls.vue';
 import TimeDebugControls from '@/components/admin/debug/shared/TimeDebugControls.vue';
 import DebugActionPanel from '@/components/battle/DebugActionPanel.vue';
+import PVIcon from '@/components/common/PVIcon.vue';
 import PVTooltip from '@/components/common/PVTooltip.vue';
 
 const isOpen = ref(false);
@@ -32,7 +33,7 @@ const isDebug = computed(
     <Transition name="slide-up">
       <div v-if="isEffectsOpen" class="effects-menu custom-scrollbar-vicio">
         <div class="effects-header">
-          <span class="emoji">✨</span>
+          <PVIcon name="shiny" :size="16" />
           <span class="title">BATTLE EFFECTS &amp; AUDIO</span>
           <button
             id="battle-debug-effects-close-btn"
@@ -52,7 +53,7 @@ const isDebug = computed(
     <Transition name="slide-up">
       <div v-if="isTimeOpen" class="time-menu custom-scrollbar-vicio">
         <div class="time-header">
-          <span class="emoji">⌛</span>
+          <PVIcon name="hourglass" :size="16" />
           <span class="title">TIME &amp; WEATHER CONTROL</span>
           <button id="battle-debug-tools-btn-1" class="close-mini" @click.stop="isTimeOpen = false">
             <span class="emoji">✕</span>
@@ -68,7 +69,7 @@ const isDebug = computed(
     <Transition name="slide-up">
       <div v-if="isSpawnOpen" class="spawn-menu custom-scrollbar-vicio">
         <div class="spawn-header">
-          <span class="emoji">🎲</span>
+          <PVIcon name="dice" :size="16" />
           <span class="title">SPAWN &amp; MINIGAMES CONDITIONS</span>
           <button
             id="battle-debug-spawn-close-btn"
@@ -115,7 +116,7 @@ const isDebug = computed(
             isSpawnOpen = false;
           "
         >
-          <span class="emoji">✨</span>
+          <PVIcon name="shiny" :size="16" />
           <span class="label">EFECTOS</span>
         </button>
       </PVTooltip>
@@ -132,7 +133,7 @@ const isDebug = computed(
             isSpawnOpen = false;
           "
         >
-          <span class="emoji">⌛</span>
+          <PVIcon name="hourglass" :size="16" />
           <span class="label">TIEMPO</span>
         </button>
       </PVTooltip>
@@ -149,7 +150,7 @@ const isDebug = computed(
             isTimeOpen = false;
           "
         >
-          <span class="emoji">🎲</span>
+          <PVIcon name="dice" :size="16" />
           <span class="label">SPAWN</span>
         </button>
       </PVTooltip>

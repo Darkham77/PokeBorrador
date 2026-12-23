@@ -39,6 +39,8 @@ export const ADVENTURE_NODE_TO_MAP_ROUTE: Readonly<Record<AdventureNodeId, MapRo
   victory_road: 'victory_road',
   viridian_forest: 'forest',
   cerulean_cave: 'cerulean_cave',
+  pokemon_tower: 'pokemon_tower',
+  cinnabar_mansion: 'mansion',
 
   // Routes (R1-R25)
   route1: 'route1',

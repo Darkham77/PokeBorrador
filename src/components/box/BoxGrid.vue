@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PVIcon from '@/components/common/PVIcon.vue';
 import type { Pokemon } from '@/types/pokemon/pokemon';
 
 import BoxPokemonCard from './BoxPokemonCard.vue';
@@ -30,11 +31,11 @@ const emit = defineEmits<(e: 'pokemonClick', index: number) => void>();
 
 <template>
   <div v-if="isBoxEmpty" class="empty-state glass-morphism">
-    <span class="emoji empty-icon">📦</span>
+    <PVIcon name="bag" :size="48" class="empty-icon" />
     <p>SISTEMA DE ALMACENAMIENTO VACÍO</p>
   </div>
   <div v-else-if="displayList.length === 0" class="empty-state glass-morphism">
-    <span class="emoji empty-icon">🔍</span>
+    <PVIcon name="search" :size="48" class="empty-icon" />
     <p>{{ hasActiveFilters ? 'SIN COINCIDENCIAS EN LA RED' : 'ESTA CAJA ESTÁ VACÍA' }}</p>
   </div>
   <div v-else class="box-grid">

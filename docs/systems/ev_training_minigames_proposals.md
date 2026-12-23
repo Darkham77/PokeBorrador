@@ -30,7 +30,7 @@ Alineado con [`../catalogo_minijuegos_actuales_y_propuestas.md`](../catalogo_min
 3. **Registros, Bus y DOX:**
    - Registrar `EVTrainingHubModal.vue` y `MinigameResultModal.vue` en `src/logic/modals/registries/` (`MODAL_REGISTRY`).
    - `MINIGAME_COMPLETED` ya existe en `GameBusEventMap` (`src/logic/events/gameBus.ts`); `EV_GAINED` es un evento futuro propuesto que habría que agregar al mapa tipado.
-   - Indexar `src/stores/minigame.ts` y `src/components/minigames/` en sus `AGENTS.md` y verificar con `npm run auditor:md`, `npm run test` y `npm run auditor`.
+   - Indexar los futuros `minigame.ts` (store) y componentes de minijuegos en sus `AGENTS.md` y verificar con `npm run auditor:md`, `npm run test` y `npm run auditor`.
 
 ---
 

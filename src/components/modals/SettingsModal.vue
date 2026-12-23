@@ -365,7 +365,9 @@ const formatKeyLabel = (key: string): string => {
             <div class="hud-widget-head">
               <label class="hud-widget-toggle">
                 <input
+                  :id="`settings-hud-visible-${widgetId}`"
                   type="checkbox"
+                  :aria-label="`Mostrar ${HUD_WIDGET_LABELS[widgetId]}`"
                   :checked="hudLayout.widgets[widgetId].visible"
                   @change="
                     hudLayout.setWidgetVisible(
@@ -386,10 +388,12 @@ const formatKeyLabel = (key: string): string => {
               <label class="mini-slider-label">
                 <span>Escala</span>
                 <input
+                  :id="`settings-hud-scale-${widgetId}`"
                   type="range"
                   min="70"
                   max="150"
                   step="5"
+                  :aria-label="`Escala de ${HUD_WIDGET_LABELS[widgetId]}`"
                   :value="Math.round(hudLayout.widgets[widgetId].scale * 100)"
                   @input="
                     hudLayout.setWidgetScale(
@@ -402,10 +406,12 @@ const formatKeyLabel = (key: string): string => {
               <label class="mini-slider-label">
                 <span>Opacidad</span>
                 <input
+                  :id="`settings-hud-opacity-${widgetId}`"
                   type="range"
                   min="40"
                   max="100"
                   step="5"
+                  :aria-label="`Opacidad de ${HUD_WIDGET_LABELS[widgetId]}`"
                   :value="Math.round(hudLayout.widgets[widgetId].opacity * 100)"
                   @input="
                     hudLayout.setWidgetOpacity(
@@ -539,15 +545,15 @@ const formatKeyLabel = (key: string): string => {
 
 .settings-tabs {
   display: grid;
+  gap: $spacing-sm-alt;
   grid-template-columns: repeat(4, 1fr);
-  gap: 6px;
   margin-bottom: 16px;
 }
 
 .settings-tab-btn {
   padding: 7px 6px;
-  border-radius: 8px;
   border: 1px solid Rgb(148 163 184 / 35%);
+  border-radius: $radius-lg;
   background: Rgb(15 23 42 / 80%);
   color: var(--gray, #94a3b8);
   font-size: var(--font-10);
@@ -555,14 +561,14 @@ const formatKeyLabel = (key: string): string => {
   cursor: pointer;
 
   &.is-active {
-    border-color: var(--yellow);
     background: Rgb(250 204 21 / 16%);
     color: var(--yellow);
+    border-color: var(--yellow);
   }
 }
 
 .tab-panel {
-  max-height: 56vh;
+  max-height: 56dvh;
   overflow-y: auto;
   padding-right: 4px;
   margin-bottom: 14px;
@@ -637,30 +643,30 @@ const formatKeyLabel = (key: string): string => {
 }
 
 .power-desc {
+  margin: 8px 0 0;
   color: Rgb(255 255 255 / 60%);
   font-size: var(--font-9);
   line-height: 1.35;
-  margin: 8px 0 0;
 }
 
 .hud-edit-actions {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: $spacing-sm;
   margin-bottom: 14px;
 }
 
 .hud-widgets-list {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: $spacing-sm;
   margin-bottom: 12px;
 }
 
 .hud-widget-row {
   padding: 8px 10px;
-  border-radius: 8px;
   border: 1px solid Rgb(148 163 184 / 25%);
+  border-radius: $radius-lg;
   background: Rgb(15 23 42 / 75%);
 }
 
@@ -668,16 +674,16 @@ const formatKeyLabel = (key: string): string => {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 6px;
   color: var(--white);
   font-size: var(--font-10);
   font-weight: $font-weight-bold;
+  margin-bottom: 6px;
 }
 
 .hud-widget-toggle {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: $spacing-sm-alt;
   cursor: pointer;
 }
 
@@ -688,14 +694,14 @@ const formatKeyLabel = (key: string): string => {
 
 .hud-widget-sliders {
   display: grid;
+  gap: $spacing-md-alt;
   grid-template-columns: 1fr 1fr;
-  gap: 10px;
 }
 
 .mini-slider-label {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: $spacing-sm-alt;
   color: var(--gray, #94a3b8);
   font-size: var(--font-9);
 
@@ -712,7 +718,7 @@ const formatKeyLabel = (key: string): string => {
 .keybinds-list {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: $spacing-sm-alt;
   margin-bottom: 12px;
 }
 
@@ -721,8 +727,8 @@ const formatKeyLabel = (key: string): string => {
   justify-content: space-between;
   align-items: center;
   padding: 6px 10px;
-  border-radius: 8px;
   border: 1px solid Rgb(148 163 184 / 22%);
+  border-radius: $radius-lg;
   background: Rgb(15 23 42 / 75%);
 }
 
@@ -735,18 +741,18 @@ const formatKeyLabel = (key: string): string => {
 .keybind-btn {
   min-width: 106px;
   padding: 5px 10px;
-  border-radius: 6px;
   border: 1px solid Rgb(148 163 184 / 45%);
-  background: #1e293b;
+  border-radius: $radius-md;
+  background: $slate-800;
   color: var(--yellow);
   font-size: var(--font-9);
   font-weight: $font-weight-extrabold;
   cursor: pointer;
 
   &.is-capturing {
-    border-color: #10b981;
     background: Rgb(16 185 129 / 20%);
-    color: #6ee7b7;
+    color: $emerald-400;
+    border-color: $emerald-500;
   }
 }
 

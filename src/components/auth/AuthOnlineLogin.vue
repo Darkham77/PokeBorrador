@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PVIcon from '@/components/common/PVIcon.vue';
 import { useInputAnimations } from '@/composables/ui/useInputAnimations';
 import { getAssetUrl, ASSET_TYPES } from '@/logic/services/assetService';
 import type { ServerConnectionStatus } from '@/types/auth/auth';
@@ -46,7 +47,7 @@ const handleServerSelect = (e: Event): void => {
   <div class="online-login-form">
     <!-- Alerta de Internet -->
     <div v-if="!isOnline" class="internet-alert">
-      <span class="emoji">⚠️</span> SIN CONEXIÓN A INTERNET
+      <PVIcon name="warning" :size="16" /> SIN CONEXIÓN A INTERNET
     </div>
 
     <div class="server-list-container">

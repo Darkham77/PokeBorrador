@@ -3,6 +3,7 @@ import { gsap } from 'gsap';
 import { ref, computed, watch, nextTick, onUnmounted } from 'vue';
 
 import BaseModal from '@/components/common/BaseModal.vue';
+import PVIcon from '@/components/common/PVIcon.vue';
 import { getItemById } from '@/data/inventory/items';
 import { isPokemonBusy } from '@/logic/constants/tags';
 import { useGameStore } from '@/stores/game';
@@ -246,7 +247,7 @@ const requestSummary = computed(() => {
           <span class="label">TE OFREZCO:</span>
           <span class="value">{{ offerSummary }}</span>
         </div>
-        <div class="summary-icon emoji">🔄</div>
+        <PVIcon name="refresh" :size="32" class="summary-icon" />
         <div class="summary-box request">
           <span class="label">PIDO A CAMBIO:</span>
           <span class="value">{{ requestSummary }}</span>

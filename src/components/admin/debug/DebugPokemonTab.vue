@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PVIcon from '@/components/common/PVIcon.vue';
 import { useUIStore } from '@/stores/ui';
 
 import DebugPokemonCreator from './DebugPokemonCreator.vue';
@@ -114,7 +115,7 @@ async function repairAllIllegal(): Promise<void> {
               class="btn-vicio-primary btn-vicio-sm"
               @click.stop="repairAllIllegal"
             >
-              <span class="emoji">⚠️</span> REPARAR ILEGALES
+              <PVIcon name="warning" :size="16" /> REPARAR ILEGALES
             </button>
           </PVTooltip>
           <PVTooltip title="Sincroniza la pokedex con lo que tienes en el equipo/caja">

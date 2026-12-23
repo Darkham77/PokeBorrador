@@ -2,6 +2,8 @@
 import { gsap } from 'gsap';
 import { onMounted, useTemplateRef } from 'vue';
 
+import PVIcon from '@/components/common/PVIcon.vue';
+
 defineProps<{
   count: number;
   max: number;
@@ -29,7 +31,7 @@ onMounted(() => {
     <div class="header-layout">
       <!-- Izquierda: Títulos apilados -->
       <div class="header-left">
-        <h1 class="header-main-title"><span class="emoji">💊</span> CENTRO POKÉMON</h1>
+        <h1 class="header-main-title"><PVIcon name="potion" :size="16" /> CENTRO POKÉMON</h1>
         <h2 class="header-sub-title">SISTEMA DE ALMACENAMIENTO — RED LAN</h2>
       </div>
 

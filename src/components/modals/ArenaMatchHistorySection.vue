@@ -2,6 +2,7 @@
 import { useClipboard } from '@vueuse/core';
 import { computed } from 'vue';
 
+import PVIcon from '@/components/common/PVIcon.vue';
 import { parseBattleReplayRecord } from '@/logic/pvp/replayCodeGenerator';
 import { useGameStore } from '@/stores/game';
 import { useLivePvPStore } from '@/stores/livePvP';
@@ -53,7 +54,7 @@ async function watchReplay(match: PersonalPvPMatchSummary): Promise<void> {
 <template>
   <div class="arena-match-history-section">
     <div v-if="history.length === 0" class="empty-history-box">
-      <span class="empty-icon"><span class="emoji">⚔️</span></span>
+      <span class="empty-icon"><PVIcon name="battle" :size="16" /></span>
       <h4 class="empty-title text-outline">SIN COMBATES REGISTRADOS</h4>
       <p class="empty-desc">
         Tus partidas clasificatorias y duelos amistosos aparecerán aquí automáticamente.

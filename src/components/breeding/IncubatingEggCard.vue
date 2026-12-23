@@ -2,6 +2,7 @@
 import { computed } from 'vue';
 
 import EggSprite from '@/components/common/EggSprite.vue';
+import PVIcon from '@/components/common/PVIcon.vue';
 import { POKEMON_DB } from '@/data/pokemon/pokemonDB';
 import { getEggSpecies } from '@/logic/breeding/breedingEngine';
 import { NPC_EGG_TINT } from '@/logic/constants/gameplay';
@@ -55,7 +56,7 @@ const progress = computed(() => {
         <span class="egg-sprite">
           <EggSprite :tint="eggTint" size="38" class="egg-sprite-img" />
         </span>
-        <span v-if="egg.isShiny" class="emoji shiny-star">✨</span>
+        <PVIcon v-if="egg.isShiny" name="shiny" :size="16" class="shiny-star" />
       </div>
 
       <!-- Progress and Info details -->
@@ -97,10 +98,10 @@ const progress = computed(() => {
         class="btn-vicio-success hatch-btn"
         @click.stop="emit('hatch', egg)"
       >
-        <span class="emoji">🐣</span> ECLOSIONAR HUEVO
+        <PVIcon name="egg" :size="16" /> ECLOSIONAR HUEVO
       </button>
       <div v-else class="walking-label">
-        <span><span class="emoji">🚶</span> Caminando...</span>
+        <span><PVIcon name="walk" :size="16" /> Caminando...</span>
       </div>
     </div>
   </div>

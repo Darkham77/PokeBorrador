@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PVIcon from '@/components/common/PVIcon.vue';
 import type { PvpTeamTab } from '@/types/battle/pvp';
 
 interface Props {
@@ -18,7 +19,7 @@ const emit = defineEmits<(e: 'autoAdjust', mode: PvpTeamTab) => void>();
   <div class="tournament-rules-header">
     <div class="rules-info">
       <div class="rules-title">
-        <span class="emoji">🏆</span>
+        <PVIcon name="trophy" :size="16" />
         <span class="theme-name text-outline">{{ themeName }}</span>
       </div>
       <div class="rules-badges">
@@ -37,7 +38,7 @@ const emit = defineEmits<(e: 'autoAdjust', mode: PvpTeamTab) => void>();
       class="auto-adjust-btn"
       @click="emit('autoAdjust', mode)"
     >
-      <span class="emoji">⚡</span>
+      <PVIcon name="bolt" :size="16" />
       <span>AUTO-AJUSTAR</span>
     </button>
   </div>

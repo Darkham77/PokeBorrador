@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PVIcon from '@/components/common/PVIcon.vue';
 import type { ItemId } from '@/data/inventory/items';
 import { isPokemonLocked } from '@/logic/pokemon/pokemonUtils';
 import { useBattleStore } from '@/stores/battle/battle';
@@ -64,7 +65,7 @@ const isInputReady = computed(() => {
         "
         @click.stop="emit('switch')"
       >
-        <span class="emoji">🔄</span> <span class="text">CAMBIAR</span>
+        <PVIcon name="refresh" :size="16" /> <span class="text">CAMBIAR</span>
       </button>
 
       <BattleBallPicker
@@ -92,7 +93,7 @@ const isInputReady = computed(() => {
         "
         @click.stop="emit('bag')"
       >
-        <span class="emoji">🎒</span> <span class="text">MOCHILA</span>
+        <PVIcon name="bag" :size="16" /> <span class="text">MOCHILA</span>
       </button>
     </div>
   </div>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PVIcon from '@/components/common/PVIcon.vue';
 import type { SearchResult } from '@/stores/social/social';
 
 defineProps<{
@@ -37,11 +38,11 @@ const emit = defineEmits<{
       v-else-if="player.status === 'pending' && player.isRequester"
       class="status-badge pending"
     >
-      <span class="emoji">⏳</span> ENVIADA
+      <PVIcon name="hourglass" :size="16" /> ENVIADA
     </span>
 
     <span v-else-if="player.status === 'accepted'" class="status-badge friend">
-      <span class="emoji">✅</span> AMIGO
+      <PVIcon name="check" :size="16" /> AMIGO
     </span>
   </div>
 </template>

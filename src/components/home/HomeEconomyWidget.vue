@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted } from 'vue';
 
+import PVIcon from '@/components/common/PVIcon.vue';
 import { getItemById } from '@/data/inventory/items';
 import type { MarketListing } from '@/logic/economy/market';
 import { getAssetUrl, ASSET_TYPES } from '@/logic/services/assetService';
@@ -54,7 +55,7 @@ const getListingTitle = (listing: MarketListing): string => {
     <!-- Header -->
     <div class="card-header-bar">
       <div class="title-wrap">
-        <span class="emoji card-icon">🏪</span>
+        <PVIcon name="shop" :size="32" class="card-icon" />
         <div class="title-text-group">
           <h3 class="card-title">MERCADO GTS</h3>
           <span class="gts-sub"> Últimas publicaciones globales </span>
@@ -81,7 +82,7 @@ const getListingTitle = (listing: MarketListing): string => {
         class="gts-sales-alert"
         @click.stop="openGTS"
       >
-        <span class="emoji alert-icon">🔔</span>
+        <PVIcon name="bell" :size="16" class="alert-icon" />
         <div class="alert-info">
           <span class="alert-title">¡Reclamos pendientes en GTS!</span>
           <span class="alert-sub"
@@ -136,7 +137,7 @@ const getListingTitle = (listing: MarketListing): string => {
         tabindex="0"
         @click.stop="openGTS"
       >
-        <span class="emoji empty-gts-icon">🏪</span>
+        <PVIcon name="shop" :size="16" class="empty-gts-icon" />
         <span class="empty-gts-text">Sin ofertas activas registradas en el mercado.</span>
       </div>
     </div>

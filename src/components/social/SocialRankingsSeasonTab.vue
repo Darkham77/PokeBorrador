@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PVIcon from '@/components/common/PVIcon.vue';
 import type { EloTier } from '@/logic/pvp/rankedEngine';
 
 interface DisplayTierItem {
@@ -26,7 +27,7 @@ const emit = defineEmits<{
   <div class="tab-pane season-pane">
     <div class="season-hero-card">
       <div class="season-header">
-        <span class="emoji season-icon">🏆</span>
+        <PVIcon name="trophy" :size="32" class="season-icon" />
         <div class="season-title-box">
           <span class="season-label">TEMPORADA COMPETITIVA</span>
           <h3 class="season-name">TEMPORADA 1: RENACER DE KANTO</h3>
@@ -71,7 +72,7 @@ const emit = defineEmits<{
           type="button"
           @click="emit('search-ranked')"
         >
-          <span class="emoji">⚔️</span> BUSCAR COMBATE RANKED
+          <PVIcon name="battle" :size="16" /> BUSCAR COMBATE RANKED
         </button>
         <div v-else class="searching-status-box">
           <div v-gsap-loop="'spin'" class="searching-spinner" />
@@ -106,7 +107,7 @@ const emit = defineEmits<{
 
     <!-- TIER REWARDS PREVIEW -->
     <div class="rewards-preview-card">
-      <h4 class="rewards-title"><span class="emoji">🎁</span> RECOMPENSAS DE TEMPORADA</h4>
+      <h4 class="rewards-title"><PVIcon name="gift" :size="16" /> RECOMPENSAS DE TEMPORADA</h4>
       <div class="tiers-rewards-grid">
         <div
           v-for="tier in displayTiers"

@@ -243,6 +243,15 @@ const activeObstacleBlockedKeys = computed<ReadonlySet<number>>(() => {
 });
 
 function handleGateObstacleClick(obstacle: DynamicGateObstacle): void {
+  const result = playerAdapter.value.onGateObstacleClick?.(obstacle, {
+    currentNodeId: currentNodeId.value,
+    isMoving: isMoving.value
+  });
+  if (result === true) return;
+  if (typeof result === 'string') {
+    showActionAlert(result);
+    return;
+  }
   showActionAlert(`🔒 ${obstacle.reason}`);
 }
 const currentNodeId = ref<DisplayText>('');
@@ -563,10 +572,16 @@ function buildReversedTravelLegs(
     const activeEnd = Math.min(elapsedSec, legEnd);
     const activeStart = Math.max(stopSec, legStart);
     const span = Math.max(0, activeEnd - activeStart);
-    if (span <= 0.001 && leg.kind !== 'cave_warp') continue;
+    const MIN_REVERSE_LEG_SPAN_SEC = 0.001;
+    const MIN_REVERSE_LEG_DURATION_SEC = 0.05;
+    if (span <= MIN_REVERSE_LEG_SPAN_SEC && leg.kind !== 'cave_warp') continue;
 
-    const tEnd = leg.durationSec > 0 ? Math.min(1, Math.max(0, (activeEnd - legStart) / leg.durationSec)) : 1;
-    const tStart = leg.durationSec > 0 ? Math.min(1, Math.max(0, (activeStart - legStart) / leg.durationSec)) : 0;
+    const tEnd =
+      leg.durationSec > 0 ? Math.min(1, Math.max(0, (activeEnd - legStart) / leg.durationSec)) : 1;
+    const tStart =
+      leg.durationSec > 0
+        ? Math.min(1, Math.max(0, (activeStart - legStart) / leg.durationSec))
+        : 0;
 
     const startX = leg.startX + (leg.endX - leg.startX) * tEnd;
     const startY = leg.startY + (leg.endY - leg.startY) * tEnd;
@@ -579,7 +594,7 @@ function buildReversedTravelLegs(
       startY,
       endX,
       endY,
-      durationSec: Math.max(0.05, span),
+      durationSec: Math.max(MIN_REVERSE_LEG_DURATION_SEC, span),
       direction: flipFacingDirection(leg.direction),
       progressPct: 0
     });
@@ -763,7 +778,8 @@ function planTravel(targetId: DisplayText): void {
     targetId,
     playerInventory.value,
     discoveredSet.value,
-    activeGateContext.value
+    activeGateContext.value,
+    { bypassFlyDiscovery: Boolean(playerAdapter.value.isDebugFlyEnabled?.value) }
   );
 
   if (search.routes.length === 0) {
@@ -1091,9 +1107,33 @@ function appendLegListToTimeline(
   }
 }
 
+function canEnterRouteNodes(nodeIds: readonly DisplayText[], isFly = false): boolean {
+  const isRemoteTravel = isFly || nodeIds.length > 2;
+  const getBlockReason = playerAdapter.value.getNodeEntryBlockReason;
+  const guard = playerAdapter.value.beforeEnterNode;
+
+  for (let idx = 1; idx < nodeIds.length; idx += 1) {
+    const nodeId = nodeIds[idx];
+    if (!nodeId) continue;
+
+    if (isRemoteTravel && getBlockReason) {
+      const reason = getBlockReason(nodeId);
+      if (reason) {
+        showActionAlert(`🔒 ${reason}`);
+        return false;
+      }
+      continue;
+    }
+
+    if (guard && !guard(nodeId)) return false;
+  }
+  return true;
+}
+
 function executeTravelRoute(route: AdventurePlannedRoute): void {
   const graph = worldGraph.value;
   if (!graph) return;
+  if (!canEnterRouteNodes(route.nodeIds, route.isFly)) return;
 
   const compiled = compileAdventureTravelLegs(graph, route, playerInventory.value.Bicicleta);
   if (compiled.legs.length === 0) return;
@@ -1217,9 +1257,17 @@ function ensureHealthyTeamToAct(): boolean {
   return false;
 }
 
-function executePendingTravel(): void {
-  const route = selectedPlanRoute.value;
+function executePendingTravel(preferredMode?: 'walk' | 'bike' | 'surf' | 'fly'): void {
+  const route =
+    preferredMode === 'fly'
+      ? (plannedRoutes.value.find((candidate) => candidate.isFly) ?? selectedPlanRoute.value)
+      : selectedPlanRoute.value;
   if (!route) return;
+  if (!canEnterRouteNodes(route.nodeIds, route.isFly)) return;
+  if (preferredMode === 'fly' && route.isFly) {
+    const flyIdx = plannedRoutes.value.indexOf(route);
+    if (flyIdx >= 0) selectedPlanIndex.value = flyIdx;
+  }
   executeTravelRoute(route);
 }
 
@@ -1227,11 +1275,12 @@ function confirmTravel(): void {
   if (!ensureHealthyTeamToAct()) return;
   const route = selectedPlanRoute.value;
   if (!route) return;
+  if (!canEnterRouteNodes(route.nodeIds, route.isFly)) return;
   if (props.productionMode && route.nodeIds.length > 2) {
     emit('request-pre-travel', {
       destinationName: planningTargetLabel.value,
       legCount: route.nodeIds.length - 1,
-      allowFly: Boolean(route.isFly)
+      allowFly: Boolean(route.isFly || plannedRoutes.value.some((candidate) => candidate.isFly))
     });
     return;
   }
@@ -1240,6 +1289,7 @@ function confirmTravel(): void {
 
 function travelToAdjacent(targetId: DisplayText): void {
   if (!ensureHealthyTeamToAct()) return;
+  if (playerAdapter.value.beforeEnterNode && !playerAdapter.value.beforeEnterNode(targetId)) return;
   const graph = worldGraph.value;
   if (!graph || isMoving.value) return;
 
@@ -1249,7 +1299,8 @@ function travelToAdjacent(targetId: DisplayText): void {
     targetId,
     playerInventory.value,
     discoveredSet.value,
-    activeGateContext.value
+    activeGateContext.value,
+    { bypassFlyDiscovery: Boolean(playerAdapter.value.isDebugFlyEnabled?.value) }
   );
   const direct = search.routes.find((r) => !r.isFly) ?? search.routes[0];
   if (!direct) {
@@ -1529,6 +1580,7 @@ function runNextFishingCastCycle(): void {
     fishingBiteTimer = gsap.delayedCall(FISHING_BITE_FLASH_SEC, () => {
       fishingBiteTimer = null;
       isFishingBite.value = false;
+      if (!isHunting.value || isStoppingHunt.value || props.paused) return;
       runNextFishingCastCycle();
     });
   });
@@ -1539,6 +1591,7 @@ function startWildHunt(surface: AdventureHuntSurface): void {
   const graph = worldGraph.value;
   const node = currentNodeObj.value;
   if (!graph || !node || isMoving.value || isHunting.value) return;
+  if (playerAdapter.value.beforeEnterNode && !playerAdapter.value.beforeEnterNode(node.id)) return;
 
   if (surface === 'water' && !playerInventory.value.Surf) {
     showActionAlert('🌊 Necesitas la MO Surf para cazar Pokémon acuáticos.');
@@ -1748,6 +1801,15 @@ function handleBuildingInteraction(event: BuildingInteractionEvent): void {
   }
   if (event.actionKind === 'underground_warp' && hotspot?.warpTargetNodeId) {
     executeUndergroundWarp(hotspot);
+    return;
+  }
+  const lowerBuildingId = event.buildingId.toLowerCase();
+  if (lowerBuildingId.includes('pokemon_tower')) {
+    travelToAdjacent('pokemon_tower');
+    return;
+  }
+  if (lowerBuildingId.includes('cinnabar_mansion')) {
+    travelToAdjacent('cinnabar_mansion');
     return;
   }
   void playerAdapter.value.onBuildingInteract(event);

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import BaseModal from '@/components/common/BaseModal.vue';
+import PVIcon from '@/components/common/PVIcon.vue';
 
 interface Props {
   show?: boolean;
@@ -56,7 +57,7 @@ if (typeof globalThis.window !== 'undefined') {
         class="btn-vicio-success btn-vicio-full"
         @click.stop="confirmSave"
       >
-        <span class="emoji">💾</span> GUARDAR CONFIGURACIÓN
+        <PVIcon name="save" :size="16" /> GUARDAR CONFIGURACIÓN
       </button>
     </template>
   </BaseModal>

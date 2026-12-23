@@ -186,7 +186,7 @@ function resolveActivityEncounter(
 
 function generateSurfEncounter(
   loc: MapLocation,
-  weather: WeatherId,
+  _weather: WeatherId,
   state: EncounterState,
   options: EncounterOptions
 ): Encounter | null {
@@ -197,9 +197,9 @@ function generateSurfEncounter(
   const lv = minLv + Math.floor(Math.random() * Math.max(1, maxLv - minLv + 1));
   const legalSpeciesId = devolveForLevel(speciesId, lv);
   const pokemon = makePokemon(legalSpeciesId, lv, {
-    weather,
     shinyMultiplier: options.shinyMultiplier
   });
+  if (!pokemon) return null;
   return {
     type: 'wild',
     pokemon: applyEncounterBonuses(pokemon, loc.id, state.faction, options.dominanceData)
@@ -234,8 +234,8 @@ export async function generateEncounter(
     return handleRepellentEncounter(loc, cycle, state, options, activeEvents);
   }
 
-  // 3. Base Trainer Chance
-  if (await checkTrainerEncounter(state, options)) {
+  // 3. Base Trainer Chance (never interrupt fishing encounters)
+  if (options.surface !== 'fishing' && (await checkTrainerEncounter(state, options))) {
     return { type: 'trainer' };
   }
 

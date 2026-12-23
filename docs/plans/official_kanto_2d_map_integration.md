@@ -112,7 +112,7 @@ The architecture separates **build-time world baking** (stays in `test_aventura/
 
 ### 2. Pre-Baked World Data & Asset Pipeline
 
-- An offline Node script (`scripts/world/bake_official_kanto.ts`, invoked via `npm run world:bake-kanto`) reads the official Kanto output inside `test_aventura/` and emits:
+- An offline Node script (`scripts/world/bake_official_kanto.ts`) reads the official Kanto output inside `test_aventura/` and emits:
   - `src/data/world/kantoWorldBaked.json`: frozen nodes, edges, building hotspots, tile semantics, and navigation grid serialized as a base64-encoded `Uint16Array` bitmask.
   - An explicit Kanto-only allowlist of images converted to `.webp` (or explicitly typed `.png` entries) copied into `public/assets/world/kanto/` (including `kanto_full_official`, the 10 city images moved out of `test_aventura/imagenes/`, and trainer `walk`/`bike`/`surf` sheets).
 - In `src/logic/services/assetService.ts`:
@@ -150,7 +150,7 @@ The architecture separates **build-time world baking** (stays in `test_aventura/
 - Extract navigation gating from `src/views/game/MapView.vue:44-138` into `src/logic/map/mapNavigationGuard.ts` returning a discriminated action union (`navigate` | `open_gym_tab` | `open_league_hub` | `confirm_rocket_extortion` | `confirm_official_route` | `blocked_modal_open`) so side effects stay in the caller.
 - Reconcile the existing Official Route duration mismatch explicitly: `OFFICIAL_ROUTE_DURATION_MIN = 30` (active bonus) vs `OFFICIAL_ROUTE_COOLDOWN_HOURS = 24` (re-selection cooldown) per `src/logic/map/mapCardHelper.ts:77-78` (fixing `MapView.vue:103` vs `MapGrid.vue:21`).
 - Keep `test_aventura/components/adventure/AdventureLocationHud.vue` focused on 4-way orbiting travel plates, local dock actions, and building shortcuts.
-- Render weather (`mapStore.currentWeather`), `DayPhase`, Rocket extortion, Official Route, `mapStore.mapWinners`, and `gameStore.dailyGuardianCaptures` inside `src/components/adventure/MmoWorldHudPills.vue` (collapsed compactly below `640px`, explicit `--z-*` tokens).
+- Render weather (`mapStore.currentWeather`), `DayPhase`, Rocket extortion, Official Route, `mapStore.mapWinners`, and `gameStore.dailyGuardianCaptures` inside `MmoWorldHudPills.vue` (removed orphan) (collapsed compactly below `640px`, explicit `--z-*` tokens).
 
 ### 7. Route Gates & Deferred-Gate Override (Slice 4)
 
@@ -227,7 +227,7 @@ The architecture separates **build-time world baking** (stays in `test_aventura/
 
 - **Proposed Changes**: Implements `AdventurePlayerPort` using `useGameStore`, `useMapStore`, and `useModalStore` (`storeToRefs`), with in-flight re-entrancy guards, GSAP teardown, and structured `logger` calls.
 
-#### 7. `src/components/adventure/AdventureWorldCanvas.vue`, `src/components/adventure/AdventureLocationHud.vue`, `src/components/adventure/KantoMapRuntimeView.vue` (Create) & `src/views/game/MapView.vue` (Modify)
+#### 7. Planned `AdventureWorldCanvas.vue`, `AdventureLocationHud.vue`, `KantoMapRuntimeView.vue` (Create) & `src/views/game/MapView.vue` (Modify)
 
 - **Proposed Changes**: Decouple canvas/HUD from `continentStudioStore` to accept baked world props and `AdventurePlayerPort`. Mount `KantoMapRuntimeView.vue` lazily in `MapView.vue` behind `ENABLE_KANTO_2D_MAP`, retaining `MapGrid.vue` as rollback surface.
 
@@ -243,7 +243,7 @@ The architecture separates **build-time world baking** (stays in `test_aventura/
 
 - **Proposed Changes**: Pure guard returning a discriminated action union (`navigate`, `open_gym_tab`, `open_league_hub`, `confirm_rocket_extortion`, `confirm_official_route`, `blocked_modal_open`), reconciling Official Route 30m active vs 24h cooldown constants (`mapCardHelper.ts:77-78`).
 
-#### 10. `src/components/adventure/MmoWorldHudPills.vue` (Create)
+#### 10. `MmoWorldHudPills.vue` (removed orphan) (Create)
 
 - **Proposed Changes**: Displays `mapStore.currentWeather`, `DayPhase` (`GAME_TIMEZONE`), Rocket extortion, Official Route, `mapStore.mapWinners`, and `gameStore.dailyGuardianCaptures` with explicit `--z-*` tokens and `<640px` compact collapse.
 

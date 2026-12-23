@@ -3034,7 +3034,7 @@ const RAW_FIRE_RED_MAPS: MapLocation[] = [
     },
     weather: {
       wind: { visitors: { dodrio: 100 } },
-      rain: { visitors: { psyduck: 100 } }
+      rain: { visitors: { slowpoke: 100 } }
     }
   },
   {
@@ -3118,6 +3118,149 @@ const RAW_FIRE_RED_MAPS: MapLocation[] = [
     weather: {
       sun: { visitors: { exeggutor: 100 } },
       thunderstorm: { fishingVisitors: { gyarados: 60, starmie: 40 } }
+    }
+  },
+  {
+    id: 'pallet_town',
+    name: 'Pueblo Paleta',
+    icon: '🏘️',
+    badges: 0,
+    desc: 'Orilla sur de Pueblo Paleta.',
+    isCoastal: true,
+    isUrban: true,
+    visibleInWorldMap: false,
+    lv: [5, 35],
+    surf: {
+      pool: ['tentacool'],
+      rates: [100],
+      lv: [5, 40]
+    },
+    fishing: {
+      pool: ['magikarp', 'poliwag', 'goldeen', 'krabby', 'horsea', 'shellder', 'gyarados'],
+      rates: [30, 15, 15, 15, 10, 10, 5],
+      lv: [5, 35]
+    }
+  },
+  {
+    id: 'viridian_city',
+    name: 'Ciudad Verde',
+    icon: '🏙️',
+    badges: 0,
+    desc: 'Estanque de Ciudad Verde.',
+    isUrban: true,
+    visibleInWorldMap: false,
+    lv: [5, 35],
+    surf: {
+      pool: ['psyduck', 'golduck'],
+      rates: [85, 15],
+      lv: [20, 40]
+    },
+    fishing: {
+      pool: ['magikarp', 'poliwag', 'goldeen', 'poliwhirl', 'gyarados'],
+      rates: [35, 25, 20, 12, 8],
+      lv: [5, 35]
+    }
+  },
+  {
+    id: 'cerulean_city',
+    name: 'Ciudad Celeste',
+    icon: '🏙️',
+    badges: 1,
+    desc: 'Canales de Ciudad Celeste.',
+    isUrban: true,
+    visibleInWorldMap: false,
+    lv: [5, 35],
+    surf: {
+      pool: ['psyduck', 'golduck'],
+      rates: [85, 15],
+      lv: [20, 40]
+    },
+    fishing: {
+      pool: ['magikarp', 'poliwag', 'goldeen', 'krabby', 'horsea', 'seaking', 'gyarados'],
+      rates: [30, 20, 15, 15, 10, 5, 5],
+      lv: [5, 35]
+    }
+  },
+  {
+    id: 'vermilion_city',
+    name: 'Ciudad Carmín',
+    icon: '⚓',
+    badges: 2,
+    desc: 'Muelle de Ciudad Carmín.',
+    isCoastal: true,
+    isUrban: true,
+    visibleInWorldMap: false,
+    lv: [5, 35],
+    surf: {
+      pool: ['tentacool', 'tentacruel'],
+      rates: [90, 10],
+      lv: [5, 40]
+    },
+    fishing: {
+      pool: ['magikarp', 'krabby', 'shellder', 'horsea', 'staryu', 'gyarados'],
+      rates: [30, 20, 15, 15, 12, 8],
+      lv: [5, 35]
+    }
+  },
+  {
+    id: 'celadon_city',
+    name: 'Ciudad Azulona',
+    icon: '🏙️',
+    badges: 3,
+    desc: 'Estanque de Ciudad Azulona.',
+    isUrban: true,
+    visibleInWorldMap: false,
+    lv: [5, 40],
+    surf: {
+      pool: ['psyduck', 'grimer', 'muk'],
+      rates: [50, 40, 10],
+      lv: [15, 40]
+    },
+    fishing: {
+      pool: ['magikarp', 'poliwag', 'goldeen', 'grimer', 'slowpoke', 'poliwhirl'],
+      rates: [35, 20, 15, 15, 10, 5],
+      lv: [5, 35]
+    }
+  },
+  {
+    id: 'fuchsia_city',
+    name: 'Ciudad Fucsia',
+    icon: '🏙️',
+    badges: 4,
+    desc: 'Estanque de Ciudad Fucsia.',
+    isUrban: true,
+    visibleInWorldMap: false,
+    lv: [5, 35],
+    surf: {
+      pool: ['magikarp'],
+      rates: [100],
+      lv: [5, 25]
+    },
+    fishing: {
+      pool: ['magikarp', 'poliwag', 'goldeen', 'seaking', 'gyarados'],
+      rates: [40, 25, 20, 10, 5],
+      lv: [5, 35]
+    }
+  },
+  {
+    id: 'cinnabar_island',
+    name: 'Isla Canela',
+    icon: '🌋',
+    badges: 6,
+    desc: 'Costa de Isla Canela.',
+    isCoastal: true,
+    isUrban: true,
+    visibleInWorldMap: false,
+    lv: [5, 40],
+    surf: {
+      pool: ['tentacool', 'tentacruel'],
+      rates: [90, 10],
+      lv: [5, 40]
+    },
+    fishing: {
+      pool: ['magikarp', 'horsea', 'krabby', 'staryu', 'shellder', 'seadra', 'gyarados'],
+      rates: [25, 20, 18, 12, 12, 7, 6],
+      lv: [15, 35]
     }
   }
 ];

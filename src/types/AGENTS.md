@@ -50,4 +50,5 @@ State & Type Architects.
 - [rewards/](./rewards/AGENTS.md): Domain module documentation for rewards.
 - [social/](./social/AGENTS.md): Domain module documentation for social and peer-to-peer trade DTOs.
 - [system/](./system/AGENTS.md): Domain module documentation for system.
+- [ui/](./ui/AGENTS.md): Shared UI TypeScript domain contracts and helper types.
 - [world/](./world/AGENTS.md): Official Kanto 2D runtime map contracts and read-only `AdventurePlayerPort`.

@@ -11,8 +11,7 @@ Frontend Developers / Systems Engineers.
 - Follow standard repository modularity guidelines.
 - **itemEffectsHelpers.ts**: Pure stateless helpers for resolving TM learning availability and dynamic item effects. Zero Pinia or UI dependencies.
 
-## Key Files
-
+- [`hmItems.ts`](./hmItems.ts): Module implementation.
 - `itemEffectResultHelper.ts`: Module implementation.
 - `itemEffectsHelpers.ts`: Module implementation.
 - `itemEvEffects.ts`: Module implementation.

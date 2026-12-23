@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PVIcon from '@/components/common/PVIcon.vue';
 import PVLoadingOverlay from '@/components/common/PVLoadingOverlay.vue';
 import { useGsapTransition } from '@/composables/ui/useGsapTransition';
 import { useAuthStore } from '@/stores/auth';
@@ -47,7 +48,7 @@ async function handleLogout(): Promise<void> {
             class="action-btn reclaim-btn"
             @click.stop="handleReconnect"
           >
-            <span class="emoji">▶</span> USAR AQUÍ
+            <PVIcon name="play" :size="16" /> USAR AQUÍ
           </button>
           <button
             id="session-conflict-logout-btn"

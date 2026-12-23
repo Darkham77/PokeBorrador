@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue';
 
+import PVIcon from '@/components/common/PVIcon.vue';
 import SocialRankingsLeaderboardTab from '@/components/social/SocialRankingsLeaderboardTab.vue';
 import SocialRankingsPodium from '@/components/social/SocialRankingsPodium.vue';
 import SocialRankingsSeasonTab from '@/components/social/SocialRankingsSeasonTab.vue';
@@ -128,7 +129,7 @@ function handleCancelSearch(): void {
         :class="{ active: activeTab === 'season' }"
         @click="setTab('season')"
       >
-        <span class="tab-icon emoji">🏆</span>
+        <PVIcon name="trophy" :size="16" class="tab-icon" />
         <span class="tab-text">TEMPORADA</span>
       </button>
       <button
@@ -148,7 +149,7 @@ function handleCancelSearch(): void {
         :class="{ active: activeTab === 'podium' }"
         @click="setTab('podium')"
       >
-        <span class="tab-icon emoji">👑</span>
+        <PVIcon name="crown" :size="16" class="tab-icon" />
         <span class="tab-text">SALÓN DE LA FAMA</span>
       </button>
       <button

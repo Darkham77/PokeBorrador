@@ -15,7 +15,7 @@ export interface NickStyle {
   readonly requiredFaction?: FactionId;
 }
 
-export const COSMETIC_UNLOCK_IDS = ['league_champion'] as const;
+const COSMETIC_UNLOCK_IDS = ['league_champion'] as const;
 export type CosmeticUnlockId = (typeof COSMETIC_UNLOCK_IDS)[number];
 
 export interface AvatarStyle {
@@ -264,7 +264,7 @@ export const AVATAR_STYLES: readonly AvatarStyle[] = [
     class: 'av-sq-admin',
     requiredRole: 'admin'
   },
-  // Campeón de la Liga Pokémon (usable por cualquier clase)
+  // Pokemon League Champion (usable by any player class)
   {
     id: 'av-league-champion',
     name: 'Corona de Campeón de Kanto',

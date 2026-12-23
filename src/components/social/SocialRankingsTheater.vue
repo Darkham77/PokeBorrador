@@ -2,6 +2,7 @@
 import { ref, onMounted } from 'vue';
 
 import BaseRefreshButton from '@/components/common/BaseRefreshButton.vue';
+import PVIcon from '@/components/common/PVIcon.vue';
 import { DEFAULT_FEATURED_REPLAYS_LIMIT } from '@/logic/pvp/rankedEngine';
 import { formatBattleCodeInput } from '@/logic/pvp/replayCodeGenerator';
 import { logger } from '@/logic/utils/logger';
@@ -108,7 +109,7 @@ onMounted(() => {
     <!-- SEARCH BAR SECTION -->
     <div class="search-banner-card">
       <div class="search-title-row">
-        <span class="search-icon emoji">🔍</span>
+        <PVIcon name="search" :size="16" class="search-icon" />
         <span class="search-title">BUSCADOR DE REPETICIONES</span>
       </div>
       <p class="search-desc">
@@ -140,14 +141,16 @@ onMounted(() => {
       </div>
 
       <p v-if="searchError" class="search-error-msg">
-        <span class="emoji">⚠️</span> {{ searchError }}
+        <PVIcon name="warning" :size="16" /> {{ searchError }}
       </p>
     </div>
 
     <!-- FEATURED REPLAYS FEED (TOP 10 & HIGHLIGHTS) -->
     <div class="featured-feed-section">
       <div class="feed-header">
-        <span class="feed-title"><span class="emoji">🌟</span> COMBATES DESTACADOS DEL MES</span>
+        <span class="feed-title"
+          ><PVIcon name="shiny" :size="16" /> COMBATES DESTACADOS DEL MES</span
+        >
         <BaseRefreshButton
           id="btn-refresh-theater"
           variant="pill"
@@ -159,7 +162,7 @@ onMounted(() => {
       </div>
 
       <div v-if="listLoading" class="loading-state">
-        <span class="loading-spinner emoji">⏳</span>
+        <PVIcon name="hourglass" :size="16" class="loading-spinner" />
         <span>Cargando repeticiones del Teatro...</span>
       </div>
 
@@ -174,15 +177,20 @@ onMounted(() => {
           <div class="replay-card-header">
             <span class="replay-code">{{ replay.battleCode }}</span>
             <span v-if="replay.isTop10Archived" class="top10-badge"
-              >TOP 10 <span class="emoji">👑</span></span
-            >
+              >TOP 10 <PVIcon name="crown" :size="16"
+            /></span>
           </div>
 
           <div class="combatants-matchup">
             <div class="combatant p1-side" :class="{ winner: replay.winnerSide === 'p1' }">
               <span class="trainer-name">{{ replay.p1.username }}</span>
               <span class="trainer-meta">{{ replay.p1.tier }} · {{ replay.p1.elo }} ELO</span>
-              <span v-if="replay.winnerSide === 'p1'" class="win-crown emoji">🏆</span>
+              <PVIcon
+                v-if="replay.winnerSide === 'p1'"
+                name="trophy"
+                :size="16"
+                class="win-crown"
+              />
             </div>
 
             <span class="vs-divider">VS</span>
@@ -190,13 +198,18 @@ onMounted(() => {
             <div class="combatant p2-side" :class="{ winner: replay.winnerSide === 'p2' }">
               <span class="trainer-name">{{ replay.p2.username }}</span>
               <span class="trainer-meta">{{ replay.p2.tier }} · {{ replay.p2.elo }} ELO</span>
-              <span v-if="replay.winnerSide === 'p2'" class="win-crown emoji">🏆</span>
+              <PVIcon
+                v-if="replay.winnerSide === 'p2'"
+                name="trophy"
+                :size="16"
+                class="win-crown"
+              />
             </div>
           </div>
 
           <div class="replay-card-footer">
             <span class="turns-count"
-              ><span class="emoji">⏱️</span> {{ replay.turnsCount }} Turnos</span
+              ><PVIcon name="hourglass" :size="16" /> {{ replay.turnsCount }} Turnos</span
             >
             <button
               :id="`btn-watch-replay-${replay.battleCode}`"
@@ -204,7 +217,7 @@ onMounted(() => {
               class="watch-btn"
               @click="playReplay(replay)"
             >
-              <span class="emoji">▶</span> VER REPETICIÓN
+              <PVIcon name="play" :size="16" /> VER REPETICIÓN
             </button>
           </div>
         </div>

@@ -2,6 +2,7 @@
 import gsap from 'gsap';
 import { computed, ref, watch, onMounted, onUnmounted } from 'vue';
 
+import PVIcon from '@/components/common/PVIcon.vue';
 import PVTooltip from '@/components/common/PVTooltip.vue';
 import { COMPAT_TEXT } from '@/data/breeding/breedingConstants';
 import { getGeneticsForecast, type GeneticsForecast } from '@/logic/breeding/breedingInheritance';
@@ -170,7 +171,7 @@ const getCompatText = (label: string): string => {
         </div>
         <div v-if="breedingStore.isBreeding" class="timer">
           <template v-if="!isCompatible">
-            <span class="emoji timer-icon">⏳</span>
+            <PVIcon name="hourglass" :size="16" class="timer-icon" />
             {{ displayTime }}
           </template>
           <template v-else-if="!hasVigor">
@@ -185,7 +186,7 @@ const getCompatText = (label: string): string => {
             >
           </template>
           <template v-else>
-            <span class="emoji timer-icon">⏳</span>
+            <PVIcon name="hourglass" :size="16" class="timer-icon" />
             {{ displayTime }}
           </template>
         </div>
@@ -195,7 +196,7 @@ const getCompatText = (label: string): string => {
 
     <div v-if="breedingStore.isBreeding && forecast" class="forecast-card">
       <div class="forecast-header">
-        <span class="emoji icon">🧬</span>
+        <PVIcon name="genetics" :size="16" class="icon" />
         <h4>Pronóstico de Herencia</h4>
       </div>
 
@@ -245,14 +246,14 @@ const getCompatText = (label: string): string => {
           <span class="label">Movimientos Huevo:</span>
           <span class="value"
             >{{ forecast.eggMovesCount > 0 ? 'SÍ' : 'Ninguno' }}
-            <span v-if="forecast.eggMovesCount > 0" class="emoji">✨</span></span
-          >
+            <PVIcon v-if="forecast.eggMovesCount > 0" name="shiny" :size="16"
+          /></span>
         </PVTooltip>
       </div>
 
       <div class="forecast-help">
         <p>
-          <span class="emoji">ℹ️</span> Usa Piedra Eterna para la Naturaleza y Lazo Destino para
+          <PVIcon name="info" :size="16" /> Usa Piedra Eterna para la Naturaleza y Lazo Destino para
           heredar más IVs.
         </p>
       </div>

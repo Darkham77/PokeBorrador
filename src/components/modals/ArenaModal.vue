@@ -2,6 +2,7 @@
 import { ref, computed, onMounted } from 'vue';
 
 import BaseModal from '@/components/common/BaseModal.vue';
+import PVIcon from '@/components/common/PVIcon.vue';
 import ArenaCasualPanel from '@/components/modals/ArenaCasualPanel.vue';
 import ArenaPassivePanel from '@/components/modals/ArenaPassivePanel.vue';
 import ArenaRankedPanel from '@/components/modals/ArenaRankedPanel.vue';
@@ -53,7 +54,7 @@ onMounted(async () => {
     <template #header>
       <div class="arena-modal-header">
         <div class="arena-title-group">
-          <span class="emoji">🏛️</span>
+          <PVIcon name="hall" :size="16" />
           <div class="title-text-wrap">
             <span class="main-title text-outline">COLISEO PVP</span>
             <span class="sub-title">Arena multijugador y emparejamiento</span>
@@ -81,7 +82,7 @@ onMounted(async () => {
           :class="{ active: activeTab === 'ranked' }"
           @click="activeTab = 'ranked'"
         >
-          <span class="tab-icon"><span class="emoji">🏆</span></span>
+          <span class="tab-icon"><PVIcon name="trophy" :size="16" /></span>
           <span class="tab-label">RANKED</span>
         </button>
         <button
@@ -90,7 +91,7 @@ onMounted(async () => {
           :class="{ active: activeTab === 'casual' }"
           @click="activeTab = 'casual'"
         >
-          <span class="tab-icon"><span class="emoji">⚔️</span></span>
+          <span class="tab-icon"><PVIcon name="battle" :size="16" /></span>
           <span class="tab-label">DUELOS &amp; SALAS</span>
         </button>
         <button
@@ -99,7 +100,7 @@ onMounted(async () => {
           :class="{ active: activeTab === 'replays' }"
           @click="activeTab = 'replays'"
         >
-          <span class="tab-icon"><span class="emoji">📺</span></span>
+          <span class="tab-icon"><PVIcon name="tv" :size="16" /></span>
           <span class="tab-label">REPETICIONES</span>
         </button>
         <button
@@ -108,7 +109,7 @@ onMounted(async () => {
           :class="{ active: activeTab === 'defense' }"
           @click="activeTab = 'defense'"
         >
-          <span class="tab-icon"><span class="emoji">🛡️</span></span>
+          <span class="tab-icon"><PVIcon name="defense" :size="16" /></span>
           <span class="tab-label">DEFENSA</span>
         </button>
       </nav>

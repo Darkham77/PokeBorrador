@@ -2,6 +2,7 @@
 import { ref, inject, computed, type ComputedRef } from 'vue';
 
 import PVGenderBadge from '@/components/common/PVGenderBadge.vue';
+import PVIcon from '@/components/common/PVIcon.vue';
 import PVSpriteFX from '@/components/common/PVSpriteFX.vue';
 import PVTooltip from '@/components/common/PVTooltip.vue';
 import PokemonDisplayActionFooter from '@/components/pokemon/PokemonDisplayActionFooter.vue';
@@ -152,7 +153,7 @@ function handleCardClick(): void {
   >
     <!-- Rule Violation Cartel -->
     <div v-if="props.isRuleViolated" class="rule-violation-cartel text-outline">
-      <span class="emoji">⚠️</span>
+      <PVIcon name="warning" :size="16" />
       <span class="violation-reason-text">{{ violationReason }}</span>
     </div>
 
@@ -168,7 +169,7 @@ function handleCardClick(): void {
     <!-- Sprite Section -->
     <div class="sprite-section">
       <div v-if="isIllegalPokemon" class="pokemon-illegal-danger-badge" :title="illegalTitle">
-        <span class="emoji danger-icon">⚠️</span>
+        <PVIcon name="warning" :size="32" class="danger-icon" />
         <span class="danger-label">ILEGAL</span>
       </div>
       <PVSpriteFX

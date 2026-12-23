@@ -72,9 +72,7 @@ const MIN_HUD_TOP_PADDING_PX = 90;
 const HUD_TOP_PADDING_EXTRA_PX = 15;
 const HUD_BOTTOM_PADDING_EXTRA_PX = 20;
 
-const isKantoFullscreenHud = computed(
-  () => activeTab.value === 'map' && !uiStore.useLegacyHud
-);
+const isKantoFullscreenHud = computed(() => activeTab.value === 'map' && !uiStore.useLegacyHud);
 
 const contentAreaStyle = computed(() => {
   if (isKantoFullscreenHud.value) {
@@ -228,9 +226,9 @@ watch(
 @use '../../styles/views/main-game-view' as *;
 
 .hud-sidebar-tools.is-kanto-fullscreen-debug {
-  left: auto;
   right: 12px;
   bottom: 12px;
+  left: auto;
 
   #global-chat-btn-chat {
     display: none;

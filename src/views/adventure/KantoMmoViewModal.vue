@@ -1,0 +1,73 @@
+<script setup lang="ts">
+/**
+ * src/views/adventure/KantoMmoViewModal.vue
+ *
+ * Hosts the 4 tab-based views (`home`, `box`, `pokedex`, `gyms`) inside a single
+ * retro-modern `<BaseModal>` floating above the full-screen Kanto 2D map so players
+ * using the new HUD never flash back to the legacy top-bar/bottom-nav chrome.
+ */
+
+import { computed } from 'vue';
+
+import BaseModal from '@/components/common/BaseModal.vue';
+import { defineResilientAsyncComponent } from '@/logic/utils/resilientComponent';
+
+const HomeView = defineResilientAsyncComponent(() => import('@/views/game/HomeView.vue'));
+const BoxView = defineResilientAsyncComponent(() => import('@/components/box/BoxView.vue'));
+const PokedexView = defineResilientAsyncComponent(() => import('@/views/pokemon/PokedexView.vue'));
+const GymsView = defineResilientAsyncComponent(() => import('@/views/game/GymsView.vue'));
+
+export type MmoHostedViewId = 'home' | 'box' | 'pokedex' | 'gyms';
+
+interface HostedViewMeta {
+  readonly title: string;
+  readonly emoji: string;
+  readonly maxWidth: string;
+}
+
+const HOSTED_VIEW_META: Readonly<Record<MmoHostedViewId, HostedViewMeta>> = {
+  home: { title: 'Inicio', emoji: '🏠', maxWidth: '1080px' },
+  box: { title: 'Caja PC', emoji: '💻', maxWidth: '1120px' },
+  pokedex: { title: 'Pokédex', emoji: '📖', maxWidth: '1080px' },
+  gyms: { title: 'Gimnasios de Kanto', emoji: '🏆', maxWidth: '1080px' }
+};
+
+const props = defineProps<{
+  readonly viewId: MmoHostedViewId | null;
+}>();
+
+const emit = defineEmits<(e: 'close') => void>();
+
+const meta = computed<HostedViewMeta | null>(() =>
+  props.viewId ? HOSTED_VIEW_META[props.viewId] : null
+);
+</script>
+
+<template>
+  <BaseModal
+    id="kanto-mmo-view-modal"
+    :show="Boolean(props.viewId && meta)"
+    :title="meta?.title ?? ''"
+    :emoji="meta?.emoji ?? ''"
+    :max-width="meta?.maxWidth ?? '1080px'"
+    max-height="90dvh"
+    padding="compact"
+    @close="emit('close')"
+  >
+    <div v-if="props.viewId" :data-hosted-view="props.viewId" class="mmo-hosted-view-body">
+      <HomeView v-if="props.viewId === 'home'" />
+      <BoxView v-else-if="props.viewId === 'box'" />
+      <PokedexView v-else-if="props.viewId === 'pokedex'" />
+      <GymsView v-else-if="props.viewId === 'gyms'" />
+    </div>
+  </BaseModal>
+</template>
+
+<style scoped lang="scss">
+.mmo-hosted-view-body {
+  width: 100%;
+  min-height: 360px;
+  overflow-x: hidden;
+  contain: layout;
+}
+</style>

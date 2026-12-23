@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 
+import PVIcon from '@/components/common/PVIcon.vue';
 import { useGameStore } from '@/stores/game';
 
 interface Props {
@@ -55,7 +56,7 @@ const hasActions = computed(() => {
         @click.stop="emit('buy')"
       >
         <span v-if="!canBuy">SALDO INSUFICIENTE</span>
-        <span v-else><span class="emoji">⚡</span> COMPRAR POKÉMON</span>
+        <span v-else><PVIcon name="bolt" :size="16" /> COMPRAR POKÉMON</span>
       </button>
     </div>
   </footer>

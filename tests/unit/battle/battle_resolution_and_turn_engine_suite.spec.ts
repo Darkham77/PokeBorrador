@@ -425,6 +425,8 @@ describe('Battle Resolution, Engine & Turn Flow Suite', () => {
     });
 
     it('should complete search flow and stop in stable COMBAT_OR_FLEE state', async () => {
+      const { useUIStore } = await import('@/stores/ui');
+      useUIStore().useLegacyHud = true;
       await handleBattleFlowCompletion(mockCtx, 'search');
 
       expect(mockCtx.fsm.transition).toHaveBeenCalledWith(

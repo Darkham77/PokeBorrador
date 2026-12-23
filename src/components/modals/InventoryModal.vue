@@ -3,6 +3,7 @@ import { gsap } from 'gsap';
 import { ref, computed, reactive, watch, nextTick } from 'vue';
 
 import BaseModal from '@/components/common/BaseModal.vue';
+import PVIcon from '@/components/common/PVIcon.vue';
 // Sub-components
 import UnifiedSidebar from '@/components/common/UnifiedSidebar.vue';
 import { useGridTransitions } from '@/composables/ui/useGridTransitions';
@@ -24,6 +25,7 @@ import type { Pokemon } from '@/types/pokemon/pokemon';
 import InventoryActionMenu from './inventory/InventoryActionMenu.vue';
 import InventoryControls from './inventory/InventoryControls.vue';
 import InventoryItemCard from './inventory/InventoryItemCard.vue';
+import InventoryKeyItemsGrid from './inventory/InventoryKeyItemsGrid.vue';
 import InventoryQuantityModal from './inventory/InventoryQuantityModal.vue';
 import InventoryModalHeader from './InventoryModalHeader.vue';
 import {
@@ -71,6 +73,8 @@ const itemActionMenu = ref<InventoryListItem | null>(null); // { item, type: 'se
 const battleActiveCategory = ref('potions');
 const battleActiveMainTab = ref<ShopMainTab>('productos');
 const battleSearchQuery = ref('');
+
+const showKeyItemsTab = ref(false);
 
 // Top-level categories (standard bag)
 const activeMainTab = computed({
@@ -467,23 +471,37 @@ const { onBeforeEnter, onEnter, onLeave } = useGridTransitions(isCategorySwitchi
         <div v-if="!battleMode" class="modal-main-tabs">
           <button
             class="modal-tab-btn"
-            :class="{ active: activeMainTab === 'productos' }"
-            @click.stop="activeMainTab = 'productos'"
+            :class="{ active: !showKeyItemsTab && activeMainTab === 'productos' }"
+            @click.stop="
+              showKeyItemsTab = false;
+              activeMainTab = 'productos';
+            "
           >
             Productos
           </button>
           <button
             class="modal-tab-btn"
-            :class="{ active: activeMainTab === 'materiales' }"
-            @click.stop="activeMainTab = 'materiales'"
+            :class="{ active: !showKeyItemsTab && activeMainTab === 'materiales' }"
+            @click.stop="
+              showKeyItemsTab = false;
+              activeMainTab = 'materiales';
+            "
           >
             Materiales
           </button>
+          <button
+            id="inventory-key-items-tab-btn"
+            class="modal-tab-btn"
+            :class="{ active: showKeyItemsTab }"
+            @click.stop="showKeyItemsTab = true"
+          >
+            🔑 Clave
+          </button>
         </div>
 
-        <!-- CONTROLS (Hidden in battle mode) -->
+        <!-- CONTROLS (Hidden in battle mode and key items tab) -->
         <InventoryControls
-          v-if="!battleMode"
+          v-if="!battleMode && !showKeyItemsTab"
           v-model:multi-select-mode="multiSelectMode"
           :selected-count="selectedObjectsTotal"
           @execute="handleMultiExecute"
@@ -491,9 +509,9 @@ const { onBeforeEnter, onEnter, onLeave } = useGridTransitions(isCategorySwitchi
         />
 
         <!-- SEARCH BAR FOR BATTLE MODE -->
-        <div v-else class="battle-search-section">
+        <div v-else-if="battleMode" class="battle-search-section">
           <div class="search-input-wrap">
-            <span class="emoji search-icon">🔍</span>
+            <PVIcon name="search" :size="16" class="search-icon" />
             <input
               v-model="battleSearchQuery"
               type="text"
@@ -508,8 +526,9 @@ const { onBeforeEnter, onEnter, onLeave } = useGridTransitions(isCategorySwitchi
 
         <!-- GRID AREA -->
         <div class="inventory-grid-wrapper custom-scrollbar">
+          <InventoryKeyItemsGrid v-if="!battleMode && showKeyItemsTab" />
           <TransitionGroup
-            v-if="displayedItems.length"
+            v-else-if="displayedItems.length"
             :css="false"
             tag="div"
             class="item-premium-grid"
@@ -531,7 +550,7 @@ const { onBeforeEnter, onEnter, onLeave } = useGridTransitions(isCategorySwitchi
           <!-- EMPTY STATE -->
           <div v-else class="empty-inventory-state">
             <div class="empty-visual">
-              <span class="emoji icon">🔍</span>
+              <PVIcon name="search" :size="32" class="icon" />
             </div>
             <div class="empty-text">
               <h3>No hay resultados</h3>

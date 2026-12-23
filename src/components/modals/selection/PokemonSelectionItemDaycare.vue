@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 
+import PVIcon from '@/components/common/PVIcon.vue';
 import { COMPAT_TEXT } from '@/logic/breeding/breedingData';
 import { getVigor, getMaxVigor } from '@/logic/pokemon/pokemonUtils';
 import type { Pokemon } from '@/types/pokemon/pokemon';
@@ -31,7 +32,7 @@ const compatMeta = computed(() => {
         <template v-if="listCompatibility">
           <span :style="{ color: compatMeta.color }"> AFINIDAD: {{ compatMeta.label }} </span>
           <span v-if="listCompatibility.eggSpecies" class="egg-hint">
-            <span class="emoji">🥚</span> {{ eggSpeciesName }}
+            <PVIcon name="egg" :size="16" /> {{ eggSpeciesName }}
           </span>
         </template>
         <template v-else>
@@ -42,7 +43,7 @@ const compatMeta = computed(() => {
       <div v-if="vigorValue !== undefined" class="vigor-status-mini">
         <span class="label">VIGOR: </span>
         <span :class="['value', { low: vigorValue <= 2 }]"
-          ><span class="emoji">⚡</span> {{ vigorValue }}/{{ maxVigorValue }}</span
+          ><PVIcon name="bolt" :size="16" /> {{ vigorValue }}/{{ maxVigorValue }}</span
         >
       </div>
     </div>

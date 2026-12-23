@@ -2,6 +2,7 @@
 import gsap from 'gsap';
 import { ref, computed } from 'vue';
 
+import PVIcon from '@/components/common/PVIcon.vue';
 import { SHOP_ITEMS, type ItemId } from '@/data/inventory/items';
 import { incrementRecordKey } from '@/logic/utils/mapUtils';
 import { useGameStore } from '@/stores/game';
@@ -88,7 +89,7 @@ function onBtnDown(e: Event): void {
       @focus="onBtnEnter"
       @blur="onBtnLeave"
     >
-      <span class="emoji">⚡</span> Agregar 10 de cada uno
+      <PVIcon name="bolt" :size="16" /> Agregar 10 de cada uno
     </button>
     <input
       id="debug-items-tab-input-searchquery"
@@ -111,7 +112,8 @@ function onBtnDown(e: Event): void {
           tabindex="0"
           @click.stop="addItem(item)"
         >
-          <span class="emoji">{{ item.icon || '🎒' }}</span>
+          <span v-if="item.icon" class="emoji">{{ item.icon }}</span>
+          <PVIcon v-else name="bag" :size="16" />
           <span class="name">{{ item.name }}</span>
           <span class="add">+10</span>
         </div>

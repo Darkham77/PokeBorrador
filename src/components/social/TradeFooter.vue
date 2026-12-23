@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import PVIcon from '@/components/common/PVIcon.vue';
+
 interface Props {
   message?: string;
   isGift?: boolean;
@@ -48,7 +50,7 @@ const handleGiftChange = (e: Event): void => {
           aria-label="Es un regalo"
           @change="handleGiftChange"
         />
-        <span class="toggle-label"><span class="emoji">🎁</span> Es un regalo</span>
+        <span class="toggle-label"><PVIcon name="gift" :size="16" /> Es un regalo</span>
       </label>
 
       <button

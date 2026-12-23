@@ -2,6 +2,7 @@
 import { gsap } from 'gsap';
 import { ref, computed, watch } from 'vue';
 
+import PVIcon from '@/components/common/PVIcon.vue';
 import TrainerAvatar from '@/components/profile/TrainerAvatar.vue';
 import { logger } from '@/logic/utils/logger';
 import { useAudioStore } from '@/stores/audio';
@@ -170,7 +171,7 @@ async function handleDecline(): Promise<void> {
 
           <div class="toast-info-col">
             <div class="toast-header-line">
-              <span class="swords-emoji">⚔️</span>
+              <PVIcon name="battle" :size="16" class="swords-emoji" />
               <span class="toast-title">¡DESAFÍO PVP!</span>
             </div>
             <div v-gsap-nick="challenger?.nick_style || 'normal'" class="challenger-name">
@@ -179,7 +180,7 @@ async function handleDecline(): Promise<void> {
             <div class="challenge-meta">
               <span class="meta-pill format">{{ formatLabel }}</span>
               <span class="meta-pill rule">{{ levelRuleLabel }}</span>
-              <span class="meta-arena"><span class="emoji">🏛️</span> Gimnasio</span>
+              <span class="meta-arena"><PVIcon name="hall" :size="16" /> Gimnasio</span>
             </div>
           </div>
 

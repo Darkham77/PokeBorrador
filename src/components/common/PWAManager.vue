@@ -2,6 +2,7 @@
 import { useStorage } from '@vueuse/core';
 import { ref, watch, onMounted, onUnmounted } from 'vue';
 
+import PVIcon from '@/components/common/PVIcon.vue';
 import { usePWA } from '@/composables/system/usePWA';
 import { gameBus } from '@/logic/events/gameBus';
 import { logger } from '@/logic/utils/logger';
@@ -102,7 +103,7 @@ onUnmounted(() => {
             <span class="p-text">Efectos de Sonido 8-bit</span>
           </div>
           <div class="permission-item">
-            <span class="emoji p-icon">🔔</span>
+            <PVIcon name="bell" :size="16" class="p-icon" />
             <span class="p-text">Alertas de Eventos</span>
           </div>
         </div>

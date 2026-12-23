@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PVIcon from '@/components/common/PVIcon.vue';
 import type { FogOfWarSideState } from '@/logic/battle/replay/tacticalReplayEngine.ts';
 
 defineProps<{
@@ -18,7 +19,7 @@ defineProps<{
       width="96"
       height="96"
     />
-    <span v-else class="sprite-placeholder emoji">❓</span>
+    <PVIcon v-else name="info" :size="32" class="sprite-placeholder" />
   </div>
 </template>
 

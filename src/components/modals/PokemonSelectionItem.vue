@@ -2,6 +2,7 @@
 import { computed } from 'vue';
 
 import PVGenderBadge from '@/components/common/PVGenderBadge.vue';
+import PVIcon from '@/components/common/PVIcon.vue';
 import PVTooltip from '@/components/common/PVTooltip.vue';
 import PokemonTypeTag from '@/components/shared/PokemonTypeTag.vue';
 import UnifiedBadgePill from '@/components/shared/UnifiedBadgePill.vue';
@@ -200,7 +201,7 @@ function handleClick(): void {
           class="sel-season-violation-badge text-outline"
           :title="seasonEvaluation.reason"
         >
-          <span class="emoji">⚠️</span>
+          <PVIcon name="warning" :size="16" />
           <span class="violation-label">{{ seasonEvaluation.reason }}</span>
         </div>
       </div>

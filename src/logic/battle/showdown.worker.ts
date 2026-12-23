@@ -147,6 +147,7 @@ interface WorkerEventPayload {
   certifiedHistoryStep?: number;
   isDeterministicSimulation?: boolean;
   isFuzzerSimulation?: boolean;
+  p1ObedienceCap?: number;
   format?: string;
   requestId?: string;
   level?: number;
@@ -254,7 +255,12 @@ function handleInitBattle(payload: WorkerEventPayload): void {
   );
 
   resetDeterministicMathRandom();
-  const battleInstance = createShowdownBattle(payload.format || ACTIVE_SHOWDOWN_FORMAT, seedStr);
+  const battleInstance = createShowdownBattle(
+    payload.format || ACTIVE_SHOWDOWN_FORMAT,
+    seedStr,
+    false,
+    payload.p1ObedienceCap
+  );
   currentBattle = battleInstance;
 
   ShowdownLogEnricher.setupRealtimeEnrichment(battleInstance);

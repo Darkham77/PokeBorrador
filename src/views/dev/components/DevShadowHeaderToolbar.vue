@@ -5,6 +5,7 @@
  * Header toolbar and rebuild banner for the Developer Shadow Calibration View.
  */
 
+import PVIcon from '@/components/common/PVIcon.vue';
 import {
   MIN_SHADOW_WIDTH_RATIO,
   MAX_SHADOW_WIDTH_RATIO,
@@ -207,8 +208,8 @@ defineEmits<{
         title="Recompilar pokemonFeetDatabase.json y gritos en disco"
         @click="$emit('rebuild')"
       >
-        <span v-if="isRebuilding"><span class="emoji">⚙️</span> Compilando...</span>
-        <span v-else><span class="emoji">⚡</span> Recompilar BD</span>
+        <span v-if="isRebuilding"><PVIcon name="settings" :size="16" /> Compilando...</span>
+        <span v-else><PVIcon name="bolt" :size="16" /> Recompilar BD</span>
       </button>
 
       <!-- JSON Download Button -->
@@ -219,7 +220,7 @@ defineEmits<{
         title="Descargar spriteShadowOverrides.json localmente"
         @click="$emit('download')"
       >
-        <span class="emoji">📥</span> Descargar JSON
+        <PVIcon name="download" :size="16" /> Descargar JSON
       </button>
 
       <!-- Save Button -->
@@ -231,11 +232,13 @@ defineEmits<{
         :disabled="isSaving || isRebuilding"
         @click="$emit('save')"
       >
-        <span v-if="saveButtonState === 'saving'"><span class="emoji">⏳</span> Guardando...</span>
-        <span v-else-if="saveButtonState === 'unsaved'"
-          ><span class="emoji">💾</span> Guardar Cambios *</span
+        <span v-if="saveButtonState === 'saving'"
+          ><PVIcon name="hourglass" :size="16" /> Guardando...</span
         >
-        <span v-else><span class="emoji">✅</span> Guardado</span>
+        <span v-else-if="saveButtonState === 'unsaved'"
+          ><PVIcon name="save" :size="16" /> Guardar Cambios *</span
+        >
+        <span v-else><PVIcon name="check" :size="16" /> Guardado</span>
       </button>
     </div>
   </header>

@@ -2,6 +2,7 @@
 import { computed, toRef } from 'vue';
 
 import BaseModal from '@/components/common/BaseModal.vue';
+import PVIcon from '@/components/common/PVIcon.vue';
 import ShopSearchControls from '@/components/common/ShopSearchControls.vue';
 // Sub-components
 import UnifiedSidebar from '@/components/common/UnifiedSidebar.vue';
@@ -143,7 +144,7 @@ const close = (): void => {
 
           <!-- Empty State -->
           <section v-else class="shop-empty-state">
-            <span class="emoji empty-icon">🔍</span>
+            <PVIcon name="search" :size="16" class="empty-icon" />
             <div class="empty-text">
               <h3>Sin resultados</h3>
               <p>Prueba con otros términos de búsqueda en esta sección</p>

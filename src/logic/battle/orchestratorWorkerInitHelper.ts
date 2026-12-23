@@ -2,6 +2,7 @@ import type { ShowdownPlayerRequest } from '@/types/battle/battle';
 import type { BattleContext } from '@/types/battle/battleContext';
 import type { Pokemon } from '@/types/pokemon/pokemon';
 
+import { getRegionalLevelCap } from '../pokemon/levelCapEngine.ts';
 import { logger } from '../utils/logger.ts';
 import { generateRandomSeed } from './battleSeedManager.ts';
 import { prepareSeatPayload } from './orchestratorPayloadHelper.ts';
@@ -69,7 +70,8 @@ function buildInitPayload(
   p1Data: ReturnType<typeof prepareSeatPayload>,
   p2Data: ReturnType<typeof prepareSeatPayload>,
   initialWeather: string,
-  seedArr: number[]
+  seedArr: number[],
+  p1ObedienceCap?: number
 ): {
   type: string;
   payload: {
@@ -85,6 +87,7 @@ function buildInitPayload(
     seed: number[];
     isDeterministicSimulation: boolean;
     history: unknown[];
+    p1ObedienceCap?: number;
   };
 } {
   return {
@@ -105,7 +108,8 @@ function buildInitPayload(
         globalThis.__VITE_DEBUG__?.isDeterministicSimulation
       ),
       history:
-        (typeof globalThis.window !== 'undefined' && globalThis.__VITE_DEBUG__?.history) || []
+        (typeof globalThis.window !== 'undefined' && globalThis.__VITE_DEBUG__?.history) || [],
+      ...(p1ObedienceCap !== undefined ? { p1ObedienceCap } : {})
     }
   };
 }
@@ -286,7 +290,17 @@ export async function initWorkerForBattle(
     const worker = getShowdownWorker()!;
     attachWorkerInitListeners(worker, ctx, resolve, reject);
 
-    const initPayload = buildInitPayload(p1Data, p2Data, initialWeatherOfficial, seedArr);
+    const isCompetitive = Boolean(battleState?.isPvP || battleState?.isRanked);
+    const p1ObedienceCap = isCompetitive
+      ? undefined
+      : getRegionalLevelCap('kanto', ctx.gs.state.badges ?? 0);
+    const initPayload = buildInitPayload(
+      p1Data,
+      p2Data,
+      initialWeatherOfficial,
+      seedArr,
+      p1ObedienceCap
+    );
     try {
       worker.postMessage(initPayload);
     } catch (error: unknown) {

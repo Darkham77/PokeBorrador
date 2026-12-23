@@ -7,6 +7,7 @@
  * quick preset buttons, and a dedicated default button that restores the original game value.
  */
 
+import PVIcon from '@/components/common/PVIcon.vue';
 import PVTooltip from '@/components/common/PVTooltip.vue';
 
 import type { DebugPresetOption } from './debugControlTypes.ts';
@@ -79,7 +80,7 @@ const isDefaultActive = (): boolean => {
         <div class="label-group">
           <span v-if="icon" class="emoji row-icon">{{ icon }}</span>
           <span class="row-label">{{ label }}</span>
-          <span class="emoji info-badge">ℹ️</span>
+          <PVIcon name="info" :size="16" class="info-badge" />
         </div>
       </PVTooltip>
       <span v-if="defaultLabel" class="default-tag">{{ defaultLabel }}</span>
@@ -126,7 +127,7 @@ const isDefaultActive = (): boolean => {
             :class="{ active: isDefaultActive() }"
             @click.stop="restoreDefault"
           >
-            <span class="emoji">🔄</span> DEF
+            <PVIcon name="refresh" :size="16" /> DEF
           </button>
         </PVTooltip>
       </div>

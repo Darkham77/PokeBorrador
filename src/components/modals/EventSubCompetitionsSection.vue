@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PVIcon from '@/components/common/PVIcon.vue';
 import type { ResolvedSubCompetition, SubCompetitionConfig } from '@/logic/events/eventEngine';
 import type { DomainPrizeData } from '@/types/rewards/rewards';
 
@@ -30,9 +31,9 @@ const getSubCompPrizes = (
 <template>
   <!-- Sub-Competencias y Premios -->
   <div v-if="subCompetitions.length" class="event-section">
-    <div class="section-tag"><span class="emoji">🏆</span> SUB-COMPETENCIAS Y PREMIOS</div>
+    <div class="section-tag"><PVIcon name="trophy" :size="16" /> SUB-COMPETENCIAS Y PREMIOS</div>
     <div class="sub-comp-rule-note">
-      <span class="emoji">⚠️</span>
+      <PVIcon name="warning" :size="16" />
       <span>Cada Pokémon solo puede participar en una única categoría por evento.</span>
     </div>
     <div class="sub-competitions-container">
@@ -50,7 +51,7 @@ const getSubCompPrizes = (
 
   <!-- Premios Globales Simples (si no hay sub-competencias) -->
   <div v-else-if="prizes" class="event-section">
-    <div class="section-tag"><span class="emoji">🏆</span> PREMIOS DEL PODIO</div>
+    <div class="section-tag"><PVIcon name="trophy" :size="16" /> PREMIOS DEL PODIO</div>
     <EventPodiumPrizesList :prizes="props.prizes" container-class="prizes-container" />
   </div>
 </template>

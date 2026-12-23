@@ -2,6 +2,7 @@
 import { storeToRefs } from 'pinia';
 import { computed, onMounted } from 'vue';
 
+import PVIcon from '@/components/common/PVIcon.vue';
 import {
   DAILY_CHEST_REWARD_BC,
   DAILY_CHEST_REWARD_MONEY,
@@ -77,7 +78,7 @@ onMounted(() => {
         :class="{ 'has-pending': canClaimDailyStamp }"
         @click="openDailyLogin"
       >
-        <span class="emoji">📅</span>
+        <PVIcon name="calendar" :size="16" />
         <span>{{ canClaimDailyStamp ? 'Sellos (¡Pendiente!)' : 'Sellos' }}</span>
       </button>
     </div>

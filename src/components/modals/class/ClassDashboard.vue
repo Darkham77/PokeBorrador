@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 
+import PVIcon from '@/components/common/PVIcon.vue';
 import { type PlayerClassDefinition } from '@/data/player/playerClasses';
 import { getAssetUrl, ASSET_TYPES } from '@/logic/services/assetService';
 import { safeStorage, LOCAL_STORAGE_KEYS } from '@/logic/utils/storage';
@@ -206,7 +207,7 @@ const getTrainerSprite = (id: string | number | undefined, gender: GenderId = 'h
           class="missions-btn-wide"
           @click.stop="openMissionsModal"
         >
-          <span class="emoji">📋</span> MISIONES DE CLASE
+          <PVIcon name="clipboard" :size="16" /> MISIONES DE CLASE
         </button>
 
         <div class="action-footer">
@@ -215,7 +216,7 @@ const getTrainerSprite = (id: string | number | undefined, gender: GenderId = 'h
             class="btn-secondary"
             @click.stop="emit('changeClass')"
           >
-            <span class="emoji">🔄</span>
+            <PVIcon name="refresh" :size="16" />
             <span class="btn-label-stack">
               <span class="btn-label">CAMBIAR CLASE</span>
               <span class="price">10,000 BC</span>

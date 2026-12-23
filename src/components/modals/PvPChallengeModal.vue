@@ -2,6 +2,7 @@
 import { ref, computed } from 'vue';
 
 import BaseModal from '@/components/common/BaseModal.vue';
+import PVIcon from '@/components/common/PVIcon.vue';
 import { getSeasonalThemeForMonth } from '@/data/system/rankedData';
 import { isPokemonLegalForTheme, autoFillLegalTeamForTheme } from '@/logic/pvp/pvpTeamHelper';
 import { getAssetUrl, ASSET_TYPES } from '@/logic/services/assetService';
@@ -185,7 +186,7 @@ async function handleSendChallenge(): Promise<void> {
       </div>
 
       <div v-if="isOpponentOffline" class="offline-rival-banner">
-        <span class="emoji">🛡️</span>
+        <PVIcon name="defense" :size="32" />
         <div class="banner-text">
           <span class="banner-title">RIVAL DESCONECTADO (COMBATE ASÍNCRONO)</span>
           <span class="banner-desc"
@@ -205,7 +206,7 @@ async function handleSendChallenge(): Promise<void> {
             :class="{ active: selectedMode === 'ranked' }"
             @click="setMode('ranked')"
           >
-            <span class="option-name"><span class="emoji">🏆</span> RANKED</span>
+            <span class="option-name"><PVIcon name="trophy" :size="16" /> RANKED</span>
             <span class="option-desc">Suma ELO · Monedas Batalla</span>
           </button>
           <button
@@ -252,7 +253,7 @@ async function handleSendChallenge(): Promise<void> {
             :class="{ active: selectedFormat === '3v3' }"
             @click="selectedFormat = '3v3'"
           >
-            <span class="option-name"><span class="emoji">⚔️</span> 3v3</span>
+            <span class="option-name"><PVIcon name="battle" :size="16" /> 3v3</span>
             <span class="option-desc">3 Pokémon · Ritmo Rápido</span>
           </button>
           <button
@@ -262,7 +263,7 @@ async function handleSendChallenge(): Promise<void> {
             :class="{ active: selectedFormat === '6v6' }"
             @click="selectedFormat = '6v6'"
           >
-            <span class="option-name"><span class="emoji">⚔️</span> 6v6</span>
+            <span class="option-name"><PVIcon name="battle" :size="16" /> 6v6</span>
             <span class="option-desc">6 Pokémon · Combate Completo</span>
           </button>
         </div>
@@ -299,7 +300,7 @@ async function handleSendChallenge(): Promise<void> {
       <div class="pvp-section">
         <label class="section-title">ESCENARIO DE COMBATE</label>
         <div class="arena-card">
-          <span class="arena-icon emoji">🏛️</span>
+          <PVIcon name="hall" :size="16" class="arena-icon" />
           <div class="arena-info">
             <span class="arena-name">Gimnasio Celadon</span>
             <span class="arena-desc">Reglas oficiales · Bloqueo de clima natural</span>
@@ -351,7 +352,7 @@ async function handleSendChallenge(): Promise<void> {
         <!-- THEME LEGALITY WARNING & AUTOFILL -->
         <div v-if="selectedMode === 'ranked' && !teamLegality.isLegal" class="theme-warning-banner">
           <div class="warning-text-wrap">
-            <span class="emoji">⚠️</span>
+            <PVIcon name="warning" :size="16" />
             <span
               >{{ teamLegality.illegalCount }} Pokémon no cumplen la temática
               {{ currentTheme.name }}.</span
@@ -368,11 +369,11 @@ async function handleSendChallenge(): Promise<void> {
         </div>
 
         <div v-if="!isTeamComplete" class="team-warning">
-          <span class="emoji">⚠️</span> Tu equipo de PvP {{ selectedFormat }} necesita
+          <PVIcon name="warning" :size="16" /> Tu equipo de PvP {{ selectedFormat }} necesita
           {{ requiredCount }} Pokémon sanos para poder desafiar.
         </div>
         <div v-else-if="hasIllegalPokemon" class="team-warning danger">
-          <span class="emoji">⚠️</span> Tu equipo seleccionado contiene Pokémon ilegales.
+          <PVIcon name="warning" :size="16" /> Tu equipo seleccionado contiene Pokémon ilegales.
         </div>
       </div>
 
@@ -393,7 +394,7 @@ async function handleSendChallenge(): Promise<void> {
           :disabled="!canSend"
           @click="handleSendChallenge"
         >
-          <span class="emoji">⚔️</span> ENVIAR DESAFÍO
+          <PVIcon name="battle" :size="16" /> ENVIAR DESAFÍO
         </button>
       </div>
     </div>

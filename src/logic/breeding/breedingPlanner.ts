@@ -7,7 +7,7 @@ import { safeStorage } from '@/logic/utils/storage';
 import type { Pokemon, PokemonStatKey as StatKey } from '@/types/pokemon/pokemon';
 
 export const MAX_SAVED_BREEDING_PLANS = 3;
-export const BASE_PLANNER_BREEDING_COST = 2000;
+const BASE_PLANNER_BREEDING_COST = 2000;
 const MAX_NATURAL_IV = 31;
 const DUAL_PARENT_EXACT_31_PCT = 72.7;
 const DUAL_PARENT_HIGH_IV_PCT = 85.5;
@@ -17,7 +17,7 @@ const RECESSIVE_EXACT_31_PCT = 2.7;
 const RECESSIVE_HIGH_IV_PCT = 8;
 const BREEDING_PLANS_STORAGE_PREFIX = 'pv_breeding_plans_';
 
-export const POWER_ITEM_BY_STAT: Readonly<Record<StatKey, ItemId>> = {
+const POWER_ITEM_BY_STAT: Readonly<Record<StatKey, ItemId>> = {
   hp: 'powerweight',
   atk: 'powerbracer',
   def: 'powerbelt',
@@ -89,7 +89,7 @@ export function saveBreedingPlans(userId: string, plans: readonly BreedingPlanTa
  * Checks whether a Pokémon is eligible for MMO breeding (Plan 04B):
  * excludes vigor <= 0 and ancestral/fossil clones.
  */
-export function isEligiblePlannerParent(p: Pokemon | null): p is Pokemon {
+function isEligiblePlannerParent(p: Pokemon | null): p is Pokemon {
   if (!p || p.isEgg || p.isIllegal) return false;
   if (p.isAncestral) return false;
   const vigor = p.vigor ?? 0;

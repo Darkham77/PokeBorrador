@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 
+import PVIcon from '@/components/common/PVIcon.vue';
 import PVTooltip from '@/components/common/PVTooltip.vue';
 import { getNatureInfo } from '@/data/battle/natures';
 import { MAX_POKEMON_LEVEL } from '@/data/system/constants';
@@ -138,14 +139,16 @@ const abilityStyle = computed(() => ({
       >
         <span class="label">Vigor</span>
         <span class="val vigor-val"
-          ><span class="emoji">⚡</span><span>{{ getVigor(p) }}/{{ getMaxVigor(p) }}</span></span
+          ><PVIcon name="bolt" :size="16" /><span
+            >{{ getVigor(p) }}/{{ getMaxVigor(p) }}</span
+          ></span
         >
       </PVTooltip>
     </div>
 
     <!-- Egg Born Badge -->
     <div v-if="p.obtainedMethod === 'egg'" class="egg-born-badge pixelated">
-      <span class="emoji">🥚</span> Nacido de Huevo (Cría)
+      <PVIcon name="egg" :size="16" /> Nacido de Huevo (Cría)
     </div>
 
     <!-- HP & EXP -->

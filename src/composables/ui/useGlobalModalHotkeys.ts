@@ -1,6 +1,5 @@
 import { onMounted, onUnmounted } from 'vue';
 
-import { getModalMetadata } from '@/logic/modals/metadata';
 import { useBattleStore } from '@/stores/battle/battle';
 import { useHudLayoutStore } from '@/stores/hudLayout';
 import { useModalStore } from '@/stores/modals';
@@ -78,9 +77,6 @@ export function useGlobalModalHotkeys(): void {
 
     const targetModal = ACTION_TO_MODAL[action];
     if (!targetModal) return;
-
-    const top = modalStore.stack[modalStore.stack.length - 1];
-    if (top && getModalMetadata(top.name)?.obscuresBackground) return;
 
     e.preventDefault();
     if (modalStore.isOpen(targetModal)) {

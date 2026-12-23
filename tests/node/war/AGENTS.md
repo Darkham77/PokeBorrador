@@ -12,7 +12,7 @@ Core Gameplay & War Systems.
 
 ## Key Files
 
-- `war_defenders_and_slots.test.ts`: Verifies defender slot thresholds, reward cap, and expiry release.
+- Consolidated into [`../pokemon/breeding_and_war_defenders.test.ts`](../pokemon/breeding_and_war_defenders.test.ts): Verifies defender slot thresholds and reward cap.
 
 ## Work Guidance
 

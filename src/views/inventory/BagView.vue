@@ -2,6 +2,7 @@
 import { gsap } from 'gsap';
 import { computed, watch } from 'vue';
 
+import PVIcon from '@/components/common/PVIcon.vue';
 import BagItemCard from '@/components/inventory/BagItemCard.vue';
 import { useBagDataLoader } from '@/loaders/bagDataLoader';
 import { formatCurrency } from '@/logic/utils/formatters';
@@ -141,7 +142,7 @@ const onMainTabMouseLeave = (event: MouseEvent): void => {
       <!-- Header -->
       <div class="bag-header">
         <div class="title-section">
-          <span class="emoji">🎒</span>
+          <PVIcon name="bag" :size="16" />
           <h1>Mochila</h1>
         </div>
         <div class="money-badge">₽{{ formatCurrency(gameStore.state.money) }}</div>
@@ -226,7 +227,7 @@ const onMainTabMouseLeave = (event: MouseEvent): void => {
       <!-- Items Grid -->
       <div class="items-wrapper scroll-custom">
         <div v-if="filteredBagItems.length === 0" class="empty-state">
-          <span class="emoji empty-icon">🔍</span>
+          <PVIcon name="search" :size="16" class="empty-icon" />
           <p>No se encontraron objetos en esta categoría.</p>
         </div>
 
@@ -259,7 +260,7 @@ const onMainTabMouseLeave = (event: MouseEvent): void => {
           @mouseleave="onSellModeMouseLeave"
           @click.stop="inventoryStore.toggleBagSellMode"
         >
-          <span class="emoji">💰</span> Vender Objetos
+          <PVIcon name="money" :size="16" /> Vender Objetos
         </button>
       </div>
     </div>

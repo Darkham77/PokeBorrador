@@ -7,6 +7,8 @@ import TeamManagementHeaderTabs from '@/components/team/TeamManagementHeaderTabs
 import TournamentRulesHeader from '@/components/team/TournamentRulesHeader.vue';
 import UnifiedTeamSlot from '@/components/team/UnifiedTeamSlot.vue';
 import { useTeamManagement } from '@/composables/team/useTeamManagement';
+import { getRegionalLevelCap } from '@/logic/pokemon/levelCapEngine';
+import { useGameStore } from '@/stores/game';
 import { useUIStore } from '@/stores/ui';
 import type { TeamManagementTab } from '@/types/battle/pvp';
 
@@ -35,8 +37,10 @@ const onTabEnter = (el: Element, done: () => void): void => {
   );
 };
 
+const gameStore = useGameStore();
 const uiStore = useUIStore();
 const isSmallScreen = computed(() => uiStore.isSmallScreen);
+const maxObeyLv = computed(() => getRegionalLevelCap('kanto', gameStore.state.badges ?? 0));
 
 const {
   activeTab,
@@ -102,6 +106,7 @@ const modalMaxWidth = computed(() => (isSmallScreen.value ? '100dvw' : '940px'))
             :key="'adv-' + i"
             :pokemon="p"
             :index="i"
+            :max-obey-lv="maxObeyLv"
             :is-dragging-any="isDragging"
             :is-touch-over="touchOverIndex === i"
             @open-detail="openDetail(p)"

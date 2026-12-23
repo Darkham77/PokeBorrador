@@ -7,6 +7,7 @@
 
 import { computed } from 'vue';
 
+import PVIcon from '@/components/common/PVIcon.vue';
 import type { MapRouteId } from '@/data/world/map-assets';
 import { isMapExtortable } from '@/logic/map/mapCardHelper';
 import type { MapLocation } from '@/types/pokemon/encounters';
@@ -95,7 +96,7 @@ function handleActionClick(): void {
 
 <template>
   <div class="terrain-panel-details">
-    <span class="terrain-title-badge"><span class="emoji">🗺️</span> CARACTERÍSTICAS</span>
+    <span class="terrain-title-badge"><PVIcon name="map" :size="16" /> CARACTERÍSTICAS</span>
     <div class="terrain-items">
       <div class="terrain-item">
         <span class="label">Entorno:</span>
@@ -115,7 +116,7 @@ function handleActionClick(): void {
       <div class="terrain-item">
         <span class="label">Caminar:</span>
         <span class="value">
-          <span class="emoji">🚶</span> Caminando —
+          <PVIcon name="walk" :size="16" /> Caminando —
           <b :class="getProbClass(activeTerrestrialChance, baseTerrestrialChance)"
             >{{ activeTerrestrialChance }}%</b
           >
@@ -131,7 +132,7 @@ function handleActionClick(): void {
       <div class="terrain-item">
         <span class="label">Pesca:</span>
         <span v-if="fishingFeature.isAvailable" class="value">
-          <span class="emoji">🎣</span> {{ fishingFeature.levelText }} —
+          <PVIcon name="fishing" :size="16" /> {{ fishingFeature.levelText }} —
           <b :class="getProbClass(activeFishingChance, baseFishingChance)"
             >{{ activeFishingChance }}%</b
           >
@@ -142,13 +143,13 @@ function handleActionClick(): void {
             (Base: {{ baseFishingChance }}%)
           </span>
         </span>
-        <span v-else class="value gray-text"><span class="emoji">❌</span> No disponible</span>
+        <span v-else class="value gray-text"><PVIcon name="error" :size="16" /> No disponible</span>
       </div>
 
       <div class="terrain-item">
         <span class="label">Arqueología:</span>
         <span v-if="archaeologyFeature.isAvailable" class="value">
-          <span class="emoji">⛏️</span> {{ archaeologyFeature.levelText }} —
+          <PVIcon name="fossil" :size="16" /> {{ archaeologyFeature.levelText }} —
           <b :class="getProbClass(activeArchaeologyChance, baseArchaeologyChance)"
             >{{ activeArchaeologyChance }}%</b
           >
@@ -159,7 +160,7 @@ function handleActionClick(): void {
             (Base: {{ baseArchaeologyChance }}%)
           </span>
         </span>
-        <span v-else class="value gray-text"><span class="emoji">❌</span> No disponible</span>
+        <span v-else class="value gray-text"><PVIcon name="error" :size="16" /> No disponible</span>
       </div>
 
       <!-- Class specific button actions in RouteSpawnsModal -->

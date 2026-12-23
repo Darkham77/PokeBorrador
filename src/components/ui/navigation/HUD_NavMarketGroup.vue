@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import PVHUDButton from '@/components/common/PVHUDButton.vue';
+import PVIcon from '@/components/common/PVIcon.vue';
 import { useNavigationState } from '@/composables/navigation/useNavigationState';
 
 withDefaults(
@@ -49,7 +50,7 @@ const {
       @click.stop="toggleGroupMenu('MARKET')"
     >
       <template #icon>
-        <span class="emoji">🏪</span>
+        <PVIcon name="shop" :size="16" />
       </template>
       MARKET
     </PVHUDButton>
@@ -70,7 +71,7 @@ const {
             uiStore.openHudGroup = null;
           "
         >
-          <span class="emoji">🌎</span>
+          <PVIcon name="map" :size="16" />
           <span class="nav-item-label">GLOBAL</span>
           <span v-if="gtsStore.unclaimedGtsCount > 0" class="hud-notification-badge">
             {{ gtsStore.unclaimedGtsCount }}
@@ -85,7 +86,7 @@ const {
             uiStore.openHudGroup = null;
           "
         >
-          <span class="emoji">🛒</span>
+          <PVIcon name="bag" :size="16" />
           <span class="nav-item-label">LOCAL</span>
         </button>
         <button
@@ -97,7 +98,7 @@ const {
             uiStore.openHudGroup = null;
           "
         >
-          <span class="emoji">🎖️</span>
+          <PVIcon name="trophy" :size="16" />
           <span class="nav-item-label">BC SHOP</span>
         </button>
         <button
@@ -123,7 +124,7 @@ const {
             uiStore.openHudGroup = null;
           "
         >
-          <span class="emoji">🚀</span>
+          <PVIcon name="rocket" :size="16" />
           <span class="nav-item-label">MERCADO NEGRO</span>
         </button>
         <button
@@ -135,7 +136,7 @@ const {
             uiStore.openHudGroup = null;
           "
         >
-          <span class="emoji">🚩</span>
+          <PVIcon name="battle" :size="16" />
           <span class="nav-item-label">GUERRA</span>
         </button>
       </div>

@@ -2,6 +2,7 @@
 import { computed } from 'vue';
 
 import BaseModal from '@/components/common/BaseModal.vue';
+import PVIcon from '@/components/common/PVIcon.vue';
 import PVSpriteFX from '@/components/common/PVSpriteFX.vue';
 import PVTooltip from '@/components/common/PVTooltip.vue';
 import {
@@ -176,7 +177,7 @@ const openSpeciesDetail = (speciesId: PokemonSpeciesId): void => {
 
       <!-- Horario -->
       <div v-if="scheduleText" class="event-section">
-        <div class="section-tag"><span class="emoji">⏰</span> HORARIO</div>
+        <div class="section-tag"><PVIcon name="hourglass" :size="16" /> HORARIO</div>
         <div class="info-box schedule-box" :class="{ active: event.manual }">
           {{ scheduleText }}
         </div>
@@ -204,10 +205,10 @@ const openSpeciesDetail = (speciesId: PokemonSpeciesId): void => {
 
       <!-- Información Adicional si no hay bonos ni sub-competencias dinámicas -->
       <div v-if="!activeBonuses.length && !subCompetitions.length && !prizes" class="event-section">
-        <div class="section-tag"><span class="emoji">ℹ️</span> DETALLES DEL EVENTO</div>
+        <div class="section-tag"><PVIcon name="info" :size="16" /> DETALLES DEL EVENTO</div>
         <div class="info-box empty-details-box">
           <span class="metric-main"
-            ><span class="emoji">{{ event.type === 'competition' ? '🏆' : '✨' }}</span>
+            ><PVIcon :name="event.type === 'competition' ? 'trophy' : 'shiny'" :size="16" />
             {{
               event.type === 'competition' ? 'Concurso y Competición' : 'Evento Especial de Mundo'
             }}</span

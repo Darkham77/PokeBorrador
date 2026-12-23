@@ -26,7 +26,7 @@ describe('ChatBattleCodeBadge.vue', () => {
       }
     });
 
-    expect(wrapper.find('.swords-icon').text()).toBe('⚔️');
+    expect(wrapper.find('.swords-icon').exists()).toBe(true);
     expect(wrapper.find('.code-text').text()).toBe('BTL-ABCD-1234');
     expect(wrapper.find('.watch-replay-btn').text()).toContain('VER');
   });

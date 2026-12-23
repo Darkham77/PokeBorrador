@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PVIcon from '@/components/common/PVIcon.vue';
 import { useStatHover } from '@/composables/ui/useStatHover';
 
 interface Props {
@@ -34,7 +35,7 @@ const { handleStatEnter, handleStatLeave } = useStatHover();
         @mouseenter="handleStatEnter"
         @mouseleave="handleStatLeave"
       >
-        <span class="stat-val shiny-text"><span class="emoji">✨</span> {{ shinyCount }}</span>
+        <span class="stat-val shiny-text"><PVIcon name="shiny" :size="16" /> {{ shinyCount }}</span>
         <span class="stat-lbl">Shinies</span>
       </div>
       <div class="stat-item" @mouseenter="handleStatEnter" @mouseleave="handleStatLeave">

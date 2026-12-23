@@ -80,6 +80,7 @@ describe('Auto-Battle Multi-Encounter Integration Test (Tier 2)', () => {
     const uiStore = useUIStore();
     const battleStore = useBattleStore();
 
+    uiStore.useLegacyHud = true;
     uiStore.setAutoBattle(true);
 
     const pikachu = makePokemon('pikachu', 20)!;

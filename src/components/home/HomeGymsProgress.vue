@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 
+import PVIcon from '@/components/common/PVIcon.vue';
 import PVTooltip from '@/components/common/PVTooltip.vue';
 import { GYMS, type GymId } from '@/data/world/gyms';
 import { getAssetUrl, ASSET_TYPES } from '@/logic/services/assetService';
@@ -75,7 +76,7 @@ const openGyms = (): void => {
   <div class="home-gyms-progress home-section-card">
     <div class="card-header-bar">
       <div class="title-wrap">
-        <span class="emoji card-icon">🏆</span>
+        <PVIcon name="trophy" :size="32" class="card-icon" />
         <div class="title-text-group">
           <h3 class="card-title">GIMNASIOS DE KANTO</h3>
           <span class="gyms-sub">
@@ -91,7 +92,7 @@ const openGyms = (): void => {
           class="league-hub-open-btn"
           @click.stop="openLeagueHub"
         >
-          <span class="emoji">🏛️</span>
+          <PVIcon name="hall" :size="16" />
           <span>LIGA</span>
         </button>
         <HomeWidgetMinimizeBtn widget-id="gyms" />
@@ -107,7 +108,7 @@ const openGyms = (): void => {
       @click.stop="openGyms"
     >
       <div class="rematches-banner-left">
-        <span class="emoji flame">🔥</span>
+        <PVIcon name="type_fire" :size="16" class="flame" />
         <span class="banner-title">
           {{ gymsStore.availableRematchesCount }} REVANCHA{{
             gymsStore.availableRematchesCount > 1 ? 'S' : ''
@@ -148,13 +149,14 @@ const openGyms = (): void => {
               width="32"
               height="32"
             />
-            <span
+            <PVIcon
               v-if="gymsStore.isRematchAvailable(gym.id)"
-              class="rematch-fire-badge emoji"
+              name="type_fire"
+              :size="16"
+              class="rematch-fire-badge"
               title="Revancha diaria disponible"
-              >🔥</span
-            >
-            <span v-if="isGymMastered(gym.id)" class="master-crown emoji">👑</span>
+            />
+            <PVIcon v-if="isGymMastered(gym.id)" name="crown" :size="16" class="master-crown" />
           </div>
           <div class="medal-info">
             <span class="leader-name">{{ gym.leader }}</span>

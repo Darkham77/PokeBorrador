@@ -101,8 +101,7 @@ Frontend Developers / Systems Engineers.
     - When the combatant is defeated (`hp <= 0` / `fainted: true`) and NO defeat animation is in progress (`!isFainting && animState !== 'catching'`).
   - **Zero-Leak Guarantee in Vacant Arena & Sendout**: Defeated combatant status overlays MUST NEVER render or leak during intermediate transition states (vacant arena, dialogue, ball fadeout, or AI selection) prior to the next Pokémon being deployed. During replacement deployment (`animState === 'releasing'`), status overlays remain suppressed until the new Pokémon fully materializes on stage.
 
-## Key Files
-
+- [`WaterBattlePlatforms.vue`](./WaterBattlePlatforms.vue): Module implementation.
 - `BattleArena.scoped.scss`: Module implementation.
 - `BattleArena.styles.scss`: Module implementation.
 - `BattleArenaHud.vue`: Module implementation.
@@ -182,7 +181,6 @@ Frontend Developers / Systems Engineers.
 - [`MoveTooltipStatus.vue`](./MoveTooltipStatus.vue): Module implementation.
 - [`MoveTooltipTactical.vue`](./MoveTooltipTactical.vue): Module implementation.
 - [`PvPTurnTimerClock.vue`](./PvPTurnTimerClock.vue): Module implementation.
-- [`RankedTrainerSidebar.vue`](./RankedTrainerSidebar.vue): Widescreen Ranked/Spectator trainer sidebar with avatar, ELO, and team status dots.
 - [`battleMoveSlotHelpers.ts`](./battleMoveSlotHelpers.ts): Module implementation.
 - [`moveTooltipDetailsHelper.ts`](./moveTooltipDetailsHelper.ts): Module implementation.
 - [`useBattleCombatantSpriteLoop.ts`](./useBattleCombatantSpriteLoop.ts): Module implementation.

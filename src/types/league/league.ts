@@ -4,7 +4,7 @@ import type { PokemonSpeciesId } from '@/data/pokemon/pokedex';
 export const LEAGUE_CHALLENGER_IDS = ['lorelei', 'bruno', 'agatha', 'lance', 'champion'] as const;
 export type LeagueChallengerId = (typeof LEAGUE_CHALLENGER_IDS)[number];
 
-export const LEAGUE_TIERS = ['initial', 'rematch'] as const;
+const LEAGUE_TIERS = ['initial', 'rematch'] as const;
 export type LeagueTier = (typeof LEAGUE_TIERS)[number];
 
 export interface LeagueTeamMember {

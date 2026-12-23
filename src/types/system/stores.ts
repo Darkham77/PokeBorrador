@@ -89,6 +89,8 @@ export interface BattleOptions {
   isRival?: boolean;
   persistenceMode?: PersistenceMode;
   cannotEscape?: boolean;
+  uncatchable?: boolean;
+  isGauntlet?: boolean;
   trainerQuote?: DisplayText;
   fixedCycle?: DayPhase;
   fixedWeather?: WeatherId;

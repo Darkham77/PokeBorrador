@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PVIcon from '@/components/common/PVIcon.vue';
 import { getAssetUrl, ASSET_TYPES } from '@/logic/services/assetService';
 
 import type { SpeciesTabItem } from './eventCardTypes';
@@ -39,7 +40,10 @@ const emit = defineEmits<(e: 'select', tabId: string) => void>();
         width="96"
         height="96"
       />
-      <span v-else class="tab-global-icon"><span class="emoji">{{ tab.icon || '🧬' }}</span></span>
+      <span v-else class="tab-global-icon">
+        <span v-if="tab.icon" class="emoji">{{ tab.icon }}</span>
+        <PVIcon v-else name="genetics" :size="16" />
+      </span>
 
       <span class="tab-label">{{ tab.name }}</span>
 

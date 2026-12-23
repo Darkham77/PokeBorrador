@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { gsap } from 'gsap';
 
+import PVIcon from '@/components/common/PVIcon.vue';
 import { GSAP_FAST_DURATION_SEC } from '@/logic/constants/animations.ts';
 import { useUIStore } from '@/stores/ui.ts';
 
@@ -76,7 +77,7 @@ const onNavItemMouseLeave = (event: MouseEvent): void => {
           @mouseenter="onNavItemMouseEnter"
           @mouseleave="onNavItemMouseLeave"
         >
-          <span class="emoji">🗺️</span>
+          <PVIcon name="map" :size="16" />
           <span>Mapa</span>
         </router-link>
         <button
@@ -87,7 +88,7 @@ const onNavItemMouseLeave = (event: MouseEvent): void => {
           @mouseenter="onNavItemMouseEnter"
           @mouseleave="onNavItemMouseLeave"
         >
-          <span class="emoji">⚡</span>
+          <PVIcon name="bolt" :size="16" />
           <span>Equipo</span>
         </button>
         <router-link
@@ -97,7 +98,7 @@ const onNavItemMouseLeave = (event: MouseEvent): void => {
           @mouseenter="onNavItemMouseEnter"
           @mouseleave="onNavItemMouseLeave"
         >
-          <span class="emoji">📖</span>
+          <PVIcon name="pokedex" :size="16" />
           <span>Pokedex</span>
         </router-link>
       </nav>

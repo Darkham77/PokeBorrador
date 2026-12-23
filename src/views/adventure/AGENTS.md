@@ -18,6 +18,8 @@ Poké Vicio Development Team.
 - `AdventureTestView.styles.map.scss`: Module implementation.
 - `AdventureTestView.styles.scss`: Module implementation.
 - `AdventureTestView.vue`: Module implementation.
+- `CroquisKantoEmbed.vue`: View host embedding `test_aventura/views/KantoAdventureView.vue` with the production MMO HUD.
+- `KantoMmoViewModal.vue`: Modal host rendering `home`, `box`, `pokedex`, and `gyms` views over the Kanto 2D map.
 
 ## Work Guidance
 

@@ -6,6 +6,7 @@
 import { ref } from 'vue';
 
 import BaseModal from '@/components/common/BaseModal.vue';
+import PVIcon from '@/components/common/PVIcon.vue';
 import { getAssetUrl, ASSET_TYPES } from '@/logic/services/assetService';
 import { useWarStore } from '@/stores/war';
 import type { FactionId } from '@/types/system/game';
@@ -62,8 +63,8 @@ const getAssetUrlLocal = getAssetUrl;
       <div class="faction-intro">
         <p class="intro-text">Tu bando determina con quién disputas el control de Kanto.</p>
         <p class="cost-text">
-          Cambiar cuesta <span class="coin"><span class="emoji">🪙</span> 25.000</span> y resetea
-          tus puntos actuales.
+          Cambiar cuesta <span class="coin"><PVIcon name="money" :size="16" /> 25.000</span> y
+          resetea tus puntos actuales.
         </p>
       </div>
 

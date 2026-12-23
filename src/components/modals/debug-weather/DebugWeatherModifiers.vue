@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PVIcon from '@/components/common/PVIcon.vue';
 import PokemonTypeTag from '@/components/shared/PokemonTypeTag.vue';
 
 import type { WeatherProbData } from '../debugWeatherTypes';
@@ -19,7 +20,7 @@ defineProps<{
       <PokemonTypeTag v-for="t in modifiers.debuff" :key="t" :type="t" size="ssm" />
     </div>
     <div v-if="modifiers.block.length" class="mod-group block">
-      <span class="emoji mod-icon">🚫</span>
+      <PVIcon name="blocked" :size="16" class="mod-icon" />
       <PokemonTypeTag v-for="t in modifiers.block" :key="t" :type="t" size="ssm" />
     </div>
   </div>

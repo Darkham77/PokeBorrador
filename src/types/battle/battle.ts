@@ -226,6 +226,8 @@ export interface BattleState {
   turnCount: number;
   over: boolean;
   fled?: boolean;
+  uncatchable?: boolean;
+  isGauntlet?: boolean;
   turn?: BattleSide | null;
   isCapture?: boolean;
   capturedPokemon?: Pokemon;

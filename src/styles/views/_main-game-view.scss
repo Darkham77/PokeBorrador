@@ -39,8 +39,8 @@
   box-sizing: border-box;
 
   &.is-fullscreen-map {
-    overflow: hidden !important;
     padding: 0 !important;
+    overflow: hidden !important;
     overscroll-behavior: none !important;
   }
 }

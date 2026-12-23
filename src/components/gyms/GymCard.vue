@@ -2,6 +2,7 @@
 import { gsap } from 'gsap';
 import { computed, onMounted, useTemplateRef } from 'vue';
 
+import PVIcon from '@/components/common/PVIcon.vue';
 import PokemonTypeTag from '@/components/shared/PokemonTypeTag.vue';
 import { toPokemonType } from '@/data/battle/types';
 import type { Gym } from '@/data/world/gyms';
@@ -165,7 +166,7 @@ const handleBtnLeave = (e: MouseEvent): void => {
             <span class="emoji type-icon">{{ typeIcon }}</span>
             <span class="gym-tag" :style="{ color: gym.typeColor }">{{ gym.name }}</span>
           </div>
-          <div class="location"><span class="emoji">📍</span> {{ gym.city }}</div>
+          <div class="location"><PVIcon name="location" :size="16" /> {{ gym.city }}</div>
           <div class="leader-title">Líder: <span>{{ gym.leader }}</span></div>
           <div class="badges-row">
             <PokemonTypeTag :type="toPokemonType(gym.type)" size="md" />
@@ -198,7 +199,7 @@ const handleBtnLeave = (e: MouseEvent): void => {
 
       <div class="action-box">
         <div v-if="isLocked" class="locked-tag">
-          <span class="emoji">🔒</span> BLOQUEADO ({{ gym.badgesRequired }} Medallas)
+          <PVIcon name="lock" :size="16" /> BLOQUEADO ({{ gym.badgesRequired }} Medallas)
         </div>
         <div v-else class="challenge-group">
           <!-- Selector de dificultad siempre disponible para permitir rematches en otros niveles -->
@@ -225,7 +226,7 @@ const handleBtnLeave = (e: MouseEvent): void => {
           </div>
 
           <div v-if="isDefeated" class="won-tag">
-            <span class="emoji">✅</span> VICTORIA OBTENIDA en {{ currentDifficultyLabel }}
+            <PVIcon name="check" :size="16" /> VICTORIA OBTENIDA en {{ currentDifficultyLabel }}
           </div>
 
           <!-- Revancha Diaria (desbloqueada tras vencer modo Difícil) -->
@@ -236,7 +237,7 @@ const handleBtnLeave = (e: MouseEvent): void => {
               class="rematch-challenge-btn"
               @click.stop="handleRematch"
             >
-              <span class="emoji">🔥</span> REVANCHA DIARIA (Lv 70-80)
+              <PVIcon name="type_fire" :size="16" /> REVANCHA DIARIA (Lv 70-80)
             </button>
             <div v-else-if="isRematchDone" class="rematch-completed-tag">
               <span class="emoji">✓</span> Revancha Diaria Completada Hoy
@@ -244,7 +245,7 @@ const handleBtnLeave = (e: MouseEvent): void => {
           </template>
 
           <button class="pv-challenge-btn" :style="challengeBtnStyle" @click.stop="handleChallenge">
-            <span class="emoji">⚔️</span> {{ isDefeated ? 'REAFIRMAR' : 'DESAFIAR LÍDER' }}
+            <PVIcon name="battle" :size="16" /> {{ isDefeated ? 'REAFIRMAR' : 'DESAFIAR LÍDER' }}
           </button>
         </div>
       </div>

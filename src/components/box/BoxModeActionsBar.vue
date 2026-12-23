@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 
+import PVIcon from '@/components/common/PVIcon.vue';
+
 const props = withDefaults(
   defineProps<{
     isRocketMode?: boolean;
@@ -52,7 +54,7 @@ const formattedSellValue = computed(() => {
         :disabled="selectedCount === 0"
         @click.stop="emit('confirm-rocket')"
       >
-        <span class="emoji">💀</span> VENDER LOTE
+        <PVIcon name="skull" :size="16" /> VENDER LOTE
       </button>
       <button
         v-else
@@ -61,7 +63,7 @@ const formattedSellValue = computed(() => {
         :disabled="selectedCount === 0"
         @click.stop="emit('confirm-release')"
       >
-        <span class="emoji">⚡</span> LIBERAR LOTE
+        <PVIcon name="bolt" :size="16" /> LIBERAR LOTE
       </button>
     </div>
   </div>

@@ -6,6 +6,7 @@ import AdventureDirectionPad from '@/components/adventure/AdventureDirectionPad.
 import AdventureEventModal from '@/components/adventure/AdventureEventModal.vue';
 import AdventureManualSidebar from '@/components/adventure/AdventureManualSidebar.vue';
 import PreTravelModal from '@/components/adventure/PreTravelModal.vue';
+import PVIcon from '@/components/common/PVIcon.vue';
 import PVTooltip from '@/components/common/PVTooltip.vue';
 import MapCard from '@/components/map/MapCard.vue';
 import ArchaeologyModal from '@/components/modals/ArchaeologyModal.vue';
@@ -219,7 +220,7 @@ function getNodeClass(nodeId: AdventureNodeId): {
     <div class="adv-main-content">
       <!-- Banner de Advertencia de Equipo sin Pokémon con Vida -->
       <div v-if="!hasHealthyTeam" v-gsap-loop="'pulse-shadow'" class="adv-team-warning-banner">
-        <span class="emoji warning-icon">⚠️</span>
+        <PVIcon name="warning" :size="16" class="warning-icon" />
         <span class="warning-text"
           >Equipo debilitado o vacío. Añade o cura tus Pokémon en el panel de trucos para poder
           viajar o explorar.</span
@@ -294,9 +295,10 @@ function getNodeClass(nodeId: AdventureNodeId): {
               v-gsap-hover
               class="adv-zoom-btn"
               title="Centrar en mapa seleccionado"
+              aria-label="Centrar en mapa seleccionado"
               @click.stop="centerOnActiveNode"
             >
-              <span class="emoji">🎯</span>
+              <PVIcon name="target" :size="16" />
             </button>
           </div>
 

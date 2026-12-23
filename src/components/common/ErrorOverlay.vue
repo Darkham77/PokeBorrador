@@ -2,6 +2,7 @@
 import { useClipboard } from '@vueuse/core';
 import { ref, computed } from 'vue';
 
+import PVIcon from '@/components/common/PVIcon.vue';
 import { useGsapTransition } from '@/composables/ui/useGsapTransition';
 import { CLIPBOARD_COPIED_DUR_MS } from '@/logic/constants/visuals';
 import { logger } from '@/logic/utils/logger';
@@ -75,7 +76,7 @@ const transitionHooks = useGsapTransition({
       <div v-if="errorStore.activeError" class="error-overlay">
         <div class="error-card modal-scrollable-content">
           <div class="error-header">
-            <span class="emoji error-icon">⚠️</span>
+            <PVIcon name="warning" :size="32" class="error-icon" />
             <div class="error-title">ERROR EN EL JUEGO</div>
           </div>
 
@@ -139,7 +140,7 @@ const transitionHooks = useGsapTransition({
               class="btn-vicio-neutral btn-vicio-sm"
               @click.stop="closeError"
             >
-              <span class="emoji">✕</span> CERRAR
+              <PVIcon name="error" :size="16" /> CERRAR
             </button>
           </div>
         </div>

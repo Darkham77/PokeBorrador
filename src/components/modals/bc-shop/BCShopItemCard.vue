@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 
+import PVIcon from '@/components/common/PVIcon.vue';
 import type { ItemId } from '@/data/inventory/items';
 import { getAssetUrl, ASSET_TYPES } from '@/logic/services/assetService';
 import { formatCurrency } from '@/logic/utils/formatters';
@@ -95,7 +96,7 @@ const handleImageError = (e: Event): void => {
 
         <!-- Lock Overlay if locked -->
         <div v-if="!isUnlocked" class="item-lock-badge">
-          <span class="emoji lock-icon">🔒</span>
+          <PVIcon name="lock" :size="16" class="lock-icon" />
           <span class="lock-lvl">NV. {{ item.unlockLv }}</span>
         </div>
       </div>

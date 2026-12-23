@@ -53,9 +53,9 @@ export function resolveBattleUiConfig(b: BattleState | null): BattleUiConfig {
   const mode = resolveBattleMode(b);
   const isWild = !b.isTrainer && !b.isGym && !b.isPvP && !b.isGuardian;
   return createBattleUiConfig(mode, {
-    allowCatch: isWild,
-    allowFlee: isWild,
-    enableContinuousSearch: isWild && b.wasSearching !== false
+    allowCatch: isWild && !b.uncatchable,
+    allowFlee: isWild && !b.cannotEscape,
+    enableContinuousSearch: isWild && b.wasSearching !== false && !b.isGauntlet
   });
 }
 

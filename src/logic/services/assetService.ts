@@ -309,8 +309,11 @@ export function getAssetUrl(
     );
   }
 
-  // If it's already a full URL or data URI, return it directly
-  if (typeof rawId === 'string' && (rawId.startsWith('http') || rawId.startsWith('data:'))) {
+  // If it's already a full URL, data URI, or test_aventura path, return it directly
+  if (
+    typeof rawId === 'string' &&
+    (rawId.startsWith('http') || rawId.startsWith('data:') || rawId.startsWith('/test aventura/'))
+  ) {
     return rawId;
   }
 

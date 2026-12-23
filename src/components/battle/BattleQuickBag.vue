@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 
+import PVIcon from '@/components/common/PVIcon.vue';
 import PVTooltip from '@/components/common/PVTooltip.vue';
 import { requireItemId, getItemById, type ItemId } from '@/data/inventory/items';
 import { isValidTarget } from '@/logic/items/itemEffects';
@@ -167,7 +168,7 @@ const getTierColor = (t?: string): string => {
       </div>
 
       <div v-if="battleItems.length === 0" class="empty-bag-overlay">
-        <span class="emoji empty-icon">🎒</span>
+        <PVIcon name="bag" :size="32" class="empty-icon" />
         <span class="empty-text">SIN OBJETOS</span>
       </div>
     </div>

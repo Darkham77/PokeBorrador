@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, computed } from 'vue';
 
+import PVIcon from '@/components/common/PVIcon.vue';
 import {
   type PokemonMoveId,
   isPokemonMoveId,
@@ -86,10 +87,11 @@ function removeMove(slotIndex: number): void {
         >
           <button
             id="pokemon-move-picker-btn-1"
+            aria-label="Ataques al azar"
             class="btn-magic-fill btn-random-fill"
             @click.stop="$emit('randomFill')"
           >
-            <span class="emoji">🎲</span>
+            <PVIcon name="dice" :size="16" />
           </button>
         </PVTooltip>
       </div>

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import PVHUDButton from '@/components/common/PVHUDButton.vue';
+import PVIcon from '@/components/common/PVIcon.vue';
 import { useNavigationState } from '@/composables/navigation/useNavigationState';
 
 withDefaults(
@@ -43,7 +44,7 @@ const {
       @click.stop="toggleGroupMenu('POKEMON')"
     >
       <template #icon>
-        <span class="emoji">⚡</span>
+        <PVIcon name="bolt" :size="16" />
       </template>
       POKÉMON
     </PVHUDButton>
@@ -64,7 +65,7 @@ const {
             uiStore.openHudGroup = null;
           "
         >
-          <span class="emoji">⚡</span>
+          <PVIcon name="bolt" :size="16" />
           <span class="nav-item-label">EQUIPO</span>
         </button>
         <button
@@ -76,7 +77,7 @@ const {
             uiStore.openHudGroup = null;
           "
         >
-          <span class="emoji">📦</span>
+          <PVIcon name="box" :size="16" />
           <span class="nav-item-label">CAJA PC</span>
         </button>
         <button
@@ -88,7 +89,7 @@ const {
             uiStore.openHudGroup = null;
           "
         >
-          <span class="emoji">📖</span>
+          <PVIcon name="pokedex" :size="16" />
           <span class="nav-item-label">POKÉDEX</span>
         </button>
       </div>

@@ -9,6 +9,7 @@
 
 import { computed } from 'vue';
 
+import PVIcon from '@/components/common/PVIcon.vue';
 import { useDebugStore } from '@/stores/debug';
 
 import type { DebugPresetOption } from './debugControlTypes.ts';
@@ -116,7 +117,7 @@ const activeOverridesSummary = computed(() => {
         <PVTooltip
           title="Configura las probabilidades numéricas de cada evento del mapa y minijuego de captura."
         >
-          <span class="emoji info-badge">ℹ️</span>
+          <PVIcon name="info" :size="16" class="info-badge" />
         </PVTooltip>
       </div>
 
@@ -224,7 +225,7 @@ const activeOverridesSummary = computed(() => {
         class="full-btn reset-all-btn"
         @click.stop="debugStore.resetSpawnDefaults()"
       >
-        <span class="emoji">🔄</span> RESTAURAR TODOS LOS VALORES POR DEFECTO
+        <PVIcon name="refresh" :size="16" /> RESTAURAR TODOS LOS VALORES POR DEFECTO
       </button>
 
       <div class="debug-info-box">

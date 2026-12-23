@@ -2,6 +2,7 @@
 import { gsap } from 'gsap';
 import { onMounted, reactive } from 'vue';
 
+import PVIcon from '@/components/common/PVIcon.vue';
 import PVTooltip from '@/components/common/PVTooltip.vue';
 import GymCard from '@/components/gyms/GymCard.vue';
 import type { GymId, Gym } from '@/data/world/gyms';
@@ -55,18 +56,18 @@ const handleBadgeLeave = (e: MouseEvent): void => {
         KANTO
       </button>
       <button id="gyms-view-btn-johto-pr-ximamente" class="region-tab locked" disabled>
-        <span class="emoji lock-icon">🔒</span>
+        <PVIcon name="lock" :size="16" class="lock-icon" />
         JOHTO (PRÓXIMAMENTE)
       </button>
       <button id="gyms-view-btn-hoenn-pr-ximamente" class="region-tab locked" disabled>
-        <span class="emoji lock-icon">🔒</span>
+        <PVIcon name="lock" :size="16" class="lock-icon" />
         HOENN (PRÓXIMAMENTE)
       </button>
     </div>
 
     <div class="pv-gyms-header">
       <div class="header-left">
-        <h1 class="view-title"><span class="emoji">🏆</span> LÍDERES DE GIMNASIO</h1>
+        <h1 class="view-title"><PVIcon name="trophy" :size="16" /> LÍDERES DE GIMNASIO</h1>
         <p class="view-desc">
           Derrota a los 8 líderes de Kanto para acceder a la Liga Pokémon. Cada líder otorga una
           medalla única y una MT especial.

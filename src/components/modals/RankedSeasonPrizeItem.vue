@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 
+import PVIcon from '@/components/common/PVIcon.vue';
+
 interface Props {
   prize: Record<string, unknown>;
 }
@@ -19,11 +21,11 @@ const prizeType = computed(() => String(props.prize.type || ''));
   <div class="reward-prize-item">
     <!-- Pokémon Prize -->
     <template v-if="prizeType === 'pokemon'">
-      <span class="emoji prize-icon">🐣</span>
+      <PVIcon name="egg" :size="16" class="prize-icon" />
       <div class="prize-info">
         <span class="prize-title">
           {{ String(prize.species || '').toUpperCase() }}
-          <template v-if="prize.shiny"> <span class="emoji">✨</span> SHINY </template>
+          <template v-if="prize.shiny"> <PVIcon name="shiny" :size="16" /> SHINY </template>
         </span>
         <span class="prize-sub">Nivel {{ prize.level }} • Genética Competitiva</span>
       </div>
@@ -40,7 +42,7 @@ const prizeType = computed(() => String(props.prize.type || ''));
 
     <!-- Battle Coins Prize -->
     <template v-else-if="prizeType === 'bc' || prizeType === 'battle_coins'">
-      <span class="emoji prize-icon">🪙</span>
+      <PVIcon name="money" :size="16" class="prize-icon" />
       <div class="prize-info">
         <span class="prize-title"
           >{{ prize.amount }} Battle Coins ({{ prize.amount }} Monedas de Batalla)</span
@@ -51,7 +53,7 @@ const prizeType = computed(() => String(props.prize.type || ''));
 
     <!-- Ranked Medal Prize -->
     <template v-else-if="prizeType === 'ranked_medal'">
-      <span class="emoji prize-icon">🎖️</span>
+      <PVIcon name="crown" :size="16" class="prize-icon" />
       <div class="prize-info">
         <span class="prize-title"
           >Medalla {{ formatTierName(prize.tier) }} (Medalla de Temporada {{ prize.season }})</span
@@ -62,7 +64,7 @@ const prizeType = computed(() => String(props.prize.type || ''));
 
     <!-- Generic fallback -->
     <template v-else>
-      <span class="emoji prize-icon">🎁</span>
+      <PVIcon name="gift" :size="16" class="prize-icon" />
       <div class="prize-info">
         <span class="prize-title">Premio Especial</span>
         <span class="prize-sub">{{ JSON.stringify(prize) }}</span>

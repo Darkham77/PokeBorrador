@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import PVIcon from '@/components/common/PVIcon.vue';
+
 import type { CombatLocationType } from './useDebugTrainers.ts';
 
 interface MapItem {
@@ -42,7 +44,7 @@ const emit = defineEmits<(e: 'startCombat') => void>();
           :class="{ active: combatLocationType === 'map' }"
           @click.stop="combatLocationType = 'map'"
         >
-          <span class="emoji">🗺️</span> RUTA / MAPA
+          <PVIcon name="map" :size="16" /> RUTA / MAPA
         </button>
         <button
           id="debug-trainer-battle-launcher-btn-gimnasio"
@@ -50,7 +52,7 @@ const emit = defineEmits<(e: 'startCombat') => void>();
           :class="{ active: combatLocationType === 'gym' }"
           @click.stop="combatLocationType = 'gym'"
         >
-          <span class="emoji">🏆</span> GIMNASIO
+          <PVIcon name="trophy" :size="16" /> GIMNASIO
         </button>
       </div>
     </div>
@@ -111,7 +113,7 @@ const emit = defineEmits<(e: 'startCombat') => void>();
         style="width: 100%; height: 34px; font-weight: bold"
         @click.stop="emit('startCombat')"
       >
-        <span class="emoji">⚔️</span> INICIAR COMBATE
+        <PVIcon name="battle" :size="16" /> INICIAR COMBATE
       </button>
     </div>
   </div>

@@ -2,6 +2,7 @@
 import { computed } from 'vue';
 
 import BaseModal from '@/components/common/BaseModal.vue';
+import PVIcon from '@/components/common/PVIcon.vue';
 import { getItemById } from '@/data/inventory/items';
 import { isItemUsableOutsideCombat } from '@/stores/inventory/inventory';
 import type { Item } from '@/stores/inventory/inventory';
@@ -65,25 +66,27 @@ const handleSelect = (actionType: ItemMenuAction): void => {
         class="menu-btn vicio-primary"
         @click.stop="handleSelect('use')"
       >
-        <span class="emoji icon">✨</span> USAR / EQUIPAR
+        <PVIcon name="shiny" :size="16" class="icon" /> USAR / EQUIPAR
       </button>
       <button
         v-else-if="!battleMode && isItemUsableOrEquippable"
         class="menu-btn vicio-primary"
         @click.stop="handleSelect('use')"
       >
-        <template v-if="isItemHeld"> <span class="emoji icon">🎒</span> EQUIPAR </template>
-        <template v-else> <span class="emoji icon">✨</span> USAR </template>
+        <template v-if="isItemHeld">
+          <PVIcon name="bag" :size="16" class="icon" /> EQUIPAR
+        </template>
+        <template v-else> <PVIcon name="shiny" :size="16" class="icon" /> USAR </template>
       </button>
       <button v-if="!battleMode" class="menu-btn vicio-warning" @click.stop="handleSelect('sell')">
-        <span class="emoji icon">💰</span> VENDER
+        <PVIcon name="money" :size="16" class="icon" /> VENDER
       </button>
       <button
         v-if="!battleMode"
         class="menu-btn vicio-danger"
         @click.stop="handleSelect('release')"
       >
-        <span class="emoji icon">🗑️</span> TIRAR
+        <PVIcon name="trash" :size="16" class="icon" /> TIRAR
       </button>
     </div>
   </BaseModal>

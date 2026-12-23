@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 
+import PVIcon from '@/components/common/PVIcon.vue';
+
 import type { EvolutionStep } from './evolutionTypes';
 
 const props = withDefaults(
@@ -46,7 +48,7 @@ const isProgressing = computed(() => props.step === 'intro' || props.step === 'f
     <!-- Botón de cancelar evolución premium respetando el estándar -->
     <div v-if="isProgressing && isCancelable" class="cancel-container">
       <button id="btn-evolution-cancel" class="btn-vicio-secondary" @click.stop="emit('cancel')">
-        <span class="emoji">❌</span> CANCELAR EVOLUCIÓN
+        <PVIcon name="error" :size="16" /> CANCELAR EVOLUCIÓN
       </button>
     </div>
   </div>

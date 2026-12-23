@@ -2,6 +2,7 @@
 import { ref, computed } from 'vue';
 
 import BaseModal from '@/components/common/BaseModal.vue';
+import PVIcon from '@/components/common/PVIcon.vue';
 import { requirePokemonSpeciesId } from '@/data/pokemon/pokedex';
 import type { AutoEnrollCandidateCategory } from '@/logic/events/eventAutoEnrollHelper';
 import { getAssetUrl, ASSET_TYPES } from '@/logic/services/assetService';
@@ -102,7 +103,7 @@ const handleConfirm = async (): Promise<void> => {
             width="32"
             height="32"
           />
-          <span v-if="pokemon.isShiny" class="shiny-sparkle emoji">✨</span>
+          <PVIcon v-if="pokemon.isShiny" name="shiny" :size="16" class="shiny-sparkle" />
         </div>
         <div class="pokemon-meta">
           <span class="pokemon-name pixelated">{{ pokemon.name }}</span>
@@ -176,7 +177,7 @@ const handleConfirm = async (): Promise<void> => {
           :disabled="isSubmitting"
           @click="handleConfirm"
         >
-          <span class="emoji">🏆</span>
+          <PVIcon name="trophy" :size="16" />
           {{ selectedCandidate?.isFirstEntry ? 'INSCRIBIR POKÉMON' : 'ACTUALIZAR RÉCORD' }}
         </button>
 

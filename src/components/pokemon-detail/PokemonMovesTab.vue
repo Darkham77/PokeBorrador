@@ -3,6 +3,7 @@ import { ref } from 'vue';
 
 import BattleMovesGrid from '@/components/battle/BattleMovesGrid.vue';
 import MoveTooltip from '@/components/battle/MoveTooltip.vue';
+import PVIcon from '@/components/common/PVIcon.vue';
 import PVTooltip from '@/components/common/PVTooltip.vue';
 import PokemonTypeTag from '@/components/shared/PokemonTypeTag.vue';
 import { useWindowListener } from '@/composables/ui/useWindowListener';
@@ -94,9 +95,9 @@ function handleReorder(fromIndex: number, toIndex: number): void {
               <PokemonTypeTag :type="m.type || 'normal'" :size="isSmallScreen ? 'ssm' : 'sm'" />
             </div>
             <div class="grid-cell move-cat pixelated">
-              <span class="emoji">{{
-                m.cat === 'physical' ? '⚔️' : m.cat === 'special' ? '✨' : '🔮'
-              }}</span>
+              <PVIcon v-if="m.cat === 'physical'" name="battle" :size="16" />
+              <PVIcon v-else-if="m.cat === 'special'" name="shiny" :size="16" />
+              <PVIcon name="psychic" :size="16" v-else />
               {{ m.cat === 'physical' ? 'FÍSICO' : m.cat === 'special' ? 'ESPECIAL' : 'ESTADO' }}
             </div>
             <div class="grid-cell move-power pixelated">

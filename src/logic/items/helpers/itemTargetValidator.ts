@@ -14,6 +14,7 @@ import type { Pokemon } from '@/types/pokemon/pokemon';
 import { getItemById, requireItemId, type ItemId } from '../../../data/inventory/items.ts';
 import { handleStone } from '../itemEffectHandlers.ts';
 import { canHeal, canClearStatus, canRevive, canFullRestore, canRestorePP } from '../itemMath.ts';
+import { isHmItemId } from './hmItems.ts';
 import { getDynamicItemEffect } from './itemEffectsHelpers.ts';
 
 const EVOLUTION_STONES = [
@@ -143,8 +144,9 @@ function validateTmOrHeldTarget(
 export const isValidTarget = (itemId: ItemId | (string & {}), pokemon: Pokemon): boolean => {
   if (!pokemon) return false;
   const resolvedId = requireItemId(itemId);
-  const isTM = resolvedId.startsWith('tm') || resolvedId.startsWith('mt');
-  const itemExists = verifyItemExists(resolvedId, isTM, itemId);
+  const isTmOrHm =
+    resolvedId.startsWith('tm') || resolvedId.startsWith('mt') || isHmItemId(resolvedId);
+  const itemExists = verifyItemExists(resolvedId, isTmOrHm, itemId);
 
   const staticValidator = STATIC_TARGET_VALIDATORS[resolvedId];
   if (staticValidator) return staticValidator(pokemon);
@@ -155,5 +157,5 @@ export const isValidTarget = (itemId: ItemId | (string & {}), pokemon: Pokemon):
   const evResult = validateEvTarget(resolvedId, pokemon);
   if (evResult !== null) return evResult;
 
-  return validateTmOrHeldTarget(resolvedId, pokemon, { isTM, itemExists });
+  return validateTmOrHeldTarget(resolvedId, pokemon, { isTM: isTmOrHm, itemExists });
 };

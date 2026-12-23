@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 
+import PVIcon from '@/components/common/PVIcon.vue';
 import type { RankedPodiumWinner } from '@/types/battle/pvp';
 
 const props = defineProps<{
@@ -22,7 +23,7 @@ const extendedWinners = computed(() => props.podiumWinners.slice(PODIUM_PODESTAL
     </div>
 
     <div v-else-if="podiumWinners.length === 0" class="podium-empty-card">
-      <span class="podium-empty-icon emoji">👑</span>
+      <PVIcon name="crown" :size="32" class="podium-empty-icon" />
       <h4 class="podium-empty-title">SALÓN DE LA FAMA EN DISPUTA</h4>
       <p class="podium-empty-desc">
         La temporada actual sigue en curso. Al finalizar el mes, los mejores 10 entrenadores del
@@ -44,7 +45,7 @@ const extendedWinners = computed(() => props.podiumWinners.slice(PODIUM_PODESTAL
 
         <!-- 1ST PLACE -->
         <div v-if="podiumWinners[0]" class="podium-step step-first">
-          <span class="podium-crown emoji">👑</span>
+          <PVIcon name="crown" :size="16" class="podium-crown" />
           <span class="podium-player-name">{{ podiumWinners[0].username }}</span>
           <span class="podium-elo">{{ podiumWinners[0].elo }} LP</span>
           <div class="pedestal pedestal-first">

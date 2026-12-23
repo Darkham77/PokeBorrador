@@ -1,9 +1,9 @@
 import { ASSET_TYPES, getAssetUrl } from '@/logic/services/assetService';
 
-export const PLAYER_MOTION_MODES = ['walk', 'bike', 'surf', 'fly'] as const;
+const PLAYER_MOTION_MODES = ['walk', 'bike', 'surf', 'fly'] as const;
 export type PlayerMotionMode = (typeof PLAYER_MOTION_MODES)[number];
 
-export const SPRITE_FACING_DIRECTIONS = ['down', 'up', 'left', 'right'] as const;
+const SPRITE_FACING_DIRECTIONS = ['down', 'up', 'left', 'right'] as const;
 export type SpriteFacingDirection = (typeof SPRITE_FACING_DIRECTIONS)[number];
 
 export interface ResolvedTrainerSpriteStyle {
@@ -21,17 +21,6 @@ const DIRECTION_INDEX: Readonly<Record<SpriteFacingDirection, number>> = {
   left: 2,
   right: 3
 };
-
-const MOTION_SPEED_TILES_PER_SEC: Readonly<Record<PlayerMotionMode, number>> = {
-  walk: 7.5,
-  bike: 14,
-  surf: 11,
-  fly: 28
-};
-
-export function getMotionSpeedTilesPerSec(mode: PlayerMotionMode): number {
-  return MOTION_SPEED_TILES_PER_SEC[mode];
-}
 
 export function resolveFacingFromDelta(dx: number, dy: number): SpriteFacingDirection {
   if (Math.abs(dy) >= Math.abs(dx)) {
@@ -63,13 +52,17 @@ export function resolveTrainerSpriteStyle(
   const url = getAssetUrl(ASSET_TYPES.WORLD_KANTO, `${skinKey}/${sheetKind}`);
   const dirIdx = DIRECTION_INDEX[facing];
 
+  const MOUNT_FRAME_SIZE_PX = 64;
+  const WALK_FRAME_SIZE_PX = 48;
+
   if (sheetKind === 'surf') {
+    // spanish-ok
     return {
-      width: '64px',
-      height: '64px',
+      width: `${MOUNT_FRAME_SIZE_PX}px`,
+      height: `${MOUNT_FRAME_SIZE_PX}px`,
       backgroundImage: `url('${url}')`,
-      backgroundSize: '256px 64px',
-      backgroundPosition: `${-dirIdx * 64}px 0px`,
+      backgroundSize: `${MOUNT_FRAME_SIZE_PX * 4}px ${MOUNT_FRAME_SIZE_PX}px`,
+      backgroundPosition: `${-dirIdx * MOUNT_FRAME_SIZE_PX}px 0px`,
       transform: mode === 'fly' ? 'scale(1.18) translateY(-10px)' : 'scale(1)'
     };
   }
@@ -77,22 +70,22 @@ export function resolveTrainerSpriteStyle(
   if (sheetKind === 'bike') {
     const col = isMoving ? stepCol : 1;
     return {
-      width: '64px',
-      height: '64px',
+      width: `${MOUNT_FRAME_SIZE_PX}px`,
+      height: `${MOUNT_FRAME_SIZE_PX}px`,
       backgroundImage: `url('${url}')`,
       backgroundSize: '192px 256px',
-      backgroundPosition: `${-col * 64}px ${-dirIdx * 64}px`,
+      backgroundPosition: `${-col * MOUNT_FRAME_SIZE_PX}px ${-dirIdx * MOUNT_FRAME_SIZE_PX}px`,
       transform: 'scale(1)'
     };
   }
 
   const col = isMoving ? stepCol : 1;
   return {
-    width: '48px',
-    height: '48px',
+    width: `${WALK_FRAME_SIZE_PX}px`,
+    height: `${WALK_FRAME_SIZE_PX}px`,
     backgroundImage: `url('${url}')`,
     backgroundSize: '144px 192px',
-    backgroundPosition: `${-col * 48}px ${-dirIdx * 48}px`,
+    backgroundPosition: `${-col * WALK_FRAME_SIZE_PX}px ${-dirIdx * WALK_FRAME_SIZE_PX}px`,
     transform: 'scale(1)'
   };
 }

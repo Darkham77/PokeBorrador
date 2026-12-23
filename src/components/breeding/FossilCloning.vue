@@ -3,6 +3,7 @@ import { gsap } from 'gsap';
 import { ref, computed, watch } from 'vue';
 
 import EggSprite from '@/components/common/EggSprite.vue';
+import PVIcon from '@/components/common/PVIcon.vue';
 import { getItemName, type ItemId } from '@/data/inventory/items';
 import type { PokemonSpeciesId } from '@/data/pokemon/pokedex';
 import { calculateCloningCost, calculateCloningShinyChance } from '@/logic/minigames/minigameMath';
@@ -311,7 +312,7 @@ watch(extraSacrifices, () => {
         <!-- Action Button -->
         <div class="action-wrapper">
           <div v-if="showFailureTooltip" class="failure-tooltip font-pixel">
-            <span class="emoji">⚠️</span> ¡EXTRACCIÓN FALLIDA! Recursos consumidos.
+            <PVIcon name="warning" :size="16" /> ¡EXTRACCIÓN FALLIDA! Recursos consumidos.
           </div>
           <button
             id="fossil-cloning-btn-clone"
@@ -320,12 +321,12 @@ watch(extraSacrifices, () => {
             @click="handleClone"
           >
             <span v-if="!hasEnoughFossils"
-              ><span class="emoji">❌</span> FÓSILES INSUFICIENTES</span
+              ><PVIcon name="error" :size="16" /> FÓSILES INSUFICIENTES</span
             >
             <span v-else-if="!hasEnoughMoney"
-              ><span class="emoji">💰</span> DINERO INSUFICIENTE</span
+              ><PVIcon name="money" :size="16" /> DINERO INSUFICIENTE</span
             >
-            <span v-else><span class="emoji">🧬</span> INICIAR CLONACIÓN GENÉTICA</span>
+            <span v-else><PVIcon name="genetics" :size="16" /> INICIAR CLONACIÓN GENÉTICA</span>
           </button>
         </div>
       </div>

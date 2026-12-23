@@ -2,6 +2,7 @@
 import { useClipboard } from '@vueuse/core';
 import { computed, ref } from 'vue';
 
+import PVIcon from '@/components/common/PVIcon.vue';
 import { ARENA_JOIN_CODE_LENGTH } from '@/logic/constants/gameplay';
 import { formatRoomCode, isValidRoomCode } from '@/logic/pvp/pvpRoomCodeHelper';
 import { useLivePvPStore } from '@/stores/livePvP';
@@ -74,7 +75,7 @@ async function copyRoomCode(): Promise<void> {
     <!-- Rule Configuration Card -->
     <section class="rules-config-card">
       <div class="card-header">
-        <span class="header-icon"><span class="emoji">⚔️</span></span>
+        <span class="header-icon"><PVIcon name="battle" :size="16" /></span>
         <div class="header-text">
           <h3 class="panel-subtitle text-outline">REGLAS DEL DUELO</h3>
           <p class="panel-desc">Formato y límite de nivel para salas personalizadas</p>
@@ -92,7 +93,7 @@ async function copyRoomCode(): Promise<void> {
               :class="{ active: selectedFormat === '3v3' }"
               @click="selectedFormat = '3v3'"
             >
-              <span class="pill-icon"><span class="emoji">⚡</span></span>
+              <span class="pill-icon"><PVIcon name="bolt" :size="16" /></span>
               <span>3 vs 3 (Singles)</span>
             </button>
             <button
@@ -118,7 +119,7 @@ async function copyRoomCode(): Promise<void> {
               :class="{ active: selectedLevelRule === 'flat50' }"
               @click="selectedLevelRule === 'flat50'"
             >
-              <span class="pill-icon"><span class="emoji">⚖️</span></span>
+              <span class="pill-icon"><PVIcon name="scale" :size="16" /></span>
               <span>Nivel 50 Igualado</span>
             </button>
             <button
@@ -165,13 +166,13 @@ async function copyRoomCode(): Promise<void> {
               class="copy-btn"
               @click="copyRoomCode"
             >
-              <span class="emoji">📋</span> COPIAR
+              <PVIcon name="clipboard" :size="16" /> COPIAR
             </button>
           </div>
         </div>
 
         <div class="waiting-indicator">
-          <span class="spinner-emoji"><span class="emoji">⏳</span></span>
+          <span class="spinner-emoji"><PVIcon name="hourglass" :size="16" /></span>
           <span>Esperando a que el rival ingrese el código para iniciar...</span>
         </div>
 
@@ -190,7 +191,7 @@ async function copyRoomCode(): Promise<void> {
         <div class="action-box create-box">
           <div class="box-top">
             <div class="box-icon-title">
-              <span class="box-icon"><span class="emoji">🎲</span></span>
+              <span class="box-icon"><PVIcon name="dice" :size="16" /></span>
               <h4 class="text-outline">CREAR SALA</h4>
             </div>
             <p class="box-desc">
@@ -205,7 +206,7 @@ async function copyRoomCode(): Promise<void> {
             :disabled="isCreating"
             @click="handleCreateRoom"
           >
-            <span class="emoji icon">✨</span>
+            <PVIcon name="shiny" :size="16" class="icon" />
             {{ isCreating ? 'CREANDO...' : 'CREAR SALA' }}
           </button>
         </div>

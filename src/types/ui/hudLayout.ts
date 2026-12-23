@@ -74,7 +74,7 @@ export const DEFAULT_KEYBINDS: Readonly<Record<KeybindActionId, string>> = {
   menu: 'm'
 };
 
-export function createDefaultWidgetConfig(): HudWidgetConfig {
+function createDefaultWidgetConfig(): HudWidgetConfig {
   return {
     xPct: null,
     yPct: null,

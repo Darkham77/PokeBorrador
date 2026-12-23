@@ -6,6 +6,7 @@ import {
 } from '@francogp/auditor/modals';
 import { computed, onBeforeUnmount } from 'vue';
 
+import PVIcon from '@/components/common/PVIcon.vue';
 import { useModalStore } from '@/stores/modals';
 
 defineProps<{
@@ -83,7 +84,7 @@ onBeforeUnmount(() => {
       </p>
       <ul class="illegal-list">
         <li v-for="(issue, i) in issues" :key="i" class="illegal-item">
-          <span class="emoji">❌</span> {{ issue }}
+          <PVIcon name="error" :size="16" /> {{ issue }}
         </li>
       </ul>
       <div class="modal-footer">

@@ -17,6 +17,7 @@ const FAIL_GRID_OPACITY = 0.5 as const;
 const DUST_PARTICLES_COUNT = 6 as const;
 const DUST_DURATION_VARIANCE_SEC = 0.3 as const;
 import BaseModal from '@/components/common/BaseModal.vue';
+import PVIcon from '@/components/common/PVIcon.vue';
 import { getAssetUrl, ASSET_TYPES } from '@/logic/services/assetService';
 import type { Pokemon } from '@/types/pokemon/pokemon';
 
@@ -304,7 +305,7 @@ const handleCloseModal = (): void => {
     max-width="420px"
     @close="handleCloseModal"
   >
-    <template #header-icon> <span class="emoji">⛏️</span>&nbsp; </template>
+    <template #header-icon> <PVIcon name="fossil" :size="16" />&nbsp; </template>
     <div class="archaeology-container" :class="{ fail: isFailed }">
       <div class="archaeology-header">
         <p>Encontrá el fósil de <span>{{ totalFossilParts }} piezas</span> oculto en las rocas.</p>
@@ -356,8 +357,18 @@ const handleCloseModal = (): void => {
               width="32"
               height="32"
             />
-            <span v-else-if="tile.clue === 'HOT'" class="emoji clue-tag hot">🔥</span>
-            <span v-else-if="tile.clue === 'COLD'" class="emoji clue-tag cold">❄️</span>
+            <PVIcon
+              v-else-if="tile.clue === 'HOT'"
+              name="type_fire"
+              :size="16"
+              class="clue-tag hot"
+            />
+            <PVIcon
+              v-else-if="tile.clue === 'COLD'"
+              name="type_ice"
+              :size="16"
+              class="clue-tag cold"
+            />
           </template>
           <template v-else>
             <div class="rock-texture" />

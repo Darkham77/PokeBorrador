@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 
+import PVIcon from '@/components/common/PVIcon.vue';
 import type { PokemonSpeciesId } from '@/data/pokemon/pokedex';
 import { resolveTrophyDisplayName } from '@/logic/events/eventEngine';
 import { useEventStore } from '@/stores/events';
@@ -37,7 +38,7 @@ const trophyList = computed(() => {
 <template>
   <div class="summary-trophies-section">
     <div class="summary-trophies-header pixelated">
-      <span class="emoji">🏆</span>
+      <PVIcon name="trophy" :size="16" />
       <span class="trophies-header-title">HISTORIAL DE COMPETENCIAS</span>
       <span v-if="hasTrophies" class="trophies-count-tag pixelated">
         {{ trophyCount }}

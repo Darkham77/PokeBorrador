@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PVIcon from '@/components/common/PVIcon.vue';
 import PokemonTypeTag from '@/components/shared/PokemonTypeTag.vue';
 import type { PokemonType } from '@/data/battle/types';
 import type { SeasonalThemeConfig } from '@/data/system/rankedData';
@@ -60,18 +61,20 @@ const getPokemonRewardSprite = (species: string, isShiny: boolean = false): stri
       </p>
 
       <div class="tournament-badges-row">
-        <span class="rule-badge text-outline"> <span class="emoji">⚔️</span> 6 vs 6 (Single) </span>
+        <span class="rule-badge text-outline">
+          <PVIcon name="battle" :size="16" /> 6 vs 6 (Single)
+        </span>
         <span class="rule-badge text-outline">
           <span class="emoji">⭐</span> Nivel Máx: {{ levelCap }}
         </span>
         <span v-if="currentTheme.isLittleCup" class="rule-badge special-rule text-outline">
-          <span class="emoji">🐣</span> Little Cup
+          <PVIcon name="egg" :size="16" /> Little Cup
         </span>
         <span v-if="currentTheme.requiresMonotype" class="rule-badge special-rule text-outline">
-          <span class="emoji">🧬</span> Monotipo
+          <PVIcon name="genetics" :size="16" /> Monotipo
         </span>
         <span v-if="currentTheme.requiresDualType" class="rule-badge special-rule text-outline">
-          <span class="emoji">⚡</span> Doble Tipo
+          <PVIcon name="bolt" :size="16" /> Doble Tipo
         </span>
 
         <!-- Allowed Types Badges -->
@@ -93,8 +96,8 @@ const getPokemonRewardSprite = (species: string, isShiny: boolean = false): stri
         <div class="reward-text-group">
           <span class="reward-tag text-outline">RECOMPENSA EXCLUSIVA MAESTRO</span>
           <span class="reward-name text-outline">
-            <span class="emoji">✨</span> {{ currentTheme.rewardPokemon.maestro.species }} SHINY
-            (IVs 31x4)
+            <PVIcon name="shiny" :size="16" />
+            {{ currentTheme.rewardPokemon.maestro.species }} SHINY (IVs 31x4)
           </span>
         </div>
       </div>

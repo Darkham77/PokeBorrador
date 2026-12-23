@@ -4,6 +4,7 @@ import { ref, computed, onMounted, watch } from 'vue';
 
 import BaseModal from '@/components/common/BaseModal.vue';
 import PVGenderBadge from '@/components/common/PVGenderBadge.vue';
+import PVIcon from '@/components/common/PVIcon.vue';
 import { getDaysUntilIdentityChange, canChangeIdentity } from '@/logic/player/identityCooldown';
 import { useAuthStore } from '@/stores/auth';
 import { useGameStore } from '@/stores/game';
@@ -207,7 +208,7 @@ const submitRename = async (): Promise<void> => {
         </div>
 
         <div v-if="!canRename" class="cooldown-notice">
-          <span class="emoji">⏳</span> Cooldown activo: Faltan
+          <PVIcon name="hourglass" :size="16" /> Cooldown activo: Faltan
           <span class="days-highlight">{{ daysUntilRename }} días</span>.
         </div>
       </div>

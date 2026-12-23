@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PVIcon from '@/components/common/PVIcon.vue';
 import type { Move } from '@/types/pokemon/pokemon';
 
 defineProps<{
@@ -11,10 +12,10 @@ defineProps<{
   <div class="detail-item">
     <span class="d-label pixelated">CAT:</span>
     <span class="d-val pixelated">
-      <span class="cat-full"
-        ><span class="emoji">{{
-          moveData?.cat === 'physical' ? '⚔️' : moveData?.cat === 'special' ? '✨' : '🔮'
-        }}</span>
+      <span class="cat-full">
+        <PVIcon v-if="moveData?.cat === 'physical'" name="battle" :size="16" />
+        <PVIcon v-else-if="moveData?.cat === 'special'" name="shiny" :size="16" />
+        <PVIcon v-else name="psychic" :size="16" />
         {{
           moveData?.cat === 'physical'
             ? 'Físico'
@@ -23,10 +24,10 @@ defineProps<{
               : 'Estado'
         }}</span
       >
-      <span class="cat-short"
-        ><span class="emoji">{{
-          moveData?.cat === 'physical' ? '⚔️' : moveData?.cat === 'special' ? '✨' : '🔮'
-        }}</span>
+      <span class="cat-short">
+        <PVIcon v-if="moveData?.cat === 'physical'" name="battle" :size="16" />
+        <PVIcon v-else-if="moveData?.cat === 'special'" name="shiny" :size="16" />
+        <PVIcon v-else name="psychic" :size="16" />
         {{
           moveData?.cat === 'physical' ? 'FIS' : moveData?.cat === 'special' ? 'ESP' : 'EST'
         }}</span

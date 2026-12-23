@@ -2,6 +2,7 @@
 import { gsap } from 'gsap';
 import { storeToRefs } from 'pinia';
 
+import PVIcon from '@/components/common/PVIcon.vue';
 import RewardPillsGroup from '@/components/shared/RewardPillsGroup.vue';
 import { parsePrize } from '@/composables/events/usePastEventAwards';
 import { resolveAwardCategory } from '@/logic/events/eventCompetitions';
@@ -100,7 +101,7 @@ const confirmDiscard = (awardId: string, eventName: string): void => {
   <div v-if="pendingAwards.length > 0" class="event-pending-awards-banner awards-box">
     <div class="box-inner">
       <h3 class="pixelated">
-        <span class="emoji">🎁</span> RECOMPENSAS PENDIENTES ({{ pendingAwards.length }})
+        <PVIcon name="gift" :size="16" /> RECOMPENSAS PENDIENTES ({{ pendingAwards.length }})
       </h3>
 
       <div class="awards-list">
@@ -119,7 +120,7 @@ const confirmDiscard = (awardId: string, eventName: string): void => {
                 {{ getCategoryBadge(award)?.name }}
               </span>
               <span v-if="!checkIfClaimable(award)" class="legacy-badge">
-                <span class="emoji">⚠️</span> ARCHIVADO / NO DISPONIBLE
+                <PVIcon name="warning" :size="16" /> ARCHIVADO / NO DISPONIBLE
               </span>
             </div>
 
@@ -137,7 +138,7 @@ const confirmDiscard = (awardId: string, eventName: string): void => {
               @mouseleave="onBtnHover($event, false)"
               @click.stop="eventStore.claimAward(award.id)"
             >
-              <span class="emoji">🎁</span>
+              <PVIcon name="gift" :size="16" />
               RECLAMAR PREMIO
             </button>
             <button
@@ -148,7 +149,7 @@ const confirmDiscard = (awardId: string, eventName: string): void => {
               @mouseleave="onDiscardHover($event, false)"
               @click.stop="confirmDiscard(award.id, getAwardFullDisplayName(award))"
             >
-              <span class="emoji">🗑️</span>
+              <PVIcon name="trash" :size="16" />
               DESCARTAR
             </button>
           </div>

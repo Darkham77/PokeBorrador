@@ -16,6 +16,10 @@ World Exploration & Map Integration Team.
 
 - [`adventure.ts`](./adventure.ts): Kanto-only node, gate, baked world, and read-only `AdventurePlayerPort` contracts.
 
+## Work Guidance
+
+- Keep all world domain contracts pure, strict English unions, and free of runtime logic.
+
 ## Verification
 
 - `npm run auditor`

@@ -10,8 +10,8 @@ Frontend Developers / Systems Engineers.
 
 - Follow standard repository modularity guidelines.
 
-## Key Files
-
+- [`useCroquisProductionAdapter.ts`](./useCroquisProductionAdapter.ts): Module implementation.
+- [`useProductionAdventureAdapter.ts`](./useProductionAdventureAdapter.ts): Module implementation.
 - `adventureEventHelpers.ts`: Module implementation.
 - `useAdventureCamera.ts`: Module implementation.
 - `useAdventureEvents.ts`: Module implementation.

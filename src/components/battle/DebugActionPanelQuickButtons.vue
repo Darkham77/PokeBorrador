@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PVIcon from '@/components/common/PVIcon.vue';
 import { useBattleStore } from '@/stores/battle/battle';
 
 const battleStore = useBattleStore();
@@ -71,7 +72,7 @@ const drainPP = (): void => {
     </div>
     <div class="debug-row">
       <button id="battle-debug-exp-btn" class="debug-btn exp-btn" @click.stop="addExpForNextLevel">
-        <span class="emoji">⚡</span> EXP AL SIGUIENTE NIVEL
+        <PVIcon name="bolt" :size="16" /> EXP AL SIGUIENTE NIVEL
       </button>
     </div>
     <div class="debug-row">

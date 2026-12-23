@@ -164,6 +164,9 @@ Poké Vicio implements the canonical Kanto progression with smooth 10-level incr
 | **7** | **Volcano Badge** (Volcán)   | Blaine     | Cinnabar Island (`cinnabar_island`) |           **Lv 90**            |
 | **8** | **Earth Badge** (Tierra)     | Giovanni   | Viridian City (`viridian_city`)     |   **Lv 100** (Full Mastery)    |
 
+> [!NOTE]
+> **Poké Vicio Active Engine Design (Deliberate Deviation)**: Poké Vicio does **not** enforce a hard EXP level cap or `bankedExp`, and does **not** exempt Original Trainer (`OT`) or `metLevel` Pokémon. Every player Pokémon (`p1`) in PvE battles is evaluated by its **current level** against the badge cap `C`, with disobedience probability $\min(1, \max(0, (L - C) \times 0.10))$. When disobedience triggers (Gen V–IX style, 0 PP deducted, no move redirection), outcomes are distributed as `15%` fall asleep (degrading to loafing if already statused or sleep-immune), `15%` confusion self-hit (40 BP typeless physical via `battle.actions.getConfusionDamage(pokemon, 40)`), and `70%` passive loafing (`loaf_around`, `turned_away`, `wont_obey`, `pretended_not_to_notice`). Sleeping Pokémon using `snore`/`sleeptalk` that fail obedience emit the `stayed_asleep` message and skip the move. PvP and Ranked battles are 100% exempt. Implemented in `src/logic/pokemon/levelCapEngine.ts` and `src/logic/battle/engine/showdownObedienceHook.ts` (installed idempotently at `BeforeMove` priority `0` inside `createShowdownBattle`).
+
 ---
 
 ## 3. 🧮 Algorithmic Architecture & Mathematical Foundations

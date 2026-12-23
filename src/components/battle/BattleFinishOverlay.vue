@@ -29,6 +29,7 @@ const isKanto2DHuntFlow = computed(() => {
     !uiStore.useLegacyHud &&
     !battleStore.isPvP &&
     !battleStore.state?.isGym &&
+    !battleStore.state?.isGauntlet &&
     returnTab !== 'arena' &&
     returnTab !== 'home' &&
     returnTab !== 'gyms'
@@ -128,6 +129,9 @@ const encounterBtnText = computed(() => {
 });
 
 const exitButtonConfig = computed(() => {
+  if (battleStore.state?.isGauntlet) {
+    return { type: 'map', text: 'VOLVER A LA MAZMORRA', emoji: '⚔️' };
+  }
   const returnTab = battleStore.state?.returnTab;
   if (returnTab === 'arena' || battleStore.isPvP) {
     return { type: 'arena', text: 'VOLVER A LA ARENA', emoji: '⚔️' };
@@ -140,21 +144,23 @@ const exitButtonConfig = computed(() => {
   }
   return { type: 'map', text: 'VOLVER AL MAPA', emoji: '🗺️' };
 });
+const shouldShowFinishOverlay = computed(
+  () =>
+    !isKantoDefeatWhiteout.value &&
+    !(
+      isKanto2DHuntFlow.value &&
+      battleStore.isSearching &&
+      !battleStore.isReadyToExit &&
+      !isRewardsWait.value &&
+      !battleStore.state?.isTrainer &&
+      !battleStore.state?.over
+    )
+);
 </script>
 
 <template>
   <div
-    v-if="
-      !isKantoDefeatWhiteout &&
-      !(
-        isKanto2DHuntFlow &&
-        battleStore.isSearching &&
-        !battleStore.isReadyToExit &&
-        !isRewardsWait &&
-        !battleStore.state?.isTrainer &&
-        !battleStore.state?.over
-      )
-    "
+    v-if="shouldShowFinishOverlay"
     class="battle-finish-overlay"
     :class="{
       'is-search-mode': battleStore.isSearching,

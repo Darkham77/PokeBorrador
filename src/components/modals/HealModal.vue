@@ -3,6 +3,7 @@ import { gsap } from 'gsap';
 import { ref, computed, onMounted, onUnmounted, watch } from 'vue';
 
 import BaseModal from '@/components/common/BaseModal.vue';
+import PVIcon from '@/components/common/PVIcon.vue';
 import PVSpriteFX from '@/components/common/PVSpriteFX.vue';
 import { toPokemonType } from '@/data/battle/types';
 import { getPokemonTier } from '@/logic/pokemon/tierEngine';
@@ -413,7 +414,7 @@ onUnmounted(() => {
               <!-- Indicator for injured/PP-depleted Pokemon -->
               <Transition :css="false" @enter="onBadgeEnter">
                 <div v-if="slot.needsHeal" class="needs-heal-badge">
-                  <span class="emoji">🚑</span>
+                  <PVIcon name="potion" :size="16" />
                 </div>
               </Transition>
 
@@ -441,7 +442,7 @@ onUnmounted(() => {
             :key="'empty-' + i"
             class="slot empty"
           >
-            <div class="ball-icon emoji">🔴</div>
+            <PVIcon name="pokeball" :size="16" class="ball-icon" />
           </div>
         </div>
 

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PVIcon from '@/components/common/PVIcon.vue';
 /**
  * src/components/modals/spawns/RouteSpawnsWeatherModifiers.vue
  *
@@ -37,7 +38,7 @@ defineProps<{
       </div>
 
       <div v-if="modifiers.block?.length" class="modifier-group block">
-        <span class="group-label"><span class="emoji">🚫</span> BLOQUEADO:</span>
+        <span class="group-label"><PVIcon name="blocked" :size="16" /> BLOQUEADO:</span>
         <div class="tags-row">
           <PokemonTypeTag v-for="t in modifiers.block" :key="t" :type="t" size="ssm" />
         </div>

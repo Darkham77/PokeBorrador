@@ -2,6 +2,7 @@
 import { computed } from 'vue';
 
 import BaseModal from '@/components/common/BaseModal.vue';
+import PVIcon from '@/components/common/PVIcon.vue';
 import PVTooltip from '@/components/common/PVTooltip.vue';
 import PokemonTypePills from '@/components/shared/PokemonTypePills.vue';
 import { getNatureInfo } from '@/data/battle/natures';
@@ -233,7 +234,7 @@ const handleSellRocket = (): void => {
 
       <!-- Warning label for busy Pokémon -->
       <div v-if="busyInfo" class="busy-warning-banner">
-        <span class="emoji warning-icon">⚠️</span>
+        <PVIcon name="warning" :size="16" class="warning-icon" />
         <span class="warning-text">
           Este Pokémon está ocupado (<span class="emoji">{{ busyInfo.icon }}</span>
           {{ busyInfo.label }}). Las acciones de equipo, venta y liberación están bloqueadas.
@@ -326,7 +327,7 @@ const handleSellRocket = (): void => {
           class="menu-action-btn"
           @click.stop="handleUseItem"
         >
-          <span class="emoji">🎒</span> USAR OBJETO
+          <PVIcon name="bag" :size="16" /> USAR OBJETO
         </button>
         <button
           id="box-pokemon-menu-btn-quitar-objeto"
@@ -334,14 +335,14 @@ const handleSellRocket = (): void => {
           :disabled="!pokemon?.heldItem"
           @click.stop="handleUnequipItem"
         >
-          <span class="emoji">❌</span> QUITAR OBJETO
+          <PVIcon name="error" :size="16" /> QUITAR OBJETO
         </button>
         <button
           id="box-pokemon-menu-btn-mover-caja"
           class="menu-action-btn"
           @click.stop="handleMoveToBox"
         >
-          <span class="emoji">📦</span> MOVER CAJA
+          <PVIcon name="box" :size="16" /> MOVER CAJA
         </button>
         <button
           id="box-pokemon-menu-btn-liberar"
@@ -349,7 +350,7 @@ const handleSellRocket = (): void => {
           :disabled="isPokemonBusy(pokemon)"
           @click.stop="handleRelease"
         >
-          <span class="emoji">⚡</span> LIBERAR
+          <PVIcon name="bolt" :size="16" /> LIBERAR
         </button>
         <button
           v-if="isRocketMode"
@@ -358,7 +359,7 @@ const handleSellRocket = (): void => {
           :disabled="isPokemonBusy(pokemon)"
           @click.stop="handleSellRocket"
         >
-          <span class="emoji">💀</span> VENDER MERCADO NEGRO
+          <PVIcon name="skull" :size="16" /> VENDER MERCADO NEGRO
         </button>
       </div>
     </div>

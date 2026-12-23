@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import BoxPokemonCard from '@/components/box/BoxPokemonCard.vue';
+import PVIcon from '@/components/common/PVIcon.vue';
 import type { MarketListingType } from '@/logic/economy/market';
 import type { Pokemon } from '@/types/pokemon/pokemon';
 
@@ -54,7 +55,7 @@ const emit = defineEmits<{
             @click="emit('open-detail')"
           />
           <span class="card-click-hint">
-            <span class="emoji">🔍</span> Click para ver detalles
+            <PVIcon name="search" :size="16" /> Click para ver detalles
           </span>
         </div>
 

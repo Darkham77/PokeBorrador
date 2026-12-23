@@ -20,36 +20,28 @@ export interface DecodedKantoNavGrid {
   readonly cells: Uint8Array;
 }
 
-export function decodeNavGridBase64(
-  base64: string,
-  width: number,
-  height: number
-): DecodedKantoNavGrid {
-  const binary = atob(base64);
-  const cells = new Uint8Array(binary.length);
-  for (let i = 0; i < binary.length; i++) {
-    cells[i] = binary.charCodeAt(i);
-  }
-  return { width, height, cells };
-}
+const WATER_TILE_COST = 1.2;
+const ROAD_TILE_COST = 0.85;
+const TALL_GRASS_TILE_COST = 1.35;
+const LEDGE_TILE_COST = 1.2;
 
-export function isWaterTileCode(code: number): boolean {
+function isWaterTileCode(code: number): boolean {
   return code === KANTO_TILE_CODE.WATER || code === KANTO_TILE_CODE.DEEP_WATER;
 }
 
 function getTileCost(code: number, allowSurf: boolean): number {
   if (code === KANTO_TILE_CODE.SOLID) return Infinity;
-  if (isWaterTileCode(code)) return allowSurf ? 1.2 : Infinity;
-  if (code === KANTO_TILE_CODE.ROAD || code === KANTO_TILE_CODE.BRIDGE) return 0.85;
+  if (isWaterTileCode(code)) return allowSurf ? WATER_TILE_COST : Infinity;
+  if (code === KANTO_TILE_CODE.ROAD || code === KANTO_TILE_CODE.BRIDGE) return ROAD_TILE_COST;
   if (code === KANTO_TILE_CODE.GATE_PORTAL) return 1.0;
   if (code === KANTO_TILE_CODE.WALKABLE) return 1.0;
-  if (code === KANTO_TILE_CODE.TALL_GRASS) return 1.35;
+  if (code === KANTO_TILE_CODE.TALL_GRASS) return TALL_GRASS_TILE_COST;
   if (
     code === KANTO_TILE_CODE.LEDGE_SOUTH ||
     code === KANTO_TILE_CODE.LEDGE_EAST ||
     code === KANTO_TILE_CODE.LEDGE_WEST
   ) {
-    return 1.2;
+    return LEDGE_TILE_COST;
   }
   return Infinity;
 }
@@ -121,7 +113,7 @@ export function findKantoGridPath(
   goalRaw: BakedKantoWaypoint,
   allowSurf: boolean,
   maxExpanded = 18_000
-): BakedKantoWaypoint[] | null {
+): readonly BakedKantoWaypoint[] | null {
   const start = findNearestPassableTile(grid, startRaw.x, startRaw.y, allowSurf);
   const goal = findNearestPassableTile(grid, goalRaw.x, goalRaw.y, allowSurf);
   if (start.x === goal.x && start.y === goal.y) return [start];

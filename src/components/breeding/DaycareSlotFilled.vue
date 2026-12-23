@@ -3,6 +3,7 @@ import { gsap } from 'gsap';
 import { computed, ref, onUnmounted } from 'vue';
 
 import PVGenderBadge from '@/components/common/PVGenderBadge.vue';
+import PVIcon from '@/components/common/PVIcon.vue';
 import PVTooltip from '@/components/common/PVTooltip.vue';
 import { NATURE_DATA, isNatureId, getNatureInfo } from '@/data/battle/natures';
 import { getItemById } from '@/data/inventory/items';
@@ -242,7 +243,7 @@ const heldItemSprite = computed(() => {
           width="32"
           height="32"
         />
-        <span v-else class="emoji item-emoji-fallback">📦</span>
+        <PVIcon name="box" :size="16" class="item-emoji-fallback" v-else />
         {{ pokemon.heldItem }}
       </div>
       <div v-else class="item-badge none">SIN OBJETO</div>

@@ -3,6 +3,7 @@ import { gsap } from 'gsap';
 import { storeToRefs } from 'pinia';
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue';
 
+import PVIcon from '@/components/common/PVIcon.vue';
 import PVTooltip from '@/components/common/PVTooltip.vue';
 import EventCard from '@/components/modals/EventCard.vue';
 import PastEventsList from '@/components/modals/PastEventsList.vue';
@@ -308,7 +309,7 @@ onUnmounted(() => {
     <!-- HEADER BAR -->
     <div class="card-header-bar">
       <div class="title-wrap">
-        <span class="emoji">🏆</span>
+        <PVIcon name="trophy" :size="32" />
         <div class="title-text-group">
           <h2 class="card-title">EVENTOS MUNDIALES</h2>
           <span class="section-desc">Compite con entrenadores de todo el mundo</span>
@@ -351,7 +352,7 @@ onUnmounted(() => {
           v-if="activeEvents.length === 0 && upcomingOccurrencesToFill.length === 0"
           class="no-events-card"
         >
-          <span class="emoji no-events-icon">⚡</span>
+          <PVIcon name="bolt" :size="32" class="no-events-icon" />
           <p class="no-events-text">
             {{
               isLoading
@@ -430,7 +431,9 @@ onUnmounted(() => {
           @click="showSchedule = !showSchedule"
         >
           <span class="accordion-title-wrap"
-            ><span class="emoji">📅</span> <span>Calendario Semanal (Próximos 7 días)</span></span
+            ><PVIcon name="calendar" :size="16" /> <span
+              >Calendario Semanal (Próximos 7 días)</span
+            ></span
           >
           <i class="fas toggle-arrow" :class="showSchedule ? 'fa-chevron-up' : 'fa-chevron-down'" />
         </button>
@@ -450,7 +453,7 @@ onUnmounted(() => {
           @click="showHistory = !showHistory"
         >
           <span class="accordion-title-wrap"
-            ><span class="emoji">📜</span>
+            ><PVIcon name="scroll" :size="16" />
             <span>Archivo de Eventos Pasados ({{ pastEvents.length }})</span></span
           >
           <i class="fas toggle-arrow" :class="showHistory ? 'fa-chevron-up' : 'fa-chevron-down'" />

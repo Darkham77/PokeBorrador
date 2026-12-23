@@ -3,7 +3,7 @@ import type { ComputedRef, Ref } from 'vue';
 import type { MapRouteId } from '@/data/world/map-assets';
 import type { DayPhase } from '@/types/system/time';
 
-export const ADVENTURE_SETTLEMENT_NODE_IDS = [
+const ADVENTURE_SETTLEMENT_NODE_IDS = [
   'pallet',
   'viridian',
   'pewter',
@@ -19,17 +19,19 @@ export const ADVENTURE_SETTLEMENT_NODE_IDS = [
   'indigo_plateau'
 ] as const;
 
-export const ADVENTURE_CAVE_NODE_IDS = [
+const ADVENTURE_CAVE_NODE_IDS = [
   'mt_moon',
   'rock_tunnel',
   'digletts_cave',
   'seafoam_islands',
   'victory_road',
   'viridian_forest',
-  'cerulean_cave'
+  'cerulean_cave',
+  'pokemon_tower',
+  'cinnabar_mansion'
 ] as const;
 
-export const ADVENTURE_ROUTE_NODE_IDS = [
+const ADVENTURE_ROUTE_NODE_IDS = [
   'route1',
   'route2',
   'route3',
@@ -90,6 +92,18 @@ export const KANTO_STORY_FLAG_IDS = [
 ] as const;
 export type KantoStoryFlagId = (typeof KANTO_STORY_FLAG_IDS)[number];
 
+export const GAUNTLET_IDS = [
+  'ss_anne',
+  'celadon_game_corner',
+  'pokemon_tower',
+  'silph_co',
+  'cinnabar_mansion'
+] as const;
+export type GauntletId = (typeof GAUNTLET_IDS)[number];
+
+export const STATIC_ENCOUNTER_IDS = ['snorlax_r12', 'snorlax_r16'] as const;
+export type StaticEncounterId = (typeof STATIC_ENCOUNTER_IDS)[number];
+
 export const KANTO_QUEST_IDS = [
   'vermilion_old_rod',
   'vermilion_bike_voucher',
@@ -119,6 +133,9 @@ export interface KantoProgressState {
   readonly storyFlags: readonly KantoStoryFlagId[];
   readonly completedQuests: readonly KantoQuestId[];
   readonly activeQuests: readonly KantoQuestId[];
+  readonly completedGauntlets?: readonly GauntletId[];
+  readonly clearedStaticEncounters?: readonly StaticEncounterId[];
+  readonly discoveredNodeIds?: readonly string[];
 }
 
 export const EMPTY_KANTO_PROGRESS: KantoProgressState = {
@@ -126,10 +143,13 @@ export const EMPTY_KANTO_PROGRESS: KantoProgressState = {
   keyItems: [],
   storyFlags: [],
   completedQuests: [],
-  activeQuests: []
+  activeQuests: [],
+  completedGauntlets: [],
+  clearedStaticEncounters: [],
+  discoveredNodeIds: []
 };
 
-export const ADVENTURE_BUILDING_KINDS = [
+const ADVENTURE_BUILDING_KINDS = [
   'pokecenter',
   'pokemart',
   'gym',
@@ -194,7 +214,7 @@ export interface BakedKantoWorld {
   readonly navGridBase64: string;
 }
 
-export const ADVENTURE_HUNT_SURFACES = ['grass', 'water'] as const;
+const ADVENTURE_HUNT_SURFACES = ['grass', 'water'] as const;
 export type AdventureHuntSurface = (typeof ADVENTURE_HUNT_SURFACES)[number];
 
 /**

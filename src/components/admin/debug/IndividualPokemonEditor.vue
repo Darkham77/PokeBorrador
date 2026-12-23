@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, watch } from 'vue';
 
+import PVIcon from '@/components/common/PVIcon.vue';
 import { requireAbilityId } from '@/data/battle/abilities';
 import { requirePokemonMoveId, type MoveCategory } from '@/data/battle/moves';
 import { toNatureId } from '@/data/battle/natures';
@@ -269,10 +270,11 @@ watch(
           <template #label-action>
             <button
               :id="`individual-editor-species-btn-${index}`"
+              aria-label="Aleatorizar especie"
               class="btn-magic-fill btn-random-fill"
               @click.stop="randomizeActiveSpecies"
             >
-              <span class="emoji">🎲</span>
+              <PVIcon name="dice" :size="16" />
             </button>
           </template>
         </DebugSearchSelect>
@@ -290,7 +292,7 @@ watch(
               class="btn-magic-fill btn-random-fill"
               @click.stop="randomizeActiveLevel"
             >
-              <span class="emoji">🎲</span>
+              <PVIcon name="dice" :size="16" />
             </button>
           </div>
           <input
@@ -333,7 +335,7 @@ watch(
               class="btn-magic-fill btn-random-fill"
               @click.stop="randomizeActiveNature"
             >
-              <span class="emoji">🎲</span>
+              <PVIcon name="dice" :size="16" />
             </button>
           </template>
         </DebugSearchSelect>
@@ -352,7 +354,7 @@ watch(
               class="btn-magic-fill btn-random-fill"
               @click.stop="randomizeActiveAbility"
             >
-              <span class="emoji">🎲</span>
+              <PVIcon name="dice" :size="16" />
             </button>
           </template>
         </DebugSearchSelect>
@@ -368,7 +370,7 @@ watch(
               class="btn-magic-fill btn-random-fill"
               @click.stop="randomizeActiveIVs"
             >
-              <span class="emoji">🎲</span>
+              <PVIcon name="dice" :size="16" />
             </button>
           </div>
           <PokemonIVEditor :ivs="activePoke.ivs" @update:iv="updateActiveIV" />
@@ -401,7 +403,7 @@ watch(
               class="btn-magic-fill btn-random-fill"
               @click.stop="randomizeActiveHeldItem"
             >
-              <span class="emoji">🎲</span>
+              <PVIcon name="dice" :size="16" />
             </button>
           </template>
         </DebugSearchSelect>
@@ -417,7 +419,7 @@ watch(
               class="btn-magic-fill btn-random-fill"
               @click.stop="randomizeActiveNickname"
             >
-              <span class="emoji">🎲</span>
+              <PVIcon name="dice" :size="16" />
             </button>
           </div>
           <input

@@ -1,16 +1,18 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 
+import PVIcon from '@/components/common/PVIcon.vue';
 import { useHomeWidgetBadges } from '@/composables/home/useHomeWidgetBadges';
 import {
   useHomeWidgetsCollapse,
   type HomeWidgetId
 } from '@/composables/home/useHomeWidgetsCollapse';
+import type { UiIconId } from '@/data/ui/uiIcons';
 
 interface Props {
   widgetId: HomeWidgetId;
   title: string;
-  icon: string;
+  icon: UiIconId;
   badge?: number | string;
   subtitle?: string;
 }
@@ -47,7 +49,7 @@ const toggle = (): void => {
       @click="toggle"
     >
       <span class="accordion-title-wrap">
-        <span class="emoji">{{ icon }}</span>
+        <PVIcon :name="icon" :size="16" />
         <span class="collapse-title">{{ title }}</span>
         <span
           v-if="resolvedBadge !== undefined && resolvedBadge !== ''"

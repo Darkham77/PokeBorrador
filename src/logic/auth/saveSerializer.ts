@@ -18,11 +18,16 @@ function serializeKantoProgress(
 ): NonNullable<SaveDataDto['kantoProgress']> {
   const src = progress ?? EMPTY_KANTO_PROGRESS;
   return {
-    hms: [...src.hms],
-    keyItems: [...src.keyItems],
-    storyFlags: [...src.storyFlags],
-    completedQuests: [...src.completedQuests],
-    activeQuests: [...src.activeQuests]
+    hms: [...(src.hms ?? [])],
+    keyItems: [...(src.keyItems ?? [])],
+    storyFlags: [...(src.storyFlags ?? [])],
+    completedQuests: [...(src.completedQuests ?? [])],
+    activeQuests: [...(src.activeQuests ?? [])],
+    ...(src.completedGauntlets ? { completedGauntlets: [...src.completedGauntlets] } : {}),
+    ...(src.clearedStaticEncounters
+      ? { clearedStaticEncounters: [...src.clearedStaticEncounters] }
+      : {}),
+    ...(src.discoveredNodeIds ? { discoveredNodeIds: [...src.discoveredNodeIds] } : {})
   };
 }
 

@@ -2,6 +2,7 @@
 import { gsap } from 'gsap';
 import { ref, onUnmounted, watch } from 'vue';
 
+import PVIcon from '@/components/common/PVIcon.vue';
 import type { Pokemon } from '@/types/pokemon/pokemon';
 
 import DaycareSlotFilled from './DaycareSlotFilled.vue';
@@ -154,7 +155,7 @@ onUnmounted(() => {
     <!-- Empty State -->
     <div v-if="!pokemon" class="slot-empty">
       <div class="plus-icon">+</div>
-      <div class="hint"><span class="emoji">⚡</span> DEPOSITAR POKÉMON</div>
+      <div class="hint"><PVIcon name="bolt" :size="16" /> DEPOSITAR POKÉMON</div>
     </div>
 
     <!-- Occupied State -->

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted } from 'vue';
 
+import PVIcon from '@/components/common/PVIcon.vue';
 import { getAssetUrl, ASSET_TYPES } from '@/logic/services/assetService';
 import { useWarStore } from '@/stores/war';
 
@@ -35,11 +36,11 @@ onMounted(() => {
   <div class="home-faction-war home-section-card">
     <div class="card-header-bar">
       <div class="title-wrap">
-        <span class="emoji">⚔️</span>
+        <PVIcon name="battle" :size="32" class="card-icon" />
         <div class="title-text-group">
           <h3 class="card-title">GUERRA TERRITORIAL DE FACCIONES</h3>
           <span class="phase-pill" :class="isDispute ? 'is-dispute' : 'is-dominance'">
-            <span class="emoji">{{ isDispute ? '⚔️' : '🏆' }}</span>
+            <PVIcon :name="isDispute ? 'battle' : 'trophy'" :size="16" />
             {{ isDispute ? 'FASE DE DISPUTA' : 'FASE DE DOMINANCIA' }}
           </span>
         </div>
@@ -99,9 +100,11 @@ onMounted(() => {
         <div class="summary-chip">
           <span class="chip-label">TU FACCIÓN:</span>
           <span class="chip-value" :class="faction">
-            <template v-if="faction === 'union'"> <span class="emoji">⭐</span> Unión </template>
+            <template v-if="faction === 'union'">
+              <PVIcon name="faction_union" :size="16" /> Unión
+            </template>
             <template v-else-if="faction === 'poder'">
-              <span class="emoji">✊</span> Poder
+              <PVIcon name="faction_poder" :size="16" /> Poder
             </template>
             <template v-else> Sin afiliar </template>
           </span>
@@ -113,8 +116,8 @@ onMounted(() => {
         <div class="summary-chip">
           <span class="chip-label">MONEDAS DE GUERRA:</span>
           <span class="chip-value coins"
-            >{{ warStore.warCoins }} <span class="emoji">🪙</span></span
-          >
+            >{{ warStore.warCoins }} <PVIcon name="money" :size="16"
+          /></span>
         </div>
       </div>
     </div>

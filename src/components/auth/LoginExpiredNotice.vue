@@ -1,10 +1,12 @@
 <script setup lang="ts">
+import PVIcon from '@/components/common/PVIcon.vue';
+
 const emit = defineEmits<(e: 'dismiss') => void>();
 </script>
 
 <template>
   <div class="auth-pwa-update-panel session-expired-panel">
-    <div class="update-icon emoji">⚠️</div>
+    <div class="update-icon"><PVIcon name="warning" :size="32" /></div>
     <div class="update-title expired-title">SESIÓN EXPIRADA</div>
     <div class="update-message">
       Tu sesión ha expirado o la base de datos fue restaurada. Es necesario reiniciar la sesión para

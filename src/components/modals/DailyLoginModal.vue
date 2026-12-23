@@ -4,6 +4,7 @@ import { storeToRefs } from 'pinia';
 import { computed, onMounted, ref } from 'vue';
 
 import BaseModal from '@/components/common/BaseModal.vue';
+import PVIcon from '@/components/common/PVIcon.vue';
 import { getItemById } from '@/data/inventory/items';
 import { DAILY_LOGIN_REWARDS } from '@/data/quests/dailyLoginData';
 import { getAssetUrl, ASSET_TYPES } from '@/logic/services/assetService';
@@ -110,7 +111,7 @@ onMounted(() => {
           <span class="stamp-item-label">
             {{ reward.itemQty }}x {{ getItemLabel(reward.itemId) }}
           </span>
-          <span v-if="isDayClaimed(reward.day)" class="emoji stamp-check">✅</span>
+          <PVIcon v-if="isDayClaimed(reward.day)" name="check" :size="16" class="stamp-check" />
         </div>
 
         <div
@@ -165,7 +166,7 @@ onMounted(() => {
 
       <div class="streak-bar">
         <div class="streak-title">
-          <span class="emoji">🔥</span>
+          <PVIcon name="type_fire" :size="16" />
           <span>RACHA DE ACCIÓN: {{ stampState.actionStreakDays }} / 7 DÍAS</span>
         </div>
         <div class="streak-bonuses">

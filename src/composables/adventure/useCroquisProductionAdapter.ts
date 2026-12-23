@@ -7,24 +7,57 @@
  */
 
 import type { DisplayText } from '@francogp/auditor';
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 
+import {
+  applyFishingLevelAndIvBonus,
+  isFishingDifficultyKey,
+  FISHING_DIFFICULTIES
+} from '@/components/modals/fishingGameHelper';
 import {
   isAdventureNodeId,
   mapRouteIdToAdventureNodeId,
   resolveCroquisNodeToMapRouteId,
   resolveSyncedMapRouteId
 } from '@/data/world/adventureNodeMap';
+import { KANTO_GAUNTLETS } from '@/data/world/kantoGauntlets';
 import { KANTO_QUESTS } from '@/data/world/kantoQuests';
-import { kantoBattleContext } from '@/logic/adventure/croquisDebugBridge';
-import { applyKantoQuestCompletion } from '@/logic/adventure/kantoQuestEngine';
-import { resolveTrainerSkinKey } from '@/logic/adventure/kantoSpriteAnimator';
+import { MAPS_BY_ROUTE_ID } from '@/data/world/maps';
+import {
+  STATIC_OVERWORLD_ENCOUNTERS,
+  resolveStaticEncounterForObstacle
+} from '@/data/world/staticEncounters';
+import {
+  activeStaticEncounterId,
+  kantoBattleContext,
+  kantoBattleSurface
+} from '@/logic/adventure/croquisDebugBridge';
+import {
+  getFallbackSafeNodeForGauntlet,
+  getGauntletIdForBuilding,
+  getGauntletIdForNode,
+  getGauntletIdForRoute
+} from '@/logic/adventure/gauntletEngine';
+import {
+  applyKantoQuestCompletion,
+  canCompleteKantoQuest,
+  evaluateAutomaticKantoMilestones,
+  getHmInventoryItemsForHms,
+  resolveBuildingQuestCandidates,
+  resolveGateObstacleQuestMatch
+} from '@/logic/adventure/kantoQuestEngine';
 import { emitKantoQuestToast } from '@/logic/adventure/kantoQuestEvents';
+import { resolveTrainerSkinKey } from '@/logic/adventure/kantoSpriteAnimator';
+import { DEFAULT_MINIGAME_RARITY } from '@/logic/constants/gameplay';
 import { pokemonNeedsHealing } from '@/logic/economy/economyFormulas';
+import { generateEncounter } from '@/logic/encounters/encounters';
 import { evaluateMapNavigation } from '@/logic/map/mapNavigationGuard';
+import { makePokemon } from '@/logic/pokemon/pokemonFactory';
 import { pokemonDataProvider } from '@/logic/providers/pokemonDataProvider';
 import { useBattleStore } from '@/stores/battle/battle';
+import { useEventStore } from '@/stores/events';
 import { useGameStore } from '@/stores/game';
+import { useGauntletStore } from '@/stores/gauntlet';
 import { useMapStore } from '@/stores/map';
 import { useModalStore } from '@/stores/modals';
 import { useUIStore } from '@/stores/ui';
@@ -73,7 +106,9 @@ export interface CroquisProductionAdapter extends AdventurePlayerAdapter {
 
 export function useCroquisProductionAdapter(): CroquisProductionAdapter {
   const battleStore = useBattleStore();
+  const eventStore = useEventStore();
   const gameStore = useGameStore();
+  const gauntletStore = useGauntletStore();
   const mapStore = useMapStore();
   const modalStore = useModalStore();
   const uiStore = useUIStore();
@@ -87,7 +122,10 @@ export function useCroquisProductionAdapter(): CroquisProductionAdapter {
 
   const hasOwnedRod = computed<boolean>(() => {
     const inv = gameStore.state.inventory;
-    if (inv && ((inv.fishingrod ?? 0) > 0 || (inv.fishingrodgood ?? 0) > 0 || (inv.fishingrodsuper ?? 0) > 0)) {
+    if (
+      inv &&
+      ((inv.fishingrod ?? 0) > 0 || (inv.fishingrodgood ?? 0) > 0 || (inv.fishingrodsuper ?? 0) > 0)
+    ) {
       return true;
     }
     return Boolean(kantoProgress.value?.keyItems.includes('fishing_rod'));
@@ -99,14 +137,21 @@ export function useCroquisProductionAdapter(): CroquisProductionAdapter {
     return Boolean(kantoProgress.value?.hms.includes('bicycle'));
   });
 
+  const teamHasFlyMove = computed<boolean>(() =>
+    (gameStore.state.team ?? []).some((mon) => Boolean(mon?.moves?.some((mv) => mv?.id === 'fly')))
+  );
+  const isDebugFlyEnabled = computed<boolean>(() => debugInventoryOverrides.value.Vuelo === true);
+
   const inventory = computed<AdventureInventoryState>(() => {
     const hms = new Set(kantoProgress.value?.hms ?? []);
+    const savedKeys = new Set(kantoProgress.value?.keyItems ?? []);
     return {
       ...READONLY_INVENTORY,
       Corte: hms.has('cut'),
       Surf: hms.has('surf'),
       Fuerza: hms.has('strength'),
-      Vuelo: hms.has('fly'),
+      Flauta: savedKeys.has('pokeflute'),
+      Vuelo: teamHasFlyMove.value,
       Bicicleta: hasOwnedBicycle.value,
       ...debugInventoryOverrides.value
     };
@@ -116,20 +161,27 @@ export function useCroquisProductionAdapter(): CroquisProductionAdapter {
     const next = new Set(debugKeyItemOverrides.value);
     if (hasOwnedRod.value) next.add('cana_pescar');
     const savedKeys = new Set(kantoProgress.value?.keyItems ?? []);
+    if (savedKeys.has('pokeflute')) next.add('pokeflauta');
     if (savedKeys.has('ss_anne_ticket')) next.add('ticket_ss_anne');
     if (savedKeys.has('silph_scope')) next.add('silph_scope');
-    if (savedKeys.has('safari_pass')) next.add('safari_pass');
+    if (savedKeys.has('safari_pass')) next.add('pase_safari');
     if (savedKeys.has('secret_key')) next.add('llave_secreta');
-    if (savedKeys.has('card_key')) next.add('llave_magnetica');
+    if (savedKeys.has('card_key')) next.add('tarjeta_magnetica');
     return next;
   });
 
   const storyFlags = computed<ReadonlySet<RouteGateStoryFlagId>>(() => {
     const next = new Set(debugStoryFlagOverrides.value);
     const savedFlags = new Set(kantoProgress.value?.storyFlags ?? []);
-    if (savedFlags.has('silph_co_cleared')) next.add('silph_liberada');
-    if (savedFlags.has('pokemon_tower_cleared')) next.add('torre_pokemon_despejada');
-    if (savedFlags.has('saffron_guard_drink')) next.add('guardia_azafran_bebida');
+    if (savedFlags.has('silph_co_cleared')) next.add('silph_co_liberada');
+    if (savedFlags.has('pokemon_tower_cleared')) next.add('torre_pokemon_libre');
+    if (savedFlags.has('saffron_guard_drink')) next.add('guardia_azafran_agua');
+    if (savedFlags.has('league_unlocked')) next.add('liga_desbloqueada');
+    const clearedStatic = new Set(kantoProgress.value?.clearedStaticEncounters ?? []);
+    for (const id of clearedStatic) {
+      const def = STATIC_OVERWORLD_ENCOUNTERS[id];
+      if (def) next.add(def.routeGateStoryFlag);
+    }
     return next;
   });
 
@@ -140,9 +192,43 @@ export function useCroquisProductionAdapter(): CroquisProductionAdapter {
   });
 
   const badgeCount = computed<number>(() => gameStore.state.badges ?? 0);
+  const pokedexCount = computed<number>(() => (gameStore.state.pokedex ?? []).length);
   const hasHealthyTeam = computed<boolean>(() =>
     (gameStore.state.team ?? []).some((p) => Boolean(p && p.hp > 0))
   );
+
+  function syncAutomaticMilestones(): void {
+    const progress = gameStore.state.kantoProgress ?? EMPTY_KANTO_PROGRESS;
+    const outcome = evaluateAutomaticKantoMilestones({
+      progress,
+      badgeCount: badgeCount.value,
+      pokedexCount: pokedexCount.value,
+      money: gameStore.state.money ?? 0
+    });
+    if (!outcome) return;
+
+    gameStore.state.kantoProgress = outcome.nextProgress;
+    if (gameStore.state.inventory) {
+      for (const itemId of outcome.grantedHmItemIds) {
+        gameStore.state.inventory[itemId] = Math.max(gameStore.state.inventory[itemId] ?? 0, 1);
+      }
+    }
+    gameStore.scheduleSave();
+    for (const completedId of outcome.completedQuestIds) {
+      const quest = KANTO_QUESTS[completedId];
+      emitKantoQuestToast(
+        'quest_completed',
+        `¡Hito completado: ${quest.title}!`,
+        quest.giverLabel,
+        completedId
+      );
+      uiStore.notify(`¡Hito completado: ${quest.title}!`, '🎉');
+    }
+  }
+
+  watch([badgeCount, pokedexCount], () => {
+    syncAutomaticMilestones();
+  });
 
   const lastVisitedCenterNodeId = ref<AdventureNodeId>(DEFAULT_ADVENTURE_NODE_ID);
 
@@ -187,6 +273,13 @@ export function useCroquisProductionAdapter(): CroquisProductionAdapter {
     }
     const persisted = gameStore.state.map?.adventureNodeId;
     if (persisted && isAdventureNodeId(persisted) && graph.nodesById.has(persisted)) {
+      const dungeonId = getGauntletIdForNode(persisted);
+      if (dungeonId && !gauntletStore.completedIds.has(dungeonId)) {
+        const safeNodeId = getFallbackSafeNodeForGauntlet(dungeonId);
+        if (safeNodeId && graph.nodesById.has(safeNodeId)) {
+          return safeNodeId;
+        }
+      }
       return persisted;
     }
     const routeId = gameStore.state.map?.currentMap;
@@ -201,12 +294,18 @@ export function useCroquisProductionAdapter(): CroquisProductionAdapter {
   }
 
   function loadMapProgress(graph: AdventureWorldGraph): AdventureMapProgressSnapshot {
+    syncAutomaticMilestones();
     const startId = resolveInitialNodeId(graph);
-    // Discover all nodes in production so the full Kanto map is visible & navigable
-    const discovered = graph.nodes.map((n) => n.id);
+    const saved = kantoProgress.value?.discoveredNodeIds ?? [];
+    const discoveredSet = new Set<string>([startId]);
+    for (const nodeId of saved) {
+      if (graph.nodesById.has(nodeId)) {
+        discoveredSet.add(nodeId);
+      }
+    }
     return {
       currentNodeId: startId,
-      discoveredNodeIds: discovered
+      discoveredNodeIds: [...discoveredSet]
     };
   }
 
@@ -241,7 +340,114 @@ export function useCroquisProductionAdapter(): CroquisProductionAdapter {
       gameStore.state.map.currentMap = syncedRoute;
       gameStore.state.map.lastNavigateAt = Temporal.Now.instant().epochMilliseconds;
     }
+    const baseProgress = gameStore.state.kantoProgress ?? EMPTY_KANTO_PROGRESS;
+    const nextDiscovered = new Set<string>(snapshot.discoveredNodeIds);
+    nextDiscovered.add(rawId);
+    gameStore.state.kantoProgress = {
+      ...baseProgress,
+      discoveredNodeIds: [...nextDiscovered]
+    };
+    syncAutomaticMilestones();
     gameStore.scheduleSave();
+  }
+
+  function onGateObstacleClick(
+    obstacle: {
+      readonly baseEdgeId: string;
+      readonly reason: string;
+    },
+    context: {
+      readonly currentNodeId: string;
+      readonly isMoving: boolean;
+    }
+  ): boolean | string {
+    const gateQuest = resolveGateObstacleQuestMatch(obstacle.baseEdgeId);
+    if (gateQuest) {
+      const progress = gameStore.state.kantoProgress ?? EMPTY_KANTO_PROGRESS;
+      if (progress.completedQuests.includes(gateQuest.questId)) return false;
+
+      if (context.isMoving) {
+        return '📍 Esperá a detenerte antes de hablar con el guardia.';
+      }
+
+      const currentNode = context.currentNodeId;
+      const isNear =
+        gateQuest.allowedNearNodeIds.some((id) => currentNode === id || currentNode.includes(id)) ||
+        currentNode.includes('gate_saffron') ||
+        currentNode.includes('route_kanto_r5') ||
+        currentNode.includes('route_kanto_r6') ||
+        currentNode.includes('route_kanto_r7') ||
+        currentNode.includes('route_kanto_r8');
+      if (!isNear) {
+        return '📍 Acercate a la caseta de Ciudad Azafrán para hablar con el guardia.';
+      }
+
+      tryClaimQuest(gateQuest.questId);
+      return true;
+    }
+
+    const encounterId = resolveStaticEncounterForObstacle(obstacle.baseEdgeId, obstacle.reason);
+    if (!encounterId) return false;
+    const cleared = new Set(kantoProgress.value?.clearedStaticEncounters ?? []);
+    if (cleared.has(encounterId)) return false;
+
+    const def = STATIC_OVERWORLD_ENCOUNTERS[encounterId];
+    const hasRequiredItem =
+      (def.requiredKeyItem === 'pokeflute' && inventory.value.Flauta) ||
+      Boolean(kantoProgress.value?.keyItems.includes(def.requiredKeyItem));
+    if (!hasRequiredItem) return false;
+
+    if (context.isMoving) {
+      return '📍 Esperá a detenerte antes de interactuar con el Snorlax.';
+    }
+
+    const playerRouteId = resolveCroquisNodeToMapRouteId(context.currentNodeId);
+    if (playerRouteId !== def.routeId) {
+      return `📍 Acercate a ${def.name} para usar la Pokéflauta y despertarlo.`;
+    }
+
+    if (battleStore.isBattleActive) return true;
+    if (!hasHealthyTeam.value) {
+      return '🏥 Necesitás al menos 1 Pokémon sano para despertar al Snorlax.';
+    }
+
+    const wildMon = makePokemon(def.speciesId, def.level);
+    if (!wildMon) return false;
+
+    activeStaticEncounterId.value = encounterId;
+    kantoBattleContext.value = 'hunt';
+    kantoBattleSurface.value = 'grass';
+    void battleStore.startBattle(wildMon, {
+      isTrainer: false,
+      wasSearching: false,
+      locationId: def.routeId
+    });
+    return true;
+  }
+
+  function getNodeEntryBlockReason(nodeId: string): string | null {
+    const gauntletId = getGauntletIdForNode(nodeId);
+    if (!gauntletId || gauntletStore.completedIds.has(gauntletId)) return null;
+    const def = KANTO_GAUNTLETS[gauntletId];
+    return `No podés viajar a ${def.name} hasta superar su prueba. Acercate a la entrada para iniciar la mazmorra.`;
+  }
+
+  function beforeEnterNode(nodeId: string): boolean {
+    const gauntletId = getGauntletIdForNode(nodeId);
+    if (gauntletId && !gauntletStore.completedIds.has(gauntletId)) {
+      gauntletStore.openGauntlet(gauntletId);
+      return false;
+    }
+    return true;
+  }
+
+  function blockIncompleteRouteGauntlet(routeId: string): boolean {
+    const gauntletId = getGauntletIdForRoute(routeId);
+    if (gauntletId && !gauntletStore.completedIds.has(gauntletId)) {
+      gauntletStore.openGauntlet(gauntletId);
+      return true;
+    }
+    return false;
   }
 
   function onExploreZone(node: AdventureWorldNode): void {
@@ -253,10 +459,11 @@ export function useCroquisProductionAdapter(): CroquisProductionAdapter {
       return;
     }
     const routeId = resolveCroquisNodeToMapRouteId(node.id);
-    if (!routeId) {
+    if (!routeId || !MAPS_BY_ROUTE_ID[routeId]) {
       uiStore.notify('Esta zona es un punto de paso sin encuentros salvajes.', '🗺️');
       return;
     }
+    if (blockIncompleteRouteGauntlet(routeId)) return;
     const targetMap = pokemonDataProvider.getMaps().find((m) => m.id === routeId);
     const decision = evaluateMapNavigation({
       targetRouteId: routeId,
@@ -286,20 +493,70 @@ export function useCroquisProductionAdapter(): CroquisProductionAdapter {
       return;
     }
     const routeId = resolveCroquisNodeToMapRouteId(event.routeNodeId);
-    if (event.surface === 'fishing') {
-      kantoBattleContext.value = 'fishing';
-      if (routeId && gameStore.state.map) {
-        gameStore.state.map.currentMap = routeId;
-      }
-      modalStore.open('Fishing');
+    const mapLoc = routeId ? MAPS_BY_ROUTE_ID[routeId] : undefined;
+    if (!routeId || !mapLoc) {
+      uiStore.notify('Esta zona no tiene encuentros salvajes configurados.', '🗺️');
       return;
     }
-    if (!routeId) {
-      uiStore.notify('Esta zona no tiene encuentros salvajes configurados.', '🗺️');
+    if (blockIncompleteRouteGauntlet(routeId)) return;
+    if (event.surface === 'fishing') {
+      if (!mapLoc.fishing) {
+        uiStore.notify('Esta zona no tiene encuentros de pesca configurados.', '🎣');
+        return;
+      }
+      if (modalStore.isOpen('Fishing')) return;
+
+      kantoBattleContext.value = 'fishing';
+      kantoBattleSurface.value = 'fishing';
+      void (async () => {
+        const encounter = await generateEncounter(routeId, gameStore.state, {
+          activeEvents: eventStore.activeEvents,
+          dominanceData: mapStore.mapWinners,
+          shinyMultiplier: eventStore.globalMultipliers?.shiny || 1,
+          surface: 'fishing',
+          weather: mapStore.currentWeather,
+          cycle: mapStore.currentCycle,
+          eventFishingBonus: eventStore.globalMultipliers?.fishing || 1
+        });
+        if (!encounter?.pokemon) return;
+
+        const targetPokemon = encounter.pokemon;
+        const rarity = encounter.rarity ?? DEFAULT_MINIGAME_RARITY;
+
+        modalStore.open('Fishing', {
+          pokemon: targetPokemon,
+          rarity,
+          onWin: async (rawDifficulty: unknown) => {
+            const difficulty = isFishingDifficultyKey(rawDifficulty) ? rawDifficulty : 'easy';
+            modalStore.close('Fishing');
+            const cfg = FISHING_DIFFICULTIES[difficulty] || FISHING_DIFFICULTIES.easy;
+            const levelBonus = applyFishingLevelAndIvBonus(targetPokemon, difficulty);
+            if (levelBonus > 0) {
+              uiStore.notify(
+                `¡Pesca ${cfg.label}! ${targetPokemon.name} subió a Nivel ${targetPokemon.level} (+${levelBonus})`,
+                '🎣'
+              );
+            }
+            await battleStore._startBattle(targetPokemon, {
+              locationId: routeId,
+              wasSearching: true,
+              minigame: null
+            });
+          },
+          onFail: () => {
+            modalStore.close('Fishing');
+            uiStore.notify('El Pokémon escapó...', '💨');
+          },
+          onCloseCallback: () => {
+            modalStore.close('Fishing');
+          }
+        });
+      })();
       return;
     }
     kantoBattleContext.value = 'hunt';
     const surface = event.surface === 'water' ? 'water' : 'grass';
+    kantoBattleSurface.value = surface;
     void mapStore.navigate(routeId, { surface });
   }
 
@@ -358,20 +615,51 @@ export function useCroquisProductionAdapter(): CroquisProductionAdapter {
       gameStore.state.inventory[item.itemId] = cur + item.qty;
     }
 
+    if (gameStore.state.inventory) {
+      for (const entry of getHmInventoryItemsForHms(outcome.grantedHms)) {
+        gameStore.state.inventory[entry.itemId] = Math.max(
+          gameStore.state.inventory[entry.itemId] ?? 0,
+          entry.qty
+        );
+      }
+    }
+
     gameStore.scheduleSave();
     const quest = KANTO_QUESTS[questId];
-    emitKantoQuestToast('quest_completed', `¡Misión completada: ${quest.title}!`, quest.giverLabel, questId);
-    uiStore.notify(`¡Misión completada: ${quest.title}!`, '🎉');
+    const followUpHint = quest.followUpHint ?? '';
+    emitKantoQuestToast(
+      'quest_completed',
+      `¡Misión completada: ${quest.title}!`,
+      `${quest.giverLabel}${followUpHint}`,
+      questId
+    );
+    uiStore.notify(`¡Misión completada: ${quest.title}!${followUpHint}`, '🎉');
   }
 
-  function tryClaimFirstAvailable(questIds: readonly KantoQuestId[], fallbackLabel: string): void {
-    const completed = new Set(gameStore.state.kantoProgress?.completedQuests ?? []);
-    const nextQuest = questIds.find((id) => !completed.has(id));
-    if (!nextQuest) {
-      uiStore.notify(fallbackLabel, '📍');
-      return;
-    }
-    tryClaimQuest(nextQuest);
+  function tryClaimBuildingQuests(buildingId: string): boolean {
+    const candidates = resolveBuildingQuestCandidates(buildingId);
+    if (candidates.length === 0) return false;
+
+    const progress = gameStore.state.kantoProgress ?? EMPTY_KANTO_PROGRESS;
+    const completed = new Set(progress.completedQuests);
+    const uncompleted = candidates.filter((id) => !completed.has(id));
+    if (uncompleted.length === 0) return false;
+
+    const inv = gameStore.state.inventory;
+    const ctx = {
+      progress,
+      badgeCount: badgeCount.value,
+      pokedexCount: pokedexCount.value,
+      money: gameStore.state.money ?? 0,
+      drinkCounts: {
+        freshwater: inv?.freshwater ?? 0,
+        sodapop: inv?.sodapop ?? 0,
+        lemonade: inv?.lemonade ?? 0
+      }
+    };
+    const eligibleQuest = uncompleted.find((id) => canCompleteKantoQuest(id, ctx).eligible);
+    tryClaimQuest(eligibleQuest ?? uncompleted[0]!);
+    return true;
   }
 
   function onBuildingInteract(event: BuildingInteractionEvent): void {
@@ -379,6 +667,14 @@ export function useCroquisProductionAdapter(): CroquisProductionAdapter {
     const lowerLabel = event.label.toLowerCase();
     if (lowerId.includes('daycare') || lowerLabel.includes('guard')) {
       modalStore.open('Daycare');
+      return;
+    }
+    const gauntletId = getGauntletIdForBuilding(event.buildingId, event.label);
+    if (gauntletId) {
+      gauntletStore.openGauntlet(gauntletId);
+      return;
+    }
+    if (tryClaimBuildingQuests(event.buildingId)) {
       return;
     }
     switch (event.actionKind) {
@@ -397,64 +693,14 @@ export function useCroquisProductionAdapter(): CroquisProductionAdapter {
       case 'bike_shop':
         tryClaimQuest('cerulean_bicycle');
         break;
-      case 'safari_gate':
-        tryClaimQuest('fuchsia_safari_pass');
-        break;
       case 'lab_visit': {
-        const count = (gameStore.state.pokedex ?? []).length;
+        const count = pokedexCount.value;
         uiStore.notify(`El Profesor Oak revisa tu Pokédex: ${count} especies registradas.`, '📘');
         break;
       }
-      default: {
-        if (event.poiId === 'bills_house') {
-          tryClaimQuest('cape_ss_anne_ticket');
-          return;
-        }
-        if (event.poiId === 'vermilion') {
-          tryClaimFirstAvailable(
-            ['vermilion_old_rod', 'vermilion_bike_voucher', 'vermilion_hm_cut'],
-            event.label
-          );
-          return;
-        }
-        if (event.poiId === 'route2' || /^route_kanto_r2(?:_|$)/.test(event.poiId)) {
-          tryClaimQuest('route2_hm_flash');
-          return;
-        }
-        if (event.poiId === 'route16' || /^route_kanto_r16(?:_|$)/.test(event.poiId)) {
-          tryClaimFirstAvailable(['route16_snorlax', 'route16_hm_fly'], event.label);
-          return;
-        }
-        if (event.poiId === 'celadon') {
-          tryClaimQuest('celadon_silph_scope');
-          return;
-        }
-        if (event.poiId === 'lavender') {
-          tryClaimQuest('lavender_pokemon_tower');
-          return;
-        }
-        if (event.poiId === 'saffron') {
-          tryClaimFirstAvailable(
-            ['saffron_guard_drink', 'saffron_silph_card_key', 'saffron_silph_co_cleared'],
-            event.label
-          );
-          return;
-        }
-        if (event.poiId === 'fuchsia') {
-          tryClaimFirstAvailable(['fuchsia_hm_surf', 'fuchsia_hm_strength'], event.label);
-          return;
-        }
-        if (event.poiId === 'cinnabar') {
-          tryClaimQuest('cinnabar_secret_key');
-          return;
-        }
-        if (event.poiId === 'route23' || /^route_kanto_r23(?:_|$)/.test(event.poiId)) {
-          tryClaimQuest('indigo_league_unlocked');
-          return;
-        }
+      default:
         uiStore.notify(event.label, '📍');
         break;
-      }
     }
   }
 
@@ -495,6 +741,7 @@ export function useCroquisProductionAdapter(): CroquisProductionAdapter {
     badgeCount,
     keyItems,
     storyFlags,
+    isDebugFlyEnabled,
     setInventoryFlag,
     setAllInventoryFlags,
     setCompanion,
@@ -507,6 +754,9 @@ export function useCroquisProductionAdapter(): CroquisProductionAdapter {
     onExploreZone,
     onWildHuntEncounter,
     onBuildingInteract,
+    onGateObstacleClick,
+    getNodeEntryBlockReason,
+    beforeEnterNode,
     handleWhiteoutIfNeeded
   };
 }

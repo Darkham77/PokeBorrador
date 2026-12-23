@@ -61,7 +61,9 @@ export const OFFICIAL_KANTO_CAVE_IDS = [
   'seafoam_islands',
   'victory_road',
   'viridian_forest',
-  'cerulean_cave'
+  'cerulean_cave',
+  'pokemon_tower',
+  'cinnabar_mansion'
 ] as const;
 export type OfficialKantoCaveId = (typeof OFFICIAL_KANTO_CAVE_IDS)[number];
 
@@ -78,7 +80,9 @@ const OFFICIAL_KANTO_CAVE_ENDPOINT_IDS = [
   'victory_road_exit',
   'viridian_forest_entry',
   'viridian_forest_exit',
-  'cerulean_cave'
+  'cerulean_cave',
+  'pokemon_tower',
+  'cinnabar_mansion'
 ] as const;
 export type OfficialKantoCaveEndpointId = (typeof OFFICIAL_KANTO_CAVE_ENDPOINT_IDS)[number];
 
@@ -195,6 +199,8 @@ const OFFICIAL_KANTO_ROUTE_SEGMENT_IDS = [
   'kanto_r23_north',
   'kanto_r24',
   'kanto_cerulean_cave_canal',
+  'kanto_lavender_pokemon_tower',
+  'kanto_cinnabar_mansion',
   'kanto_r25',
   'kanto_r2_east',
   'kanto_r16_west',
@@ -427,20 +433,14 @@ const CYCLING_ROAD_BASE: RouteGateRule = {
 
 const PROGRESSION_GATES: OfficialKantoProgressionGates = {
   snorlaxR12: {
-    mode: 'any',
-    conditions: [
-      { kind: 'item', itemId: 'pokeflauta' },
-      { kind: 'story_flag', flagId: 'snorlax_despierto' }
-    ],
+    mode: 'all',
+    conditions: [{ kind: 'story_flag', flagId: 'snorlax_r12_cleared' }],
     blockMessage: '¡Un Snorlax gigante duerme en el Puente Silencio! Necesitas la Pokéflauta.',
     obstaclePosition: { x: 398, y: 220 }
   },
   snorlaxR16: {
-    mode: 'any',
-    conditions: [
-      { kind: 'item', itemId: 'pokeflauta' },
-      { kind: 'story_flag', flagId: 'snorlax_despierto' }
-    ],
+    mode: 'all',
+    conditions: [{ kind: 'story_flag', flagId: 'snorlax_r16_cleared' }],
     blockMessage:
       '¡Un Snorlax gigante bloquea la Ruta 16! Necesitas la Pokéflauta para despertarlo.',
     obstaclePosition: { x: 163, y: 143 }
@@ -863,24 +863,11 @@ const SETTLEMENTS: readonly OfficialKantoSettlementSpec[] = [
     hasPort: false,
     isSurfOnly: false,
     buildings: [
-      building(
-        'fuchsia_safari_gate',
-        'safari_zone_gate',
-        214,
-        298,
-        6,
-        8,
-        216,
-        305,
-        PROGRESSION_GATES.safariZone
-      ),
+      building('fuchsia_safari_gate', 'safari_zone_gate', 214, 298, 6, 8, 216, 305),
       building('fuchsia_pokemart', 'pokemart', 201, 312, 4, 4, 203, 315),
       building('fuchsia_gym', 'gym', 198, 328, 7, 5, 201, 332),
       building('fuchsia_pokecenter', 'pokecenter', 215, 328, 5, 4, 217, 331)
-    ],
-    buildingGates: {
-      safari_zone_gate: PROGRESSION_GATES.safariZone
-    }
+    ]
   },
   {
     id: 'cinnabar',
@@ -1117,6 +1104,44 @@ const CAVES: readonly OfficialKantoCaveSpec[] = [
     },
     fishingOverride: 'allow',
     gate: PROGRESSION_GATES.ceruleanCave
+  },
+  {
+    id: 'pokemon_tower',
+    transitPairId: 'pokemon_tower',
+    name: 'Torre Pokémon',
+    isDualPortal: false,
+    tier: 3,
+    progressionIndex: 5,
+    unifiedPin: { x: 402, y: 130 },
+    entry: {
+      id: 'pokemon_tower',
+      label: 'Torre Pokémon',
+      doorwayX: 402,
+      doorwayY: 132,
+      mouthX: 402,
+      mouthY: 132,
+      connectedRouteNumber: 10
+    },
+    fishingOverride: 'deny'
+  },
+  {
+    id: 'cinnabar_mansion',
+    transitPairId: 'cinnabar_mansion',
+    name: 'Mansión Pokémon',
+    isDualPortal: false,
+    tier: 4,
+    progressionIndex: 9,
+    unifiedPin: { x: 68, y: 382 },
+    entry: {
+      id: 'cinnabar_mansion',
+      label: 'Mansión Pokémon',
+      doorwayX: 68,
+      doorwayY: 381,
+      mouthX: 68,
+      mouthY: 381,
+      connectedRouteNumber: 21
+    },
+    fishingOverride: 'deny'
   }
 ] as const;
 
@@ -1619,6 +1644,40 @@ const ROUTES: readonly OfficialKantoRouteSpec[] = [
       { x: 286, y: 28 },
       { x: 287, y: 12 },
       { x: 288, y: 7 }
+    ],
+    isSeaRoute: false,
+    isWaterCrossing: false
+  },
+  {
+    id: 'kanto_lavender_pokemon_tower',
+    routeNumber: 10,
+    name: 'Entrada Torre Pokémon',
+    fromId: 'lavender',
+    toId: 'pokemon_tower',
+    routeType: 'road',
+    parcelBoxes: [{ x: 396, y: 134, w: 9, h: 6 }],
+    anchor: { x: 402, y: 132 },
+    waypoints: [
+      { x: 398, y: 138 },
+      { x: 402, y: 138 },
+      { x: 402, y: 132 }
+    ],
+    isSeaRoute: false,
+    isWaterCrossing: false
+  },
+  {
+    id: 'kanto_cinnabar_mansion',
+    routeNumber: 21,
+    name: 'Entrada Mansión Pokémon',
+    fromId: 'cinnabar',
+    toId: 'cinnabar_mansion',
+    routeType: 'road',
+    parcelBoxes: [{ x: 66, y: 383, w: 12, h: 5 }],
+    anchor: { x: 68, y: 381 },
+    waypoints: [
+      { x: 76, y: 386 },
+      { x: 68, y: 386 },
+      { x: 68, y: 381 }
     ],
     isSeaRoute: false,
     isWaterCrossing: false

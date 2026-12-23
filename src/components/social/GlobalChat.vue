@@ -3,6 +3,7 @@ import { gsap } from 'gsap';
 import { ref, onMounted, nextTick, computed, watch } from 'vue';
 
 import BaseModal from '@/components/common/BaseModal.vue';
+import PVIcon from '@/components/common/PVIcon.vue';
 import TrainerAvatar from '@/components/profile/TrainerAvatar.vue';
 import { useDocumentListener } from '@/composables/ui/useWindowListener';
 import { MESSAGE_ANIM_DURATION_SEC, MESSAGE_ANIM_OVERSHOOT } from '@/logic/constants/visuals';
@@ -131,7 +132,7 @@ useDocumentListener('click', handleOutsideClick); // [PureVue-Ignore]
       :class="{ 'has-unread': !isOpen && chatStore.globalMessages.length > 0 }"
       @click.stop="toggleChat"
     >
-      <span class="emoji">💬</span>
+      <PVIcon name="chat" :size="16" />
       <span class="label">Chat</span>
     </button>
 

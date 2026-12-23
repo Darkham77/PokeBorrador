@@ -3,6 +3,7 @@ import { computed } from 'vue';
 
 import BattleMoveSlot from '@/components/battle/BattleMoveSlot.vue';
 import BaseModal from '@/components/common/BaseModal.vue';
+import PVIcon from '@/components/common/PVIcon.vue';
 import { useUIStore } from '@/stores/ui';
 import type { Pokemon, Move } from '@/types/pokemon/pokemon';
 
@@ -92,7 +93,7 @@ const handleForget = (): void => {
 
       <div class="actions-footer">
         <button id="btn-move-learn-cancel" class="forget-btn" @click.stop="handleForget">
-          <span class="emoji">❌</span> CANCELAR Y NO APRENDER
+          <PVIcon name="error" :size="16" /> CANCELAR Y NO APRENDER
         </button>
       </div>
     </div>

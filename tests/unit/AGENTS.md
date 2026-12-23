@@ -38,6 +38,7 @@ Frontend Developers / Systems Engineers.
 - [inventory/](./inventory/AGENTS.md): Domain module documentation for inventory.
 - [items/](./items/AGENTS.md): Unit tests for healing consumables and item effects parity.
 - [league/](./league/AGENTS.md): Unit tests for the Kanto Pokémon League engine and teams.
+- [logic/](./logic/AGENTS.md): Unit tests for pure domain logic modules under `src/logic/`.
 - [loaders/](./loaders/AGENTS.md): Domain module documentation for route data loaders.
 - [maintenance/](./maintenance/AGENTS.md): Domain module documentation for maintenance.
 - [market/](./market/AGENTS.md): Domain module documentation for market.
@@ -52,4 +53,5 @@ Frontend Developers / Systems Engineers.
 - [system/](./system/AGENTS.md): Domain module documentation for system.
 - [ui/](./ui/AGENTS.md): Unit tests for UI hotkeys and modal navigation.
 - [views/](./views/AGENTS.md): Domain module documentation for views.
+- [adventure/](./adventure/AGENTS.md): Unit test suites covering adventure engines, dungeon gauntlets, and Kanto progression mechanics.
 - [world/](./world/AGENTS.md): Domain module documentation for world.

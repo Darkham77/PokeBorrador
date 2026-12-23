@@ -4,6 +4,7 @@ import { createPinia, setActivePinia } from 'pinia';
 import { describe, it, expect, beforeEach, vi } from 'vite-plus/test';
 
 import { useGameStore } from '@/stores/game';
+import { useUIStore } from '@/stores/ui';
 import MapView from '@/views/game/MapView.vue';
 
 describe('MapView.vue', () => {
@@ -12,6 +13,7 @@ describe('MapView.vue', () => {
   });
 
   it('mounts and renders PokemonCenter banner, HomeBreedingWidget, and MapGrid', () => {
+    useUIStore().useLegacyHud = true;
     const wrapper = mount(MapView, {
       global: {
         stubs: {

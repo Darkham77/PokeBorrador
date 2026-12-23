@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 
+import PVIcon from '@/components/common/PVIcon.vue';
 import PVTooltip from '@/components/common/PVTooltip.vue';
 import PokemonStatBar from '@/components/pokemon-detail/PokemonStatBar.vue';
 import { calculateTotalEvs, calculateEvBonusIvs, MAX_TOTAL_EVS } from '@/logic/pokemon/evMath';
@@ -117,7 +118,7 @@ const totalPowerTooltipDescription = computed(() => {
           <span class="ev-total-text" :class="{ 'is-maxed': isEvMaxed }">
             TOTAL: {{ totalEvs }} / {{ MAX_TOTAL_EVS }}
           </span>
-          <span v-if="isEvMaxed" class="max-badge"><span class="emoji">✨</span> MAX</span>
+          <span v-if="isEvMaxed" class="max-badge"><PVIcon name="shiny" :size="16" /> MAX</span>
         </div>
       </div>
       <PokemonStatBar

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, useId } from 'vue';
 
+import PVIcon from '@/components/common/PVIcon.vue';
 import type { MarketFilters } from '@/logic/economy/market';
 import { useGTSStore } from '@/stores/gts';
 
@@ -87,7 +88,7 @@ const resetFilters = (): void => {
         tabindex="0"
         @click.stop="isExpanded = !isExpanded"
       >
-        <span class="label"><span class="emoji">🔍</span><span>FILTROS GTS</span></span>
+        <span class="label"><PVIcon name="search" :size="16" /><span>FILTROS GTS</span></span>
         <span class="emoji arrow">{{ isExpanded ? '▲' : '▼' }}</span>
       </div>
 
@@ -97,7 +98,7 @@ const resetFilters = (): void => {
           :class="{ active: filters.mode === 'pokemon' }"
           @click.stop="setFilter('mode', 'pokemon')"
         >
-          <span class="emoji">⚡</span>
+          <PVIcon name="bolt" :size="16" />
           <span>Pokes</span>
         </button>
         <button
@@ -105,7 +106,7 @@ const resetFilters = (): void => {
           :class="{ active: filters.mode === 'item' }"
           @click.stop="setFilter('mode', 'item')"
         >
-          <span class="emoji">🎒</span>
+          <PVIcon name="bag" :size="16" />
           <span>Objetos</span>
         </button>
       </div>
@@ -132,7 +133,7 @@ const resetFilters = (): void => {
         :class="{ active: filters.affordableOnly }"
         @click.stop="setFilter('affordableOnly', !filters.affordableOnly)"
       >
-        💰 En mi saldo
+        <PVIcon name="money" :size="16" /> En mi saldo
       </button>
       <template v-if="filters.mode === 'pokemon'">
         <button
@@ -142,7 +143,7 @@ const resetFilters = (): void => {
           :class="{ active: filters.shinyOnly }"
           @click.stop="setFilter('shinyOnly', !filters.shinyOnly)"
         >
-          ✨ Shiny
+          <PVIcon name="shiny" :size="16" /> Shiny
         </button>
         <button
           id="market-quick-iv31-btn"
@@ -171,7 +172,7 @@ const resetFilters = (): void => {
       <!-- Price Range -->
       <div class="filter-group" role="group" :aria-labelledby="priceGroupId">
         <div :id="priceGroupId" class="group-header">
-          <span class="price-title"><span>Precio</span> <span class="emoji">💰</span></span>
+          <span class="price-title"><span>Precio</span> <PVIcon name="money" :size="16" /></span>
           <span class="range-val">{{ formattedPriceRange }}</span>
         </div>
         <input
@@ -356,7 +357,7 @@ const resetFilters = (): void => {
 .quick-chips-row {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: $spacing-sm-alt;
   margin: 8px 0 6px;
 }
 

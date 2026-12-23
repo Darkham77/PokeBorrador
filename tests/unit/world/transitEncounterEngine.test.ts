@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vite-plus/test';
 
 import {
   BASE_TRANSIT_ENCOUNTER_CHANCE,
+  canUseFlyToDestination,
   computeTransitEncounterChance,
   getAvailableTransportOptions,
   pickFastestTransportMode,
@@ -126,5 +127,49 @@ describe('transitEncounterEngine', () => {
     expect(pickFastestTransportMode({ hasBike: true, hasSurf: false, hasFly: true }, false)).toBe(
       'bike'
     );
+  });
+
+  it('enforces Fly access rules for team move, discovery, and admin debug override', () => {
+    expect(
+      canUseFlyToDestination({
+        teamHasFlyMove: true,
+        isDestinationFlyable: true,
+        isDestinationDiscovered: true
+      })
+    ).toBe(true);
+
+    expect(
+      canUseFlyToDestination({
+        teamHasFlyMove: false,
+        isDestinationFlyable: true,
+        isDestinationDiscovered: true
+      })
+    ).toBe(false);
+
+    expect(
+      canUseFlyToDestination({
+        teamHasFlyMove: true,
+        isDestinationFlyable: true,
+        isDestinationDiscovered: false
+      })
+    ).toBe(false);
+
+    expect(
+      canUseFlyToDestination({
+        teamHasFlyMove: false,
+        isDestinationFlyable: true,
+        isDestinationDiscovered: false,
+        debugFlyOverride: true
+      })
+    ).toBe(true);
+
+    expect(
+      canUseFlyToDestination({
+        teamHasFlyMove: true,
+        isDestinationFlyable: true,
+        isDestinationDiscovered: true,
+        debugFlyOverride: false
+      })
+    ).toBe(false);
   });
 });

@@ -32,7 +32,7 @@ Frontend Developers / Systems Engineers.
 - `evolutionEngine.ts`: Module implementation.
 - `generationMath.ts`: Module implementation.
 - `hyperTrainingMath.ts`: Pure MMO Hyper Training math (+1/+3 non-inheritable IV bonuses via bottle caps).
-- `levelCapEngine.ts`: Pure regional badge Level Cap and banked EXP (`bankedExp`) engine.
+- `levelCapEngine.ts`: Pure regional badge obedience cap (`[20..100]`) and Gen V–IX turn disobedience (`+10%` per level above cap, no `bankedExp`) engine.
 - `pokedexAggregator.ts`: Module implementation.
 - `pokemonCreationHelper.ts`: Module implementation.
 - `pokemonFilterMatcher.ts`: Module implementation.

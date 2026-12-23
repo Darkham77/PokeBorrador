@@ -31,9 +31,9 @@ describe('Expansion Plan 02 — Kanto Pokémon League Engine & Data', () => {
     }
   });
 
-  it('enforces level cap 75 before Champion title and 100 after Champion title', () => {
-    expect(getRegionalLevelCap('kanto', 8, false)).toBe(75);
-    expect(getRegionalLevelCap('kanto', 8, true)).toBe(100);
+  it('grants full obedience cap (100) with all 8 Kanto badges', () => {
+    expect(getRegionalLevelCap('kanto', 7)).toBe(90);
+    expect(getRegionalLevelCap('kanto', 8)).toBe(100);
   });
 
   it('resolves first clear, weekly rematch, and practice-run rewards accurately', () => {

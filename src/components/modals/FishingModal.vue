@@ -3,6 +3,7 @@ import { gsap } from 'gsap';
 import { ref, computed, onMounted, onUnmounted, nextTick } from 'vue';
 
 import BaseModal from '@/components/common/BaseModal.vue';
+import PVIcon from '@/components/common/PVIcon.vue';
 import {
   calculateFishingDifficulty,
   FISHING_DIFFICULTIES
@@ -291,7 +292,8 @@ const handleCloseModal = (): void => {
     @close="handleCloseModal"
   >
     <template #header-icon>
-      <span ref="fishingIconRef" class="emoji fishing-icon">🎣</span>&nbsp;
+      <span ref="fishingIconRef" class="fishing-icon"><PVIcon name="fishing" :size="16" /></span
+      >&nbsp;
     </template>
     <div id="rhythm-container" class="rhythm-container">
       <!-- Background / Hint -->

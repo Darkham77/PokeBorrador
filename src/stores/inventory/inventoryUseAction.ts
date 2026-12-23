@@ -2,6 +2,7 @@ import { requireItemId, ITEMS_BY_ID, type ItemId } from '@/data/inventory/items'
 import { requirePokemonSpeciesId } from '@/data/pokemon/pokedex';
 import { ETHER_PP_RESTORE } from '@/logic/constants/items';
 import { gameBus } from '@/logic/events/gameBus';
+import { isHmItemId } from '@/logic/items/helpers/hmItems.ts';
 import { itemEffects as ITEM_EFFECTS, getDynamicItemEffect } from '@/logic/items/itemEffects';
 import { isGlobalItem } from '@/logic/providers/itemProvider.ts';
 import { pokemonDataProvider } from '@/logic/providers/pokemonDataProvider';
@@ -96,7 +97,9 @@ const POST_EFFECT_HANDLERS: Partial<
       pokemon,
       move: moveObj,
       onComplete: () => {
-        consumeItem(gameStore, itemId);
+        if (!isHmItemId(itemId)) {
+          consumeItem(gameStore, itemId);
+        }
         gameStore.scheduleSave();
       }
     });
@@ -142,9 +145,9 @@ function applyPostItemEffect(params: PostEffectParams): boolean {
 
 function validateItemExists(itemName: string): ItemId {
   const itemId = requireItemId(itemName);
-  const isTM = itemId.startsWith('tm') || itemId.startsWith('mt');
+  const isTmOrHm = itemId.startsWith('tm') || itemId.startsWith('mt') || isHmItemId(itemId);
   const dbItem = ITEMS_BY_ID[itemId];
-  const itemExists = isTM || !!dbItem;
+  const itemExists = isTmOrHm || !!dbItem;
   if (!itemExists) {
     throw new Error(`[InventoryStore] Intento de usar un objeto inexistente: ${itemName}`);
   }
@@ -235,7 +238,9 @@ function applyPokemonItemUsage(params: {
   });
 
   if (shouldConsumeImmediately) {
-    consumeItem(gameStore, itemId);
+    if (!isHmItemId(itemId)) {
+      consumeItem(gameStore, itemId);
+    }
     gameStore.scheduleSave();
   }
 

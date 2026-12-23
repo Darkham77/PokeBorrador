@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PVIcon from '@/components/common/PVIcon.vue';
 import type { SortOrder } from '@/types/system/game';
 
 interface Props {
@@ -70,7 +71,7 @@ const handleSortClick = (key: string): void => {
       </div>
 
       <div class="search-wrapper">
-        <span class="emoji pdex-search-icon">🔍</span>
+        <PVIcon name="search" :size="16" class="pdex-search-icon" />
         <input
           id="pokedex-controls-input-buscar"
           :value="searchQuery"

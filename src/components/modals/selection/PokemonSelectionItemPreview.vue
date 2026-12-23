@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PVIcon from '@/components/common/PVIcon.vue';
 import PVSpriteFX from '@/components/common/PVSpriteFX.vue';
 import PVTooltip from '@/components/common/PVTooltip.vue';
 import { ASSET_TYPES, getAssetUrl } from '@/logic/services/assetService';
@@ -36,7 +37,7 @@ defineEmits<(e: 'open-detail') => void>();
         class="sel-illegal-danger-badge"
         :title="pokemon.illegalReasons?.join('\n') || 'Pokémon Ilegal'"
       >
-        <span class="emoji danger-icon">⚠️</span>
+        <PVIcon name="warning" :size="16" class="danger-icon" />
         <span class="danger-label">ILEGAL</span>
       </div>
       <PVSpriteFX
