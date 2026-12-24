@@ -47,6 +47,7 @@ import { useBattleStore } from '@/stores/battle/battle';
 import { useBreedingStore } from '@/stores/breeding';
 import { useGameStore } from '@/stores/game';
 import { useGauntletStore } from '@/stores/gauntlet';
+import { useLoadingStore } from '@/stores/loading';
 import { useMapStore } from '@/stores/map';
 import { useModalStore } from '@/stores/modals';
 import { useQuestsStore } from '@/stores/quests';
@@ -405,6 +406,62 @@ watch(
   { immediate: true }
 );
 
+const loadingStore = useLoadingStore();
+const WORLD_PREWARM_FAILSAFE_MS = 8000;
+const isContinentReady = ref(false);
+const isPrewarmReady = ref(false);
+let hasCheckedDailyLoginThisMount = false;
+
+function trySealMapBoot(): void {
+  if (isContinentReady.value && isPrewarmReady.value) {
+    loadingStore.sealBoot();
+  }
+}
+
+function handlePrewarmReady(): void {
+  isPrewarmReady.value = true;
+  loadingStore.finish('world-canvas-prewarm');
+  trySealMapBoot();
+}
+
+watch(
+  () => studioStore.isGenerating || !studioStore.continentMap,
+  (generating) => {
+    if (generating) {
+      isContinentReady.value = false;
+      loadingStore.start(
+        'world-continent',
+        'Preparando continente...',
+        studioStore.generationStatusMessage || 'Generando mapa de Kanto',
+        true,
+        '🗺️',
+        { timeoutMs: WORLD_PREWARM_FAILSAFE_MS }
+      );
+    } else {
+      isContinentReady.value = true;
+      loadingStore.finish('world-continent');
+      trySealMapBoot();
+    }
+  },
+  { immediate: true }
+);
+
+watch(
+  () => loadingStore.isBootComplete && questsStore.isLoaded,
+  (ready) => {
+    if (!ready || hasCheckedDailyLoginThisMount) return;
+    hasCheckedDailyLoginThisMount = true;
+    maybeAutoOpenDailyLoginModal({
+      userId: authStore.currentUserId,
+      isLoaded: questsStore.isLoaded,
+      canClaimDailyStamp: questsStore.canClaimDailyStamp,
+      todayKey: questsStore.todayKey,
+      openModal: () => modalStore.open('DailyLogin')
+    });
+  },
+  { immediate: true }
+);
+
 onBeforeMount(() => {
   studioStore.setOfficialFillerMode('organic');
   if (studioStore.activeCanonicalPresetId !== 'kanto_official' || !studioStore.continentMap) {
@@ -417,21 +474,28 @@ onMounted(() => {
     openDebug: () => kantoViewRef.value?.openDebugModal(),
     openInventory: () => kantoViewRef.value?.openInventoryModal()
   });
-  void warStore.loadWarData();
-  void (async () => {
-    await questsStore.loadQuestsData();
-    maybeAutoOpenDailyLoginModal({
-      userId: authStore.user?.id,
-      isLoaded: questsStore.isLoaded,
-      canClaimDailyStamp: questsStore.canClaimDailyStamp,
-      todayKey: questsStore.todayKey,
-      openModal: () => modalStore.open('DailyLogin')
-    });
-  })();
+  if (!isPrewarmReady.value) {
+    loadingStore.start(
+      'world-canvas-prewarm',
+      'Optimizando mapa...',
+      'Preparando texturas y zoom',
+      true,
+      '🗺️',
+      { timeoutMs: WORLD_PREWARM_FAILSAFE_MS }
+    );
+  }
+  if (!warStore.isLoaded) {
+    void warStore.loadWarData();
+  }
+  if (!questsStore.isLoaded) {
+    void questsStore.loadQuestsData();
+  }
   tickGuardianCountdown();
 });
 
 onUnmounted(() => {
+  loadingStore.finish('world-continent');
+  loadingStore.finish('world-canvas-prewarm');
   clearCroquisDebugBridge();
   if (guardianCountdownTween) {
     guardianCountdownTween.kill();
@@ -452,6 +516,7 @@ onUnmounted(() => {
       @request-pre-travel="handleRequestPreTravel"
       @territory-flag-click="handleTerritoryFlagClick"
       @steps-walked="breedingStore.addWalkingSteps"
+      @prewarm-ready="handlePrewarmReady"
     />
     <PreTravelModal
       :show="pendingPreTravel !== null"

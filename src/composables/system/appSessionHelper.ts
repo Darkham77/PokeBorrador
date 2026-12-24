@@ -10,10 +10,13 @@ import { compareSemVer } from '@/logic/utils/semver';
 import type { useAuthStore } from '@/stores/auth';
 import type { useBattleStore } from '@/stores/battle/battle';
 import type { useGameStore } from '@/stores/game';
+import type { useLoadingStore } from '@/stores/loading';
 import type { useProfileStore } from '@/stores/player/profile';
+import type { useQuestsStore } from '@/stores/quests';
 import type { useSocialStore } from '@/stores/social/social';
 import type { useUIStore } from '@/stores/ui';
 import type { useUpdateStore } from '@/stores/update';
+import type { useWarStore } from '@/stores/war';
 
 export interface ShouldInitSessionParams {
   isInitializing: boolean;
@@ -37,7 +40,12 @@ export interface RunSessionInitParams {
   authStore: ReturnType<typeof useAuthStore>;
   profileStore: ReturnType<typeof useProfileStore>;
   socialStore: ReturnType<typeof useSocialStore>;
+  loadingStore?: ReturnType<typeof useLoadingStore>;
+  warStore?: ReturnType<typeof useWarStore>;
+  questsStore?: ReturnType<typeof useQuestsStore>;
 }
+
+const WORLD_DATA_FAILSAFE_MS = 10_000;
 
 export async function runSessionInitialization(params: RunSessionInitParams): Promise<void> {
   const isCompatible = await validateAppAndDbCompatibility(params.gameStore.db, params.updateStore);
@@ -56,6 +64,35 @@ export async function runSessionInitialization(params: RunSessionInitParams): Pr
     params.profileStore.syncProfileFromAuth(params.authStore.user, params.gameStore.state);
   }
   params.socialStore.startPresence();
+
+  if (params.warStore || params.questsStore) {
+    params.loadingStore?.start(
+      'world-data',
+      'Sincronizando mundo...',
+      'Cargando guerra y misiones',
+      true,
+      '🌍',
+      { timeoutMs: WORLD_DATA_FAILSAFE_MS }
+    );
+    try {
+      const tasks: Promise<unknown>[] = [];
+      if (params.warStore) tasks.push(params.warStore.loadWarData());
+      if (params.questsStore) tasks.push(params.questsStore.loadQuestsData());
+      await Promise.allSettled(tasks);
+    } finally {
+      params.loadingStore?.finish('world-data');
+    }
+  }
+
+  const currentPath = params.router.currentRoute.value.path;
+  const isMapRoute =
+    currentPath === '/game/map' ||
+    currentPath === '/game' ||
+    currentPath === '/' ||
+    currentPath.endsWith('/map');
+  if (!isMapRoute) {
+    params.loadingStore?.sealBoot();
+  }
 }
 
 async function validateAppAndDbCompatibility(

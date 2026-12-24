@@ -28,6 +28,7 @@ import { useRouter } from 'vue-router';
 
 import {
   resolveAppLoadingInfo,
+  resolveLoadingStatusText,
   shouldShowLoadingOverlay,
   resolveUpdateOverlayMessage
 } from '@/composables/system/appLoadingHelper.ts';
@@ -49,9 +50,11 @@ import { useBattleStore } from '@/stores/battle/battle';
 import { useLoadingStore } from '@/stores/loading';
 import { useModalStore } from '@/stores/modals';
 import { useProfileStore } from '@/stores/player/profile';
+import { useQuestsStore } from '@/stores/quests';
 import { useSocialStore } from '@/stores/social/social';
 import { useUIStore } from '@/stores/ui';
 import { useUpdateStore } from '@/stores/update';
+import { useWarStore } from '@/stores/war';
 
 const authStore = useAuthStore();
 const gameStore = useGameStore();
@@ -62,7 +65,10 @@ const socialStore = useSocialStore();
 const battleStore = useBattleStore();
 const loadingStore = useLoadingStore();
 const updateStore = useUpdateStore();
+const warStore = useWarStore();
+const questsStore = useQuestsStore();
 const router = useRouter();
+const isBootCurtainGone = ref(false);
 
 const { isLoginPage, isStandaloneDevPage } = useAppRouteGate();
 
@@ -128,7 +134,9 @@ const loadingInfo = computed(() => {
 });
 
 const isReadyToSeeGame = computed(() => {
-  return authStore.user && gameStore.isReady && loadingStore.isGateOpen;
+  return (
+    authStore.user && gameStore.isReady && loadingStore.isGateOpen && loadingStore.isBootComplete
+  );
 });
 
 const showLoadingOverlay = computed(() => {
@@ -140,7 +148,8 @@ const showLoadingOverlay = computed(() => {
     isLoginPage: isLoginPage.value,
     loadingActive: loadingInfo.value.active,
     gameReady: gameStore.isReady,
-    isGateOpen: loadingStore.isGateOpen
+    isGateOpen: loadingStore.isGateOpen,
+    isBootComplete: loadingStore.isBootComplete
   });
 });
 
@@ -149,7 +158,7 @@ const overlayMessage = computed(() =>
   needRefresh.value ? resolveUpdateOverlayMessage(gameStore.isReady) : loadingInfo.value.sub
 );
 const overlayStatusText = computed(() => {
-  if (!needRefresh.value) return 'CONECTANDO...';
+  if (!needRefresh.value) return resolveLoadingStatusText(loadingStore.current?.id);
   return isUpdating.value ? 'ACTUALIZANDO...' : 'ACTUALIZACIÓN REQUERIDA';
 });
 const overlayIcon = computed(() => (needRefresh.value ? '🔄' : loadingInfo.value.icon));
@@ -186,7 +195,10 @@ const initGameSession = async (): Promise<void> => {
       uiStore,
       authStore,
       profileStore,
-      socialStore
+      socialStore,
+      loadingStore,
+      warStore,
+      questsStore
     });
   } finally {
     isSessionInitializing.value = false;
@@ -293,9 +305,17 @@ const handleRetry = (): void => {
 };
 
 const handleLogout = async (): Promise<void> => {
+  isBootCurtainGone.value = false;
   loadingStore.clearAll();
+  loadingStore.resetBoot();
   loadingStore.markAppMounted();
   await updateStore.exitToLogin();
+};
+
+const handleOverlayAfterLeave = (): void => {
+  if (loadingStore.isBootComplete) {
+    isBootCurtainGone.value = true;
+  }
 };
 
 const handleReclaim = async (): Promise<void> => {
@@ -321,6 +341,7 @@ const handleReclaim = async (): Promise<void> => {
       :card-class="overlayCardClass"
       :need-refresh="needRefresh"
       @update="handleUpdate({ forceNoSave: true, targetPath: 'login' })"
+      @after-leave="handleOverlayAfterLeave"
     />
 
     <template v-if="isLoginPage || isStandaloneDevPage">
@@ -354,7 +375,7 @@ const handleReclaim = async (): Promise<void> => {
     <!-- Error Global UI -->
     <ErrorOverlay />
     <ToastNotification />
-    <RadioBroadcastBanner />
+    <RadioBroadcastBanner :can-play="isBootCurtainGone" />
     <template v-if="!isStandaloneDevPage">
       <ModalHost />
       <ConnectionWarning />

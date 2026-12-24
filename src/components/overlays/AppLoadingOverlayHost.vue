@@ -26,7 +26,10 @@ const props = withDefaults(defineProps<Props>(), {
   needRefresh: false
 });
 
-const emit = defineEmits<(e: 'update') => void>();
+const emit = defineEmits<{
+  update: [];
+  'after-leave': [];
+}>();
 
 const onLoadingEnter = (el: Element, done: () => void): void => {
   gsap.fromTo(el, { opacity: 0 }, { opacity: 1, duration: 0.5, ease: 'none', onComplete: done });
@@ -39,7 +42,13 @@ const onLoadingLeave = (el: Element, done: () => void): void => {
 
 <template>
   <Teleport to="body">
-    <Transition appear :css="false" @enter="onLoadingEnter" @leave="onLoadingLeave">
+    <Transition
+      appear
+      :css="false"
+      @enter="onLoadingEnter"
+      @leave="onLoadingLeave"
+      @after-leave="emit('after-leave')"
+    >
       <PVLoadingOverlay
         v-if="props.show"
         :title="props.title"

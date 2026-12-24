@@ -167,14 +167,21 @@ function handleWidgetPointerDown(id: HudWidgetId, e: PointerEvent): void {
     offsetY: e.clientY - targetRect.top,
     moved: false
   };
-  globalThis.addEventListener('pointermove', handleWidgetPointerMove);
+  try {
+    target.setPointerCapture(e.pointerId);
+  } catch {
+    // Some synthetic test events lack active pointer capture state
+  }
+  globalThis.addEventListener('pointermove', handleWidgetPointerMove, { passive: false });
   globalThis.addEventListener('pointerup', handleWidgetPointerUp);
+  globalThis.addEventListener('pointercancel', handleWidgetPointerUp);
 }
 
 function handleWidgetPointerMove(e: PointerEvent): void {
   if (!activeDrag || !hudRootRef.value) return;
   const rootRect = hudRootRef.value.getBoundingClientRect();
   if (rootRect.width <= 0 || rootRect.height <= 0) return;
+  e.preventDefault();
 
   const xPx = e.clientX - rootRect.left - activeDrag.offsetX;
   const yPx = e.clientY - rootRect.top - activeDrag.offsetY;
@@ -188,6 +195,7 @@ function handleWidgetPointerUp(): void {
   activeDrag = null;
   globalThis.removeEventListener('pointermove', handleWidgetPointerMove);
   globalThis.removeEventListener('pointerup', handleWidgetPointerUp);
+  globalThis.removeEventListener('pointercancel', handleWidgetPointerUp);
 }
 
 function handleExternalToggleMenu(): void {
@@ -472,7 +480,7 @@ const rocketCriminality = computed(() =>
 const isRocketWanted = computed(() => rocketCriminality.value >= 100);
 
 function getCompactQuestTitle(slot: (typeof questsStore.quests)[number]): string {
-  return getQuestTemplate(slot).title;
+  return getQuestTemplate(slot).label;
 }
 
 const weatherMeta = computed(() => {
@@ -990,7 +998,7 @@ onUnmounted(() => {
       role="status"
       aria-label="Modo edición de HUD"
     >
-      <span>✋ Arrastrá las ventanitas para acomodarlas</span>
+      <span>Arrastrá el HUD</span>
       <button
         id="btn-mmo-hud-reset"
         type="button"
@@ -1183,35 +1191,22 @@ onUnmounted(() => {
         </p>
       </section>
 
-      <!-- Unified Events & Buffs: single pill directly, collapses into dropdown when > 1 -->
-      <div v-if="activeBuffs.length === 1" class="mmo-buffs-single">
-        <button
-          type="button"
-          class="mmo-buff-pill"
-          :class="{
-            'is-amber': activeBuffs[0]!.tone === 'amber',
-            'is-sky': activeBuffs[0]!.tone === 'sky',
-            'is-emerald': activeBuffs[0]!.tone === 'emerald'
-          }"
-          @click.stop="handleStatusPillClick(activeBuffs[0]!)"
-        >
-          <span class="emoji">{{ activeBuffs[0]!.icon }}</span>
-          <span>{{ activeBuffs[0]!.label }} · {{ activeBuffs[0]!.timeLabel }}</span>
-        </button>
-      </div>
-
-      <div v-else-if="activeBuffs.length > 1" class="mmo-buffs-collapsible">
+      <!-- Unified Events & Buffs: always compact icon/count chip; expands into full list on click -->
+      <div v-if="activeBuffs.length > 0" class="mmo-buffs-collapsible">
         <button
           id="btn-mmo-buffs-toggle"
           type="button"
           class="mmo-buffs-toggle"
+          :aria-expanded="isBuffsOpen"
           aria-label="Eventos y buffs activos"
           @click.stop="toggleBuffs"
         >
-          <PVIcon name="bolt" :size="16" />
-          <span>{{ activeBuffs.length }} activos</span>
-          <span v-for="buff in activeBuffs.slice(0, 3)" :key="buff.id" class="mmo-buff-mini">
+          <PVIcon name="bolt" :size="14" />
+          <span v-for="buff in activeBuffs.slice(0, 4)" :key="buff.id" class="mmo-buff-mini">
             {{ buff.icon }}
+          </span>
+          <span v-if="activeBuffs.length > 4" class="mmo-buff-more">
+            +{{ activeBuffs.length - 4 }}
           </span>
           <span>{{ isBuffsOpen ? '▴' : '▾' }}</span>
         </button>
@@ -1545,20 +1540,21 @@ onUnmounted(() => {
 
 .mmo-edit-banner {
   position: absolute;
-  top: 12px;
+  top: 50%;
   left: 50%;
-  z-index: calc(var(--z-low) + 10);
+  z-index: calc(var(--z-critical) - 2);
   display: inline-flex;
   align-items: center;
-  gap: $spacing-sm;
-  padding: 7px 12px;
-  border: 2px solid #fbbf24;
+  gap: $spacing-xs;
+  padding: 6px 10px;
+  border: 2px solid var(--yellow);
   border-radius: $radius-full;
-  background: Rgb(15 23 42 / 96%);
+  background: color-mix(in sRGB, $slate-900 94%, transparent);
   color: $yellow-light;
-  font-size: $font-size-12;
+  font-size: $font-size-11;
   font-weight: $font-weight-extrabold;
-  transform: Translatex(-50%);
+  transform: Translate(-50%, -50%);
+  white-space: nowrap;
   pointer-events: auto;
   box-shadow: $shadow-card-dark;
 }
@@ -1585,6 +1581,8 @@ onUnmounted(() => {
   outline: 2px dashed #fbbf24;
   outline-offset: 4px;
   cursor: grab !important;
+  touch-action: none;
+  user-select: none;
 
   &:active {
     cursor: grabbing !important;
@@ -1600,6 +1598,7 @@ onUnmounted(() => {
   position: absolute;
   top: 10px;
   left: 10px;
+  z-index: calc(var(--z-low) - 1);
   max-width: min(230px, 56dvw);
   border: 1px solid Rgb(250 204 21 / 55%);
   border-radius: $radius-lg-alt;
@@ -1849,7 +1848,6 @@ onUnmounted(() => {
   cursor: pointer;
 }
 
-.mmo-buffs-single,
 .mmo-buffs-collapsible {
   position: relative;
   display: flex;
@@ -1857,32 +1855,10 @@ onUnmounted(() => {
   align-items: flex-end;
 }
 
-.mmo-buff-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: $spacing-xs;
-  padding: 3px 8px;
-  border: 1px solid Rgb(255 255 255 / 20%);
-  border-radius: $radius-full;
-  background: Rgb(15 23 42 / 90%);
-  font-size: $font-size-11;
-  font-weight: $font-weight-bold;
-  cursor: pointer;
-
-  &.is-amber {
-    color: $amber-300;
-    border-color: Rgb(251 191 36 / 55%);
-  }
-
-  &.is-sky {
-    color: $blue-300;
-    border-color: Rgb(56 189 248 / 55%);
-  }
-
-  &.is-emerald {
-    color: $emerald-400;
-    border-color: Rgb(52 211 153 / 55%);
-  }
+.mmo-buff-more {
+  color: $amber-300;
+  font-size: $font-size-10;
+  font-weight: $font-weight-extrabold;
 }
 
 .mmo-buffs-toggle {
@@ -2589,7 +2565,14 @@ onUnmounted(() => {
   .mmo-mission-wrap {
     top: 52px;
     left: 8px;
-    max-width: min(200px, calc(100dvw - 180px));
+    align-items: center;
+    gap: $spacing-xs;
+    max-width: calc(100dvw - 116px);
+    flex-flow: row nowrap;
+  }
+
+  .mmo-daily-trigger {
+    margin-top: 0;
   }
 
   .mmo-top-right-wrap {
@@ -2618,7 +2601,7 @@ onUnmounted(() => {
   .mmo-map-tools {
     top: auto;
     right: 8px;
-    bottom: 156px;
+    bottom: 186px;
     flex-direction: column;
     gap: $spacing-sm-alt;
   }
@@ -2629,15 +2612,20 @@ onUnmounted(() => {
     font-size: $font-size-14;
   }
 
-  .mmo-buffs-single,
   .mmo-buffs-collapsible {
     align-self: flex-end;
     margin-top: 2px;
   }
 
   .mmo-team-rail {
-    top: 140px;
+    top: 98px;
     left: 8px;
+    gap: $spacing-2xs;
+  }
+
+  .mmo-team-slot {
+    width: 40px;
+    height: 40px;
   }
 
   .mmo-bottom-left-cluster {
@@ -2658,8 +2646,13 @@ onUnmounted(() => {
   }
 
   .mmo-menu-circle {
+    gap: 0;
     width: 46px;
     height: 46px;
+  }
+
+  .mmo-menu-label {
+    display: none;
   }
 }
 </style>

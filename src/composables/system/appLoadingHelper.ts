@@ -83,6 +83,7 @@ export interface ShouldShowLoadingOverlayParams {
   loadingActive: boolean;
   gameReady: boolean;
   isGateOpen: boolean;
+  isBootComplete?: boolean;
 }
 
 export function shouldShowLoadingOverlay(params: ShouldShowLoadingOverlayParams): boolean {
@@ -99,9 +100,23 @@ export function shouldShowLoadingOverlay(params: ShouldShowLoadingOverlayParams)
     return params.loadingActive;
   }
   if (params.hasUser) {
-    return !params.gameReady || !params.isGateOpen;
+    const bootPending = params.isBootComplete === false;
+    return !params.gameReady || !params.isGateOpen || bootPending;
   }
   return !params.isGateOpen;
+}
+
+export function resolveLoadingStatusText(activeTaskId: string | null | undefined): string {
+  switch (activeTaskId) {
+    case 'world-data':
+      return 'SINCRONIZANDO MUNDO...';
+    case 'world-continent':
+      return 'PREPARANDO MAPA...';
+    case 'world-canvas-prewarm':
+      return 'OPTIMIZANDO ZOOM...';
+    default:
+      return 'CONECTANDO...';
+  }
 }
 
 export function resolveUpdateOverlayMessage(isGameReady: boolean): string {

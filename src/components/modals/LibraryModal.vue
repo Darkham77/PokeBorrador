@@ -107,8 +107,10 @@ const selectTab = (tabId: string): void => {
   display: grid;
   grid-template-columns: 280px 1fr;
   width: 100%;
-  height: 600px;
-  max-height: 85dvh;
+  min-width: 0;
+  height: min(600px, 78dvh);
+  min-height: 0;
+  max-height: 100%;
   background: Linear-Gradient(180deg, var(--slate-900) 0%, var(--slate-900) 100%);
   overflow: hidden;
   border-bottom-left-radius: 20px;
@@ -117,7 +119,8 @@ const selectTab = (tabId: string): void => {
   @media (width <= 900px) {
     display: flex;
     flex-direction: column;
-    height: 90dvh;
+    height: 100%;
+    max-height: 100%;
     border-radius: 0;
   }
 }

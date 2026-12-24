@@ -234,7 +234,7 @@ export const useHudLayoutStore = defineStore('hudLayout', () => {
       zoom: combinedScale
     };
 
-    if (viewportWidth.value > 640 && cfg.xPct !== null && cfg.yPct !== null) {
+    if (cfg.xPct !== null && cfg.yPct !== null) {
       style.left = `${cfg.xPct}%`;
       style.top = `${cfg.yPct}%`;
       style.right = 'auto';

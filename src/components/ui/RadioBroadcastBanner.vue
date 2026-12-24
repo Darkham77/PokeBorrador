@@ -1,22 +1,48 @@
 <script setup lang="ts">
 import gsap from 'gsap';
-import { nextTick, onBeforeUnmount, ref, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
 
+import { useAppRouteGate } from '@/composables/system/useAppRouteGate';
+import { logger } from '@/logic/utils/logger';
 import { useAudioStore } from '@/stores/audio';
+import { useLoadingStore } from '@/stores/loading';
 import { useRadioStore } from '@/stores/radio';
 
+interface Props {
+  canPlay?: boolean;
+}
+
+const props = withDefaults(defineProps<Props>(), {
+  canPlay: false
+});
+
 const audioStore = useAudioStore();
+const loadingStore = useLoadingStore();
 const radioStore = useRadioStore();
+const { isLoginPage, isStandaloneDevPage } = useAppRouteGate();
+
+const canPlayBroadcast = computed(
+  () =>
+    props.canPlay && loadingStore.isBootComplete && !isLoginPage.value && !isStandaloneDevPage.value
+);
+
 const bandRef = ref<HTMLElement | null>(null);
 const stageRef = ref<HTMLElement | null>(null);
 const trackRef = ref<HTMLElement | null>(null);
 const liveDotRef = ref<HTMLElement | null>(null);
 const sheenRef = ref<HTMLElement | null>(null);
 
+const SETTLE_DELAY_SEC = 0.2;
+
 let activeTimeline: gsap.core.Timeline | null = null;
 let dotTween: gsap.core.Tween | null = null;
+let settleCall: gsap.core.Tween | null = null;
+let playGeneration = 0;
 
 function stopActiveAnimation(): void {
+  playGeneration += 1;
+  settleCall?.kill();
+  settleCall = null;
   activeTimeline?.kill();
   activeTimeline = null;
   dotTween?.kill();
@@ -25,7 +51,11 @@ function stopActiveAnimation(): void {
 
 async function playBroadcast(durationSec: number): Promise<void> {
   stopActiveAnimation();
+  const generation = playGeneration;
   await nextTick();
+  if (generation !== playGeneration || !canPlayBroadcast.value || !radioStore.activeBroadcast) {
+    return;
+  }
 
   const band = bandRef.value;
   const stage = stageRef.value;
@@ -34,7 +64,15 @@ async function playBroadcast(durationSec: number): Promise<void> {
   const sheen = sheenRef.value;
   if (!band || !stage || !track) return;
 
-  void audioStore.play('radioBroadcast');
+  try {
+    void Promise.resolve(audioStore.play('radioBroadcast')).catch((error: unknown) => {
+      logger.debug('RadioBroadcastBanner', 'Autoplay blocked before first gesture', {
+        cause: error
+      });
+    });
+  } catch (error: unknown) {
+    logger.debug('RadioBroadcastBanner', 'Autoplay failed synchronously', { cause: error });
+  }
 
   const stageWidth = stage.clientWidth || 720;
   const trackWidth = track.scrollWidth || 560;
@@ -95,15 +133,22 @@ async function playBroadcast(durationSec: number): Promise<void> {
 }
 
 watch(
-  () => radioStore.activeBroadcast?.id,
-  (id) => {
+  [() => radioStore.activeBroadcast?.id, canPlayBroadcast],
+  ([id, allowed]) => {
     const current = radioStore.activeBroadcast;
-    if (!id || !current) {
+    if (!id || !current || !allowed) {
       stopActiveAnimation();
       return;
     }
-    void playBroadcast(current.durationSec);
-  }
+    stopActiveAnimation();
+    settleCall = gsap.delayedCall(SETTLE_DELAY_SEC, () => {
+      settleCall = null;
+      if (canPlayBroadcast.value && radioStore.activeBroadcast?.id === id) {
+        void playBroadcast(current.durationSec);
+      }
+    });
+  },
+  { immediate: true }
 );
 
 onBeforeUnmount(() => {
@@ -114,7 +159,7 @@ onBeforeUnmount(() => {
 <template>
   <Teleport to="body">
     <div
-      v-if="radioStore.activeBroadcast"
+      v-if="canPlayBroadcast && radioStore.activeBroadcast"
       ref="bandRef"
       class="radio-broadcast-shell"
       :class="`accent-${radioStore.activeBroadcast.accent}`"

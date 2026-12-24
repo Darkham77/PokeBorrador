@@ -4,7 +4,6 @@ import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import type { MapRouteId } from '@/data/world/map-assets';
 import { resolveKantoNodeMarker } from '@/logic/adventure/kantoMapMarkers';
 import { maybeAutoOpenDailyLoginModal } from '@/logic/quests/dailyLoginAutoPrompt';
-import { safeStorage } from '@/logic/utils/storage';
 import { useGameStore } from '@/stores/game';
 import { useWarStore } from '@/stores/war';
 
@@ -95,15 +94,22 @@ describe('useWarStore.fetchMapDominance caching', () => {
 });
 
 describe('maybeAutoOpenDailyLoginModal', () => {
-  beforeEach(() => {
-    safeStorage.removeItem('pokevicio_daily_login_shown_date:user-a');
-    safeStorage.removeItem('pokevicio_daily_login_shown_date:user-b');
-  });
-
-  it('blocks until loaded, deduplicates per GMT-3 day, and isolates by userId', () => {
+  it('blocks until loaded and keeps opening on entry until today stamp is claimed', () => {
     const openModal = vi.fn();
 
-    // Not loaded yet -> must NOT open or persist date
+    // Missing userId -> must NOT open
+    expect(
+      maybeAutoOpenDailyLoginModal({
+        userId: null,
+        isLoaded: true,
+        canClaimDailyStamp: true,
+        todayKey: '2026-12-23',
+        openModal
+      })
+    ).toBe(false);
+    expect(openModal).not.toHaveBeenCalled();
+
+    // Not loaded yet -> must NOT open
     expect(
       maybeAutoOpenDailyLoginModal({
         userId: 'user-a',
@@ -115,7 +121,7 @@ describe('maybeAutoOpenDailyLoginModal', () => {
     ).toBe(false);
     expect(openModal).not.toHaveBeenCalled();
 
-    // Loaded & unclaimed -> opens once for user-a
+    // Loaded & unclaimed -> opens
     expect(
       maybeAutoOpenDailyLoginModal({
         userId: 'user-a',
@@ -127,28 +133,28 @@ describe('maybeAutoOpenDailyLoginModal', () => {
     ).toBe(true);
     expect(openModal).toHaveBeenCalledTimes(1);
 
-    // Same user, same day -> skipped
+    // Still unclaimed on next entry -> opens again
     expect(
       maybeAutoOpenDailyLoginModal({
         userId: 'user-a',
         isLoaded: true,
         canClaimDailyStamp: true,
+        todayKey: '2026-12-23',
+        openModal
+      })
+    ).toBe(true);
+    expect(openModal).toHaveBeenCalledTimes(2);
+
+    // Claimed today -> stops opening
+    expect(
+      maybeAutoOpenDailyLoginModal({
+        userId: 'user-a',
+        isLoaded: true,
+        canClaimDailyStamp: false,
         todayKey: '2026-12-23',
         openModal
       })
     ).toBe(false);
-    expect(openModal).toHaveBeenCalledTimes(1);
-
-    // Different user on same browser -> still opens!
-    expect(
-      maybeAutoOpenDailyLoginModal({
-        userId: 'user-b',
-        isLoaded: true,
-        canClaimDailyStamp: true,
-        todayKey: '2026-12-23',
-        openModal
-      })
-    ).toBe(true);
     expect(openModal).toHaveBeenCalledTimes(2);
   });
 });

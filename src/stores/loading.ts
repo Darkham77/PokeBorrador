@@ -1,3 +1,4 @@
+import { gsap } from 'gsap';
 import { defineStore } from 'pinia';
 import { ref, computed } from 'vue';
 
@@ -12,10 +13,36 @@ interface LoadingItem {
   icon?: string;
 }
 
+interface LoadingStartOptions {
+  timeoutMs?: number;
+}
+
+interface FailsafeEntry {
+  nonce: number;
+  tween: gsap.core.Tween;
+}
+
 export const useLoadingStore = defineStore('loading', () => {
   // A stack of loading states to support nested/parallel operations without overwriting each other
   const stack = ref<LoadingItem[]>([]);
   const isAppMounted = ref(false);
+  const isBootComplete = ref(false);
+  const failsafes = new Map<string, FailsafeEntry>();
+  let nextNonce = 0;
+
+  function clearFailsafe(id: string): void {
+    const entry = failsafes.get(id);
+    if (!entry) return;
+    entry.tween.kill();
+    failsafes.delete(id);
+  }
+
+  function clearAllFailsafes(): void {
+    for (const entry of failsafes.values()) {
+      entry.tween.kill();
+    }
+    failsafes.clear();
+  }
 
   /**
    * Starts a loading operation and adds it to the stack.
@@ -24,13 +51,15 @@ export const useLoadingStore = defineStore('loading', () => {
    * @param {string} subMessage - Secondary/hint text
    * @param {boolean} isGlobal - If true, it uses the dark global overlay (higher priority)
    * @param {string} icon - Emoji or icon to display (default: '📶')
+   * @param {LoadingStartOptions} options - Optional failsafe configuration
    */
   function start(
     id: string,
     message = 'Procesando...',
     subMessage = 'Por favor, no cierres la ventana',
     isGlobal = true,
-    icon = '📶'
+    icon = '📶',
+    options?: LoadingStartOptions
   ): void {
     // If ID already exists, update it instead of pushing
     const index = stack.value.findIndex((item) => item.id === id);
@@ -49,6 +78,22 @@ export const useLoadingStore = defineStore('loading', () => {
       stack.value.push(payload);
     }
 
+    clearFailsafe(id);
+    if (options?.timeoutMs && options.timeoutMs > 0) {
+      const nonce = ++nextNonce;
+      const tween = gsap.delayedCall(options.timeoutMs / 1000, () => {
+        const active = failsafes.get(id);
+        if (!active || active.nonce !== nonce) return;
+        failsafes.delete(id);
+        logger.warn(
+          'LoadingStore',
+          `Failsafe timeout reached for "${id}" (${options.timeoutMs}ms)`
+        );
+        finish(id);
+      });
+      failsafes.set(id, { nonce, tween });
+    }
+
     logger.debug('LoadingStore', `Started: ${id} ("${message}")`);
   }
 
@@ -57,6 +102,7 @@ export const useLoadingStore = defineStore('loading', () => {
    * @param {string} id - The identifier used in start()
    */
   function finish(id: string): void {
+    clearFailsafe(id);
     const originalLen = stack.value.length;
     stack.value = stack.value.filter((item) => item.id !== id);
 
@@ -69,6 +115,7 @@ export const useLoadingStore = defineStore('loading', () => {
    * Clears the entire loading stack.
    */
   function clearAll(): void {
+    clearAllFailsafes();
     stack.value = [];
   }
 
@@ -111,6 +158,17 @@ export const useLoadingStore = defineStore('loading', () => {
     logger.success('LoadingStore', 'App View Mounted');
   }
 
+  function sealBoot(): void {
+    if (isBootComplete.value) return;
+    isBootComplete.value = true;
+    logger.success('LoadingStore', 'Boot Readiness Gate sealed open');
+  }
+
+  function resetBoot(): void {
+    clearAllFailsafes();
+    isBootComplete.value = false;
+  }
+
   const isGateOpen = computed(() => {
     // The gate opens ONLY when the app is mounted AND there are no active loading tasks
     return isAppMounted.value && stack.value.length === 0;
@@ -121,11 +179,14 @@ export const useLoadingStore = defineStore('loading', () => {
     current,
     isActive,
     isAppMounted,
+    isBootComplete,
     isGateOpen,
     start,
     finish,
     setProgress,
     clearAll,
-    markAppMounted
+    markAppMounted,
+    sealBoot,
+    resetBoot
   };
 });

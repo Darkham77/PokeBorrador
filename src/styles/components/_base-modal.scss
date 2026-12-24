@@ -42,8 +42,14 @@
   display: flex;
   justify-content: center;
   align-items: center;
+  box-sizing: border-box;
   inset: 0;
   pointer-events: none;
+
+  &.type-center {
+    padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right))
+      max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
+  }
 
   > * {
     pointer-events: auto;
@@ -145,6 +151,10 @@
   position: relative;
   display: flex;
   flex-direction: column;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 0;
+  max-height: 100%;
   border: 1px solid Rgb(255 255 255 / 10%);
   background: linear-gradient(
     180deg,
@@ -153,6 +163,7 @@
   );
   opacity: 1;
   transform: Translate3d(0, 0, 0);
+  box-sizing: border-box;
   pointer-events: auto;
   box-shadow: var(--shadow-2xl);
   overflow: hidden;
@@ -387,7 +398,10 @@
   position: relative;
   display: flex;
   flex-direction: column;
+  min-width: 0;
   min-height: 0;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
   flex: 1;
 
   &.padding-standard {

@@ -164,6 +164,7 @@ const emit = defineEmits<{
   (e: 'focus-player'): void;
   (e: 'user-pan-start'): void;
   (e: 'camera-change', state: HudCameraState): void;
+  (e: 'prewarm-ready'): void;
 }>();
 
 const FLAG_SPRITE_BY_STATE = {
@@ -441,9 +442,125 @@ const offscreenPointerSvgStyle = computed(() => ({
   transform: `rotate(${offscreenPointer.value.angleDeg}deg)`
 }));
 
+const BOOT_PREWARM_BUDGET_MS = 12;
+const BOOT_PREWARM_MAX_TOTAL_MS = 2500;
+const BOOT_PREWARM_RASTER_WAIT_SEC = 2.5;
+const BOOT_PREWARM_REGIONAL_ZOOM = 0.28;
+const BOOT_PREWARM_CONTINENT_ZOOM = 0.1;
+
+let bootPrewarmActive = false;
+let hasEmittedPrewarmReady = false;
+let bootPrewarmRafId: number | null = null;
+let bootPrewarmRasterWaitTween: gsap.core.Tween | null = null;
+
+function cancelBootPrewarm(): void {
+  bootPrewarmActive = false;
+  bootPrewarmRasterWaitTween?.kill();
+  bootPrewarmRasterWaitTween = null;
+  if (bootPrewarmRafId !== null && typeof globalThis.cancelAnimationFrame === 'function') {
+    globalThis.cancelAnimationFrame(bootPrewarmRafId);
+  }
+  bootPrewarmRafId = null;
+}
+
+function finishBootPrewarm(): void {
+  cancelBootPrewarm();
+  if (hasEmittedPrewarmReady) return;
+  hasEmittedPrewarmReady = true;
+  emit('prewarm-ready');
+  scheduleBackgroundPrewarm();
+}
+
+function startBootPrewarmOnce(): void {
+  if (hasEmittedPrewarmReady || bootPrewarmActive) return;
+  if (!isViewActive || !store.continentMap) return;
+  if (viewportWidth.value <= 0 || viewportHeight.value <= 0) {
+    finishBootPrewarm();
+    return;
+  }
+
+  bootPrewarmRasterWaitTween?.kill();
+  bootPrewarmRasterWaitTween = null;
+  bootPrewarmActive = true;
+  cancelScheduledPrewarm();
+
+  const startedAtMs = Temporal.Now.instant().epochMilliseconds;
+  const regionalZoomLevel = Math.max(effectiveMinZoom.value, BOOT_PREWARM_REGIONAL_ZOOM);
+  const continentZoomLevel = Math.max(effectiveMinZoom.value, BOOT_PREWARM_CONTINENT_ZOOM);
+  const halfW = viewportWidth.value / 2;
+  const halfH = viewportHeight.value / 2;
+  const centerWorldX = (halfW - panX.value) / zoom.value;
+  const centerWorldY = (halfH - panY.value) / zoom.value;
+  const regionalPanX = halfW - centerWorldX * regionalZoomLevel;
+  const regionalPanY = halfH - centerWorldY * regionalZoomLevel;
+  const continentPanX = halfW - centerWorldX * continentZoomLevel;
+  const continentPanY = halfH - centerWorldY * continentZoomLevel;
+
+  const step = (): void => {
+    bootPrewarmRafId = null;
+    if (!bootPrewarmActive || !isViewActive || !store.continentMap) {
+      cancelBootPrewarm();
+      return;
+    }
+
+    let remainingCold = chunkEngine.prewarmVisibleOverscan(
+      {
+        panX: panX.value,
+        panY: panY.value,
+        zoom: zoom.value,
+        viewportWidth: viewportWidth.value,
+        viewportHeight: viewportHeight.value
+      },
+      PREWARM_OVERSCAN_CHUNKS,
+      BOOT_PREWARM_BUDGET_MS
+    );
+    remainingCold += chunkEngine.prewarmVisibleOverscan(
+      {
+        panX: regionalPanX,
+        panY: regionalPanY,
+        zoom: regionalZoomLevel,
+        viewportWidth: viewportWidth.value,
+        viewportHeight: viewportHeight.value
+      },
+      0,
+      BOOT_PREWARM_BUDGET_MS
+    );
+    remainingCold += chunkEngine.prewarmVisibleOverscan(
+      {
+        panX: continentPanX,
+        panY: continentPanY,
+        zoom: continentZoomLevel,
+        viewportWidth: viewportWidth.value,
+        viewportHeight: viewportHeight.value
+      },
+      0,
+      BOOT_PREWARM_BUDGET_MS
+    );
+
+    const elapsedMs = Temporal.Now.instant().epochMilliseconds - startedAtMs;
+    if (remainingCold <= 0 || elapsedMs >= BOOT_PREWARM_MAX_TOTAL_MS) {
+      finishBootPrewarm();
+      return;
+    }
+
+    if (typeof globalThis.requestAnimationFrame === 'function') {
+      bootPrewarmRafId = globalThis.requestAnimationFrame(step);
+    } else {
+      finishBootPrewarm();
+    }
+  };
+
+  if (typeof globalThis.requestAnimationFrame === 'function') {
+    bootPrewarmRafId = globalThis.requestAnimationFrame(step);
+  } else {
+    finishBootPrewarm();
+  }
+}
+
 const officialRasterLoader = createOfficialRasterImageLoader(() => {
   if (isViewActive && store.continentMap) {
     syncFullMapIntoChunkEngine();
+    startBootPrewarmOnce();
   }
 });
 
@@ -479,6 +596,7 @@ function cancelScheduledPrewarm(): void {
 
 function scheduleBackgroundPrewarm(): void {
   if (
+    bootPrewarmActive ||
     !isViewActive ||
     props.isMoving ||
     props.isHunting ||
@@ -1398,10 +1516,19 @@ onActivated(() => {
   measureViewportSize();
   officialRasterLoader.loadUrl(store.officialRasterImageUrl);
   syncFullMapIntoChunkEngine();
+  if (!store.officialRasterImageUrl) {
+    startBootPrewarmOnce();
+  } else if (!hasEmittedPrewarmReady) {
+    bootPrewarmRasterWaitTween = gsap.delayedCall(BOOT_PREWARM_RASTER_WAIT_SEC, () => {
+      bootPrewarmRasterWaitTween = null;
+      startBootPrewarmOnce();
+    });
+  }
 });
 
 onDeactivated(() => {
   isViewActive = false;
+  cancelBootPrewarm();
   if (typeof document !== 'undefined') {
     document.removeEventListener('visibilitychange', handleDocumentVisibilityChange);
   }
@@ -1416,6 +1543,7 @@ onDeactivated(() => {
 
 onUnmounted(() => {
   isViewActive = false;
+  cancelBootPrewarm();
   if (typeof document !== 'undefined') {
     document.removeEventListener('visibilitychange', handleDocumentVisibilityChange);
   }

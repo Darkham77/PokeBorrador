@@ -133,8 +133,8 @@ const handleArchaeologyStart = (): void => {
       overlay="none"
       padding="raw"
       :show-border="false"
-      max-width="100vw"
-      max-height="100vh"
+      max-width="100dvw"
+      max-height="100dvh"
     >
       <div class="rival-sequence-wrapper">
         <div ref="rivalFlicker" class="rival-flicker" />

@@ -188,6 +188,7 @@ const emit = defineEmits<{
   (e: 'request-pre-travel', payload: PreTravelRequestEvent): void;
   (e: 'steps-walked', stepCount: number): void;
   (e: 'territory-flag-click', routeId: string): void;
+  (e: 'prewarm-ready'): void;
 }>();
 
 const HM_ID_SET: ReadonlySet<string> = new Set(ADVENTURE_HM_IDS);
@@ -2329,6 +2330,7 @@ defineExpose({
       @focus-player="returnToCurrentLocation"
       @user-pan-start="handleUserPanStart"
       @camera-change="handleCameraChange"
+      @prewarm-ready="emit('prewarm-ready')"
     />
 
     <!-- Floating Action Tools (standalone sandbox only; production uses KantoMmoHudOverlay map_tools widget) -->

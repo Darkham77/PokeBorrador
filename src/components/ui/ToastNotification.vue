@@ -1,14 +1,26 @@
 <script setup lang="ts">
 import { gsap } from 'gsap';
-import { onUnmounted } from 'vue';
+import { computed, onUnmounted } from 'vue';
 
 import PVIcon from '@/components/common/PVIcon.vue';
 import PvPChallengeToast from '@/components/social/PvPChallengeToast.vue';
+import { useAppRouteGate } from '@/composables/system/useAppRouteGate';
 import { useHudLayoutStore } from '@/stores/hudLayout';
+import { useLoadingStore } from '@/stores/loading';
 import { useUIStore } from '@/stores/ui';
 
 const uiStore = useUIStore();
 const hudLayout = useHudLayoutStore();
+const loadingStore = useLoadingStore();
+const { isLoginPage, isStandaloneDevPage } = useAppRouteGate();
+
+const canShowToasts = computed(
+  () =>
+    hudLayout.isEditMode ||
+    loadingStore.isBootComplete ||
+    isLoginPage.value ||
+    isStandaloneDevPage.value
+);
 
 const TOAST_ENTER_X_OFFSET = 50;
 const TOAST_LEAVE_X_OFFSET = 30;
@@ -16,6 +28,7 @@ const TOAST_LEAVE_SCALE = 0.9;
 const UI_TOAST_EASE_OVERSHOOT = 1.72;
 
 let activeDrag: {
+  pointerId: number;
   startX: number;
   startY: number;
   originLeft: number;
@@ -23,7 +36,14 @@ let activeDrag: {
 } | null = null;
 
 function onPointerMove(e: PointerEvent): void {
-  if (!activeDrag || typeof globalThis.window === 'undefined') return;
+  if (
+    !activeDrag ||
+    e.pointerId !== activeDrag.pointerId ||
+    typeof globalThis.window === 'undefined'
+  ) {
+    return;
+  }
+  e.preventDefault();
   const vw = Math.max(1, globalThis.window.innerWidth);
   const vh = Math.max(1, globalThis.window.innerHeight);
   const nextX = activeDrag.originLeft + (e.clientX - activeDrag.startX);
@@ -35,6 +55,7 @@ function stopDrag(): void {
   activeDrag = null;
   globalThis.removeEventListener('pointermove', onPointerMove);
   globalThis.removeEventListener('pointerup', stopDrag);
+  globalThis.removeEventListener('pointercancel', stopDrag);
 }
 
 function handleDragStart(e: PointerEvent): void {
@@ -45,13 +66,20 @@ function handleDragStart(e: PointerEvent): void {
   e.stopPropagation();
   const rect = target.getBoundingClientRect();
   activeDrag = {
+    pointerId: e.pointerId,
     startX: e.clientX,
     startY: e.clientY,
     originLeft: rect.left,
     originTop: rect.top
   };
-  globalThis.addEventListener('pointermove', onPointerMove);
+  try {
+    target.setPointerCapture(e.pointerId);
+  } catch {
+    // Ignore synthetic pointer events that cannot be captured
+  }
+  globalThis.addEventListener('pointermove', onPointerMove, { passive: false });
   globalThis.addEventListener('pointerup', stopDrag);
+  globalThis.addEventListener('pointercancel', stopDrag);
 }
 
 onUnmounted(() => {
@@ -86,7 +114,7 @@ function onLeave(el: Element, done: () => void): void {
 <template>
   <Teleport to="body">
     <div
-      v-if="hudLayout.widgets.notifications.visible || hudLayout.isEditMode"
+      v-if="canShowToasts && (hudLayout.widgets.notifications.visible || hudLayout.isEditMode)"
       id="notification-stack"
       class="toast-stack"
       :class="{
@@ -153,6 +181,8 @@ function onLeave(el: Element, done: () => void): void {
     outline-offset: 4px;
     pointer-events: all;
     cursor: grab;
+    touch-action: none;
+    user-select: none;
 
     &:active {
       cursor: grabbing;
