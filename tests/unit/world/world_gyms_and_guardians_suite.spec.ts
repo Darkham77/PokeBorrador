@@ -14,6 +14,7 @@ import { processGymVictory } from '@/logic/gym/gymEngine';
 import { makePokemon } from '@/logic/pokemon/pokemonFactory';
 import * as guardianEngine from '@/logic/war/guardianEngine';
 import { getNpcEncounterChances } from '@/logic/weather/weatherUtils';
+import { useAuthStore } from '@/stores/auth';
 import { useGameStore } from '@/stores/game';
 import { useWarStore } from '@/stores/war';
 import type { Pokemon } from '@/types/pokemon/pokemon';
@@ -187,10 +188,37 @@ describe('World Domain: Gyms & Guardians Suite', () => {
     it('should lockout guardian locally when claimGuardian is executed', async () => {
       const gameStore = useGameStore();
       const warStore = useWarStore();
+      const authStore = useAuthStore();
 
+      authStore.user = { id: 'test-guardian-user', user_metadata: { username: 'Tester' } };
       gameStore.save = vi.fn().mockResolvedValue(true);
+      gameStore.db = {
+        rpc: vi.fn().mockResolvedValue({
+          data: { success: true, points_added: 150 },
+          error: null
+        }),
+        from: vi.fn().mockReturnValue({
+          select: vi.fn().mockReturnValue({
+            eq: vi.fn().mockReturnValue({
+              limit: vi.fn().mockResolvedValue({ data: [], error: null })
+            })
+          })
+        })
+      } as unknown as typeof gameStore.db;
 
       const today = requireISODateKey(Temporal.Now.plainDateISO().toString());
+      warStore.activeGuardian = {
+        id: `spawn-${today}-route1`,
+        spawnDate: today,
+        slotIndex: 6,
+        mapId: 'route1',
+        speciesId: 'zapdos',
+        level: 50,
+        pts: 150,
+        tier: 'elite',
+        startsAt: `${today}T12:00:00Z`,
+        endsAt: `${today}T14:00:00Z`
+      };
 
       await warStore.claimGuardian('route1', false);
 

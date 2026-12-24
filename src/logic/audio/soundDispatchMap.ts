@@ -55,7 +55,9 @@ const SOUND_DISPATCH_MAP = {
   eggHatch: (eng: typeof engine, ctx: AudioContext, dest: AudioNode) =>
     eng.playEvolutionSound(ctx, dest),
   uiClick: (eng: typeof engine, ctx: AudioContext, dest: AudioNode) =>
-    eng.playMessageSentSound(ctx, dest)
+    eng.playMessageSentSound(ctx, dest),
+  radioBroadcast: (eng: typeof engine, ctx: AudioContext, dest: AudioNode) =>
+    eng.playRadioBroadcastSound(ctx, dest)
 };
 
 export type SoundDispatchType = keyof typeof SOUND_DISPATCH_MAP;

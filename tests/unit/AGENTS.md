@@ -48,6 +48,7 @@ Frontend Developers / Systems Engineers.
 - [pokemon/](./pokemon/AGENTS.md): Domain module documentation for pokemon.
 - [pvp/](./pvp/AGENTS.md): Domain module documentation for pvp.
 - [quests/](./quests/AGENTS.md): Unit tests for daily login stamps, streaks, and atomic quests.
+- [radio/](./radio/AGENTS.md): Unit tests for radio broadcast formatting, cooldown, and deduplication.
 - [services/](./services/AGENTS.md): Domain module documentation for services.
 - [stores/](./stores/AGENTS.md): Domain module documentation for Pinia stores.
 - [system/](./system/AGENTS.md): Domain module documentation for system.

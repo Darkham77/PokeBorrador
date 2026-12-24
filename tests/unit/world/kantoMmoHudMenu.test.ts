@@ -33,12 +33,31 @@ describe('KantoMmoHudOverlay menu & HUD button wiring', () => {
       { id: '#btn-mmo-menu-gyms', expectedTab: 'gyms' }
     ];
 
+    const POKEMON_SUBMENU_IDS = new Set([
+      '#btn-mmo-menu-team',
+      '#btn-mmo-menu-box',
+      '#btn-mmo-menu-pokedex',
+      '#btn-mmo-menu-daycare'
+    ]);
+    const SHOPS_SUBMENU_IDS = new Set(['#btn-mmo-menu-shop', '#btn-mmo-menu-market']);
+
+    async function clickMenuItem(id: string): Promise<void> {
+      await wrapper.get('#btn-kanto-mmo-menu').trigger('click');
+      if (!wrapper.find(id).exists()) {
+        if (POKEMON_SUBMENU_IDS.has(id) && wrapper.find('#btn-mmo-submenu-pokemon').exists()) {
+          await wrapper.get('#btn-mmo-submenu-pokemon').trigger('click');
+        } else if (SHOPS_SUBMENU_IDS.has(id) && wrapper.find('#btn-mmo-submenu-shops').exists()) {
+          await wrapper.get('#btn-mmo-submenu-shops').trigger('click');
+        }
+      }
+      await wrapper.get(id).trigger('click');
+    }
+
     // New HUD mode: opens hosted modal without switching away from the map
     uiStore.activeTab = 'map';
     uiStore.setUseLegacyHud(false);
     for (const tc of tabCases) {
-      await wrapper.get('#btn-kanto-mmo-menu').trigger('click');
-      await wrapper.get(tc.id).trigger('click');
+      await clickMenuItem(tc.id);
       expect(uiStore.activeTab).toBe('map');
       expect(wrapper.find(`#kanto-mmo-view-modal-${tc.expectedTab}`).exists()).toBe(true);
       expect(wrapper.find('#kanto-mmo-menu-drawer').exists()).toBe(false);
@@ -47,8 +66,7 @@ describe('KantoMmoHudOverlay menu & HUD button wiring', () => {
     // Legacy HUD mode: switches activeTab directly as before
     uiStore.setUseLegacyHud(true);
     for (const tc of tabCases) {
-      await wrapper.get('#btn-kanto-mmo-menu').trigger('click');
-      await wrapper.get(tc.id).trigger('click');
+      await clickMenuItem(tc.id);
       expect(uiStore.activeTab).toBe(tc.expectedTab);
       expect(wrapper.find('#kanto-mmo-menu-drawer').exists()).toBe(false);
     }
@@ -68,8 +86,7 @@ describe('KantoMmoHudOverlay menu & HUD button wiring', () => {
 
     for (const mc of modalCases) {
       openSpy.mockClear();
-      await wrapper.get('#btn-kanto-mmo-menu').trigger('click');
-      await wrapper.get(mc.id).trigger('click');
+      await clickMenuItem(mc.id);
       expect(openSpy).toHaveBeenCalledWith(mc.expectedModal);
       expect(wrapper.find('#kanto-mmo-menu-drawer').exists()).toBe(false);
     }

@@ -16,23 +16,38 @@ import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 
 type MmoHostedViewId = 'home' | 'box' | 'pokedex' | 'gyms';
 import PVIcon from '@/components/common/PVIcon.vue';
+import { useUnifiedRewards } from '@/composables/rewards/useUnifiedRewards';
+import { PLAYER_CLASSES } from '@/data/player/playerClasses';
 import { KANTO_QUESTS } from '@/data/world/kantoQuests';
 import { getMapLocationById } from '@/data/world/maps';
 import { canCompleteKantoQuest } from '@/logic/adventure/kantoQuestEngine';
 import { activeKantoQuestToast, clearKantoQuestToast } from '@/logic/adventure/kantoQuestEvents';
 import type { Event as GameEvent } from '@/logic/events/eventEngine';
+import { getQuestTemplate } from '@/logic/quests/dailyQuestsEngine';
 import { ASSET_TYPES, getAssetUrl } from '@/logic/services/assetService';
-import { getDayCycle } from '@/logic/utils/timeUtils';
-import { WEATHER_REGISTRY } from '@/logic/weather/weatherRegistry';
+import { getDayCycle, type DayPhase } from '@/logic/utils/timeUtils';
+import { calculateMapBonuses } from '@/logic/war/warEngine';
+import {
+  getMechanicalWeather,
+  WEATHER_REGISTRY,
+  WEATHER_UI_METADATA,
+  WEATHER_VISUAL_METADATA
+} from '@/logic/weather/weatherRegistry';
+import { getWeatherModifiersDescription } from '@/logic/weather/weatherUtils';
+import { useBreedingStore } from '@/stores/breeding';
 import { useEventStore } from '@/stores/events';
 import { useGameStore } from '@/stores/game';
 import { useGTSStore } from '@/stores/gts';
+import { useGymsStore } from '@/stores/gyms';
 import { useHudLayoutStore } from '@/stores/hudLayout';
 import { useMapStore } from '@/stores/map';
 import { useModalStore } from '@/stores/modals';
+import { useQuestsStore } from '@/stores/quests';
 import { useSocialStore } from '@/stores/social/social';
 import { useUIStore } from '@/stores/ui';
+import { useWarStore } from '@/stores/war';
 import type { Pokemon } from '@/types/pokemon/pokemon';
+import type { ClaimItem } from '@/types/system/game';
 import type { HudWidgetId } from '@/types/ui/hudLayout';
 import {
   EMPTY_KANTO_PROGRESS,
@@ -68,11 +83,18 @@ const KEY_ITEM_LABELS: Readonly<Record<KantoKeyItemId, string>> = {
   card_key: 'Llave Magnética'
 };
 
-const DAY_PHASE_EMOJI: Readonly<Record<'morning' | 'day' | 'dusk' | 'night', string>> = {
+const DAY_PHASE_EMOJI: Readonly<Record<DayPhase, string>> = {
   morning: '🌅',
   day: '☀️',
   dusk: '🌇',
   night: '🌙'
+};
+
+const DAY_PHASE_LABEL: Readonly<Record<DayPhase, string>> = {
+  morning: 'Mañana',
+  day: 'Día',
+  dusk: 'Atardecer',
+  night: 'Noche'
 };
 
 interface BuffPill {
@@ -110,14 +132,17 @@ const emit = defineEmits<{
   (e: 'open-radar'): void;
 }>();
 
-const gameStore = useGameStore();
-const mapStore = useMapStore();
+const breedingStore = useBreedingStore();
 const eventStore = useEventStore();
+const gameStore = useGameStore();
 const gtsStore = useGTSStore();
-const socialStore = useSocialStore();
+const gymsStore = useGymsStore();
 const hudLayout = useHudLayoutStore();
+const mapStore = useMapStore();
 const modalStore = useModalStore();
+const socialStore = useSocialStore();
 const uiStore = useUIStore();
+const { totalHomeNotifications: baseHomeNotifications } = useUnifiedRewards();
 
 const hudRootRef = ref<HTMLElement | null>(null);
 let activeDrag: {
@@ -255,6 +280,7 @@ onMounted(() => {
 
 const isMissionOpen = ref(false);
 const isBuffsOpen = ref(false);
+const isEnvOpen = ref(false);
 const isMenuOpen = ref(false);
 const menuSearchQuery = ref('');
 const activeViewModal = ref<MmoHostedViewId | null>(null);
@@ -303,17 +329,12 @@ const nextQuest = computed(() => {
   return uncompleted.find((q) => q.ready) ?? uncompleted[0] ?? null;
 });
 
-const completedCount = computed(() => progress.value.completedQuests.length);
-const totalQuestCount = KANTO_QUEST_IDS.length;
-
-const ownedBadges = computed(() => [
-  ...progress.value.hms.map((id) => ({ id: `hm-${id}`, label: `MO ${HM_LABELS[id]}`, isHm: true })),
-  ...progress.value.keyItems.map((id) => ({
-    id: `ki-${id}`,
-    label: KEY_ITEM_LABELS[id],
-    isHm: false
-  }))
-]);
+const menuAvatarUrl = computed(() => {
+  const cls = gameStore.state.playerClass ? PLAYER_CLASSES[gameStore.state.playerClass] : undefined;
+  const spriteId = cls?.avatarSpriteId ?? 'entrenador';
+  const gender = gameStore.state.gender === 'm' ? 'm' : 'h';
+  return getAssetUrl(ASSET_TYPES.TRAINER, spriteId, { trainerSuffix: 'avatar', gender });
+});
 
 function formatShortDuration(secs: number): string {
   const safe = Math.max(0, Math.floor(secs));
@@ -379,6 +400,36 @@ const activeBuffs = computed<readonly BuffPill[]>(() => {
       tone: 'amber'
     });
   }
+  if ((s.incenseSecs ?? 0) > 0) {
+    list.push({
+      id: 'incense',
+      kind: 'buff',
+      icon: '💨',
+      label: 'Incienso',
+      timeLabel: formatShortDuration(s.incenseSecs),
+      tone: 'sky'
+    });
+  }
+  if ((s.safariTicketSecs ?? 0) > 0) {
+    list.push({
+      id: 'safari-ticket',
+      kind: 'buff',
+      icon: '🎟️',
+      label: 'Pase Safari',
+      timeLabel: formatShortDuration(s.safariTicketSecs),
+      tone: 'emerald'
+    });
+  }
+  if ((s.ceruleanTicketSecs ?? 0) > 0) {
+    list.push({
+      id: 'cerulean-ticket',
+      kind: 'buff',
+      icon: '🗝️',
+      label: 'Cueva Celeste',
+      timeLabel: formatShortDuration(s.ceruleanTicketSecs),
+      tone: 'sky'
+    });
+  }
   for (const ev of eventStore.activeEvents ?? []) {
     list.push({
       id: `ev-${ev.id}`,
@@ -390,33 +441,103 @@ const activeBuffs = computed<readonly BuffPill[]>(() => {
       event: ev
     });
   }
+  const currentMapId = mapStore.currentMap;
+  const domWinner = currentMapId ? warStore.mapDominance[currentMapId]?.winner : null;
+  if (!warStore.isDisputeActive && domWinner && domWinner === s.faction) {
+    const domBonus = calculateMapBonuses(true);
+    const expPct = Math.round((domBonus.expMult - 1) * 100);
+    const shinyPct = Math.round((domBonus.shinyMult - 1) * 100);
+    list.push({
+      id: 'dominance-weekend',
+      kind: 'buff',
+      icon: '👑',
+      label: `Dominio +${expPct}% EXP/+${shinyPct}% Shiny/+${domBonus.ivBoost} IV`,
+      timeLabel: 'FINDE',
+      tone: 'amber'
+    });
+  }
   return list;
 });
+
+const questsStore = useQuestsStore();
+const warStore = useWarStore();
+const isDailyQuestsOpen = ref(false);
+const dailyCompletedCount = computed(
+  () => questsStore.quests.filter((q) => q.progress >= q.target || q.claimed).length
+);
+const isRocketClass = computed(() => gameStore.state.playerClass === 'rocket');
+const rocketCriminality = computed(() =>
+  Math.min(100, Math.max(0, Number(gameStore.state.classData?.criminality ?? 0)))
+);
+const isRocketWanted = computed(() => rocketCriminality.value >= 100);
+
+function getCompactQuestTitle(slot: (typeof questsStore.quests)[number]): string {
+  return getQuestTemplate(slot).title;
+}
 
 const weatherMeta = computed(() => {
   const weatherId = mapStore.currentWeather ?? 'clear';
   const def = WEATHER_REGISTRY[weatherId];
-  if (!def || !def.icon) return null;
-  return { icon: def.icon, label: def.name };
+  const visual = WEATHER_VISUAL_METADATA[weatherId];
+  const mech = getMechanicalWeather(weatherId);
+  const label = visual?.label || WEATHER_UI_METADATA[mech]?.label || def?.name || 'Normal';
+  const modifiersText = getWeatherModifiersDescription(weatherId);
+  return {
+    icon: def?.icon || '☀️',
+    label,
+    modifiersText
+  };
 });
+
+const currentSeason = computed(() => mapStore.currentSeason);
+const currentDayCycle = computed(() => mapStore.currentCycle ?? getDayCycle());
+const dayPhaseLabel = computed(() => DAY_PHASE_LABEL[currentDayCycle.value] ?? 'Día');
 
 const isEntrenadorClass = computed(() => gameStore.state.playerClass === 'entrenador');
 const isRocketBlackMarketUnlocked = computed(
   () => gameStore.state.playerClass === 'rocket' && (gameStore.state.classLevel ?? 1) >= 10
 );
 const gtsUnclaimedCount = computed(() => gtsStore.unclaimedGtsCount ?? 0);
+const tradeClaimsCount = computed(() => {
+  return (gameStore.state.claimQueue || []).filter(
+    (c: ClaimItem) => c.source_type === 'trade' || c.source_type === 'trade_refund'
+  ).length;
+});
 const socialUnreadCount = computed(
   () =>
     (socialStore.notifications?.chats ?? 0) +
     (socialStore.notifications?.friends ?? 0) +
-    (socialStore.notifications?.trades ?? 0)
+    (socialStore.notifications?.trades ?? 0) +
+    tradeClaimsCount.value
 );
 const arenaBattleCount = computed(() => socialStore.notifications?.battles ?? 0);
+const gymRematchesCount = computed(() => gymsStore.availableRematchesCount ?? 0);
+const readyEggsCount = computed(() => {
+  return (gameStore.state.eggs || []).filter((egg) => egg.ready === true || egg.steps <= 0).length;
+});
+const crianzaBadgeValue = computed(() => {
+  if (readyEggsCount.value > 0) return readyEggsCount.value;
+  const freeSlots = Math.max(0, MAX_TEAM_SLOTS - (gameStore.state.eggs || []).length);
+  const warehouseCount = breedingStore.warehouseEggs?.length ?? 0;
+  if (freeSlots > 0 && warehouseCount > 0) {
+    return Math.min(freeSlots, warehouseCount);
+  }
+  return 0;
+});
+const totalHomeNotifications = computed(() => {
+  return baseHomeNotifications.value + readyEggsCount.value + gymRematchesCount.value;
+});
 const totalMenuBadge = computed(
-  () => gtsUnclaimedCount.value + socialUnreadCount.value + arenaBattleCount.value
+  () =>
+    gtsUnclaimedCount.value +
+    socialUnreadCount.value +
+    arenaBattleCount.value +
+    gymRematchesCount.value +
+    crianzaBadgeValue.value +
+    baseHomeNotifications.value
 );
 
-const dayPhaseEmoji = computed(() => DAY_PHASE_EMOJI[getDayCycle()] ?? '☀️');
+const dayPhaseEmoji = computed(() => DAY_PHASE_EMOJI[currentDayCycle.value] ?? '☀️');
 
 const currentLocationLabel = computed(() => {
   const raw = mapStore.currentMap ?? gameStore.state.map?.currentMap ?? 'pallet_town';
@@ -495,6 +616,7 @@ function toggleMission(): void {
   isMissionOpen.value = !isMissionOpen.value;
   if (isMissionOpen.value) {
     isBuffsOpen.value = false;
+    isEnvOpen.value = false;
   }
 }
 
@@ -502,6 +624,15 @@ function toggleBuffs(): void {
   isBuffsOpen.value = !isBuffsOpen.value;
   if (isBuffsOpen.value) {
     isMissionOpen.value = false;
+    isEnvOpen.value = false;
+  }
+}
+
+function toggleEnvDetails(): void {
+  isEnvOpen.value = !isEnvOpen.value;
+  if (isEnvOpen.value) {
+    isMissionOpen.value = false;
+    isBuffsOpen.value = false;
   }
 }
 
@@ -595,6 +726,7 @@ const allMenuItems = computed<readonly MmoMenuItemEntry[]>(() => {
       label: 'Inicio',
       section: 'main',
       hint: `🏆 ${gameStore.state.badges ?? 0}/8`,
+      badge: totalHomeNotifications.value,
       run: () => openTab('home')
     },
     {
@@ -681,7 +813,14 @@ const allMenuItems = computed<readonly MmoMenuItemEntry[]>(() => {
   }
 
   items.push(
-    { id: 'gyms', icon: '🏆', label: 'Gimnasios', section: 'main', run: () => openTab('gyms') },
+    {
+      id: 'gyms',
+      icon: '🏆',
+      label: 'Gimnasios',
+      section: 'main',
+      badge: gymRematchesCount.value,
+      run: () => openTab('gyms')
+    },
     {
       id: 'league',
       icon: '👑',
@@ -695,6 +834,7 @@ const allMenuItems = computed<readonly MmoMenuItemEntry[]>(() => {
       label: 'Guardería',
       section: 'main',
       hint: hudLayout.keybinds.daycare.toUpperCase(),
+      badge: crianzaBadgeValue.value,
       run: () => openModal('Daycare')
     },
     {
@@ -730,11 +870,42 @@ const allMenuItems = computed<readonly MmoMenuItemEntry[]>(() => {
 
 const normalizedMenuQuery = computed(() => menuSearchQuery.value.trim().toLowerCase());
 
+type MmoSubmenuId = 'pokemon' | 'shops';
+const POKEMON_GROUP_IDS = new Set(['team', 'box', 'pokedex', 'daycare']);
+const SHOPS_GROUP_IDS = new Set(['shop', 'market', 'bc-shop', 'war-shop']);
+const GROUPED_MENU_IDS = new Set([...POKEMON_GROUP_IDS, ...SHOPS_GROUP_IDS]);
+
+const openSubmenus = ref<Record<MmoSubmenuId, boolean>>({
+  pokemon: false,
+  shops: false
+});
+
+function toggleSubmenu(id: MmoSubmenuId): void {
+  openSubmenus.value[id] = !openSubmenus.value[id];
+}
+
+const submenuGroups = computed(() => [
+  {
+    id: 'pokemon' as MmoSubmenuId,
+    icon: '🐾',
+    label: 'Pokémon',
+    items: allMenuItems.value.filter((item) => POKEMON_GROUP_IDS.has(item.id))
+  },
+  {
+    id: 'shops' as MmoSubmenuId,
+    icon: '🛒',
+    label: 'Tiendas',
+    items: allMenuItems.value.filter((item) => SHOPS_GROUP_IDS.has(item.id))
+  }
+]);
+
 const filteredMainMenuItems = computed(() =>
   allMenuItems.value.filter(
     (item) =>
       item.section === 'main' &&
-      (!normalizedMenuQuery.value || item.label.toLowerCase().includes(normalizedMenuQuery.value))
+      (normalizedMenuQuery.value
+        ? item.label.toLowerCase().includes(normalizedMenuQuery.value)
+        : !GROUPED_MENU_IDS.has(item.id))
   )
 );
 
@@ -745,6 +916,37 @@ const filteredSecondaryMenuItems = computed(() =>
       (!normalizedMenuQuery.value || item.label.toLowerCase().includes(normalizedMenuQuery.value))
   )
 );
+
+const drawerSections = computed(() => {
+  const sections: Array<{
+    readonly key: string;
+    readonly items: readonly MmoMenuItemEntry[];
+    readonly submenu?: {
+      readonly id: MmoSubmenuId;
+      readonly icon: string;
+      readonly label: string;
+    };
+    readonly dividerBefore?: boolean;
+  }> = [];
+
+  if (!normalizedMenuQuery.value) {
+    for (const group of submenuGroups.value) {
+      sections.push({
+        key: `sub-${group.id}`,
+        items: group.items,
+        submenu: { id: group.id, icon: group.icon, label: group.label }
+      });
+    }
+  }
+  sections.push({ key: 'main', items: filteredMainMenuItems.value });
+  sections.push({
+    key: 'secondary',
+    items: filteredSecondaryMenuItems.value,
+    dividerBefore:
+      filteredMainMenuItems.value.length > 0 && filteredSecondaryMenuItems.value.length > 0
+  });
+  return sections;
+});
 
 const favoriteMenuItems = computed(() =>
   hudLayout.favoriteMenuIds
@@ -825,9 +1027,8 @@ onUnmounted(() => {
       >
         <PVIcon name="scroll" :size="16" />
         <span class="mmo-mission-title">{{
-          nextQuest ? nextQuest.title : `Kanto ${completedCount}/${totalQuestCount}`
+          nextQuest ? nextQuest.title : 'Misiones de Kanto'
         }}</span>
-        <span class="mmo-mission-count">{{ completedCount }}/{{ totalQuestCount }}</span>
         <span class="mmo-mission-arrow">{{ isMissionOpen ? '▾' : '▸' }}</span>
       </button>
 
@@ -842,27 +1043,48 @@ onUnmounted(() => {
             <span class="mmo-mission-giver"
               ><PVIcon name="location" :size="16" /> {{ nextQuest.giverLabel }}</span
             >
-            <span v-if="nextQuest.ready" class="mmo-badge-ready">¡Lista!</span>
+            <span class="mmo-badge-ready">{{ nextQuest.ready ? 'En curso' : 'Pendiente' }}</span>
           </div>
           <p class="mmo-mission-desc">
             {{ nextQuest.ready ? nextQuest.description : nextQuest.missingHint }}
           </p>
         </template>
         <p v-else class="mmo-mission-desc">
-          <PVIcon name="trophy" :size="16" /> ¡Completaste las {{ totalQuestCount }} misiones de
-          Kanto!
+          <PVIcon name="trophy" :size="16" /> ¡Completaste todas las misiones de Kanto!
         </p>
+      </section>
 
-        <div v-if="ownedBadges.length > 0" class="mmo-owned-bar">
-          <span
-            v-for="badge in ownedBadges"
-            :key="badge.id"
-            class="mmo-owned-pill"
-            :class="badge.isHm ? 'is-hm' : 'is-key'"
-          >
-            {{ badge.label }}
+      <button
+        v-if="questsStore.quests.length > 0"
+        id="btn-mmo-daily-quests"
+        type="button"
+        class="mmo-mission-trigger mmo-daily-trigger"
+        :class="{ 'is-ready': questsStore.unclaimedQuestsCount > 0 }"
+        aria-label="Misiones diarias"
+        @click.stop="isDailyQuestsOpen = !isDailyQuestsOpen"
+      >
+        <PVIcon name="trophy" :size="14" />
+        <span class="mmo-mission-title">
+          Diarias {{ dailyCompletedCount }}/{{ questsStore.quests.length }}
+        </span>
+        <span class="mmo-mission-arrow">{{ isDailyQuestsOpen ? '▾' : '▸' }}</span>
+      </button>
+
+      <section
+        v-if="isDailyQuestsOpen && questsStore.quests.length > 0"
+        id="mmo-daily-quests-panel"
+        class="mmo-mission-body mmo-daily-body"
+        aria-label="Progreso de misiones diarias"
+      >
+        <div v-for="slot in questsStore.quests" :key="slot.templateId" class="mmo-daily-row">
+          <span class="mmo-daily-name">{{ getCompactQuestTitle(slot) }}</span>
+          <span class="mmo-daily-count">
+            {{ Math.min(slot.progress, slot.target) }}/{{ slot.target }}
           </span>
         </div>
+        <button type="button" class="mmo-daily-open-btn" @click.stop="openModal('EventMissions')">
+          Ver / Reclamar
+        </button>
       </section>
     </div>
 
@@ -879,21 +1101,23 @@ onUnmounted(() => {
           id="btn-mmo-route-chip"
           type="button"
           class="mmo-route-chip"
-          aria-label="Ubicación actual"
-          @click.stop="openTab('map')"
+          aria-label="Ubicación y estado ambiental actual"
+          :aria-expanded="isEnvOpen"
+          @click.stop="toggleEnvDetails"
         >
           <PVIcon name="location" :size="16" />
           <span class="mmo-route-name">{{ currentLocationLabel }}</span>
-          <template v-if="weatherMeta">
-            <span class="mmo-chip-sep">·</span>
-            <span class="emoji" :title="weatherMeta.label">{{ weatherMeta.icon }}</span>
-          </template>
           <span class="mmo-chip-sep">·</span>
-          <span class="emoji">{{ dayPhaseEmoji }}</span>
+          <span class="emoji" :title="currentSeason.label">{{ currentSeason.icon }}</span>
+          <span class="mmo-chip-sep">·</span>
+          <span class="emoji" :title="weatherMeta.label">{{ weatherMeta.icon }}</span>
+          <span class="mmo-chip-sep">·</span>
+          <span class="emoji" :title="dayPhaseLabel">{{ dayPhaseEmoji }}</span>
           <template v-if="factionLabel">
             <span class="mmo-chip-sep">·</span>
             <span class="mmo-faction-text">{{ factionLabel }}</span>
           </template>
+          <span class="mmo-chip-arrow">{{ isEnvOpen ? '▴' : '▾' }}</span>
         </button>
 
         <button
@@ -904,9 +1128,60 @@ onUnmounted(() => {
           aria-label="Ver spawns de la ruta actual"
           @click.stop="openRouteSpawns"
         >
-          <PVIcon name="search" :size="16" />
+          <PVIcon name="search" :size="20" />
         </button>
       </div>
+
+      <div
+        v-if="isRocketClass"
+        id="mmo-rocket-criminality-bar"
+        class="mmo-criminality-wrap"
+        :class="{ 'is-wanted': isRocketWanted }"
+        :title="`Criminalidad Team Rocket: ${rocketCriminality}/100`"
+      >
+        <span class="mmo-criminality-label">
+          {{ isRocketWanted ? 'Policía' : 'Crim.' }} {{ rocketCriminality }}
+        </span>
+        <div class="mmo-criminality-track">
+          <div class="mmo-criminality-fill" :style="{ width: `${rocketCriminality}%` }" />
+        </div>
+      </div>
+
+      <section
+        v-if="isEnvOpen"
+        id="kanto-env-details-panel"
+        class="mmo-env-dropdown"
+        aria-label="Estado ambiental de la ruta"
+      >
+        <div class="mmo-buffs-dd-title"><span class="emoji">🌤️</span> ESTADO AMBIENTAL</div>
+        <div class="mmo-env-grid">
+          <span class="mmo-env-row">
+            <span class="mmo-env-label">Estación:</span>
+            <span class="mmo-env-value">
+              <span class="emoji">{{ currentSeason.icon }}</span> {{ currentSeason.label }}
+            </span>
+          </span>
+          <span class="mmo-env-row">
+            <span class="mmo-env-label">Ciclo:</span>
+            <span class="mmo-env-value">
+              <span class="emoji">{{ dayPhaseEmoji }}</span> {{ dayPhaseLabel }}
+            </span>
+          </span>
+          <span class="mmo-env-row">
+            <span class="mmo-env-label">Clima:</span>
+            <span class="mmo-env-value">
+              <span class="emoji">{{ weatherMeta.icon }}</span> {{ weatherMeta.label }}
+            </span>
+          </span>
+        </div>
+        <p class="mmo-env-modifiers" :class="{ 'is-empty': !weatherMeta.modifiersText }">
+          {{
+            weatherMeta.modifiersText
+              ? weatherMeta.modifiersText
+              : 'Sin modificadores de clima activos.'
+          }}
+        </p>
+      </section>
 
       <!-- Unified Events & Buffs: single pill directly, collapses into dropdown when > 1 -->
       <div v-if="activeBuffs.length === 1" class="mmo-buffs-single">
@@ -1076,13 +1351,28 @@ onUnmounted(() => {
             v-if="isMenuOpen"
             id="kanto-mmo-menu-drawer"
             class="mmo-menu-drawer"
+            :class="{
+              'is-cols-2': hudLayout.menuColumns === 2,
+              'is-cols-3': hudLayout.menuColumns === 3
+            }"
             aria-label="Menú principal"
           >
             <div class="mmo-menu-profile">
-              <span class="mmo-menu-trainer">🧢 {{ gameStore.state.trainer || 'Entrenador' }}</span>
-              <span class="mmo-menu-currencies"
-                >₽{{ moneyFormatted }} · {{ battleCoinsFormatted }} BC</span
-              >
+              <img
+                :src="menuAvatarUrl"
+                alt="Avatar del entrenador"
+                class="mmo-menu-avatar"
+                width="36"
+                height="36"
+                draggable="false"
+              />
+              <div class="mmo-menu-profile-info">
+                <span class="mmo-menu-trainer">{{ gameStore.state.trainer || 'Entrenador' }}</span>
+                <div class="mmo-menu-currencies-row">
+                  <span class="mmo-menu-currencies">₽{{ moneyFormatted }}</span>
+                  <span class="mmo-menu-bc">{{ battleCoinsFormatted }} BC</span>
+                </div>
+              </div>
             </div>
 
             <div class="mmo-menu-search-wrap">
@@ -1115,64 +1405,61 @@ onUnmounted(() => {
               </div>
             </div>
 
-            <div v-for="item in filteredMainMenuItems" :key="item.id" class="mmo-menu-row">
-              <button
-                :id="`btn-mmo-menu-${item.id}`"
-                type="button"
-                class="mmo-menu-item"
-                @click.stop="item.run()"
-              >
-                <span>{{ item.icon }} {{ item.label }}</span>
-                <span v-if="item.badge && item.badge > 0" class="mmo-menu-badge">{{
-                  item.badge
-                }}</span>
-                <span v-else-if="item.hint" class="mmo-menu-hint">{{ item.hint }}</span>
-              </button>
-              <button
-                :id="`btn-mmo-fav-toggle-${item.id}`"
-                type="button"
-                class="mmo-fav-star"
-                :class="{ 'is-pinned': hudLayout.isFavoriteMenuItem(item.id) }"
-                :aria-label="
-                  hudLayout.isFavoriteMenuItem(item.id)
-                    ? `Quitar ${item.label} de favoritos`
-                    : `Fijar ${item.label} en favoritos`
-                "
-                @click.stop="hudLayout.toggleFavoriteMenuItem(item.id)"
-              >
-                {{ hudLayout.isFavoriteMenuItem(item.id) ? '★' : '☆' }}
-              </button>
-            </div>
-
-            <div
-              v-if="filteredMainMenuItems.length > 0 && filteredSecondaryMenuItems.length > 0"
-              class="mmo-menu-divider"
-            />
-
-            <div v-for="item in filteredSecondaryMenuItems" :key="item.id" class="mmo-menu-row">
-              <button
-                :id="`btn-mmo-menu-${item.id}`"
-                type="button"
-                class="mmo-menu-item"
-                @click.stop="item.run()"
-              >
-                <span>{{ item.icon }} {{ item.label }}</span>
-              </button>
-              <button
-                :id="`btn-mmo-fav-toggle-${item.id}`"
-                type="button"
-                class="mmo-fav-star"
-                :class="{ 'is-pinned': hudLayout.isFavoriteMenuItem(item.id) }"
-                :aria-label="
-                  hudLayout.isFavoriteMenuItem(item.id)
-                    ? `Quitar ${item.label} de favoritos`
-                    : `Fijar ${item.label} en favoritos`
-                "
-                @click.stop="hudLayout.toggleFavoriteMenuItem(item.id)"
-              >
-                {{ hudLayout.isFavoriteMenuItem(item.id) ? '★' : '☆' }}
-              </button>
-            </div>
+            <template v-for="section in drawerSections" :key="section.key">
+              <div v-if="section.dividerBefore" class="mmo-menu-divider" />
+              <div :class="section.submenu ? 'mmo-submenu-block' : undefined">
+                <button
+                  v-if="section.submenu"
+                  :id="`btn-mmo-submenu-${section.submenu.id}`"
+                  type="button"
+                  class="mmo-submenu-trigger"
+                  :class="{ 'is-open': openSubmenus[section.submenu.id] }"
+                  @click.stop="toggleSubmenu(section.submenu.id)"
+                >
+                  <span>
+                    <span class="emoji">{{ section.submenu.icon }}</span>
+                    {{ section.submenu.label }}
+                  </span>
+                  <span class="mmo-submenu-arrow">{{
+                    openSubmenus[section.submenu.id] ? '▾' : '▸'
+                  }}</span>
+                </button>
+                <div
+                  v-if="!section.submenu || openSubmenus[section.submenu.id]"
+                  class="mmo-menu-items-grid"
+                  :class="{ 'mmo-submenu-content': Boolean(section.submenu) }"
+                >
+                  <div v-for="item in section.items" :key="item.id" class="mmo-menu-row">
+                    <button
+                      :id="`btn-mmo-menu-${item.id}`"
+                      type="button"
+                      class="mmo-menu-item"
+                      @click.stop="item.run()"
+                    >
+                      <span> <span class="emoji">{{ item.icon }}</span> {{ item.label }} </span>
+                      <span v-if="item.badge && item.badge > 0" class="mmo-menu-badge">{{
+                        item.badge
+                      }}</span>
+                      <span v-else-if="item.hint" class="mmo-menu-hint">{{ item.hint }}</span>
+                    </button>
+                    <button
+                      :id="`btn-mmo-fav-toggle-${item.id}`"
+                      type="button"
+                      class="mmo-fav-star"
+                      :class="{ 'is-pinned': hudLayout.isFavoriteMenuItem(item.id) }"
+                      :aria-label="
+                        hudLayout.isFavoriteMenuItem(item.id)
+                          ? `Quitar ${item.label} de favoritos`
+                          : `Fijar ${item.label} en favoritos`
+                      "
+                      @click.stop="hudLayout.toggleFavoriteMenuItem(item.id)"
+                    >
+                      {{ hudLayout.isFavoriteMenuItem(item.id) ? '★' : '☆' }}
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </template>
 
             <div
               v-if="filteredMainMenuItems.length === 0 && filteredSecondaryMenuItems.length === 0"
@@ -1197,27 +1484,28 @@ onUnmounted(() => {
           </button>
         </div>
       </div>
-
-      <button
-        v-if="eggSummary.count > 0 || hudLayout.isEditMode"
-        v-show="hudLayout.isEditMode || hudLayout.widgets.eggs_pill.visible"
-        id="btn-mmo-eggs-pill"
-        type="button"
-        class="mmo-eggs-pill"
-        :class="{ 'is-ready': eggSummary.ready, 'is-editable-widget': hudLayout.isEditMode }"
-        :style="hudLayout.getWidgetStyle('eggs_pill')"
-        aria-label="Abrir incubadora de huevos"
-        @pointerdown.capture="handleWidgetPointerDown('eggs_pill', $event)"
-        @click.stop="!hudLayout.isEditMode && openModal('Daycare')"
-      >
-        <PVIcon name="egg" :size="16" />
-        <span class="mmo-eggs-count">{{ eggSummary.count }}</span>
-        <span v-if="!eggSummary.ready" class="mmo-eggs-bar">
-          <span class="mmo-eggs-fill" :style="{ width: `${eggSummary.pct}%` }" />
-        </span>
-        <span class="mmo-eggs-pct">{{ eggSummary.ready ? '¡LISTO!' : `${eggSummary.pct}%` }}</span>
-      </button>
     </div>
+
+    <!-- Independent Draggable Eggs Incubation Pill -->
+    <button
+      v-if="eggSummary.count > 0 || hudLayout.isEditMode"
+      v-show="hudLayout.isEditMode || hudLayout.widgets.eggs_pill.visible"
+      id="btn-mmo-eggs-pill"
+      type="button"
+      class="mmo-eggs-pill"
+      :class="{ 'is-ready': eggSummary.ready, 'is-editable-widget': hudLayout.isEditMode }"
+      :style="hudLayout.getWidgetStyle('eggs_pill')"
+      aria-label="Abrir incubadora de huevos"
+      @pointerdown.capture="handleWidgetPointerDown('eggs_pill', $event)"
+      @click.stop="!hudLayout.isEditMode && openModal('Daycare')"
+    >
+      <PVIcon name="egg" :size="16" />
+      <span class="mmo-eggs-count">{{ eggSummary.count }}</span>
+      <span v-if="!eggSummary.ready" class="mmo-eggs-bar">
+        <span class="mmo-eggs-fill" :style="{ width: `${eggSummary.pct}%` }" />
+      </span>
+      <span class="mmo-eggs-pct">{{ eggSummary.ready ? '¡LISTO!' : `${eggSummary.pct}%` }}</span>
+    </button>
 
     <!-- Reward / Mission Completed Popup -->
     <section
@@ -1348,11 +1636,6 @@ onUnmounted(() => {
   white-space: nowrap;
 }
 
-.mmo-mission-count {
-  color: var(--amber-300, #fcd34d);
-  font-size: $font-size-11;
-}
-
 .mmo-mission-arrow {
   color: var(--gray, #94a3b8);
   font-size: $font-size-12;
@@ -1393,29 +1676,6 @@ onUnmounted(() => {
   color: var(--slate-200, #e2e8f0);
   font-size: $font-size-11;
   line-height: 1.3;
-}
-
-.mmo-owned-bar {
-  display: flex;
-  flex-wrap: wrap;
-  gap: $spacing-xs;
-}
-
-.mmo-owned-pill {
-  padding: 2px 6px;
-  border-radius: $radius-full;
-  font-size: $font-size-10;
-  font-weight: $font-weight-extrabold;
-
-  &.is-hm {
-    background: $sky-dark;
-    color: $white;
-  }
-
-  &.is-key {
-    background: $amber-dark;
-    color: $yellow-light;
-  }
 }
 
 /* --- Top-Right: Route Chip + Buffs --- */
@@ -1496,19 +1756,97 @@ onUnmounted(() => {
   display: inline-flex;
   justify-content: center;
   align-items: center;
-  width: 30px;
-  height: 30px;
-  border: 1px solid Rgb(148 163 184 / 45%);
+  width: 38px;
+  height: 38px;
+  border: 2px solid color-mix(in sRGB, var(--yellow) 70%, transparent);
   border-radius: $radius-full;
-  background: Rgb(15 23 42 / 92%);
-  color: var(--white, #fff);
-  font-size: $font-size-12;
+  background: color-mix(in sRGB, $slate-900 94%, transparent);
+  color: var(--yellow);
+  font-size: $font-size-14;
   cursor: pointer;
   box-shadow: $shadow-card;
 
   &:hover {
+    transform: Scale(1.08);
     border-color: var(--amber-300, #fcd34d);
   }
+}
+
+.mmo-criminality-wrap {
+  display: flex;
+  align-items: center;
+  gap: $spacing-xs;
+  padding: 3px 8px;
+  border: 1px solid color-mix(in sRGB, var(--red) 40%, transparent);
+  border-radius: $radius-full;
+  background: color-mix(in sRGB, $slate-900 90%, transparent);
+
+  &.is-wanted {
+    background: color-mix(in sRGB, var(--red) 45%, $slate-900);
+    border-color: var(--red);
+  }
+}
+
+.mmo-criminality-label {
+  color: var(--red);
+  font-size: var(--font-8);
+  font-weight: $font-weight-bold;
+  white-space: nowrap;
+}
+
+.mmo-criminality-track {
+  width: 64px;
+  height: 6px;
+  border-radius: $radius-full;
+  background: color-mix(in sRGB, $slate-900 95%, transparent);
+  overflow: hidden;
+}
+
+.mmo-criminality-fill {
+  height: 100%;
+  background: linear-gradient(90deg, var(--orange), var(--red));
+}
+
+.mmo-daily-trigger {
+  margin-top: $spacing-xs;
+}
+
+.mmo-daily-body {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-xs;
+}
+
+.mmo-daily-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: $spacing-sm;
+  color: var(--white);
+  font-size: var(--font-9);
+}
+
+.mmo-daily-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mmo-daily-count {
+  color: $gray;
+  font-weight: $font-weight-bold;
+  font-variant-numeric: tabular-nums;
+}
+
+.mmo-daily-open-btn {
+  padding: 4px 8px;
+  border: 1px solid Rgb(250 204 21 / 45%);
+  border-radius: $radius-sm;
+  background: Rgb(250 204 21 / 14%);
+  color: var(--yellow);
+  font-size: var(--font-8);
+  font-weight: $font-weight-bold;
+  cursor: pointer;
 }
 
 .mmo-buffs-single,
@@ -1579,6 +1917,67 @@ onUnmounted(() => {
   box-shadow: $shadow-card;
 }
 
+.mmo-chip-arrow {
+  color: $slate-400;
+  font-size: $font-size-10;
+  margin-left: 2px;
+}
+
+.mmo-env-dropdown {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-xs-5;
+  min-width: 225px;
+  max-width: 290px;
+  padding: 9px 11px;
+  border: 1px solid Rgb(148 163 184 / 45%);
+  border-radius: $radius-lg-alt;
+  background: Rgb(15 23 42 / 96%);
+  color: var(--white, #fff);
+  margin-bottom: 4px;
+  box-shadow: $shadow-card-dark;
+}
+
+.mmo-env-grid {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-2xs;
+}
+
+.mmo-env-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: $spacing-sm;
+  font-size: $font-size-11;
+}
+
+.mmo-env-label {
+  color: $slate-400;
+}
+
+.mmo-env-value {
+  display: inline-flex;
+  align-items: center;
+  gap: $spacing-xs;
+  color: var(--white, #fff);
+  font-weight: $font-weight-bold;
+}
+
+.mmo-env-modifiers {
+  margin: 2px 0 0;
+  color: var(--yellow);
+  font-size: $font-size-11;
+  line-height: 1.35;
+  padding-top: $spacing-xs;
+  border-top: 1px solid color-mix(in sRGB, $gray 22%, transparent);
+  white-space: pre-line;
+
+  &.is-empty {
+    color: $slate-400;
+  }
+}
+
 .mmo-buffs-dd-title {
   font-weight: $font-weight-extrabold;
   border-bottom: 1px solid Rgb(255 255 255 / 12%);
@@ -1616,7 +2015,7 @@ onUnmounted(() => {
 /* --- Left Edge: Vertical 6-Slot Team Rail --- */
 .mmo-team-rail {
   position: absolute;
-  top: 56px;
+  top: 104px;
   left: 10px;
   display: flex;
   flex-direction: column;
@@ -1692,6 +2091,7 @@ onUnmounted(() => {
 }
 
 .mmo-slot-hp-track {
+  display: block;
   width: 100%;
   height: 4px;
   border-radius: $radius-full;
@@ -1701,6 +2101,7 @@ onUnmounted(() => {
 }
 
 .mmo-slot-hp-fill {
+  display: block;
   height: 100%;
   border-radius: $radius-full;
 
@@ -1790,35 +2191,139 @@ onUnmounted(() => {
   display: flex;
   flex-direction: column;
   gap: $spacing-2xs;
-  min-width: 220px;
+  min-width: 240px;
   max-height: calc(100dvh - 100px);
   padding: 6px 8px;
   border: 1px solid Rgb(250 204 21 / 50%);
   border-radius: $radius-xl-alt;
   background: Rgb(15 23 42 / 96%);
   color: var(--white, #fff);
-  overflow-y: auto;
+  overflow: hidden auto;
+  scrollbar-gutter: stable;
   box-shadow: $shadow-card-dark;
+
+  &.is-cols-2 {
+    min-width: min(92dvw, 440px);
+
+    .mmo-menu-items-grid {
+      display: grid;
+      gap: $spacing-2xs $spacing-xs;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  &.is-cols-3 {
+    min-width: min(95dvw, 620px);
+
+    .mmo-menu-items-grid {
+      display: grid;
+      gap: $spacing-2xs $spacing-xs;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+}
+
+.mmo-menu-items-grid {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-2xs;
+}
+
+.mmo-submenu-block {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-2xs;
+  flex-shrink: 0;
+}
+
+.mmo-submenu-trigger {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  width: 100%;
+  min-height: 30px;
+  padding: 6px 8px;
+  border: 1px solid Rgb(148 163 184 / 22%);
+  border-radius: $radius-md;
+  background: Rgb(30 41 59 / 85%);
+  color: $white;
+  font-size: $font-size-11;
+  font-weight: $font-weight-extrabold;
+  line-height: 1.2;
+  box-sizing: border-box;
+  cursor: pointer;
+  flex-shrink: 0;
+
+  &:hover,
+  &.is-open {
+    color: var(--amber-300, #fcd34d);
+    border-color: Rgb(250 204 21 / 55%);
+  }
+}
+
+.mmo-submenu-arrow {
+  color: var(--amber-300, #fcd34d);
+  font-size: $font-size-12;
+}
+
+.mmo-submenu-content {
+  padding-left: 8px;
+  border-left: 2px solid Rgb(250 204 21 / 30%);
+  margin-left: 4px;
 }
 
 .mmo-menu-profile {
   display: flex;
-  justify-content: space-between;
   align-items: center;
   gap: $spacing-sm;
-  padding: 6px 8px;
+  padding: 8px 10px;
   border-radius: $radius-lg;
   background: $slate-800;
   font-size: $font-size-11;
-  margin-bottom: 4px;
+  margin-bottom: 6px;
+}
+
+.mmo-menu-avatar {
+  width: 36px;
+  height: 36px;
+  border: 1px solid Rgb(250 204 21 / 55%);
+  border-radius: $radius-md;
+  background: $slate-900;
+  object-fit: cover;
+  image-rendering: pixelated;
+  flex-shrink: 0;
+}
+
+.mmo-menu-profile-info {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-2xs;
+  min-width: 0;
+  flex: 1;
 }
 
 .mmo-menu-trainer {
+  color: $white;
   font-weight: $font-weight-extrabold;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.mmo-menu-currencies-row {
+  display: flex;
+  align-items: center;
+  gap: $spacing-sm;
+  white-space: nowrap;
 }
 
 .mmo-menu-currencies {
   color: var(--amber-300, #fcd34d);
+  font-weight: $font-weight-bold;
+}
+
+.mmo-menu-bc {
+  color: var(--sky-300, #7dd3fc);
   font-weight: $font-weight-bold;
 }
 
@@ -1985,6 +2490,10 @@ onUnmounted(() => {
 }
 
 .mmo-eggs-pill {
+  position: absolute;
+  bottom: 12px;
+  left: 76px;
+  z-index: calc(var(--z-low) + 2);
   display: inline-flex;
   align-items: center;
   gap: $spacing-sm;
@@ -1995,6 +2504,7 @@ onUnmounted(() => {
   color: var(--white, #fff);
   font-size: $font-size-12;
   font-weight: $font-weight-extrabold;
+  pointer-events: auto;
   cursor: pointer;
   box-shadow: $shadow-card;
 
@@ -2006,6 +2516,7 @@ onUnmounted(() => {
 }
 
 .mmo-eggs-bar {
+  display: block;
   width: 44px;
   height: 6px;
   border-radius: $radius-full;
@@ -2125,7 +2636,7 @@ onUnmounted(() => {
   }
 
   .mmo-team-rail {
-    top: 96px;
+    top: 140px;
     left: 8px;
   }
 

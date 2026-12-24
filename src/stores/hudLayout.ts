@@ -7,13 +7,19 @@ import {
   DEFAULT_KEYBINDS,
   HUD_WIDGET_IDS,
   KEYBIND_ACTION_IDS,
+  MENU_COLUMN_OPTIONS,
   createDefaultHudWidgets,
   type HudLayoutPresetId,
   type HudLayoutSnapshot,
   type HudWidgetConfig,
   type HudWidgetId,
-  type KeybindActionId
+  type KeybindActionId,
+  type MenuColumnCount
 } from '@/types/ui/hudLayout';
+
+function isMenuColumnCount(val: unknown): val is MenuColumnCount {
+  return typeof val === 'number' && (MENU_COLUMN_OPTIONS as readonly number[]).includes(val);
+}
 
 const STORAGE_KEY = 'poke_vicio_hud_layout_v1';
 const MIN_SCALE = 0.7;
@@ -29,6 +35,7 @@ function clamp(val: number, min: number, max: number): number {
 function loadInitialSnapshot(): HudLayoutSnapshot {
   const fallback: HudLayoutSnapshot = {
     globalScale: 1,
+    menuColumns: 1,
     widgets: createDefaultHudWidgets(),
     keybinds: { ...DEFAULT_KEYBINDS },
     favoriteMenuIds: []
@@ -74,6 +81,7 @@ function loadInitialSnapshot(): HudLayoutSnapshot {
         typeof parsed.globalScale === 'number'
           ? clamp(parsed.globalScale, MIN_SCALE, MAX_SCALE)
           : 1,
+      menuColumns: isMenuColumnCount(parsed.menuColumns) ? parsed.menuColumns : 1,
       widgets,
       keybinds,
       favoriteMenuIds
@@ -86,6 +94,7 @@ function loadInitialSnapshot(): HudLayoutSnapshot {
 export const useHudLayoutStore = defineStore('hudLayout', () => {
   const initial = loadInitialSnapshot();
   const globalScale = ref<number>(initial.globalScale);
+  const menuColumns = ref<MenuColumnCount>(initial.menuColumns);
   const widgets = ref<Record<HudWidgetId, HudWidgetConfig>>(initial.widgets);
   const keybinds = ref<Record<KeybindActionId, string>>(initial.keybinds);
   const favoriteMenuIds = ref<string[]>(initial.favoriteMenuIds);
@@ -107,6 +116,7 @@ export const useHudLayoutStore = defineStore('hudLayout', () => {
   function persist(): void {
     const payload: HudLayoutSnapshot = {
       globalScale: globalScale.value,
+      menuColumns: menuColumns.value,
       widgets: widgets.value,
       keybinds: keybinds.value,
       favoriteMenuIds: favoriteMenuIds.value
@@ -120,6 +130,11 @@ export const useHudLayoutStore = defineStore('hudLayout', () => {
 
   function setGlobalScale(val: number): void {
     globalScale.value = clamp(val, MIN_SCALE, MAX_SCALE);
+    persist();
+  }
+
+  function setMenuColumns(cols: MenuColumnCount): void {
+    menuColumns.value = cols;
     persist();
   }
 
@@ -231,11 +246,13 @@ export const useHudLayoutStore = defineStore('hudLayout', () => {
 
   return {
     globalScale,
+    menuColumns,
     widgets,
     keybinds,
     favoriteMenuIds,
     isEditMode,
     setGlobalScale,
+    setMenuColumns,
     setWidgetPosition,
     setWidgetScale,
     setWidgetOpacity,

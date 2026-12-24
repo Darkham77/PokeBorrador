@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 48" shape-rendering="crispEdges" width="64" height="96">
+  <!-- Ground contact shadow -->
+  <rect x="3" y="42" width="12" height="4" fill="#182018" opacity="0.45"/>
+  <rect x="5" y="41" width="8" height="6" fill="#182018" opacity="0.35"/>
+
+  <!-- Stone pedestal base -->
+  <rect x="4" y="41" width="10" height="4" fill="#1e242b"/>
+  <rect x="5" y="42" width="8" height="2" fill="#68727c"/>
+  <rect x="5" y="41" width="8" height="1" fill="#98a2ac"/>
+  <rect x="6" y="38" width="6" height="4" fill="#1e242b"/>
+  <rect x="7" y="39" width="4" height="2" fill="#808a94"/>
+  <rect x="7" y="39" width="2" height="1" fill="#b4bec8"/>
+
+  <!-- Steel segmented mast -->
+  <rect x="7" y="5" width="4" height="34" fill="#1e242b"/>
+  <rect x="8" y="6" width="2" height="32" fill="#9aa4b0"/>
+  <rect x="8" y="6" width="1" height="32" fill="#d8e0e8"/>
+  <rect x="7" y="13" width="4" height="1" fill="#46505a"/>
+  <rect x="7" y="21" width="4" height="1" fill="#46505a"/>
+  <rect x="7" y="29" width="4" height="1" fill="#46505a"/>
+
+  <!-- Gold finial orb -->
+  <rect x="7" y="1" width="4" height="5" fill="#1e242b"/>
+  <rect x="6" y="2" width="6" height="3" fill="#1e242b"/>
+  <rect x="7" y="2" width="4" height="3" fill="#c89220"/>
+  <rect x="8" y="2" width="2" height="2" fill="#f8d848"/>
+  <rect x="8" y="2" width="1" height="1" fill="#fff8b0"/>
+
+  <!-- Rope cleat -->
+  <rect x="6" y="24" width="2" height="3" fill="#1e242b"/>
+  <rect x="6" y="25" width="1" height="1" fill="#f8d848"/>
+
+  <!-- Flag banner outline -->
+  <rect x="10" y="6" width="19" height="15" fill="#1e242b"/>
+  <rect x="28" y="8" width="2" height="13" fill="#1e242b"/>
+
+  <!-- Team Poder crimson 3-tone cloth -->
+  <rect x="11" y="7" width="17" height="12" fill="#c8302c"/>
+  <rect x="11" y="7" width="17" height="2" fill="#f06058"/>
+  <rect x="11" y="17" width="17" height="2" fill="#841c1c"/>
+  <!-- Cloth fold pleats -->
+  <rect x="16" y="9" width="2" height="8" fill="#a22422"/>
+  <rect x="22" y="9" width="2" height="8" fill="#a22422"/>
+  <rect x="27" y="9" width="2" height="10" fill="#c8302c"/>
+  <rect x="28" y="9" width="1" height="10" fill="#841c1c"/>
+  <!-- Gold side & hem trim -->
+  <rect x="11" y="7" width="1" height="12" fill="#f0c840"/>
+  <rect x="11" y="18" width="17" height="1" fill="#d8a828"/>
+
+  <!-- Bold Poder Crest (diamond flame/star) -->
+  <rect x="17" y="9" width="6" height="8" fill="#621414"/>
+  <rect x="19" y="9" width="2" height="8" fill="#fde047"/>
+  <rect x="17" y="12" width="6" height="2" fill="#fde047"/>
+  <rect x="18" y="11" width="4" height="4" fill="#fef9c3"/>
+</svg>

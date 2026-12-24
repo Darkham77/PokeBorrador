@@ -4,13 +4,17 @@ export const HUD_WIDGET_IDS = [
   'map_tools',
   'team_rail',
   'menu_cluster',
-  'eggs_pill'
+  'eggs_pill',
+  'notifications'
 ] as const;
 
 export type HudWidgetId = (typeof HUD_WIDGET_IDS)[number];
 
 export const HUD_LAYOUT_PRESET_IDS = ['classic', 'compact', 'minimal'] as const;
 export type HudLayoutPresetId = (typeof HUD_LAYOUT_PRESET_IDS)[number];
+
+export const MENU_COLUMN_OPTIONS = [1, 2, 3] as const;
+export type MenuColumnCount = (typeof MENU_COLUMN_OPTIONS)[number];
 
 export const KEYBIND_ACTION_IDS = [
   'map',
@@ -36,6 +40,7 @@ export interface HudWidgetConfig {
 
 export interface HudLayoutSnapshot {
   globalScale: number;
+  menuColumns: MenuColumnCount;
   widgets: Record<HudWidgetId, HudWidgetConfig>;
   keybinds: Record<KeybindActionId, string>;
   favoriteMenuIds: string[];
@@ -47,7 +52,8 @@ export const HUD_WIDGET_LABELS: Readonly<Record<HudWidgetId, string>> = {
   map_tools: 'Mapa y Radar',
   team_rail: 'Lista de equipo',
   menu_cluster: 'Botón Menú y Chat',
-  eggs_pill: 'Píldora de huevos'
+  eggs_pill: 'Píldora de huevos',
+  notifications: 'Notificaciones'
 };
 
 export const KEYBIND_ACTION_LABELS: Readonly<Record<KeybindActionId, string>> = {
@@ -91,7 +97,8 @@ export function createDefaultHudWidgets(): Record<HudWidgetId, HudWidgetConfig> 
     map_tools: createDefaultWidgetConfig(),
     team_rail: createDefaultWidgetConfig(),
     menu_cluster: createDefaultWidgetConfig(),
-    eggs_pill: createDefaultWidgetConfig()
+    eggs_pill: createDefaultWidgetConfig(),
+    notifications: createDefaultWidgetConfig()
   };
 }
 

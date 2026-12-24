@@ -378,7 +378,7 @@ function handlePlayerToken(ctx: SBCtx): boolean {
     if (!store.activeBattle.value.playerNames) {
       store.activeBattle.value.playerNames = {};
     }
-    store.activeBattle.value.playerNames[name] = sideId === 'p1' ? 'player' : 'enemy';
+    store.activeBattle.value.playerNames[name.trim()] = sideId === 'p1' ? 'player' : 'enemy';
   }
   return true;
 }
@@ -388,24 +388,38 @@ export type WinnerLogSource = (typeof WINNER_LOG_SOURCES)[number];
 
 function handleWinTieToken(ctx: SBCtx): boolean {
   const { store, type, parts } = ctx;
-  const winnerName = parts[2] || 'Entrenador';
+  const winnerName = (parts[2] || 'Entrenador').trim();
   let source: WinnerLogSource = 'enemy_trainer';
-  let winnerResult: BattleWinnerResult = 'enemy';
+  let winnerResult: BattleWinnerResult | undefined;
   if (type === 'tie') {
     winnerResult = 'tie';
   } else {
     const playerNames = store.activeBattle.value?.playerNames || {};
+    const names = winnerName.split(/\s*&\s*/).map((name) => name.trim());
+    const hasPlayerNames = Object.keys(playerNames).length > 0;
     const isPlayerWin =
-      winnerName.split(/\s*&\s*/).some((name) => playerNames[name.trim()] === 'player') ||
-      winnerName === 'Player';
+      names.some((name) => playerNames[name] === 'player') ||
+      winnerName === 'Player' ||
+      winnerName === 'p1';
+    const isEnemyWin =
+      names.some((name) => playerNames[name] === 'enemy') ||
+      winnerName === 'Enemy' ||
+      winnerName === 'p2' ||
+      winnerName === 'Wild';
+
     if (isPlayerWin) {
       source = 'player';
       winnerResult = 'player';
+    } else if (isEnemyWin || hasPlayerNames) {
+      source = 'enemy_trainer';
+      winnerResult = 'enemy';
     }
   }
   if (store.activeBattle.value) {
     store.activeBattle.value.over = true;
-    store.activeBattle.value.winnerResult = winnerResult;
+    if (winnerResult !== undefined) {
+      store.activeBattle.value.winnerResult = winnerResult;
+    }
   }
   const msg =
     type === 'tie'

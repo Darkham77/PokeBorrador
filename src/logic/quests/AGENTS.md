@@ -15,6 +15,7 @@ Core Gameplay & Retention Systems.
 ## Key Files
 
 - `dailyQuestsEngine.ts`: Deterministic PRNG quest generation, reroll pricing, stamp/streak transitions, and event progress reducers.
+- `dailyLoginAutoPrompt.ts`: Daily login modal auto-prompt gating and session deduplication helper.
 
 ## Work Guidance
 

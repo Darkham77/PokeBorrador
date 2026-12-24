@@ -213,9 +213,8 @@ describe('Class Missions Lifecycle Integration (All 4 Classes)', () => {
       }
     ] as unknown as typeof gameStore.state.eggs;
 
-    // Base reduction for 'battle' is 2 steps.
     // For Criador: 2 * (1 / (1 - 0.25)) = 2 * 1.33333... = 2.6666...
-    breedingStore.reduceHatchTimers('battle');
+    breedingStore.addWalkingSteps(2);
     expect(gameStore.state.eggs?.[0]?.steps).toBeCloseTo(100 - 2 * (1 / 0.75), 1);
   });
 });

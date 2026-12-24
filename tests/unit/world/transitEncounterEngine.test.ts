@@ -4,6 +4,7 @@ import {
   BASE_TRANSIT_ENCOUNTER_CHANCE,
   canUseFlyToDestination,
   computeTransitEncounterChance,
+  computeTransitRollOffsets,
   getAvailableTransportOptions,
   pickFastestTransportMode,
   shouldOpenPreTravelModal,
@@ -171,5 +172,15 @@ describe('transitEncounterEngine', () => {
         debugFlyOverride: false
       })
     ).toBe(false);
+  });
+
+  it('scales encounter roll count from 1 to 3 based on segment pixel length', () => {
+    expect(computeTransitRollOffsets(100)).toEqual([0.5]);
+    expect(computeTransitRollOffsets(179)).toEqual([0.5]);
+    expect(computeTransitRollOffsets(180)).toHaveLength(2);
+    expect(computeTransitRollOffsets(359)).toHaveLength(2);
+    expect(computeTransitRollOffsets(360)).toEqual([0.25, 0.5, 0.75]);
+    expect(computeTransitRollOffsets(900)).toEqual([0.25, 0.5, 0.75]);
+    expect(computeTransitRollOffsets(Number.NaN)).toEqual([0.5]);
   });
 });

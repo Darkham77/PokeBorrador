@@ -54,7 +54,8 @@ export function installObedienceHook(battle: Battle, obedienceCap: number | unde
     if (!pokemon || pokemon.side.id !== 'p1' || !move) return;
     if (isMoveExemptFromObedience(pokemon, move)) return;
 
-    const pokemonName = pokemon.name;
+    // In Poké Vicio's Showdown worker, `pokemon.name` holds a short UID prefix for slot matching.
+    const pokemonName = pokemon.species.name;
     const isSleepingUsingSleepMove = pokemon.status === 'slp' && Boolean(move.sleepUsable);
 
     const evaluation = evaluateObedience({

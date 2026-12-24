@@ -12,6 +12,7 @@ import { requireWeatherId, type WeatherId } from '@/logic/weather/weatherRegistr
 import { getRouteWeather } from '@/logic/weather/weatherUtils';
 import { useEventStore } from '@/stores/events';
 import { useMapStore } from '@/stores/map';
+import { useWarStore } from '@/stores/war';
 import type { MapLocation } from '@/types/pokemon/encounters';
 import type { DominanceInfo } from '@/types/system/stores';
 
@@ -91,13 +92,19 @@ const isMapLocked = (loc: MapLocation): boolean => {
 };
 
 const getDominanceForMap = (mapId: MapRouteId): DominanceInfo => {
+  const warStore = useWarStore();
   const data = props.dominanceData?.[mapId];
-  const captured = (props.dailyGuardianCaptures || []).includes(mapId);
+  const activeSpawn = warStore.activeGuardian;
+  const captured = activeSpawn
+    ? warStore.claimedGuardianSpawnIds.includes(activeSpawn.id)
+    : (props.dailyGuardianCaptures || []).includes(mapId);
 
   const allMaps = pokemonDataProvider.getMaps();
   const guardianData = getGuardianData(
     mapId,
-    allMaps.map((m) => m.id)
+    allMaps.map((m) => m.id),
+    undefined,
+    activeSpawn
   );
 
   let guardian = null;

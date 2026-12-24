@@ -34,7 +34,6 @@ import { isMapRouteId, requireMapRouteId, type MapRouteId } from '@/data/world/m
 import { requireWeatherSeasonId } from '@/data/world/weather-tables';
 import { getEncounterPool, getSpeciesEntries } from '@/logic/encounters/encounters';
 import type { Event as GameEvent } from '@/logic/events/eventEngine';
-import { isPokemonLocked } from '@/logic/pokemon/pokemonUtils';
 import { pokemonDataProvider } from '@/logic/providers/pokemonDataProvider';
 import { redistributeWeatherSpawns } from '@/logic/utils/routeSpawnHelpers';
 import { requireDayPhase } from '@/logic/utils/timeUtils';
@@ -486,10 +485,10 @@ watch(
 );
 
 const handleClose = (): void => {
-  if (kantoBattleContext.value !== 'transit') {
-    requestStopKantoHunt();
-  }
   if (battleStore.isFinishing) {
+    if (kantoBattleContext.value !== 'transit') {
+      requestStopKantoHunt();
+    }
     battleStore.completeBattleFlow('map');
   } else {
     battleStore.flee();
@@ -509,7 +508,6 @@ const showCloseButton = computed(() => {
 const preventClose = computed(() => {
   if (battleStore.isProcessing) return true;
   if (!allowFlee.value && !battleStore.isFinishing) return true;
-  if (!battleStore.isFinishing && isPokemonLocked(battleStore.state?.player)) return true;
   return false;
 });
 

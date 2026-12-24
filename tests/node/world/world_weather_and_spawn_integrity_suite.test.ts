@@ -11,6 +11,7 @@ import { fileURLToPath } from 'node:url';
 
 import { describe, it, test } from 'vite-plus/test';
 
+import { isEnabledPokemonId } from '../../../src/data/system/constants.ts';
 import { FIRE_RED_MAPS } from '../../../src/data/world/maps.ts';
 import { ROUTE_WEATHER_TABLES } from '../../../src/data/world/weather-tables.ts';
 import {
@@ -416,6 +417,9 @@ describe('World Domain: Weather & Spawn Integrity Suite', () => {
         });
 
         test('Castform weather integration validation', () => {
+          if (!isEnabledPokemonId('castform')) {
+            return;
+          }
           if (isIndoors || isCave) {
             const weather = map.weather as
               | Record<

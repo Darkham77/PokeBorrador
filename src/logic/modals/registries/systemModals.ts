@@ -39,6 +39,7 @@ export const SYSTEM_MODAL_REGISTRY = {
     () => import('@/components/modals/EventAutoEnrollModal.vue')
   ),
   RouteSpawns: defineAsyncComponent(() => import('@/components/modals/RouteSpawnsModal.vue')),
+  RouteTerritory: defineAsyncComponent(() => import('@/components/modals/RouteTerritoryModal.vue')),
   DebugStackTest: defineAsyncComponent(() => import('@/components/modals/DebugStackTestModal.vue')),
   DebugWeatherTables: defineAsyncComponent(
     () => import('@/components/modals/DebugWeatherTablesModal.vue')

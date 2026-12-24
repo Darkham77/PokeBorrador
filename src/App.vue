@@ -10,6 +10,7 @@ const MainGameView = defineResilientAsyncComponent(() => import('@/views/game/Ma
 import ErrorOverlay from '@/components/common/ErrorOverlay.vue';
 import ModalHost from '@/components/common/ModalHost.vue';
 import ConnectionWarning from '@/components/ui/ConnectionWarning.vue';
+import RadioBroadcastBanner from '@/components/ui/RadioBroadcastBanner.vue';
 import ToastNotification from '@/components/ui/ToastNotification.vue';
 const BattleArena = defineResilientAsyncComponent(
   () => import('@/components/battle/BattleArena.vue')
@@ -353,6 +354,7 @@ const handleReclaim = async (): Promise<void> => {
     <!-- Error Global UI -->
     <ErrorOverlay />
     <ToastNotification />
+    <RadioBroadcastBanner />
     <template v-if="!isStandaloneDevPage">
       <ModalHost />
       <ConnectionWarning />

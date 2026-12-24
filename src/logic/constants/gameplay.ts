@@ -223,11 +223,14 @@ export const CLASS_XP_THRESHOLD_RANKS: readonly number[] = [
   40000, 46500, 53500, 61000, 69000, 77500, 86500, 96000, 106000, 116500, 127500, 139000, 151500
 ] as const;
 
-/** Points awarded for defeating Legendary guardians. */
-export const LEGENDARY_GUARDIAN_POINTS = 50;
+/** Total number of global guardian rotations per calendar day (12 spawns). */
+export const GUARDIANS_PER_DAY = 12;
 
-/** Encounter chance for conflict zone guardians (1.5%). */
-export const GUARDIAN_ENCOUNTER_CHANCE_PERCENT = 0.015;
+/** Duration of each global guardian window in hours (24 / 12 = 2 hours). */
+export const GUARDIAN_WINDOW_HOURS = 2;
+
+/** Encounter chance for the active global guardian on its route (8%). */
+export const GUARDIAN_ENCOUNTER_CHANCE_PERCENT = 0.08;
 
 /** Standard levels for conflict zone guardian tiers. */
 export const GUARDIAN_LEVELS = {

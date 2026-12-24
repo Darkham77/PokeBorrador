@@ -2,6 +2,7 @@ import { defineStore } from 'pinia';
 import { ref, computed } from 'vue';
 
 import type { ItemId } from '@/data/inventory/items';
+import { kantoTuning } from '@/logic/adventure/croquisDebugBridge';
 import { checkCompatibility } from '@/logic/breeding/breedingEngine';
 import { eggFactory } from '@/logic/breeding/eggFactory';
 import { MAX_CARRIED_EGGS, MAX_POKEMON_VIGOR } from '@/logic/constants/gameplay';
@@ -17,12 +18,7 @@ import { useEventStore } from '@/stores/events.ts';
 import { useGameStore } from '@/stores/game.ts';
 import { usePlayerClassStore } from '@/stores/player/playerClass.ts';
 import { useUIStore } from '@/stores/ui.ts';
-import type {
-  BreedingActivitySource,
-  DaycareSlot,
-  DaycareEgg,
-  DaycareMission
-} from '@/types/breeding/breeding';
+import type { DaycareSlot, DaycareEgg, DaycareMission } from '@/types/breeding/breeding';
 import type { BreedingCompatibility, Pokemon } from '@/types/pokemon/pokemon';
 
 import {
@@ -329,27 +325,23 @@ export const useBreedingStore = defineStore('breeding', () => {
     daycareMissionsStore.completeMission(missionIndex, pokemonUid);
   }
 
-  function reduceHatchTimers(activity: BreedingActivitySource): void {
-    const REDUCTIONS: Record<BreedingActivitySource, number> = {
-      battle: 2,
-      capture: 3,
-      gym: 10,
-      minigame: 1
-    };
-    const baseReduction = REDUCTIONS[activity] || 0;
-    if (baseReduction === 0) return;
+  function addWalkingSteps(rawSteps: number): void {
+    if (!Number.isFinite(rawSteps) || rawSteps <= 0) return;
+    const addedSteps = Math.floor(rawSteps);
+    if (addedSteps <= 0) return;
 
     // 1. Process team walking friendship step accumulation directly on companion (per-Pokemon)
     processWalkingFriendshipStepAccumulation({
       team: gameStore.state.team,
-      addedSteps: baseReduction,
+      addedSteps,
       notifyFn: uiStore.notify
     });
 
     const hatchMult = getHatchSpeedMultiplier(gameStore.state.team);
     const criadorBonus =
       gameStore.state.playerClass === 'criador' ? 1 / (1 - HATCH_STEP_REDUCTION_CRIADOR) : 1;
-    const reduction = baseReduction * hatchMult * criadorBonus;
+    const debugSpeedMult = Math.max(0, kantoTuning.eggHatchSpeedPct) / 100;
+    const reduction = addedSteps * hatchMult * criadorBonus * debugSpeedMult;
 
     const eggs = gameStore.state.eggs || [];
     if (eggs.length === 0) {
@@ -421,7 +413,7 @@ export const useBreedingStore = defineStore('breeding', () => {
     refreshMissions,
     regenerateMissions,
     completeMission,
-    reduceHatchTimers,
+    addWalkingSteps,
     scanEgg,
     checkAndGenerateEgg,
     deleteEgg,

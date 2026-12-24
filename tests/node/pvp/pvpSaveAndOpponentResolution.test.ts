@@ -122,7 +122,7 @@ describe('PvP Save Validation & Opponent Resolution (Tier 1)', () => {
               })
             };
           }
-          if (table === 'profiles') {
+          if (table === 'trainer_public_profiles') {
             return {
               select: (columns: string) => ({
                 eq: () => ({

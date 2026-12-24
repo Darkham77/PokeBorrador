@@ -1,0 +1,282 @@
+<script setup lang="ts">
+import gsap from 'gsap';
+import { nextTick, onBeforeUnmount, ref, watch } from 'vue';
+
+import { useAudioStore } from '@/stores/audio';
+import { useRadioStore } from '@/stores/radio';
+
+const audioStore = useAudioStore();
+const radioStore = useRadioStore();
+const bandRef = ref<HTMLElement | null>(null);
+const stageRef = ref<HTMLElement | null>(null);
+const trackRef = ref<HTMLElement | null>(null);
+const liveDotRef = ref<HTMLElement | null>(null);
+const sheenRef = ref<HTMLElement | null>(null);
+
+let activeTimeline: gsap.core.Timeline | null = null;
+let dotTween: gsap.core.Tween | null = null;
+
+function stopActiveAnimation(): void {
+  activeTimeline?.kill();
+  activeTimeline = null;
+  dotTween?.kill();
+  dotTween = null;
+}
+
+async function playBroadcast(durationSec: number): Promise<void> {
+  stopActiveAnimation();
+  await nextTick();
+
+  const band = bandRef.value;
+  const stage = stageRef.value;
+  const track = trackRef.value;
+  const dot = liveDotRef.value;
+  const sheen = sheenRef.value;
+  if (!band || !stage || !track) return;
+
+  void audioStore.play('radioBroadcast');
+
+  const stageWidth = stage.clientWidth || 720;
+  const trackWidth = track.scrollWidth || 560;
+
+  if (dot) {
+    dotTween = gsap.fromTo(
+      dot,
+      { scale: 0.75, opacity: 0.45 },
+      { scale: 1.25, opacity: 1, duration: 0.45, repeat: -1, yoyo: true, ease: 'sine.inOut' }
+    );
+  }
+
+  const tl = gsap.timeline({
+    onComplete: () => {
+      stopActiveAnimation();
+      radioStore.completeCurrent();
+    }
+  });
+
+  const BANNER_HIDDEN_Y_PX = -88;
+  const SHEEN_START_PCT = -130;
+  const SHEEN_END_PCT = 260;
+  const SHEEN_START_AT_SEC = 0.15;
+  const TRACK_START_AT_SEC = 0.25;
+  const TRACK_EDGE_PAD_PX = 24;
+
+  tl.fromTo(
+    band,
+    { y: BANNER_HIDDEN_Y_PX, opacity: 0, scale: 0.96 },
+    { y: 0, opacity: 1, scale: 1, duration: 0.35, ease: 'back.out(1.4)' }
+  );
+
+  if (sheen) {
+    tl.fromTo(
+      sheen,
+      { xPercent: SHEEN_START_PCT },
+      { xPercent: SHEEN_END_PCT, duration: 0.85, ease: 'power2.out' },
+      SHEEN_START_AT_SEC
+    );
+  }
+
+  tl.fromTo(
+    track,
+    { x: stageWidth + TRACK_EDGE_PAD_PX },
+    { x: -(trackWidth + TRACK_EDGE_PAD_PX), duration: durationSec, ease: 'none' },
+    TRACK_START_AT_SEC
+  );
+
+  tl.to(band, {
+    y: BANNER_HIDDEN_Y_PX,
+    opacity: 0,
+    scale: 0.96,
+    duration: 0.3,
+    ease: 'power2.in'
+  });
+
+  activeTimeline = tl;
+}
+
+watch(
+  () => radioStore.activeBroadcast?.id,
+  (id) => {
+    const current = radioStore.activeBroadcast;
+    if (!id || !current) {
+      stopActiveAnimation();
+      return;
+    }
+    void playBroadcast(current.durationSec);
+  }
+);
+
+onBeforeUnmount(() => {
+  stopActiveAnimation();
+});
+</script>
+
+<template>
+  <Teleport to="body">
+    <div
+      v-if="radioStore.activeBroadcast"
+      ref="bandRef"
+      class="radio-broadcast-shell"
+      :class="`accent-${radioStore.activeBroadcast.accent}`"
+      role="status"
+      aria-live="polite"
+    >
+      <div class="radio-broadcast-dock">
+        <div class="radio-dock-top">
+          <span ref="liveDotRef" class="radio-live-dot" />
+          <span class="radio-dock-live">EN VIVO</span>
+        </div>
+        <span class="radio-dock-badge">📻 {{ radioStore.activeBroadcast.badge }}</span>
+      </div>
+
+      <div ref="stageRef" class="radio-broadcast-stage">
+        <div ref="sheenRef" class="radio-broadcast-sheen" />
+        <div ref="trackRef" class="radio-broadcast-track">
+          <span class="radio-broadcast-text">{{ radioStore.activeBroadcast.message }}</span>
+        </div>
+      </div>
+    </div>
+  </Teleport>
+</template>
+
+<style scoped lang="scss">
+.radio-broadcast-shell {
+  position: fixed;
+  z-index: calc(var(--z-critical) - 1);
+  display: flex;
+  align-items: stretch;
+  width: min(94dvw, 1180px);
+  height: 64px;
+  border: 3px solid var(--radio-accent);
+  border-radius: $radius-md;
+  background: color-mix(in sRGB, $slate-900 94%, transparent);
+  inset: 14px auto auto 50%;
+  box-shadow: $shadow-card-dark;
+  overflow: hidden;
+  pointer-events: none;
+  translate: -50% 0;
+  will-change: transform, opacity;
+  backdrop-filter: Blur(8px);
+
+  &.accent-danger {
+    --radio-accent: var(--red);
+    --radio-ink: var(--slate-900, #0f172a);
+  }
+
+  &.accent-info {
+    --radio-accent: var(--blue);
+    --radio-ink: var(--slate-900, #0f172a);
+  }
+
+  &.accent-warning {
+    --radio-accent: var(--orange);
+    --radio-ink: var(--slate-900, #0f172a);
+  }
+
+  &.accent-gold {
+    --radio-accent: var(--yellow);
+    --radio-ink: var(--slate-900, #0f172a);
+  }
+}
+
+.radio-broadcast-dock {
+  position: relative;
+  z-index: calc(var(--z-base) + 2);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 158px;
+  padding: 6px 32px 6px 16px;
+  background: linear-gradient(
+    135deg,
+    var(--radio-accent) 0%,
+    color-mix(in sRGB, var(--radio-accent) 78%, var(--black)) 100%
+  );
+  color: var(--radio-ink);
+  flex: 0 0 auto;
+  clip-path: polygon(0 0, 100% 0, 86% 100%, 0 100%);
+  box-shadow: $shadow-card-dark;
+}
+
+.radio-dock-top {
+  display: flex;
+  align-items: center;
+  gap: $spacing-xs;
+  margin-bottom: $spacing-xs;
+}
+
+.radio-live-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: $radius-full;
+  background: var(--white);
+  box-shadow: $shadow-card;
+  will-change: transform, opacity;
+}
+
+.radio-dock-live {
+  font-family: var(--font-pixel);
+  font-size: var(--font-8);
+  font-weight: $font-weight-extrabold;
+  opacity: 0.92;
+  letter-spacing: 0.08em;
+}
+
+.radio-dock-badge {
+  font-family: var(--font-pixel);
+  font-size: var(--font-12);
+  font-weight: $font-weight-black;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+
+.radio-broadcast-stage {
+  position: relative;
+  display: flex;
+  align-items: center;
+  background: repeating-linear-gradient(
+    -45deg,
+    transparent,
+    transparent 14px,
+    color-mix(in sRGB, var(--white) 3%, transparent) 14px,
+    color-mix(in sRGB, var(--white) 3%, transparent) 28px
+  );
+  flex: 1 1 auto;
+  overflow: hidden;
+}
+
+.radio-broadcast-sheen {
+  position: absolute;
+  width: 35%;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    color-mix(in sRGB, var(--white) 22%, transparent) 50%,
+    transparent 100%
+  );
+  transform: Skewx(-22deg);
+  inset: 0 auto 0 0;
+  pointer-events: none;
+  will-change: transform;
+}
+
+.radio-broadcast-track {
+  position: relative;
+  z-index: calc(var(--z-base) + 1);
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
+  will-change: transform;
+}
+
+.radio-broadcast-text {
+  color: var(--white);
+  font-family: var(--font-family-sans);
+  font-size: clamp($font-size-16, 1.35dvw, 22px);
+  font-weight: $font-weight-extrabold;
+  letter-spacing: 0.01em;
+  text-shadow:
+    0 2px 6px color-mix(in sRGB, var(--black) 90%, transparent),
+    0 0 14px color-mix(in sRGB, var(--radio-accent) 28%, transparent);
+}
+</style>

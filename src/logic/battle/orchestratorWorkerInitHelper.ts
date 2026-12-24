@@ -46,7 +46,12 @@ function resolveBattleTeams(
       ? battleState.playerTeam
       : ctx.gs.state.team || [];
   const rawPlayerTeam = [...effectiveTeam];
-  const p1Data = prepareSeatPayload(rawPlayerTeam, initialPlayer, debugSeed, 'Player');
+  const p1Data = prepareSeatPayload(
+    rawPlayerTeam,
+    initialPlayer,
+    debugSeed,
+    ctx.gs.state.trainer || 'Player'
+  );
 
   const isWild = Boolean(
     battleState && !battleState.isTrainer && !battleState.isGym && !battleState.isPvP
@@ -144,10 +149,7 @@ async function handleInitBattleSuccessLogs(
   if (!rawLogs || rawLogs.length === 0) return;
 
   if (targetCtx.activeBattle.value) {
-    if (!targetCtx.activeBattle.value.rawShowdownLogs) {
-      targetCtx.activeBattle.value.rawShowdownLogs = [];
-    }
-    targetCtx.activeBattle.value.rawShowdownLogs.push(...rawLogs);
+    targetCtx.activeBattle.value.rawShowdownLogs = [...rawLogs];
   }
 
   const { parseShowdownLogLine, filterShowdownLogs } = await import('./showdownBridge.ts');
@@ -209,12 +211,19 @@ async function handleInitBattleError(
   onReject(new Error(errorText));
 }
 
+let activeInitCleanup: (() => void) | null = null;
+
 function attachWorkerInitListeners(
   worker: Worker,
   ctx: BattleContext,
   resolve: () => void,
   reject: (reason?: unknown) => void
 ): void {
+  if (activeInitCleanup) {
+    activeInitCleanup();
+    activeInitCleanup = null;
+  }
+
   const handleWorkerError = (event: ErrorEvent): void => {
     const errorText = event.message || 'Showdown worker failed before initializing the battle';
     logger.error('ShowdownWorker', `Error del worker al inicializar batalla: ${errorText}`);
@@ -222,11 +231,18 @@ function attachWorkerInitListeners(
       globalThis.__VITE_DEBUG__.lastWorkerInitError = errorText;
     }
     detachWorkerInitListeners(worker, initHandler, handleWorkerError);
+    if (activeInitCleanup === cleanup) activeInitCleanup = null;
     reject(new Error(errorText));
   };
   if (worker.addEventListener) {
     worker.addEventListener('error', handleWorkerError);
   }
+
+  const cleanup = (): void => {
+    detachWorkerInitListeners(worker, initHandler, handleWorkerError);
+    if (activeInitCleanup === cleanup) activeInitCleanup = null;
+  };
+  activeInitCleanup = cleanup;
 
   const initHandler = async (e: MessageEvent): Promise<void> => {
     const data = e.data as {
@@ -238,7 +254,6 @@ function attachWorkerInitListeners(
       handleWorkerLogMessage(responsePayload);
       return;
     }
-    const cleanup = (): void => detachWorkerInitListeners(worker, initHandler, handleWorkerError);
     if (responseType === 'INIT_BATTLE_SUCCESS' || responseType === 'INIT_SUCCESS') {
       await handleInitBattleSuccess(ctx, responsePayload, cleanup, resolve);
     } else if (responseType === 'ERROR') {

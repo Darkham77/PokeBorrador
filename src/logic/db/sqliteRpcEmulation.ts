@@ -5,6 +5,7 @@ import type { DBResponse } from '@/types/system/database';
 import { logger } from '../utils/logger.ts';
 import { safeStorage } from '../utils/storage.ts';
 import { emulateAwardEventAutomated, emulateClaimAward } from './rpcEmulations/eventRpc.ts';
+import { emulateGetOrCreateActiveGuardian } from './rpcEmulations/guardianRpc.ts';
 import {
   emulatePublishListing,
   emulateBuyListing,
@@ -14,10 +15,12 @@ import {
 // Import sub-modules for offline RPC emulations
 import {
   emulateAddWarPoints,
+  emulateClaimGuardian,
   emulateGetPlayersPresence,
   emulateGetTradePartnerPokemon,
   emulateJoinPvpRoom,
-  emulateMatchRankedQueue
+  emulateMatchRankedQueue,
+  emulateResetWarPoints
 } from './rpcEmulations/presenceAndRoomRpc.ts';
 import { emulateChangeUsername } from './rpcEmulations/profileRpc.ts';
 import {
@@ -86,7 +89,11 @@ export async function emulateOfflineRpc(
     fn_get_players_presence: (db, p) => emulateGetPlayersPresence(db, p),
     fn_join_pvp_room: (db, p, ctx) => emulateJoinPvpRoom(db, p, ctx),
     fn_match_ranked_queue: (db, p, ctx) => emulateMatchRankedQueue(db, p, ctx),
-    add_war_points: (db, p, ctx) => emulateAddWarPoints(db, p, ctx)
+    add_war_points: (db, p, ctx) => emulateAddWarPoints(db, p, ctx),
+    claim_guardian: (db, p, ctx) => emulateClaimGuardian(db, p, ctx),
+    reset_my_war_points_for_faction_change: (db, p, ctx) => emulateResetWarPoints(db, p, ctx),
+    get_or_create_active_guardian: (db, p) => emulateGetOrCreateActiveGuardian(db, p),
+    fn_get_server_time: async () => ({ data: Temporal.Now.instant().toString(), error: null })
   };
 
   const handler = RPC_DISPATCH_TABLE[name];

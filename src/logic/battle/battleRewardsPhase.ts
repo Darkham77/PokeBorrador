@@ -1,5 +1,4 @@
 import { incrementRecordKey, addToField } from '@/logic/utils/mapUtils';
-import { useBreedingStore } from '@/stores/breeding';
 import { useUIStore } from '@/stores/ui';
 import type { BattleOutcomeFlags } from '@/types/battle/battle';
 import type { BattleContext } from '@/types/battle/battleContext';
@@ -40,21 +39,6 @@ async function handleStolenResources(
     }
   }
   delete active.stolenResources;
-}
-
-function handleHatchTimers(active: NonNullable<BattleContext['activeBattle']['value']>): void {
-  try {
-    const breedingStore = useBreedingStore();
-    if (active.isGym) {
-      breedingStore.reduceHatchTimers('gym');
-    } else if (active.isCapture) {
-      breedingStore.reduceHatchTimers('capture');
-    } else {
-      breedingStore.reduceHatchTimers('battle');
-    }
-  } catch (e) {
-    console.error('Failed to reduce hatch timers:', e);
-  }
 }
 
 import { getItemById } from '@/data/inventory/items';
@@ -131,7 +115,6 @@ export async function processBattleRewardsPhase(
     if (!active.isGauntlet) {
       await handleFieldPassiveRewards(ctx, active, uiStore);
     }
-    handleHatchTimers(active);
 
     if (active.isCapture && active.capturedPokemon) {
       try {

@@ -194,10 +194,10 @@ describe('Class Deployment Engine — Tier 1 Unit Tests', () => {
 
     it('computes correct IV floor and shiny multipliers for streak levels', () => {
       assert.deepStrictEqual(getCazabichosStreakMultipliers(0), { ivFloor: 0, shinyMult: 1.0 });
-      assert.deepStrictEqual(getCazabichosStreakMultipliers(1), { ivFloor: 5, shinyMult: 1.75 });
-      assert.deepStrictEqual(getCazabichosStreakMultipliers(2), { ivFloor: 10, shinyMult: 2.5 });
-      assert.deepStrictEqual(getCazabichosStreakMultipliers(3), { ivFloor: 15, shinyMult: 3.25 });
-      assert.deepStrictEqual(getCazabichosStreakMultipliers(4), { ivFloor: 20, shinyMult: 4.0 });
+      assert.deepStrictEqual(getCazabichosStreakMultipliers(1), { ivFloor: 5, shinyMult: 1.05 });
+      assert.deepStrictEqual(getCazabichosStreakMultipliers(2), { ivFloor: 10, shinyMult: 1.1 });
+      assert.deepStrictEqual(getCazabichosStreakMultipliers(3), { ivFloor: 15, shinyMult: 1.15 });
+      assert.deepStrictEqual(getCazabichosStreakMultipliers(4), { ivFloor: 20, shinyMult: 1.2 });
     });
 
     it('awards 1 Pokéball every 10 captures at classLevel >= 10', () => {

@@ -1432,7 +1432,7 @@ const CURATED_NPC_EDITS_BY_ID: ReadonlyMap<DisplayText, CuratedNpcEdit> = new Ma
   ],
   [
     'official_npc_swimmer_129',
-    { x: 209, y: 367, facing: 'east', prefabFile: 'npc_swimmer_east.png' }
+    { x: 207, y: 367, facing: 'east', prefabFile: 'npc_swimmer_east.png' }
   ],
   [
     'official_npc_swimmer_131',
@@ -1440,7 +1440,7 @@ const CURATED_NPC_EDITS_BY_ID: ReadonlyMap<DisplayText, CuratedNpcEdit> = new Ma
   ],
   [
     'official_npc_swimmer_132',
-    { x: 174, y: 385, facing: 'south', prefabFile: 'npc_swimmer_south.png' }
+    { x: 172, y: 385, facing: 'south', prefabFile: 'npc_swimmer_south.png' }
   ],
   [
     'official_npc_swimmer_133',

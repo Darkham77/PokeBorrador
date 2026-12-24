@@ -101,7 +101,34 @@ export function evaluateRouteGate(
   gate: RouteGateRule | null | undefined,
   ctx: AdventureGateContext
 ): RouteGateEvaluationResult {
-  if (!gate || gate.conditions.length === 0) {
+  if (!gate) {
+    return { allowed: true, failedConditions: [], reason: null };
+  }
+
+  if (gate.allOf && gate.allOf.length > 0) {
+    const failedConditions: RouteGateCondition[] = [];
+    let firstReason: string | null = null;
+    for (const subGate of gate.allOf) {
+      const subRes = evaluateRouteGate(subGate, ctx);
+      if (!subRes.allowed) {
+        failedConditions.push(...subRes.failedConditions);
+        if (!firstReason && subRes.reason) firstReason = subRes.reason;
+      }
+    }
+    if (failedConditions.length === 0) {
+      return { allowed: true, failedConditions: [], reason: null };
+    }
+    return {
+      allowed: false,
+      failedConditions,
+      reason:
+        firstReason ??
+        gate.blockMessage?.trim() ??
+        buildDefaultGateBlockMessage(failedConditions, 'all')
+    };
+  }
+
+  if (gate.conditions.length === 0) {
     return { allowed: true, failedConditions: [], reason: null };
   }
 

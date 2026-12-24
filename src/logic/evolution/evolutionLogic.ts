@@ -267,7 +267,7 @@ export function devolveForLevel(id: PokemonSpeciesId, level: number): PokemonSpe
   while (!visited.has(current)) {
     visited.add(current);
     const preEvo = PRE_EVO_MAP[current];
-    if (!preEvo) break;
+    if (!preEvo || !isEnabledPokemonId(preEvo)) break;
 
     const minLevel = getMinEvolutionLevel(preEvo, current);
     if (minLevel === null || level >= minLevel) break;

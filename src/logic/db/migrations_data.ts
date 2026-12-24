@@ -620,5 +620,17 @@ export const DATABASE_MIGRATIONS = [
     "sql": "",
     "sqlite_sql": "CREATE TABLE IF NOT EXISTS hall_of_fame (\nid TEXT PRIMARY KEY,\nuser_id TEXT NOT NULL,\ntrainer_name TEXT NOT NULL,\ntier TEXT NOT NULL,\nrun_number INTEGER NOT NULL DEFAULT 1,\nteam_data TEXT NOT NULL,\ninducted_at TEXT NOT NULL\n);\nCREATE INDEX IF NOT EXISTS idx_hall_of_fame_user_id\nON hall_of_fame (user_id, inducted_at DESC);\nINSERT OR REPLACE INTO system_config (key, value, updated_at)\nVALUES ('db_version', '20261221160000', strftime('%Y-%m-%dT%H:%M:%SZ', 'now'));",
     "check": null
+  },
+  {
+    "id": "20261223204500_global_guardian_spawns",
+    "sql": "",
+    "sqlite_sql": "CREATE TABLE IF NOT EXISTS guardian_spawns (\nid TEXT PRIMARY KEY,\nspawn_date TEXT NOT NULL,\nslot_index INTEGER NOT NULL CHECK (slot_index >= 0 AND slot_index < 12),\nmap_id TEXT NOT NULL,\nspecies_id TEXT NOT NULL,\ntier TEXT NOT NULL CHECK (tier IN ('common', 'rare', 'elite')),\nlevel INTEGER NOT NULL CHECK (level >= 1 AND level <= 100),\npts INTEGER NOT NULL CHECK (pts > 0),\nstarts_at TEXT NOT NULL,\nends_at TEXT NOT NULL,\ncreated_at TEXT DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now')),\nUNIQUE (spawn_date, slot_index)\n);\nCREATE INDEX IF NOT EXISTS idx_guardian_spawns_date_slot\nON guardian_spawns (spawn_date, slot_index);\nALTER TABLE guardian_captures ADD COLUMN spawn_id TEXT;\nCREATE INDEX IF NOT EXISTS idx_guardian_captures_user_spawn\nON guardian_captures (user_id, spawn_id);\nINSERT OR REPLACE INTO system_config (key, value, updated_at)\nVALUES ('db_version', '20261223204500', strftime('%Y-%m-%dT%H:%M:%SZ', 'now'));",
+    "check": null
+  },
+  {
+    "id": "20261224001000_harden_war_points_rpc",
+    "sql": "",
+    "sqlite_sql": "CREATE TABLE IF NOT EXISTS war_user_daily_cap (\nuser_id TEXT NOT NULL,\nmap_id TEXT NOT NULL,\ncap_date TEXT NOT NULL,\npoints_earned INTEGER NOT NULL DEFAULT 0 CHECK (points_earned >= 0 AND points_earned <= 300),\nupdated_at TEXT DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now')),\nPRIMARY KEY (user_id, map_id, cap_date)\n);\nCREATE UNIQUE INDEX IF NOT EXISTS idx_guardian_captures_unique_user_spawn\nON guardian_captures (user_id, spawn_id)\nWHERE spawn_id IS NOT NULL;\nCREATE UNIQUE INDEX IF NOT EXISTS idx_war_user_points_unique_user_map_week\nON war_user_points (user_id, map_id, week_id);\nINSERT OR REPLACE INTO system_config (key, value, updated_at)\nVALUES ('db_version', '20261224001000', strftime('%Y-%m-%dT%H:%M:%SZ', 'now'));",
+    "check": null
   }
 ];

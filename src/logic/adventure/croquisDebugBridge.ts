@@ -11,6 +11,10 @@ export interface KantoTuningState {
   surfSpeedPx: number;
   flySpeedPx: number;
   transitEncounterPct: number;
+  poiHuntGrassPct: number;
+  poiHuntSurfPct: number;
+  poiFishingPct: number;
+  eggHatchSpeedPct: number;
 }
 
 const DEFAULT_KANTO_TUNING: Readonly<KantoTuningState> = {
@@ -18,7 +22,11 @@ const DEFAULT_KANTO_TUNING: Readonly<KantoTuningState> = {
   bikeSpeedPx: 620,
   surfSpeedPx: 360,
   flySpeedPx: 1600,
-  transitEncounterPct: 38
+  transitEncounterPct: 25,
+  poiHuntGrassPct: 20,
+  poiHuntSurfPct: 20,
+  poiFishingPct: 10,
+  eggHatchSpeedPct: 100
 };
 
 export const kantoTuning = reactive<KantoTuningState>({

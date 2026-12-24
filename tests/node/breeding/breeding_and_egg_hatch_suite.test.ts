@@ -27,6 +27,7 @@ import {
 import { eggFactory } from '../../../src/logic/breeding/eggFactory.ts';
 import { DATABASE_MIGRATIONS } from '../../../src/logic/db/migrations_data.ts';
 import { TABLES_SCHEMA } from '../../../src/logic/db/schema.ts';
+import { splitSQLStatements } from '../../../src/logic/db/sqlTranslator.ts';
 import { makePokemon } from '../../../src/logic/pokemon/pokemonFactory.ts';
 import { useBreedingStore } from '../../../src/stores/breeding.ts';
 import { useGameStore } from '../../../src/stores/game.ts';
@@ -215,7 +216,17 @@ describe('Breeding Domain: Warehouse Persistence, Egg Natures & Hatching Suite',
 
       for (const migration of DATABASE_MIGRATIONS) {
         if (migration.sqlite_sql) {
-          db.exec(migration.sqlite_sql);
+          for (const stmt of splitSQLStatements(migration.sqlite_sql)) {
+            const trimmed = stmt.trim();
+            if (!trimmed) continue;
+            try {
+              db.exec(`${trimmed};`);
+            } catch (err) {
+              if (!(err instanceof Error && err.message.includes('duplicate column name:'))) {
+                throw err;
+              }
+            }
+          }
         }
       }
 
@@ -541,7 +552,17 @@ describe('Breeding Domain: Warehouse Persistence, Egg Natures & Hatching Suite',
 
       for (const migration of DATABASE_MIGRATIONS) {
         if (migration.sqlite_sql) {
-          db.exec(migration.sqlite_sql);
+          for (const stmt of splitSQLStatements(migration.sqlite_sql)) {
+            const trimmed = stmt.trim();
+            if (!trimmed) continue;
+            try {
+              db.exec(`${trimmed};`);
+            } catch (err) {
+              if (!(err instanceof Error && err.message.includes('duplicate column name:'))) {
+                throw err;
+              }
+            }
+          }
         }
       }
 

@@ -21,6 +21,7 @@ World Exploration & Map Integration Team.
 
 - [`croquisDebugBridge.ts`](./croquisDebugBridge.ts): Module implementation.
 - [`gauntletEngine.ts`](./gauntletEngine.ts): Module implementation.
+- [`kantoMapMarkers.ts`](./kantoMapMarkers.ts): Pure O(1) resolver for daily guardians, faction dominance, and active class route markers on the Kanto 2D map.
 - [`kantoNavPathfinder.ts`](./kantoNavPathfinder.ts): Module implementation.
 - [`kantoQuestEvents.ts`](./kantoQuestEvents.ts): Module implementation.
 - [`kantoSpriteAnimator.ts`](./kantoSpriteAnimator.ts): Module implementation.

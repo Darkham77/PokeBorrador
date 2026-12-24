@@ -8,7 +8,8 @@
  * hidden from players and exposed inside the global DEBUG panel instead.
  */
 
-import { onBeforeMount, onMounted, onUnmounted, ref, watch } from 'vue';
+import { gsap } from 'gsap';
+import { computed, onBeforeMount, onMounted, onUnmounted, ref, watch } from 'vue';
 
 import DungeonGauntletModal from '@/components/adventure/DungeonGauntletModal.vue';
 import KantoMmoHudOverlay from '@/components/adventure/KantoMmoHudOverlay.vue';
@@ -28,20 +29,29 @@ import {
   kantoTuning,
   registerCroquisDebugBridge
 } from '@/logic/adventure/croquisDebugBridge';
+import { resolveKantoNodeMarker } from '@/logic/adventure/kantoMapMarkers';
 import { QUEST_IDS_BY_STATIC_ENCOUNTER_ID } from '@/logic/adventure/kantoQuestEngine';
 import { emitKantoQuestToast } from '@/logic/adventure/kantoQuestEvents';
 import {
   shouldTriggerTransitEncounter,
   type TravelTransportMode
 } from '@/logic/adventure/transitEncounterEngine';
+import { isMapVisibleInWorld } from '@/logic/encounters/encounterHelpers';
 import { devolveForLevel } from '@/logic/evolution/evolutionLogic';
+import { getTerritoryEligibleMapIds } from '@/logic/map/territoryEligibility';
 import { makePokemon } from '@/logic/pokemon/pokemonFactory';
+import { pokemonDataProvider } from '@/logic/providers/pokemonDataProvider';
+import { maybeAutoOpenDailyLoginModal } from '@/logic/quests/dailyLoginAutoPrompt';
+import { useAuthStore } from '@/stores/auth';
 import { useBattleStore } from '@/stores/battle/battle';
+import { useBreedingStore } from '@/stores/breeding';
 import { useGameStore } from '@/stores/game';
 import { useGauntletStore } from '@/stores/gauntlet';
 import { useMapStore } from '@/stores/map';
 import { useModalStore } from '@/stores/modals';
+import { useQuestsStore } from '@/stores/quests';
 import { useUIStore } from '@/stores/ui';
+import { useWarStore } from '@/stores/war';
 import type { Pokemon } from '@/types/pokemon/pokemon';
 import { EMPTY_KANTO_PROGRESS } from '@/types/world/adventure';
 import KantoMmoViewModal from '@/views/adventure/KantoMmoViewModal.vue';
@@ -57,17 +67,78 @@ import KantoAdventureView, {
 
 const studioStore = useRegionalContinentStudioStore();
 const battleStore = useBattleStore();
+const breedingStore = useBreedingStore();
 const gameStore = useGameStore();
 const gauntletStore = useGauntletStore();
 const mapStore = useMapStore();
 const modalStore = useModalStore();
 const uiStore = useUIStore();
+const warStore = useWarStore();
+const authStore = useAuthStore();
+const questsStore = useQuestsStore();
 const adapter = useCroquisProductionAdapter();
+
+const guardianNowMs = ref<number>(Temporal.Now.instant().epochMilliseconds);
+let guardianCountdownTween: gsap.core.Tween | null = null;
+
+const GUARDIAN_COUNTDOWN_TICK_SEC = 1;
+const DEFAULT_HUNT_GRASS_PCT = 20;
+const DEFAULT_HUNT_SURF_PCT = 20;
+const DEFAULT_FISHING_PCT = 10;
+
+function tickGuardianCountdown(): void {
+  guardianNowMs.value = Temporal.Now.instant().epochMilliseconds;
+  guardianCountdownTween = gsap.delayedCall(GUARDIAN_COUNTDOWN_TICK_SEC, tickGuardianCountdown);
+}
 
 const isGauntletBattleInFlight = ref(false);
 const lastGauntletWinner = ref<'player' | 'enemy' | 'tie' | null>(null);
 const lastStaticEncounterWinner = ref<'player' | 'enemy' | 'tie' | null>(null);
 const lastStaticEncounterCaptured = ref(false);
+
+const resolveKantoMarker = computed(() => {
+  const allMaps = pokemonDataProvider.getMaps();
+  const allMapIds = allMaps.filter(isMapVisibleInWorld).map((m) => m.id);
+  const territoryEligibleMapIdSet = new Set(getTerritoryEligibleMapIds(allMaps));
+  const dailyGuardianCaptures = gameStore.dailyGuardianCaptures;
+  const activeGuardian = warStore.activeGuardian;
+  const claimedGuardianSpawnIds = warStore.claimedGuardianSpawnIds;
+  const mapWinners = warStore.mapDominance;
+  const playerFaction = gameStore.state.faction;
+  const playerClass = gameStore.state.playerClass;
+  const classData = gameStore.state.classData;
+  const seenPokedex = gameStore.state.seenPokedex ?? [];
+  const caughtPokedex = gameStore.state.pokedex ?? [];
+  const nowMs = guardianNowMs.value;
+
+  const validMapIdSet = new Set(allMapIds);
+  const capturedSet = new Set(dailyGuardianCaptures);
+  const claimedSpawnSet = new Set(claimedGuardianSpawnIds);
+  const seenSet = new Set(seenPokedex);
+  const caughtSet = new Set(caughtPokedex);
+
+  return (nodeId: string) =>
+    resolveKantoNodeMarker(nodeId, {
+      allMapIds,
+      validMapIdSet,
+      territoryEligibleMapIdSet,
+      capturedSet,
+      claimedSpawnSet,
+      activeGuardian,
+      seenSet,
+      caughtSet,
+      mapWinners,
+      playerFaction,
+      playerClass,
+      classData,
+      nowMs
+    });
+});
+
+function handleTerritoryFlagClick(routeId: string): void {
+  const validRouteId = resolveCroquisNodeToMapRouteId(routeId) ?? routeId;
+  modalStore.open('RouteTerritory', { routeId: validRouteId });
+}
 
 async function handleStartGauntletFloor(): Promise<void> {
   const def = gauntletStore.activeDefinition;
@@ -120,6 +191,7 @@ async function handleStartGauntletFloor(): Promise<void> {
 const REPEL_DURATION_SECS = 300;
 const pendingPreTravel = ref<PreTravelRequestEvent | null>(null);
 const activeTransitMode = ref<TravelTransportMode | null>(null);
+let transitEncounterCooldownRolls = 0;
 
 const ownedRepelCount = ref(0);
 function refreshRepelCount(): void {
@@ -140,6 +212,7 @@ function handleConfirmPreTravel(payload: {
   readonly useRepel: boolean;
 }): void {
   activeTransitMode.value = payload.mode;
+  transitEncounterCooldownRolls = 0;
   if (payload.useRepel && gameStore.state.inventory) {
     const qty = gameStore.state.inventory.repel ?? 0;
     if (qty > 0) {
@@ -159,6 +232,10 @@ function handleCancelPreTravel(): void {
 
 function handleTransitNodeEntered(event: TransitNodeStepEvent): void {
   if (battleStore.isBattleActive || !adapter.hasHealthyTeam.value) return;
+  if (transitEncounterCooldownRolls > 0) {
+    transitEncounterCooldownRolls -= 1;
+    return;
+  }
   const mode = event.isFly
     ? 'fly'
     : (activeTransitMode.value ??
@@ -177,6 +254,8 @@ function handleTransitNodeEntered(event: TransitNodeStepEvent): void {
   const routeId = resolveCroquisNodeToMapRouteId(event.nodeId);
   if (!routeId) return;
 
+  // Anti-frustration shield: skip the very next encounter roll after a transit battle triggers.
+  transitEncounterCooldownRolls = 1;
   kantoBattleContext.value = 'transit';
   const surface = event.terrain === 'water' ? 'water' : 'grass';
   kantoBattleSurface.value = surface;
@@ -308,10 +387,20 @@ watch(
       kantoTuning.walkSpeedPx,
       kantoTuning.bikeSpeedPx,
       kantoTuning.surfSpeedPx,
-      kantoTuning.flySpeedPx
+      kantoTuning.flySpeedPx,
+      kantoTuning.poiHuntGrassPct,
+      kantoTuning.poiHuntSurfPct,
+      kantoTuning.poiFishingPct
     ] as const,
-  ([walk, bike, surf, fly]) => {
+  ([walk, bike, surf, fly, huntGrass, huntSurf, fishingPct]) => {
     setTravelSpeedOverrides({ walk, bike, surf, fly });
+    const dbg = (globalThis as typeof globalThis & { __VITE_DEBUG__?: Record<string, unknown> })
+      .__VITE_DEBUG__;
+    if (dbg) {
+      dbg.huntGrassChancePct = huntGrass === DEFAULT_HUNT_GRASS_PCT ? null : huntGrass;
+      dbg.huntSurfChancePct = huntSurf === DEFAULT_HUNT_SURF_PCT ? null : huntSurf;
+      dbg.fishingChancePct = fishingPct === DEFAULT_FISHING_PCT ? null : fishingPct;
+    }
   },
   { immediate: true }
 );
@@ -328,10 +417,26 @@ onMounted(() => {
     openDebug: () => kantoViewRef.value?.openDebugModal(),
     openInventory: () => kantoViewRef.value?.openInventoryModal()
   });
+  void warStore.loadWarData();
+  void (async () => {
+    await questsStore.loadQuestsData();
+    maybeAutoOpenDailyLoginModal({
+      userId: authStore.user?.id,
+      isLoaded: questsStore.isLoaded,
+      canClaimDailyStamp: questsStore.canClaimDailyStamp,
+      todayKey: questsStore.todayKey,
+      openModal: () => modalStore.open('DailyLogin')
+    });
+  })();
+  tickGuardianCountdown();
 });
 
 onUnmounted(() => {
   clearCroquisDebugBridge();
+  if (guardianCountdownTween) {
+    guardianCountdownTween.kill();
+    guardianCountdownTween = null;
+  }
 });
 </script>
 
@@ -342,8 +447,11 @@ onUnmounted(() => {
       :adapter="adapter"
       :production-mode="true"
       :paused="battleStore.isBattleActive || modalStore.isOpen('Fishing')"
+      :resolve-node-marker="resolveKantoMarker"
       @transit-node-entered="handleTransitNodeEntered"
       @request-pre-travel="handleRequestPreTravel"
+      @territory-flag-click="handleTerritoryFlagClick"
+      @steps-walked="breedingStore.addWalkingSteps"
     />
     <PreTravelModal
       :show="pendingPreTravel !== null"

@@ -128,6 +128,7 @@ Logic Developers / Game Designers.
 - [providers/](./providers/AGENTS.md): Domain module documentation for providers.
 - [pvp/](./pvp/AGENTS.md): Domain module documentation for pvp.
 - [quests/](./quests/AGENTS.md): Pure daily login stamps, streaks, and atomic daily quest engine.
+- [radio/](./radio/AGENTS.md): Pure live radio broadcast formatting, cooldown, and deduplication engine.
 - [render/](./render/AGENTS.md): Domain module documentation for render.
 - [rules/](./rules/AGENTS.md): Domain module documentation for rules and field modifiers coordination.
 - [services/](./services/AGENTS.md): Domain module documentation for services.

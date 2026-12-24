@@ -3,6 +3,7 @@ import { toValue } from 'vue';
 import { LUCKY_EGG_EXP_MULTIPLIER } from '@/logic/constants/gameplay.ts';
 import { gsapSleep } from '@/logic/utils/gsapHelpers';
 import { getBattleRewardModifiers } from '@/logic/war/bonusEngine';
+import { resolveWarEventType } from '@/logic/war/warEngine';
 import { useModalStore } from '@/stores/modals';
 import { useUIStore } from '@/stores/ui';
 import type { BattleState } from '@/types/battle/battle.ts';
@@ -64,9 +65,15 @@ async function claimWarBattlePoints(
   const locId = active.locationId;
   if (primaryEnemy?.isGuardian) {
     await ctx.warStore.claimGuardian(locId, !active.isCapture);
-  } else {
-    await ctx.warStore.addPoints(locId, isTr ? 'TRAINER_WIN' : 'WILD_WIN', true);
+    return;
   }
+  const eventType = resolveWarEventType({
+    isTrainer: isTr,
+    isCapture: Boolean(active.isCapture),
+    isShiny: Boolean(primaryEnemy?.isShiny),
+    isFishing: active.minigame === 'fishing'
+  });
+  await ctx.warStore.addPoints(locId, eventType, true);
 }
 
 function calculateExpMultipliers(

@@ -21,6 +21,7 @@ Frontend Developers / Systems Engineers.
 - `ToastNotification.vue`: Module implementation.
 - [`ActionButtons.vue`](./ActionButtons.vue): Module implementation.
 - [`CriminalityBar.vue`](./CriminalityBar.vue): Module implementation.
+- [`RadioBroadcastBanner.vue`](./RadioBroadcastBanner.vue): Live floating radio broadcast ticker banner.
 
 ## Work Guidance
 

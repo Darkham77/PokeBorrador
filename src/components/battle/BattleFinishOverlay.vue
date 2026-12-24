@@ -151,7 +151,7 @@ const shouldShowFinishOverlay = computed(
       isKanto2DHuntFlow.value &&
       battleStore.isSearching &&
       !battleStore.isReadyToExit &&
-      !isRewardsWait.value &&
+      !props.isRewardsWait &&
       !battleStore.state?.isTrainer &&
       !battleStore.state?.over
     )

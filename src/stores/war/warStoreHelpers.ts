@@ -4,26 +4,74 @@
  * Modular helper functions and pure domain calculations for the War Store.
  */
 
+import { requirePokemonSpeciesId } from '@/data/pokemon/pokedex.ts';
 import { requireMapRouteId, type MapRouteId } from '@/data/world/map-assets.ts';
 import type { DBRouter } from '@/logic/db/dbRouter.ts';
 import { logger } from '@/logic/utils/logger.ts';
+import { requireGuardianTier, type GlobalGuardianSpawn } from '@/logic/war/guardianEngine.ts';
 import {
-  DAILY_MAP_CAP,
   DAILY_COIN_CAP,
   WAR_POINTS_PER_COIN,
   WEEKLY_REWARD_MILESTONES,
   FACTION_VICTORY_BONUS_COINS,
-  GUARDIAN_DEFEAT_POINTS_MULTIPLIER,
   getPointReward,
   type WarEventType
 } from '@/logic/war/warEngine.ts';
-import { requireFactionId, type FactionId, type ISODateKey } from '@/types/system/game.ts';
+import { requireFactionId, requireISODateKey, type FactionId } from '@/types/system/game.ts';
 import type { DominanceInfo } from '@/types/system/stores.ts';
 
 import type { WarWinnerFaction } from '../war.ts';
 
 interface GuardianCaptureEntry {
   map_id: MapRouteId;
+  spawn_id?: string | null;
+}
+
+export interface GlobalGuardianSpawnRow {
+  id: string;
+  spawn_date: string;
+  slot_index: number;
+  map_id: string;
+  species_id: string;
+  tier: string;
+  level: number;
+  pts: number;
+  starts_at: string;
+  ends_at: string;
+}
+
+export function parseGlobalGuardianSpawnRow(raw: unknown): GlobalGuardianSpawn | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const row = raw as Partial<GlobalGuardianSpawnRow>;
+  if (
+    typeof row.id !== 'string' ||
+    typeof row.spawn_date !== 'string' ||
+    typeof row.map_id !== 'string' ||
+    typeof row.species_id !== 'string' ||
+    typeof row.tier !== 'string' ||
+    typeof row.starts_at !== 'string' ||
+    typeof row.ends_at !== 'string'
+  ) {
+    return null;
+  }
+  const slotIndex = Number(row.slot_index);
+  const level = Number(row.level);
+  const pts = Number(row.pts);
+  if (!Number.isInteger(slotIndex) || !Number.isFinite(level) || !Number.isFinite(pts)) {
+    return null;
+  }
+  return {
+    id: row.id,
+    spawnDate: requireISODateKey(row.spawn_date),
+    slotIndex,
+    mapId: requireMapRouteId(row.map_id),
+    speciesId: requirePokemonSpeciesId(row.species_id),
+    tier: requireGuardianTier(row.tier),
+    level,
+    pts,
+    startsAt: row.starts_at,
+    endsAt: row.ends_at
+  };
 }
 
 export interface GuardianCapturesState {
@@ -151,19 +199,6 @@ function computeWeeklyMapDominanceRows(
   });
 }
 
-export function calculateAllowedMapPoints(
-  dailyCap: Partial<Record<ISODateKey, Partial<Record<MapRouteId, number>>>>,
-  today: ISODateKey,
-  routeId: MapRouteId,
-  pts: number,
-  maxDailyMapCap: number = DAILY_MAP_CAP
-): number {
-  if (!dailyCap[today]) dailyCap[today] = {};
-  const currentMapPts = dailyCap[today][routeId] || 0;
-  if (currentMapPts >= maxDailyMapCap) return 0;
-  return Math.min(pts, maxDailyMapCap - currentMapPts);
-}
-
 function syncGuardianCapturesState(
   state: GuardianCapturesState,
   typedGuardians: GuardianCaptureEntry[],
@@ -184,6 +219,7 @@ function syncGuardianCapturesState(
 export interface UserWeeklyProgressData {
   weeklyPoints: number;
   guardianRoutes: MapRouteId[];
+  guardianSpawnIds: string[];
 }
 
 export async function fetchUserWeeklyProgress(
@@ -206,15 +242,18 @@ export async function fetchUserWeeklyProgress(
 
   const { data: guardians } = await db
     .from('guardian_captures')
-    .select('map_id')
+    .select('map_id, spawn_id')
     .eq('user_id', userId)
     .eq('capture_date', today)
     .limit(MAX_WAR_BATCH_LIMIT);
 
   const typedGuardians = (guardians as GuardianCaptureEntry[] | null) || [];
   const guardianRoutes = syncGuardianCapturesState(state, typedGuardians, today);
+  const guardianSpawnIds = typedGuardians
+    .map((g) => g.spawn_id)
+    .filter((id): id is string => typeof id === 'string' && id.length > 0);
 
-  return { weeklyPoints, guardianRoutes };
+  return { weeklyPoints, guardianRoutes, guardianSpawnIds };
 }
 
 export function registerGuardianLockout(
@@ -259,28 +298,6 @@ export function mergeSettledWinners(
         ? null
         : requireFactionId(row.winner_faction);
   }
-}
-
-export function calculateGuardianRewardPoints(basePts: number, isDefeat: boolean): number {
-  return isDefeat ? Math.floor(basePts * GUARDIAN_DEFEAT_POINTS_MULTIPLIER) : basePts;
-}
-
-export async function persistGuardianCapture(
-  db: DBRouter,
-  userId: string,
-  routeId: MapRouteId,
-  today: string,
-  faction: FactionId | null,
-  ptsAwarded: number
-): Promise<boolean> {
-  const { error } = await db.from('guardian_captures').insert({
-    capture_date: today,
-    map_id: routeId,
-    user_id: userId,
-    winner_faction: faction,
-    pts_awarded: ptsAwarded
-  });
-  return !error;
 }
 
 export function resolveRewardPoints(

@@ -788,7 +788,9 @@ $plate-badge-inset-shadow: inset 0 1px 0 color-mix(in sRGB, var(--white) 28%, tr
   border: 2px solid color-mix(in sRGB, var(--slate-400) 40%, transparent);
   border-radius: $radius-2xl;
   background-color: color-mix(in sRGB, var(--slate-900) 96%, transparent);
-  inline-size: min(94dvw, clamp(20rem, 72dvw, 56rem));
+  inline-size: fit-content;
+  min-inline-size: min(94dvw, 28rem);
+  max-inline-size: min(94dvw, 76rem);
   pointer-events: auto;
   box-shadow: var(--shadow-2xl);
 

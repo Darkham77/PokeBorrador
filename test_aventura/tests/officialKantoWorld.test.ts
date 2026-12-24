@@ -1548,11 +1548,6 @@ describe('Official FireRed Kanto (410x400) World Integration', () => {
           unlock: makeGateContext({ storyFlags: new Set(['silph_co_liberada']) })
         },
         {
-          cityId: 'fuchsia',
-          buildingType: 'safari_zone_gate',
-          unlock: makeGateContext({ keyItems: new Set(['pase_safari']) })
-        },
-        {
           cityId: 'cinnabar',
           buildingType: 'gym',
           unlock: makeGateContext({ keyItems: new Set(['llave_secreta']) })

@@ -7,18 +7,26 @@ type ActiveBattleRef = NonNullable<BattleContext['activeBattle']['value']>;
 
 function checkEscapePreconditions(active: ActiveBattleRef | null): string | null {
   if (!active) return null;
+  if (active.isPvP) {
+    return '¡No puedes huir de un combate PvP!';
+  }
   if (active.cannotEscape) {
     return '¡No puedes escapar de este combate!';
   }
-  if (active.isTrainer || active.isGym) {
+  if (active.isGym) {
+    return '¡No puedes huir de un combate de gimnasio!';
+  }
+  if (active.isTrainer) {
     return '¡No puedes huir de un combate de entrenador!';
   }
-  if (
-    isPokemonLocked(active.player) ||
-    active.player?.trapped ||
-    active.player?.volatileCounters?.['partiallytrapped']
-  ) {
-    return '¡No puedes huir mientras estás ejecutando un movimiento bloqueado o atrapado!';
+  if (active.player?.volatileCounters?.['partiallytrapped']) {
+    return '¡No puedes huir porque tu Pokémon está atrapado!';
+  }
+  if (active.player?.trapped) {
+    return '¡No puedes huir porque tu Pokémon está atrapado en el combate!';
+  }
+  if (isPokemonLocked(active.player)) {
+    return '¡No puedes huir mientras estás ejecutando un movimiento bloqueado!';
   }
   return null;
 }
@@ -162,6 +170,7 @@ export async function executeFlee(ctx: BattleContext): Promise<void> {
   const preconditionError = checkEscapePreconditions(active);
   if (preconditionError) {
     ctx.addLog(preconditionError, 'log-error', 'player');
+    ctx.uiStore.notify(preconditionError, '⚠️');
     return;
   }
 

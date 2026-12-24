@@ -1,5 +1,5 @@
-const EGG_HATCH_STEPS_BASE = 250;
-const EGG_HATCH_STEPS_VARIANCE = 51;
+const EGG_HATCH_STEPS_BASE = 2000;
+const EGG_HATCH_STEPS_VARIANCE = 501;
 import { requirePokemonMoveId } from '@/data/battle/moves';
 import { toNatureId } from '@/data/battle/natures';
 import type { PokemonSpeciesId } from '@/data/pokemon/pokedex.ts';

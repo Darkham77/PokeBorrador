@@ -59,7 +59,7 @@ class FieldAbilitiesDaycareSimulation extends BaseE2ESimulation {
       const breedingStore = useBreedingStore();
       const gameStore = useGameStore();
 
-      breedingStore.reduceHatchTimers('battle');
+      breedingStore.addWalkingSteps(1);
       return gameStore.state.eggs[0]?.steps ?? -1;
     });
   }

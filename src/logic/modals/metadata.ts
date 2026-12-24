@@ -17,6 +17,7 @@ export interface ResolveModalDismissModeOptions {
 const MODAL_METADATA: Partial<Record<ModalRegistryKey, ModalMetadata>> = {
   Confirm: { singletonPolicy: 'ignore-new' },
   Prompt: { singletonPolicy: 'ignore-new' },
+  RouteTerritory: { singletonPolicy: 'ignore-new' },
   Profile: { obscuresBackground: false },
   MoveLearning: { obscuresBackground: true, dismissMode: 'none' },
   HatchAnimation: { isFullscreen: true, obscuresBackground: true, dismissMode: 'none' },

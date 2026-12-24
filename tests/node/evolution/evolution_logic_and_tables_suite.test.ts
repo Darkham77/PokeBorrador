@@ -13,6 +13,7 @@ import { Dex } from '@pkmn/sim';
 import { describe, test, expect } from 'vite-plus/test';
 
 import { EVOLUTION_TABLE, TRADE_EVOLUTIONS } from '../../../src/data/pokemon/evolutionData.ts';
+import { isEnabledPokemonId } from '../../../src/data/system/constants.ts';
 import { checkLevelUpEvolution } from '../../../src/logic/evolution/evolutionLogic.ts';
 import type { Pokemon } from '../../../src/types/pokemon/pokemon.ts';
 
@@ -143,15 +144,16 @@ describe('Evolution Domain: Tables, Stones & Friendship Suite', () => {
   });
 
   describe('Friendship Evolution Logic', () => {
-    test('Golbat evolves to Crobat only when reaching friendship threshold (>= 160)', () => {
+    test('Golbat evolves to Crobat only when enabled and reaching friendship threshold (>= 160)', () => {
       const lowFriendshipGolbat = createMockPokemon({ id: 'golbat', friendship: 70 });
       expect(checkLevelUpEvolution(lowFriendshipGolbat)).toBeNull();
 
+      const expectedTarget = isEnabledPokemonId('crobat') ? 'crobat' : null;
       const highFriendshipGolbat = createMockPokemon({ id: 'golbat', friendship: 160 });
-      expect(checkLevelUpEvolution(highFriendshipGolbat)).toBe('crobat');
+      expect(checkLevelUpEvolution(highFriendshipGolbat)).toBe(expectedTarget);
 
       const maxFriendshipGolbat = createMockPokemon({ id: 'golbat', friendship: 255 });
-      expect(checkLevelUpEvolution(maxFriendshipGolbat)).toBe('crobat');
+      expect(checkLevelUpEvolution(maxFriendshipGolbat)).toBe(expectedTarget);
     });
 
     test('All canonical friendship evolution species resolve properly', () => {
@@ -180,7 +182,8 @@ describe('Evolution Domain: Tables, Stones & Friendship Suite', () => {
         expect(checkLevelUpEvolution(unreadyPoke)).toBeNull();
 
         const readyPoke = createMockPokemon({ id: fromId as any, friendship: 180 });
-        expect(checkLevelUpEvolution(readyPoke)).toBe(expectedToId);
+        const expected = isEnabledPokemonId(expectedToId) ? expectedToId : null;
+        expect(checkLevelUpEvolution(readyPoke)).toBe(expected);
       }
     });
 

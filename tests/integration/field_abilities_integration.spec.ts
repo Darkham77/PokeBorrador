@@ -63,7 +63,7 @@ describe('field_abilities_integration.spec - Cross-Boundary System Tests', () =>
     }
   });
 
-  test('Integration 3: useBreedingStore.reduceHatchTimers duplica avance de pasos con Magmar (Cuerpo Llama)', () => {
+  test('Integration 3: useBreedingStore.addWalkingSteps duplica avance de pasos con Magmar (Cuerpo Llama)', () => {
     const gameStore = useGameStore();
     gameStore.state.starterChosen = true;
     const breedingStore = useBreedingStore();
@@ -89,8 +89,8 @@ describe('field_abilities_integration.spec - Cross-Boundary System Tests', () =>
       }
     ];
 
-    // Base reduction for 'battle' is 2. With Magmar (Flame Body), it must be 2 * 2 = 4 steps!
-    breedingStore.reduceHatchTimers('battle');
+    // With Magmar (Flame Body), 2 walking steps must reduce egg steps by 2 * 2 = 4!
+    breedingStore.addWalkingSteps(2);
     assert.strictEqual(
       gameStore.state.eggs[0]?.steps,
       16,

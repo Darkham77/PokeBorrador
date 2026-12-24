@@ -10,8 +10,12 @@ import {
   kantoTuning,
   resetKantoTuning
 } from '@/logic/adventure/croquisDebugBridge';
+import { computeTransitEncounterChance } from '@/logic/adventure/transitEncounterEngine';
 import { useAuthStore } from '@/stores/auth';
 import { useDebugStore } from '@/stores/debug';
+import { useGameStore } from '@/stores/game';
+import { useMapStore } from '@/stores/map';
+import { useRadioStore } from '@/stores/radio';
 import { useUIStore } from '@/stores/ui';
 import { GAME_UI_EVENTS } from '@/types/system/gameEvents.ts';
 
@@ -22,8 +26,33 @@ import LocalDebugTabContent from './LocalDebugTabContent.vue';
 
 const auth = useAuthStore();
 const debugStore = useDebugStore();
+const gameStore = useGameStore();
+const mapStore = useMapStore();
+const radioStore = useRadioStore();
 const uiStore = useUIStore();
 const canAccess = computed(() => debugStore.canAccess);
+
+const effectiveTransitRates = computed(() => {
+  const common = {
+    isSettlementNode: false,
+    repelActive: (gameStore.state.repelSecs ?? 0) > 0,
+    incenseActive: (gameStore.state.incenseSecs ?? 0) > 0,
+    weather: mapStore.currentWeather,
+    baseChanceOverride: kantoTuning.transitEncounterPct / 100
+  };
+  return {
+    repelActive: common.repelActive,
+    walk: Math.round(computeTransitEncounterChance({ ...common, mode: 'walk' }) * 100),
+    bike: Math.round(computeTransitEncounterChance({ ...common, mode: 'bike' }) * 100),
+    surf: Math.round(computeTransitEncounterChance({ ...common, mode: 'surf' }) * 100)
+  };
+});
+
+const effectiveEggStepsAvg = computed(() => {
+  const speedPct = kantoTuning.eggHatchSpeedPct;
+  if (speedPct <= 0) return '∞';
+  return `${Math.round(2250 / (speedPct / 100))}`;
+});
 
 const isOpen = ref(false);
 const selectedCategory = ref<DebugPanelCategoryId>('stats');
@@ -54,6 +83,7 @@ const toggleLegacyHudMode = (): void => {
 
 const showKantoTuning = ref(false);
 const showKantoQuests = ref(false);
+const showRadioDebug = ref(false);
 
 const closeForBattleEntry = (): void => {
   isOpen.value = false;
@@ -162,7 +192,64 @@ useWindowListener(GAME_UI_EVENTS.BATTLE_ENTERING, closeForBattleEntry);
             <PVIcon name="scroll" :size="16" />
             <span class="badge-text">MISIONES</span>
           </button>
+          <button
+            id="debug-radio-btn"
+            class="badge adventure-btn"
+            title="Disparar transmisiones de prueba de la Radio en vivo"
+            @click.stop="showRadioDebug = !showRadioDebug"
+          >
+            <span class="emoji">📻</span>
+            <span class="badge-text">RADIO</span>
+          </button>
         </div>
+
+        <section v-if="showRadioDebug" id="debug-radio-panel" class="kanto-tuning-panel">
+          <div class="kanto-tuning-header">
+            <span>Radio en Vivo (pruebas)</span>
+            <button
+              id="debug-radio-clear-btn"
+              type="button"
+              class="kanto-tuning-reset"
+              @click.stop="radioStore.clearQueue()"
+            >
+              Limpiar ({{ radioStore.pendingCount }})
+            </button>
+          </div>
+          <div class="debug-status-bar">
+            <button
+              id="debug-radio-guardian-btn"
+              type="button"
+              class="badge adventure-btn"
+              @click.stop="radioStore.broadcastTest('guardian')"
+            >
+              <span class="badge-text">Guardián</span>
+            </button>
+            <button
+              id="debug-radio-swarm-btn"
+              type="button"
+              class="badge adventure-btn"
+              @click.stop="radioStore.broadcastTest('swarm')"
+            >
+              <span class="badge-text">Manada</span>
+            </button>
+            <button
+              id="debug-radio-event-btn"
+              type="button"
+              class="badge adventure-btn"
+              @click.stop="radioStore.broadcastTest('world_event')"
+            >
+              <span class="badge-text">Evento</span>
+            </button>
+            <button
+              id="debug-radio-faction-btn"
+              type="button"
+              class="badge adventure-btn"
+              @click.stop="radioStore.broadcastTest('faction')"
+            >
+              <span class="badge-text">Facción</span>
+            </button>
+          </div>
+        </section>
 
         <DebugKantoQuestsPanel v-if="showKantoQuests" @close-parent="isOpen = false" />
 
@@ -179,7 +266,7 @@ useWindowListener(GAME_UI_EVENTS.BATTLE_ENTERING, closeForBattleEntry);
             </button>
           </div>
           <label class="kanto-tuning-row">
-            <span>🚶 Caminar: {{ kantoTuning.walkSpeedPx }} px/s</span>
+            <span>Caminar: {{ kantoTuning.walkSpeedPx }} px/s</span>
             <input
               v-model.number="kantoTuning.walkSpeedPx"
               type="range"
@@ -189,7 +276,7 @@ useWindowListener(GAME_UI_EVENTS.BATTLE_ENTERING, closeForBattleEntry);
             />
           </label>
           <label class="kanto-tuning-row">
-            <span>🚲 Bici: {{ kantoTuning.bikeSpeedPx }} px/s</span>
+            <span>Bici: {{ kantoTuning.bikeSpeedPx }} px/s</span>
             <input
               v-model.number="kantoTuning.bikeSpeedPx"
               type="range"
@@ -199,7 +286,7 @@ useWindowListener(GAME_UI_EVENTS.BATTLE_ENTERING, closeForBattleEntry);
             />
           </label>
           <label class="kanto-tuning-row">
-            <span>🌊 Surf: {{ kantoTuning.surfSpeedPx }} px/s</span>
+            <span>Surf: {{ kantoTuning.surfSpeedPx }} px/s</span>
             <input
               v-model.number="kantoTuning.surfSpeedPx"
               type="range"
@@ -209,7 +296,7 @@ useWindowListener(GAME_UI_EVENTS.BATTLE_ENTERING, closeForBattleEntry);
             />
           </label>
           <label class="kanto-tuning-row">
-            <span>🦅 Vuelo: {{ kantoTuning.flySpeedPx }} px/s</span>
+            <span>Vuelo: {{ kantoTuning.flySpeedPx }} px/s</span>
             <input
               v-model.number="kantoTuning.flySpeedPx"
               type="range"
@@ -219,7 +306,7 @@ useWindowListener(GAME_UI_EVENTS.BATTLE_ENTERING, closeForBattleEntry);
             />
           </label>
           <label class="kanto-tuning-row">
-            <span>🎯 Encuentros en viaje: {{ kantoTuning.transitEncounterPct }}%</span>
+            <span>Base encuentros en viaje: {{ kantoTuning.transitEncounterPct }}%</span>
             <input
               v-model.number="kantoTuning.transitEncounterPct"
               type="range"
@@ -227,6 +314,58 @@ useWindowListener(GAME_UI_EVENTS.BATTLE_ENTERING, closeForBattleEntry);
               max="100"
               step="1"
             />
+            <span class="kanto-tuning-effective">
+              <template v-if="effectiveTransitRates.repelActive">
+                Real ahora: Repelente activo (0%)
+              </template>
+              <template v-else>
+                Real ahora → Caminar {{ effectiveTransitRates.walk }}% · Bici
+                {{ effectiveTransitRates.bike }}% · Surf {{ effectiveTransitRates.surf }}%
+              </template>
+            </span>
+          </label>
+          <label class="kanto-tuning-row">
+            <span>Caza en POI (Hierba / Cueva): {{ kantoTuning.poiHuntGrassPct }}%</span>
+            <input
+              v-model.number="kantoTuning.poiHuntGrassPct"
+              type="range"
+              min="0"
+              max="100"
+              step="1"
+            />
+          </label>
+          <label class="kanto-tuning-row">
+            <span>Pesca en POI: {{ kantoTuning.poiFishingPct }}%</span>
+            <input
+              v-model.number="kantoTuning.poiFishingPct"
+              type="range"
+              min="0"
+              max="100"
+              step="1"
+            />
+          </label>
+          <label class="kanto-tuning-row">
+            <span>Surf en POI (quieto cazando): {{ kantoTuning.poiHuntSurfPct }}%</span>
+            <input
+              v-model.number="kantoTuning.poiHuntSurfPct"
+              type="range"
+              min="0"
+              max="100"
+              step="1"
+            />
+          </label>
+          <label class="kanto-tuning-row">
+            <span>Velocidad eclosión de huevos: {{ kantoTuning.eggHatchSpeedPct }}%</span>
+            <input
+              v-model.number="kantoTuning.eggHatchSpeedPct"
+              type="range"
+              min="10"
+              max="200"
+              step="5"
+            />
+            <span class="kanto-tuning-effective">
+              Efectivo promedio (sin Cuerpo Llama/Criador): ~{{ effectiveEggStepsAvg }} pasos
+            </span>
           </label>
         </section>
 

@@ -27,6 +27,9 @@ import {
   watch
 } from 'vue';
 
+import flagNeutralUrl from '../../../src/assets/ui/flags/flag-neutral.svg';
+import flagPoderUrl from '../../../src/assets/ui/flags/flag-poder.svg';
+import flagUnionUrl from '../../../src/assets/ui/flags/flag-union.svg';
 import {
   CANVAS_TILE_SIZE,
   VIEWPORT_ZOOM_IN_STEP,
@@ -79,6 +82,7 @@ import type {
   AdventureWorldNode,
   BuildingInteractionEvent
 } from '../../types/adventure/continentAdventureTypes.ts';
+import type { AdventurePoiMarkerInfo } from '../../types/adventure/poiMarkerTypes.ts';
 import type { SpriteFacingDirection } from '../../types/map/poiTypes.ts';
 
 const HALF_TILE_PX = CANVAS_TILE_SIZE / 2;
@@ -149,16 +153,24 @@ const props = defineProps<{
   readonly fishingBobberWorldPos?: { readonly x: number; readonly y: number } | null;
   readonly isFishingBite?: boolean;
   readonly gateObstacles?: readonly DynamicGateObstacle[];
+  readonly resolveNodeMarker?: (nodeId: string) => AdventurePoiMarkerInfo | null;
 }>();
 
 const emit = defineEmits<{
   (e: 'select-poi', poiId: DisplayText): void;
   (e: 'building-interact', payload: BuildingInteractionEvent): void;
   (e: 'gate-obstacle-click', obstacle: DynamicGateObstacle): void;
+  (e: 'territory-flag-click', routeId: string): void;
   (e: 'focus-player'): void;
   (e: 'user-pan-start'): void;
   (e: 'camera-change', state: HudCameraState): void;
 }>();
+
+const FLAG_SPRITE_BY_STATE = {
+  neutral: flagNeutralUrl,
+  union: flagUnionUrl,
+  poder: flagPoderUrl
+} as const;
 
 const renderedGateObstacles = computed(() =>
   (props.gateObstacles ?? [])
@@ -1102,8 +1114,79 @@ interface RenderedPoiPinItem {
   readonly isHidden: boolean;
   readonly isEnlarged: boolean;
   readonly pinClass: AdventurePoiPinClassMap;
+  readonly marker: AdventurePoiMarkerInfo | null;
   readonly memoKey: string;
 }
+
+interface RenderedTerritoryFlag {
+  readonly id: string;
+  readonly routeId: string;
+  readonly state: 'neutral' | 'union' | 'poder';
+  readonly isPlayerWinner: boolean;
+  readonly label: string;
+  readonly leftStyle: string;
+  readonly topStyle: string;
+}
+
+const FLAG_WORLD_OFFSET_DEFAULT = { dx: -76, dy: 18 } as const;
+const FLAG_WORLD_OFFSET_BY_ROUTE: Partial<
+  Record<DisplayText, { readonly dx: number; readonly dy: number }>
+> = {
+  route1: { dx: -92, dy: 24 },
+  route2: { dx: -80, dy: 16 },
+  route3: { dx: 0, dy: -64 },
+  route4: { dx: 0, dy: -64 },
+  route5: { dx: 84, dy: 12 },
+  route6: { dx: 84, dy: 12 },
+  route7: { dx: -84, dy: -24 },
+  route8: { dx: 0, dy: -68 },
+  route9: { dx: 0, dy: -68 },
+  route10: { dx: 84, dy: 12 },
+  route11: { dx: 0, dy: -64 },
+  route12: { dx: 88, dy: 0 },
+  route13: { dx: 0, dy: -68 },
+  route14: { dx: -84, dy: 0 },
+  route15: { dx: 0, dy: -68 },
+  route16: { dx: 0, dy: -68 },
+  route17: { dx: 84, dy: 0 },
+  route18: { dx: 0, dy: -68 },
+  route19: { dx: 80, dy: 0 },
+  route20: { dx: 0, dy: -64 },
+  route21: { dx: 80, dy: 0 },
+  route22: { dx: 0, dy: -64 },
+  route23: { dx: -80, dy: 0 },
+  route24: { dx: -80, dy: 0 },
+  route25: { dx: 0, dy: -64 }
+};
+
+const renderedTerritoryFlags = computed<readonly RenderedTerritoryFlag[]>(() => {
+  const nodes = props.graph?.nodes;
+  const resolveMarker = props.resolveNodeMarker;
+  if (!nodes || nodes.length === 0 || !resolveMarker) return [];
+
+  const seenRoutes = new Set<string>();
+  const flags: RenderedTerritoryFlag[] = [];
+
+  for (const node of nodes) {
+    const marker = resolveMarker(node.id);
+    const dom = marker?.dominance;
+    if (!dom?.routeId || seenRoutes.has(dom.routeId)) continue;
+    seenRoutes.add(dom.routeId);
+
+    const offset = FLAG_WORLD_OFFSET_BY_ROUTE[dom.routeId] ?? FLAG_WORLD_OFFSET_DEFAULT;
+    flags.push({
+      id: `flag-${dom.routeId}`,
+      routeId: dom.routeId,
+      state: dom.state,
+      isPlayerWinner: dom.isPlayerWinner,
+      label: dom.label,
+      leftStyle: `${node.pixelX + offset.dx}px`,
+      topStyle: `${node.pixelY + offset.dy}px`
+    });
+  }
+
+  return flags;
+});
 
 const renderedPoiPins = computed<readonly RenderedPoiPinItem[]>(() => {
   const nodes = props.graph?.nodes;
@@ -1113,15 +1196,41 @@ const renderedPoiPins = computed<readonly RenderedPoiPinItem[]>(() => {
   const swarmId = props.currentSwarmNodeId;
   const parked = props.isParked;
   const enlargedId = enlargedPoiId.value;
+  const resolveMarker = props.resolveNodeMarker;
+  const seenGuardianRoutes = new Set<string>();
+  const seenTerritoryRoutes = new Set<string>();
 
   return nodes.map((node) => {
     const isDiscovered = discovered.has(node.id);
     const isCurrent = currentId === node.id;
     const isSwarm = swarmId === node.id;
+    const rawMarker = resolveMarker ? resolveMarker(node.id) : null;
+    let marker = rawMarker;
+    if (rawMarker?.guardian?.routeId) {
+      if (seenGuardianRoutes.has(rawMarker.guardian.routeId)) {
+        const { guardian: _ignoredGuardian, ...rest } = rawMarker;
+        marker = rest.dominance || rest.classRoute ? rest : null;
+      } else {
+        seenGuardianRoutes.add(rawMarker.guardian.routeId);
+      }
+    }
+    if (marker?.dominance?.routeId) {
+      if (seenTerritoryRoutes.has(marker.dominance.routeId)) {
+        const { dominance: _ignoredDom, ...rest } = marker;
+        marker = rest.guardian || rest.classRoute ? rest : null;
+      } else {
+        seenTerritoryRoutes.add(marker.dominance.routeId);
+      }
+    }
+    const hasImportantMarker = Boolean(marker?.guardian || marker?.dominance || marker?.classRoute);
     const isZoomedOutOverview = zoom.value < 0.35;
     const isHidden =
-      (parked && isCurrent) ||
-      (isZoomedOutOverview && node.role === 'route_stop' && !isCurrent && !isSwarm);
+      (parked && isCurrent && !marker?.guardian) ||
+      (isZoomedOutOverview &&
+        node.role === 'route_stop' &&
+        !isCurrent &&
+        !isSwarm &&
+        !hasImportantMarker);
     const isEnlarged = enlargedId === node.id;
     const pinClass: AdventurePoiPinClassMap = {
       'is-primary': node.isPrimary && node.type !== 'pokemon_league',
@@ -1134,6 +1243,9 @@ const renderedPoiPins = computed<readonly RenderedPoiPinItem[]>(() => {
     };
     const displayName = isDiscovered ? node.name : '???';
     const showServices = isDiscovered && (node.hasPokecenter || node.hasGym);
+    const markerKey = marker
+      ? `${marker.guardian ? `${marker.guardian.spriteUrl}:${marker.guardian.captured ? 1 : 0}:${marker.guardian.isCaught ? 1 : 0}:${marker.guardian.remainingLabel ?? ''}` : ''}|${marker.dominance ? `${marker.dominance.routeId}:${marker.dominance.state}:${marker.dominance.winner ?? ''}:${marker.dominance.isPlayerWinner ? 1 : 0}` : ''}|${marker.classRoute ?? ''}`
+      : '';
     return {
       id: node.id,
       displayName,
@@ -1145,7 +1257,8 @@ const renderedPoiPins = computed<readonly RenderedPoiPinItem[]>(() => {
       isHidden,
       isEnlarged,
       pinClass,
-      memoKey: `${isHidden ? 1 : 0}|${isEnlarged ? 1 : 0}|${isDiscovered ? 1 : 0}|${isCurrent ? 1 : 0}|${isSwarm ? 1 : 0}|${displayName}`
+      marker,
+      memoKey: `${isHidden ? 1 : 0}|${isEnlarged ? 1 : 0}|${isDiscovered ? 1 : 0}|${isCurrent ? 1 : 0}|${isSwarm ? 1 : 0}|${displayName}|${markerKey}`
     };
   });
 });
@@ -1418,6 +1531,47 @@ defineExpose({
           @pointercancel="handlePoiPointerRelease(pin.id, $event)"
           @pointerleave="handlePoiPointerRelease(pin.id, $event)"
         >
+          <span v-if="pin.marker" class="adventure-poi-marker-row">
+            <span
+              v-if="pin.marker.guardian"
+              class="adventure-poi-guardian-badge"
+              :class="{ 'is-captured': pin.marker.guardian.captured }"
+              :title="`${pin.marker.guardian.tooltipTitle}\n${pin.marker.guardian.tooltipDesc}`"
+            >
+              <img
+                :src="pin.marker.guardian.spriteUrl"
+                alt="Guardián"
+                width="48"
+                height="48"
+                draggable="false"
+                class="adventure-poi-guardian-sprite"
+                :class="{
+                  'is-silhouette': !pin.marker.guardian.isCaught,
+                  'is-captured': pin.marker.guardian.captured
+                }"
+              />
+              <span class="adventure-poi-guardian-label">{{ pin.marker.guardian.label }}</span>
+              <span v-if="pin.marker.guardian.remainingLabel" class="adventure-poi-guardian-timer">
+                {{ pin.marker.guardian.remainingLabel }}
+              </span>
+            </span>
+
+            <span
+              v-if="pin.marker.classRoute"
+              class="adventure-poi-class-pill"
+              :class="pin.marker.classRoute === 'rocket_extorted' ? 'is-rocket' : 'is-official'"
+              :title="
+                pin.marker.classRoute === 'rocket_extorted'
+                  ? 'Ruta extorsionada (Team Rocket)'
+                  : 'Ruta Oficial (Entrenador)'
+              "
+            >
+              <span class="emoji">{{
+                pin.marker.classRoute === 'rocket_extorted' ? '🏴‍☠️' : '📍'
+              }}</span>
+            </span>
+          </span>
+
           <span class="adventure-poi-pin-card" :class="pin.pinClass">
             <span>{{ pin.displayName }}</span>
             <span v-if="pin.showServices" class="adventure-poi-pin-services">
@@ -1452,6 +1606,40 @@ defineExpose({
             <span>{{ hotspot.label }}</span>
           </span>
         </button>
+      </div>
+
+      <!-- Real Overworld Territory Flagpoles planted on each route -->
+      <div
+        v-if="renderedTerritoryFlags.length > 0"
+        id="adventure-territory-flags-layer"
+        class="adventure-territory-flags-layer"
+      >
+        <div
+          v-for="flag in renderedTerritoryFlags"
+          :id="`territory-flag-${flag.routeId}`"
+          :key="flag.id"
+          class="adventure-world-flag-anchor"
+          :style="{ left: flag.leftStyle, top: flag.topStyle }"
+        >
+          <button
+            type="button"
+            class="adventure-world-flag-btn"
+            :class="[`is-${flag.state}`, { 'is-winner': flag.isPlayerWinner }]"
+            :title="`Territorio: ${flag.label}${flag.isPlayerWinner ? ' (tu facción · bonus activo)' : ''} — Click para ver detalles`"
+            :aria-label="`Ver territorio de ${flag.label}`"
+            @click.stop="emit('territory-flag-click', flag.routeId)"
+          >
+            <img
+              :src="FLAG_SPRITE_BY_STATE[flag.state]"
+              :alt="`Bandera ${flag.label}`"
+              width="64"
+              height="96"
+              draggable="false"
+              class="adventure-world-flag-sprite"
+            />
+            <span v-if="flag.isPlayerWinner" class="flag-crown">👑</span>
+          </button>
+        </div>
       </div>
 
       <!-- Dynamic Locked Route-Gate Obstacles Overlay -->
@@ -1752,6 +1940,8 @@ $continent-beacon-shadow:
 .adventure-poi-pin {
   position: absolute;
   display: inline-flex;
+  flex-direction: column;
+  align-items: center;
   padding: 0;
   border: none;
   background: transparent;
@@ -1838,6 +2028,144 @@ $continent-beacon-shadow:
   align-items: center;
   gap: $spacing-2xs;
   font-size: var(--font-11);
+}
+
+.adventure-poi-marker-row {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: $spacing-2xs;
+  margin-bottom: $spacing-2xs;
+  pointer-events: none;
+}
+
+.adventure-poi-guardian-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: $spacing-xs;
+  padding: 4px 12px 4px 6px;
+  border: 3px solid var(--yellow);
+  border-radius: $radius-full;
+  background-color: color-mix(in sRGB, $slate-900 96%, transparent);
+  color: var(--yellow);
+  box-shadow: var(--shadow-card);
+  white-space: nowrap;
+  pointer-events: auto;
+
+  &.is-captured {
+    color: $gray;
+    border-color: $gray;
+    box-shadow: none;
+  }
+}
+
+.adventure-poi-guardian-sprite {
+  width: 48px;
+  height: 48px;
+  object-fit: contain;
+  image-rendering: pixelated;
+
+  &.is-silhouette {
+    filter: Brightness(0) Invert(0.08) Drop-Shadow(0 0 3px Rgb(251 191 36 / 85%));
+  }
+
+  &.is-captured {
+    filter: Grayscale(1) Opacity(0.65);
+  }
+}
+
+.adventure-poi-guardian-label {
+  font-size: $font-size-16;
+  font-weight: $font-weight-extrabold;
+  line-height: 1.2;
+  letter-spacing: 0.04em;
+}
+
+.adventure-poi-guardian-timer {
+  font-size: $font-size-12;
+  font-weight: $font-weight-bold;
+  line-height: 1.2;
+  opacity: 0.9;
+  font-variant-numeric: tabular-nums;
+}
+
+.adventure-territory-flags-layer {
+  position: absolute;
+  z-index: calc(var(--z-map-floor) + 1);
+  inset: 0;
+  pointer-events: none;
+}
+
+.adventure-world-flag-anchor {
+  position: absolute;
+  transform: Translate(-50%, -100%);
+  transform-origin: bottom center;
+  pointer-events: none;
+}
+
+.adventure-world-flag-btn {
+  position: relative;
+  display: inline-flex;
+  justify-content: center;
+  align-items: flex-end;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  transform: none;
+  cursor: pointer;
+  pointer-events: auto;
+  filter: Drop-Shadow(0 3px 4px Rgb(0 0 0 / 55%));
+
+  &:hover,
+  &:active {
+    transform: none;
+    filter: Brightness(1.15) Drop-Shadow(0 0 8px Rgb(250 204 21 / 80%));
+  }
+
+  &:focus-visible {
+    transform: none;
+    outline: 2px solid var(--yellow);
+    outline-offset: 2px;
+    filter: Brightness(1.15) Drop-Shadow(0 0 8px Rgb(250 204 21 / 80%));
+  }
+}
+
+.adventure-world-flag-sprite {
+  display: block;
+  width: 64px;
+  height: 96px;
+  image-rendering: pixelated;
+}
+
+.flag-crown {
+  position: absolute;
+  top: -12px;
+  left: 50%;
+  font-size: $font-size-14;
+  line-height: 1.2;
+  transform: Translatex(-50%);
+}
+
+.adventure-poi-class-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: $spacing-2xs;
+  padding: 2px 5px;
+  border: 1px solid color-mix(in sRGB, var(--white) 35%, transparent);
+  border-radius: $radius-full;
+  background-color: color-mix(in sRGB, $slate-900 94%, transparent);
+  font-size: $font-size-11;
+  line-height: 1.2;
+  box-shadow: var(--shadow-card);
+
+  &.is-rocket {
+    border-color: var(--red);
+  }
+
+  &.is-official {
+    border-color: var(--blue);
+  }
 }
 
 .adventure-building-layer {

@@ -6,5 +6,5 @@
  * Decouples client version checks from the heavy migrations SQL data chunk.
  */
 
-export const CLIENT_DB_VERSION = 20261221160000;
-export const LATEST_MIGRATION_ID = '20261221160000_pokemon_league_hall_of_fame';
+export const CLIENT_DB_VERSION = 20261224001000;
+export const LATEST_MIGRATION_ID = '20261224001000_harden_war_points_rpc';

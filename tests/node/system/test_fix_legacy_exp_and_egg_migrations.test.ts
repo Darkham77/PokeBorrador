@@ -5,6 +5,7 @@ import { describe, it, expect } from 'vite-plus/test';
 
 import { DATABASE_MIGRATIONS } from '../../../src/logic/db/migrations_data.ts';
 import { TABLES_SCHEMA } from '../../../src/logic/db/schema.ts';
+import { splitSQLStatements } from '../../../src/logic/db/sqlTranslator.ts';
 import { saveDataSchema } from '../../../src/logic/validation/schemas.ts';
 
 describe('Fix Legacy expNeeded and Egg IDs Migration Test', () => {
@@ -100,10 +101,20 @@ describe('Fix Legacy expNeeded and Egg IDs Migration Test', () => {
       'INSERT INTO game_saves (user_id, save_data, last_save_id, updated_at) VALUES (?, ?, ?, ?)'
     ).run('mock_user_1', JSON.stringify(mockSaveData), 'save_1', Temporal.Now.instant().toString());
 
-    // Apply migrations
+    // Apply migrations (skipping columns already present in latest TABLES_SCHEMA)
     for (const migration of DATABASE_MIGRATIONS) {
       if (migration.sqlite_sql) {
-        db.exec(migration.sqlite_sql);
+        for (const stmt of splitSQLStatements(migration.sqlite_sql)) {
+          const trimmed = stmt.trim();
+          if (!trimmed) continue;
+          try {
+            db.exec(`${trimmed};`);
+          } catch (err) {
+            if (!(err instanceof Error && err.message.includes('duplicate column name:'))) {
+              throw err;
+            }
+          }
+        }
       }
     }
 

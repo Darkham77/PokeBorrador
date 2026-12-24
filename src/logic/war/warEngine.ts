@@ -125,6 +125,25 @@ export function isDisputePhase(
   return day >= ISO_DAY_MONDAY && day <= ISO_DAY_FRIDAY;
 }
 
+export interface WarEventClassificationInput {
+  readonly isTrainer: boolean;
+  readonly isCapture: boolean;
+  readonly isShiny: boolean;
+  readonly isFishing: boolean;
+}
+
+/**
+ * Classifies a non-guardian battle victory into its canonical WarEventType,
+ * ordered strictly from highest point value to lowest.
+ */
+export function resolveWarEventType(input: WarEventClassificationInput): WarEventType {
+  if (!input.isTrainer && input.isCapture && input.isShiny) return 'SHINY_CAPTURE';
+  if (input.isTrainer) return 'TRAINER_WIN';
+  if (input.isCapture) return 'CAPTURE';
+  if (input.isFishing) return 'FISHING';
+  return 'WILD_WIN';
+}
+
 /**
  * Gets the raw point reward for an event.
  * @param {WarEventType} eventType
@@ -134,9 +153,6 @@ export function isDisputePhase(
 export function getPointReward(eventType: WarEventType, success: boolean): number {
   const validEvent = isWarEventType(eventType) ? eventType : null;
   const record = validEvent ? WAR_PTS_TABLE[validEvent] : { win: 1, lose: 0 };
-
-  // Special rule for wild win balance
-  if (eventType === 'WILD_WIN') return 1;
 
   return success ? record.win : record.lose;
 }

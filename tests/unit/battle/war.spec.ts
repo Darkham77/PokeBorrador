@@ -77,7 +77,7 @@ describe('War Engine & Guardian Logic', () => {
   it('provides correct point rewards from table', () => {
     expect(getPointReward('CAPTURE', true)).toBe(5);
     expect(getPointReward('WILD_WIN', true)).toBe(1);
-    expect(getPointReward('WILD_WIN', false)).toBe(1); // Special rule: always 1
+    expect(getPointReward('WILD_WIN', false)).toBe(0);
     expect(getPointReward('GUARDIAN', true)).toBe(150);
   });
 
@@ -90,15 +90,22 @@ describe('War Engine & Guardian Logic', () => {
 
   it('returns valid guardian data with updated tier points', () => {
     const date = Temporal.Instant.from('2026-04-15T12:00:00Z');
-    const zones = getConflictZones(TEST_CONFLICT_MAPS, date);
-    const guardianMap = zones[0]!;
-
-    const guardian = getGuardianData(guardianMap, TEST_CONFLICT_MAPS, date);
-    expect(guardian).not.toBeNull();
-    expect(guardian?.isGuardian).toBe(true);
-    if (guardian?.tier === 'common') expect(guardian.pts).toBe(150);
-    else if (guardian?.tier === 'rare') expect(guardian.pts).toBe(300);
-    else if (guardian?.tier === 'elite') expect(guardian.pts).toBe(750);
+    const activeGuardian = getGuardianData('route1', TEST_CONFLICT_MAPS, date, {
+      id: '2026-04-15#4',
+      spawnDate: '2026-04-15',
+      slotIndex: 4,
+      mapId: 'route1',
+      speciesId: 'dragonite',
+      tier: 'elite',
+      level: 60,
+      pts: 750,
+      startsAt: '2026-04-15T11:00:00Z',
+      endsAt: '2026-04-15T13:00:00Z'
+    });
+    expect(activeGuardian).not.toBeNull();
+    expect(activeGuardian?.isGuardian).toBe(true);
+    expect(activeGuardian?.tier).toBe('elite');
+    expect(activeGuardian?.pts).toBe(750);
   });
 });
 
@@ -132,8 +139,35 @@ describe('War Store Logic', () => {
       save: vi.fn().mockResolvedValue(true)
     } as unknown as GameState;
 
+    const serverCap = new Map<string, number>();
     gs.db = {
-      rpc: vi.fn().mockResolvedValue({ error: null }),
+      rpc: vi.fn().mockImplementation(async (fnName: string, params?: Record<string, unknown>) => {
+        if (fnName === 'add_war_points') {
+          const mapId = typeof params?.p_map_id === 'string' ? params.p_map_id : '';
+          const ev = typeof params?.p_event_type === 'string' ? params.p_event_type : '';
+          const raw =
+            ev === 'SHINY_CAPTURE'
+              ? 40
+              : ev === 'TRAINER_WIN'
+                ? 8
+                : ev === 'CAPTURE'
+                  ? 5
+                  : ev === 'FISHING'
+                    ? 4
+                    : ev === 'WILD_WIN'
+                      ? 1
+                      : 0;
+          const prev = serverCap.get(mapId) ?? 0;
+          const next = Math.min(300, prev + raw);
+          const added = Math.max(0, next - prev);
+          serverCap.set(mapId, next);
+          return {
+            data: { success: true, points_added: added, daily_remaining: 300 - next },
+            error: null
+          };
+        }
+        return { data: true, error: null };
+      }),
       from: vi.fn().mockReturnValue({
         select: vi.fn().mockReturnValue(mockChainableQuery([])),
         upsert: vi.fn().mockResolvedValue({ error: null }),

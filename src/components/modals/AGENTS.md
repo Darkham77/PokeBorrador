@@ -220,6 +220,7 @@ Frontend Developers / Systems Engineers.
 - [`RankedSeasonRewardModal.vue`](./RankedSeasonRewardModal.vue): Module implementation.
 - [`RankingModal.vue`](./RankingModal.vue): Module implementation.
 - [`RankingPlayerRow.vue`](./RankingPlayerRow.vue): Module implementation.
+- [`RouteTerritoryModal.vue`](./RouteTerritoryModal.vue): Territory flag control, dominance balance, and weekend bonus details modal.
 - [`TeamManagementModal.vue`](./TeamManagementModal.vue): Module implementation.
 - [`WorldEventsUpcomingSchedule.vue`](./WorldEventsUpcomingSchedule.vue): Module implementation.
 - [`_event_category_slots.scss`](./_event_category_slots.scss): Module implementation.

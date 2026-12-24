@@ -146,6 +146,7 @@ export interface RouteGateRule {
   readonly blockMessage?: DisplayText;
   readonly obstaclePosition?: RouteGateObstaclePosition;
   readonly extraObstaclePositions?: readonly RouteGateObstaclePosition[];
+  readonly allOf?: readonly RouteGateRule[];
 }
 
 export interface AdventureGateContext {

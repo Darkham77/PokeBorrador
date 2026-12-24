@@ -12,10 +12,7 @@ const CroquisKantoEmbed = defineAsyncComponent(
   () => import('@/views/adventure/CroquisKantoEmbed.vue')
 );
 import { EGG_POLLER_INTERVAL_SEC } from '@/logic/constants/gameplay';
-import {
-  getExtortionConfirmMessage,
-  getOfficialRouteConfirmMessage
-} from '@/logic/map/mapCardHelper';
+import { isClassRouteDecision, promptClassRouteAction } from '@/logic/map/classRouteActions';
 import { evaluateMapNavigation } from '@/logic/map/mapNavigationGuard';
 import { pokemonDataProvider } from '@/logic/providers/pokemonDataProvider';
 import { useGameStore } from '@/stores/game';
@@ -65,6 +62,24 @@ const navigateToMap = async (loc: MapLocation | MapRouteId): Promise<void> => {
     officialRouteTimestamp: classData.officialRouteTimestamp
   });
 
+  if (isClassRouteDecision(decision)) {
+    promptClassRouteAction(decision, now, {
+      openConfirm: (options) => modalStore.open('Confirm', options),
+      getClassData: () => gameStore.state.classData,
+      setClassData: (next) => {
+        gameStore.state.classData = next;
+      },
+      notify: (msg, icon) => uiStore.notify(msg, icon),
+      save: async () => {
+        await gameStore.save(false);
+      },
+      navigate: (routeId) => {
+        void mapStore.navigate(routeId);
+      }
+    });
+    return;
+  }
+
   switch (decision.kind) {
     case 'blocked_modal_open':
       return;
@@ -73,64 +88,6 @@ const navigateToMap = async (loc: MapLocation | MapRouteId): Promise<void> => {
       return;
     case 'open_league_hub':
       modalStore.open('IndigoPlateau');
-      return;
-    case 'confirm_rocket_extortion':
-      modalStore.open('Confirm', {
-        title: '🏴‍☠️ RUTA DE EXTORSISÓN',
-        message: getExtortionConfirmMessage(decision.mapName),
-        confirmText: 'EXTORSIONAR',
-        cancelText: 'IGNORAR',
-        variant: 'retro',
-        onConfirm: async () => {
-          if (!gameStore.state.classData) {
-            gameStore.state.classData = {
-              captureStreak: 0,
-              longestStreak: 0,
-              reputation: 0,
-              blackMarketSales: 0,
-              criminality: 0,
-              blackMarketDaily: { date: '', items: [], purchased: [] }
-            };
-          }
-          gameStore.state.classData.extortedRouteId = decision.routeId;
-          gameStore.state.classData.extortedRouteTimestamp = String(now);
-          uiStore.notify(`¡Has tomado control y extorsionado la ${decision.mapName}!`, '💰');
-          await gameStore.save(false);
-          mapStore.navigate(decision.routeId);
-        },
-        onCancel: () => {
-          mapStore.navigate(decision.routeId);
-        }
-      });
-      return;
-    case 'confirm_official_route':
-      modalStore.open('Confirm', {
-        title: '📍 RUTA OFICIAL',
-        message: getOfficialRouteConfirmMessage(decision.mapName),
-        confirmText: 'ESTABLECER',
-        cancelText: 'IGNORAR',
-        variant: 'retro',
-        onConfirm: async () => {
-          if (!gameStore.state.classData) {
-            gameStore.state.classData = {
-              captureStreak: 0,
-              longestStreak: 0,
-              reputation: 0,
-              blackMarketSales: 0,
-              criminality: 0,
-              blackMarketDaily: { date: '', items: [], purchased: [] }
-            };
-          }
-          gameStore.state.classData.officialRouteId = decision.routeId;
-          gameStore.state.classData.officialRouteTimestamp = String(now);
-          uiStore.notify(`¡Estableciste la ${decision.mapName} como tu Ruta Oficial!`, '📍');
-          await gameStore.save(false);
-          mapStore.navigate(decision.routeId);
-        },
-        onCancel: () => {
-          mapStore.navigate(decision.routeId);
-        }
-      });
       return;
     case 'navigate':
       mapStore.navigate(decision.routeId);

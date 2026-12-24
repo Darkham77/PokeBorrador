@@ -13,6 +13,8 @@ Game Mechanics / World Exploration Prototyping.
 - **Encapsulated Assets Namespace**: Tiles, sprites, and prefabs used by this suite reside exclusively in `test_aventura/assets/` to ensure zero contamination of `public/assets/` or `_raw-assets/`.
 - **Documentation Preservation**: Design documents located here record exploratory architectural models for the Kanto/Johto world graph.
 - **BFS Seed-Marking Invariant (`floodFillGrid`)**: `floodFillGrid` (`test_aventura/logic/utils/gridBfsUtils.ts`) marks only neighbors `(nx, ny)` as visited, not initial seed cells. Callers such as `computeOceanMask` MUST mark each border seed `visited[y][x] = true` (guarded against duplicates) before invoking `floodFillGrid`.
+- **Boolean Gate Preservation (`mergeStitchedGateRules`)**: When stitching a `mode: 'any'` rule (e.g. `snorlaxR12`/`snorlaxR16`) with a `mode: 'all'` rule (e.g. `cyclingRoadNorth`), preserve sub-rules via `allOf?: readonly RouteGateRule[]` instead of flattening them into a single `mode: 'all'`.
+- **No Circular Building Gate Softlocks**: `fuchsia_safari_gate` MUST NOT carry `PROGRESSION_GATES.safariZone` because the `fuchsia_safari_pass` quest granting `pase_safari` takes place inside it.
 
 ## Key Files
 

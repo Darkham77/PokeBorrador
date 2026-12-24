@@ -13,6 +13,7 @@ Backend / Database Developers.
 ## Key Files
 
 - `eventRpc.ts`: Module implementation.
+- `guardianRpc.ts`: Offline emulation for `get_or_create_active_guardian`.
 - `marketRpc.ts`: Module implementation.
 - `presenceAndRoomRpc.ts`: Offline emulations for `fn_get_trade_partner_pokemon`, `fn_get_players_presence`, `fn_join_pvp_room`, and `add_war_points`.
 - `profileRpc.ts`: Module implementation.

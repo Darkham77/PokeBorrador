@@ -123,7 +123,7 @@ onUnmounted(() => {
       @click.stop="isOpen = !isOpen"
     >
       <PVIcon name="scroll" :size="16" />
-      <span class="quest-log-count">{{ completedCount }}/{{ totalCount }}</span>
+      <span class="quest-log-count">{{ completedCount }}</span>
     </button>
 
     <!-- Reward / Mission Completed Popup -->
@@ -161,11 +161,7 @@ onUnmounted(() => {
       aria-label="Lista de misiones de Kanto"
     >
       <header class="quest-panel-header">
-        <h3 class="quest-panel-title">
-          <PVIcon name="scroll" :size="16" /> Misiones de Kanto ({{ completedCount }}/{{
-            totalCount
-          }})
-        </h3>
+        <h3 class="quest-panel-title"><PVIcon name="scroll" :size="16" /> Misiones de Kanto</h3>
         <button
           id="btn-kanto-quest-log-close"
           type="button"
@@ -177,17 +173,8 @@ onUnmounted(() => {
         </button>
       </header>
 
-      <div v-if="ownedHmBadges.length > 0 || ownedKeyItemBadges.length > 0" class="quest-owned-bar">
-        <span v-for="hm in ownedHmBadges" :key="`hm-${hm}`" class="owned-pill is-hm"
-          >MO {{ hm }}</span
-        >
-        <span v-for="ki in ownedKeyItemBadges" :key="`ki-${ki}`" class="owned-pill is-key">{{
-          ki
-        }}</span>
-      </div>
-
       <div class="quest-panel-scroll">
-        <p class="quest-section-label">Siguiente misión</p>
+        <p class="quest-section-label">Misión en curso</p>
         <div
           v-if="nextQuest"
           id="kanto-next-quest-card"
@@ -196,7 +183,7 @@ onUnmounted(() => {
         >
           <div class="quest-card-top">
             <span class="quest-card-title">{{ nextQuest.title }}</span>
-            <span v-if="nextQuest.ready" class="quest-badge-ready">¡Lista!</span>
+            <span class="quest-badge-ready">{{ nextQuest.ready ? 'En curso' : 'Pendiente' }}</span>
           </div>
           <p class="quest-card-giver">
             <PVIcon name="location" :size="16" /> {{ nextQuest.giverLabel }}
@@ -344,32 +331,6 @@ onUnmounted(() => {
   color: var(--gray, #94a3b8);
   font-size: $font-size-15;
   cursor: pointer;
-}
-
-.quest-owned-bar {
-  display: flex;
-  flex-wrap: wrap;
-  gap: $spacing-xs;
-  padding: 8px 12px;
-  background: Rgb(2 6 23 / 65%);
-  border-bottom: 1px solid Rgb(255 255 255 / 8%);
-}
-
-.owned-pill {
-  padding: 2px 7px;
-  border-radius: $radius-full;
-  font-size: $font-size-10;
-  font-weight: $font-weight-extrabold;
-
-  &.is-hm {
-    background: $sky-dark;
-    color: $white;
-  }
-
-  &.is-key {
-    background: $amber-dark;
-    color: $yellow-light;
-  }
 }
 
 .quest-panel-scroll {

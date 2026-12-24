@@ -138,10 +138,11 @@ async function dispatchNavigationEncounter(
     faction?: string;
     rarity?: number;
   };
+  const useSearchPreview = Boolean(context.uiStore.useLegacyHud);
   if (MINIGAME_OR_WILD_ENCOUNTER_TYPES.has(enc.type)) {
     await context.battleStore._startBattle(enc.pokemon, {
       locationId: locId,
-      wasSearching: true,
+      wasSearching: useSearchPreview,
       minigame: enc.type === 'fishing' || enc.type === 'archaeology' ? enc.type : null
     });
     return;
@@ -150,7 +151,7 @@ async function dispatchNavigationEncounter(
     enc.pokemon.isGuardian = true;
     await context.battleStore._startBattle(enc.pokemon, {
       locationId: locId,
-      wasSearching: true,
+      wasSearching: useSearchPreview,
       isGuardian: true,
       pts: enc.pts
     });

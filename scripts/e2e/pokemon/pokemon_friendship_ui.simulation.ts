@@ -141,7 +141,7 @@ class PokemonFriendshipSimulation extends BaseE2ESimulation {
         const origRandom = Math.random;
         try {
           Math.random = () => 0.1;
-          breedingStore.reduceHatchTimers(act);
+          breedingStore.addWalkingSteps(act === 'battle' ? 1 : 2);
         } finally {
           Math.random = origRandom;
         }

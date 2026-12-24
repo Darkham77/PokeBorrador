@@ -69,10 +69,10 @@ function createMinimalGraph(): AdventureWorldGraph {
   const nodes = [pallet, mtMoon];
   return {
     mapKey: 'kanto_ux_regression',
-    widthTiles: 80,
-    heightTiles: 80,
-    widthPx: 2560,
-    heightPx: 2560,
+    widthTiles: 200,
+    heightTiles: 200,
+    widthPx: 6400,
+    heightPx: 6400,
     nodes,
     nodesById: new Map(nodes.map((n) => [n.id, n])),
     edges: [],
@@ -80,10 +80,10 @@ function createMinimalGraph(): AdventureWorldGraph {
     adjacency: new Map(),
     navGrid: buildWorldNavigationGrid({
       continent: {
-        width: 80,
-        height: 80,
-        terrainMatrix: Array.from({ length: 80 }, () => Array<'grass'>(80).fill('grass')),
-        heightmap: Array.from({ length: 80 }, () => Array<number>(80).fill(0))
+        width: 200,
+        height: 200,
+        terrainMatrix: Array.from({ length: 200 }, () => Array<'grass'>(200).fill('grass')),
+        heightmap: Array.from({ length: 200 }, () => Array<number>(200).fill(0))
       },
       pois: []
     }),

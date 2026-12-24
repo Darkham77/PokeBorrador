@@ -10,6 +10,7 @@ import { makePokemon } from '@/logic/pokemon/pokemonFactory';
 import { getGuardianData } from '@/logic/war/guardianEngine';
 import { isDisputePhase } from '@/logic/war/warEngine';
 import { useGameStore } from '@/stores/game';
+import { useWarStore } from '@/stores/war';
 import type { Encounter, EncounterState, EncounterOptions } from '@/types/pokemon/encounters';
 import type { Pokemon } from '@/types/pokemon/pokemon';
 
@@ -151,7 +152,11 @@ export function checkGuardianSpecialEncounter(
 ): Encounter | null {
   if (options.forceEncounter) return null;
 
-  const guardian = getGuardianData(locId, allMapIds);
+  const piniaActive = Boolean(getActivePinia());
+  const warStore = piniaActive ? useWarStore() : null;
+  const activeSpawn = warStore?.activeGuardian ?? null;
+
+  const guardian = getGuardianData(locId, allMapIds, undefined, activeSpawn);
   if (!guardian) return null;
 
   const hasGuardianOverride =
@@ -162,11 +167,13 @@ export function checkGuardianSpecialEncounter(
       ? DEBUG_GUARDIAN_CHANCE_PERCENT / 100
       : null;
 
-  const dailyCaptures =
-    state.dailyGuardianCaptures || (getActivePinia() ? useGameStore().dailyGuardianCaptures : []);
-  const capturedToday = (dailyCaptures || []).includes(locId);
+  const claimedBySpawn = activeSpawn
+    ? (warStore?.claimedGuardianSpawnIds ?? []).includes(activeSpawn.id)
+    : (
+        state.dailyGuardianCaptures || (piniaActive ? useGameStore().dailyGuardianCaptures : [])
+      ).includes(locId);
 
-  if (capturedToday) return null;
+  if (claimedBySpawn) return null;
 
   const effectiveChance =
     guardianOverrideChance !== null ? guardianOverrideChance : GUARDIAN_ENCOUNTER_CHANCE_PERCENT;
@@ -174,7 +181,9 @@ export function checkGuardianSpecialEncounter(
     return {
       type: 'guardian',
       pokemon: makePokemon(guardian.id, guardian.lv, {
-        shinyMultiplier: options.shinyMultiplier
+        shinyMultiplier: options.shinyMultiplier,
+        isGuardian: true,
+        mapId: locId
       }) as Pokemon,
       pts: guardian.pts
     };

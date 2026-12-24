@@ -55,8 +55,8 @@ export function resolveTrainerSpriteStyle(
   const MOUNT_FRAME_SIZE_PX = 64;
   const WALK_FRAME_SIZE_PX = 48;
 
-  if (sheetKind === 'surf') {
-    // spanish-ok
+  const isSurfOrFly = mode !== 'walk' && mode !== 'bike';
+  if (isSurfOrFly) {
     return {
       width: `${MOUNT_FRAME_SIZE_PX}px`,
       height: `${MOUNT_FRAME_SIZE_PX}px`,

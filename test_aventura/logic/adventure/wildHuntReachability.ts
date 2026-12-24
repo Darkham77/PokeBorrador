@@ -58,7 +58,7 @@ export interface BoxHuntReachabilityResult {
   readonly touchedBlockedWaterKeys?: ReadonlySet<number>;
 }
 
-function tileKey(x: number, y: number, widthTiles: number): number {
+export function tileKey(x: number, y: number, widthTiles: number): number {
   return y * widthTiles + x;
 }
 

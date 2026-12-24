@@ -44,16 +44,24 @@ const KANTO_SIZE = KANTO_META.size;
 const KANTO_SEED = KANTO_META.seed;
 
 const SNORLAX_R12_GATE: RouteGateRule = {
-  mode: 'all',
-  conditions: [{ kind: 'story_flag', flagId: 'snorlax_r12_cleared' }],
+  mode: 'any',
+  conditions: [
+    { kind: 'item', itemId: 'pokeflauta' },
+    { kind: 'story_flag', flagId: 'snorlax_despierto' },
+    { kind: 'story_flag', flagId: 'snorlax_r12_cleared' }
+  ],
   blockMessage: '¡Un Snorlax gigante duerme en el Puente Silencio! Necesitas la Pokéflauta.',
   obstaclePosition: { x: 328, y: 230 }
 };
 
 const SNORLAX_R16_GATE: RouteGateRule = {
-  mode: 'all',
+  mode: 'any',
   scope: 'from_to_route',
-  conditions: [{ kind: 'story_flag', flagId: 'snorlax_r16_cleared' }],
+  conditions: [
+    { kind: 'item', itemId: 'pokeflauta' },
+    { kind: 'story_flag', flagId: 'snorlax_despierto' },
+    { kind: 'story_flag', flagId: 'snorlax_r16_cleared' }
+  ],
   blockMessage: '¡Un Snorlax gigante bloquea la Ruta 16! Necesitas la Pokéflauta para despertarlo.',
   obstaclePosition: { x: 138, y: 158 }
 };

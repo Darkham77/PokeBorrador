@@ -12,6 +12,7 @@ import {
   HUD_WIDGET_LABELS,
   KEYBIND_ACTION_IDS,
   KEYBIND_ACTION_LABELS,
+  MENU_COLUMN_OPTIONS,
   type KeybindActionId
 } from '@/types/ui/hudLayout';
 
@@ -337,6 +338,23 @@ const formatKeyLabel = (key: string): string => {
         </div>
 
         <div class="hud-edit-actions">
+          <div class="setting-section">
+            <label class="setting-label">Columnas del Menú:</label>
+            <div class="power-buttons">
+              <button
+                v-for="cols in MENU_COLUMN_OPTIONS"
+                :key="cols"
+                :id="`settings-menu-cols-${cols}`"
+                type="button"
+                class="btn-vicio-sm"
+                :class="hudLayout.menuColumns === cols ? 'btn-vicio-primary' : 'btn-vicio-neutral'"
+                @click.stop="hudLayout.setMenuColumns(cols)"
+              >
+                {{ cols }} {{ cols === 1 ? 'Columna' : 'Columnas' }}
+              </button>
+            </div>
+          </div>
+
           <button
             id="settings-hud-edit-mode-btn"
             type="button"

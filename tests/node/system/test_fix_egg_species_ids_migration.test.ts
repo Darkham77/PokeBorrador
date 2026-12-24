@@ -7,6 +7,7 @@ import { toNatureId } from '../../../src/data/battle/natures.ts';
 import { requirePokemonSpeciesId } from '../../../src/data/pokemon/pokedex.ts';
 import { DATABASE_MIGRATIONS } from '../../../src/logic/db/migrations_data.ts';
 import { TABLES_SCHEMA } from '../../../src/logic/db/schema.ts';
+import { splitSQLStatements } from '../../../src/logic/db/sqlTranslator.ts';
 import { saveDataSchema } from '../../../src/logic/validation/schemas.ts';
 
 describe('Egg Migration and Sanitization Suite', () => {
@@ -108,10 +109,20 @@ describe('Egg Migration and Sanitization Suite', () => {
       'INSERT INTO game_saves (user_id, save_data, last_save_id, updated_at) VALUES (?, ?, ?, ?)'
     ).run('user_ash_1', JSON.stringify(mockSaveData), 'save_1', Temporal.Now.instant().toString());
 
-    // Apply all registered migrations
+    // Apply all registered migrations (skipping columns already present in latest TABLES_SCHEMA)
     for (const migration of DATABASE_MIGRATIONS) {
       if (migration.sqlite_sql) {
-        db.exec(migration.sqlite_sql);
+        for (const stmt of splitSQLStatements(migration.sqlite_sql)) {
+          const trimmed = stmt.trim();
+          if (!trimmed) continue;
+          try {
+            db.exec(`${trimmed};`);
+          } catch (err) {
+            if (!(err instanceof Error && err.message.includes('duplicate column name:'))) {
+              throw err;
+            }
+          }
+        }
       }
     }
 

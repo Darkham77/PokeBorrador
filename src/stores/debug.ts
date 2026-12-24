@@ -94,6 +94,8 @@ export const useDebugStore = defineStore('debug', () => {
   const defenderChancePct = ref<number | null>(null);
   const fishingChancePct = ref<number | null>(null);
   const archaeologyChancePct = ref<number | null>(null);
+  const huntGrassChancePct = ref<number | null>(null);
+  const huntSurfChancePct = ref<number | null>(null);
 
   const debugMultipliers = ref({
     shiny: 1,
@@ -111,6 +113,8 @@ export const useDebugStore = defineStore('debug', () => {
     defenderChancePct.value = null;
     fishingChancePct.value = null;
     archaeologyChancePct.value = null;
+    huntGrassChancePct.value = null;
+    huntSurfChancePct.value = null;
     trainerChance50.value = false;
     forceRival.value = false;
     forceGuardian80.value = false;
@@ -169,6 +173,8 @@ export const useDebugStore = defineStore('debug', () => {
       Reflect.set(globalTarget.__VITE_DEBUG__, 'defenderChancePct', defenderChancePct.value);
       Reflect.set(globalTarget.__VITE_DEBUG__, 'fishingChancePct', fishingChancePct.value);
       Reflect.set(globalTarget.__VITE_DEBUG__, 'archaeologyChancePct', archaeologyChancePct.value);
+      Reflect.set(globalTarget.__VITE_DEBUG__, 'huntGrassChancePct', huntGrassChancePct.value);
+      Reflect.set(globalTarget.__VITE_DEBUG__, 'huntSurfChancePct', huntSurfChancePct.value);
       Reflect.set(
         globalTarget.__VITE_DEBUG__,
         'forceEncounterType',
@@ -257,6 +263,8 @@ export const useDebugStore = defineStore('debug', () => {
     defenderChancePct,
     fishingChancePct,
     archaeologyChancePct,
+    huntGrassChancePct,
+    huntSurfChancePct,
     resetSpawnDefaults
   };
 });

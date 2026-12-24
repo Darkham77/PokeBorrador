@@ -26,13 +26,13 @@ _(Note: Rocket is a specialized player class (`PlayerClassId: 'rocket'`), not a 
 
 Points are earned for activities on disputed maps:
 
-- **Catch**: 10 PT base.
-- **Leader Defeat**: 50 PT.
-- **Guardian**: 100 PT.
+- **Catch**: 5 PT base.
+- **Trainer Win**: 8 PT.
+- **Guardian**: 150 PT (common), 300 PT (rare), 750 PT (elite).
 
 ### 2. Daily Limits (Daily Cap)
 
-- **Per Map**: Maximum 500 PT per map per day to prevent abuse of a single area.
+- **Per Map**: Maximum 300 PT per map per day to prevent abuse of a single area.
 - **War Coins**: Maximum 50 coins per day (1 coin for every 10 PT earned).
 
 ### 3. Dispute Phase vs. Dominance Phase
@@ -56,12 +56,16 @@ At the end of the week (Sunday 23:59), War Coins are distributed according to in
 
 ## 🐉 Guardian System
 
-### 1. Appearance
+### 1. Global Schedule & Appearance
 
-- They have a base appearance probability (**GUARDIAN_CHANCE**) of 1.5% for every wild encounter on disputed maps.
+- **DB-backed global event**: Stored in `guardian_spawns` and created idempotently via `get_or_create_active_guardian` (PostgreSQL + SQLite WASM parity).
+- **12 exclusive windows per day**: Only **1 active guardian** exists at a time across the entire game, rotating every **2 hours** in GMT-3 (`00:00`, `02:00`, …, `22:00`).
+- **Live Radio Broadcast**: Each new spawn triggers `useRadioStore().broadcast({ kind: 'guardian', speciesName, routeName })` once per `spawn_id`, synchronized via server-time rotation timer and Supabase Realtime.
+- **Encounter Rate**: **8%** (`GUARDIAN_ENCOUNTER_CHANCE_PERCENT = 0.08`) on the active guardian's route.
+- **Individual Stats**: Species, route, level, and tier are shared globally; IVs (floor `12` + double roll via `generateIvPure`), nature, and shiny roll are individual per player.
 
 ### 2. Catch vs. Defeat
 
-- **Catch**: Grants 100% of the guardian's war points.
+- **Catch**: Grants 100% of the guardian's war points (during Dispute Phase, Mon–Fri).
 - **Defeat**: Grants 70% of the points.
-- **Limit**: Only one guardian can be claimed per map per day.
+- **Limit**: Each player can claim each global spawn (`spawn_id`) once per 2-hour block. Fleeing or losing allows retrying until the block ends.

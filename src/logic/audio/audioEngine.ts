@@ -664,3 +664,61 @@ export function playCriticalThrowSound(ctx: AudioContext, dest: AudioNode | null
   );
   playNote(ctx, dest, NOTE_FREQ_HZ, t + NOTE_OFFSET_SEC, NOTE_DURATION_SEC, NOTE_VOLUME, 'sine');
 }
+
+const RADIO_STATIC_DUR_SEC = 0.09;
+const RADIO_STATIC_VOL = 0.08;
+const RADIO_STATIC_FREQ_HZ = 1800;
+const RADIO_NOTE_1_OFFSET_SEC = 0.08;
+const RADIO_NOTE_2_OFFSET_SEC = 0.19;
+const RADIO_NOTE_3_OFFSET_SEC = 0.3;
+const RADIO_SHORT_NOTE_DUR_SEC = 0.1;
+const RADIO_FINAL_NOTE_DUR_SEC = 0.24;
+const RADIO_NOTE_1_VOL = 0.16;
+const RADIO_NOTE_2_VOL = 0.18;
+const RADIO_NOTE_3_VOL = 0.22;
+const RADIO_HARMONIC_VOL = 0.08;
+
+/**
+ * RADIO BROADCAST JINGLE
+ * Short tuning static burst followed by a crisp 3-note breaking-news chime.
+ */
+export function playRadioBroadcastSound(ctx: AudioContext, dest: AudioNode | null): void {
+  const t = ctx.currentTime + AUDIO_INITIAL_LEAD_TIME_SEC;
+  playNoise(ctx, dest, t, RADIO_STATIC_DUR_SEC, RADIO_STATIC_VOL, RADIO_STATIC_FREQ_HZ);
+  playNote(
+    ctx,
+    dest,
+    AUDIO_FREQUENCIES_HZ.E5,
+    t + RADIO_NOTE_1_OFFSET_SEC,
+    RADIO_SHORT_NOTE_DUR_SEC,
+    RADIO_NOTE_1_VOL,
+    'triangle'
+  );
+  playNote(
+    ctx,
+    dest,
+    AUDIO_FREQUENCIES_HZ.G5,
+    t + RADIO_NOTE_2_OFFSET_SEC,
+    RADIO_SHORT_NOTE_DUR_SEC,
+    RADIO_NOTE_2_VOL,
+    'triangle'
+  );
+  playNote(
+    ctx,
+    dest,
+    AUDIO_FREQUENCIES_HZ.C6,
+    t + RADIO_NOTE_3_OFFSET_SEC,
+    RADIO_FINAL_NOTE_DUR_SEC,
+    RADIO_NOTE_3_VOL,
+    'triangle'
+  );
+  playNote(
+    ctx,
+    dest,
+    AUDIO_FREQUENCIES_HZ.C6,
+    t + RADIO_NOTE_3_OFFSET_SEC,
+    RADIO_FINAL_NOTE_DUR_SEC,
+    RADIO_HARMONIC_VOL,
+    'sine'
+  );
+}

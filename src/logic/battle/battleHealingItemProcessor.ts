@@ -21,6 +21,24 @@ export interface HealingItemOptions {
   ctx?: BattleContext;
 }
 
+async function playHealingFeedback(
+  ctx: BattleContext | undefined,
+  pokemon: Pokemon,
+  audio: AudioStore
+): Promise<void> {
+  const isActive = ctx?.activeBattle?.value?.player?.uid === pokemon.uid;
+  if (isActive) {
+    if (ctx?.animations?.handleHealRequest) {
+      await ctx.animations.handleHealRequest({ side: 'player' });
+    } else {
+      gameBus.emit('PLAY_HEAL', { side: 'player' });
+      await awaitAnimation(gsap.delayedCall(HEAL_ANIMATION_FALLBACK_DELAY_SEC, () => {}));
+    }
+  } else {
+    await audio.play('heal');
+  }
+}
+
 export async function executeHealingItemUsage(
   itemName: ItemId,
   pokemon: Pokemon,
@@ -53,17 +71,7 @@ export async function executeHealingItemUsage(
     }
 
     addLog(`¡${pokemon.name} recuperó PP!`, 'log-info', itemName, 'player');
-    const isActive = ctx?.activeBattle?.value?.player?.uid === pokemon.uid;
-    if (isActive) {
-      if (ctx?.animations?.handleHealRequest) {
-        await ctx.animations.handleHealRequest({ side: 'player' });
-      } else {
-        gameBus.emit('PLAY_HEAL', { side: 'player' });
-        await awaitAnimation(gsap.delayedCall(HEAL_ANIMATION_FALLBACK_DELAY_SEC, () => {}));
-      }
-    } else {
-      await audio.play('heal');
-    }
+    await playHealingFeedback(ctx, pokemon, audio);
     return { action: 'heal', pokemon };
   }
 
@@ -75,19 +83,7 @@ export async function executeHealingItemUsage(
   if (res) {
     addLog(`¡${pokemon.name} ${res.message}!`, 'log-info', itemName, 'player');
     consumeItem(itemName);
-
-    const isActive = ctx?.activeBattle?.value?.player?.uid === pokemon.uid;
-    if (isActive) {
-      if (ctx?.animations?.handleHealRequest) {
-        await ctx.animations.handleHealRequest({ side: 'player' });
-      } else {
-        gameBus.emit('PLAY_HEAL', { side: 'player' });
-        await awaitAnimation(gsap.delayedCall(HEAL_ANIMATION_FALLBACK_DELAY_SEC, () => {}));
-      }
-    } else {
-      await audio.play('heal');
-    }
-
+    await playHealingFeedback(ctx, pokemon, audio);
     return { action: 'heal', pokemon: res.pokemon };
   }
 

@@ -12,6 +12,7 @@ import {
 import { getGuardianData } from '@/logic/war/guardianEngine';
 import { isDisputePhase } from '@/logic/war/warEngine';
 import { useGameStore } from '@/stores/game';
+import { useWarStore } from '@/stores/war';
 import type { EncounterState, EncounterOptions } from '@/types/pokemon/encounters';
 
 const CLASS_LEVEL_RIVAL_BOOST_MIN_LEVEL = 20;
@@ -114,13 +115,19 @@ function calculateGuardianEncounterChance(
   allMapIds: readonly MapRouteId[],
   debug?: DebugEncounterOverrides
 ): NpcChanceInfo {
-  const guardian = getGuardianData(locId, allMapIds);
+  const piniaActive = Boolean(getActivePinia());
+  const warStore = piniaActive ? useWarStore() : null;
+  const activeSpawn = warStore?.activeGuardian ?? null;
+
+  const guardian = getGuardianData(locId, allMapIds, undefined, activeSpawn);
   let hasGuardian = false;
   if (guardian) {
-    const dailyCaptures =
-      state.dailyGuardianCaptures || (getActivePinia() ? useGameStore().dailyGuardianCaptures : []);
-    const capturedToday = (dailyCaptures || []).includes(locId);
-    if (!capturedToday) {
+    const claimed = activeSpawn
+      ? (warStore?.claimedGuardianSpawnIds ?? []).includes(activeSpawn.id)
+      : (
+          state.dailyGuardianCaptures || (piniaActive ? useGameStore().dailyGuardianCaptures : [])
+        ).includes(locId);
+    if (!claimed) {
       hasGuardian = true;
     }
   }

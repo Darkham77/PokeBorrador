@@ -1,16 +1,62 @@
 <script setup lang="ts">
 import { gsap } from 'gsap';
+import { onUnmounted } from 'vue';
 
 import PVIcon from '@/components/common/PVIcon.vue';
 import PvPChallengeToast from '@/components/social/PvPChallengeToast.vue';
+import { useHudLayoutStore } from '@/stores/hudLayout';
 import { useUIStore } from '@/stores/ui';
 
 const uiStore = useUIStore();
+const hudLayout = useHudLayoutStore();
 
 const TOAST_ENTER_X_OFFSET = 50;
 const TOAST_LEAVE_X_OFFSET = 30;
 const TOAST_LEAVE_SCALE = 0.9;
 const UI_TOAST_EASE_OVERSHOOT = 1.72;
+
+let activeDrag: {
+  startX: number;
+  startY: number;
+  originLeft: number;
+  originTop: number;
+} | null = null;
+
+function onPointerMove(e: PointerEvent): void {
+  if (!activeDrag || typeof globalThis.window === 'undefined') return;
+  const vw = Math.max(1, globalThis.window.innerWidth);
+  const vh = Math.max(1, globalThis.window.innerHeight);
+  const nextX = activeDrag.originLeft + (e.clientX - activeDrag.startX);
+  const nextY = activeDrag.originTop + (e.clientY - activeDrag.startY);
+  hudLayout.setWidgetPosition('notifications', (nextX / vw) * 100, (nextY / vh) * 100);
+}
+
+function stopDrag(): void {
+  activeDrag = null;
+  globalThis.removeEventListener('pointermove', onPointerMove);
+  globalThis.removeEventListener('pointerup', stopDrag);
+}
+
+function handleDragStart(e: PointerEvent): void {
+  if (!hudLayout.isEditMode) return;
+  const target = e.currentTarget as HTMLElement | null;
+  if (!target) return;
+  e.preventDefault();
+  e.stopPropagation();
+  const rect = target.getBoundingClientRect();
+  activeDrag = {
+    startX: e.clientX,
+    startY: e.clientY,
+    originLeft: rect.left,
+    originTop: rect.top
+  };
+  globalThis.addEventListener('pointermove', onPointerMove);
+  globalThis.addEventListener('pointerup', stopDrag);
+}
+
+onUnmounted(() => {
+  stopDrag();
+});
 
 function onEnter(el: Element, done: () => void): void {
   gsap.fromTo(
@@ -40,10 +86,20 @@ function onLeave(el: Element, done: () => void): void {
 <template>
   <Teleport to="body">
     <div
+      v-if="hudLayout.widgets.notifications.visible || hudLayout.isEditMode"
       id="notification-stack"
       class="toast-stack"
-      :class="{ 'is-fullscreen-toast': uiStore.isAnyFullscreenModalOpen }"
+      :class="{
+        'is-fullscreen-toast': uiStore.isAnyFullscreenModalOpen,
+        'is-hud-editable': hudLayout.isEditMode
+      }"
+      :style="hudLayout.getWidgetStyle('notifications')"
+      @pointerdown.capture="handleDragStart"
     >
+      <div v-if="hudLayout.isEditMode" class="toast-item is-preview-toast">
+        <PVIcon name="bell" :size="16" class="toast-icon-img" />
+        <span class="toast-msg">Notificaciones (arrastrar)</span>
+      </div>
       <TransitionGroup :css="false" @enter="onEnter" @leave="onLeave">
         <div
           v-for="n in uiStore.notifications"
@@ -76,7 +132,7 @@ function onLeave(el: Element, done: () => void): void {
   @include gpu-layer;
 
   position: fixed;
-  top: 100px; // Below HUD
+  top: 100px;
   right: 20px;
   z-index: var(--z-toast);
   display: flex;
@@ -88,6 +144,19 @@ function onLeave(el: Element, done: () => void): void {
   &.is-fullscreen-toast {
     top: 90px;
     z-index: var(--z-critical);
+  }
+
+  &.is-hud-editable {
+    z-index: var(--z-critical);
+    border-radius: $radius-xl-alt;
+    outline: 2px dashed var(--yellow, #facc15);
+    outline-offset: 4px;
+    pointer-events: all;
+    cursor: grab;
+
+    &:active {
+      cursor: grabbing;
+    }
   }
 }
 
@@ -111,6 +180,11 @@ function onLeave(el: Element, done: () => void): void {
   border-left: 3px solid var(--yellow, Rgb(241 196 15 / 100%));
   box-shadow: var(--shadow-card);
   letter-spacing: 0;
+
+  &.is-preview-toast {
+    border-style: dashed;
+    border-color: var(--yellow, #facc15);
+  }
 
   .toast-icon {
     display: inline-flex;

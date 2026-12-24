@@ -146,6 +146,8 @@ describe('Active Battle Presentation and Search Persistence', () => {
   });
 
   it('restores wild search battle into SEARCH_PHASE on the specified route', async () => {
+    const { useUIStore } = await import('../../../src/stores/ui.ts');
+    useUIStore().setUseLegacyHud(true);
     const playerMon = createMockPokemon({
       uid: 'p1-uid',
       id: 'pikachu',

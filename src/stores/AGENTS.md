@@ -80,6 +80,7 @@ State Architects / Frontend Developers.
 - `notifications.ts`: Module implementation.
 - `pvpDataHelper.ts`: Module implementation.
 - `quests.ts`: Daily login stamps, 7-day action streak, and atomic daily quests store.
+- `radio.ts`: Live global radio broadcast queue and deduplication store.
 - [`box.ts`](./box.ts): Module implementation.
 - [`breeding.ts`](./breeding.ts): Module implementation.
 - [`breedingActions.ts`](./breedingActions.ts): Module implementation.

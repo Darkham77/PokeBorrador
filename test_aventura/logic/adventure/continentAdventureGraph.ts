@@ -76,7 +76,7 @@ import {
   buildActiveObstacleByTileKey,
   type DynamicGateObstacle
 } from './routeGateObstacleResolver.ts';
-import { detectReachableWildHuntPatches } from './wildHuntReachability.ts';
+import { detectReachableWildHuntPatches, tileKey } from './wildHuntReachability.ts';
 import {
   buildWorldNavigationGrid,
   NAV_FLAG_BLOCKED_SOLID,
@@ -293,10 +293,6 @@ interface TopologyCompilationContext {
   readonly tallGrassGrid: readonly (readonly boolean[])[] | undefined;
   readonly undergroundPortalIds: ReadonlySet<DisplayText>;
   readonly strictTransitableMask: boolean;
-}
-
-function tileKey(gridX: number, gridY: number, widthTiles: number): number {
-  return gridY * widthTiles + gridX;
 }
 
 function buildAdjacentFallbackWaterTile(
@@ -1827,6 +1823,20 @@ function mergeStitchedGateRules(
 ): { readonly gate?: RouteGateRule; readonly isComposite: boolean } {
   if (!gateA) return { gate: gateB, isComposite: false };
   if (!gateB || gateA === gateB) return { gate: gateA, isComposite: false };
+  if (gateA.mode === 'any' || gateB.mode === 'any' || gateA.allOf || gateB.allOf) {
+    const subA = gateA.allOf ?? [gateA];
+    const subB = gateB.allOf ?? [gateB];
+    return {
+      isComposite: true,
+      gate: {
+        mode: 'all',
+        conditions: [...gateA.conditions, ...gateB.conditions],
+        allOf: [...subA, ...subB],
+        ...(gateA.blockMessage ? { blockMessage: gateA.blockMessage } : {}),
+        ...(gateA.obstaclePosition ? { obstaclePosition: gateA.obstaclePosition } : {})
+      }
+    };
+  }
   return {
     isComposite: true,
     gate: {

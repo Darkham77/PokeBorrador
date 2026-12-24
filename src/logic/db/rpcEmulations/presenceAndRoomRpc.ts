@@ -1,6 +1,16 @@
 import { ONLINE_PRESENCE_WINDOW_MS } from '@/logic/constants/gameplay.ts';
 import { isPokemonBusy } from '@/logic/constants/tags.ts';
-import { parseInstantSafe } from '@/logic/utils/timeUtils.ts';
+import { getGMT3Date, parseInstantSafe } from '@/logic/utils/timeUtils.ts';
+import { GUARDIAN_EXCLUDED_MAP_IDS } from '@/logic/war/guardianEngine.ts';
+import {
+  DAILY_MAP_CAP,
+  getPointReward,
+  getWeekId,
+  GUARDIAN_DEFEAT_POINTS_MULTIPLIER,
+  isDisputePhase,
+  isWarEventType,
+  type WarEventType
+} from '@/logic/war/warEngine.ts';
 import type { Pokemon } from '@/types/pokemon/pokemon';
 import type { TradePartnerPokemonDto } from '@/types/social/trade';
 import type { DBResponse } from '@/types/system/database';
@@ -155,8 +165,18 @@ export async function emulateJoinPvpRoom(
   return { data: updated[0] || null, error: null };
 }
 
+const ALLOWED_WAR_CLIENT_EVENTS: ReadonlySet<WarEventType> = new Set<WarEventType>([
+  'SHINY_CAPTURE',
+  'TRAINER_WIN',
+  'CAPTURE',
+  'FISHING',
+  'WILD_WIN'
+]);
+
 /**
- * Offline emulation for add_war_points RPC.
+ * Offline emulation for hardened add_war_points(p_map_id, p_event_type) RPC.
+ * Enforces dispute phase (Mon-Fri GMT-3), faction lookup, canonical point table,
+ * and atomic DAILY_MAP_CAP = 300 in war_user_daily_cap.
  */
 export async function emulateAddWarPoints(
   sqliteDb: SQLiteDatabase,
@@ -164,24 +184,85 @@ export async function emulateAddWarPoints(
   context: RpcContext
 ): Promise<DBResponse> {
   const mapId = asString(params.p_map_id);
-  const faction = asString(params.p_faction);
-  const weekId = asString(params.p_week_id);
-  const basePoints = Number(params.p_points || 0);
-  const mult = Number(params.p_multiplier || 1);
-  const points = Math.max(0, Math.round(basePoints * (mult > 0 ? mult : 1)));
+  const eventType = asString(params.p_event_type);
 
-  if (!mapId || !weekId || (faction !== 'union' && faction !== 'poder') || points <= 0) {
-    return { data: null, error: { message: 'Parámetros de guerra inválidos.' } };
+  if (
+    !mapId ||
+    mapId === 'stadium' ||
+    (GUARDIAN_EXCLUDED_MAP_IDS as ReadonlySet<string>).has(mapId)
+  ) {
+    return {
+      data: { success: false, points_added: 0, daily_remaining: 0, reason: 'invalid_map' },
+      error: null
+    };
   }
 
+  const nowGmt3 = getGMT3Date();
+  if (!isDisputePhase(nowGmt3)) {
+    return {
+      data: { success: false, points_added: 0, daily_remaining: 0, reason: 'not_dispute_phase' },
+      error: null
+    };
+  }
+
+  const today = nowGmt3.toPlainDate().toString();
+  const weekId = getWeekId(nowGmt3);
+
+  const factionRows = (await queryLocal(
+    'SELECT faction FROM war_factions WHERE user_id = ? LIMIT 1',
+    [context.userId]
+  )) as Array<{ faction?: string }>;
+  const faction = factionRows[0]?.faction;
+  if (faction !== 'union' && faction !== 'poder') {
+    return {
+      data: { success: false, points_added: 0, daily_remaining: 0, reason: 'no_faction' },
+      error: null
+    };
+  }
+
+  if (!isWarEventType(eventType) || !ALLOWED_WAR_CLIENT_EVENTS.has(eventType)) {
+    return {
+      data: { success: false, points_added: 0, daily_remaining: 0, reason: 'invalid_event_type' },
+      error: null
+    };
+  }
+
+  const rawPoints = getPointReward(eventType, true);
   const nowIso = Temporal.Now.instant().toString();
+
+  sqliteDb.run(
+    `INSERT OR IGNORE INTO war_user_daily_cap (user_id, map_id, cap_date, points_earned, updated_at)
+     VALUES (?, ?, ?, 0, ?)`,
+    [context.userId, mapId, today, nowIso]
+  );
+
+  const capRows = (await queryLocal(
+    'SELECT points_earned FROM war_user_daily_cap WHERE user_id = ? AND map_id = ? AND cap_date = ? LIMIT 1',
+    [context.userId, mapId, today]
+  )) as Array<{ points_earned?: number }>;
+  const prevPoints = Number(capRows[0]?.points_earned ?? 0);
+  const newPoints = Math.min(DAILY_MAP_CAP, prevPoints + rawPoints);
+  const added = Math.max(0, newPoints - prevPoints);
+
+  if (added <= 0) {
+    return {
+      data: { success: true, points_added: 0, daily_remaining: 0, reason: 'daily_cap_reached' },
+      error: null
+    };
+  }
+
+  sqliteDb.run(
+    `UPDATE war_user_daily_cap SET points_earned = ?, updated_at = ?
+     WHERE user_id = ? AND map_id = ? AND cap_date = ?`,
+    [newPoints, nowIso, context.userId, mapId, today]
+  );
   sqliteDb.run(
     `INSERT INTO war_points (week_id, map_id, faction, points, updated_at)
      VALUES (?, ?, ?, ?, ?)
      ON CONFLICT(week_id, map_id, faction) DO UPDATE SET
        points = points + excluded.points,
        updated_at = excluded.updated_at`,
-    [weekId, mapId, faction, points, nowIso]
+    [weekId, mapId, faction, added, nowIso]
   );
   sqliteDb.run(
     `INSERT INTO war_user_points (user_id, map_id, week_id, points, faction, updated_at)
@@ -190,10 +271,110 @@ export async function emulateAddWarPoints(
        points = points + excluded.points,
        faction = excluded.faction,
        updated_at = excluded.updated_at`,
-    [context.userId, mapId, weekId, points, faction, nowIso]
+    [context.userId, mapId, weekId, added, faction, nowIso]
   );
   await persistSQLite();
-  return { data: { success: true, points_added: points }, error: null };
+  return {
+    data: {
+      success: true,
+      points_added: added,
+      daily_remaining: Math.max(0, DAILY_MAP_CAP - newPoints)
+    },
+    error: null
+  };
+}
+
+/**
+ * Offline emulation for atomic claim_guardian(p_spawn_id, p_is_defeat) RPC.
+ * Exempt from DAILY_MAP_CAP because global guardians are capped at 1 per 2h window.
+ */
+export async function emulateClaimGuardian(
+  sqliteDb: SQLiteDatabase,
+  params: Record<string, unknown>,
+  context: RpcContext
+): Promise<DBResponse> {
+  const spawnId = asString(params.p_spawn_id);
+  const isDefeat = Boolean(params.p_is_defeat);
+  if (!spawnId) {
+    return { data: { success: false, points_added: 0, reason: 'spawn_not_found' }, error: null };
+  }
+
+  const spawnRows = (await queryLocal(
+    'SELECT id, map_id, pts FROM guardian_spawns WHERE id = ? LIMIT 1',
+    [spawnId]
+  )) as Array<{ id?: string; map_id?: string; pts?: number }>;
+  const spawn = spawnRows[0];
+  if (!spawn?.id || !spawn?.map_id) {
+    return { data: { success: false, points_added: 0, reason: 'spawn_not_found' }, error: null };
+  }
+
+  const existing = await queryLocal(
+    'SELECT spawn_id FROM guardian_captures WHERE user_id = ? AND spawn_id = ? LIMIT 1',
+    [context.userId, spawnId]
+  );
+  if (existing.length > 0) {
+    return { data: { success: false, points_added: 0, reason: 'already_claimed' }, error: null };
+  }
+
+  const nowGmt3 = getGMT3Date();
+  const today = nowGmt3.toPlainDate().toString();
+  const weekId = getWeekId(nowGmt3);
+  const factionRows = (await queryLocal(
+    'SELECT faction FROM war_factions WHERE user_id = ? LIMIT 1',
+    [context.userId]
+  )) as Array<{ faction?: string }>;
+  const faction = factionRows[0]?.faction ?? null;
+  const basePts = Number(spawn.pts ?? 0);
+  const ptsAwarded = isDefeat ? Math.floor(basePts * GUARDIAN_DEFEAT_POINTS_MULTIPLIER) : basePts;
+  const nowIso = Temporal.Now.instant().toString();
+
+  sqliteDb.run(
+    `INSERT OR IGNORE INTO guardian_captures (capture_date, map_id, user_id, winner_faction, pts_awarded, spawn_id)
+     VALUES (?, ?, ?, ?, ?, ?)`,
+    [today, spawn.map_id, context.userId, faction, ptsAwarded, spawn.id]
+  );
+
+  let pointsAdded = 0;
+  if ((faction === 'union' || faction === 'poder') && isDisputePhase(nowGmt3) && ptsAwarded > 0) {
+    sqliteDb.run(
+      `INSERT INTO war_points (week_id, map_id, faction, points, updated_at)
+       VALUES (?, ?, ?, ?, ?)
+       ON CONFLICT(week_id, map_id, faction) DO UPDATE SET
+         points = points + excluded.points,
+         updated_at = excluded.updated_at`,
+      [weekId, spawn.map_id, faction, ptsAwarded, nowIso]
+    );
+    sqliteDb.run(
+      `INSERT INTO war_user_points (user_id, map_id, week_id, points, faction, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?)
+       ON CONFLICT(user_id, map_id, week_id) DO UPDATE SET
+         points = points + excluded.points,
+         faction = excluded.faction,
+         updated_at = excluded.updated_at`,
+      [context.userId, spawn.map_id, weekId, ptsAwarded, faction, nowIso]
+    );
+    pointsAdded = ptsAwarded;
+  }
+
+  await persistSQLite();
+  return {
+    data: { success: true, points_added: pointsAdded, map_id: spawn.map_id },
+    error: null
+  };
+}
+
+export async function emulateResetWarPoints(
+  sqliteDb: SQLiteDatabase,
+  _params: Record<string, unknown>,
+  context: RpcContext
+): Promise<DBResponse> {
+  const weekId = getWeekId(getGMT3Date());
+  sqliteDb.run('DELETE FROM war_user_points WHERE user_id = ? AND week_id = ?', [
+    context.userId,
+    weekId
+  ]);
+  await persistSQLite();
+  return { data: true, error: null };
 }
 
 /**

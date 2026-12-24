@@ -47,7 +47,11 @@ const TRAVEL_TRANSPORT_OPTIONS: Readonly<Record<TravelTransportMode, TravelTrans
   }
 };
 
-export const BASE_TRANSIT_ENCOUNTER_CHANCE = 0.38;
+export const BASE_TRANSIT_ENCOUNTER_CHANCE = 0.25;
+const TRANSIT_SHORT_LEG_PX = 180;
+const TRANSIT_MEDIUM_LEG_PX = 360;
+/** Pixel spacing between consecutive encounter rolls along a compiled travel path. */
+export const TRANSIT_ROLL_SPACING_PX = 200;
 const RAIN_OR_SNOW_WEATHER_IDS: ReadonlySet<string> = new Set([
   'rain',
   'thunderstorm',
@@ -117,6 +121,24 @@ export function computeTransitEncounterChance(input: TransitEncounterRollInput):
   const incenseMult = input.incenseActive ? INCENSE_ENCOUNTER_BONUS : 1;
 
   return Math.min(1, Math.max(0, baseChance * modeMult * weatherMult * incenseMult));
+}
+
+/**
+ * Returns normalized trigger positions `(0..1)` along a non-settlement route segment
+ * based on its pixel length (short: 1 roll, medium: 2 rolls, long: 3 rolls max).
+ */
+const ROLL_OFFSET_FIRST = 0.25;
+const ROLL_OFFSET_MID = 0.5;
+const ROLL_OFFSET_LAST = 0.75;
+
+export function computeTransitRollOffsets(segmentLengthPx: number): readonly number[] {
+  if (!Number.isFinite(segmentLengthPx) || segmentLengthPx < TRANSIT_SHORT_LEG_PX) {
+    return [ROLL_OFFSET_MID];
+  }
+  if (segmentLengthPx < TRANSIT_MEDIUM_LEG_PX) {
+    return [1 / 3, 2 / 3];
+  }
+  return [ROLL_OFFSET_FIRST, ROLL_OFFSET_MID, ROLL_OFFSET_LAST];
 }
 
 export function shouldTriggerTransitEncounter(input: TransitEncounterRollInput): boolean {

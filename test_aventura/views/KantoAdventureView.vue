@@ -24,6 +24,7 @@ import {
 } from 'vue';
 
 import BaseModal from '@/components/common/BaseModal.vue';
+import { TRANSIT_ROLL_SPACING_PX } from '@/logic/adventure/transitEncounterEngine';
 import { ASSET_TYPES, getAssetUrl } from '@/logic/services/assetService';
 
 import AdventureDebugModal from '../components/adventure/AdventureDebugModal.vue';
@@ -93,6 +94,7 @@ import {
   type BuildingInteractionEvent,
   type WildHuntEncounterEvent
 } from '../types/adventure/continentAdventureTypes.ts';
+import type { AdventurePoiMarkerInfo } from '../types/adventure/poiMarkerTypes.ts';
 import type {
   AdventureGateContext,
   RouteGateDayPhase,
@@ -125,9 +127,27 @@ const HUNT_STEP_ENCOUNTER_CHANCE = 0.2;
 const HUNT_STEP_PITY_CAP = 14;
 let stepsSinceLastEncounter = 0;
 
-function rollHuntStepEncounter(): boolean {
+function rollHuntStepEncounter(surface?: 'grass' | 'water' | 'fishing'): boolean {
   stepsSinceLastEncounter += 1;
-  if (stepsSinceLastEncounter >= HUNT_STEP_PITY_CAP || Math.random() < HUNT_STEP_ENCOUNTER_CHANCE) {
+  const debug = (
+    globalThis as typeof globalThis & {
+      __VITE_DEBUG__?: { huntGrassChancePct?: number | null; huntSurfChancePct?: number | null };
+    }
+  ).__VITE_DEBUG__;
+  const overridePct = surface === 'water' ? debug?.huntSurfChancePct : debug?.huntGrassChancePct;
+  const effectiveChance =
+    overridePct !== undefined && overridePct !== null
+      ? Math.max(0, Math.min(1, overridePct / 100))
+      : HUNT_STEP_ENCOUNTER_CHANCE;
+
+  if (
+    (overridePct === undefined || overridePct === null) &&
+    stepsSinceLastEncounter >= HUNT_STEP_PITY_CAP
+  ) {
+    stepsSinceLastEncounter = 0;
+    return true;
+  }
+  if (Math.random() < effectiveChance) {
     stepsSinceLastEncounter = 0;
     return true;
   }
@@ -143,6 +163,7 @@ const props = defineProps<{
   readonly adapter?: AdventurePlayerAdapter;
   readonly productionMode?: boolean;
   readonly paused?: boolean;
+  readonly resolveNodeMarker?: (nodeId: string) => AdventurePoiMarkerInfo | null;
 }>();
 
 export interface TransitNodeStepEvent {
@@ -165,6 +186,8 @@ const emit = defineEmits<{
   (e: 'wild-hunt-encounter', payload: WildHuntEncounterEvent): void;
   (e: 'transit-node-entered', payload: TransitNodeStepEvent): void;
   (e: 'request-pre-travel', payload: PreTravelRequestEvent): void;
+  (e: 'steps-walked', stepCount: number): void;
+  (e: 'territory-flag-click', routeId: string): void;
 }>();
 
 const HM_ID_SET: ReadonlySet<string> = new Set(ADVENTURE_HM_IDS);
@@ -604,6 +627,7 @@ function buildReversedTravelLegs(
 }
 
 function abortActiveTravel(): void {
+  flushPendingWalkSteps();
   abortActiveHunt();
   activeTravelTimeline?.kill();
   activeTravelTimeline = null;
@@ -616,6 +640,7 @@ function abortActiveTravel(): void {
 }
 
 function cancelActiveTravelAndReturn(): void {
+  flushPendingWalkSteps();
   const ctx = activeTravelContext;
   const tl = activeTravelTimeline;
   if (!ctx || !tl || !isMoving.value) {
@@ -806,6 +831,93 @@ function nextAlternative(): void {
   frameSelectedPlannedRoute();
 }
 
+interface CitySafeBox {
+  minX: number;
+  maxX: number;
+  minY: number;
+  maxY: number;
+}
+
+const SETTLEMENT_SAFE_MARGIN_TILES = 1;
+const WALK_STEP_BATCH_PX = 4 * CANVAS_TILE_SIZE;
+let pendingWalkPx = 0;
+let cachedCityBoxesGraph: AdventureWorldGraph | null = null;
+let cachedCityBoxes: CitySafeBox[] = [];
+
+function buildCitySafeBoxes(graph: AdventureWorldGraph): CitySafeBox[] {
+  if (cachedCityBoxesGraph === graph) return cachedCityBoxes;
+  const boxes: CitySafeBox[] = [];
+  for (const node of graph.nodes) {
+    if (!node.isPrimary) continue;
+    let minX = node.gridX;
+    let maxX = node.gridX;
+    let minY = node.gridY;
+    let maxY = node.gridY;
+    const layout = node.urbanLayout;
+    if (layout) {
+      for (const s of layout.internalStreets) {
+        if (s.x < minX) minX = s.x;
+        if (s.x > maxX) maxX = s.x;
+        if (s.y < minY) minY = s.y;
+        if (s.y > maxY) maxY = s.y;
+      }
+      for (const p of layout.pavedPlazaCells) {
+        if (p.x < minX) minX = p.x;
+        if (p.x > maxX) maxX = p.x;
+        if (p.y < minY) minY = p.y;
+        if (p.y > maxY) maxY = p.y;
+      }
+      for (const b of layout.buildings) {
+        if (b.x < minX) minX = b.x;
+        if (b.x + b.width > maxX) maxX = b.x + b.width;
+        if (b.y < minY) minY = b.y;
+        if (b.y + b.height > maxY) maxY = b.y + b.height;
+      }
+    }
+    boxes.push({
+      minX: minX - SETTLEMENT_SAFE_MARGIN_TILES,
+      maxX: maxX + SETTLEMENT_SAFE_MARGIN_TILES,
+      minY: minY - SETTLEMENT_SAFE_MARGIN_TILES,
+      maxY: maxY + SETTLEMENT_SAFE_MARGIN_TILES
+    });
+  }
+  cachedCityBoxesGraph = graph;
+  cachedCityBoxes = boxes;
+  return boxes;
+}
+
+function isPointInsideAnyCity(
+  worldX: number,
+  worldY: number,
+  boxes: readonly CitySafeBox[]
+): boolean {
+  const tileX = worldX / CANVAS_TILE_SIZE;
+  const tileY = worldY / CANVAS_TILE_SIZE;
+  return boxes.some(
+    (b) => tileX >= b.minX && tileX <= b.maxX && tileY >= b.minY && tileY <= b.maxY
+  );
+}
+
+function flushPendingWalkSteps(): void {
+  const wholeSteps = Math.floor(pendingWalkPx / CANVAS_TILE_SIZE);
+  if (wholeSteps > 0) {
+    pendingWalkPx -= wholeSteps * CANVAS_TILE_SIZE;
+    emit('steps-walked', wholeSteps);
+  }
+}
+
+function recordWalkedPx(worldX: number, worldY: number, deltaPx: number): void {
+  if (!Number.isFinite(deltaPx) || deltaPx <= 0) return;
+  const graph = worldGraph.value;
+  if (!graph) return;
+  const boxes = buildCitySafeBoxes(graph);
+  if (isPointInsideAnyCity(worldX, worldY, boxes)) return;
+  pendingWalkPx += deltaPx;
+  if (pendingWalkPx >= WALK_STEP_BATCH_PX) {
+    flushPendingWalkSteps();
+  }
+}
+
 interface TravelAnimTracker {
   lastX: number;
   lastY: number;
@@ -830,12 +942,16 @@ function syncAnimatedSpriteFrame(
   opacity: number,
   mode: PlayerMotionMode,
   direction: SpriteFacingDirection,
-  followCamera: boolean
+  followCamera: boolean,
+  countSteps = true
 ): void {
   const deltaPx = Math.hypot(x - tracker.lastX, y - tracker.lastY);
   tracker.distancePx += deltaPx;
   tracker.lastX = x;
   tracker.lastY = y;
+  if (countSteps && mode !== 'fly') {
+    recordWalkedPx(x, y, deltaPx);
+  }
 
   const nextFrame = resolvePlayerStepFrame(mode, tracker.distancePx);
 
@@ -968,7 +1084,16 @@ function appendCaveWarpLeg(
       setStatus('Entrando a la cueva...', true);
     },
     onUpdate: () => {
-      syncAnimatedSpriteFrame(tracker, proxy.x, proxy.y, proxy.opacity, mode, 'up', followCamera);
+      syncAnimatedSpriteFrame(
+        tracker,
+        proxy.x,
+        proxy.y,
+        proxy.opacity,
+        mode,
+        'up',
+        followCamera,
+        false
+      );
     }
   });
 
@@ -1162,6 +1287,7 @@ function executeTravelRoute(route: AdventurePlannedRoute): void {
 
   const tl = gsap.timeline({
     onComplete: () => {
+      flushPendingWalkSteps();
       activeTravelTimeline = null;
       activeTravelContext = null;
       isMoving.value = false;
@@ -1208,41 +1334,60 @@ function executeTravelRoute(route: AdventurePlannedRoute): void {
   };
   appendLegListToTimeline(tl, proxy, compiled.legs, true, animTracker);
 
-  if (!route.isFly && route.nodeIds.length >= 2) {
-    const totalDuration = tl.duration();
-    // For 1-leg trips (2 nodes), check the destination route midway without committing arrival.
-    // For multi-leg trips (>2 nodes), check each intermediate node along the path.
-    const isSingleLeg = route.nodeIds.length === 2;
-    const checkIds = isSingleLeg
-      ? [route.nodeIds[1]]
-      : route.nodeIds.slice(1, route.nodeIds.length - 1);
-    const checkCount = checkIds.length;
-    for (let idx = 0; idx < checkCount; idx += 1) {
-      const midId = checkIds[idx];
-      if (!midId) continue;
-      const midNode = graph.nodesById.get(midId);
-      if (!midNode || midNode.isPrimary) continue;
-      const triggerAt = (totalDuration * (idx + 1)) / (checkCount + 1);
-      tl.call(
-        () => {
-          if (!isSingleLeg) {
-            currentNodeId.value = midNode.id;
-            ctx.safeNodeId = midNode.id;
-            ctx.safeStopTimeSec = triggerAt;
-          }
-          emit('transit-node-entered', {
-            nodeId: midNode.id,
-            nodeName: midNode.name,
-            isSettlement: Boolean(midNode.isPrimary),
-            terrain: midNode.isOnWater ? 'water' : 'land',
-            isFly: route.isFly,
-            stepIndex: idx + 1,
-            totalSteps: route.nodeIds.length - 1
-          });
-        },
-        undefined,
-        triggerAt
-      );
+  if (!route.isFly && compiled.legs.length > 0) {
+    const cityBoxes = buildCitySafeBoxes(graph);
+
+    let accumDistPx = 0;
+    let nextRollAtDistPx = TRANSIT_ROLL_SPACING_PX * 0.5;
+    for (const leg of compiled.legs) {
+      const targetNode = graph.nodesById.get(leg.targetNodeId);
+      const startNode = graph.nodesById.get(leg.startNodeId);
+      const legStartDist = accumDistPx;
+      const legEndDist = accumDistPx + leg.lengthPx;
+
+      while (nextRollAtDistPx <= legEndDist) {
+        const frac =
+          leg.lengthPx > 0
+            ? Math.min(1, Math.max(0, (nextRollAtDistPx - legStartDist) / leg.lengthPx))
+            : 0;
+        const rollX = leg.startX + (leg.endX - leg.startX) * frac;
+        const rollY = leg.startY + (leg.endY - leg.startY) * frac;
+        const insideAnyCity = isPointInsideAnyCity(rollX, rollY, cityBoxes);
+
+        const triggerAt = leg.startTimeSec + leg.durationSec * frac;
+        const checkNode =
+          targetNode && !targetNode.isPrimary
+            ? targetNode
+            : startNode && !startNode.isPrimary
+              ? startNode
+              : null;
+
+        if (!insideAnyCity && checkNode) {
+          const isSingleLeg = route.nodeIds.length === 2;
+          tl.call(
+            () => {
+              if (!isSingleLeg) {
+                currentNodeId.value = checkNode.id;
+                ctx.safeNodeId = checkNode.id;
+                ctx.safeStopTimeSec = triggerAt;
+              }
+              emit('transit-node-entered', {
+                nodeId: checkNode.id,
+                nodeName: checkNode.name,
+                isSettlement: Boolean(checkNode.isPrimary),
+                terrain: leg.terrain === 'water' ? 'water' : 'land',
+                isFly: route.isFly,
+                stepIndex: 1,
+                totalSteps: Math.max(1, route.nodeIds.length - 1)
+              });
+            },
+            undefined,
+            triggerAt
+          );
+        }
+        nextRollAtDistPx += TRANSIT_ROLL_SPACING_PX;
+      }
+      accumDistPx = legEndDist;
     }
   }
 
@@ -1358,6 +1503,7 @@ function finishHuntAndReturnToRoad(): void {
   isMoving.value = true;
   const tl = gsap.timeline({
     onComplete: () => {
+      flushPendingWalkSteps();
       activeTravelTimeline = null;
       activeTravelContext = null;
       isMoving.value = false;
@@ -1447,7 +1593,7 @@ function runNextWildHuntPatrolStep(): void {
       currentHuntTile = nextTile;
       huntStepsCount.value += 1;
 
-      if (rollHuntStepEncounter()) {
+      if (rollHuntStepEncounter(surface)) {
         const encounterPayload: WildHuntEncounterEvent = {
           routeNodeId: node.id,
           routeName: node.name,
@@ -1508,7 +1654,7 @@ function runNextInCaveHuntPulseStep(): void {
       playerOpacity.value = 1;
       huntStepsCount.value += 1;
 
-      if (rollHuntStepEncounter()) {
+      if (rollHuntStepEncounter(surface)) {
         const encounterPayload: WildHuntEncounterEvent = {
           routeNodeId: node.id,
           routeName: node.name,
@@ -1723,6 +1869,7 @@ function startWildHunt(surface: AdventureHuntSurface): void {
   };
   const tl = gsap.timeline({
     onComplete: () => {
+      flushPendingWalkSteps();
       activeTravelTimeline = null;
       huntCumulativeDistancePx = animTracker.distancePx;
       beginAfterApproach();
@@ -2045,6 +2192,7 @@ watch(
   () => props.paused,
   (isPaused, wasPaused) => {
     if (isPaused) {
+      flushPendingWalkSteps();
       clearHuntTimersAndTween();
       activeTravelTimeline?.pause();
       return;
@@ -2173,9 +2321,11 @@ defineExpose({
       :fishing-bobber-world-pos="fishingBobberWorldPos"
       :is-fishing-bite="isFishingBite"
       :gate-obstacles="activeGateObstacles"
+      :resolve-node-marker="props.resolveNodeMarker"
       @select-poi="planTravel"
       @building-interact="handleBuildingInteraction"
       @gate-obstacle-click="handleGateObstacleClick"
+      @territory-flag-click="(routeId) => emit('territory-flag-click', routeId)"
       @focus-player="returnToCurrentLocation"
       @user-pan-start="handleUserPanStart"
       @camera-change="handleCameraChange"

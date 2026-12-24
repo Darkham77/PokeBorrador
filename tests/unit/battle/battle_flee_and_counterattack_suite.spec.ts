@@ -234,7 +234,8 @@ describe('Battle Flee, Escapes & Counter-Attack Domain Suite', () => {
         }),
         addLog: (msg: string) => loggedMessages.push(msg),
         uiStore: {
-          openConfirm: openConfirmMock
+          openConfirm: openConfirmMock,
+          notify: vi.fn()
         }
       } as unknown as BattleContext;
 
@@ -242,7 +243,7 @@ describe('Battle Flee, Escapes & Counter-Attack Domain Suite', () => {
 
       expect(openConfirmMock).not.toHaveBeenCalled();
       expect(loggedMessages).toContain(
-        '¡No puedes huir mientras estás ejecutando un movimiento bloqueado o atrapado!'
+        '¡No puedes huir mientras estás ejecutando un movimiento bloqueado!'
       );
     });
   });

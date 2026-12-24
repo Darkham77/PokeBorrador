@@ -48,11 +48,8 @@ export function computeCreationIVs(
     }
   }
 
-  const isGuardian = Boolean(
-    options.mapId &&
-    (piniaActive?.state?.value?.war as { activeFactions?: unknown } | undefined)?.activeFactions
-  );
-  const rand = (): number => generateIvPure(Math.random, ivFloor, false, isGuardian);
+  const isGuardian = Boolean(options.isGuardian);
+  const rand = (): number => generateIvPure(Math.random, ivFloor, isGuardian, isGuardian);
 
   return {
     hp: rand(),

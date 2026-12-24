@@ -4,16 +4,22 @@ import { describe, it, expect, beforeEach, vi } from 'vite-plus/test';
 import type { MapRouteId } from '@/data/world/map-assets';
 import { MAPS_BY_ROUTE_ID } from '@/data/world/maps';
 import type { DBRouter } from '@/logic/db/dbRouter';
-import { getConflictZones, getGuardianData } from '@/logic/war/guardianEngine';
+import {
+  buildDeterministicGuardianForWindow,
+  getConflictZones,
+  getCurrentGuardianWindow
+} from '@/logic/war/guardianEngine';
 import { getPreviousWeekId } from '@/logic/war/warEngine';
 import { useAuthStore } from '@/stores/auth';
 import { useGameStore } from '@/stores/game';
 import { useWarStore } from '@/stores/war';
+import { calculateWarCoinsAwarded } from '@/stores/war/warStoreHelpers';
 import type { GameState } from '@/types/system/game';
 
 describe('War System Integration', () => {
   let insertedPoints: Array<{ map_id: string; points: number }>;
   let dominanceRecords: Array<{ week_id: string; map_id: string; winner_faction: string }>;
+  let warStoreRef: ReturnType<typeof useWarStore> | null = null;
 
   beforeEach(() => {
     setActivePinia(createPinia());
@@ -50,15 +56,42 @@ describe('War System Integration', () => {
     }
 
     gs.db = {
-      rpc: vi
-        .fn()
-        .mockImplementation((fnName: string, params: { p_map_id: string; p_points: number }) => {
-          if (fnName === 'add_war_points') {
-            insertedPoints.push({ map_id: params.p_map_id, points: params.p_points });
-            return Promise.resolve({ error: null });
+      rpc: vi.fn().mockImplementation(
+        (
+          fnName: string,
+          params: {
+            p_map_id?: string;
+            p_points?: number;
+            p_spawn_id?: string;
+            p_is_defeat?: boolean;
           }
-          return Promise.resolve({ error: null });
-        }),
+        ) => {
+          if (fnName === 'add_war_points') {
+            insertedPoints.push({
+              map_id: params.p_map_id ?? 'route1',
+              points: params.p_points ?? 0
+            });
+            return Promise.resolve({
+              data: { success: true, points_added: params.p_points ?? 10, daily_remaining: 290 },
+              error: null
+            });
+          }
+          if (fnName === 'claim_guardian') {
+            insertedPoints.push({
+              map_id: warStoreRef?.activeGuardian?.mapId ?? 'route1',
+              points: warStoreRef?.activeGuardian?.pts ?? 100
+            });
+            return Promise.resolve({
+              data: {
+                success: true,
+                points_added: warStoreRef?.activeGuardian?.pts ?? 100
+              },
+              error: null
+            });
+          }
+          return Promise.resolve({ data: null, error: null });
+        }
+      ),
       from: vi.fn().mockImplementation((table: string) => {
         if (table === 'war_user_points') {
           return {
@@ -120,6 +153,7 @@ describe('War System Integration', () => {
 
   it('integrated flow: conflict zones -> guardian encounter -> point accumulation -> weekly resolution', async () => {
     const warStore = useWarStore();
+    warStoreRef = warStore;
     const gameStore = useGameStore();
 
     await warStore.loadWarData();
@@ -131,11 +165,15 @@ describe('War System Integration', () => {
     const conflictZones = getConflictZones(allMaps, today);
     expect(conflictZones).toHaveLength(12);
 
-    // 2. Obtain guardian data for a conflict zone
-    const targetMap = conflictZones[0]!;
-    const guardian = getGuardianData(targetMap, allMaps, today);
-    expect(guardian).not.toBeNull();
-    expect(guardian?.isGuardian).toBe(true);
+    // 2. Obtain global active guardian for the current 2-hour window
+    const activeGuardian = buildDeterministicGuardianForWindow(
+      allMaps,
+      getCurrentGuardianWindow(today)
+    );
+    expect(activeGuardian).not.toBeNull();
+    expect(activeGuardian?.pts).toBeGreaterThan(0);
+    const targetMap = activeGuardian!.mapId;
+    warStore.activeGuardian = activeGuardian;
 
     // 3. Claim guardian capture
     await warStore.claimGuardian(targetMap, false);
@@ -146,10 +184,16 @@ describe('War System Integration', () => {
     await warStore.resolveWeekIfNeeded();
     expect(dominanceRecords.length).toBeGreaterThan(0);
 
-    // 5. Test weekly coins distribution (10 guardian coins + 205 weekly reward = 215)
+    // 5. Test weekly coins distribution (guardian coins + 150 milestone + 50 victory bonus)
+    const { allowedCoins: expectedGuardianCoins } = calculateWarCoinsAwarded(
+      0,
+      0,
+      activeGuardian!.pts
+    );
+    const expectedTotalCoins = expectedGuardianCoins + 200;
     await warStore.distributeWeeklyWarCoins();
-    expect(warStore.warCoins).toBe(215);
-    expect(gameStore.state.warCoins).toBe(215);
+    expect(warStore.warCoins).toBe(expectedTotalCoins);
+    expect(gameStore.state.warCoins).toBe(expectedTotalCoins);
     expect(gameStore.state.lastResolvedWeek).toBe(getPreviousWeekId(today));
   });
 });

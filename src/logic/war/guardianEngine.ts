@@ -1,38 +1,85 @@
 import type { PokemonSpeciesId } from '@/data/pokemon/pokedex';
 import type { MapRouteId } from '@/data/world/map-assets';
 import {
-  MAX_ACTIVE_WAR_ZONES,
-  ELITE_GUARDIAN_RARITY_THRESHOLD,
-  RARE_GUARDIAN_RARITY_THRESHOLD,
-  GUARDIAN_RANDOM_SCALE,
   BASE_GUARDIAN_POINTS,
-  RARE_GUARDIAN_POINTS,
-  LEGENDARY_GUARDIAN_POINTS,
-  LOCAL_DOMINANCE_MAX_POINTS,
+  ELITE_GUARDIAN_POINTS,
+  ELITE_GUARDIAN_RARITY_THRESHOLD,
+  GUARDIAN_LEVELS,
+  GUARDIAN_RANDOM_SCALE,
+  GUARDIAN_WINDOW_HOURS,
+  GUARDIANS_PER_DAY,
   HASH_SHIFT_BITS,
-  GUARDIAN_LEVELS
+  LOCAL_DOMINANCE_MAX_POINTS,
+  MAX_ACTIVE_WAR_ZONES,
+  RARE_GUARDIAN_POINTS,
+  RARE_GUARDIAN_RARITY_THRESHOLD
 } from '@/logic/constants/gameplay';
+import { requireISODateKey, type ISODateKey } from '@/types/system/game';
 
 /**
- * Guardian Engine - Conflict Zone Logic
- * Handles daily deterministic map selection and guardian generation.
+ * Guardian Engine - Global Scheduled Spawn Logic
+ * Handles deterministic 2-hour window calculations (12 spawns/day in GMT-3)
+ * and fallback guardian generation payloads for the idempotent DB RPC.
  *
  * Absolute isolation: This module does not store state or connect to DB.
  */
-import { getArgDateString } from '../utils/timeUtils.ts';
+import { GAME_TIMEZONE, getArgDateString, normalizeZonedDateTime } from '../utils/timeUtils.ts';
 
 export const GUARDIAN_TIERS = ['common', 'rare', 'elite'] as const;
-type GuardianTier = (typeof GUARDIAN_TIERS)[number];
+export type GuardianTier = (typeof GUARDIAN_TIERS)[number];
+
+function isGuardianTier(value: string): value is GuardianTier {
+  return (GUARDIAN_TIERS as readonly string[]).includes(value);
+}
+
+export function requireGuardianTier(value: string): GuardianTier {
+  if (isGuardianTier(value)) return value;
+  throw new Error(`[guardianEngine] Invalid GuardianTier: ${value}`);
+}
 
 export interface GuardianBase {
-  id: PokemonSpeciesId;
-  lv: number;
-  pts: number;
+  readonly id: PokemonSpeciesId;
+  readonly lv: number;
+  readonly pts: number;
 }
 
 export interface GuardianData extends GuardianBase {
-  tier: GuardianTier;
-  isGuardian: boolean;
+  readonly tier: GuardianTier;
+  readonly isGuardian: boolean;
+}
+
+export interface GuardianWindow {
+  readonly spawnKey: string;
+  readonly spawnDate: ISODateKey;
+  readonly slotIndex: number;
+  readonly startsAt: string;
+  readonly endsAt: string;
+}
+
+export interface GlobalGuardianSpawn {
+  readonly id: string;
+  readonly spawnDate: ISODateKey;
+  readonly slotIndex: number;
+  readonly mapId: MapRouteId;
+  readonly speciesId: PokemonSpeciesId;
+  readonly tier: GuardianTier;
+  readonly level: number;
+  readonly pts: number;
+  readonly startsAt: string;
+  readonly endsAt: string;
+}
+
+export interface GuardianSpawnRpcParams {
+  readonly p_spawn_id: string;
+  readonly p_spawn_date: ISODateKey;
+  readonly p_slot_index: number;
+  readonly p_map_id: MapRouteId;
+  readonly p_species_id: PokemonSpeciesId;
+  readonly p_tier: GuardianTier;
+  readonly p_level: number;
+  readonly p_pts: number;
+  readonly p_starts_at: string;
+  readonly p_ends_at: string;
 }
 
 const GUARDIAN_POOL: Record<GuardianTier, readonly GuardianBase[]> = {
@@ -69,19 +116,21 @@ const GUARDIAN_POOL: Record<GuardianTier, readonly GuardianBase[]> = {
     { id: 'flareon', lv: GUARDIAN_LEVELS.RARE_MID, pts: RARE_GUARDIAN_POINTS }
   ],
   elite: [
-    { id: 'dragonite', lv: GUARDIAN_LEVELS.ELITE_HIGH, pts: LEGENDARY_GUARDIAN_POINTS },
-    { id: 'snorlax', lv: GUARDIAN_LEVELS.ELITE_MID, pts: LEGENDARY_GUARDIAN_POINTS },
-    { id: 'lapras', lv: GUARDIAN_LEVELS.ELITE_MID, pts: LEGENDARY_GUARDIAN_POINTS },
-    { id: 'chansey', lv: GUARDIAN_LEVELS.RARE_HIGH, pts: LEGENDARY_GUARDIAN_POINTS },
-    { id: 'cloyster', lv: GUARDIAN_LEVELS.ELITE_LOW, pts: LEGENDARY_GUARDIAN_POINTS }
+    { id: 'dragonite', lv: GUARDIAN_LEVELS.ELITE_HIGH, pts: ELITE_GUARDIAN_POINTS },
+    { id: 'snorlax', lv: GUARDIAN_LEVELS.ELITE_MID, pts: ELITE_GUARDIAN_POINTS },
+    { id: 'lapras', lv: GUARDIAN_LEVELS.ELITE_MID, pts: ELITE_GUARDIAN_POINTS },
+    { id: 'chansey', lv: GUARDIAN_LEVELS.RARE_HIGH, pts: ELITE_GUARDIAN_POINTS },
+    { id: 'cloyster', lv: GUARDIAN_LEVELS.ELITE_LOW, pts: ELITE_GUARDIAN_POINTS }
   ]
 };
 
-/**
- * Deterministic hash function for date-based seeds.
- * @param {string} str
- * @returns {number}
- */
+export const GUARDIAN_EXCLUDED_MAP_IDS: ReadonlySet<MapRouteId> = new Set<MapRouteId>([
+  'safari_zone',
+  'indigo_plateau'
+]);
+
+const MIN_NEXT_WINDOW_DELAY_MS = 1000;
+
 function hashString(str: string): number {
   let hash = 0;
   for (let i = 0; i < str.length; i++) {
@@ -92,10 +141,102 @@ function hashString(str: string): number {
 }
 
 /**
- * Calculates current conflict zones for a given date.
- * @param {string[]} allMapIds
- * @param {Date} date
- * @returns {string[]} List of map IDs
+ * Computes the active 2-hour guardian window in GMT-3 (12 windows per day: 0..11).
+ */
+export function getCurrentGuardianWindow(
+  date: Temporal.ZonedDateTime | Temporal.Instant = Temporal.Now.instant()
+): GuardianWindow {
+  const zdt = normalizeZonedDateTime(date);
+  const spawnDate = requireISODateKey(zdt.toPlainDate().toString());
+  const rawSlot = Math.floor(zdt.hour / GUARDIAN_WINDOW_HOURS);
+  const slotIndex = Math.max(0, Math.min(GUARDIANS_PER_DAY - 1, rawSlot));
+  const startHour = slotIndex * GUARDIAN_WINDOW_HOURS;
+
+  const startZdt = zdt.toPlainDate().toZonedDateTime({
+    timeZone: GAME_TIMEZONE,
+    plainTime: { hour: startHour, minute: 0, second: 0 }
+  });
+  const endZdt = startZdt.add({ hours: GUARDIAN_WINDOW_HOURS });
+
+  return {
+    spawnKey: `${spawnDate}#${slotIndex}`,
+    spawnDate,
+    slotIndex,
+    startsAt: startZdt.toInstant().toString(),
+    endsAt: endZdt.toInstant().toString()
+  };
+}
+
+/**
+ * Returns milliseconds remaining until the next 2-hour guardian window starts.
+ */
+export function msUntilNextGuardianWindow(
+  date: Temporal.ZonedDateTime | Temporal.Instant = Temporal.Now.instant()
+): number {
+  const nowMs =
+    date instanceof Temporal.Instant ? date.epochMilliseconds : date.toInstant().epochMilliseconds;
+  const { endsAt } = getCurrentGuardianWindow(date);
+  const endMs = Temporal.Instant.from(endsAt).epochMilliseconds;
+  return Math.max(MIN_NEXT_WINDOW_DELAY_MS, endMs - nowMs);
+}
+
+/**
+ * Builds the deterministic candidate guardian spawn for a specific 2-hour window.
+ * Passed to `get_or_create_active_guardian` RPC so the first caller seeds the DB row idempotently.
+ */
+export function buildDeterministicGuardianForWindow(
+  allMapIds: readonly MapRouteId[],
+  window: GuardianWindow
+): GlobalGuardianSpawn | null {
+  const eligibleMapIds = allMapIds.filter((id) => !GUARDIAN_EXCLUDED_MAP_IDS.has(id));
+  if (eligibleMapIds.length === 0) return null;
+
+  const mapSeed = hashString(`${window.spawnKey}#map`);
+  const mapId = eligibleMapIds[mapSeed % eligibleMapIds.length];
+  if (!mapId) return null;
+
+  const speciesSeed = hashString(`${window.spawnKey}#${mapId}`);
+  const rarityRand = speciesSeed % GUARDIAN_RANDOM_SCALE;
+  let tier: GuardianTier = 'common';
+  if (rarityRand >= ELITE_GUARDIAN_RARITY_THRESHOLD) tier = 'elite';
+  else if (rarityRand >= RARE_GUARDIAN_RARITY_THRESHOLD) tier = 'rare';
+
+  const pool = GUARDIAN_POOL[tier];
+  if (pool.length === 0) return null;
+  const base = pool[speciesSeed % pool.length];
+  if (!base) return null;
+
+  return {
+    id: window.spawnKey,
+    spawnDate: window.spawnDate,
+    slotIndex: window.slotIndex,
+    mapId,
+    speciesId: base.id,
+    tier,
+    level: base.lv,
+    pts: base.pts,
+    startsAt: window.startsAt,
+    endsAt: window.endsAt
+  };
+}
+
+export function toGuardianSpawnRpcParams(spawn: GlobalGuardianSpawn): GuardianSpawnRpcParams {
+  return {
+    p_spawn_id: spawn.id,
+    p_spawn_date: spawn.spawnDate,
+    p_slot_index: spawn.slotIndex,
+    p_map_id: spawn.mapId,
+    p_species_id: spawn.speciesId,
+    p_tier: spawn.tier,
+    p_level: spawn.level,
+    p_pts: spawn.pts,
+    p_starts_at: spawn.startsAt,
+    p_ends_at: spawn.endsAt
+  };
+}
+
+/**
+ * Calculates daily conflict zones for a given date (used by war dashboard summaries).
  */
 export function getConflictZones(
   allMapIds: readonly MapRouteId[],
@@ -103,13 +244,16 @@ export function getConflictZones(
 ): MapRouteId[] {
   if (!allMapIds || allMapIds.length === 0) return [];
 
+  const eligibleMapIds = allMapIds.filter((id) => !GUARDIAN_EXCLUDED_MAP_IDS.has(id));
+  if (eligibleMapIds.length === 0) return [];
+
   const dateStr = getArgDateString(date);
   const zones: MapRouteId[] = [];
   let tempSeed = hashString(dateStr + 'zones');
 
-  while (zones.length < MAX_ACTIVE_WAR_ZONES && zones.length < allMapIds.length) {
-    const idx = Math.abs(tempSeed) % allMapIds.length;
-    const mId = allMapIds[idx];
+  while (zones.length < MAX_ACTIVE_WAR_ZONES && zones.length < eligibleMapIds.length) {
+    const idx = Math.abs(tempSeed) % eligibleMapIds.length;
+    const mId = eligibleMapIds[idx];
     if (!mId) {
       throw new Error(`[guardianEngine] Failed to resolve conflict zone at index ${idx}`);
     }
@@ -120,39 +264,35 @@ export function getConflictZones(
 }
 
 /**
- * Generates guardian data for a specific map and date.
- * @param {string} mapId
- * @param {string[]} allMapIds
- * @param {Temporal.ZonedDateTime|Temporal.Instant} date
- * @returns {GuardianData|null}
+ * Resolves guardian data from a known global spawn for a specific map.
+ * Returns null if the given map does not host the active global guardian.
  */
 export function getGuardianData(
   mapId: MapRouteId,
   allMapIds: readonly MapRouteId[] = [],
-  date: Temporal.ZonedDateTime | Temporal.Instant = Temporal.Now.instant()
+  date: Temporal.ZonedDateTime | Temporal.Instant = Temporal.Now.instant(),
+  activeSpawn: GlobalGuardianSpawn | null = null
 ): GuardianData | null {
-  if (allMapIds && allMapIds.length > 0) {
-    const zones = getConflictZones(allMapIds, date);
-    if (!zones.includes(mapId)) return null;
+  if (activeSpawn) {
+    if (activeSpawn.mapId !== mapId) return null;
+    return {
+      id: activeSpawn.speciesId,
+      lv: activeSpawn.level,
+      pts: activeSpawn.pts,
+      tier: activeSpawn.tier,
+      isGuardian: true
+    };
   }
 
-  const dateStr = getArgDateString(date);
-  const seed = hashString(dateStr + mapId);
-
-  const rarityRand = seed % GUARDIAN_RANDOM_SCALE;
-  let tier: GuardianTier = 'common';
-  if (rarityRand >= ELITE_GUARDIAN_RARITY_THRESHOLD) tier = 'elite';
-  else if (rarityRand >= RARE_GUARDIAN_RARITY_THRESHOLD) tier = 'rare';
-
-  const pool = GUARDIAN_POOL[tier];
-  if (pool.length === 0) return null;
-  const index = seed % pool.length;
-  const base = pool[index];
-  if (!base) return null;
+  const window = getCurrentGuardianWindow(date);
+  const fallback = buildDeterministicGuardianForWindow(allMapIds, window);
+  if (!fallback || fallback.mapId !== mapId) return null;
 
   return {
-    ...base,
-    tier,
+    id: fallback.speciesId,
+    lv: fallback.level,
+    pts: fallback.pts,
+    tier: fallback.tier,
     isGuardian: true
   };
 }
@@ -165,7 +305,6 @@ export function getGuardianData(
 export function simulateLocalDominance(
   allMapIds: readonly MapRouteId[]
 ): { mapId: MapRouteId; union: number; poder: number }[] {
-  // Logic to be used in warStore for Local Instance
   return allMapIds.map((mapId) => ({
     mapId,
     union: Math.floor(Math.random() * LOCAL_DOMINANCE_MAX_POINTS),

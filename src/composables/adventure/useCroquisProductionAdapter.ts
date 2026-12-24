@@ -51,6 +51,7 @@ import { resolveTrainerSkinKey } from '@/logic/adventure/kantoSpriteAnimator';
 import { DEFAULT_MINIGAME_RARITY } from '@/logic/constants/gameplay';
 import { pokemonNeedsHealing } from '@/logic/economy/economyFormulas';
 import { generateEncounter } from '@/logic/encounters/encounters';
+import { isClassRouteDecision, promptClassRouteAction } from '@/logic/map/classRouteActions';
 import { evaluateMapNavigation } from '@/logic/map/mapNavigationGuard';
 import { makePokemon } from '@/logic/pokemon/pokemonFactory';
 import { pokemonDataProvider } from '@/logic/providers/pokemonDataProvider';
@@ -185,7 +186,9 @@ export function useCroquisProductionAdapter(): CroquisProductionAdapter {
     return next;
   });
 
+  const debugSkinOverride = ref<PlayerSkinId | null>(null);
   const activeSkin = computed<PlayerSkinId>(() => {
+    if (debugSkinOverride.value) return debugSkinOverride.value;
     const key = resolveTrainerSkinKey(gameStore.state.playerClass, gameStore.state.gender);
     const bare = key.replace(/^trainers\//, '');
     return resolveSafePlayerSkinId(bare);
@@ -465,12 +468,13 @@ export function useCroquisProductionAdapter(): CroquisProductionAdapter {
     }
     if (blockIncompleteRouteGauntlet(routeId)) return;
     const targetMap = pokemonDataProvider.getMaps().find((m) => m.id === routeId);
+    const nowMs = Temporal.Now.instant().epochMilliseconds;
     const decision = evaluateMapNavigation({
       targetRouteId: routeId,
       targetMap,
       playerClass: gameStore.state.playerClass,
       isConfirmModalOpen: modalStore.isOpen('Confirm'),
-      nowMs: Temporal.Now.instant().epochMilliseconds,
+      nowMs,
       extortedRouteTimestamp: gameStore.state.classData?.extortedRouteTimestamp,
       officialRouteTimestamp: gameStore.state.classData?.officialRouteTimestamp
     });
@@ -483,6 +487,23 @@ export function useCroquisProductionAdapter(): CroquisProductionAdapter {
       return;
     }
     if (decision.kind === 'blocked_modal_open') return;
+    if (isClassRouteDecision(decision)) {
+      promptClassRouteAction(decision, nowMs, {
+        openConfirm: (options) => modalStore.open('Confirm', { ...options }),
+        getClassData: () => gameStore.state.classData,
+        setClassData: (next) => {
+          gameStore.state.classData = next;
+        },
+        notify: (msg, icon) => uiStore.notify(msg, icon),
+        save: async () => {
+          await gameStore.save(false);
+        },
+        navigate: (targetRouteId) => {
+          void mapStore.navigate(targetRouteId);
+        }
+      });
+      return;
+    }
     void mapStore.navigate(decision.routeId);
   }
 
@@ -539,7 +560,7 @@ export function useCroquisProductionAdapter(): CroquisProductionAdapter {
             }
             await battleStore._startBattle(targetPokemon, {
               locationId: routeId,
-              wasSearching: true,
+              wasSearching: false,
               minigame: null
             });
           },
@@ -714,8 +735,8 @@ export function useCroquisProductionAdapter(): CroquisProductionAdapter {
   function setCompanion(companion: AdventureCompanionId): void {
     activeCompanion.value = companion;
   }
-  function setSkin(_skin: PlayerSkinId): void {
-    // Production skin follows playerClass/gender
+  function setSkin(skin: PlayerSkinId): void {
+    debugSkinOverride.value = resolveSafePlayerSkinId(skin);
   }
   function setBadgeCount(_count: number): void {
     // Production badge count is strictly read-only from gameStore

@@ -7,7 +7,7 @@
  * 3. Per-Pokémon step accumulation: each Pokémon carries its own persistent `friendshipSteps`.
  * 4. Priority lead walking companion & cascading past fainted, eggs, or maxed members.
  * 5. Toast notification integration ('❤️').
- * 6. Breeding store reduceHatchTimers coordination (0 eggs vs eggs present).
+ * 6. Breeding store addWalkingSteps coordination (0 eggs vs eggs present).
  * 7. Dual-engine persistence parity across SQLite and PostgreSQL (describeWithDatabase).
  */
 
@@ -197,7 +197,7 @@ describeWithDatabase('Walking Friendship Canonical System Suite', (_engine, getD
     expect(notifications[0]!.msg).toContain('Eevee');
   });
 
-  it('integrates with breedingStore.reduceHatchTimers accumulating steps on companion even with 0 eggs', () => {
+  it('integrates with breedingStore.addWalkingSteps accumulating steps on companion even with 0 eggs', () => {
     const gameStore = useGameStore();
     const breedingStore = useBreedingStore();
     const notifStore = useNotificationStore();
@@ -213,13 +213,13 @@ describeWithDatabase('Walking Friendship Canonical System Suite', (_engine, getD
     expect(gengar.friendship).toBe(100);
     expect(gengar.friendshipSteps).toBe(126);
 
-    // Simulate a battle (gives 2 steps in reduceHatchTimers)
+    // Simulate walking 2 steps on the overworld map
     // 126 + 2 = 128 steps!
     // We mock Math.random to return 0.1 (< 0.5)
     const originalRandom = Math.random;
     try {
       Math.random = () => 0.1;
-      breedingStore.reduceHatchTimers('battle');
+      breedingStore.addWalkingSteps(2);
 
       // Friendship should increase by 2 (+1 base + 1 Soothe Bell)
       expect(gengar.friendship).toBe(102);
