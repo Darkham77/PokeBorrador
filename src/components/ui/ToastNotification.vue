@@ -7,12 +7,18 @@ import PvPChallengeToast from '@/components/social/PvPChallengeToast.vue';
 import { useAppRouteGate } from '@/composables/system/useAppRouteGate';
 import { useHudLayoutStore } from '@/stores/hudLayout';
 import { useLoadingStore } from '@/stores/loading';
+import { useModalStore } from '@/stores/modals';
 import { useUIStore } from '@/stores/ui';
 
 const uiStore = useUIStore();
 const hudLayout = useHudLayoutStore();
 const loadingStore = useLoadingStore();
+const modalStore = useModalStore();
 const { isLoginPage, isStandaloneDevPage } = useAppRouteGate();
+
+const isAnyModalOpen = computed(
+  () => uiStore.isAnyFullscreenModalOpen || modalStore.stack.some((m) => !m.closing)
+);
 
 const canShowToasts = computed(
   () =>
@@ -119,6 +125,7 @@ function onLeave(el: Element, done: () => void): void {
       class="toast-stack"
       :class="{
         'is-fullscreen-toast': uiStore.isAnyFullscreenModalOpen,
+        'is-modal-open': isAnyModalOpen,
         'is-hud-editable': hudLayout.isEditMode
       }"
       :style="hudLayout.getWidgetStyle('notifications')"
@@ -245,6 +252,19 @@ function onLeave(el: Element, done: () => void): void {
     align-items: flex-end;
     max-width: calc(100dvw - 40px);
     inset: 90px 20px auto auto;
+  }
+}
+
+@media (width <= 640px) {
+  .toast-stack {
+    align-items: stretch;
+    max-width: none;
+    inset: auto 12px 186px;
+
+    &.is-fullscreen-toast,
+    &.is-modal-open {
+      inset: auto 12px 12px;
+    }
   }
 }
 </style>

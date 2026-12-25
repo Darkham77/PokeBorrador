@@ -454,6 +454,7 @@ export const useQuestsStore = defineStore('quests', () => {
     stampState,
     quests,
     questDate,
+    todayKey,
     rerollsUsed,
     chestClaimed,
     isLoaded,

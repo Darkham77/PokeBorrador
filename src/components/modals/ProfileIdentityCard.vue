@@ -46,6 +46,16 @@ const emit = defineEmits<{
   (e: 'open-class-modal'): void;
   (e: 'faction-choice'): void;
 }>();
+const SYNTHETIC_LOCAL_EMAIL_SUFFIXES = ['@local', '@test.local'] as const;
+
+const displayEmail = computed(() => {
+  const raw = props.email;
+  if (!raw) return 'Sin email';
+  if (SYNTHETIC_LOCAL_EMAIL_SUFFIXES.some((suffix) => raw.endsWith(suffix))) {
+    return 'Cuenta local';
+  }
+  return raw;
+});
 </script>
 
 <template>
@@ -93,7 +103,7 @@ const emit = defineEmits<{
       <!-- Email -->
       <div class="detail-row">
         <span class="label">EMAIL:</span>
-        <span class="value email-val">{{ email }}</span>
+        <span class="value email-val">{{ displayEmail }}</span>
         <div class="row-spacer" />
       </div>
 

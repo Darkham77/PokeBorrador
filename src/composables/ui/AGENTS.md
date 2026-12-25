@@ -25,6 +25,7 @@ Frontend Developers / Systems Engineers.
 - `useStatHover.ts`: Module implementation.
 - `useVirtualPosition.ts`: Module implementation.
 - `useWindowListener.ts`: Module implementation.
+- [`useHorizontalScrollFade.ts`](./useHorizontalScrollFade.ts): IntersectionObserver composable driving horizontal edge-fade scroll affordances.
 - [`useSlotReorder.ts`](./useSlotReorder.ts): Module implementation.
 - [`useTooltipPosition.ts`](./useTooltipPosition.ts): Module implementation.
 

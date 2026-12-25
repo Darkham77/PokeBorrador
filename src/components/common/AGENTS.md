@@ -64,6 +64,7 @@ Frontend Developers / Systems Engineers.
 - [`AtmosphereLayer.styles.scss`](./AtmosphereLayer.styles.scss): Module implementation.
 - [`AtmosphereLayer.vue`](./AtmosphereLayer.vue): Module implementation.
 - [`AtmosphereLeavesOverlay.vue`](./AtmosphereLeavesOverlay.vue): Module implementation.
+- [`ModalLoadingSkeleton.vue`](./ModalLoadingSkeleton.vue): Accessible async modal loading skeleton placeholder with GSAP reduced-motion pulse.
 - [`BaseModal.vue`](./BaseModal.vue): Module implementation.
 - [`BaseModalFooter.vue`](./BaseModalFooter.vue): Module implementation.
 - [`BaseModalHeader.vue`](./BaseModalHeader.vue): Module implementation.

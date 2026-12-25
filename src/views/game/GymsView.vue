@@ -237,10 +237,10 @@ const handleBadgeLeave = (e: MouseEvent): void => {
 }
 
 .badge-list {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
   justify-content: center;
   gap: $spacing-md;
+  grid-template-columns: repeat(4, 40px);
 }
 
 .badge-item {

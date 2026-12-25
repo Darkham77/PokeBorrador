@@ -5,7 +5,9 @@ import {
   computeDaysBetweenGMT3,
   computeStreakMoneyGain,
   createDefaultDailyStampState,
+  formatDailyQuestDescription,
   generateDailyQuests,
+  getQuestTemplate,
   getRerollCost,
   rerollSingleQuest,
   resolveActionStreak,
@@ -96,5 +98,120 @@ describe('Expansion Plan 01 — Daily Quests & Stamps Engine', () => {
     });
     expect(afterWin[0]?.progress).toBe(1);
     expect(afterWin[1]?.progress).toBe(0);
+  });
+
+  it('formats featured daily quest type in Spanish and omits suffix when absent', () => {
+    const typedSlot = {
+      templateId: 'catch_typed_2' as const,
+      category: 'capture' as const,
+      progress: 0,
+      target: 2,
+      claimed: false,
+      targetType: 'water' as const
+    };
+    const formatted = formatDailyQuestDescription(typedSlot);
+    expect(formatted).toContain('(Tipo: Agua)');
+    expect(formatted).not.toContain('WATER');
+
+    const plainSlot = {
+      templateId: 'catch_pokemon_3' as const,
+      category: 'capture' as const,
+      progress: 0,
+      target: 3,
+      claimed: false
+    };
+    expect(formatDailyQuestDescription(plainSlot)).toBe(getQuestTemplate(plainSlot).description);
+  });
+
+  it('advances win_supereffective_3 only when isSuperEffective is true', () => {
+    const quests = [
+      {
+        templateId: 'win_supereffective_3' as const,
+        category: 'combat' as const,
+        progress: 0,
+        target: 3,
+        claimed: false
+      }
+    ];
+    const withoutSE = applyEventToQuests(quests, {
+      kind: 'BATTLE_ENDED',
+      result: 'win',
+      opponentType: 'wild',
+      isSuperEffective: false
+    });
+    expect(withoutSE[0]?.progress).toBe(0);
+
+    const withSE = applyEventToQuests(quests, {
+      kind: 'BATTLE_ENDED',
+      result: 'win',
+      opponentType: 'wild',
+      isSuperEffective: true
+    });
+    expect(withSE[0]?.progress).toBe(1);
+  });
+
+  it('ignores defeat BATTLE_ENDED, counts ITEM_BOUGHT across currencies, and ignores failed archaeology', () => {
+    const quests = [
+      {
+        templateId: 'win_battles_3' as const,
+        category: 'combat' as const,
+        progress: 0,
+        target: 3,
+        claimed: false
+      },
+      {
+        templateId: 'win_supereffective_3' as const,
+        category: 'combat' as const,
+        progress: 0,
+        target: 3,
+        claimed: false
+      },
+      {
+        templateId: 'buy_shop_items_3' as const,
+        category: 'activity' as const,
+        progress: 0,
+        target: 3,
+        claimed: false
+      },
+      {
+        templateId: 'play_archaeology_1' as const,
+        category: 'activity' as const,
+        progress: 0,
+        target: 1,
+        claimed: false
+      }
+    ];
+
+    const afterLoss = applyEventToQuests(quests, {
+      kind: 'BATTLE_ENDED',
+      result: 'loss',
+      opponentType: 'trainer',
+      isSuperEffective: true
+    });
+    expect(afterLoss[0]?.progress).toBe(0);
+    expect(afterLoss[1]?.progress).toBe(0);
+
+    const afterPurchases = applyEventToQuests(
+      applyEventToQuests(applyEventToQuests(afterLoss, { kind: 'ITEM_BOUGHT', qty: 1 }), {
+        kind: 'ITEM_BOUGHT',
+        qty: 1
+      }),
+      { kind: 'ITEM_BOUGHT', qty: 1 }
+    );
+    expect(afterPurchases[2]?.progress).toBe(3);
+
+    const afterArchFail = applyEventToQuests(afterPurchases, {
+      kind: 'MINIGAME_COMPLETED',
+      minigameId: 'archaeology',
+      success: false
+    });
+    expect(afterArchFail[3]?.progress).toBe(0);
+
+    const afterArchWin = applyEventToQuests(afterArchFail, {
+      kind: 'MINIGAME_COMPLETED',
+      minigameId: 'archaeology',
+      success: true
+    });
+    expect(afterArchWin[3]?.progress).toBe(1);
   });
 });

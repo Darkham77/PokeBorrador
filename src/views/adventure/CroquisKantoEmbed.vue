@@ -447,7 +447,11 @@ watch(
 );
 
 watch(
-  () => loadingStore.isBootComplete && questsStore.isLoaded,
+  () =>
+    (loadingStore.isBootComplete || loadingStore.isGateOpen) &&
+    questsStore.isLoaded &&
+    Boolean(authStore.currentUserId) &&
+    gameStore.state.starterChosen,
   (ready) => {
     if (!ready || hasCheckedDailyLoginThisMount) return;
     hasCheckedDailyLoginThisMount = true;

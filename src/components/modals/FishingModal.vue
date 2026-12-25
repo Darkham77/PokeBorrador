@@ -9,6 +9,7 @@ import {
   FISHING_DIFFICULTIES
 } from '@/components/modals/fishingGameHelper';
 import { MILLISECONDS_PER_SECOND } from '@/logic/constants/visuals';
+import { gameBus } from '@/logic/events/gameBus';
 import type { MinigameDifficulty } from '@/types/battle/battle';
 import type { Pokemon } from '@/types/pokemon/pokemon';
 
@@ -243,6 +244,7 @@ const finishGame = (success: boolean): void => {
   activeTweens.clear();
   activePositions.value = [];
 
+  gameBus.emit('MINIGAME_COMPLETED', { minigameId: 'fishing', success });
   if (success) {
     emit('win', difficulty.value);
   } else {

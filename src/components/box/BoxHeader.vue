@@ -32,7 +32,7 @@ onMounted(() => {
       <!-- Izquierda: Títulos apilados -->
       <div class="header-left">
         <h1 class="header-main-title"><PVIcon name="potion" :size="16" /> CENTRO POKÉMON</h1>
-        <h2 class="header-sub-title">SISTEMA DE ALMACENAMIENTO — RED LAN</h2>
+        <h2 class="header-sub-title">SISTEMA DE ALMACENAMIENTO - RED LAN</h2>
       </div>
 
       <!-- Derecha: Info Integrada y Acciones -->

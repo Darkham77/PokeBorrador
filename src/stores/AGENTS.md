@@ -60,6 +60,7 @@ State Architects / Frontend Developers.
   - Calling `reduceHatchTimers(steps)` in `src/stores/breeding.ts` MUST process party walking friendship accumulation via `processWalkingFriendshipStepAccumulation(gameStore.state.team, steps)` **prior** to checking the active egg count.
   - Walking friendship steps accumulate on team members even when 0 eggs are currently incubating.
   - Any completed 128-step cycle that increments a Pokémon's friendship immediately schedules persistence via `gameStore.scheduleSave()` and emits a UI notification toast (`uiStore.notify`) with `'❤️'`.
+- **Daily Quests & Login Stamp Event Wiring (`quests.ts`, `resolution.ts`, `battleCatchProcessor.ts`, `shop.ts`)**: `useQuestsStore()` MUST expose `todayKey` in its returned object so `maybeAutoOpenDailyLoginModal` evaluates the active GMT-3 day key accurately once `loadingStore.isBootComplete || loadingStore.isGateOpen`. Gameplay event producers MUST emit canonical `gameBus` payloads: `BATTLE_ENDED` captures `preVacationEnemyId` before `handleCombatantVacation(...)`, tracks `hadPlayerSuperEffectiveHit` when `-supereffective` hits `'enemy'`, and emits for both `'win'` and `'loss'`; `POKEMON_CAUGHT` includes both `type` and `type2`; `ITEM_BOUGHT` covers `'money' | 'bc' | 'war'` across all shop actions (`buyItem`, `buyItemBC`, `buyItemWar`, `buyBlackMarketItem`); `MINIGAME_COMPLETED` emits on both success and failure (`FishingModal.vue`, `ArchaeologyModal.vue`).
 
 ## Key Files
 

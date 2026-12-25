@@ -8,10 +8,20 @@ import {
   DAILY_CHEST_REWARD_MONEY,
   MAX_DAILY_REROLLS
 } from '@/data/quests/dailyLoginData';
-import { getQuestTemplate, getRerollCost } from '@/logic/quests/dailyQuestsEngine';
+import {
+  formatDailyQuestDescription,
+  getQuestTemplate,
+  getRerollCost
+} from '@/logic/quests/dailyQuestsEngine';
 import { useModalStore } from '@/stores/modals';
 import { useQuestsStore } from '@/stores/quests';
-import type { DailyQuestSlot } from '@/types/quests/dailyQuests';
+import type { DailyQuestCategory, DailyQuestSlot } from '@/types/quests/dailyQuests';
+
+const QUEST_CATEGORY_LABELS: Readonly<Record<DailyQuestCategory, string>> = {
+  combat: 'COMBATE',
+  capture: 'CAPTURA',
+  activity: 'ACTIVIDAD'
+};
 
 const questsStore = useQuestsStore();
 const modalStore = useModalStore();
@@ -43,11 +53,7 @@ const getQuestTitle = (slot: DailyQuestSlot): string => {
 };
 
 const getQuestDesc = (slot: DailyQuestSlot): string => {
-  const tpl = getQuestTemplate(slot);
-  if (slot.targetType) {
-    return `${tpl.description} (Tipo: ${slot.targetType.toUpperCase()})`;
-  }
-  return tpl.description;
+  return formatDailyQuestDescription(slot);
 };
 
 const getQuestRewardText = (slot: DailyQuestSlot): string => {
@@ -95,7 +101,7 @@ onMounted(() => {
         }"
       >
         <div class="quest-header">
-          <span class="quest-category">{{ slot.category.toUpperCase() }}</span>
+          <span class="quest-category">{{ QUEST_CATEGORY_LABELS[slot.category] }}</span>
           <span class="quest-reward">{{ getQuestRewardText(slot) }}</span>
         </div>
         <div class="quest-title">{{ getQuestTitle(slot) }}</div>

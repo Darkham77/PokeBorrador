@@ -239,6 +239,16 @@ async function processCatchSuccess(
     options.ctx?.activeBattle.value?._initialEnemy;
   const capturedPoke = cleanCapturedPokemonForStorage(enemy, initialEnemy, ballId);
 
+  const caughtTypes = capturedPoke.type2
+    ? [capturedPoke.type, capturedPoke.type2]
+    : [capturedPoke.type];
+  gameBus.emit('POKEMON_CAUGHT', {
+    speciesId: capturedPoke.id,
+    level: capturedPoke.level,
+    types: caughtTypes,
+    isShiny: Boolean(capturedPoke.isShiny)
+  });
+
   if (options.fsm) {
     await options.fsm.transition('ACTIVE_BATTLE', 'ADD_TO_STORAGE');
   }

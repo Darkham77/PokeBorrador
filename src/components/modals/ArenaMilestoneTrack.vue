@@ -44,6 +44,14 @@ onMounted(() => {
   animateList();
 });
 
+const getItemDisplayName = (itemId: ItemId): string => {
+  const item = getItemById(itemId);
+  if (!item.name) {
+    throw new Error(`Missing display name for item ID: ${itemId}`);
+  }
+  return item.name;
+};
+
 const getItemDesc = (itemId: ItemId): string => {
   const item = getItemById(itemId);
   return item.desc || 'Recompensa de la Arena de Batalla.';
@@ -202,7 +210,7 @@ function handlePillLeave(e: MouseEvent): void {
             <PVTooltip
               v-for="[name, qty] in Object.entries(m.rewards)"
               :key="name"
-              :title="name.toUpperCase()"
+              :title="getItemDisplayName(requireItemId(name)).toUpperCase()"
               :description="getItemDesc(requireItemId(name))"
               position="top"
             >
@@ -214,11 +222,11 @@ function handlePillLeave(e: MouseEvent): void {
                 <img
                   :src="getItemSpriteUrl(requireItemId(name))"
                   class="pixel-art pill-sprite"
-                  :alt="name"
+                  :alt="getItemDisplayName(requireItemId(name))"
                   width="32"
                   height="32"
                 />
-                {{ name }} <span class="qty">x{{ qty }}</span>
+                {{ getItemDisplayName(requireItemId(name)) }} <span class="qty">x{{ qty }}</span>
               </span>
             </PVTooltip>
           </div>

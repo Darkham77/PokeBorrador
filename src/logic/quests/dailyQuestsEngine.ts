@@ -1,4 +1,4 @@
-import type { PokemonType } from '@/data/battle/types';
+import { translateType, type PokemonType } from '@/data/battle/types';
 import {
   ACTION_STREAK_TABLE,
   DAILY_QUEST_POOL,
@@ -36,6 +36,14 @@ export interface QuestProgressEvent {
   readonly qty?: number;
   readonly minigameId?: string;
   readonly success?: boolean;
+}
+
+export function formatDailyQuestDescription(slot: DailyQuestSlot): string {
+  const tpl = getQuestTemplate(slot);
+  if (slot.targetType) {
+    return `${tpl.description} (Tipo: ${translateType(slot.targetType)})`;
+  }
+  return tpl.description;
 }
 
 export function createDefaultDailyStampState(): DailyStampState {

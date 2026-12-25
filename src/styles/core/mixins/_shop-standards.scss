@@ -61,13 +61,11 @@
     border-right: none;
     border-bottom: 1px solid $border-color;
     overflow: auto hidden;
+    scroll-padding-inline: 2.25rem;
+    scroll-snap-type: inline proximity;
+    scrollbar-width: thin;
     -webkit-overflow-scrolling: touch;
-    scrollbar-width: none;
     flex-shrink: 0; // Prevent sidebar from being squeezed
-    -ms-overflow-style: none;
-    &::-webkit-scrollbar {
-      display: none;
-    }
   }
 }
 
@@ -98,6 +96,7 @@
     min-width: 70px;
     padding: 8px 12px;
     flex-shrink: 0;
+    scroll-snap-align: start;
   }
 
   &:hover:not(.active) {

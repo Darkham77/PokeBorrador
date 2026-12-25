@@ -13,7 +13,7 @@ import type { ItemId } from '../../src/data/inventory/items.ts';
 
 const SEPARATOR_WIDTH = 70;
 
-const TEST_INVENTORY: Partial<Record<ItemId, number>> = {
+export const TEST_INVENTORY: Partial<Record<ItemId, number>> = {
   potion: 99,
   superpotion: 99,
   hyperpotion: 99,

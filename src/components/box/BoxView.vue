@@ -403,6 +403,7 @@ onUnmounted(() => {
                 <button
                   id="box-view-release-trigger-btn"
                   class="release-trigger-btn"
+                  :disabled="(processedBoxList || []).length === 0 && !boxStore.boxReleaseMode"
                   @click.stop="toggleReleaseMode"
                 >
                   <PVIcon name="bolt" :size="16" /> LIBERAR POKÉMON
@@ -774,5 +775,10 @@ onUnmounted(() => {
 
 .release-trigger-btn {
   @include btn-vicio('secondary', 'sm');
+
+  &:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
 }
 </style>

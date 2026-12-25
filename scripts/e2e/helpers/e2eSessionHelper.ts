@@ -377,6 +377,10 @@ export async function loginTestUser(
 
   if (needsStarter) {
     await awaitStarterSelectReady(page);
+    await page
+      .locator('#pv-loading-overlay')
+      .waitFor({ state: 'hidden', timeout: MAX_PER_ACTION_TIMEOUT_MS })
+      .catch(() => {});
     const starterCard = page.locator('[id^="starter-card-"]').first();
     await starterCard.waitFor({ state: 'visible', timeout: MAX_PER_ACTION_TIMEOUT_MS });
     await starterCard.click({ timeout: MAX_PER_ACTION_TIMEOUT_MS });

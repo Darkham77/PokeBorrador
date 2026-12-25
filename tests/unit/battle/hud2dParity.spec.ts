@@ -3,8 +3,11 @@ import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 
 import type { MapRouteId } from '@/data/world/map-assets';
 import { resolveKantoNodeMarker } from '@/logic/adventure/kantoMapMarkers';
+import type { SBCtx } from '@/logic/battle/showdownBridgeCtx';
+import { handleFeedbackEvent } from '@/logic/battle/showdownBridgeFeedback';
 import { maybeAutoOpenDailyLoginModal } from '@/logic/quests/dailyLoginAutoPrompt';
 import { useGameStore } from '@/stores/game';
+import { useQuestsStore } from '@/stores/quests';
 import { useWarStore } from '@/stores/war';
 
 const SAMPLE_MAPS: readonly MapRouteId[] = ['route1', 'route2', 'route3'];
@@ -156,5 +159,54 @@ describe('maybeAutoOpenDailyLoginModal', () => {
       })
     ).toBe(false);
     expect(openModal).toHaveBeenCalledTimes(2);
+  });
+
+  it('exposes todayKey and canClaimDailyStamp from useQuestsStore for boot auto-prompt', () => {
+    setActivePinia(createPinia());
+    const questsStore = useQuestsStore();
+    expect(questsStore.todayKey).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    expect(questsStore.canClaimDailyStamp).toBe(true);
+
+    const openModal = vi.fn();
+    expect(
+      maybeAutoOpenDailyLoginModal({
+        userId: 'user-a',
+        isLoaded: true,
+        canClaimDailyStamp: questsStore.canClaimDailyStamp,
+        todayKey: questsStore.todayKey,
+        openModal
+      })
+    ).toBe(true);
+    expect(openModal).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('handleFeedbackEvent supereffective tracking', () => {
+  it('sets hadPlayerSuperEffectiveHit only when enemy receives -supereffective', () => {
+    const activeBattle: { value: { hadPlayerSuperEffectiveHit?: boolean } } = { value: {} };
+    const addLog = vi.fn();
+    const baseCtx: SBCtx = {
+      store: { activeBattle, addLog } as unknown as SBCtx['store'],
+      type: '-supereffective',
+      parts: ['', '-supereffective', 'p1a: Pikachu'],
+      line: '|-supereffective|p1a: Pikachu',
+      p: null,
+      e: null,
+      getSide: () => 'player',
+      getPoke: () => null
+    };
+
+    expect(handleFeedbackEvent(baseCtx)).toBe(true);
+    expect(activeBattle.value.hadPlayerSuperEffectiveHit).toBeUndefined();
+
+    const enemyCtx: SBCtx = {
+      ...baseCtx,
+      parts: ['', '-supereffective', 'p2a: Bulbasaur'],
+      line: '|-supereffective|p2a: Bulbasaur',
+      getSide: () => 'enemy'
+    };
+    expect(handleFeedbackEvent(enemyCtx)).toBe(true);
+    expect(activeBattle.value.hadPlayerSuperEffectiveHit).toBe(true);
+    expect(addLog).toHaveBeenCalledTimes(2);
   });
 });

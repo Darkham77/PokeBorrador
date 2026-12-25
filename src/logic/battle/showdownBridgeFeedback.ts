@@ -12,9 +12,14 @@ function handleCombatResultFeedback(ctx: SBCtx): boolean {
       );
       return true;
     }
-    case '-supereffective':
+    case '-supereffective': {
+      const targetSide = ctx.getSide(parts[2] || '');
+      if (targetSide === 'enemy' && store.activeBattle.value) {
+        store.activeBattle.value.hadPlayerSuperEffectiveHit = true;
+      }
       store.addLog('¡Es súper efectivo!', 'log-info', '🔥');
       return true;
+    }
     case '-resisted':
       store.addLog('No es muy efectivo...', 'log-info', '💧');
       return true;

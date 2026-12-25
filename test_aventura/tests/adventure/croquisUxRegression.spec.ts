@@ -20,6 +20,8 @@ import AdventureWorldCanvas from '../../components/adventure/AdventureWorldCanva
 import { DEFAULT_PLAYER_SKIN_ID } from '../../data/adventure/playerSkins.ts';
 import { ORBIT_BUTTONS_MIN_ZOOM } from '../../logic/adventure/hudOrbitPosition.ts';
 import { buildWorldNavigationGrid } from '../../logic/adventure/worldNavigationGrid.ts';
+import { generateContinentMap } from '../../logic/map/continentGenerator.ts';
+import { useRegionalContinentStudioStore } from '../../stores/continentStudioStore.ts';
 import type {
   AdventureAdjacentButtonInfo,
   AdventureWorldGraph,
@@ -238,5 +240,80 @@ describe('Croquis Kanto UX Regression Suite', () => {
     expect(wrapper.find('.pokedex-orbit-nav').exists()).toBe(true);
 
     wrapper.unmount();
+  });
+
+  it('emits prewarm-ready when continentMap arrives asynchronously after mount (R3)', async () => {
+    const store = useRegionalContinentStudioStore();
+    store.continentMap = null;
+    store.officialRasterImageUrl = null;
+
+    const wrapper = mountCanvas();
+    expect(wrapper.emitted('prewarm-ready')).toBeUndefined();
+
+    store.continentMap = generateContinentMap({ width: 32, height: 32, seed: 7 });
+    await nextTick();
+    await new Promise<void>((resolve) => {
+      if (typeof globalThis.requestAnimationFrame === 'function') {
+        globalThis.requestAnimationFrame(() => resolve());
+      } else {
+        resolve();
+      }
+    });
+    await nextTick();
+
+    expect(wrapper.emitted('prewarm-ready')).toBeTruthy();
+    wrapper.unmount();
+  });
+
+  it('re-centers camera on parked player when viewport resizes from desktop to mobile (B6)', async () => {
+    const roState: { callback: (() => void) | null } = { callback: null };
+    const originalResizeObserver = globalThis.ResizeObserver;
+    class MockResizeObserver {
+      constructor(cb: () => void) {
+        roState.callback = cb;
+      }
+      observe(): void {}
+      unobserve(): void {}
+      disconnect(): void {}
+    }
+    globalThis.ResizeObserver = MockResizeObserver as unknown as typeof ResizeObserver;
+
+    let mockWidth = 1280;
+    let mockHeight = 720;
+    const wrapper = mountCanvas('pallet', 1000, 1000);
+    const viewportEl = wrapper.find('#map-viewport').element as HTMLElement;
+    viewportEl.getBoundingClientRect = () => ({
+      x: 0,
+      y: 0,
+      left: 0,
+      top: 0,
+      width: mockWidth,
+      height: mockHeight,
+      right: mockWidth,
+      bottom: mockHeight,
+      toJSON: () => ({})
+    });
+
+    try {
+      roState.callback?.();
+      await nextTick();
+
+      mockWidth = 390;
+      mockHeight = 844;
+      roState.callback?.();
+      await nextTick();
+
+      const cameraEvents = wrapper.emitted('camera-change') as
+        | Array<[{ panX: number; panY: number; zoom: number; viewportWidth: number }]>
+        | undefined;
+      const latest = cameraEvents?.[cameraEvents.length - 1]?.[0];
+      expect(latest?.viewportWidth).toBe(390);
+      const playerScreenX = latest ? 1000 * latest.zoom + latest.panX : -1;
+      expect(playerScreenX).toBeGreaterThanOrEqual(390 * 0.2);
+      expect(playerScreenX).toBeLessThanOrEqual(390 * 0.8);
+    } finally {
+      wrapper.unmount();
+      globalThis.ResizeObserver = originalResizeObserver;
+    }
   });
 });

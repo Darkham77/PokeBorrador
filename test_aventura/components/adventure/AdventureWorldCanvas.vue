@@ -557,6 +557,23 @@ function startBootPrewarmOnce(): void {
   }
 }
 
+function ensureBootPrewarmScheduled(): void {
+  if (hasEmittedPrewarmReady || bootPrewarmActive || !isViewActive || !store.continentMap) {
+    return;
+  }
+  const rasterUrl = store.officialRasterImageUrl;
+  if (!rasterUrl || officialRasterLoader.getImage(rasterUrl)) {
+    startBootPrewarmOnce();
+    return;
+  }
+  if (!bootPrewarmRasterWaitTween) {
+    bootPrewarmRasterWaitTween = gsap.delayedCall(BOOT_PREWARM_RASTER_WAIT_SEC, () => {
+      bootPrewarmRasterWaitTween = null;
+      startBootPrewarmOnce();
+    });
+  }
+}
+
 const officialRasterLoader = createOfficialRasterImageLoader(() => {
   if (isViewActive && store.continentMap) {
     syncFullMapIntoChunkEngine();
@@ -1443,6 +1460,7 @@ watch(
 
 watch([() => store.fullRenderVersion, () => store.continentMap], () => {
   syncFullMapIntoChunkEngine();
+  ensureBootPrewarmScheduled();
 });
 
 watch(
@@ -1499,13 +1517,26 @@ onMounted(() => {
   emitCameraSnapshot();
   if (typeof globalThis.ResizeObserver === 'function' && viewportRef.value) {
     viewportResizeObserver = new globalThis.ResizeObserver(() => {
+      const prevW = viewportWidth.value;
+      const prevH = viewportHeight.value;
       measureViewportSize();
+      if (
+        (viewportWidth.value !== prevW || viewportHeight.value !== prevH) &&
+        viewportWidth.value > 0 &&
+        viewportHeight.value > 0 &&
+        props.isParked &&
+        !props.isMoving &&
+        !props.isHunting
+      ) {
+        centerCameraOn(props.playerPixelX, props.playerPixelY, false, zoom.value);
+      }
       emitCameraSnapshot();
       scheduleViewportComposite();
     });
     viewportResizeObserver.observe(viewportRef.value);
   }
   syncFullMapIntoChunkEngine();
+  ensureBootPrewarmScheduled();
 });
 
 onActivated(() => {
@@ -1516,14 +1547,7 @@ onActivated(() => {
   measureViewportSize();
   officialRasterLoader.loadUrl(store.officialRasterImageUrl);
   syncFullMapIntoChunkEngine();
-  if (!store.officialRasterImageUrl) {
-    startBootPrewarmOnce();
-  } else if (!hasEmittedPrewarmReady) {
-    bootPrewarmRasterWaitTween = gsap.delayedCall(BOOT_PREWARM_RASTER_WAIT_SEC, () => {
-      bootPrewarmRasterWaitTween = null;
-      startBootPrewarmOnce();
-    });
-  }
+  ensureBootPrewarmScheduled();
 });
 
 onDeactivated(() => {

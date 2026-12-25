@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { computed, watch } from 'vue';
+import { computed, useTemplateRef, watch } from 'vue';
 
+import { useHorizontalScrollFade } from '@/composables/ui/useHorizontalScrollFade';
 import { CATEGORY_LABELS } from '@/data/inventory/items';
 import type { BagMainTab } from '@/types/inventory/items';
 
@@ -71,10 +72,20 @@ const SIDEBAR_BORDER_COLOR_MIX_PERCENT = 15;
 const sidebarBorderColor = computed(() => {
   return `color-mix(in srgb, ${props.accentColor} ${SIDEBAR_BORDER_COLOR_MIX_PERCENT}%, transparent)`;
 });
+
+const sidebarRef = useTemplateRef<HTMLElement>('sidebarRef');
+const { hasMoreStart, hasMoreEnd } = useHorizontalScrollFade(
+  sidebarRef,
+  () => categories.value.length
+);
 </script>
 
 <template>
-  <aside class="unified-sidebar custom-scrollbar">
+  <aside
+    ref="sidebarRef"
+    class="unified-sidebar custom-scrollbar"
+    :class="{ 'has-fade-start': hasMoreStart, 'has-fade-end': hasMoreEnd }"
+  >
     <button
       v-for="cat in categories"
       id="unified-sidebar-btn-1"
@@ -100,6 +111,26 @@ const sidebarBorderColor = computed(() => {
   @include shop-sidebar(v-bind('sidebarBorderColor'));
 
   scrollbar-width: thin;
+
+  @include responsive(950px) {
+    &.has-fade-end:not(.has-fade-start) {
+      mask: Linear-Gradient(to right, black calc(100% - 2.25rem), transparent 100%);
+    }
+
+    &.has-fade-start:not(.has-fade-end) {
+      mask: Linear-Gradient(to right, transparent 0%, black 2.25rem);
+    }
+
+    &.has-fade-start.has-fade-end {
+      mask: Linear-Gradient(
+        to right,
+        transparent 0%,
+        black 2.25rem,
+        black calc(100% - 2.25rem),
+        transparent 100%
+      );
+    }
+  }
 }
 
 .cat-btn {

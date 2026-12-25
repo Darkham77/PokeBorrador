@@ -316,8 +316,19 @@ const hudViewportBounds = computed<HudViewportBounds | null>(() => {
   };
 });
 
+let lastCameraViewportWidth = 0;
+
 function handleCameraChange(state: HudCameraState): void {
   liveCameraState.value = state;
+  if (state.viewportWidth <= 0) return;
+  const crossedMobileBreakpoint =
+    lastCameraViewportWidth > 0 &&
+    lastCameraViewportWidth < MOBILE_VIEWPORT_WIDTH_PX !==
+      state.viewportWidth < MOBILE_VIEWPORT_WIDTH_PX;
+  lastCameraViewportWidth = state.viewportWidth;
+  if (crossedMobileBreakpoint && isParked.value && !isMoving.value && !isHunting.value) {
+    enterParkedMode(false);
+  }
 }
 
 const plannedRoutes = ref<AdventurePlannedRoute[]>([]);

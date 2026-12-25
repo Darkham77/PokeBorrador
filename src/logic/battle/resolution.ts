@@ -1,4 +1,4 @@
-import { gameBus } from '@/logic/events/gameBus';
+import { gameBus, type BattleOpponentKind } from '@/logic/events/gameBus';
 import { gsapSleep } from '@/logic/utils/gsapHelpers';
 import { useUIStore } from '@/stores/ui';
 import type { BattleSide, BattleOutcomeFlags } from '@/types/battle/battle';
@@ -212,6 +212,14 @@ async function finalizeBattleFlow(
   }
 }
 
+function resolveBattleOpponentKind(active: ActiveBattleInstance): BattleOpponentKind {
+  if (active.isGym) return 'gym';
+  if (active.isGuardian) return 'war_defender';
+  if (active.isPvP) return 'pvp';
+  if (active.isTrainer || active.isRival || active.trainerName) return 'trainer';
+  return 'wild';
+}
+
 /**
  * Terminates the battle and processes results.
  */
@@ -233,6 +241,7 @@ export async function terminateBattle(
   TERMINATING_BATTLES.add(active);
   try {
     const { win, isSingle } = await recordPreTerminationState(ctx, active, { win: winParam, fled });
+    const preVacationEnemyId = active.enemy?.id ?? active._initialEnemy?.id;
 
     // 1. Salida y vaciado de asientos
     const vacated = await handleCombatantVacation(ctx, active, { win, fled });
@@ -251,6 +260,15 @@ export async function terminateBattle(
     }
 
     if (!win && !fled) {
+      if (preVacationEnemyId) {
+        gameBus.emit('BATTLE_ENDED', {
+          result: 'loss',
+          opponentType: resolveBattleOpponentKind(active),
+          enemySpecies: preVacationEnemyId,
+          isSuperEffective: Boolean(active.hadPlayerSuperEffectiveHit),
+          moneyAwarded: 0
+        });
+      }
       await handleBattleDefeatFlow(ctx, active);
       return;
     }
@@ -258,6 +276,16 @@ export async function terminateBattle(
     if (fled) {
       await handleBattleFleeFlow(ctx, active, isSingle);
       return;
+    }
+
+    if (win && preVacationEnemyId) {
+      gameBus.emit('BATTLE_ENDED', {
+        result: 'win',
+        opponentType: resolveBattleOpponentKind(active),
+        enemySpecies: preVacationEnemyId,
+        isSuperEffective: Boolean(active.hadPlayerSuperEffectiveHit),
+        moneyAwarded: 0
+      });
     }
 
     await ctx.gs.save(false);

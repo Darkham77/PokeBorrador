@@ -8,11 +8,32 @@
   margin-left: 0;
   overflow-x: auto;
   flex: 1;
+  scroll-padding-inline: 2.25rem;
+  scroll-snap-type: inline proximity;
+  scrollbar-width: thin;
   -webkit-overflow-scrolling: touch;
+
+  &.has-fade-end:not(.has-fade-start) {
+    mask: Linear-Gradient(to right, black calc(100% - 2.25rem), transparent 100%);
+  }
+
+  &.has-fade-start:not(.has-fade-end) {
+    mask: Linear-Gradient(to right, transparent 0%, black 2.25rem);
+  }
+
+  &.has-fade-start.has-fade-end {
+    mask: Linear-Gradient(
+      to right,
+      transparent 0%,
+      black 2.25rem,
+      black calc(100% - 2.25rem),
+      transparent 100%
+    );
+  }
 
   @media (width <= 600px) {
     gap: $spacing-sm;
-    padding-right: 40px;
+    padding-inline-end: 24px;
   }
 }
 
@@ -32,6 +53,7 @@
   cursor: pointer;
   white-space: nowrap;
   flex-shrink: 0;
+  scroll-snap-align: start;
   letter-spacing: 1px;
 
   .icon {

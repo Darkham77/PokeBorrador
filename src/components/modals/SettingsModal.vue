@@ -612,7 +612,8 @@ const formatKeyLabel = (key: string): string => {
   color: var(--white);
   font-size: var(--font-12);
   font-weight: $font-weight-bold;
-  margin-bottom: 10px;
+  line-height: 1.45;
+  margin-bottom: 12px;
 }
 
 .zoom-value {

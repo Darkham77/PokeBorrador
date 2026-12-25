@@ -85,14 +85,14 @@ onMounted(() => {
       <div class="daycare-header-hint">
         <PVIcon name="psychic" :size="16" class="hint-icon" />
         <p>
-          Deposita dos Pokémon compatibles para conseguir huevos (máx. 1 huevo listo por ciclo).
-          Brazales Recios clavan 1 stat al 100% y Piedra Eterna clava la naturaleza — ambos se
+          Depositá dos Pokémon compatibles para conseguir huevos (máx. 1 huevo listo por ciclo).
+          Brazales Recios clavan 1 stat al 100% y Piedra Eterna clava la naturaleza - ambos se
           consumen al generar el huevo.
         </p>
         <button
           id="daycare-planner-toggle-btn"
           type="button"
-          class="daycare-help-toggle-btn"
+          class="daycare-help-toggle"
           @click="showPlannerPanel = !showPlannerPanel"
         >
           <PVIcon name="target" :size="16" />

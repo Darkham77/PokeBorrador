@@ -2,6 +2,8 @@
 import { gsap } from 'gsap';
 import { ref, onMounted, onUnmounted, computed } from 'vue';
 
+import { gameBus } from '@/logic/events/gameBus';
+
 const DIG_TILE_SCALE_IN = 0.9;
 const DIG_TILE_ENTRY_DURATION_SEC = 0.15;
 const DIG_FOSSIL_COUNTER_SCALE = 1.2;
@@ -211,6 +213,7 @@ function win(): void {
   }
 
   scheduleGameplayDelay(OUTCOME_CLOSE_DELAY_SEC, () => {
+    gameBus.emit('MINIGAME_COMPLETED', { minigameId: 'archaeology', success: true });
     emit('win', difficulty.value);
     emit('close');
   });
@@ -232,6 +235,7 @@ function fail(): void {
   }
 
   scheduleGameplayDelay(OUTCOME_CLOSE_DELAY_SEC, () => {
+    gameBus.emit('MINIGAME_COMPLETED', { minigameId: 'archaeology', success: false });
     emit('fail');
     emit('close');
   });

@@ -250,6 +250,7 @@ export interface BattleState {
   lastDamage?: number;
   enemyUsedItem?: boolean;
   playerUsedItem?: boolean;
+  hadPlayerSuperEffectiveHit?: boolean;
   enemyInventory?: Inventory;
   enemyMoney?: number;
   enemyMaxLevel?: number;

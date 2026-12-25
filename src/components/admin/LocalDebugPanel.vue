@@ -98,6 +98,7 @@ useWindowListener(GAME_UI_EVENTS.BATTLE_ENTERING, closeForBattleEntry);
       id="debug-trigger-btn"
       class="trigger-btn"
       :class="{ active: isOpen }"
+      aria-label="Abrir panel de herramientas debug"
       @click.stop="isOpen = true"
     >
       <PVIcon name="settings" :size="16" />
@@ -454,6 +455,18 @@ useWindowListener(GAME_UI_EVENTS.BATTLE_ENTERING, closeForBattleEntry);
   &:hover {
     transform: Translatey(-2px) Scale(1.05);
     box-shadow: var(--shadow-card);
+  }
+
+  @media (width <= 640px) {
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    border-radius: 50%;
+
+    .label {
+      display: none;
+    }
   }
 }
 

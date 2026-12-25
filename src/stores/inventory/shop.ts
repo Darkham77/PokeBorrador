@@ -22,6 +22,7 @@ import {
   BATTLE_COIN_TO_MONEY_RATE
 } from '@/logic/constants/gameplay.ts';
 import { calculateTotalHealCost } from '@/logic/economy/economyFormulas';
+import { gameBus } from '@/logic/events/gameBus';
 import { makePokemon } from '@/logic/pokemon/pokemonFactory';
 import { hashString, mulberry32 } from '@/logic/utils/math';
 import { getGMT3Date } from '@/logic/utils/timeUtils';
@@ -117,6 +118,12 @@ export const useShopStore = defineStore('shop', () => {
 
     uiStore.notify(`¡Compraste x${qty} ${item.name}!`, item.icon);
     uiStore.notify(`Gastaste ₽${total.toLocaleString()}`, '💸');
+    gameBus.emit('ITEM_BOUGHT', {
+      itemId: item.id,
+      qty,
+      totalCost: total,
+      currency: 'money'
+    });
     gameStore.scheduleSave();
   }
 
@@ -146,6 +153,12 @@ export const useShopStore = defineStore('shop', () => {
 
     uiStore.notify(`¡Compraste ${item.name}!`, '🏅');
     uiStore.notify(`Gastaste ${bcPrice} BC`, '🪙');
+    gameBus.emit('ITEM_BOUGHT', {
+      itemId: item.id,
+      qty: 1,
+      totalCost: bcPrice,
+      currency: 'bc'
+    });
     gameStore.scheduleSave();
   }
 
@@ -205,6 +218,12 @@ export const useShopStore = defineStore('shop', () => {
 
     uiStore.notify(`¡Compraste ${item.name}!`, '⚔️');
     uiStore.notify(`Gastaste ${warPrice} Monedas de Guerra`, '⚡');
+    gameBus.emit('ITEM_BOUGHT', {
+      itemId: item.id,
+      qty: 1,
+      totalCost: warPrice,
+      currency: 'war'
+    });
     gameStore.scheduleSave();
   }
 
@@ -321,6 +340,12 @@ export const useShopStore = defineStore('shop', () => {
     gameStore.state.inventory[item.id] = (gameStore.state.inventory[item.id] || 0) + 1;
 
     useUIStore().notify(`¡Compraste ${item.name} en el Mercado Negro! 🚀`, '💰');
+    gameBus.emit('ITEM_BOUGHT', {
+      itemId: item.id,
+      qty: 1,
+      totalCost: priceInMoney,
+      currency: 'money'
+    });
     gameStore.scheduleSave();
   }
 

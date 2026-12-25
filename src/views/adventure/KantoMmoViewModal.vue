@@ -10,12 +10,34 @@
 import { computed } from 'vue';
 
 import BaseModal from '@/components/common/BaseModal.vue';
+import ModalLoadingSkeleton from '@/components/common/ModalLoadingSkeleton.vue';
 import { defineResilientAsyncComponent } from '@/logic/utils/resilientComponent';
 
-const HomeView = defineResilientAsyncComponent(() => import('@/views/game/HomeView.vue'));
-const BoxView = defineResilientAsyncComponent(() => import('@/components/box/BoxView.vue'));
-const PokedexView = defineResilientAsyncComponent(() => import('@/views/pokemon/PokedexView.vue'));
-const GymsView = defineResilientAsyncComponent(() => import('@/views/game/GymsView.vue'));
+const MODAL_LOADING_OPTIONS = {
+  loadingComponent: ModalLoadingSkeleton,
+  delay: 80
+} as const;
+
+const HomeView = defineResilientAsyncComponent(
+  () => import('@/views/game/HomeView.vue'),
+  3,
+  MODAL_LOADING_OPTIONS
+);
+const BoxView = defineResilientAsyncComponent(
+  () => import('@/components/box/BoxView.vue'),
+  3,
+  MODAL_LOADING_OPTIONS
+);
+const PokedexView = defineResilientAsyncComponent(
+  () => import('@/views/pokemon/PokedexView.vue'),
+  3,
+  MODAL_LOADING_OPTIONS
+);
+const GymsView = defineResilientAsyncComponent(
+  () => import('@/views/game/GymsView.vue'),
+  3,
+  MODAL_LOADING_OPTIONS
+);
 
 export type MmoHostedViewId = 'home' | 'box' | 'pokedex' | 'gyms';
 

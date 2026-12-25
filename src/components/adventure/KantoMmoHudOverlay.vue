@@ -23,7 +23,7 @@ import { getMapLocationById } from '@/data/world/maps';
 import { canCompleteKantoQuest } from '@/logic/adventure/kantoQuestEngine';
 import { activeKantoQuestToast, clearKantoQuestToast } from '@/logic/adventure/kantoQuestEvents';
 import type { Event as GameEvent } from '@/logic/events/eventEngine';
-import { getQuestTemplate } from '@/logic/quests/dailyQuestsEngine';
+import { formatDailyQuestDescription, getQuestTemplate } from '@/logic/quests/dailyQuestsEngine';
 import { ASSET_TYPES, getAssetUrl } from '@/logic/services/assetService';
 import { getDayCycle, type DayPhase } from '@/logic/utils/timeUtils';
 import { calculateMapBonuses } from '@/logic/war/warEngine';
@@ -281,9 +281,16 @@ function onTeamDragEnd(): void {
   dragOverTeamIndex.value = null;
 }
 
+function handleGlobalKeydown(event: KeyboardEvent): void {
+  if (event.key === 'Escape' && isMenuOpen.value) {
+    isMenuOpen.value = false;
+  }
+}
+
 onMounted(() => {
   globalThis.addEventListener('kanto-mmo-toggle-menu', handleExternalToggleMenu);
   globalThis.addEventListener('kanto-mmo-open-tab', handleExternalOpenTab);
+  globalThis.addEventListener('keydown', handleGlobalKeydown);
 });
 
 const isMissionOpen = ref(false);
@@ -483,6 +490,10 @@ function getCompactQuestTitle(slot: (typeof questsStore.quests)[number]): string
   return getQuestTemplate(slot).label;
 }
 
+function getCompactQuestDescription(slot: (typeof questsStore.quests)[number]): string {
+  return formatDailyQuestDescription(slot);
+}
+
 const weatherMeta = computed(() => {
   const weatherId = mapStore.currentWeather ?? 'clear';
   const def = WEATHER_REGISTRY[weatherId];
@@ -549,7 +560,7 @@ const dayPhaseEmoji = computed(() => DAY_PHASE_EMOJI[currentDayCycle.value] ?? '
 
 const currentLocationLabel = computed(() => {
   const raw = mapStore.currentMap ?? gameStore.state.map?.currentMap ?? 'pallet_town';
-  return raw.replaceAll('_', ' ').replace(/\b\w/g, (ch) => ch.toUpperCase());
+  return getMapLocationById(raw).name;
 });
 
 const factionLabel = computed(() => {
@@ -978,6 +989,7 @@ onUnmounted(() => {
   handleWidgetPointerUp();
   globalThis.removeEventListener('kanto-mmo-toggle-menu', handleExternalToggleMenu);
   globalThis.removeEventListener('kanto-mmo-open-tab', handleExternalOpenTab);
+  globalThis.removeEventListener('keydown', handleGlobalKeydown);
   if (dismissTween) {
     dismissTween.kill();
     dismissTween = null;
@@ -989,7 +1001,7 @@ onUnmounted(() => {
   <div
     ref="hudRootRef"
     class="kanto-mmo-hud-root"
-    :class="{ 'is-hud-edit-mode': hudLayout.isEditMode }"
+    :class="{ 'is-hud-edit-mode': hudLayout.isEditMode, 'is-menu-open': isMenuOpen }"
   >
     <!-- HUD Edit Mode Banner -->
     <div
@@ -1085,7 +1097,10 @@ onUnmounted(() => {
         aria-label="Progreso de misiones diarias"
       >
         <div v-for="slot in questsStore.quests" :key="slot.templateId" class="mmo-daily-row">
-          <span class="mmo-daily-name">{{ getCompactQuestTitle(slot) }}</span>
+          <div class="mmo-daily-info">
+            <span class="mmo-daily-name">{{ getCompactQuestTitle(slot) }}</span>
+            <span class="mmo-daily-desc">{{ getCompactQuestDescription(slot) }}</span>
+          </div>
           <span class="mmo-daily-count">
             {{ Math.min(slot.progress, slot.target) }}/{{ slot.target }}
           </span>
@@ -1249,6 +1264,16 @@ onUnmounted(() => {
         @click.stop="emit('toggle-overview-map')"
       >
         <PVIcon :name="props.isMapOverviewParked ? 'map' : 'location'" :size="16" />
+      </button>
+      <button
+        v-if="!props.isMapOverviewParked"
+        id="btn-exit-free-map"
+        type="button"
+        class="mmo-free-map-exit-pill"
+        aria-label="Salir de Mapa libre y volver a tu ubicación"
+        @click.stop="emit('toggle-overview-map')"
+      >
+        Mapa libre · Volver
       </button>
       <button
         id="btn-radar"
@@ -1536,6 +1561,10 @@ onUnmounted(() => {
   z-index: calc(var(--z-low) - 8);
   pointer-events: none;
   inset: 0;
+
+  &.is-menu-open {
+    z-index: calc(var(--z-low) + 20);
+  }
 }
 
 .mmo-edit-banner {
@@ -1819,16 +1848,31 @@ onUnmounted(() => {
 .mmo-daily-row {
   display: flex;
   justify-content: space-between;
-  align-items: center;
+  align-items: flex-start;
   gap: $spacing-sm;
   color: var(--white);
   font-size: var(--font-9);
 }
 
+.mmo-daily-info {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-2xs;
+  min-width: 0;
+  flex: 1;
+}
+
 .mmo-daily-name {
+  font-weight: $font-weight-bold;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.mmo-daily-desc {
+  color: $gray;
+  font-size: var(--font-8);
+  line-height: 1.25;
 }
 
 .mmo-daily-count {
@@ -2159,6 +2203,29 @@ onUnmounted(() => {
   line-height: 1.15;
 }
 
+.mmo-free-map-exit-pill {
+  position: fixed;
+  top: 12px;
+  left: 50%;
+  z-index: calc(var(--z-low) + 12);
+  padding: 6px 14px;
+  border: 2px solid var(--yellow);
+  border-radius: $radius-full;
+  background: color-mix(in sRGB, $slate-900 94%, transparent);
+  color: $yellow-light;
+  font-size: $font-size-11;
+  font-weight: $font-weight-extrabold;
+  transform: Translatex(-50%);
+  white-space: nowrap;
+  pointer-events: auto;
+  cursor: pointer;
+  box-shadow: $shadow-card;
+
+  &:hover {
+    background: $slate-800;
+  }
+}
+
 .mmo-menu-drawer {
   position: absolute;
   bottom: 60px;
@@ -2252,10 +2319,12 @@ onUnmounted(() => {
   display: flex;
   align-items: center;
   gap: $spacing-sm;
+  min-width: 0;
   padding: 8px 10px;
   border-radius: $radius-lg;
   background: $slate-800;
   font-size: $font-size-11;
+  overflow: hidden;
   margin-bottom: 6px;
 }
 
@@ -2279,6 +2348,8 @@ onUnmounted(() => {
 }
 
 .mmo-menu-trainer {
+  display: block;
+  max-width: 100%;
   color: $white;
   font-weight: $font-weight-extrabold;
   white-space: nowrap;
@@ -2565,10 +2636,8 @@ onUnmounted(() => {
   .mmo-mission-wrap {
     top: 52px;
     left: 8px;
-    align-items: center;
     gap: $spacing-xs;
     max-width: calc(100dvw - 116px);
-    flex-flow: row nowrap;
   }
 
   .mmo-daily-trigger {
@@ -2618,7 +2687,7 @@ onUnmounted(() => {
   }
 
   .mmo-team-rail {
-    top: 98px;
+    top: 136px;
     left: 8px;
     gap: $spacing-2xs;
   }
@@ -2631,7 +2700,7 @@ onUnmounted(() => {
   .mmo-bottom-left-cluster {
     bottom: 10px;
     left: 10px;
-    z-index: calc(var(--z-low) - 4);
+    z-index: calc(var(--z-low) + 20);
   }
 
   .mmo-left-stack {

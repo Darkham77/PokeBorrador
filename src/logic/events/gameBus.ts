@@ -33,7 +33,7 @@ export interface ItemBoughtPayload {
   readonly itemId: ItemId;
   readonly qty: number;
   readonly totalCost: number;
-  readonly currency: 'money' | 'bc';
+  readonly currency: 'money' | 'bc' | 'war';
 }
 
 export interface MinigameCompletedPayload {

@@ -1,6 +1,9 @@
 <script setup lang="ts">
+import { useTemplateRef } from 'vue';
+
 import PVIcon from '@/components/common/PVIcon.vue';
 import PVTooltip from '@/components/common/PVTooltip.vue';
+import { useHorizontalScrollFade } from '@/composables/ui/useHorizontalScrollFade';
 import { MAX_POKEMON_TEAM_SIZE } from '@/logic/constants/gameplay';
 import type { TeamManagementTab } from '@/types/battle/pvp';
 
@@ -23,10 +26,22 @@ withDefaults(
 );
 
 const emit = defineEmits<(e: 'select-tab', tab: TeamManagementTab) => void>();
+const tabsRef = useTemplateRef<HTMLElement>('tabsRef');
+const { hasMoreStart, hasMoreEnd } = useHorizontalScrollFade(tabsRef);
+
+function selectTab(tab: TeamManagementTab, event: MouseEvent): void {
+  const target = event.currentTarget as HTMLElement | null;
+  target?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  emit('select-tab', tab);
+}
 </script>
 
 <template>
-  <div class="team-header-tabs">
+  <div
+    ref="tabsRef"
+    class="team-header-tabs"
+    :class="{ 'has-fade-start': hasMoreStart, 'has-fade-end': hasMoreEnd }"
+  >
     <PVTooltip
       title="EQUIPO DE AVENTURA"
       description="Tu equipo principal para viajar por el mapa y enfrentarte a gimnasios."
@@ -36,7 +51,7 @@ const emit = defineEmits<(e: 'select-tab', tab: TeamManagementTab) => void>();
         id="team-management-tab-adventure-btn"
         class="tm-tab"
         :class="{ active: activeTab === 'adventure' }"
-        @click="emit('select-tab', 'adventure')"
+        @click="selectTab('adventure', $event)"
       >
         <PVIcon name="bag" :size="16" />
         <span>AVENTURA</span>
@@ -53,7 +68,7 @@ const emit = defineEmits<(e: 'select-tab', tab: TeamManagementTab) => void>();
         id="team-management-tab-pvp-btn"
         class="tm-tab"
         :class="{ active: activeTab === 'pvp' }"
-        @click="emit('select-tab', 'pvp')"
+        @click="selectTab('pvp', $event)"
       >
         <PVIcon name="battle" :size="16" />
         <span>PVP 3v3</span>
@@ -70,7 +85,7 @@ const emit = defineEmits<(e: 'select-tab', tab: TeamManagementTab) => void>();
         id="team-management-tab-pvp6-btn"
         class="tm-tab"
         :class="{ active: activeTab === 'pvp6' }"
-        @click="emit('select-tab', 'pvp6')"
+        @click="selectTab('pvp6', $event)"
       >
         <PVIcon name="battle" :size="16" />
         <span>PVP 6v6</span>
@@ -87,7 +102,7 @@ const emit = defineEmits<(e: 'select-tab', tab: TeamManagementTab) => void>();
         id="team-management-tab-war-btn"
         class="tm-tab"
         :class="{ active: activeTab === 'war' }"
-        @click="emit('select-tab', 'war')"
+        @click="selectTab('war', $event)"
       >
         <PVIcon name="defense" :size="16" />
         <span>GUERRA</span>
