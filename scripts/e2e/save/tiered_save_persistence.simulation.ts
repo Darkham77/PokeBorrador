@@ -3,7 +3,8 @@ import { test, expect, type Page } from '@playwright/test';
 import type { PokemonSpeciesId } from '../../../src/data/pokemon/pokedex.ts';
 import type { SeasonRules } from '../../../src/types/battle/pvp.ts';
 import { BaseE2ESimulation } from '../base_simulation.ts';
-import { waitForStoreReady, clickResilient } from '../e2e_helpers.ts';
+import { waitForStoreReady } from '../e2e_helpers.ts';
+import { navigateToHomeViaMmoHud } from '../helpers/mmoHudNavHelper.ts';
 
 class TieredSaveSimWrapper extends BaseE2ESimulation {
   constructor(page: Page, username: string) {
@@ -108,8 +109,7 @@ class TieredSaveSimWrapper extends BaseE2ESimulation {
   }
 
   public async navigateToHome(): Promise<void> {
-    const homeBtn = this.page.locator('#nav-home-btn').first();
-    await clickResilient(homeBtn);
+    await navigateToHomeViaMmoHud(this.page);
     const widget = this.page.locator('#widget-passive-defense');
     await expect(widget).toBeVisible({ timeout: 10000 });
   }
@@ -175,9 +175,11 @@ test.describe('2-Tier Persistence Architecture & Passive Defense Coalescing Simu
     const result = await sim.triggerManualSave(false);
     expect(result.success).toBe(true);
 
-    // Coordinator must mark state as dirty in local cache without sending unthrottled cloud save
+    // Tier 2 cloud throttling is strictly online-only (saveService.ts:272).
+    // SQLite local mode persists immediately without setting cloud dirty state.
     const throttledCoord = await sim.getSaveCoordinatorState();
-    expect(throttledCoord.isDirty).toBe(true);
+    const expectsCloudThrottle = sim.getDriver() === 'postgres';
+    expect(throttledCoord.isDirty).toBe(expectsCloudThrottle);
     expect(throttledCoord.shouldExecuteCloudSave).toBe(false);
   });
 
@@ -192,9 +194,9 @@ test.describe('2-Tier Persistence Architecture & Passive Defense Coalescing Simu
     await sim.triggerManualSave(true);
     const t0 = (await sim.getSaveCoordinatorState()).lastCloudSaveTime;
 
-    // 2. Minor change causes dirty state
+    // 2. Minor change sets dirty state only in online cloud mode
     await sim.triggerManualSave(false);
-    expect((await sim.getSaveCoordinatorState()).isDirty).toBe(true);
+    expect((await sim.getSaveCoordinatorState()).isDirty).toBe(sim.getDriver() === 'postgres');
 
     // 3. Critical event occurs (manual save button or badge victory) with forceRemote = true
     await sim.triggerManualSave(true);
@@ -214,9 +216,9 @@ test.describe('2-Tier Persistence Architecture & Passive Defense Coalescing Simu
     // 1. Initial baseline
     await sim.triggerManualSave(true);
 
-    // 2. Minor update sets dirty state
+    // 2. Minor update sets dirty state only in online cloud mode
     await sim.triggerManualSave(false);
-    expect((await sim.getSaveCoordinatorState()).isDirty).toBe(true);
+    expect((await sim.getSaveCoordinatorState()).isDirty).toBe(sim.getDriver() === 'postgres');
 
     // 3. Emergency flush (beforeunload / tab close)
     await sim.triggerEmergencyFlush();

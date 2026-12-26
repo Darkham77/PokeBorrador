@@ -16,9 +16,10 @@ class GymProgressionSimulation extends BaseBattleSimulation {
         await import('../../../src/logic/debug/pokemonDebugService.ts');
       const gameStore = useGameStore();
 
+      // Brock enforces Kanto's 0-badge obedience cap (Lv 20), so keep Mewtwo legal.
       const mewtwo = pokemonDebugService.generate({
         id: 'mewtwo',
-        level: 100,
+        level: 20,
         moves: ['psychic', 'shadowball', 'solarbeam', 'icebeam']
       });
 

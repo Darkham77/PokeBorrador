@@ -56,7 +56,6 @@ import {
   resolveAdventureMapKey,
   resolveLiveNodeWildHuntState
 } from '../logic/adventure/continentAdventureGraph.ts';
-import { buildDefaultGateContext } from '../logic/adventure/routeGateEvaluator.ts';
 import {
   buildActiveObstacleBlockedTileKeys,
   buildActiveObstacleByTileKey,
@@ -79,7 +78,6 @@ import {
   compileOfficialKantoWorld,
   DEFAULT_OFFICIAL_KANTO_FILLER_SEED
 } from '../logic/map/officialRasterWorldCompiler.ts';
-import { DEFAULT_SANDBOX_INVENTORY } from '../types/adventure/adventurePlayerAdapter.ts';
 import type { AdventureInventoryState } from '../types/adventure/continentAdventureTypes.ts';
 import type { AdventureGateContext } from '../types/adventure/routeGateTypes.ts';
 import {
@@ -88,6 +86,7 @@ import {
   OFFICIAL_KANTO_FILLER_MODES
 } from '../types/map/canonicalPresetTypes.ts';
 import type { ParcelBoxRect } from '../types/map/poiTypes.ts';
+import { EMPTY_INVENTORY, makeGateContext } from './adventure/gateContextHelper.ts';
 
 const GRID_BIN_PATH = resolve(
   process.cwd(),
@@ -167,11 +166,6 @@ const RING8_DELTAS: readonly (readonly [number, number])[] = [
   [-1, 0]
 ] as const;
 
-const EMPTY_INVENTORY: Readonly<AdventureInventoryState> = {
-  ...DEFAULT_SANDBOX_INVENTORY,
-  Bicicleta: false
-};
-
 const FULL_GROUND_WATER_INVENTORY: Readonly<AdventureInventoryState> = {
   Corte: true,
   Surf: true,
@@ -183,13 +177,6 @@ const FULL_GROUND_WATER_INVENTORY: Readonly<AdventureInventoryState> = {
   Vuelo: false,
   Bicicleta: true
 };
-
-function makeGateContext(overrides: Partial<AdventureGateContext> = {}): AdventureGateContext {
-  return {
-    ...buildDefaultGateContext({ ...EMPTY_INVENTORY }),
-    ...overrides
-  };
-}
 
 function makeFullUnlockedGateContext(): AdventureGateContext {
   return makeGateContext({
@@ -204,6 +191,8 @@ function makeFullUnlockedGateContext(): AdventureGateContext {
     ]),
     storyFlags: new Set([
       'snorlax_despierto',
+      'snorlax_r12_cleared',
+      'snorlax_r16_cleared',
       'guardia_azafran_agua',
       'torre_pokemon_libre',
       'silph_co_liberada',
@@ -906,7 +895,7 @@ describe('Official FireRed Kanto (410x400) World Integration', () => {
         ).toBe(true);
       }
 
-      // Route 12 Snorlax blocks Lavender -> Fuchsia until Pokéflauta or snorlax_despierto
+      // Route 12 Snorlax stays active and clickable even with Pokéflauta until battled (snorlax_r12_cleared)
       expect(
         findAdventureRoutes(graph, 'lavender', 'fuchsia', emptyCtx.inventory, allNodeIds, emptyCtx)
           .routes
@@ -921,18 +910,20 @@ describe('Official FireRed Kanto (410x400) World Integration', () => {
           withFlute.inventory,
           allNodeIds,
           withFlute
-        ).routes.length
-      ).toBeGreaterThanOrEqual(1);
+        ).routes
+      ).toHaveLength(0);
 
-      const withSnorlaxFlag = makeGateContext({ storyFlags: new Set(['snorlax_despierto']) });
+      const withSnorlaxR12Cleared = makeGateContext({
+        storyFlags: new Set(['snorlax_r12_cleared'])
+      });
       expect(
         findAdventureRoutes(
           graph,
           'lavender',
           'fuchsia',
-          withSnorlaxFlag.inventory,
+          withSnorlaxR12Cleared.inventory,
           allNodeIds,
-          withSnorlaxFlag
+          withSnorlaxR12Cleared
         ).routes.length
       ).toBeGreaterThanOrEqual(1);
 
@@ -972,7 +963,7 @@ describe('Official FireRed Kanto (410x400) World Integration', () => {
         ).routes
       ).toHaveLength(0);
 
-      // Pokéflauta unlocks Route 16 West past Snorlax, while Cycling Road R17 still requires Bicicleta
+      // Snorlax R16 stays active even with Pokéflauta until cleared (snorlax_r16_cleared)
       expect(
         findAdventureRoutes(
           graph,
@@ -981,6 +972,19 @@ describe('Official FireRed Kanto (410x400) World Integration', () => {
           withFlute.inventory,
           allNodeIds,
           withFlute
+        ).routes
+      ).toHaveLength(0);
+      const withSnorlaxR16Cleared = makeGateContext({
+        storyFlags: new Set(['snorlax_r16_cleared'])
+      });
+      expect(
+        findAdventureRoutes(
+          graph,
+          'celadon',
+          'route_kanto_r16_west',
+          withSnorlaxR16Cleared.inventory,
+          allNodeIds,
+          withSnorlaxR16Cleared
         ).routes.length
       ).toBeGreaterThanOrEqual(1);
       expect(
@@ -988,9 +992,9 @@ describe('Official FireRed Kanto (410x400) World Integration', () => {
           graph,
           'celadon',
           'route_kanto_r17_cycling',
-          withFlute.inventory,
+          withSnorlaxR16Cleared.inventory,
           allNodeIds,
-          withFlute
+          withSnorlaxR16Cleared
         ).routes
       ).toHaveLength(0);
 
@@ -1056,18 +1060,18 @@ describe('Official FireRed Kanto (410x400) World Integration', () => {
         )
       ).toBe(false);
 
-      const fluteAndBike = makeGateContext({
+      const clearedAndBike = makeGateContext({
         inventory: { ...EMPTY_INVENTORY, Bicicleta: true },
-        keyItems: new Set(['pokeflauta'])
+        storyFlags: new Set(['snorlax_r16_cleared'])
       });
       expect(
         findAdventureRoutes(
           graph,
           'celadon',
           'route_kanto_r17_cycling',
-          fluteAndBike.inventory,
+          clearedAndBike.inventory,
           allNodeIds,
-          fluteAndBike
+          clearedAndBike
         ).routes.length
       ).toBeGreaterThanOrEqual(1);
       expect(
@@ -1075,9 +1079,9 @@ describe('Official FireRed Kanto (410x400) World Integration', () => {
           graph,
           'celadon',
           'fuchsia',
-          fluteAndBike.inventory,
+          clearedAndBike.inventory,
           allNodeIds,
-          fluteAndBike
+          clearedAndBike
         ).routes.length
       ).toBeGreaterThanOrEqual(1);
     });

@@ -39,3 +39,30 @@ export interface AdventurePoiMarkerInfo {
   readonly dominance?: AdventurePoiDominanceMarker;
   readonly classRoute?: AdventurePoiClassRouteKind;
 }
+
+const ADVENTURE_QUEST_BEACON_CATEGORIES = ['main_story', 'side', 'event'] as const;
+export type AdventureQuestBeaconCategory = (typeof ADVENTURE_QUEST_BEACON_CATEGORIES)[number];
+
+export interface AdventureQuestBeaconItem {
+  readonly id: string;
+  readonly category: AdventureQuestBeaconCategory;
+  readonly title: string;
+  readonly giverLabel: string;
+  readonly description: string;
+  readonly missingHint: string;
+  readonly ready: boolean;
+}
+
+export interface AdventureQuestBeacon {
+  readonly id: string;
+  readonly category: AdventureQuestBeaconCategory;
+  readonly title: string;
+  readonly giverLabel: string;
+  readonly description: string;
+  readonly missingHint: string;
+  readonly nodeId: string;
+  readonly buildingId?: string;
+  readonly gateEdgeMatchers?: readonly string[];
+  readonly travelNodeIds?: readonly string[];
+  readonly quests: readonly AdventureQuestBeaconItem[];
+}

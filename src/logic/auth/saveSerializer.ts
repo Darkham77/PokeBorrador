@@ -257,6 +257,8 @@ function serializeGymAndPokedex(
   | 'lastGymWins'
   | 'lastGymAttempts'
   | 'dailyGymRematches'
+  | 'hasChampionTitle'
+  | 'unlockedCosmetics'
 > {
   return {
     pokedex: state.pokedex,
@@ -265,7 +267,9 @@ function serializeGymAndPokedex(
     gymProgress: state.gymProgress,
     lastGymWins: state.lastGymWins,
     lastGymAttempts: state.lastGymAttempts,
-    dailyGymRematches: state.dailyGymRematches
+    dailyGymRematches: state.dailyGymRematches,
+    hasChampionTitle: Boolean(state.hasChampionTitle),
+    unlockedCosmetics: [...(state.unlockedCosmetics ?? [])]
   };
 }
 

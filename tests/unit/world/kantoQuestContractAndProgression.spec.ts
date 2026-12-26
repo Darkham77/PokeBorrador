@@ -174,12 +174,11 @@ describe('Kanto Quest Contract Validator', () => {
     for (const qid of KANTO_QUEST_IDS) {
       const quest = KANTO_QUESTS[qid];
       if (quest.trigger.kind !== 'gate_obstacle') continue;
+      const rawMatchers = quest.trigger.edgeIdMatches.filter((m) => !m.startsWith('stitched_'));
       const matched = OFFICIAL_KANTO_METADATA.routes.filter(
         (r) => resolveGateObstacleQuestMatch(r.id)?.questId === qid
       );
-      expect(matched, `Quest ${qid} has no matching route edge`).toHaveLength(
-        quest.trigger.edgeIdMatches.length
-      );
+      expect(matched, `Quest ${qid} has no matching route edge`).toHaveLength(rawMatchers.length);
     }
   });
 });
@@ -281,6 +280,8 @@ describe('Kanto Full Progression BFS Simulator (Pallet -> Indigo Plateau & Cerul
         badgeCount: gymsEarned.size,
         pokedexCount: reachable.size >= 5 ? 10 : 1,
         money: 0,
+        defeatedGyms: [...gymsEarned].map((bid) => bid.replace(/_gym$/, '')),
+        hasChampionTitle: reachable.has('indigo_plateau') && gymsEarned.size >= 8,
         drinkCounts: hasShops.value ? { freshwater: 1 } : {}
       });
 

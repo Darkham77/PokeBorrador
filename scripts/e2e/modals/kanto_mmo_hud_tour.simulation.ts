@@ -456,6 +456,59 @@ class HudTourSimulation extends BaseE2ESimulation {
       if (chipText.includes('Pallet Town')) {
         throw new Error('Ratchet B7 failed: English "Pallet Town" still rendered in route chip');
       }
+      const leftClusterIds = ['#btn-mmo-chat', '#btn-kanto-mmo-menu'];
+      const leftClusterBoxes: Array<{ id: string; x: number; y: number; w: number; h: number }> =
+        [];
+      for (const selector of leftClusterIds) {
+        const box = await this.page.locator(selector).boundingBox();
+        if (!box) {
+          throw new Error(
+            `Ratchet HUD cluster failed: ${selector} has no bounding box on ${this.spec.id}`
+          );
+        }
+        if (
+          box.x < 0 ||
+          box.y < 0 ||
+          box.x + box.width > this.spec.width ||
+          box.y + box.height > this.spec.height
+        ) {
+          throw new Error(
+            `Ratchet HUD cluster failed: ${selector} (${Math.round(box.x)},${Math.round(box.y)} ${Math.round(box.width)}x${Math.round(box.height)}) clipped outside ${this.spec.width}x${this.spec.height}`
+          );
+        }
+        leftClusterBoxes.push({ id: selector, x: box.x, y: box.y, w: box.width, h: box.height });
+      }
+      const bellBox = await this.page.locator('#btn-mmo-notifications').boundingBox();
+      if (!bellBox) {
+        throw new Error(
+          `Ratchet notifications failed: #btn-mmo-notifications has no bounding box on ${this.spec.id}`
+        );
+      }
+      if (
+        bellBox.x < 0 ||
+        bellBox.y < 0 ||
+        bellBox.x + bellBox.width > this.spec.width ||
+        bellBox.y + bellBox.height > this.spec.height
+      ) {
+        throw new Error(
+          `Ratchet notifications failed: #btn-mmo-notifications clipped outside ${this.spec.width}x${this.spec.height}`
+        );
+      }
+      for (let i = 0; i < leftClusterBoxes.length; i++) {
+        for (let j = i + 1; j < leftClusterBoxes.length; j++) {
+          const a = leftClusterBoxes[i]!;
+          const b = leftClusterBoxes[j]!;
+          const overlapsX =
+            a.x < b.x + b.w - COLLISION_TOLERANCE_PX && a.x + a.w > b.x + COLLISION_TOLERANCE_PX;
+          const overlapsY =
+            a.y < b.y + b.h - COLLISION_TOLERANCE_PX && a.y + a.h > b.y + COLLISION_TOLERANCE_PX;
+          if (overlapsX && overlapsY) {
+            throw new Error(
+              `Ratchet HUD cluster failed: ${a.id} overlaps ${b.id} on ${this.spec.id}`
+            );
+          }
+        }
+      }
       if (this.spec.id === 'desktop') {
         const menuBox = await this.page.locator('#btn-kanto-mmo-menu').boundingBox();
         if (!menuBox) {
@@ -684,7 +737,93 @@ class HudTourSimulation extends BaseE2ESimulation {
       await this.recordMissing('hud_radar', '#btn-radar not visible');
     }
 
-    // 4. Global Chat
+    // 4. Notifications History & Global Chat
+    if (await this.isVisible('#btn-mmo-notifications', 1500)) {
+      await this.recordStep('hud_notifications', async () => {
+        await this.page.locator('#btn-mmo-notifications').click({ timeout: ACTION_TIMEOUT_MS });
+        await this.waitForFrames(SETTLE_RAF_COUNT);
+        await this.page
+          .locator('#mmo-notifications-panel')
+          .waitFor({ state: 'visible', timeout: ACTION_TIMEOUT_MS });
+        const panelCheck = await this.page.evaluate(() => {
+          const panel = document.querySelector('#mmo-notifications-panel');
+          const stack = document.querySelector('#notification-stack');
+          if (!panel || !stack) return { ok: false, reason: 'missing panel or stack' };
+          const rect = panel.getBoundingClientRect();
+          const style = window.getComputedStyle(panel);
+          const centerHit = document.elementFromPoint(
+            rect.left + rect.width / 2,
+            rect.top + rect.height / 2
+          );
+          const inBounds =
+            rect.left >= -2 &&
+            rect.top >= -2 &&
+            rect.right <= window.innerWidth + 2 &&
+            rect.bottom <= window.innerHeight + 2;
+          return {
+            ok: Boolean(centerHit && (centerHit === panel || panel.contains(centerHit))),
+            anchoredInStack: stack.contains(panel),
+            inBounds,
+            bounds: `${Math.round(rect.left)},${Math.round(rect.top)}..${Math.round(rect.right)},${Math.round(rect.bottom)}`,
+            bg: style.backgroundColor,
+            opacity: style.opacity,
+            hit: centerHit ? `${centerHit.tagName}#${centerHit.id}.${centerHit.className}` : 'null'
+          };
+        });
+        if (!panelCheck.ok) {
+          throw new Error(
+            `Ratchet HUD notifications failed: panel obstructed by "${panelCheck.hit}" (bg=${panelCheck.bg}, op=${panelCheck.opacity})`
+          );
+        }
+        if (!panelCheck.anchoredInStack) {
+          throw new Error(
+            'Ratchet HUD notifications failed: #mmo-notifications-panel is not anchored inside #notification-stack'
+          );
+        }
+        if (!panelCheck.inBounds) {
+          throw new Error(
+            `Ratchet HUD notifications failed: panel out of bounds (${panelCheck.bounds}) on ${this.spec.width}x${this.spec.height}`
+          );
+        }
+        return `Notifications panel anchored in stack (${panelCheck.bounds}, bg=${panelCheck.bg})`;
+      });
+      await this.closeActiveOverlay();
+    } else {
+      await this.recordMissing('hud_notifications', '#btn-mmo-notifications not visible');
+    }
+
+    // 4b. Notifications respect custom HUD position even while a modal is open
+    await this.recordStep('hud_notifications_modal_anchored', async () => {
+      await this.page.evaluate(async () => {
+        const { useHudLayoutStore } = await import('../../../src/stores/hudLayout.ts');
+        const { useModalStore } = await import('../../../src/stores/modals.ts');
+        useHudLayoutStore().setWidgetPosition('notifications', 70, 12);
+        useModalStore().open('Settings');
+      });
+      await this.waitForFrames(SETTLE_RAF_COUNT);
+      const modalAnchorCheck = await this.page.evaluate(() => {
+        const stack = document.querySelector('#notification-stack');
+        if (!stack) return { ok: false, reason: 'missing #notification-stack' };
+        const rect = stack.getBoundingClientRect();
+        const isBottomForced = rect.top > window.innerHeight * 0.5;
+        return {
+          ok: !isBottomForced,
+          top: Math.round(rect.top),
+          left: Math.round(rect.left),
+          reason: `stack jumped to top=${Math.round(rect.top)} (bottom half) while modal open`
+        };
+      });
+      if (!modalAnchorCheck.ok) {
+        throw new Error(`Ratchet HUD modal anchor failed: ${modalAnchorCheck.reason}`);
+      }
+      return `Notifications stayed at top=${modalAnchorCheck.top}, left=${modalAnchorCheck.left} with modal open`;
+    });
+    await this.page.evaluate(async () => {
+      const { useHudLayoutStore } = await import('../../../src/stores/hudLayout.ts');
+      useHudLayoutStore().resetLayout();
+    });
+    await this.closeActiveOverlay();
+
     if (await this.isVisible('#btn-mmo-chat', 1500)) {
       await this.recordStep('hud_global_chat', async () => {
         await this.page.locator('#btn-mmo-chat').click({ timeout: ACTION_TIMEOUT_MS });
@@ -866,10 +1005,126 @@ class HudTourSimulation extends BaseE2ESimulation {
       await this.page
         .locator('#btn-mmo-hud-done')
         .waitFor({ state: 'visible', timeout: ACTION_TIMEOUT_MS });
-      return 'HUD edit mode active (drag handles visible)';
+      await this.waitForFrames(SETTLE_RAF_COUNT);
+      const editChecks = await this.page.evaluate(() => {
+        const backdrop = document.querySelector('#mmo-hud-edit-backdrop');
+        const banner = document.querySelector('.mmo-edit-banner');
+        const root = document.querySelector('.kanto-mmo-hud-root');
+        if (!backdrop || !banner || !root) {
+          return { ok: false, reason: 'Missing edit backdrop, banner, or hud root' };
+        }
+        const backdropRect = backdrop.getBoundingClientRect();
+        const bannerRect = banner.getBoundingClientRect();
+        const bannerFontPx = Number.parseFloat(window.getComputedStyle(banner).fontSize);
+        const rootZ = Number.parseInt(window.getComputedStyle(root).zIndex, 10) || 0;
+        const centerHit = document.elementFromPoint(
+          bannerRect.left + bannerRect.width / 2,
+          bannerRect.top + bannerRect.height / 2
+        );
+        const backdropHit = document.elementFromPoint(
+          window.innerWidth * 0.5,
+          window.innerHeight * 0.35
+        );
+        return {
+          ok: true,
+          backdropCoversViewport:
+            backdropRect.width >= window.innerWidth - 2 &&
+            backdropRect.height >= window.innerHeight - 2,
+          bannerUnobstructed: Boolean(
+            centerHit && (centerHit === banner || banner.contains(centerHit))
+          ),
+          backdropBlocksGame: backdropHit === backdrop,
+          bannerFontPx,
+          rootZ,
+          centerHitTag: centerHit
+            ? `${centerHit.tagName}#${centerHit.id}.${centerHit.className}`
+            : 'null',
+          backdropHitTag: backdropHit
+            ? `${backdropHit.tagName}#${backdropHit.id}.${backdropHit.className}`
+            : 'null'
+        };
+      });
+      if (!editChecks.ok) {
+        throw new Error(`Ratchet HUD edit mode failed: ${editChecks.reason}`);
+      }
+      if (!editChecks.backdropCoversViewport) {
+        throw new Error(
+          'Ratchet HUD edit mode failed: #mmo-hud-edit-backdrop does not cover viewport'
+        );
+      }
+      if (!editChecks.backdropBlocksGame) {
+        throw new Error(
+          `Ratchet HUD edit mode failed: game area hit "${editChecks.backdropHitTag}" instead of #mmo-hud-edit-backdrop`
+        );
+      }
+      if (!editChecks.bannerUnobstructed) {
+        throw new Error(
+          `Ratchet HUD edit mode failed: .mmo-edit-banner covered by "${editChecks.centerHitTag}"`
+        );
+      }
+      if (this.spec.id === 'desktop' && editChecks.bannerFontPx < 28) {
+        throw new Error(
+          `Ratchet HUD edit mode failed: desktop banner fontSize=${editChecks.bannerFontPx}px (expected >= 28px)`
+        );
+      }
+      const eggsBox = await this.page.locator('#btn-mmo-eggs-pill').boundingBox();
+      const menuBox = await this.page.locator('#btn-kanto-mmo-menu').boundingBox();
+      if (eggsBox && menuBox) {
+        const overlapsX =
+          eggsBox.x < menuBox.x + menuBox.width - COLLISION_TOLERANCE_PX &&
+          eggsBox.x + eggsBox.width > menuBox.x + COLLISION_TOLERANCE_PX;
+        const overlapsY =
+          eggsBox.y < menuBox.y + menuBox.height - COLLISION_TOLERANCE_PX &&
+          eggsBox.y + eggsBox.height > menuBox.y + COLLISION_TOLERANCE_PX;
+        if (overlapsX && overlapsY) {
+          throw new Error(
+            `Ratchet HUD edit mode failed: #btn-mmo-eggs-pill overlaps #btn-kanto-mmo-menu on ${this.spec.id}`
+          );
+        }
+      }
+      return `HUD edit mode locked (rootZ=${editChecks.rootZ}, font=${editChecks.bannerFontPx}px)`;
     });
 
     await this.clickIfVisible('#btn-mmo-hud-done');
+
+    // 9b. Notifications bell stays flush to right edge with zero drift when leaving edit mode
+    await this.recordStep('hud_notifications_edge_stability', async () => {
+      await this.page.evaluate(async () => {
+        const { useHudLayoutStore } = await import('../../../src/stores/hudLayout.ts');
+        const store = useHudLayoutStore();
+        store.setWidgetPosition('notifications', 99.4, 28);
+        store.setEditMode(true);
+      });
+      await this.waitForFrames(SETTLE_RAF_COUNT);
+      const bellInEdit = await this.page.locator('#btn-mmo-notifications').boundingBox();
+      await this.page.evaluate(async () => {
+        const { useHudLayoutStore } = await import('../../../src/stores/hudLayout.ts');
+        useHudLayoutStore().setEditMode(false);
+      });
+      await this.waitForFrames(SETTLE_RAF_COUNT);
+      const bellAfterEdit = await this.page.locator('#btn-mmo-notifications').boundingBox();
+      if (!bellInEdit || !bellAfterEdit) {
+        throw new Error('Ratchet notifications edge failed: missing #btn-mmo-notifications box');
+      }
+      const driftX = Math.abs(bellInEdit.x - bellAfterEdit.x);
+      const driftY = Math.abs(bellInEdit.y - bellAfterEdit.y);
+      const gapFromRight = this.spec.width - (bellAfterEdit.x + bellAfterEdit.width);
+      if (driftX > COLLISION_TOLERANCE_PX || driftY > COLLISION_TOLERANCE_PX) {
+        throw new Error(
+          `Ratchet notifications edge failed: bell drifted (${Math.round(bellInEdit.x)},${Math.round(bellInEdit.y)}) -> (${Math.round(bellAfterEdit.x)},${Math.round(bellAfterEdit.y)}) exiting edit mode`
+        );
+      }
+      if (gapFromRight > 20) {
+        throw new Error(
+          `Ratchet notifications edge failed: bell gapFromRight=${Math.round(gapFromRight)}px (expected <= 20px)`
+        );
+      }
+      return `Bell locked flush right (gap=${Math.round(gapFromRight)}px, drift=${driftX.toFixed(1)}x${driftY.toFixed(1)}px)`;
+    });
+    await this.page.evaluate(async () => {
+      const { useHudLayoutStore } = await import('../../../src/stores/hudLayout.ts');
+      useHudLayoutStore().resetLayout();
+    });
 
     const okSteps = this.steps.filter((s) => s.status === 'ok').length;
     const missingSteps = this.steps.filter((s) => s.status === 'missing').length;

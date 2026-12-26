@@ -1,4 +1,4 @@
-import { ADVENTURE_NODE_TO_MAP_ROUTE } from '@/data/world/adventureNodeMap';
+import { ADVENTURE_NODE_TO_MAP_ROUTE, isAdventureNodeId } from '@/data/world/adventureNodeMap';
 import {
   GAUNTLET_IDS,
   KANTO_GAUNTLETS,
@@ -24,7 +24,10 @@ const GAUNTLET_ID_BY_ENTRY_NODE: ReadonlyMap<string, GauntletId> = new Map(
 const GAUNTLET_ID_BY_ROUTE: ReadonlyMap<string, GauntletId> = new Map(
   GAUNTLET_IDS.flatMap((id) => {
     const entryNodeId = KANTO_GAUNTLETS[id].entryNodeId;
-    const routeId = entryNodeId ? ADVENTURE_NODE_TO_MAP_ROUTE[entryNodeId] : null;
+    const routeId =
+      entryNodeId && isAdventureNodeId(entryNodeId)
+        ? ADVENTURE_NODE_TO_MAP_ROUTE[entryNodeId]
+        : null;
     return routeId ? [[routeId, id]] : [];
   })
 );

@@ -190,16 +190,16 @@ onBeforeUnmount(() => {
   z-index: calc(var(--z-critical) - 1);
   display: flex;
   align-items: stretch;
-  width: min(90dvw, 680px);
+  max-width: 1260px;
   height: 64px;
   border: 3px solid var(--radio-accent);
   border-radius: $radius-md;
   background: color-mix(in sRGB, $slate-900 94%, transparent);
-  inset: 14px auto auto 50%;
+  margin-inline: auto;
+  inset: 14px 404px auto 256px;
   box-shadow: $shadow-card-dark;
   overflow: hidden;
   pointer-events: none;
-  translate: -50% 0;
   will-change: transform, opacity;
   backdrop-filter: Blur(8px);
 
@@ -230,8 +230,8 @@ onBeforeUnmount(() => {
   display: flex;
   flex-direction: column;
   justify-content: center;
-  min-width: 176px;
-  padding: 6px 40px 6px 14px;
+  min-width: 144px;
+  padding: 6px 28px 6px 12px;
   background: linear-gradient(
     135deg,
     var(--radio-accent) 0%,
@@ -323,5 +323,54 @@ onBeforeUnmount(() => {
   text-shadow:
     0 2px 6px color-mix(in sRGB, var(--black) 90%, transparent),
     0 0 14px color-mix(in sRGB, var(--radio-accent) 28%, transparent);
+}
+
+@media (width <= 1199px) {
+  .radio-broadcast-shell {
+    width: min(94dvw, 680px);
+    max-width: none;
+    margin-inline: 0;
+    inset: 14px auto auto 50%;
+    translate: -50% 0;
+  }
+}
+
+@media (width <= 640px) {
+  .radio-broadcast-shell {
+    width: calc(100dvw - 16px);
+    height: 46px;
+    border-width: 2px;
+    inset: 8px auto auto 50%;
+  }
+
+  .radio-broadcast-dock {
+    min-width: 0;
+    padding: 4px 18px 4px 8px;
+    clip-path: polygon(0 0, 100% 0, 88% 100%, 0 100%);
+  }
+
+  .radio-dock-top {
+    gap: $spacing-xs-alt;
+    margin-bottom: $spacing-2xs;
+  }
+
+  .radio-live-dot {
+    width: 6px;
+    height: 6px;
+  }
+
+  .radio-dock-live {
+    font-size: var(--font-6);
+    letter-spacing: 0.04em;
+  }
+
+  .radio-dock-badge {
+    font-size: var(--font-8);
+    letter-spacing: 0.02em;
+  }
+
+  .radio-broadcast-text {
+    font-size: $font-size-13;
+  }
 }
 </style>

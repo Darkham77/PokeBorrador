@@ -14,6 +14,7 @@ export const SYSTEM_MODAL_REGISTRY = {
   Library: defineAsyncComponent(() => import('@/components/modals/LibraryModal.vue')),
   Cosmetics: defineAsyncComponent(() => import('@/components/modals/CosmeticsModal.vue')),
   DailyLogin: defineAsyncComponent(() => import('@/components/modals/DailyLoginModal.vue')),
+  GymDetail: defineAsyncComponent(() => import('@/components/modals/GymDetailModal.vue')),
   IndigoPlateau: defineAsyncComponent(() => import('@/components/modals/IndigoPlateauModal.vue')),
   LeagueCorridor: defineAsyncComponent(() => import('@/components/modals/LeagueCorridorModal.vue')),
   HallOfFame: defineAsyncComponent(() => import('@/components/modals/HallOfFameModal.vue')),

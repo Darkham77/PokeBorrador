@@ -14,6 +14,7 @@ export interface StaticEncounterDefinition {
   readonly speciesId: PokemonSpeciesId;
   readonly level: number;
   readonly routeId: MapRouteId;
+  readonly allowedApproachRouteIds: readonly MapRouteId[];
   readonly requiredKeyItem: KantoKeyItemId;
   readonly routeGateStoryFlag: 'snorlax_r12_cleared' | 'snorlax_r16_cleared';
   readonly edgeIdMatchers: readonly string[];
@@ -29,9 +30,10 @@ export const STATIC_OVERWORLD_ENCOUNTERS: Readonly<
     speciesId: 'snorlax',
     level: 30,
     routeId: 'route12',
+    allowedApproachRouteIds: ['route12', 'route11'],
     requiredKeyItem: 'pokeflute',
     routeGateStoryFlag: 'snorlax_r12_cleared',
-    edgeIdMatchers: ['kanto_r12', 'snorlax_r12'],
+    edgeIdMatchers: ['kanto_r12', 'kanto_r11_gate_link', 'snorlax_r12'],
     reasonHint: '¡Un Snorlax gigante duerme en el Puente Silencio! Necesitás la Pokéflauta.'
   },
   snorlax_r16: {
@@ -40,6 +42,7 @@ export const STATIC_OVERWORLD_ENCOUNTERS: Readonly<
     speciesId: 'snorlax',
     level: 30,
     routeId: 'route16',
+    allowedApproachRouteIds: ['route16'],
     requiredKeyItem: 'pokeflute',
     routeGateStoryFlag: 'snorlax_r16_cleared',
     edgeIdMatchers: ['kanto_r16', 'snorlax_r16'],

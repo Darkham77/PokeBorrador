@@ -125,6 +125,7 @@ Frontend Developers / Systems Engineers.
 - `FactionChoiceModal.vue`: Module implementation.
 - `FactionWarModal.vue`: Module implementation.
 - `GlobalMarketModal.vue`: Module implementation.
+- `GymDetailModal.vue`: Single-gym challenge modal opened from Kanto gym buildings and quest beacons without leaving the fullscreen HUD.
 - `HallOfFameModal.vue`: Champion ceremony and historical Hall of Fame gallery modal.
 - `HealModal.vue`: Module implementation.
 - `IndigoPlateauModal.vue`: Kanto Pokémon League hub modal (Nurse Joy, Shop, Challenge, Hall of Fame).

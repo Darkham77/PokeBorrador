@@ -4,6 +4,7 @@ import { createPinia, setActivePinia } from 'pinia';
 import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 
 import KantoMmoHudOverlay from '@/components/adventure/KantoMmoHudOverlay.vue';
+import { useHudLayoutStore } from '@/stores/hudLayout';
 import { useModalStore } from '@/stores/modals';
 import { useUIStore } from '@/stores/ui';
 
@@ -140,7 +141,36 @@ describe('KantoMmoHudOverlay menu & HUD button wiring', () => {
 
     await wrapper.get('#btn-kanto-quest-log').trigger('click');
     expect(wrapper.find('#kanto-quest-log-panel').exists()).toBe(true);
-    expect(wrapper.get('#btn-kanto-quest-log').text()).toContain('La Caña del Pescador');
+    expect(wrapper.get('#btn-kanto-quest-log').text()).toContain('Tu Primera Medalla: Brock');
     expect(wrapper.get('#kanto-quest-log-panel').text()).not.toContain('Liga Pokémon');
+  });
+
+  it('omits duplicate notification bell and locks UI with backdrop during HUD edit mode', async () => {
+    const wrapper = mount(KantoMmoHudOverlay, {
+      slots: {
+        'view-modal': `<template #view-modal="{ viewId }"><div v-if="viewId" :id="'kanto-mmo-view-modal-' + viewId" /></template>`
+      }
+    });
+    const hudLayout = useHudLayoutStore();
+
+    // Bell lives exclusively inside ToastNotification (#notification-stack)
+    expect(wrapper.find('#btn-mmo-notifications').exists()).toBe(false);
+    expect(wrapper.find('#mmo-hud-edit-backdrop').exists()).toBe(false);
+
+    // Entering edit mode closes open popovers and mounts the input-blocking backdrop
+    await wrapper.get('#btn-kanto-mmo-menu').trigger('click');
+    expect(wrapper.find('#kanto-mmo-menu-drawer').exists()).toBe(true);
+
+    hudLayout.setEditMode(true);
+    await wrapper.vm.$nextTick();
+
+    expect(wrapper.find('.kanto-mmo-hud-root').classes()).toContain('is-hud-edit-mode');
+    expect(wrapper.find('#mmo-hud-edit-backdrop').exists()).toBe(true);
+    expect(wrapper.find('#btn-mmo-hud-done').exists()).toBe(true);
+    expect(wrapper.find('#kanto-mmo-menu-drawer').exists()).toBe(false);
+
+    await wrapper.get('#btn-mmo-hud-done').trigger('click');
+    expect(hudLayout.isEditMode).toBe(false);
+    expect(wrapper.find('#mmo-hud-edit-backdrop').exists()).toBe(false);
   });
 });

@@ -33,7 +33,12 @@ export const useLeagueStore = defineStore('league', () => {
   const activeRun = ref<LeagueActiveRun | null>(null);
   const hallOfFameEntries = ref<HallOfFameEntry[]>([]);
   const isLoadingHof = ref(false);
-  const hasChampionTitle = ref(false);
+  const hasChampionTitle = computed<boolean>({
+    get: () => Boolean(gameStore.state.hasChampionTitle),
+    set: (value: boolean) => {
+      gameStore.state.hasChampionTitle = value;
+    }
+  });
   const lastRematchRewardWeek = ref<string | null>(null);
 
   const authStore = useAuthStore();

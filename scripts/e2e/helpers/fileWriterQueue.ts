@@ -9,6 +9,28 @@ type WriteTask = {
   reject: (err: unknown) => void;
 };
 
+const RENAME_MAX_ATTEMPTS = 4;
+const RENAME_RETRY_DELAY_MS = 25;
+
+function isTransientWindowsLock(err: unknown): boolean {
+  const code = (err as NodeJS.ErrnoException | null)?.code;
+  return code === 'EBUSY' || code === 'EPERM' || code === 'EACCES';
+}
+
+async function renameAtomicallyWithRetry(tmpFilePath: string, targetPath: string): Promise<void> {
+  for (let attempt = 1; attempt <= RENAME_MAX_ATTEMPTS; attempt++) {
+    try {
+      await fs.rename(tmpFilePath, targetPath);
+      return;
+    } catch (err: unknown) {
+      if (!isTransientWindowsLock(err) || attempt === RENAME_MAX_ATTEMPTS) {
+        throw err;
+      }
+      await new Promise((resolve) => setTimeout(resolve, RENAME_RETRY_DELAY_MS * attempt));
+    }
+  }
+}
+
 class FileWriterQueue {
   private queue: WriteTask[] = [];
   private isProcessing = false;
@@ -57,7 +79,7 @@ class FileWriterQueue {
         const tmpFilePath = path.resolve(targetDir, tmpFileName);
 
         await fs.writeFile(tmpFilePath, task.data, 'utf8');
-        await fs.rename(tmpFilePath, targetPath);
+        await renameAtomicallyWithRetry(tmpFilePath, targetPath);
 
         task.resolve();
       } catch (err: unknown) {

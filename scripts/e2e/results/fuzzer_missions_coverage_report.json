@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-08-25T15:28:35.922906006Z",
+  "generatedAt": "2026-12-26T12:03:58.623199951Z",
   "summary": {
     "total": 200,
     "passed": 200,
@@ -7,1203 +7,1203 @@
   },
   "results": [
     {
-      "level": 6,
-      "target": "geodude",
-      "text": "Nv. 6+",
-      "matched": true
-    },
-    {
-      "level": 20,
-      "target": "psyduck",
-      "text": "126+ IVs totales",
-      "matched": true
-    },
-    {
-      "level": 38,
-      "target": "clefairy",
-      "text": "naturaleza Sereno",
-      "matched": true
-    },
-    {
-      "level": 31,
-      "target": "rattata",
-      "text": "naturaleza Huraña",
-      "matched": true
-    },
-    {
-      "level": 47,
-      "target": "vaporeon",
-      "text": "157+ IVs totales",
-      "matched": true
-    },
-    {
-      "level": 25,
-      "target": "slowpoke",
-      "text": "IV 31 en Velocidad",
-      "matched": true
-    },
-    {
-      "level": 20,
-      "target": "paras",
-      "text": "123+ IVs totales",
-      "matched": true
-    },
-    {
-      "level": 3,
-      "target": "geodude",
-      "text": "naturaleza Floja",
+      "level": 24,
+      "target": "caterpie",
+      "text": "117+ IVs totales",
       "matched": true
     },
     {
       "level": 19,
-      "target": "machop",
-      "text": "naturaleza Mansa",
+      "target": "pikachu",
+      "text": "naturaleza Fuerte",
       "matched": true
     },
     {
-      "level": 10,
-      "target": "poliwag",
-      "text": "Nv. 6+",
+      "level": 42,
+      "target": "cubone",
+      "text": "Nv. 40+",
       "matched": true
     },
     {
-      "level": 45,
-      "target": "graveler",
-      "text": "Nv. 42+",
+      "level": 34,
+      "target": "weedle",
+      "text": "Nv. 41+",
       "matched": true
     },
     {
-      "level": 6,
-      "target": "magikarp",
-      "text": "Nv. 14+",
-      "matched": true
-    },
-    {
-      "level": 2,
-      "target": "geodude",
-      "text": "Nv. 7+",
-      "matched": true
-    },
-    {
-      "level": 24,
-      "target": "venonat",
-      "text": "IV 31 en At. Esp",
-      "matched": true
-    },
-    {
-      "level": 28,
-      "target": "raticate",
-      "text": "128+ IVs totales",
-      "matched": true
-    },
-    {
-      "level": 46,
-      "target": "kingler",
-      "text": "naturaleza Tímido",
-      "matched": true
-    },
-    {
-      "level": 8,
-      "target": "magikarp",
-      "text": "naturaleza Osado",
-      "matched": true
-    },
-    {
-      "level": 40,
-      "target": "venonat",
-      "text": "Nv. 37+",
+      "level": 16,
+      "target": "sandshrew",
+      "text": "Nv. 17+",
       "matched": true
     },
     {
       "level": 23,
-      "target": "zubat",
-      "text": "129+ IVs totales",
+      "target": "magikarp",
+      "text": "naturaleza Plácida",
       "matched": true
     },
     {
-      "level": 48,
+      "level": 3,
+      "target": "sandshrew",
+      "text": "naturaleza Floja",
+      "matched": true
+    },
+    {
+      "level": 18,
+      "target": "fearow",
+      "text": "IV 31 en Velocidad",
+      "matched": true
+    },
+    {
+      "level": 46,
+      "target": "bellsprout",
+      "text": "148+ IVs totales",
+      "matched": true
+    },
+    {
+      "level": 21,
+      "target": "venonat",
+      "text": "naturaleza Seria",
+      "matched": true
+    },
+    {
+      "level": 32,
+      "target": "shellder",
+      "text": "133+ IVs totales",
+      "matched": true
+    },
+    {
+      "level": 25,
+      "target": "nidoranm",
+      "text": "naturaleza Modesta",
+      "matched": true
+    },
+    {
+      "level": 42,
+      "target": "doduo",
+      "text": "Nv. 43+",
+      "matched": true
+    },
+    {
+      "level": 41,
+      "target": "kingler",
+      "text": "Nv. 48+",
+      "matched": true
+    },
+    {
+      "level": 46,
+      "target": "mankey",
+      "text": "147+ IVs totales",
+      "matched": true
+    },
+    {
+      "level": 47,
+      "target": "gloom",
+      "text": "naturaleza Mansa",
+      "matched": true
+    },
+    {
+      "level": 18,
+      "target": "golbat",
+      "text": "IV 31 en Defensa",
+      "matched": true
+    },
+    {
+      "level": 22,
+      "target": "weedle",
+      "text": "IV 31 en At. Esp",
+      "matched": true
+    },
+    {
+      "level": 39,
       "target": "grimer",
-      "text": "Nv. 58+",
+      "text": "144+ IVs totales",
       "matched": true
     },
     {
-      "level": 5,
+      "level": 2,
+      "target": "sandshrew",
+      "text": "naturaleza Afable",
+      "matched": true
+    },
+    {
+      "level": 28,
+      "target": "growlithe",
+      "text": "Nv. 36+",
+      "matched": true
+    },
+    {
+      "level": 8,
+      "target": "spearow",
+      "text": "106+ IVs totales",
+      "matched": true
+    },
+    {
+      "level": 49,
       "target": "zubat",
-      "text": "Nv. 10+",
+      "text": "naturaleza Agitada",
       "matched": true
     },
     {
-      "level": 4,
+      "level": 3,
       "target": "pidgey",
       "text": "Nv. 5+",
       "matched": true
     },
     {
-      "level": 49,
-      "target": "seaking",
-      "text": "Nv. 48+",
+      "level": 30,
+      "target": "growlithe",
+      "text": "IV 31 en Defensa",
       "matched": true
     },
     {
-      "level": 16,
-      "target": "jigglypuff",
-      "text": "108+ IVs totales",
+      "level": 46,
+      "target": "clefairy",
+      "text": "naturaleza Ingenua",
       "matched": true
     },
     {
-      "level": 4,
-      "target": "zubat",
-      "text": "Nv. 13+",
-      "matched": true
-    },
-    {
-      "level": 3,
-      "target": "sandshrew",
-      "text": "naturaleza Cauto",
-      "matched": true
-    },
-    {
-      "level": 39,
-      "target": "golbat",
-      "text": "Nv. 48+",
-      "matched": true
-    },
-    {
-      "level": 39,
-      "target": "graveler",
-      "text": "naturaleza Mansa",
-      "matched": true
-    },
-    {
-      "level": 4,
-      "target": "nidoranf",
-      "text": "96+ IVs totales",
-      "matched": true
-    },
-    {
-      "level": 21,
-      "target": "nidoranm",
-      "text": "IV 31 en Velocidad",
-      "matched": true
-    },
-    {
-      "level": 2,
-      "target": "sandshrew",
-      "text": "Nv. 5+",
-      "matched": true
-    },
-    {
-      "level": 13,
-      "target": "nidoranf",
+      "level": 35,
+      "target": "vulpix",
       "text": "naturaleza Seria",
       "matched": true
     },
     {
-      "level": 49,
-      "target": "meowth",
-      "text": "142+ IVs totales",
+      "level": 7,
+      "target": "paras",
+      "text": "naturaleza Huraña",
       "matched": true
     },
     {
-      "level": 8,
-      "target": "caterpie",
-      "text": "Nv. 7+",
+      "level": 4,
+      "target": "nidoranf",
+      "text": "Nv. 6+",
+      "matched": true
+    },
+    {
+      "level": 39,
+      "target": "kadabra",
+      "text": "IV 31 en Def. Esp",
       "matched": true
     },
     {
       "level": 18,
-      "target": "graveler",
-      "text": "115+ IVs totales",
+      "target": "bellsprout",
+      "text": "124+ IVs totales",
       "matched": true
     },
     {
-      "level": 29,
-      "target": "poliwag",
-      "text": "Nv. 29+",
+      "level": 24,
+      "target": "fearow",
+      "text": "Nv. 22+",
       "matched": true
     },
     {
-      "level": 6,
+      "level": 31,
       "target": "geodude",
-      "text": "naturaleza Cauto",
+      "text": "125+ IVs totales",
       "matched": true
     },
     {
-      "level": 1,
-      "target": "caterpie",
-      "text": "Nv. 5+",
-      "matched": true
-    },
-    {
-      "level": 19,
-      "target": "gastly",
-      "text": "IV 31 en Ataque",
-      "matched": true
-    },
-    {
-      "level": 37,
-      "target": "cubone",
-      "text": "Nv. 37+",
-      "matched": true
-    },
-    {
-      "level": 10,
-      "target": "machop",
-      "text": "Nv. 17+",
+      "level": 4,
+      "target": "pidgey",
+      "text": "naturaleza Dócil",
       "matched": true
     },
     {
       "level": 12,
-      "target": "graveler",
-      "text": "102+ IVs totales",
+      "target": "metapod",
+      "text": "naturaleza Grosera",
       "matched": true
     },
     {
-      "level": 25,
-      "target": "golbat",
-      "text": "IV 31 en At. Esp",
+      "level": 16,
+      "target": "rattata",
+      "text": "Nv. 13+",
       "matched": true
     },
     {
-      "level": 19,
-      "target": "drowzee",
-      "text": "Nv. 29+",
-      "matched": true
-    },
-    {
-      "level": 50,
-      "target": "dewgong",
-      "text": "naturaleza Ingenua",
+      "level": 17,
+      "target": "poliwag",
+      "text": "naturaleza Dócil",
       "matched": true
     },
     {
       "level": 17,
       "target": "bellsprout",
-      "text": "Nv. 22+",
+      "text": "IV 31 en At. Esp",
       "matched": true
     },
     {
-      "level": 25,
-      "target": "bellsprout",
-      "text": "128+ IVs totales",
+      "level": 21,
+      "target": "oddish",
+      "text": "Nv. 30+",
       "matched": true
     },
     {
-      "level": 25,
-      "target": "vulpix",
-      "text": "IV 31 en PS",
+      "level": 31,
+      "target": "paras",
+      "text": "139+ IVs totales",
+      "matched": true
+    },
+    {
+      "level": 19,
+      "target": "fearow",
+      "text": "IV 31 en Velocidad",
       "matched": true
     },
     {
       "level": 38,
       "target": "pidgeotto",
-      "text": "naturaleza Grosera",
+      "text": "IV 31 en Ataque",
       "matched": true
     },
     {
-      "level": 44,
-      "target": "machop",
-      "text": "naturaleza Grosera",
-      "matched": true
-    },
-    {
-      "level": 10,
-      "target": "machop",
-      "text": "109+ IVs totales",
-      "matched": true
-    },
-    {
-      "level": 39,
-      "target": "poliwag",
-      "text": "Nv. 49+",
-      "matched": true
-    },
-    {
-      "level": 12,
-      "target": "drowzee",
-      "text": "naturaleza Modesta",
-      "matched": true
-    },
-    {
-      "level": 24,
-      "target": "spearow",
-      "text": "IV 31 en At. Esp",
-      "matched": true
-    },
-    {
-      "level": 2,
-      "target": "nidoranm",
-      "text": "naturaleza Sereno",
-      "matched": true
-    },
-    {
-      "level": 36,
-      "target": "nidoranm",
-      "text": "Nv. 32+",
-      "matched": true
-    },
-    {
-      "level": 38,
-      "target": "jigglypuff",
-      "text": "naturaleza Audaz",
-      "matched": true
-    },
-    {
-      "level": 14,
-      "target": "fearow",
-      "text": "Nv. 11+",
-      "matched": true
-    },
-    {
-      "level": 42,
+      "level": 46,
       "target": "paras",
-      "text": "IV 31 en At. Esp",
-      "matched": true
-    },
-    {
-      "level": 39,
-      "target": "pidgeotto",
-      "text": "IV 31 en Defensa",
-      "matched": true
-    },
-    {
-      "level": 28,
-      "target": "kadabra",
-      "text": "Nv. 29+",
-      "matched": true
-    },
-    {
-      "level": 12,
-      "target": "geodude",
-      "text": "Nv. 21+",
-      "matched": true
-    },
-    {
-      "level": 28,
-      "target": "magnemite",
-      "text": "Nv. 34+",
-      "matched": true
-    },
-    {
-      "level": 45,
-      "target": "abra",
-      "text": "Nv. 53+",
-      "matched": true
-    },
-    {
-      "level": 19,
-      "target": "vulpix",
-      "text": "IV 31 en Def. Esp",
-      "matched": true
-    },
-    {
-      "level": 5,
-      "target": "geodude",
-      "text": "96+ IVs totales",
-      "matched": true
-    },
-    {
-      "level": 33,
-      "target": "drowzee",
-      "text": "naturaleza Sereno",
-      "matched": true
-    },
-    {
-      "level": 45,
-      "target": "raticate",
-      "text": "naturaleza Activa",
-      "matched": true
-    },
-    {
-      "level": 39,
-      "target": "haunter",
-      "text": "IV 31 en PS",
-      "matched": true
-    },
-    {
-      "level": 15,
-      "target": "bellsprout",
-      "text": "105+ IVs totales",
-      "matched": true
-    },
-    {
-      "level": 37,
-      "target": "jigglypuff",
-      "text": "IV 31 en Def. Esp",
-      "matched": true
-    },
-    {
-      "level": 29,
-      "target": "exeggcute",
-      "text": "naturaleza Ingenua",
-      "matched": true
-    },
-    {
-      "level": 38,
-      "target": "fearow",
-      "text": "Nv. 45+",
-      "matched": true
-    },
-    {
-      "level": 40,
-      "target": "machop",
-      "text": "naturaleza Ingenua",
-      "matched": true
-    },
-    {
-      "level": 43,
-      "target": "dewgong",
-      "text": "naturaleza Seria",
-      "matched": true
-    },
-    {
-      "level": 30,
-      "target": "shellder",
-      "text": "naturaleza Rara",
-      "matched": true
-    },
-    {
-      "level": 31,
-      "target": "poliwag",
-      "text": "Nv. 31+",
-      "matched": true
-    },
-    {
-      "level": 2,
-      "target": "spearow",
-      "text": "109+ IVs totales",
-      "matched": true
-    },
-    {
-      "level": 43,
-      "target": "bellsprout",
-      "text": "IV 31 en Velocidad",
-      "matched": true
-    },
-    {
-      "level": 27,
-      "target": "graveler",
-      "text": "Nv. 24+",
-      "matched": true
-    },
-    {
-      "level": 10,
-      "target": "metapod",
-      "text": "106+ IVs totales",
-      "matched": true
-    },
-    {
-      "level": 1,
-      "target": "nidoranm",
-      "text": "naturaleza Sereno",
-      "matched": true
-    },
-    {
-      "level": 27,
-      "target": "poliwhirl",
-      "text": "Nv. 31+",
-      "matched": true
-    },
-    {
-      "level": 13,
-      "target": "gastly",
-      "text": "naturaleza Ingenua",
-      "matched": true
-    },
-    {
-      "level": 22,
-      "target": "machop",
-      "text": "Nv. 32+",
-      "matched": true
-    },
-    {
-      "level": 8,
-      "target": "zubat",
-      "text": "Nv. 10+",
-      "matched": true
-    },
-    {
-      "level": 48,
-      "target": "flareon",
-      "text": "Nv. 55+",
-      "matched": true
-    },
-    {
-      "level": 14,
-      "target": "paras",
-      "text": "Nv. 22+",
-      "matched": true
-    },
-    {
-      "level": 23,
-      "target": "ekans",
-      "text": "124+ IVs totales",
-      "matched": true
-    },
-    {
-      "level": 49,
-      "target": "jigglypuff",
-      "text": "150+ IVs totales",
-      "matched": true
-    },
-    {
-      "level": 34,
-      "target": "shellder",
-      "text": "IV 31 en Def. Esp",
-      "matched": true
-    },
-    {
-      "level": 34,
-      "target": "ekans",
-      "text": "137+ IVs totales",
-      "matched": true
-    },
-    {
-      "level": 40,
-      "target": "weezing",
-      "text": "138+ IVs totales",
-      "matched": true
-    },
-    {
-      "level": 30,
-      "target": "staryu",
-      "text": "naturaleza Tímido",
-      "matched": true
-    },
-    {
-      "level": 27,
-      "target": "staryu",
-      "text": "121+ IVs totales",
-      "matched": true
-    },
-    {
-      "level": 49,
-      "target": "horsea",
-      "text": "Nv. 44+",
-      "matched": true
-    },
-    {
-      "level": 50,
-      "target": "grimer",
-      "text": "IV 31 en At. Esp",
-      "matched": true
-    },
-    {
-      "level": 4,
-      "target": "magikarp",
-      "text": "105+ IVs totales",
-      "matched": true
-    },
-    {
-      "level": 5,
-      "target": "magikarp",
-      "text": "Nv. 13+",
-      "matched": true
-    },
-    {
-      "level": 32,
-      "target": "graveler",
-      "text": "naturaleza Sereno",
-      "matched": true
-    },
-    {
-      "level": 48,
-      "target": "shellder",
-      "text": "naturaleza Ingenua",
-      "matched": true
-    },
-    {
-      "level": 50,
-      "target": "haunter",
-      "text": "147+ IVs totales",
-      "matched": true
-    },
-    {
-      "level": 38,
-      "target": "kakuna",
-      "text": "Nv. 39+",
-      "matched": true
-    },
-    {
-      "level": 5,
-      "target": "caterpie",
-      "text": "112+ IVs totales",
-      "matched": true
-    },
-    {
-      "level": 49,
-      "target": "magnemite",
-      "text": "IV 31 en Velocidad",
-      "matched": true
-    },
-    {
-      "level": 18,
-      "target": "poliwag",
-      "text": "118+ IVs totales",
-      "matched": true
-    },
-    {
-      "level": 21,
-      "target": "gastly",
-      "text": "naturaleza Huraña",
-      "matched": true
-    },
-    {
-      "level": 25,
-      "target": "kakuna",
-      "text": "Nv. 20+",
-      "matched": true
-    },
-    {
-      "level": 37,
-      "target": "sandshrew",
-      "text": "naturaleza Audaz",
-      "matched": true
-    },
-    {
-      "level": 14,
-      "target": "geodude",
-      "text": "naturaleza Sereno",
-      "matched": true
-    },
-    {
-      "level": 34,
-      "target": "oddish",
-      "text": "naturaleza Tímido",
-      "matched": true
-    },
-    {
-      "level": 18,
-      "target": "spearow",
-      "text": "Nv. 19+",
-      "matched": true
-    },
-    {
-      "level": 12,
-      "target": "nidoranf",
-      "text": "Nv. 19+",
-      "matched": true
-    },
-    {
-      "level": 29,
-      "target": "geodude",
-      "text": "naturaleza Alocada",
-      "matched": true
-    },
-    {
-      "level": 7,
-      "target": "nidoranf",
-      "text": "Nv. 13+",
-      "matched": true
-    },
-    {
-      "level": 26,
-      "target": "poliwag",
-      "text": "Nv. 26+",
-      "matched": true
-    },
-    {
-      "level": 23,
-      "target": "jigglypuff",
-      "text": "Nv. 28+",
-      "matched": true
-    },
-    {
-      "level": 21,
-      "target": "caterpie",
-      "text": "naturaleza Ingenua",
-      "matched": true
-    },
-    {
-      "level": 41,
-      "target": "gastly",
-      "text": "IV 31 en Ataque",
-      "matched": true
-    },
-    {
-      "level": 31,
-      "target": "raticate",
-      "text": "naturaleza Afable",
-      "matched": true
-    },
-    {
-      "level": 49,
-      "target": "cloyster",
-      "text": "IV 31 en Ataque",
-      "matched": true
-    },
-    {
-      "level": 36,
-      "target": "weepinbell",
-      "text": "naturaleza Audaz",
-      "matched": true
-    },
-    {
-      "level": 1,
-      "target": "geodude",
-      "text": "110+ IVs totales",
-      "matched": true
-    },
-    {
-      "level": 16,
-      "target": "vulpix",
-      "text": "naturaleza Osado",
-      "matched": true
-    },
-    {
-      "level": 31,
-      "target": "poliwhirl",
-      "text": "naturaleza Huraña",
-      "matched": true
-    },
-    {
-      "level": 43,
-      "target": "horsea",
-      "text": "IV 31 en Velocidad",
-      "matched": true
-    },
-    {
-      "level": 5,
-      "target": "geodude",
-      "text": "naturaleza Amable",
-      "matched": true
-    },
-    {
-      "level": 16,
-      "target": "bellsprout",
-      "text": "IV 31 en Ataque",
-      "matched": true
-    },
-    {
-      "level": 49,
-      "target": "snorlax",
-      "text": "Nv. 44+",
-      "matched": true
-    },
-    {
-      "level": 36,
-      "target": "zubat",
-      "text": "127+ IVs totales",
-      "matched": true
-    },
-    {
-      "level": 38,
-      "target": "jigglypuff",
-      "text": "naturaleza Modesta",
-      "matched": true
-    },
-    {
-      "level": 38,
-      "target": "magnemite",
-      "text": "Nv. 40+",
-      "matched": true
-    },
-    {
-      "level": 12,
-      "target": "jigglypuff",
-      "text": "117+ IVs totales",
-      "matched": true
-    },
-    {
-      "level": 49,
-      "target": "onix",
-      "text": "IV 31 en Def. Esp",
-      "matched": true
-    },
-    {
-      "level": 6,
-      "target": "caterpie",
-      "text": "103+ IVs totales",
-      "matched": true
-    },
-    {
-      "level": 9,
-      "target": "rattata",
-      "text": "119+ IVs totales",
-      "matched": true
-    },
-    {
-      "level": 8,
-      "target": "ekans",
-      "text": "100+ IVs totales",
-      "matched": true
-    },
-    {
-      "level": 16,
-      "target": "magikarp",
-      "text": "125+ IVs totales",
-      "matched": true
-    },
-    {
-      "level": 19,
-      "target": "metapod",
-      "text": "naturaleza Alocada",
-      "matched": true
-    },
-    {
-      "level": 10,
-      "target": "vulpix",
-      "text": "Nv. 12+",
-      "matched": true
-    },
-    {
-      "level": 34,
-      "target": "clefairy",
-      "text": "Nv. 39+",
-      "matched": true
-    },
-    {
-      "level": 39,
-      "target": "poliwhirl",
-      "text": "Nv. 40+",
-      "matched": true
-    },
-    {
-      "level": 19,
-      "target": "oddish",
-      "text": "IV 31 en PS",
-      "matched": true
-    },
-    {
-      "level": 16,
-      "target": "clefairy",
-      "text": "123+ IVs totales",
-      "matched": true
-    },
-    {
-      "level": 40,
-      "target": "sandshrew",
-      "text": "IV 31 en Velocidad",
-      "matched": true
-    },
-    {
-      "level": 29,
-      "target": "weedle",
-      "text": "Nv. 34+",
-      "matched": true
-    },
-    {
-      "level": 25,
-      "target": "drowzee",
-      "text": "naturaleza Alegre",
-      "matched": true
-    },
-    {
-      "level": 27,
-      "target": "kakuna",
-      "text": "118+ IVs totales",
-      "matched": true
-    },
-    {
-      "level": 40,
-      "target": "gyarados",
-      "text": "IV 31 en Ataque",
-      "matched": true
-    },
-    {
-      "level": 40,
-      "target": "rattata",
-      "text": "147+ IVs totales",
-      "matched": true
-    },
-    {
-      "level": 22,
-      "target": "gastly",
-      "text": "114+ IVs totales",
-      "matched": true
-    },
-    {
-      "level": 27,
-      "target": "nidoranm",
-      "text": "122+ IVs totales",
-      "matched": true
-    },
-    {
-      "level": 15,
-      "target": "machop",
-      "text": "naturaleza Miedosa",
-      "matched": true
-    },
-    {
-      "level": 19,
-      "target": "pidgey",
-      "text": "Nv. 20+",
-      "matched": true
-    },
-    {
-      "level": 22,
-      "target": "spearow",
-      "text": "Nv. 17+",
-      "matched": true
-    },
-    {
-      "level": 13,
-      "target": "jigglypuff",
-      "text": "118+ IVs totales",
-      "matched": true
-    },
-    {
-      "level": 20,
-      "target": "psyduck",
-      "text": "Nv. 22+",
-      "matched": true
-    },
-    {
-      "level": 12,
-      "target": "bellsprout",
-      "text": "Nv. 14+",
-      "matched": true
-    },
-    {
-      "level": 44,
-      "target": "poliwag",
       "text": "Nv. 54+",
       "matched": true
     },
     {
-      "level": 45,
-      "target": "grimer",
-      "text": "IV 31 en Defensa",
+      "level": 25,
+      "target": "shellder",
+      "text": "naturaleza Huraña",
       "matched": true
     },
     {
-      "level": 27,
-      "target": "jigglypuff",
-      "text": "Nv. 26+",
+      "level": 10,
+      "target": "poliwag",
+      "text": "naturaleza Agitada",
       "matched": true
     },
     {
-      "level": 39,
-      "target": "poliwhirl",
-      "text": "IV 31 en Def. Esp",
+      "level": 38,
+      "target": "voltorb",
+      "text": "naturaleza Plácida",
       "matched": true
     },
     {
-      "level": 46,
-      "target": "raticate",
-      "text": "Nv. 45+",
-      "matched": true
-    },
-    {
-      "level": 40,
-      "target": "starmie",
-      "text": "naturaleza Cauto",
-      "matched": true
-    },
-    {
-      "level": 16,
-      "target": "mankey",
-      "text": "naturaleza Grosera",
-      "matched": true
-    },
-    {
-      "level": 33,
-      "target": "kakuna",
-      "text": "IV 31 en PS",
-      "matched": true
-    },
-    {
-      "level": 7,
-      "target": "magikarp",
-      "text": "Nv. 10+",
-      "matched": true
-    },
-    {
-      "level": 49,
-      "target": "goldeen",
-      "text": "naturaleza Cauto",
-      "matched": true
-    },
-    {
-      "level": 2,
-      "target": "spearow",
-      "text": "naturaleza Dócil",
-      "matched": true
-    },
-    {
-      "level": 3,
-      "target": "magikarp",
-      "text": "Nv. 11+",
-      "matched": true
-    },
-    {
-      "level": 46,
-      "target": "sandshrew",
-      "text": "naturaleza Rara",
-      "matched": true
-    },
-    {
-      "level": 41,
-      "target": "machop",
-      "text": "IV 31 en Def. Esp",
+      "level": 30,
+      "target": "ekans",
+      "text": "129+ IVs totales",
       "matched": true
     },
     {
       "level": 15,
       "target": "kakuna",
+      "text": "IV 31 en Ataque",
+      "matched": true
+    },
+    {
+      "level": 32,
+      "target": "spearow",
+      "text": "Nv. 38+",
+      "matched": true
+    },
+    {
+      "level": 50,
+      "target": "poliwhirl",
+      "text": "Nv. 59+",
+      "matched": true
+    },
+    {
+      "level": 14,
+      "target": "abra",
+      "text": "Nv. 14+",
+      "matched": true
+    },
+    {
+      "level": 49,
+      "target": "machoke",
       "text": "IV 31 en Velocidad",
       "matched": true
     },
     {
-      "level": 38,
-      "target": "metapod",
-      "text": "Nv. 37+",
-      "matched": true
-    },
-    {
-      "level": 22,
-      "target": "oddish",
-      "text": "122+ IVs totales",
-      "matched": true
-    },
-    {
-      "level": 43,
-      "target": "pinsir",
-      "text": "145+ IVs totales",
-      "matched": true
-    },
-    {
-      "level": 37,
-      "target": "magikarp",
-      "text": "Nv. 45+",
-      "matched": true
-    },
-    {
-      "level": 21,
-      "target": "gastly",
-      "text": "Nv. 23+",
-      "matched": true
-    },
-    {
-      "level": 31,
-      "target": "clefairy",
-      "text": "133+ IVs totales",
-      "matched": true
-    },
-    {
-      "level": 13,
-      "target": "clefairy",
-      "text": "123+ IVs totales",
-      "matched": true
-    },
-    {
-      "level": 44,
-      "target": "slowbro",
-      "text": "IV 31 en Ataque",
-      "matched": true
-    },
-    {
-      "level": 41,
-      "target": "slowbro",
-      "text": "IV 31 en Def. Esp",
-      "matched": true
-    },
-    {
-      "level": 41,
-      "target": "weepinbell",
-      "text": "Nv. 51+",
-      "matched": true
-    },
-    {
-      "level": 2,
-      "target": "ekans",
-      "text": "106+ IVs totales",
-      "matched": true
-    },
-    {
-      "level": 35,
-      "target": "grimer",
-      "text": "IV 31 en Ataque",
-      "matched": true
-    },
-    {
-      "level": 26,
-      "target": "sandshrew",
-      "text": "120+ IVs totales",
-      "matched": true
-    },
-    {
-      "level": 33,
-      "target": "spearow",
-      "text": "IV 31 en Def. Esp",
-      "matched": true
-    },
-    {
-      "level": 18,
-      "target": "drowzee",
+      "level": 47,
+      "target": "nidoranf",
       "text": "IV 31 en Velocidad",
       "matched": true
     },
     {
       "level": 32,
-      "target": "poliwhirl",
-      "text": "IV 31 en PS",
+      "target": "clefairy",
+      "text": "IV 31 en Def. Esp",
+      "matched": true
+    },
+    {
+      "level": 32,
+      "target": "voltorb",
+      "text": "122+ IVs totales",
+      "matched": true
+    },
+    {
+      "level": 10,
+      "target": "ekans",
+      "text": "Nv. 15+",
       "matched": true
     },
     {
       "level": 8,
       "target": "spearow",
-      "text": "naturaleza Audaz",
+      "text": "100+ IVs totales",
       "matched": true
     },
     {
-      "level": 10,
-      "target": "caterpie",
-      "text": "107+ IVs totales",
+      "level": 14,
+      "target": "nidoranf",
+      "text": "Nv. 14+",
       "matched": true
     },
     {
-      "level": 50,
-      "target": "metapod",
-      "text": "155+ IVs totales",
+      "level": 1,
+      "target": "spearow",
+      "text": "98+ IVs totales",
+      "matched": true
+    },
+    {
+      "level": 37,
+      "target": "abra",
+      "text": "Nv. 36+",
+      "matched": true
+    },
+    {
+      "level": 3,
+      "target": "ekans",
+      "text": "110+ IVs totales",
+      "matched": true
+    },
+    {
+      "level": 27,
+      "target": "bellsprout",
+      "text": "Nv. 30+",
+      "matched": true
+    },
+    {
+      "level": 23,
+      "target": "sandshrew",
+      "text": "Nv. 23+",
+      "matched": true
+    },
+    {
+      "level": 28,
+      "target": "sandshrew",
+      "text": "Nv. 25+",
+      "matched": true
+    },
+    {
+      "level": 46,
+      "target": "sandshrew",
+      "text": "Nv. 45+",
+      "matched": true
+    },
+    {
+      "level": 19,
+      "target": "ekans",
+      "text": "naturaleza Huraña",
+      "matched": true
+    },
+    {
+      "level": 36,
+      "target": "geodude",
+      "text": "naturaleza Afable",
       "matched": true
     },
     {
       "level": 31,
-      "target": "goldeen",
+      "target": "krabby",
+      "text": "141+ IVs totales",
+      "matched": true
+    },
+    {
+      "level": 18,
+      "target": "nidoranf",
+      "text": "IV 31 en PS",
+      "matched": true
+    },
+    {
+      "level": 2,
+      "target": "weedle",
+      "text": "Nv. 5+",
+      "matched": true
+    },
+    {
+      "level": 40,
+      "target": "jigglypuff",
+      "text": "133+ IVs totales",
+      "matched": true
+    },
+    {
+      "level": 14,
+      "target": "machop",
+      "text": "Nv. 19+",
+      "matched": true
+    },
+    {
+      "level": 10,
+      "target": "sandshrew",
+      "text": "119+ IVs totales",
+      "matched": true
+    },
+    {
+      "level": 48,
+      "target": "magikarp",
+      "text": "Nv. 44+",
+      "matched": true
+    },
+    {
+      "level": 8,
+      "target": "rattata",
+      "text": "naturaleza Seria",
+      "matched": true
+    },
+    {
+      "level": 9,
+      "target": "geodude",
+      "text": "111+ IVs totales",
+      "matched": true
+    },
+    {
+      "level": 24,
+      "target": "geodude",
+      "text": "naturaleza Ingenua",
+      "matched": true
+    },
+    {
+      "level": 24,
+      "target": "golbat",
+      "text": "IV 31 en PS",
+      "matched": true
+    },
+    {
+      "level": 23,
+      "target": "nidoranf",
       "text": "Nv. 28+",
       "matched": true
     },
     {
-      "level": 35,
+      "level": 23,
+      "target": "caterpie",
+      "text": "122+ IVs totales",
+      "matched": true
+    },
+    {
+      "level": 7,
+      "target": "ekans",
+      "text": "Nv. 5+",
+      "matched": true
+    },
+    {
+      "level": 29,
+      "target": "cubone",
+      "text": "IV 31 en Defensa",
+      "matched": true
+    },
+    {
+      "level": 31,
+      "target": "raticate",
+      "text": "IV 31 en Ataque",
+      "matched": true
+    },
+    {
+      "level": 44,
+      "target": "cloyster",
+      "text": "Nv. 53+",
+      "matched": true
+    },
+    {
+      "level": 44,
+      "target": "horsea",
+      "text": "152+ IVs totales",
+      "matched": true
+    },
+    {
+      "level": 32,
       "target": "machop",
+      "text": "IV 31 en Defensa",
+      "matched": true
+    },
+    {
+      "level": 6,
+      "target": "nidoranf",
+      "text": "Nv. 12+",
+      "matched": true
+    },
+    {
+      "level": 5,
+      "target": "caterpie",
+      "text": "naturaleza Plácida",
+      "matched": true
+    },
+    {
+      "level": 4,
+      "target": "caterpie",
+      "text": "Nv. 11+",
+      "matched": true
+    },
+    {
+      "level": 49,
+      "target": "tauros",
+      "text": "Nv. 57+",
+      "matched": true
+    },
+    {
+      "level": 49,
+      "target": "ponyta",
+      "text": "IV 31 en At. Esp",
+      "matched": true
+    },
+    {
+      "level": 47,
+      "target": "paras",
+      "text": "naturaleza Amable",
+      "matched": true
+    },
+    {
+      "level": 25,
+      "target": "nidoranm",
+      "text": "IV 31 en PS",
+      "matched": true
+    },
+    {
+      "level": 40,
+      "target": "exeggcute",
+      "text": "Nv. 38+",
+      "matched": true
+    },
+    {
+      "level": 49,
+      "target": "aerodactyl",
+      "text": "IV 31 en Velocidad",
+      "matched": true
+    },
+    {
+      "level": 27,
+      "target": "drowzee",
+      "text": "naturaleza Plácida",
+      "matched": true
+    },
+    {
+      "level": 19,
+      "target": "machop",
+      "text": "IV 31 en At. Esp",
+      "matched": true
+    },
+    {
+      "level": 33,
+      "target": "exeggcute",
+      "text": "IV 31 en Def. Esp",
+      "matched": true
+    },
+    {
+      "level": 24,
+      "target": "vulpix",
+      "text": "naturaleza Ingenua",
+      "matched": true
+    },
+    {
+      "level": 39,
+      "target": "geodude",
+      "text": "naturaleza Cauto",
+      "matched": true
+    },
+    {
+      "level": 5,
+      "target": "paras",
+      "text": "Nv. 5+",
+      "matched": true
+    },
+    {
+      "level": 30,
+      "target": "cubone",
+      "text": "136+ IVs totales",
+      "matched": true
+    },
+    {
+      "level": 33,
+      "target": "meowth",
+      "text": "Nv. 43+",
+      "matched": true
+    },
+    {
+      "level": 6,
+      "target": "zubat",
+      "text": "naturaleza Floja",
+      "matched": true
+    },
+    {
+      "level": 9,
+      "target": "nidoranm",
+      "text": "112+ IVs totales",
+      "matched": true
+    },
+    {
+      "level": 21,
+      "target": "abra",
+      "text": "IV 31 en Defensa",
+      "matched": true
+    },
+    {
+      "level": 25,
+      "target": "pidgey",
+      "text": "naturaleza Rara",
+      "matched": true
+    },
+    {
+      "level": 45,
+      "target": "pinsir",
+      "text": "IV 31 en Defensa",
+      "matched": true
+    },
+    {
+      "level": 27,
+      "target": "ekans",
+      "text": "Nv. 23+",
+      "matched": true
+    },
+    {
+      "level": 19,
+      "target": "fearow",
+      "text": "naturaleza Modesta",
+      "matched": true
+    },
+    {
+      "level": 27,
+      "target": "jigglypuff",
+      "text": "131+ IVs totales",
+      "matched": true
+    },
+    {
+      "level": 25,
+      "target": "ekans",
+      "text": "naturaleza Activa",
+      "matched": true
+    },
+    {
+      "level": 37,
+      "target": "growlithe",
+      "text": "IV 31 en Defensa",
+      "matched": true
+    },
+    {
+      "level": 37,
+      "target": "nidoranm",
+      "text": "IV 31 en Ataque",
+      "matched": true
+    },
+    {
+      "level": 24,
+      "target": "abra",
+      "text": "naturaleza Rara",
+      "matched": true
+    },
+    {
+      "level": 13,
+      "target": "graveler",
+      "text": "Nv. 22+",
+      "matched": true
+    },
+    {
+      "level": 31,
+      "target": "graveler",
+      "text": "Nv. 34+",
+      "matched": true
+    },
+    {
+      "level": 20,
+      "target": "jigglypuff",
+      "text": "naturaleza Huraña",
+      "matched": true
+    },
+    {
+      "level": 19,
+      "target": "gastly",
+      "text": "Nv. 20+",
+      "matched": true
+    },
+    {
+      "level": 12,
+      "target": "venonat",
+      "text": "118+ IVs totales",
+      "matched": true
+    },
+    {
+      "level": 12,
+      "target": "paras",
+      "text": "naturaleza Fuerte",
+      "matched": true
+    },
+    {
+      "level": 5,
+      "target": "sandshrew",
+      "text": "naturaleza Afable",
+      "matched": true
+    },
+    {
+      "level": 35,
+      "target": "paras",
       "text": "naturaleza Audaz",
+      "matched": true
+    },
+    {
+      "level": 4,
+      "target": "zubat",
+      "text": "95+ IVs totales",
+      "matched": true
+    },
+    {
+      "level": 22,
+      "target": "pikachu",
+      "text": "naturaleza Cauto",
+      "matched": true
+    },
+    {
+      "level": 50,
+      "target": "hypno",
+      "text": "Nv. 53+",
+      "matched": true
+    },
+    {
+      "level": 37,
+      "target": "machop",
+      "text": "naturaleza Tímido",
+      "matched": true
+    },
+    {
+      "level": 17,
+      "target": "bellsprout",
+      "text": "127+ IVs totales",
+      "matched": true
+    },
+    {
+      "level": 44,
+      "target": "gloom",
+      "text": "150+ IVs totales",
+      "matched": true
+    },
+    {
+      "level": 27,
+      "target": "magikarp",
+      "text": "IV 31 en Defensa",
+      "matched": true
+    },
+    {
+      "level": 33,
+      "target": "clefairy",
+      "text": "naturaleza Ingenua",
+      "matched": true
+    },
+    {
+      "level": 1,
+      "target": "ekans",
+      "text": "naturaleza Sereno",
+      "matched": true
+    },
+    {
+      "level": 19,
+      "target": "mankey",
+      "text": "125+ IVs totales",
+      "matched": true
+    },
+    {
+      "level": 9,
+      "target": "zubat",
+      "text": "110+ IVs totales",
+      "matched": true
+    },
+    {
+      "level": 30,
+      "target": "rattata",
+      "text": "IV 31 en Def. Esp",
+      "matched": true
+    },
+    {
+      "level": 45,
+      "target": "vulpix",
+      "text": "IV 31 en Defensa",
+      "matched": true
+    },
+    {
+      "level": 17,
+      "target": "abra",
+      "text": "naturaleza Alocada",
+      "matched": true
+    },
+    {
+      "level": 20,
+      "target": "caterpie",
+      "text": "IV 31 en Def. Esp",
+      "matched": true
+    },
+    {
+      "level": 5,
+      "target": "zubat",
+      "text": "naturaleza Pícara",
+      "matched": true
+    },
+    {
+      "level": 5,
+      "target": "magikarp",
+      "text": "Nv. 7+",
+      "matched": true
+    },
+    {
+      "level": 18,
+      "target": "magikarp",
+      "text": "116+ IVs totales",
+      "matched": true
+    },
+    {
+      "level": 22,
+      "target": "venonat",
+      "text": "127+ IVs totales",
+      "matched": true
+    },
+    {
+      "level": 43,
+      "target": "drowzee",
+      "text": "naturaleza Dócil",
+      "matched": true
+    },
+    {
+      "level": 5,
+      "target": "ekans",
+      "text": "Nv. 14+",
+      "matched": true
+    },
+    {
+      "level": 8,
+      "target": "pidgey",
+      "text": "111+ IVs totales",
+      "matched": true
+    },
+    {
+      "level": 36,
+      "target": "doduo",
+      "text": "naturaleza Seria",
+      "matched": true
+    },
+    {
+      "level": 38,
+      "target": "pikachu",
+      "text": "naturaleza Cauto",
+      "matched": true
+    },
+    {
+      "level": 7,
+      "target": "spearow",
+      "text": "Nv. 13+",
+      "matched": true
+    },
+    {
+      "level": 4,
+      "target": "pidgey",
+      "text": "103+ IVs totales",
+      "matched": true
+    },
+    {
+      "level": 4,
+      "target": "paras",
+      "text": "Nv. 12+",
+      "matched": true
+    },
+    {
+      "level": 7,
+      "target": "zubat",
+      "text": "99+ IVs totales",
+      "matched": true
+    },
+    {
+      "level": 19,
+      "target": "geodude",
+      "text": "120+ IVs totales",
+      "matched": true
+    },
+    {
+      "level": 27,
+      "target": "spearow",
+      "text": "naturaleza Fuerte",
+      "matched": true
+    },
+    {
+      "level": 24,
+      "target": "nidoranf",
+      "text": "Nv. 34+",
+      "matched": true
+    },
+    {
+      "level": 15,
+      "target": "rattata",
+      "text": "IV 31 en Velocidad",
+      "matched": true
+    },
+    {
+      "level": 15,
+      "target": "drowzee",
+      "text": "108+ IVs totales",
+      "matched": true
+    },
+    {
+      "level": 22,
+      "target": "weedle",
+      "text": "IV 31 en Ataque",
+      "matched": true
+    },
+    {
+      "level": 43,
+      "target": "shellder",
+      "text": "IV 31 en Defensa",
+      "matched": true
+    },
+    {
+      "level": 20,
+      "target": "paras",
+      "text": "IV 31 en Ataque",
+      "matched": true
+    },
+    {
+      "level": 26,
+      "target": "jigglypuff",
+      "text": "naturaleza Grosera",
+      "matched": true
+    },
+    {
+      "level": 25,
+      "target": "ponyta",
+      "text": "Nv. 21+",
+      "matched": true
+    },
+    {
+      "level": 37,
+      "target": "gastly",
+      "text": "naturaleza Mansa",
+      "matched": true
+    },
+    {
+      "level": 49,
+      "target": "marowak",
+      "text": "Nv. 52+",
+      "matched": true
+    },
+    {
+      "level": 38,
+      "target": "weepinbell",
+      "text": "naturaleza Tímido",
+      "matched": true
+    },
+    {
+      "level": 18,
+      "target": "clefairy",
+      "text": "IV 31 en PS",
+      "matched": true
+    },
+    {
+      "level": 36,
+      "target": "nidoranf",
+      "text": "145+ IVs totales",
+      "matched": true
+    },
+    {
+      "level": 28,
+      "target": "exeggcute",
+      "text": "IV 31 en Velocidad",
+      "matched": true
+    },
+    {
+      "level": 34,
+      "target": "kadabra",
+      "text": "naturaleza Alegre",
+      "matched": true
+    },
+    {
+      "level": 31,
+      "target": "growlithe",
+      "text": "IV 31 en At. Esp",
+      "matched": true
+    },
+    {
+      "level": 30,
+      "target": "grimer",
+      "text": "127+ IVs totales",
+      "matched": true
+    },
+    {
+      "level": 34,
+      "target": "gastly",
+      "text": "135+ IVs totales",
+      "matched": true
+    },
+    {
+      "level": 2,
+      "target": "caterpie",
+      "text": "95+ IVs totales",
+      "matched": true
+    },
+    {
+      "level": 8,
+      "target": "pidgey",
+      "text": "naturaleza Sereno",
+      "matched": true
+    },
+    {
+      "level": 30,
+      "target": "kadabra",
+      "text": "IV 31 en At. Esp",
+      "matched": true
+    },
+    {
+      "level": 34,
+      "target": "poliwag",
+      "text": "naturaleza Ingenua",
+      "matched": true
+    },
+    {
+      "level": 23,
+      "target": "mankey",
+      "text": "123+ IVs totales",
+      "matched": true
+    },
+    {
+      "level": 21,
+      "target": "mankey",
+      "text": "IV 31 en At. Esp",
+      "matched": true
+    },
+    {
+      "level": 32,
+      "target": "mankey",
+      "text": "123+ IVs totales",
+      "matched": true
+    },
+    {
+      "level": 23,
+      "target": "geodude",
+      "text": "127+ IVs totales",
+      "matched": true
+    },
+    {
+      "level": 8,
+      "target": "pidgey",
+      "text": "Nv. 17+",
+      "matched": true
+    },
+    {
+      "level": 38,
+      "target": "paras",
+      "text": "naturaleza Ingenua",
+      "matched": true
+    },
+    {
+      "level": 42,
+      "target": "spearow",
+      "text": "IV 31 en Defensa",
+      "matched": true
+    },
+    {
+      "level": 6,
+      "target": "sandshrew",
+      "text": "Nv. 5+",
+      "matched": true
+    },
+    {
+      "level": 43,
+      "target": "ponyta",
+      "text": "Nv. 39+",
+      "matched": true
+    },
+    {
+      "level": 40,
+      "target": "lapras",
+      "text": "IV 31 en PS",
+      "matched": true
+    },
+    {
+      "level": 14,
+      "target": "fearow",
+      "text": "Nv. 24+",
+      "matched": true
+    },
+    {
+      "level": 5,
+      "target": "paras",
+      "text": "naturaleza Activa",
+      "matched": true
+    },
+    {
+      "level": 46,
+      "target": "golbat",
+      "text": "IV 31 en PS",
+      "matched": true
+    },
+    {
+      "level": 17,
+      "target": "sandshrew",
+      "text": "Nv. 20+",
+      "matched": true
+    },
+    {
+      "level": 35,
+      "target": "machoke",
+      "text": "naturaleza Mansa",
+      "matched": true
+    },
+    {
+      "level": 40,
+      "target": "psyduck",
+      "text": "Nv. 49+",
+      "matched": true
+    },
+    {
+      "level": 39,
+      "target": "golbat",
+      "text": "IV 31 en Ataque",
+      "matched": true
+    },
+    {
+      "level": 29,
+      "target": "raticate",
+      "text": "Nv. 27+",
+      "matched": true
+    },
+    {
+      "level": 27,
+      "target": "machop",
+      "text": "IV 31 en Ataque",
+      "matched": true
+    },
+    {
+      "level": 1,
+      "target": "spearow",
+      "text": "naturaleza Activa",
       "matched": true
     },
     {
       "level": 31,
       "target": "meowth",
-      "text": "naturaleza Activa",
+      "text": "naturaleza Mansa",
       "matched": true
     },
     {
       "level": 41,
-      "target": "exeggcute",
-      "text": "Nv. 37+",
+      "target": "seaking",
+      "text": "149+ IVs totales",
       "matched": true
     },
     {
-      "level": 30,
-      "target": "geodude",
-      "text": "naturaleza Amable",
-      "matched": true
-    },
-    {
-      "level": 37,
-      "target": "horsea",
+      "level": 40,
+      "target": "spearow",
       "text": "141+ IVs totales",
       "matched": true
     },
     {
-      "level": 42,
-      "target": "poliwhirl",
-      "text": "133+ IVs totales",
+      "level": 50,
+      "target": "horsea",
+      "text": "150+ IVs totales",
       "matched": true
     },
     {
-      "level": 42,
-      "target": "dewgong",
-      "text": "IV 31 en At. Esp",
+      "level": 33,
+      "target": "poliwhirl",
+      "text": "136+ IVs totales",
       "matched": true
     }
   ],

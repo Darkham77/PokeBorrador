@@ -18,9 +18,8 @@ type MmoHostedViewId = 'home' | 'box' | 'pokedex' | 'gyms';
 import PVIcon from '@/components/common/PVIcon.vue';
 import { useUnifiedRewards } from '@/composables/rewards/useUnifiedRewards';
 import { PLAYER_CLASSES } from '@/data/player/playerClasses';
-import { KANTO_QUESTS } from '@/data/world/kantoQuests';
 import { getMapLocationById } from '@/data/world/maps';
-import { canCompleteKantoQuest } from '@/logic/adventure/kantoQuestEngine';
+import { resolveQuestGuidance } from '@/logic/adventure/kantoQuestEngine';
 import { activeKantoQuestToast, clearKantoQuestToast } from '@/logic/adventure/kantoQuestEvents';
 import type { Event as GameEvent } from '@/logic/events/eventEngine';
 import { formatDailyQuestDescription, getQuestTemplate } from '@/logic/quests/dailyQuestsEngine';
@@ -51,7 +50,6 @@ import type { ClaimItem } from '@/types/system/game';
 import type { HudWidgetId } from '@/types/ui/hudLayout';
 import {
   EMPTY_KANTO_PROGRESS,
-  KANTO_QUEST_IDS,
   type AdventureHmId,
   type KantoKeyItemId
 } from '@/types/world/adventure';
@@ -347,31 +345,18 @@ const drinkCounts = computed(() => {
   };
 });
 
-const nextQuest = computed(() => {
-  const completedSet = new Set(progress.value.completedQuests);
-  const ctx = {
-    progress: progress.value,
-    badgeCount: gameStore.state.badges ?? 0,
-    pokedexCount: (gameStore.state.pokedex ?? []).length,
-    money: gameStore.state.money ?? 0,
-    drinkCounts: drinkCounts.value
-  };
-
-  const uncompleted = KANTO_QUEST_IDS.filter((id) => !completedSet.has(id)).map((id) => {
-    const def = KANTO_QUESTS[id];
-    const check = canCompleteKantoQuest(id, ctx);
-    return {
-      id,
-      title: def.title,
-      giverLabel: def.giverLabel,
-      description: def.description,
-      missingHint: def.missingHint,
-      ready: check.eligible
-    };
-  });
-
-  return uncompleted.find((q) => q.ready) ?? uncompleted[0] ?? null;
-});
+const nextQuest = computed(
+  () =>
+    resolveQuestGuidance({
+      progress: progress.value,
+      badgeCount: gameStore.state.badges ?? 0,
+      pokedexCount: (gameStore.state.pokedex ?? []).length,
+      money: gameStore.state.money ?? 0,
+      defeatedGyms: gameStore.state.defeatedGyms ?? [],
+      hasChampionTitle: Boolean(gameStore.state.hasChampionTitle),
+      drinkCounts: drinkCounts.value
+    }).primaryQuest
+);
 
 const menuAvatarUrl = computed(() => {
   const cls = gameStore.state.playerClass ? PLAYER_CLASSES[gameStore.state.playerClass] : undefined;
@@ -672,6 +657,13 @@ const hasOpenHudPopover = computed(
     isEnvOpen.value ||
     isBuffsOpen.value ||
     showExitFreeMapPill.value
+);
+
+watch(
+  () => hudLayout.isEditMode,
+  (editing) => {
+    if (editing) closeAllHudPopovers();
+  }
 );
 
 function toggleMission(): void {
@@ -1050,6 +1042,20 @@ onUnmounted(() => {
       'is-popover-open': hasOpenHudPopover
     }"
   >
+    <!-- HUD Edit Mode Input Lock Backdrop -->
+    <div
+      v-if="hudLayout.isEditMode"
+      id="mmo-hud-edit-backdrop"
+      class="mmo-edit-backdrop"
+      aria-hidden="true"
+      @pointerdown.stop.prevent
+      @pointermove.stop.prevent
+      @pointerup.stop.prevent
+      @wheel.stop.prevent
+      @touchstart.stop.prevent
+      @touchmove.stop.prevent
+    />
+
     <!-- HUD Edit Mode Banner -->
     <div
       v-if="hudLayout.isEditMode"
@@ -1636,37 +1642,54 @@ onUnmounted(() => {
   &.is-popover-open {
     z-index: calc(var(--z-low) + 20);
   }
+
+  &.is-hud-edit-mode {
+    z-index: var(--z-critical);
+    pointer-events: auto;
+  }
+}
+
+.mmo-edit-backdrop {
+  position: fixed;
+  z-index: var(--z-base);
+  background: color-mix(in sRGB, $slate-900 45%, transparent);
+  inset: 0;
+  pointer-events: auto;
+  touch-action: none;
 }
 
 .mmo-edit-banner {
-  position: absolute;
+  position: fixed;
   top: 50%;
   left: 50%;
-  z-index: calc(var(--z-critical) - 2);
+  z-index: var(--z-hud);
   display: inline-flex;
   align-items: center;
-  gap: $spacing-xs;
-  padding: 6px 10px;
-  border: 2px solid var(--yellow);
-  border-radius: $radius-full;
-  background: color-mix(in sRGB, $slate-900 94%, transparent);
+  gap: $spacing-lg;
+  max-width: calc(100dvw - 32px);
+  padding: $spacing-lg $spacing-3xl;
+  border: 3px solid var(--yellow);
+  border-radius: $radius-2xl;
+  background: color-mix(in sRGB, $slate-900 96%, transparent);
   color: $yellow-light;
-  font-size: $font-size-11;
+  font-size: $font-size-32;
   font-weight: $font-weight-extrabold;
+  line-height: 1.15;
   transform: Translate(-50%, -50%);
   white-space: nowrap;
   pointer-events: auto;
-  box-shadow: $shadow-card-dark;
+  box-shadow: $shadow-2xl, $shadow-glow-yellow-lg;
 }
 
 .mmo-edit-btn {
-  padding: 4px 10px;
-  border: 1px solid Rgb(148 163 184 / 45%);
+  padding: $spacing-md $spacing-xl;
+  border: 2px solid Rgb(148 163 184 / 45%);
   border-radius: $radius-full;
   background: $slate-800;
   color: $white;
-  font-size: $font-size-11;
+  font-size: $font-size-18;
   font-weight: $font-weight-extrabold;
+  line-height: 1;
   cursor: pointer;
 
   &.is-done {
@@ -1674,6 +1697,10 @@ onUnmounted(() => {
     color: $slate-900;
     border-color: $emerald-500;
   }
+}
+
+.is-hud-edit-mode .is-editable-widget {
+  z-index: var(--z-content);
 }
 
 .is-editable-widget {
@@ -2647,7 +2674,7 @@ onUnmounted(() => {
 .mmo-eggs-pill {
   position: absolute;
   bottom: 16px;
-  left: 82px;
+  left: 108px;
   z-index: calc(var(--z-low) + 2);
   display: inline-flex;
   align-items: center;
@@ -2829,6 +2856,22 @@ onUnmounted(() => {
     z-index: calc(var(--z-low) + 20);
   }
 
+  .mmo-edit-banner {
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: $spacing-sm;
+    max-width: calc(100dvw - 24px);
+    padding: $spacing-md $spacing-lg;
+    font-size: $font-size-18;
+    text-align: center;
+    white-space: normal;
+  }
+
+  .mmo-edit-btn {
+    padding: $spacing-sm $spacing-md;
+    font-size: $font-size-13;
+  }
+
   .mmo-left-stack {
     flex-direction: row;
     align-items: center;
@@ -2848,6 +2891,11 @@ onUnmounted(() => {
 
   .mmo-menu-label {
     display: none;
+  }
+
+  .mmo-eggs-pill {
+    bottom: 64px;
+    left: 10px;
   }
 }
 </style>

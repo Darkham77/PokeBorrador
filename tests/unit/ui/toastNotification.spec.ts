@@ -22,7 +22,7 @@ describe('ToastNotification visibility over modals and open boot gate', () => {
     setActivePinia(createPinia());
   });
 
-  it('renders toast when isGateOpen is true even if isBootComplete is false, clamps HUD positions, and ignores saved toast coords when a modal is open', async () => {
+  it('renders toast when isGateOpen is true even if isBootComplete is false, clamps HUD positions, and preserves saved toast coords when a modal is open', async () => {
     const loadingStore = useLoadingStore();
     const uiStore = useUIStore();
     const modalStore = useModalStore();
@@ -64,10 +64,9 @@ describe('ToastNotification visibility over modals and open boot gate', () => {
     expect(stackWithModal.exists()).toBe(true);
     expect(stackWithModal.classes()).toContain('is-modal-open');
     const modalStyle = stackWithModal.attributes('style') ?? '';
-    expect(modalStyle).not.toContain('clamp(');
-    expect(modalStyle).not.toContain('top:');
-    expect(modalStyle).not.toContain('left:');
-    expect(modalStyle).not.toContain('inset:');
+    expect(modalStyle).toContain('clamp(');
+    expect(modalStyle).toContain('17%');
+    expect(modalStyle).toContain('15%');
 
     wrapper.unmount();
   });

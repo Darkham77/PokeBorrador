@@ -60,7 +60,7 @@ describe('Kanto fullscreen map viewport & HUD layout regression', () => {
     expect(hudLayout.globalScale).toBe(0.7);
 
     hudLayout.setWidgetPosition('route_chip', 120, -10);
-    expect(hudLayout.widgets.route_chip.xPct).toBe(95);
+    expect(hudLayout.widgets.route_chip.xPct).toBe(100);
     expect(hudLayout.widgets.route_chip.yPct).toBe(0);
 
     hudLayout.setWidgetOpacity('team_rail', 0.1);

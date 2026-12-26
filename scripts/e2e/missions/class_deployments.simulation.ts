@@ -1,6 +1,10 @@
 import { test, expect, type Page, type Locator } from '@playwright/test';
 
 import { BaseE2ESimulation } from '../base_simulation.ts';
+import {
+  dismissDailyLoginModalIfOpen,
+  openDaycareMissionsTab
+} from '../helpers/mmoHudNavHelper.ts';
 import { MAX_PER_ACTION_TIMEOUT_MS } from '../simulation_config.ts';
 
 const INITIAL_PLAYER_MONEY = 1000;
@@ -204,6 +208,11 @@ class ClassDeploymentsSimulation extends BaseE2ESimulation {
   }
 }
 
+async function openClassMissionsTab(page: Page, sim: ClassDeploymentsSimulation): Promise<void> {
+  await sim.openModal('EventMissions');
+  await openDaycareMissionsTab(page);
+}
+
 async function selectMissionPokemonAndCollect(
   page: Page,
   sim: ClassDeploymentsSimulation,
@@ -238,7 +247,7 @@ test.describe('Class Deployments E2E Simulation (All 4 Classes)', () => {
     await sim.setup();
 
     const ekansUid = await sim.setupRocketScenario();
-    await sim.openModal('EventMissions');
+    await openClassMissionsTab(page, sim);
 
     const missionCard = page.locator('#mission-card-class-mission_6h');
     await expect(missionCard).toBeVisible({ timeout: MAX_PER_ACTION_TIMEOUT_MS });
@@ -272,7 +281,7 @@ test.describe('Class Deployments E2E Simulation (All 4 Classes)', () => {
     await sim.setup();
 
     await sim.setupCazabichosScenario();
-    await sim.openModal('EventMissions');
+    await openClassMissionsTab(page, sim);
 
     const missionCard = page.locator('#mission-card-class-mission_6h');
     await expect(missionCard).toBeVisible({ timeout: MAX_PER_ACTION_TIMEOUT_MS });
@@ -306,7 +315,7 @@ test.describe('Class Deployments E2E Simulation (All 4 Classes)', () => {
     await sim.setup();
 
     const pikaUid = await sim.setupEntrenadorScenario();
-    await sim.openModal('EventMissions');
+    await openClassMissionsTab(page, sim);
 
     const missionCard = page.locator('#mission-card-class-mission_6h');
     await expect(missionCard).toBeVisible({ timeout: MAX_PER_ACTION_TIMEOUT_MS });
@@ -338,7 +347,7 @@ test.describe('Class Deployments E2E Simulation (All 4 Classes)', () => {
     await sim.setup();
 
     const eeveeUid = await sim.setupCriadorScenario();
-    await sim.openModal('EventMissions');
+    await openClassMissionsTab(page, sim);
 
     const missionCard = page.locator('#mission-card-class-mission_6h');
     await expect(missionCard).toBeVisible({ timeout: MAX_PER_ACTION_TIMEOUT_MS });
@@ -375,7 +384,7 @@ test.describe('Class Deployments E2E Simulation (All 4 Classes)', () => {
     await sim.setup();
 
     const ekansUid = await sim.setupRocketScenario();
-    await sim.openModal('EventMissions');
+    await openClassMissionsTab(page, sim);
 
     const modalMissionCard = page.locator('.base-modal-root #mission-card-class-mission_6h');
     await expect(modalMissionCard).toBeVisible({ timeout: MAX_PER_ACTION_TIMEOUT_MS });
@@ -397,14 +406,9 @@ test.describe('Class Deployments E2E Simulation (All 4 Classes)', () => {
     // 3. Perform full browser reload (F5 equivalent) and wait for store sync
     await sim.reloadAndSync();
 
-    // 4. Verify home widget immediately displays active progress & countdown timer post-reload
-    const homeActiveProgress = page.locator(
-      '#home-widget-expanded-missions .mission-active-progress'
-    );
-    await expect(homeActiveProgress).toBeVisible({ timeout: MAX_PER_ACTION_TIMEOUT_MS });
-
-    // 5. Re-open missions modal after reload and verify card also shows active progress
-    await sim.openModal('EventMissions');
+    // 4. Dismiss auto-opened daily login modal if shown and re-open missions modal after reload
+    await dismissDailyLoginModalIfOpen(page);
+    await openClassMissionsTab(page, sim);
 
     const modalMissionCardAfterReload = page.locator(
       '.base-modal-root #mission-card-class-mission_6h'

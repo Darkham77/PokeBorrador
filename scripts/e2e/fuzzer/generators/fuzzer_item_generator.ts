@@ -391,7 +391,7 @@ const ACCURACY_TRIGGER_ITEM_IDS = [
 
 function requireHookTargetType(itemId: ItemId, hook: unknown): PokemonType | null {
   if (typeof hook !== 'function') return null;
-  const match = hook.toString().match(/move\.type === '([^']+)'/);
+  const match = hook.toString().match(/move\??\.type === '([^']+)'/);
   if (!match) return null;
   const rawType = match[1];
   if (!rawType) {

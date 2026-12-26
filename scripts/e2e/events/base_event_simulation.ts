@@ -1,6 +1,7 @@
 import { type Page, expect } from '@playwright/test';
 
 import { BaseE2ESimulation, type SimulationOptions } from '../base_simulation.ts';
+import { navigateToHomeViaMmoHud } from '../helpers/mmoHudNavHelper.ts';
 import { MAX_PER_ACTION_TIMEOUT_MS } from '../simulation_config.ts';
 
 /**
@@ -153,11 +154,7 @@ export abstract class BaseEventSimulation extends BaseE2ESimulation {
    * Navigates to the Home dashboard tab via HUD navigation button.
    */
   public async navigateToHome(): Promise<void> {
-    const homeBtn = this.page.locator('#nav-home-btn').filter({ visible: true }).first();
-    await expect(homeBtn).toBeVisible({ timeout: MAX_PER_ACTION_TIMEOUT_MS });
-    await homeBtn.click();
-    const homeView = this.page.locator('#home-view-container');
-    await expect(homeView).toBeVisible({ timeout: MAX_PER_ACTION_TIMEOUT_MS });
+    await navigateToHomeViaMmoHud(this.page);
   }
 
   /**

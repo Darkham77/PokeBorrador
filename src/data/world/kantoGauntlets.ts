@@ -66,7 +66,7 @@ export interface GauntletDefinition {
   readonly icon: string;
   readonly backdropKey: GauntletBackdropKey;
   readonly battleLocationId: MapRouteId;
-  readonly entryNodeId?: AdventureNodeId;
+  readonly entryNodeId?: AdventureNodeId | 'vermilion_port';
   readonly fallbackSafeNodeId?: AdventureNodeId;
   readonly buildingIdMatchers?: readonly string[];
   readonly buildingLabelMatchers?: readonly string[];
@@ -82,6 +82,8 @@ export const KANTO_GAUNTLETS: Readonly<Record<GauntletId, GauntletDefinition>> =
     icon: '🚢',
     backdropKey: 'gauntlets/ss_anne.jpg',
     battleLocationId: 'route6',
+    entryNodeId: 'vermilion_port',
+    fallbackSafeNodeId: 'vermilion',
     buildingIdMatchers: ['vermilion_port'],
     buildingLabelMatchers: ['s.s. anne'],
     requirements: { keyItems: ['ss_anne_ticket'] },

@@ -26,7 +26,7 @@ const MIN_SCALE = 0.7;
 const MAX_SCALE = 1.5;
 const MIN_OPACITY = 0.4;
 const MAX_OPACITY = 1;
-const MAX_POS_PCT = 95;
+const MAX_POS_PCT = 100;
 const WIDGET_EDGE_PADDING_PX = 8;
 
 const WIDGET_SAFE_FOOTPRINT: Readonly<
@@ -38,7 +38,7 @@ const WIDGET_SAFE_FOOTPRINT: Readonly<
   team_rail: { minWidthPx: 56, minHeightPx: 340 },
   menu_cluster: { minWidthPx: 64, minHeightPx: 112 },
   eggs_pill: { minWidthPx: 120, minHeightPx: 40 },
-  notifications: { minWidthPx: 280, minHeightPx: 72 }
+  notifications: { minWidthPx: 46, minHeightPx: 46 }
 };
 
 function clamp(val: number, min: number, max: number): number {

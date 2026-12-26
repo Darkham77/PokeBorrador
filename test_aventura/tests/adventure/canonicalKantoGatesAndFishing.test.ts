@@ -22,24 +22,10 @@ import {
   findAdventureRoutes,
   resolveAdventureMapKey
 } from '../../logic/adventure/continentAdventureGraph.ts';
-import { buildDefaultGateContext } from '../../logic/adventure/routeGateEvaluator.ts';
 import { resolveActiveRouteGateObstacles } from '../../logic/adventure/routeGateObstacleResolver.ts';
 import { buildCanonicalRegionMap } from '../../logic/map/continent/canonicalRegionPresets.ts';
 import { DEFAULT_SANDBOX_INVENTORY } from '../../types/adventure/adventurePlayerAdapter.ts';
-import type { AdventureInventoryState } from '../../types/adventure/continentAdventureTypes.ts';
-import type { AdventureGateContext } from '../../types/adventure/routeGateTypes.ts';
-
-const EMPTY_INVENTORY: Readonly<AdventureInventoryState> = {
-  ...DEFAULT_SANDBOX_INVENTORY,
-  Bicicleta: false
-};
-
-function makeGateContext(overrides: Partial<AdventureGateContext> = {}): AdventureGateContext {
-  return {
-    ...buildDefaultGateContext({ ...EMPTY_INVENTORY }),
-    ...overrides
-  };
-}
+import { EMPTY_INVENTORY, makeGateContext } from './gateContextHelper.ts';
 
 describe('Canonical Kanto 400x400 — Route Gates & Fishing Parity', () => {
   const kanto = buildCanonicalRegionMap('kanto');

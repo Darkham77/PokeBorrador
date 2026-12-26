@@ -342,6 +342,7 @@ class HudDeepSubmodalsSimulation extends BaseE2ESimulation {
       await waitAnimationFrames(this.page, 5);
       await this.page.locator('#open-daily-login-btn').click();
       await this.page.locator('#daily-login-modal').waitFor({ state: 'visible', timeout: 6000 });
+      await waitForImagesDecoded(this.page);
       await waitAnimationFrames(this.page, 5);
       return { note: 'opened daily login from missions' };
     });

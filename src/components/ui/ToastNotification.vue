@@ -1,20 +1,78 @@
 <script setup lang="ts">
 import { gsap } from 'gsap';
-import { computed, onUnmounted } from 'vue';
+import { computed, onMounted, onUnmounted, ref, watch, type CSSProperties } from 'vue';
 
+import KantoNotificationsPopover from '@/components/adventure/KantoNotificationsPopover.vue';
 import PVIcon from '@/components/common/PVIcon.vue';
 import PvPChallengeToast from '@/components/social/PvPChallengeToast.vue';
 import { useAppRouteGate } from '@/composables/system/useAppRouteGate';
+import { useGameStore } from '@/stores/game';
 import { useHudLayoutStore } from '@/stores/hudLayout';
 import { useLoadingStore } from '@/stores/loading';
 import { useModalStore } from '@/stores/modals';
 import { useUIStore } from '@/stores/ui';
 
+const gameStore = useGameStore();
 const uiStore = useUIStore();
 const hudLayout = useHudLayoutStore();
 const loadingStore = useLoadingStore();
 const modalStore = useModalStore();
 const { isLoginPage, isStandaloneDevPage } = useAppRouteGate();
+
+const isNotificationsOpen = ref(false);
+const seenNotificationIds = ref<ReadonlySet<string>>(new Set());
+
+const visibleNotifications = computed(() =>
+  (gameStore.state.notificationHistory ?? []).filter((entry) => {
+    const text = `${entry.message ?? ''} ${entry.title ?? ''}`.toLowerCase();
+    return !text.includes('bienvenido');
+  })
+);
+const unreadNotificationsCount = computed(
+  () =>
+    visibleNotifications.value.filter((entry) => !seenNotificationIds.value.has(entry.id)).length
+);
+
+const canShowBell = computed(
+  () =>
+    !isLoginPage.value &&
+    !isStandaloneDevPage.value &&
+    (hudLayout.isEditMode || loadingStore.isBootComplete)
+);
+
+const notifAlignX = computed<'left' | 'right'>(() => {
+  const xPct = hudLayout.widgets.notifications.xPct;
+  if (xPct === null) return 'right';
+  return xPct < 50 ? 'left' : 'right';
+});
+
+const notifAlignY = computed<'top' | 'bottom'>(() => {
+  const yPct = hudLayout.widgets.notifications.yPct;
+  if (yPct === null) return 'top';
+  return yPct >= 50 ? 'bottom' : 'top';
+});
+
+function toggleNotificationsPopover(): void {
+  if (hudLayout.isEditMode) return;
+  const next = !isNotificationsOpen.value;
+  isNotificationsOpen.value = next;
+  if (next) {
+    seenNotificationIds.value = new Set(visibleNotifications.value.map((entry) => entry.id));
+  }
+}
+
+function handleEscapeKey(event: KeyboardEvent): void {
+  if (event.key === 'Escape' && isNotificationsOpen.value) {
+    isNotificationsOpen.value = false;
+  }
+}
+
+watch(
+  () => hudLayout.isEditMode,
+  (editing) => {
+    if (editing) isNotificationsOpen.value = false;
+  }
+);
 
 const isAnyModalOpen = computed(
   () =>
@@ -33,15 +91,39 @@ const canShowToasts = computed(
     isStandaloneDevPage.value
 );
 
-const toastWidgetStyle = computed(() => {
+const NOTIF_EDGE_PAD_PX = 8;
+const NOTIF_MIN_ANCHOR_PX = 46;
+
+const toastWidgetStyle = computed<CSSProperties>(() => {
   const base = hudLayout.getWidgetStyle('notifications');
-  if (isAnyModalOpen.value && !hudLayout.isEditMode) {
-    return {
-      opacity: base.opacity,
-      zoom: base.zoom
-    };
+  const cfg = hudLayout.widgets.notifications;
+  const style: CSSProperties = {
+    opacity: base.opacity,
+    zoom: base.zoom
+  };
+  if (cfg.xPct === null || cfg.yPct === null) {
+    return style;
   }
-  return base;
+
+  if (cfg.xPct >= 50) {
+    const rightPct = Math.max(0, 100 - cfg.xPct);
+    style.right = `clamp(${NOTIF_EDGE_PAD_PX}px, ${rightPct}%, max(${NOTIF_EDGE_PAD_PX}px, calc(100% - ${NOTIF_MIN_ANCHOR_PX}px)))`;
+    style.left = 'auto';
+  } else {
+    style.left = `clamp(${NOTIF_EDGE_PAD_PX}px, ${cfg.xPct}%, max(${NOTIF_EDGE_PAD_PX}px, calc(100% - ${NOTIF_MIN_ANCHOR_PX}px)))`;
+    style.right = 'auto';
+  }
+
+  if (cfg.yPct >= 50) {
+    const bottomPct = Math.max(0, 100 - cfg.yPct);
+    style.bottom = `clamp(${NOTIF_EDGE_PAD_PX}px, ${bottomPct}%, max(${NOTIF_EDGE_PAD_PX}px, calc(100% - ${NOTIF_MIN_ANCHOR_PX}px)))`;
+    style.top = 'auto';
+  } else {
+    style.top = `clamp(${NOTIF_EDGE_PAD_PX}px, ${cfg.yPct}%, max(${NOTIF_EDGE_PAD_PX}px, calc(100% - ${NOTIF_MIN_ANCHOR_PX}px)))`;
+    style.bottom = 'auto';
+  }
+
+  return style;
 });
 
 const TOAST_ENTER_X_OFFSET = 50;
@@ -53,8 +135,10 @@ let activeDrag: {
   pointerId: number;
   startX: number;
   startY: number;
-  originLeft: number;
-  originTop: number;
+  originBellLeft: number;
+  originBellTop: number;
+  bellWidth: number;
+  bellHeight: number;
 } | null = null;
 
 function onPointerMove(e: PointerEvent): void {
@@ -68,9 +152,16 @@ function onPointerMove(e: PointerEvent): void {
   e.preventDefault();
   const vw = Math.max(1, globalThis.window.innerWidth);
   const vh = Math.max(1, globalThis.window.innerHeight);
-  const nextX = activeDrag.originLeft + (e.clientX - activeDrag.startX);
-  const nextY = activeDrag.originTop + (e.clientY - activeDrag.startY);
-  hudLayout.setWidgetPosition('notifications', (nextX / vw) * 100, (nextY / vh) * 100);
+  const bellLeft = activeDrag.originBellLeft + (e.clientX - activeDrag.startX);
+  const bellTop = activeDrag.originBellTop + (e.clientY - activeDrag.startY);
+  const bellRight = bellLeft + activeDrag.bellWidth;
+  const bellBottom = bellTop + activeDrag.bellHeight;
+  const bellCenterX = bellLeft + activeDrag.bellWidth / 2;
+  const bellCenterY = bellTop + activeDrag.bellHeight / 2;
+
+  const nextXPct = bellCenterX >= vw / 2 ? (bellRight / vw) * 100 : (bellLeft / vw) * 100;
+  const nextYPct = bellCenterY >= vh / 2 ? (bellBottom / vh) * 100 : (bellTop / vh) * 100;
+  hudLayout.setWidgetPosition('notifications', nextXPct, nextYPct);
 }
 
 function stopDrag(): void {
@@ -86,13 +177,16 @@ function handleDragStart(e: PointerEvent): void {
   if (!target) return;
   e.preventDefault();
   e.stopPropagation();
-  const rect = target.getBoundingClientRect();
+  const bellEl = target.querySelector('#btn-mmo-notifications') as HTMLElement | null;
+  const rect = (bellEl ?? target).getBoundingClientRect();
   activeDrag = {
     pointerId: e.pointerId,
     startX: e.clientX,
     startY: e.clientY,
-    originLeft: rect.left,
-    originTop: rect.top
+    originBellLeft: rect.left,
+    originBellTop: rect.top,
+    bellWidth: rect.width,
+    bellHeight: rect.height
   };
   try {
     target.setPointerCapture(e.pointerId);
@@ -104,7 +198,12 @@ function handleDragStart(e: PointerEvent): void {
   globalThis.addEventListener('pointercancel', stopDrag);
 }
 
+onMounted(() => {
+  globalThis.addEventListener('keydown', handleEscapeKey);
+});
+
 onUnmounted(() => {
+  globalThis.removeEventListener('keydown', handleEscapeKey);
   stopDrag();
 });
 
@@ -142,11 +241,36 @@ function onLeave(el: Element, done: () => void): void {
       :class="{
         'is-fullscreen-toast': uiStore.isAnyFullscreenModalOpen,
         'is-modal-open': isAnyModalOpen,
-        'is-hud-editable': hudLayout.isEditMode
+        'is-hud-editable': hudLayout.isEditMode,
+        'is-align-left': notifAlignX === 'left',
+        'is-align-bottom': notifAlignY === 'bottom'
       }"
       :style="toastWidgetStyle"
       @pointerdown.capture="handleDragStart"
     >
+      <div v-if="canShowBell" class="notif-bell-anchor">
+        <KantoNotificationsPopover
+          :show="isNotificationsOpen"
+          :align-x="notifAlignX"
+          :align-y="notifAlignY"
+          @close="isNotificationsOpen = false"
+        />
+        <button
+          id="btn-mmo-notifications"
+          type="button"
+          class="notif-bell-btn"
+          aria-label="Abrir historial de notificaciones"
+          @click.stop="toggleNotificationsPopover"
+        >
+          <PVIcon name="bell" :size="16" />
+          <span
+            v-if="!isNotificationsOpen && unreadNotificationsCount > 0"
+            class="notif-bell-badge"
+          >
+            {{ unreadNotificationsCount > 9 ? '9+' : unreadNotificationsCount }}
+          </span>
+        </button>
+      </div>
       <div v-if="hudLayout.isEditMode" class="toast-item is-preview-toast">
         <PVIcon name="bell" :size="16" class="toast-icon-img" />
         <span class="toast-msg">Notificaciones (arrastrar)</span>
@@ -188,20 +312,26 @@ function onLeave(el: Element, done: () => void): void {
   z-index: var(--z-toast);
   display: flex;
   flex-direction: column;
+  align-items: flex-end;
   gap: $spacing-md-alt;
   max-width: 340px;
   pointer-events: none;
 
+  &.is-align-left {
+    align-items: flex-start;
+  }
+
+  &.is-align-bottom {
+    flex-direction: column-reverse;
+  }
+
   &.is-fullscreen-toast,
   &.is-modal-open {
-    top: auto;
-    right: 20px;
-    bottom: 20px;
     z-index: calc(var(--z-critical) + 1);
   }
 
   &.is-hud-editable {
-    z-index: var(--z-critical);
+    z-index: calc(var(--z-critical) + 1);
     border-radius: $radius-xl-alt;
     outline: 2px dashed var(--yellow, #facc15);
     outline-offset: 4px;
@@ -213,7 +343,52 @@ function onLeave(el: Element, done: () => void): void {
     &:active {
       cursor: grabbing;
     }
+
+    * {
+      pointer-events: none;
+    }
   }
+}
+
+.notif-bell-anchor {
+  position: relative;
+  pointer-events: auto;
+}
+
+.notif-bell-btn {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  border: 1px solid color-mix(in sRGB, $slate-400 45%, transparent);
+  border-radius: $radius-full;
+  background: color-mix(in sRGB, $slate-900 94%, transparent);
+  color: var(--white);
+  cursor: pointer;
+  box-shadow: $shadow-card;
+}
+
+.notif-bell-badge {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 $spacing-2xs;
+  border: 2px solid $slate-900;
+  border-radius: $radius-full;
+  background: var(--yellow);
+  color: $slate-900;
+  font-size: var(--font-9);
+  font-weight: $font-weight-black;
+  line-height: 1;
+  pointer-events: none;
 }
 
 .toast-item {
@@ -276,14 +451,18 @@ function onLeave(el: Element, done: () => void): void {
 
 @media (width <= 640px) {
   .toast-stack {
-    align-items: stretch;
-    max-width: none;
-    inset: auto 12px 186px;
+    align-items: flex-end;
+    max-width: calc(100dvw - 72px);
+    inset: 90px 10px auto auto;
 
-    &.is-fullscreen-toast,
-    &.is-modal-open {
-      inset: auto 12px 12px;
+    &.is-align-left {
+      align-items: flex-start;
     }
+  }
+
+  .notif-bell-btn {
+    width: 36px;
+    height: 36px;
   }
 }
 </style>

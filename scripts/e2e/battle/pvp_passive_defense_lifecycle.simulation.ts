@@ -4,6 +4,7 @@ import type { PokemonSpeciesId } from '../../../src/data/pokemon/pokedex.ts';
 import type { SeasonRules } from '../../../src/types/battle/pvp.ts';
 import { BaseE2ESimulation } from '../base_simulation.ts';
 import { clickResilient } from '../e2e_helpers.ts';
+import { navigateToHomeViaMmoHud } from '../helpers/mmoHudNavHelper.ts';
 
 class PvpPassiveDefenseSimWrapper extends BaseE2ESimulation {
   constructor(page: Page, username: string) {
@@ -59,8 +60,7 @@ class PvpPassiveDefenseSimWrapper extends BaseE2ESimulation {
   }
 
   public async navigateToHome(): Promise<void> {
-    const homeBtn = this.page.locator('#nav-home-btn').first();
-    await clickResilient(homeBtn);
+    await navigateToHomeViaMmoHud(this.page);
     const widget = this.page.locator('#widget-passive-defense');
     await expect(widget).toBeVisible({ timeout: 10000 });
   }

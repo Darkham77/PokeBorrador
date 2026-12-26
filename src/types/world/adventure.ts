@@ -104,26 +104,40 @@ export type GauntletId = (typeof GAUNTLET_IDS)[number];
 export const STATIC_ENCOUNTER_IDS = ['snorlax_r12', 'snorlax_r16'] as const;
 export type StaticEncounterId = (typeof STATIC_ENCOUNTER_IDS)[number];
 
+const QUEST_CATEGORIES = ['main_story', 'side', 'event'] as const;
+export type QuestCategoryId = (typeof QUEST_CATEGORIES)[number];
+
 export const KANTO_QUEST_IDS = [
-  'vermilion_old_rod',
-  'vermilion_bike_voucher',
-  'cerulean_bicycle',
+  // Main story campaign (canonical progression order)
+  'kanto_gym_pewter',
+  'kanto_gym_cerulean',
   'cape_ss_anne_ticket',
   'vermilion_hm_cut',
-  'route2_hm_flash',
-  'saffron_guard_drink',
+  'kanto_gym_vermilion',
+  'kanto_gym_celadon',
   'celadon_silph_scope',
   'lavender_pokemon_tower',
   'route12_snorlax',
-  'route16_snorlax',
-  'route16_hm_fly',
+  'kanto_gym_fuchsia',
   'fuchsia_safari_pass',
   'fuchsia_hm_surf',
   'fuchsia_hm_strength',
-  'cinnabar_secret_key',
-  'saffron_silph_card_key',
+  'saffron_guard_drink',
   'saffron_silph_co_cleared',
-  'indigo_league_unlocked'
+  'kanto_gym_saffron',
+  'cinnabar_secret_key',
+  'kanto_gym_cinnabar',
+  'kanto_gym_viridian',
+  'indigo_league_unlocked',
+  'kanto_pokemon_league_champion',
+  // Side quests (canonical tie-breaker order)
+  'vermilion_old_rod',
+  'vermilion_bike_voucher',
+  'cerulean_bicycle',
+  'route2_hm_flash',
+  'route16_snorlax',
+  'route16_hm_fly',
+  'saffron_silph_card_key'
 ] as const;
 export type KantoQuestId = (typeof KANTO_QUEST_IDS)[number];
 

@@ -94,7 +94,10 @@ import {
   type BuildingInteractionEvent,
   type WildHuntEncounterEvent
 } from '../types/adventure/continentAdventureTypes.ts';
-import type { AdventurePoiMarkerInfo } from '../types/adventure/poiMarkerTypes.ts';
+import type {
+  AdventurePoiMarkerInfo,
+  AdventureQuestBeacon
+} from '../types/adventure/poiMarkerTypes.ts';
 import type {
   AdventureGateContext,
   RouteGateDayPhase,
@@ -163,6 +166,7 @@ const props = defineProps<{
   readonly adapter?: AdventurePlayerAdapter;
   readonly productionMode?: boolean;
   readonly paused?: boolean;
+  readonly questBeacons?: readonly AdventureQuestBeacon[];
   readonly resolveNodeMarker?: (nodeId: string) => AdventurePoiMarkerInfo | null;
 }>();
 
@@ -189,6 +193,7 @@ const emit = defineEmits<{
   (e: 'request-pre-travel', payload: PreTravelRequestEvent): void;
   (e: 'steps-walked', stepCount: number): void;
   (e: 'territory-flag-click', routeId: string): void;
+  (e: 'quest-beacon-click', beacon: AdventureQuestBeacon): void;
   (e: 'prewarm-ready'): void;
 }>();
 
@@ -2232,6 +2237,68 @@ function toggleOverviewMap(): void {
   }
 }
 
+function planTravelToQuestBeacon(beacon: AdventureQuestBeacon): void {
+  const graph = worldGraph.value;
+  if (!graph) return;
+
+  let resolvedNodeId: DisplayText | null = null;
+
+  if (beacon.travelNodeIds && beacon.travelNodeIds.length > 0) {
+    let bestCost = Infinity;
+    for (const candidate of beacon.travelNodeIds) {
+      if (!graph.nodesById.has(candidate)) continue;
+      if (candidate === currentNodeId.value) {
+        resolvedNodeId = candidate;
+        break;
+      }
+      const res = findAdventureRoutes(
+        graph,
+        currentNodeId.value,
+        candidate,
+        playerInventory.value,
+        discoveredSet.value,
+        activeGateContext.value,
+        { bypassFlyDiscovery: Boolean(playerAdapter.value.isDebugFlyEnabled?.value) }
+      );
+      const cost = res.routes[0]?.totalCost ?? Infinity;
+      if (cost < bestCost) {
+        bestCost = cost;
+        resolvedNodeId = candidate;
+      }
+    }
+  }
+
+  if (!resolvedNodeId && beacon.buildingId) {
+    for (const node of graph.nodes) {
+      const hasBuilding =
+        node.urbanLayout?.buildings?.some((b) => b.id === beacon.buildingId) ||
+        node.routeHotspots?.some((h) => h.id === beacon.buildingId);
+      if (hasBuilding) {
+        resolvedNodeId = node.id;
+        break;
+      }
+    }
+  }
+
+  const finalNodeId = resolvedNodeId ?? beacon.nodeId;
+  if (finalNodeId === currentNodeId.value && beacon.buildingId) {
+    if (isPlanning.value) cancelPlanning();
+    const hotspot = activeBuildingHotspotsById.value.get(beacon.buildingId);
+    if (hotspot) {
+      handleBuildingInteraction({
+        poiId: hotspot.poiId,
+        poiName: currentNodeObj.value?.name ?? hotspot.label,
+        buildingId: hotspot.id,
+        buildingType: hotspot.buildingType,
+        actionKind: hotspot.actionKind,
+        label: hotspot.label
+      });
+      return;
+    }
+  }
+  planTravel(finalNodeId);
+}
+
 defineExpose({
   openDebugModal: toggleDebugModal,
   openInventoryModal: toggleInventoryModal,
@@ -2244,7 +2311,9 @@ defineExpose({
   cancelActiveTravelAndReturn,
   executePendingTravel,
   cancelPendingTravel: cancelPlanning,
-  teleportToNode
+  teleportToNode,
+  planTravel,
+  planTravelToQuestBeacon
 });
 </script>
 
@@ -2337,10 +2406,12 @@ defineExpose({
       :fishing-bobber-world-pos="fishingBobberWorldPos"
       :is-fishing-bite="isFishingBite"
       :gate-obstacles="activeGateObstacles"
+      :quest-beacons="props.questBeacons"
       :resolve-node-marker="props.resolveNodeMarker"
       @select-poi="planTravel"
       @building-interact="handleBuildingInteraction"
       @gate-obstacle-click="handleGateObstacleClick"
+      @quest-beacon-click="(beacon) => emit('quest-beacon-click', beacon)"
       @territory-flag-click="(routeId) => emit('territory-flag-click', routeId)"
       @focus-player="returnToCurrentLocation"
       @user-pan-start="handleUserPanStart"

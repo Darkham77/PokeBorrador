@@ -15,6 +15,7 @@ import {
   type KantoProgressState,
   type KantoQuestId,
   type KantoStoryFlagId,
+  type QuestCategoryId,
   type StaticEncounterId
 } from '@/types/world/adventure';
 
@@ -27,6 +28,12 @@ const PROTECTED_ITEM_IDS: ReadonlySet<string> = new Set([
   'fishingrodgood',
   'fishingrodsuper'
 ]);
+
+const CATEGORY_PRIORITY: Readonly<Record<QuestCategoryId, number>> = Object.freeze({
+  main_story: 0,
+  event: 1,
+  side: 2
+});
 
 function buildQuestIdsByGauntlet(): Readonly<Record<GauntletId, readonly KantoQuestId[]>> {
   const result: Record<GauntletId, KantoQuestId[]> = {
@@ -134,6 +141,8 @@ export interface QuestEvaluationContext {
   readonly badgeCount: number;
   readonly pokedexCount: number;
   readonly money: number;
+  readonly defeatedGyms?: readonly string[];
+  readonly hasChampionTitle?: boolean;
   readonly drinkCounts?: Readonly<Partial<Record<KantoConsumableDrinkId, number>>>;
 }
 
@@ -156,6 +165,17 @@ export function canCompleteKantoQuest(
       usedCashAlternative: false,
       reason: 'Esta misión ya fue completada.'
     };
+  }
+
+  if (quest.requiredDefeatedGym) {
+    const defeated = Boolean(ctx.defeatedGyms?.includes(quest.requiredDefeatedGym));
+    if (!defeated) {
+      return { eligible: false, usedCashAlternative: false, reason: quest.missingHint };
+    }
+  }
+
+  if (quest.requiredChampionTitle && !ctx.hasChampionTitle) {
+    return { eligible: false, usedCashAlternative: false, reason: quest.missingHint };
   }
 
   if (quest.requiredMinBadges !== undefined && ctx.badgeCount < quest.requiredMinBadges) {
@@ -199,6 +219,211 @@ export function canCompleteKantoQuest(
   }
 
   return { eligible: true, usedCashAlternative: false, reason: null };
+}
+
+export interface QuestGuidanceRow {
+  readonly id: KantoQuestId;
+  readonly category: QuestCategoryId;
+  readonly title: string;
+  readonly giverNodeId: AdventureNodeId;
+  readonly giverLabel: string;
+  readonly description: string;
+  readonly missingHint: string;
+  readonly done: boolean;
+  readonly ready: boolean;
+}
+
+export interface QuestBeaconItemDescriptor {
+  readonly id: KantoQuestId;
+  readonly category: QuestCategoryId;
+  readonly title: string;
+  readonly giverLabel: string;
+  readonly description: string;
+  readonly missingHint: string;
+  readonly ready: boolean;
+}
+
+export interface QuestBeaconDescriptor {
+  readonly id: string;
+  readonly category: QuestCategoryId;
+  readonly title: string;
+  readonly giverLabel: string;
+  readonly description: string;
+  readonly missingHint: string;
+  readonly nodeId: AdventureNodeId;
+  readonly buildingId?: string;
+  readonly gateEdgeMatchers?: readonly string[];
+  readonly travelNodeIds?: readonly string[];
+  readonly quests: readonly QuestBeaconItemDescriptor[];
+}
+
+export interface QuestGuidanceResult {
+  readonly primaryQuest: QuestGuidanceRow | null;
+  readonly visibleSideQuests: readonly QuestGuidanceRow[];
+  readonly visibleEventQuests: readonly QuestGuidanceRow[];
+  readonly completedQuests: readonly QuestGuidanceRow[];
+  readonly mapBeacons: readonly QuestBeaconDescriptor[];
+}
+
+function arePrerequisitesMet(
+  def: KantoQuestDefinition,
+  completedSet: ReadonlySet<KantoQuestId>
+): boolean {
+  if (!def.prerequisites || def.prerequisites.length === 0) return true;
+  return def.prerequisites.every((prereqId) => completedSet.has(prereqId));
+}
+
+function isQuestSuppressed(
+  def: KantoQuestDefinition,
+  completedSet: ReadonlySet<KantoQuestId>
+): boolean {
+  if (!def.hideBeaconWhenCompleted || def.hideBeaconWhenCompleted.length === 0) return false;
+  return def.hideBeaconWhenCompleted.some((qid) => completedSet.has(qid));
+}
+
+function resolveBeaconTargetKey(def: KantoQuestDefinition): string {
+  if (def.mapBuildingId) return `building:${def.mapBuildingId}`;
+  if (def.trigger.kind === 'gate_obstacle') {
+    return `gate:${def.trigger.edgeIdMatches[0] ?? def.giverNodeId}`;
+  }
+  if (def.travelApproachNodeIds && def.travelApproachNodeIds.length > 0) {
+    return `node:${def.travelApproachNodeIds[0]}`;
+  }
+  return `node:${def.giverNodeId}`;
+}
+
+function resolveBeaconGateEdgeMatchers(def: KantoQuestDefinition): readonly string[] | undefined {
+  if (def.trigger.kind === 'gate_obstacle') return def.trigger.edgeIdMatches;
+  if (def.trigger.kind === 'static_encounter') {
+    return [def.trigger.encounterId === 'snorlax_r12' ? 'kanto_r12' : 'kanto_r16'];
+  }
+  return undefined;
+}
+
+/**
+ * Pure single-source-of-truth guidance selector shared by `KantoMmoHudOverlay`,
+ * `KantoQuestLogHud`, and `CroquisKantoEmbed` map beacons.
+ */
+export function resolveQuestGuidance(ctx: QuestEvaluationContext): QuestGuidanceResult {
+  const completedSet = new Set<KantoQuestId>(ctx.progress.completedQuests);
+  const completedQuests: QuestGuidanceRow[] = [];
+  const mainUncompleted: QuestGuidanceRow[] = [];
+  const sideVisible: QuestGuidanceRow[] = [];
+  const eventVisible: QuestGuidanceRow[] = [];
+
+  for (const id of KANTO_QUEST_IDS) {
+    const def = KANTO_QUESTS[id];
+    const done = completedSet.has(id);
+    const ready = done ? false : canCompleteKantoQuest(id, ctx).eligible;
+    const row: QuestGuidanceRow = {
+      id,
+      category: def.category,
+      title: def.title,
+      giverNodeId: def.giverNodeId,
+      giverLabel: def.giverLabel,
+      description: def.description,
+      missingHint: def.missingHint,
+      done,
+      ready
+    };
+
+    if (done) {
+      completedQuests.push(row);
+      continue;
+    }
+
+    if (def.category === 'main_story') {
+      mainUncompleted.push(row);
+    } else if (def.category === 'event') {
+      if (arePrerequisitesMet(def, completedSet) && !isQuestSuppressed(def, completedSet)) {
+        eventVisible.push(row);
+      }
+    } else if (arePrerequisitesMet(def, completedSet) && !isQuestSuppressed(def, completedSet)) {
+      sideVisible.push(row);
+    }
+  }
+
+  const primaryQuest =
+    mainUncompleted.find((q) => KANTO_QUESTS[q.id].showMapBeacon !== false) ??
+    mainUncompleted[0] ??
+    eventVisible[0] ??
+    sideVisible[0] ??
+    null;
+
+  const groupedBeacons = new Map<
+    string,
+    {
+      leadDef: KantoQuestDefinition;
+      leadRow: QuestGuidanceRow;
+      items: QuestBeaconItemDescriptor[];
+    }
+  >();
+
+  const beaconCandidates: QuestGuidanceRow[] = [];
+  if (primaryQuest && KANTO_QUESTS[primaryQuest.id].showMapBeacon !== false) {
+    beaconCandidates.push(primaryQuest);
+  }
+  for (const row of eventVisible) {
+    if (KANTO_QUESTS[row.id].showMapBeacon !== false && row.id !== primaryQuest?.id) {
+      beaconCandidates.push(row);
+    }
+  }
+  for (const row of sideVisible) {
+    if (KANTO_QUESTS[row.id].showMapBeacon !== false && row.id !== primaryQuest?.id) {
+      beaconCandidates.push(row);
+    }
+  }
+
+  for (const row of beaconCandidates) {
+    const def = KANTO_QUESTS[row.id];
+    const targetKey = resolveBeaconTargetKey(def);
+    const item: QuestBeaconItemDescriptor = {
+      id: row.id,
+      category: row.category,
+      title: row.title,
+      giverLabel: row.giverLabel,
+      description: row.description,
+      missingHint: row.missingHint,
+      ready: row.ready
+    };
+    const existing = groupedBeacons.get(targetKey);
+    if (!existing) {
+      groupedBeacons.set(targetKey, { leadDef: def, leadRow: row, items: [item] });
+      continue;
+    }
+    existing.items.push(item);
+    if (CATEGORY_PRIORITY[row.category] < CATEGORY_PRIORITY[existing.leadRow.category]) {
+      existing.leadDef = def;
+      existing.leadRow = row;
+    }
+  }
+
+  const mapBeacons: QuestBeaconDescriptor[] = [];
+  for (const entry of groupedBeacons.values()) {
+    const { leadDef, leadRow, items } = entry;
+    const gateEdgeMatchers = resolveBeaconGateEdgeMatchers(leadDef);
+    mapBeacons.push({
+      id: leadRow.id,
+      category: leadRow.category,
+      title: leadRow.title,
+      giverLabel: leadRow.giverLabel,
+      description: leadRow.description,
+      missingHint: leadRow.missingHint,
+      nodeId: leadDef.giverNodeId,
+      ...(leadDef.mapBuildingId ? { buildingId: leadDef.mapBuildingId } : {}),
+      ...(gateEdgeMatchers ? { gateEdgeMatchers } : {}),
+      ...(leadDef.travelApproachNodeIds ? { travelNodeIds: leadDef.travelApproachNodeIds } : {}),
+      quests: items
+    });
+  }
+
+  return {
+    primaryQuest,
+    visibleSideQuests: sideVisible,
+    visibleEventQuests: eventVisible,
+    completedQuests,
+    mapBeacons
+  };
 }
 
 export interface QuestCompletionOutcome {
@@ -258,20 +483,12 @@ export function applyKantoQuestCompletion(
 
   return {
     nextProgress: {
+      ...ctx.progress,
       hms: [...nextHms],
       keyItems: [...nextKeyItems],
       storyFlags: [...nextFlags],
       completedQuests: nextCompleted,
-      activeQuests: nextActive,
-      ...(ctx.progress.completedGauntlets
-        ? { completedGauntlets: [...ctx.progress.completedGauntlets] }
-        : {}),
-      ...(ctx.progress.clearedStaticEncounters
-        ? { clearedStaticEncounters: [...ctx.progress.clearedStaticEncounters] }
-        : {}),
-      ...(ctx.progress.discoveredNodeIds
-        ? { discoveredNodeIds: [...ctx.progress.discoveredNodeIds] }
-        : {})
+      activeQuests: nextActive
     },
     nextMoney,
     consumedKeyItems: consumed,

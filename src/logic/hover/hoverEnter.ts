@@ -29,7 +29,7 @@ function isSelectableHoverException(el: HTMLElement): boolean {
 }
 
 function shouldSkipHoverEnter(el: HTMLElement): boolean {
-  if (el.dataset.gsapHover || el.dataset.gsapCustomHover) return true;
+  if (el.dataset.gsapHover || el.closest('[data-gsap-custom-hover="true"]')) return true;
   if (el.matches(':disabled') || el.classList.contains('disabled') || el.hasAttribute('disabled'))
     return true;
   if (el.classList.contains('selected') && !isSelectableHoverException(el)) return true;

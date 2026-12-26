@@ -2,6 +2,7 @@ import { test, expect, type Page } from '@playwright/test';
 
 import { BaseE2ESimulation } from '../base_simulation.ts';
 import { waitForStoreReady, MAX_PER_ACTION_TIMEOUT_MS } from '../e2e_helpers.ts';
+import { navigateToHomeViaMmoHud } from '../helpers/mmoHudNavHelper.ts';
 
 class LoadingGateReloadSimulation extends BaseE2ESimulation {
   constructor(page: Page, username: string) {
@@ -91,11 +92,7 @@ class LoadingGateReloadSimulation extends BaseE2ESimulation {
     });
   }
   public async navigateToHome(): Promise<void> {
-    const homeBtn = this.page.locator('#nav-home-btn').first();
-    await homeBtn.waitFor({ state: 'visible', timeout: MAX_PER_ACTION_TIMEOUT_MS });
-    await homeBtn.click();
-    const homeView = this.page.locator('#home-view-container').first();
-    await homeView.waitFor({ state: 'visible', timeout: MAX_PER_ACTION_TIMEOUT_MS });
+    await navigateToHomeViaMmoHud(this.page);
   }
 }
 

@@ -28,6 +28,7 @@ Poké Vicio Development Team.
 - `e2eMinigameHelper.ts`: Natural driver helpers for archaeology and fishing minigames.
 - `e2eSessionHelper.ts`: Browser session bootstrap, page navigation, console interceptor, and login helpers.
 - `fileWriterQueue.ts`: Module implementation.
+- `mmoHudNavHelper.ts`: Real-UI Kanto MMO HUD navigation helpers replacing legacy pre-MMO-HUD `#nav-*` selectors without bypassing UI controls.
 
 ## Work Guidance
 

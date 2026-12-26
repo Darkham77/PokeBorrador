@@ -6,6 +6,10 @@ import { triggerLeave } from './hoverLeave.ts';
 
 const activeHoveredElements = new Set<HTMLElement>();
 
+function isInsideCustomHoverBoundary(el: HTMLElement): boolean {
+  return Boolean(el.closest('[data-gsap-custom-hover="true"]'));
+}
+
 export function initGlobalHoverSystem(): void {
   if (typeof globalThis.window === 'undefined') return;
 
@@ -21,7 +25,7 @@ export function initGlobalHoverSystem(): void {
     const currentInteractive = new Set<HTMLElement>();
     let curr: HTMLElement | null = target;
     while (curr && curr !== document.body) {
-      if (curr.matches(selectors)) {
+      if (curr.matches(selectors) && !isInsideCustomHoverBoundary(curr)) {
         currentInteractive.add(curr);
       }
       curr = curr.parentElement;
@@ -57,7 +61,7 @@ export function initGlobalHoverSystem(): void {
     const target = e.target as HTMLElement | null;
     if (!target) return;
     const el = target.closest<HTMLElement>(selectors);
-    if (el && !el.dataset.gsapHover && !el.dataset.gsapCustomHover) {
+    if (el && !el.dataset.gsapHover && !isInsideCustomHoverBoundary(el)) {
       const isCloseBtn =
         el.classList.contains('modal-close-btn') ||
         el.classList.contains('modal-close-btn-floating');
@@ -118,7 +122,7 @@ export function initGlobalHoverSystem(): void {
       el &&
       activeHoveredElements.has(el) &&
       !el.dataset.gsapHover &&
-      !el.dataset.gsapCustomHover
+      !isInsideCustomHoverBoundary(el)
     ) {
       triggerEnter(el);
     }

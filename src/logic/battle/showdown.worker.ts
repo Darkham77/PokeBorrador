@@ -197,6 +197,8 @@ function syncActiveRequestMovesPP(side: Side): void {
 
   reqMoves.forEach((reqMove, idx) => {
     if (!reqMove) return;
+    // Synthetic Showdown moves (Struggle / Recharge) do not map to pokemon.moveSlots[idx].
+    if (reqMove.id === 'struggle' || reqMove.id === 'recharge') return;
     const correspondingSlot =
       (reqMove.id ? slotById.get(reqMove.id) : undefined) || activeMon.moveSlots[idx];
     if (correspondingSlot) {

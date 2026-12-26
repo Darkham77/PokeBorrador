@@ -15,6 +15,7 @@ import DungeonGauntletModal from '@/components/adventure/DungeonGauntletModal.vu
 import KantoMmoHudOverlay from '@/components/adventure/KantoMmoHudOverlay.vue';
 import KantoQuestLogHud from '@/components/adventure/KantoQuestLogHud.vue';
 import PreTravelModal from '@/components/adventure/PreTravelModal.vue';
+import QuestBeaconPopover from '@/components/adventure/QuestBeaconPopover.vue';
 import { useCroquisProductionAdapter } from '@/composables/adventure/useCroquisProductionAdapter';
 import { resolveCroquisNodeToMapRouteId } from '@/data/world/adventureNodeMap';
 import { KANTO_QUESTS } from '@/data/world/kantoQuests';
@@ -30,7 +31,10 @@ import {
   registerCroquisDebugBridge
 } from '@/logic/adventure/croquisDebugBridge';
 import { resolveKantoNodeMarker } from '@/logic/adventure/kantoMapMarkers';
-import { QUEST_IDS_BY_STATIC_ENCOUNTER_ID } from '@/logic/adventure/kantoQuestEngine';
+import {
+  QUEST_IDS_BY_STATIC_ENCOUNTER_ID,
+  resolveQuestGuidance
+} from '@/logic/adventure/kantoQuestEngine';
 import { emitKantoQuestToast } from '@/logic/adventure/kantoQuestEvents';
 import {
   shouldTriggerTransitEncounter,
@@ -62,6 +66,7 @@ import { OFFICIAL_KANTO_RASTER_IMAGE_URL } from '../../../test_aventura/logic/ma
 import { useRegionalContinentStudioStore } from '../../../test_aventura/stores/continentStudioStore.ts';
 
 import '../../../test_aventura/styles/animations.scss';
+import type { AdventureQuestBeacon } from '../../../test_aventura/types/adventure/poiMarkerTypes.ts';
 import KantoAdventureView, {
   type PreTravelRequestEvent,
   type TransitNodeStepEvent
@@ -272,6 +277,31 @@ function handleTransitNodeEntered(event: TransitNodeStepEvent): void {
   kantoBattleSurface.value = surface;
   void mapStore.navigate(routeId, { surface });
 }
+const activeQuestPopoverBeacon = ref<AdventureQuestBeacon | null>(null);
+
+const activeQuestBeacons = computed<readonly AdventureQuestBeacon[]>(() => {
+  const inv = gameStore.state.inventory;
+  const progress = gameStore.state.kantoProgress ?? EMPTY_KANTO_PROGRESS;
+  return resolveQuestGuidance({
+    progress,
+    badgeCount: gameStore.state.badges ?? 0,
+    pokedexCount: (gameStore.state.pokedex ?? []).length,
+    money: gameStore.state.money ?? 0,
+    defeatedGyms: gameStore.state.defeatedGyms ?? [],
+    hasChampionTitle: Boolean(gameStore.state.hasChampionTitle),
+    drinkCounts: {
+      freshwater: inv?.freshwater ?? 0,
+      sodapop: inv?.sodapop ?? 0,
+      lemonade: inv?.lemonade ?? 0
+    }
+  }).mapBeacons;
+});
+
+function handleQuestBeaconNavigate(beacon: AdventureQuestBeacon): void {
+  activeQuestPopoverBeacon.value = null;
+  kantoViewRef.value?.planTravelToQuestBeacon(beacon);
+}
+
 const kantoViewRef = ref<{
   openDebugModal: () => void;
   openInventoryModal: () => void;
@@ -285,6 +315,8 @@ const kantoViewRef = ref<{
   executePendingTravel: (preferredMode?: TravelTransportMode) => void;
   cancelPendingTravel: () => void;
   teleportToNode: (nodeId: string) => void;
+  planTravel: (nodeId: string) => void;
+  planTravelToQuestBeacon: (beacon: AdventureQuestBeacon) => void;
 } | null>(null);
 
 function recoverFromWhiteoutIfNeeded(): void {
@@ -344,8 +376,13 @@ watch(
           const linkedQuestIds = QUEST_IDS_BY_STATIC_ENCOUNTER_ID[encounterId];
           const nextCompletedQuests = [...new Set([...cur.completedQuests, ...linkedQuestIds])];
           const nextActiveQuests = cur.activeQuests.filter((id) => !linkedQuestIds.includes(id));
+          const rewardFlags = linkedQuestIds.flatMap(
+            (qid) => KANTO_QUESTS[qid].reward.storyFlags ?? []
+          );
+          const nextStoryFlags = [...new Set([...cur.storyFlags, ...rewardFlags])];
           gameStore.state.kantoProgress = {
             ...cur,
+            storyFlags: nextStoryFlags,
             completedQuests: nextCompletedQuests,
             activeQuests: nextActiveQuests,
             clearedStaticEncounters: nextCleared
@@ -537,12 +574,19 @@ onUnmounted(() => {
       :adapter="adapter"
       :production-mode="true"
       :paused="battleStore.isBattleActive || modalStore.isOpen('Fishing')"
+      :quest-beacons="activeQuestBeacons"
       :resolve-node-marker="resolveKantoMarker"
       @transit-node-entered="handleTransitNodeEntered"
       @request-pre-travel="handleRequestPreTravel"
       @territory-flag-click="handleTerritoryFlagClick"
+      @quest-beacon-click="(beacon) => (activeQuestPopoverBeacon = beacon)"
       @steps-walked="breedingStore.addWalkingSteps"
       @prewarm-ready="handlePrewarmReady"
+    />
+    <QuestBeaconPopover
+      :beacon="activeQuestPopoverBeacon"
+      @close="activeQuestPopoverBeacon = null"
+      @navigate="handleQuestBeaconNavigate"
     />
     <PreTravelModal
       :show="pendingPreTravel !== null"

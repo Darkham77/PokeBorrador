@@ -31,7 +31,10 @@
 
 import assert from 'node:assert/strict';
 
+import { Battle, toID } from '@pkmn/sim';
 import { describe, it } from 'vite-plus/test';
+
+import { runTurnSeatChoices } from '../../../src/logic/battle/engine/showdownTurnExecutionHelper.ts';
 
 // ── Pure helpers (mirror of battleTurn.ts decision logic) ──────────────────
 
@@ -443,6 +446,71 @@ describe('PP Soft-lock Prevention – Thrash / Locked-move Mechanics', () => {
         volatileCounters: { lockedmove: 0 }
       };
       assert.strictEqual(isLocked(p), false);
+    });
+  });
+
+  // ── Real @pkmn/sim Struggle submission (Brock Onix Turn 54 regression) ───
+
+  describe('Real @pkmn/sim Struggle submission', () => {
+    it('executes Struggle cleanly when a seat submits internal "struggle" choice after all PP hit 0', () => {
+      const battle = new Battle({ formatid: toID('gen9customgame') });
+      battle.setPlayer('p1', {
+        name: 'Player',
+        team: [
+          {
+            name: 'Gastly',
+            species: 'Gastly',
+            item: '',
+            ability: 'levitate',
+            moves: ['lick'],
+            nature: 'Serious',
+            gender: 'M',
+            evs: { hp: 0, atk: 0, def: 0, spa: 0, spd: 0, spe: 0 },
+            ivs: { hp: 31, atk: 31, def: 31, spa: 31, spd: 31, spe: 31 },
+            level: 19
+          }
+        ]
+      });
+      battle.setPlayer('p2', {
+        name: 'Líder Brock',
+        team: [
+          {
+            name: 'Onix',
+            species: 'Onix',
+            item: '',
+            ability: 'rockhead',
+            moves: ['smackdown', 'rockpolish', 'rocktomb', 'dragonbreath'],
+            nature: 'Serious',
+            gender: 'M',
+            evs: { hp: 0, atk: 0, def: 0, spa: 0, spd: 0, spe: 0 },
+            ivs: { hp: 31, atk: 31, def: 31, spa: 31, spd: 31, spe: 31 },
+            level: 14
+          }
+        ]
+      });
+      battle.makeChoices('team 1', 'team 1');
+
+      const onix = battle.p2.active[0];
+      assert.ok(onix);
+      for (const slot of onix.moveSlots) {
+        slot.pp = 0;
+      }
+      battle.makeRequest('move');
+
+      const accepted = new Map<string, string>();
+      runTurnSeatChoices(
+        battle,
+        [
+          { id: 'p1', side: battle.p1, mustAct: true, skip: false, choice: 'move 1' },
+          { id: 'p2', side: battle.p2, mustAct: true, skip: false, choice: 'struggle' }
+        ],
+        accepted
+      );
+
+      assert.ok(
+        battle.log.some((line) => line.includes('|move|p2a: Onix|Struggle|')),
+        `Expected Onix to execute Struggle, got log: ${battle.log.join(' | ')}`
+      );
     });
   });
 });

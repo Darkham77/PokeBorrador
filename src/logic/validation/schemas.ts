@@ -177,6 +177,8 @@ export const saveDataSchema = object({
   gymProgress: optional(record(string(), unknown())),
   lastGymWins: optional(record(string(), union([number(), string()]))),
   lastGymAttempts: optional(record(string(), union([number(), string()]))),
+  hasChampionTitle: optional(boolean()),
+  unlockedCosmetics: optional(array(string())),
   starterChosen: boolean(),
   lastRankedSeason: optional(nullable(string())),
   rankedMedals: optional(array(rankedSeasonMedalSchema)),

@@ -20,6 +20,7 @@ import {
   resolveCroquisNodeToMapRouteId,
   resolveSyncedMapRouteId
 } from '@/data/world/adventureNodeMap';
+import { resolveGymIdByBuildingId, resolveGymIdByNodeId } from '@/data/world/gyms';
 import { KANTO_GAUNTLETS } from '@/data/world/kantoGauntlets';
 import { KANTO_QUESTS } from '@/data/world/kantoQuests';
 import { MAPS_BY_ROUTE_ID } from '@/data/world/maps';
@@ -200,13 +201,15 @@ export function useCroquisProductionAdapter(): CroquisProductionAdapter {
     (gameStore.state.team ?? []).some((p) => Boolean(p && p.hp > 0))
   );
 
-  function syncAutomaticMilestones(): void {
+  function syncAutomaticMilestones(options?: { readonly silent?: boolean }): void {
     const progress = gameStore.state.kantoProgress ?? EMPTY_KANTO_PROGRESS;
     const outcome = evaluateAutomaticKantoMilestones({
       progress,
       badgeCount: badgeCount.value,
       pokedexCount: pokedexCount.value,
-      money: gameStore.state.money ?? 0
+      money: gameStore.state.money ?? 0,
+      defeatedGyms: gameStore.state.defeatedGyms ?? [],
+      hasChampionTitle: Boolean(gameStore.state.hasChampionTitle)
     });
     if (!outcome) return;
 
@@ -217,6 +220,7 @@ export function useCroquisProductionAdapter(): CroquisProductionAdapter {
       }
     }
     gameStore.scheduleSave();
+    if (options?.silent) return;
     for (const completedId of outcome.completedQuestIds) {
       const quest = KANTO_QUESTS[completedId];
       emitKantoQuestToast(
@@ -229,9 +233,20 @@ export function useCroquisProductionAdapter(): CroquisProductionAdapter {
     }
   }
 
-  watch([badgeCount, pokedexCount], () => {
-    syncAutomaticMilestones();
-  });
+  // Silently backfill already-defeated gym/champion milestones for existing saves
+  syncAutomaticMilestones({ silent: true });
+
+  watch(
+    [
+      badgeCount,
+      pokedexCount,
+      () => (gameStore.state.defeatedGyms ?? []).length,
+      () => Boolean(gameStore.state.hasChampionTitle)
+    ],
+    () => {
+      syncAutomaticMilestones();
+    }
+  );
 
   const lastVisitedCenterNodeId = ref<AdventureNodeId>(DEFAULT_ADVENTURE_NODE_ID);
 
@@ -411,7 +426,7 @@ export function useCroquisProductionAdapter(): CroquisProductionAdapter {
     }
 
     const playerRouteId = resolveCroquisNodeToMapRouteId(context.currentNodeId);
-    if (playerRouteId !== def.routeId) {
+    if (!playerRouteId || !def.allowedApproachRouteIds.includes(playerRouteId)) {
       return `📍 Acercate a ${def.name} para usar la Pokéflauta y despertarlo.`;
     }
 
@@ -485,7 +500,14 @@ export function useCroquisProductionAdapter(): CroquisProductionAdapter {
       officialRouteTimestamp: gameStore.state.classData?.officialRouteTimestamp
     });
     if (decision.kind === 'open_gym_tab') {
-      uiStore.activeTab = 'gyms';
+      const gymId = resolveGymIdByNodeId(node.id);
+      if (!uiStore.useLegacyHud && gymId) {
+        modalStore.open('GymDetail', { gymId });
+        return;
+      }
+      if (uiStore.useLegacyHud) {
+        uiStore.activeTab = 'gyms';
+      }
       return;
     }
     if (decision.kind === 'open_league_hub') {
@@ -711,9 +733,19 @@ export function useCroquisProductionAdapter(): CroquisProductionAdapter {
       case 'shop':
         modalStore.open('Shop');
         break;
-      case 'gym_battle':
-        uiStore.activeTab = 'gyms';
+      case 'gym_battle': {
+        const gymId = resolveGymIdByBuildingId(event.buildingId);
+        if (gymId) {
+          modalStore.open('GymDetail', { gymId });
+          break;
+        }
+        if (event.buildingId === 'saffron_dojo') {
+          uiStore.notify('Dojo Karate de Ciudad Azafrán (próximamente).', '🥋');
+          break;
+        }
+        uiStore.notify(event.label, '📍');
         break;
+      }
       case 'league_challenge':
         modalStore.open('IndigoPlateau');
         break;

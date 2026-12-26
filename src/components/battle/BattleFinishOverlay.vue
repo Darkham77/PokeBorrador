@@ -140,6 +140,9 @@ const exitButtonConfig = computed(() => {
     return { type: 'home', text: 'VOLVER A CASA', emoji: '🏠' };
   }
   if (returnTab === 'gyms' || battleStore.state?.isGym) {
+    if (!uiStore.useLegacyHud && returnTab !== 'gyms') {
+      return { type: 'map', text: 'TERMINAR COMBATE', emoji: '🏆' };
+    }
     return { type: 'gyms', text: 'VOLVER A GIMNASIOS', emoji: '🏆' };
   }
   return { type: 'map', text: 'VOLVER AL MAPA', emoji: '🗺️' };

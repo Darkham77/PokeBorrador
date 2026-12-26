@@ -6,7 +6,7 @@
  */
 import { execSync, spawnSync, spawn, type ChildProcess } from 'node:child_process';
 import fs from 'node:fs';
-import https from 'node:https';
+import http from 'node:http';
 import path from 'node:path';
 
 import type { DisplayText } from '@francogp/auditor';
@@ -284,7 +284,7 @@ import { SimulationRunnerLogger } from './logging/simulation_runner_logger.ts';
 const logger = new SimulationRunnerLogger();
 
 const VITE_PORT = 5174;
-const VITE_URL = `https://localhost:${VITE_PORT}`;
+const VITE_URL = `http://localhost:${VITE_PORT}`;
 const HEALTH_CHECK_TIMEOUT_MS = 30000;
 const HEALTH_CHECK_INTERVAL_MS = 250;
 
@@ -292,7 +292,7 @@ const VITE_PROBE_TIMEOUT_MS = 1500;
 
 function probeViteServer(urlStr: string): Promise<boolean> {
   return new Promise((resolve) => {
-    const req = https.get(urlStr, { rejectUnauthorized: false }, (res) => {
+    const req = http.get(urlStr, (res) => {
       resolve(Boolean(res.statusCode && res.statusCode < 500));
     });
     req.on('error', () => resolve(false));

@@ -10,6 +10,7 @@ import {
   waitForStoreReady,
   MAX_PER_ACTION_TIMEOUT_MS
 } from '../e2e_helpers.ts';
+import { waitForKantoMapHud } from '../helpers/mmoHudNavHelper.ts';
 
 interface WindowWithCapturedLogs extends Window {
   __CAPTURED_COMBAT_LOGS__?: string[];
@@ -40,10 +41,10 @@ class FishingEventSimulation extends BaseBattleSimulation {
         const eventStore = useEventStore();
         const mapStore = useMapStore();
 
-        // Configure Pikachu with high level and strong stats for immediate knockout
+        // Keep Pikachu within Kanto's 0-badge obedience cap (Lv 20) with strong stats for a clean OHKO
         const pika = pokemonDebugService.generate({
           id: requirePokemonSpeciesId('pikachu'),
-          level: 50
+          level: 20
         });
         pika.name = 'Pikachu';
         pika.nickname = 'Pikachu';
@@ -99,8 +100,7 @@ class FishingEventSimulation extends BaseBattleSimulation {
       { power: DEFAULT_ATTACK_POWER, pp: DEFAULT_ATTACK_PP, statValue: OVERPOWERED_STAT_VALUE }
     );
 
-    const mapaBtn = this.page.locator('#nav-map-btn').filter({ visible: true }).first();
-    await mapaBtn.waitFor({ state: 'visible', timeout: 15000 });
+    await waitForKantoMapHud(this.page, 15000);
   }
 
   public async startWildBattleAgainst(

@@ -67,15 +67,16 @@ function applySingleSeatTurnChoice(
 
   let ok: boolean;
   let chooseError: Error | null = null;
+  const showdownChoice = seat.choice.trim().toLowerCase() === 'struggle' ? 'move 1' : seat.choice;
   try {
-    ok = battle.choose(seat.id as SideID, seat.choice);
+    ok = battle.choose(seat.id as SideID, showdownChoice);
   } catch (err) {
     ok = false;
     chooseError = err instanceof Error ? err : new Error(String(err));
   }
 
   if (ok) {
-    acceptedChoices.set(seat.id, seat.choice);
+    acceptedChoices.set(seat.id, showdownChoice);
   } else {
     const reqStr = JSON.stringify(seat.side.activeRequest);
     const sideErr = seat.side.choice?.error;

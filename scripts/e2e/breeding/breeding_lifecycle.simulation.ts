@@ -2,6 +2,11 @@ import { test, expect, type Page } from '@playwright/test';
 
 import { BaseE2ESimulation } from '../base_simulation.ts';
 import { waitForStoreReady } from '../e2e_helpers.ts';
+import {
+  navigateToHomeViaMmoHud,
+  openDaycareViaMmoHud,
+  waitForKantoMapHud
+} from '../helpers/mmoHudNavHelper.ts';
 import { MAX_PER_ACTION_TIMEOUT_MS, MAX_UI_SETTLE_TIMEOUT_MS } from '../simulation_config.ts';
 
 const SIMULATION_POKEMON_LEVEL = 50;
@@ -123,7 +128,7 @@ class BreedingLifecycleSimulation extends BaseE2ESimulation {
       );
     }
 
-    await this.clickElement('#nav-crianza-btn');
+    await openDaycareViaMmoHud(this.page);
     await this.clickElement('[id^="egg-card-"]');
     await this.clickElement('#confirm-modal-btn');
   }
@@ -157,6 +162,7 @@ class BreedingLifecycleSimulation extends BaseE2ESimulation {
       const { useModalStore } = await import('../../../src/stores/modals.ts');
       useModalStore().closeAll();
     });
+    await navigateToHomeViaMmoHud(this.page);
     await this.clickElement('[id^="egg-hud-card-"].is-ready');
 
     const hatchContainer = this.page.locator('#hatch-container');
@@ -173,8 +179,7 @@ class BreedingLifecycleSimulation extends BaseE2ESimulation {
     await hatchContainer.click();
 
     await this.clickElement('#hatch-continue-btn', MAX_PER_ACTION_TIMEOUT_MS);
-    const mapBtn = this.page.locator('#nav-map-btn').filter({ visible: true }).first();
-    await expect(mapBtn).toBeVisible({ timeout: MAX_PER_ACTION_TIMEOUT_MS });
+    await waitForKantoMapHud(this.page, MAX_PER_ACTION_TIMEOUT_MS);
   }
 
   public async verifyNewbornInBox(): Promise<boolean> {

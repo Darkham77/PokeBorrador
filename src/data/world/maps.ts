@@ -3162,6 +3162,16 @@ const RAW_FIRE_RED_MAPS: MapLocation[] = [
     }
   },
   {
+    id: 'pewter_city',
+    name: 'Ciudad Plateada',
+    icon: '🪨',
+    badges: 0,
+    desc: 'Ciudad de piedra al pie del Mt. Moon.',
+    isUrban: true,
+    visibleInWorldMap: false,
+    lv: [1, 1]
+  },
+  {
     id: 'cerulean_city',
     name: 'Ciudad Celeste',
     icon: '🏙️',
@@ -3203,6 +3213,16 @@ const RAW_FIRE_RED_MAPS: MapLocation[] = [
     }
   },
   {
+    id: 'lavender_town',
+    name: 'Pueblo Lavanda',
+    icon: '👻',
+    badges: 2,
+    desc: 'Pueblo tranquilo donde se alza la Torre Pokémon.',
+    isUrban: true,
+    visibleInWorldMap: false,
+    lv: [1, 1]
+  },
+  {
     id: 'celadon_city',
     name: 'Ciudad Azulona',
     icon: '🏙️',
@@ -3221,6 +3241,16 @@ const RAW_FIRE_RED_MAPS: MapLocation[] = [
       rates: [35, 20, 15, 15, 10, 5],
       lv: [5, 35]
     }
+  },
+  {
+    id: 'saffron_city',
+    name: 'Ciudad Azafrán',
+    icon: '🏙️',
+    badges: 3,
+    desc: 'Metrópolis central de Kanto.',
+    isUrban: true,
+    visibleInWorldMap: false,
+    lv: [1, 1]
   },
   {
     id: 'fuchsia_city',

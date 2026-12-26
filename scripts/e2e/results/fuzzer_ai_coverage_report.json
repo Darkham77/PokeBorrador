@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-08-27T21:05:21.369169922-03:00[America/Buenos_Aires]",
+  "generatedAt": "2026-12-26T09:04:14.78910498-03:00[America/Buenos_Aires]",
   "summary": {
     "total": 100,
     "passed": 100,
@@ -9,703 +9,703 @@
   },
   "battles": [
     {
-      "id": "ai-1d1c2e335166",
-      "ended": true,
-      "winner": null,
-      "turns": 300,
-      "error": null
-    },
-    {
-      "id": "ai-c16eaa067361",
+      "id": "ai-2329ecd5c1bb",
       "ended": true,
       "winner": "p1",
-      "turns": 4,
+      "turns": 9,
       "error": null
     },
     {
-      "id": "ai-66bfc873c44b",
+      "id": "ai-ff32eac33416",
       "ended": true,
       "winner": "p2",
-      "turns": 8,
+      "turns": 19,
       "error": null
     },
     {
-      "id": "ai-30d05e7a9640",
+      "id": "ai-458b4944fd25",
       "ended": true,
       "winner": "p1",
-      "turns": 47,
+      "turns": 12,
       "error": null
     },
     {
-      "id": "ai-abfecd4faefc",
-      "ended": true,
-      "winner": "p2",
-      "turns": 25,
-      "error": null
-    },
-    {
-      "id": "ai-41d539772e78",
-      "ended": true,
-      "winner": null,
-      "turns": 300,
-      "error": null
-    },
-    {
-      "id": "ai-e7bbc266480f",
+      "id": "ai-0b9c60d0be4b",
       "ended": true,
       "winner": "p1",
-      "turns": 38,
+      "turns": 75,
       "error": null
     },
     {
-      "id": "ai-eac336a3db80",
-      "ended": true,
-      "winner": "p2",
-      "turns": 36,
-      "error": null
-    },
-    {
-      "id": "ai-d6291259299c",
-      "ended": true,
-      "winner": "p1",
-      "turns": 46,
-      "error": null
-    },
-    {
-      "id": "ai-8eda05cf2823",
-      "ended": true,
-      "winner": null,
-      "turns": 300,
-      "error": null
-    },
-    {
-      "id": "ai-7db0d88dc088",
-      "ended": true,
-      "winner": null,
-      "turns": 300,
-      "error": null
-    },
-    {
-      "id": "ai-5b744ef3afca",
-      "ended": true,
-      "winner": null,
-      "turns": 300,
-      "error": null
-    },
-    {
-      "id": "ai-57224dae8b3a",
-      "ended": true,
-      "winner": "p1",
-      "turns": 199,
-      "error": null
-    },
-    {
-      "id": "ai-9b7cbf8f2ea7",
-      "ended": true,
-      "winner": null,
-      "turns": 300,
-      "error": null
-    },
-    {
-      "id": "ai-95eb4db40d16",
-      "ended": true,
-      "winner": "p1",
-      "turns": 7,
-      "error": null
-    },
-    {
-      "id": "ai-496b95234961",
-      "ended": true,
-      "winner": "p2",
-      "turns": 37,
-      "error": null
-    },
-    {
-      "id": "ai-1f6affc1313f",
+      "id": "ai-c64cb82b283d",
       "ended": true,
       "winner": "p1",
       "turns": 40,
       "error": null
     },
     {
-      "id": "ai-39edf8312920",
+      "id": "ai-123c20ed607d",
       "ended": true,
       "winner": "p1",
-      "turns": 8,
+      "turns": 26,
       "error": null
     },
     {
-      "id": "ai-834e9e07fe86",
+      "id": "ai-f4e04957eacc",
       "ended": true,
       "winner": "p1",
-      "turns": 7,
+      "turns": 114,
       "error": null
     },
     {
-      "id": "ai-e202a59c351c",
-      "ended": true,
-      "winner": "p2",
-      "turns": 166,
-      "error": null
-    },
-    {
-      "id": "ai-0013732e62e4",
-      "ended": true,
-      "winner": "p2",
-      "turns": 12,
-      "error": null
-    },
-    {
-      "id": "ai-f915cf4e9d02",
-      "ended": true,
-      "winner": "p2",
-      "turns": 3,
-      "error": null
-    },
-    {
-      "id": "ai-56e6d42c074d",
-      "ended": true,
-      "winner": null,
-      "turns": 300,
-      "error": null
-    },
-    {
-      "id": "ai-bff6948d2ffd",
+      "id": "ai-1b791c650461",
       "ended": true,
       "winner": "p1",
-      "turns": 146,
+      "turns": 53,
       "error": null
     },
     {
-      "id": "ai-276c45c87fa0",
-      "ended": true,
-      "winner": "p2",
-      "turns": 54,
-      "error": null
-    },
-    {
-      "id": "ai-8a6146642464",
-      "ended": true,
-      "winner": "p2",
-      "turns": 127,
-      "error": null
-    },
-    {
-      "id": "ai-f7c9517fffee",
-      "ended": true,
-      "winner": "p2",
-      "turns": 18,
-      "error": null
-    },
-    {
-      "id": "ai-7b04856ebe94",
-      "ended": true,
-      "winner": "p1",
-      "turns": 38,
-      "error": null
-    },
-    {
-      "id": "ai-22ce77a940da",
-      "ended": true,
-      "winner": "p2",
-      "turns": 256,
-      "error": null
-    },
-    {
-      "id": "ai-baed725bcc36",
-      "ended": true,
-      "winner": "p2",
-      "turns": 84,
-      "error": null
-    },
-    {
-      "id": "ai-5ed8a380c606",
-      "ended": true,
-      "winner": null,
-      "turns": 300,
-      "error": null
-    },
-    {
-      "id": "ai-57a8d36227ee",
-      "ended": true,
-      "winner": null,
-      "turns": 300,
-      "error": null
-    },
-    {
-      "id": "ai-4d306b8729ed",
-      "ended": true,
-      "winner": null,
-      "turns": 300,
-      "error": null
-    },
-    {
-      "id": "ai-d8926d85af98",
-      "ended": true,
-      "winner": "p2",
-      "turns": 6,
-      "error": null
-    },
-    {
-      "id": "ai-318727c2530a",
-      "ended": true,
-      "winner": "p1",
-      "turns": 6,
-      "error": null
-    },
-    {
-      "id": "ai-6c46d2c6f524",
-      "ended": true,
-      "winner": "p1",
-      "turns": 12,
-      "error": null
-    },
-    {
-      "id": "ai-05d2c7abb527",
-      "ended": true,
-      "winner": "p2",
-      "turns": 12,
-      "error": null
-    },
-    {
-      "id": "ai-0183d384e99b",
-      "ended": true,
-      "winner": "p1",
-      "turns": 251,
-      "error": null
-    },
-    {
-      "id": "ai-3e3e9b63c725",
-      "ended": true,
-      "winner": null,
-      "turns": 300,
-      "error": null
-    },
-    {
-      "id": "ai-a71e12536ad0",
-      "ended": true,
-      "winner": null,
-      "turns": 300,
-      "error": null
-    },
-    {
-      "id": "ai-04a3ea052073",
+      "id": "ai-d22c37ebfe94",
       "ended": true,
       "winner": "p1",
       "turns": 33,
       "error": null
     },
     {
-      "id": "ai-deb114583b2a",
+      "id": "ai-c71c13d0211a",
       "ended": true,
-      "winner": null,
-      "turns": 300,
+      "winner": "p2",
+      "turns": 17,
       "error": null
     },
     {
-      "id": "ai-3d2a75b52179",
-      "ended": true,
-      "winner": null,
-      "turns": 300,
-      "error": null
-    },
-    {
-      "id": "ai-fb2ccced7ade",
+      "id": "ai-14c86a1863dd",
       "ended": true,
       "winner": "p1",
-      "turns": 130,
+      "turns": 3,
       "error": null
     },
     {
-      "id": "ai-9c559f8d5be6",
+      "id": "ai-4f63eac97d36",
+      "ended": true,
+      "winner": null,
+      "turns": 300,
+      "error": null
+    },
+    {
+      "id": "ai-4148f6092688",
+      "ended": true,
+      "winner": "p1",
+      "turns": 98,
+      "error": null
+    },
+    {
+      "id": "ai-4ef31ee8d0b7",
       "ended": true,
       "winner": "p2",
-      "turns": 6,
+      "turns": 162,
       "error": null
     },
     {
-      "id": "ai-38911166540f",
+      "id": "ai-d4154a958dd9",
+      "ended": true,
+      "winner": null,
+      "turns": 300,
+      "error": null
+    },
+    {
+      "id": "ai-399ea4eb25e6",
+      "ended": true,
+      "winner": "p1",
+      "turns": 259,
+      "error": null
+    },
+    {
+      "id": "ai-2ec1ec70810b",
+      "ended": true,
+      "winner": "p1",
+      "turns": 124,
+      "error": null
+    },
+    {
+      "id": "ai-2e74e643daf2",
+      "ended": true,
+      "winner": "p1",
+      "turns": 17,
+      "error": null
+    },
+    {
+      "id": "ai-8e8a612c5b81",
       "ended": true,
       "winner": "p2",
-      "turns": 21,
+      "turns": 133,
       "error": null
     },
     {
-      "id": "ai-496892c86cd1",
+      "id": "ai-c8133b7c0608",
       "ended": true,
       "winner": "p2",
-      "turns": 29,
+      "turns": 40,
       "error": null
     },
     {
-      "id": "ai-370560f459e1",
+      "id": "ai-0c1299f5b2cc",
       "ended": true,
       "winner": "p2",
-      "turns": 159,
+      "turns": 34,
       "error": null
     },
     {
-      "id": "ai-77533adfa378",
+      "id": "ai-12011e454894",
+      "ended": true,
+      "winner": "p2",
+      "turns": 47,
+      "error": null
+    },
+    {
+      "id": "ai-85c49832fe31",
+      "ended": true,
+      "winner": null,
+      "turns": 300,
+      "error": null
+    },
+    {
+      "id": "ai-ecf8e41503ca",
+      "ended": true,
+      "winner": "p1",
+      "turns": 94,
+      "error": null
+    },
+    {
+      "id": "ai-87929153196d",
+      "ended": true,
+      "winner": "p1",
+      "turns": 128,
+      "error": null
+    },
+    {
+      "id": "ai-42a3d6cc1c33",
       "ended": true,
       "winner": "p1",
       "turns": 20,
       "error": null
     },
     {
-      "id": "ai-007ee3d543a3",
-      "ended": true,
-      "winner": "p1",
-      "turns": 33,
-      "error": null
-    },
-    {
-      "id": "ai-f205855c50a0",
+      "id": "ai-4b8ca90bb385",
       "ended": true,
       "winner": "p2",
-      "turns": 22,
-      "error": null
-    },
-    {
-      "id": "ai-5d1d23188558",
-      "ended": true,
-      "winner": null,
-      "turns": 300,
-      "error": null
-    },
-    {
-      "id": "ai-aeb1d2e0455a",
-      "ended": true,
-      "winner": "p1",
-      "turns": 88,
-      "error": null
-    },
-    {
-      "id": "ai-ab502d5ec707",
-      "ended": true,
-      "winner": null,
-      "turns": 300,
-      "error": null
-    },
-    {
-      "id": "ai-22fc508dcc0f",
-      "ended": true,
-      "winner": null,
-      "turns": 300,
-      "error": null
-    },
-    {
-      "id": "ai-66bec898c249",
-      "ended": true,
-      "winner": "p1",
-      "turns": 37,
-      "error": null
-    },
-    {
-      "id": "ai-03f5fe74ce1f",
-      "ended": true,
-      "winner": "p1",
-      "turns": 32,
-      "error": null
-    },
-    {
-      "id": "ai-7fe902403c16",
-      "ended": true,
-      "winner": "p2",
-      "turns": 9,
-      "error": null
-    },
-    {
-      "id": "ai-6073fe6a10f7",
-      "ended": true,
-      "winner": null,
-      "turns": 300,
-      "error": null
-    },
-    {
-      "id": "ai-a95045cf9360",
-      "ended": true,
-      "winner": "p2",
-      "turns": 27,
-      "error": null
-    },
-    {
-      "id": "ai-e13ec474bf5b",
-      "ended": true,
-      "winner": "p2",
-      "turns": 70,
-      "error": null
-    },
-    {
-      "id": "ai-a12801c60d39",
-      "ended": true,
-      "winner": "p2",
-      "turns": 22,
-      "error": null
-    },
-    {
-      "id": "ai-18155fbc6e19",
-      "ended": true,
-      "winner": "p1",
-      "turns": 27,
-      "error": null
-    },
-    {
-      "id": "ai-44db639a3aa6",
-      "ended": true,
-      "winner": "p2",
-      "turns": 5,
-      "error": null
-    },
-    {
-      "id": "ai-78747af4b053",
-      "ended": true,
-      "winner": "p1",
-      "turns": 91,
-      "error": null
-    },
-    {
-      "id": "ai-0151c8bb374d",
-      "ended": true,
-      "winner": null,
-      "turns": 300,
-      "error": null
-    },
-    {
-      "id": "ai-b6baa0f7abc9",
-      "ended": true,
-      "winner": "p1",
-      "turns": 38,
-      "error": null
-    },
-    {
-      "id": "ai-4f24790976b4",
-      "ended": true,
-      "winner": "p2",
-      "turns": 4,
-      "error": null
-    },
-    {
-      "id": "ai-e7bb337b9880",
-      "ended": true,
-      "winner": "p1",
-      "turns": 130,
-      "error": null
-    },
-    {
-      "id": "ai-cca517744478",
-      "ended": true,
-      "winner": "p1",
-      "turns": 31,
-      "error": null
-    },
-    {
-      "id": "ai-30bb7ed11d35",
-      "ended": true,
-      "winner": "p2",
-      "turns": 7,
-      "error": null
-    },
-    {
-      "id": "ai-c6687558168c",
-      "ended": true,
-      "winner": null,
-      "turns": 300,
-      "error": null
-    },
-    {
-      "id": "ai-3a14152eecaa",
-      "ended": true,
-      "winner": "p1",
       "turns": 10,
       "error": null
     },
     {
-      "id": "ai-756ae59b0576",
-      "ended": true,
-      "winner": "p2",
-      "turns": 5,
-      "error": null
-    },
-    {
-      "id": "ai-86b66e1ee8b0",
-      "ended": true,
-      "winner": "p1",
-      "turns": 206,
-      "error": null
-    },
-    {
-      "id": "ai-1de758598fd3",
-      "ended": true,
-      "winner": "p1",
-      "turns": 150,
-      "error": null
-    },
-    {
-      "id": "ai-a0e7bc5d62bc",
-      "ended": true,
-      "winner": "p1",
-      "turns": 11,
-      "error": null
-    },
-    {
-      "id": "ai-e67a5c11194f",
-      "ended": true,
-      "winner": "p1",
-      "turns": 228,
-      "error": null
-    },
-    {
-      "id": "ai-74d903be8b91",
-      "ended": true,
-      "winner": "p2",
-      "turns": 17,
-      "error": null
-    },
-    {
-      "id": "ai-62a62491482a",
-      "ended": true,
-      "winner": "p1",
-      "turns": 18,
-      "error": null
-    },
-    {
-      "id": "ai-f259a5de4a03",
-      "ended": true,
-      "winner": "p1",
-      "turns": 226,
-      "error": null
-    },
-    {
-      "id": "ai-caea636e8a49",
-      "ended": true,
-      "winner": "p2",
-      "turns": 150,
-      "error": null
-    },
-    {
-      "id": "ai-8f903fe9f447",
-      "ended": true,
-      "winner": "p2",
-      "turns": 22,
-      "error": null
-    },
-    {
-      "id": "ai-9f18bc28ae40",
-      "ended": true,
-      "winner": "p1",
-      "turns": 10,
-      "error": null
-    },
-    {
-      "id": "ai-e43642175be1",
+      "id": "ai-deba3bd463e2",
       "ended": true,
       "winner": null,
       "turns": 300,
       "error": null
     },
     {
-      "id": "ai-62d2d2613daa",
+      "id": "ai-a92375e968cb",
       "ended": true,
-      "winner": "p1",
+      "winner": null,
+      "turns": 300,
+      "error": null
+    },
+    {
+      "id": "ai-d26f27b709a8",
+      "ended": true,
+      "winner": "p2",
       "turns": 6,
       "error": null
     },
     {
-      "id": "ai-28521738c92f",
-      "ended": true,
-      "winner": "p2",
-      "turns": 63,
-      "error": null
-    },
-    {
-      "id": "ai-c1f1c6455d97",
+      "id": "ai-e301f91ede98",
       "ended": true,
       "winner": "p1",
-      "turns": 24,
+      "turns": 4,
       "error": null
     },
     {
-      "id": "ai-87e6727c24e4",
+      "id": "ai-9154781d3040",
       "ended": true,
       "winner": "p2",
-      "turns": 11,
+      "turns": 147,
       "error": null
     },
     {
-      "id": "ai-ef8bc8a22c52",
+      "id": "ai-ab6b9e4e9ba2",
       "ended": true,
       "winner": "p1",
-      "turns": 25,
+      "turns": 78,
       "error": null
     },
     {
-      "id": "ai-cf092c6077a1",
+      "id": "ai-8c1842020c86",
+      "ended": true,
+      "winner": "p1",
+      "turns": 46,
+      "error": null
+    },
+    {
+      "id": "ai-44bbf76e1f4e",
       "ended": true,
       "winner": "p2",
-      "turns": 24,
+      "turns": 15,
       "error": null
     },
     {
-      "id": "ai-7e2a0ceab577",
+      "id": "ai-65c849347378",
+      "ended": true,
+      "winner": null,
+      "turns": 300,
+      "error": null
+    },
+    {
+      "id": "ai-4bc26f3355d3",
+      "ended": true,
+      "winner": "p2",
+      "turns": 36,
+      "error": null
+    },
+    {
+      "id": "ai-b157d82b8a74",
+      "ended": true,
+      "winner": "p1",
+      "turns": 3,
+      "error": null
+    },
+    {
+      "id": "ai-3a956a94ac3b",
+      "ended": true,
+      "winner": "p2",
+      "turns": 5,
+      "error": null
+    },
+    {
+      "id": "ai-82e6aac722cc",
+      "ended": true,
+      "winner": null,
+      "turns": 300,
+      "error": null
+    },
+    {
+      "id": "ai-54535e309dfe",
       "ended": true,
       "winner": "p1",
       "turns": 15,
       "error": null
     },
     {
-      "id": "ai-6ed0429d5a02",
+      "id": "ai-435658c40230",
       "ended": true,
-      "winner": "p1",
+      "winner": "p2",
       "turns": 111,
       "error": null
     },
     {
-      "id": "ai-20b42d6d09ae",
+      "id": "ai-c07e3f750770",
+      "ended": true,
+      "winner": "p2",
+      "turns": 5,
+      "error": null
+    },
+    {
+      "id": "ai-f9264a925d2b",
+      "ended": true,
+      "winner": "p2",
+      "turns": 160,
+      "error": null
+    },
+    {
+      "id": "ai-82bf8173e5ab",
+      "ended": true,
+      "winner": "p2",
+      "turns": 127,
+      "error": null
+    },
+    {
+      "id": "ai-a72bd300243e",
+      "ended": true,
+      "winner": "p1",
+      "turns": 36,
+      "error": null
+    },
+    {
+      "id": "ai-40306b4fdd63",
+      "ended": true,
+      "winner": null,
+      "turns": 300,
+      "error": null
+    },
+    {
+      "id": "ai-4001a925fdce",
+      "ended": true,
+      "winner": null,
+      "turns": 300,
+      "error": null
+    },
+    {
+      "id": "ai-de1a60612fc9",
+      "ended": true,
+      "winner": "p2",
+      "turns": 9,
+      "error": null
+    },
+    {
+      "id": "ai-83f4da4d281f",
+      "ended": true,
+      "winner": "p1",
+      "turns": 3,
+      "error": null
+    },
+    {
+      "id": "ai-ec1c4de40a9c",
+      "ended": true,
+      "winner": "p2",
+      "turns": 21,
+      "error": null
+    },
+    {
+      "id": "ai-92931cc21594",
+      "ended": true,
+      "winner": "p2",
+      "turns": 5,
+      "error": null
+    },
+    {
+      "id": "ai-6a9deb1ec216",
+      "ended": true,
+      "winner": "p2",
+      "turns": 8,
+      "error": null
+    },
+    {
+      "id": "ai-35673894891a",
+      "ended": true,
+      "winner": "p2",
+      "turns": 20,
+      "error": null
+    },
+    {
+      "id": "ai-764d5416f7a0",
+      "ended": true,
+      "winner": "p2",
+      "turns": 51,
+      "error": null
+    },
+    {
+      "id": "ai-4a8a66dddb09",
+      "ended": true,
+      "winner": "p1",
+      "turns": 21,
+      "error": null
+    },
+    {
+      "id": "ai-ccbea4f03802",
+      "ended": true,
+      "winner": "p2",
+      "turns": 79,
+      "error": null
+    },
+    {
+      "id": "ai-b2be743d5ec8",
+      "ended": true,
+      "winner": "p2",
+      "turns": 24,
+      "error": null
+    },
+    {
+      "id": "ai-4fe033413504",
+      "ended": true,
+      "winner": "p1",
+      "turns": 147,
+      "error": null
+    },
+    {
+      "id": "ai-6127005ec7fd",
+      "ended": true,
+      "winner": "p2",
+      "turns": 19,
+      "error": null
+    },
+    {
+      "id": "ai-117678ae2c05",
+      "ended": true,
+      "winner": "p2",
+      "turns": 8,
+      "error": null
+    },
+    {
+      "id": "ai-5368794b9bbd",
+      "ended": true,
+      "winner": "p1",
+      "turns": 68,
+      "error": null
+    },
+    {
+      "id": "ai-2f80e9d1f897",
+      "ended": true,
+      "winner": "p1",
+      "turns": 42,
+      "error": null
+    },
+    {
+      "id": "ai-8365b24e9036",
+      "ended": true,
+      "winner": "p2",
+      "turns": 23,
+      "error": null
+    },
+    {
+      "id": "ai-5b96febbbfac",
+      "ended": true,
+      "winner": "p2",
+      "turns": 18,
+      "error": null
+    },
+    {
+      "id": "ai-61adf0f8a9f8",
+      "ended": true,
+      "winner": null,
+      "turns": 300,
+      "error": null
+    },
+    {
+      "id": "ai-9135c920af68",
+      "ended": true,
+      "winner": "p1",
+      "turns": 27,
+      "error": null
+    },
+    {
+      "id": "ai-ac76dc07a7d0",
+      "ended": true,
+      "winner": null,
+      "turns": 300,
+      "error": null
+    },
+    {
+      "id": "ai-bdade954f404",
       "ended": true,
       "winner": "p1",
       "turns": 16,
       "error": null
     },
     {
-      "id": "ai-48353531d20c",
+      "id": "ai-cc19e41a4bd0",
       "ended": true,
       "winner": "p1",
-      "turns": 72,
+      "turns": 6,
       "error": null
     },
     {
-      "id": "ai-a02b84bd7b9e",
+      "id": "ai-451e042583d6",
       "ended": true,
       "winner": "p2",
-      "turns": 67,
+      "turns": 13,
       "error": null
     },
     {
-      "id": "ai-f9d9613ed11f",
+      "id": "ai-97e14f06f74d",
+      "ended": true,
+      "winner": "p2",
+      "turns": 13,
+      "error": null
+    },
+    {
+      "id": "ai-86aa499e2571",
       "ended": true,
       "winner": "p1",
-      "turns": 34,
+      "turns": 84,
       "error": null
     },
     {
-      "id": "ai-3b1fb030b87b",
+      "id": "ai-dc854cf0b9fc",
+      "ended": true,
+      "winner": "p1",
+      "turns": 43,
+      "error": null
+    },
+    {
+      "id": "ai-9c0b599ed112",
+      "ended": true,
+      "winner": "p2",
+      "turns": 177,
+      "error": null
+    },
+    {
+      "id": "ai-720ffe08055b",
+      "ended": true,
+      "winner": "p2",
+      "turns": 13,
+      "error": null
+    },
+    {
+      "id": "ai-82e670189e98",
+      "ended": true,
+      "winner": "p2",
+      "turns": 167,
+      "error": null
+    },
+    {
+      "id": "ai-31476dbf8ada",
+      "ended": true,
+      "winner": null,
+      "turns": 300,
+      "error": null
+    },
+    {
+      "id": "ai-6720a2ca97a2",
+      "ended": true,
+      "winner": "p2",
+      "turns": 11,
+      "error": null
+    },
+    {
+      "id": "ai-8257e4504595",
+      "ended": true,
+      "winner": "p1",
+      "turns": 9,
+      "error": null
+    },
+    {
+      "id": "ai-0d66a6c9cca6",
+      "ended": true,
+      "winner": "p2",
+      "turns": 164,
+      "error": null
+    },
+    {
+      "id": "ai-8237d833b382",
+      "ended": true,
+      "winner": "p2",
+      "turns": 79,
+      "error": null
+    },
+    {
+      "id": "ai-a57d6b0f8ac1",
+      "ended": true,
+      "winner": null,
+      "turns": 300,
+      "error": null
+    },
+    {
+      "id": "ai-ec78752ff7e8",
+      "ended": true,
+      "winner": "p1",
+      "turns": 88,
+      "error": null
+    },
+    {
+      "id": "ai-7271d53e9dbc",
+      "ended": true,
+      "winner": "p1",
+      "turns": 62,
+      "error": null
+    },
+    {
+      "id": "ai-9eea962798b8",
       "ended": true,
       "winner": "p1",
       "turns": 17,
       "error": null
     },
     {
-      "id": "ai-f0d68260bdf6",
+      "id": "ai-c1b91b9112ad",
       "ended": true,
-      "winner": "p1",
-      "turns": 50,
+      "winner": null,
+      "turns": 300,
       "error": null
     },
     {
-      "id": "ai-46da20784f6e",
+      "id": "ai-4f9a9744847c",
       "ended": true,
       "winner": "p1",
-      "turns": 11,
+      "turns": 177,
+      "error": null
+    },
+    {
+      "id": "ai-844ba49f5a84",
+      "ended": true,
+      "winner": "p1",
+      "turns": 20,
+      "error": null
+    },
+    {
+      "id": "ai-f05e827ce95e",
+      "ended": true,
+      "winner": "p1",
+      "turns": 276,
+      "error": null
+    },
+    {
+      "id": "ai-a56d4a2d399a",
+      "ended": true,
+      "winner": null,
+      "turns": 300,
+      "error": null
+    },
+    {
+      "id": "ai-b678fe87f45f",
+      "ended": true,
+      "winner": null,
+      "turns": 300,
+      "error": null
+    },
+    {
+      "id": "ai-a26a8c28d18c",
+      "ended": true,
+      "winner": null,
+      "turns": 300,
+      "error": null
+    },
+    {
+      "id": "ai-65f2c0f9cd7e",
+      "ended": true,
+      "winner": "p1",
+      "turns": 7,
+      "error": null
+    },
+    {
+      "id": "ai-962765d72bda",
+      "ended": true,
+      "winner": "p1",
+      "turns": 13,
+      "error": null
+    },
+    {
+      "id": "ai-1ea5ddc0b0d8",
+      "ended": true,
+      "winner": "p1",
+      "turns": 72,
+      "error": null
+    },
+    {
+      "id": "ai-a0127568d350",
+      "ended": true,
+      "winner": "p2",
+      "turns": 6,
+      "error": null
+    },
+    {
+      "id": "ai-310e133c3176",
+      "ended": true,
+      "winner": null,
+      "turns": 300,
+      "error": null
+    },
+    {
+      "id": "ai-a9dde9568798",
+      "ended": true,
+      "winner": null,
+      "turns": 300,
+      "error": null
+    },
+    {
+      "id": "ai-cc39c186b1ba",
+      "ended": true,
+      "winner": "p1",
+      "turns": 35,
       "error": null
     }
   ]

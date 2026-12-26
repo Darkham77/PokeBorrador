@@ -310,3 +310,15 @@ export function getGymById(gymId: GymId): Gym {
   if (!gym) throw new Error(`[gyms] Gimnasio no encontrado: "${gymId}"`);
   return gym;
 }
+
+const GYM_BUILDING_SUFFIX = '_gym';
+
+export function resolveGymIdByBuildingId(buildingId: string): GymId | null {
+  if (!buildingId.endsWith(GYM_BUILDING_SUFFIX)) return null;
+  const candidate = buildingId.slice(0, -GYM_BUILDING_SUFFIX.length);
+  return isGymId(candidate) ? candidate : null;
+}
+
+export function resolveGymIdByNodeId(nodeId: string): GymId | null {
+  return isGymId(nodeId) ? nodeId : null;
+}

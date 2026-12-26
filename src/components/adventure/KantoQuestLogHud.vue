@@ -3,13 +3,11 @@ import { gsap } from 'gsap';
 import { computed, onUnmounted, ref, watch } from 'vue';
 
 import PVIcon from '@/components/common/PVIcon.vue';
-import { KANTO_QUESTS } from '@/data/world/kantoQuests';
-import { canCompleteKantoQuest } from '@/logic/adventure/kantoQuestEngine';
+import { resolveQuestGuidance } from '@/logic/adventure/kantoQuestEngine';
 import { activeKantoQuestToast, clearKantoQuestToast } from '@/logic/adventure/kantoQuestEvents';
 import { useGameStore } from '@/stores/game';
 import {
   EMPTY_KANTO_PROGRESS,
-  KANTO_QUEST_IDS,
   type AdventureHmId,
   type KantoKeyItemId
 } from '@/types/world/adventure';
@@ -51,39 +49,21 @@ const drinkCounts = computed(() => {
   };
 });
 
-const questRows = computed(() => {
-  const completedSet = new Set(progress.value.completedQuests);
-  const ctx = {
+const questGuidance = computed(() =>
+  resolveQuestGuidance({
     progress: progress.value,
     badgeCount: gameStore.state.badges ?? 0,
     pokedexCount: (gameStore.state.pokedex ?? []).length,
     money: gameStore.state.money ?? 0,
+    defeatedGyms: gameStore.state.defeatedGyms ?? [],
+    hasChampionTitle: Boolean(gameStore.state.hasChampionTitle),
     drinkCounts: drinkCounts.value
-  };
+  })
+);
 
-  return KANTO_QUEST_IDS.map((id) => {
-    const def = KANTO_QUESTS[id];
-    const done = completedSet.has(id);
-    const check = done ? null : canCompleteKantoQuest(id, ctx);
-    return {
-      id,
-      title: def.title,
-      giverLabel: def.giverLabel,
-      description: def.description,
-      missingHint: def.missingHint,
-      done,
-      ready: Boolean(check?.eligible)
-    };
-  });
-});
-
-const nextQuest = computed(() => {
-  const uncompleted = questRows.value.filter((q) => !q.done);
-  return uncompleted.find((q) => q.ready) ?? uncompleted[0] ?? null;
-});
-const completedQuests = computed(() => questRows.value.filter((q) => q.done));
+const nextQuest = computed(() => questGuidance.value.primaryQuest);
+const completedQuests = computed(() => questGuidance.value.completedQuests);
 const completedCount = computed(() => completedQuests.value.length);
-const totalCount = KANTO_QUEST_IDS.length;
 
 const ownedHmBadges = computed(() => progress.value.hms.map((id) => HM_LABELS[id] ?? id));
 const ownedKeyItemBadges = computed(() =>

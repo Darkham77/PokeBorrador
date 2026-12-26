@@ -69,6 +69,7 @@ describe('gauntletEngine', () => {
   it('resolves gauntlet entry nodes, routes, buildings, and safe fallback nodes declaratively', () => {
     expect(getGauntletIdForNode('cinnabar_mansion')).toBe('cinnabar_mansion');
     expect(getGauntletIdForNode('pokemon_tower')).toBe('pokemon_tower');
+    expect(getGauntletIdForNode('vermilion_port')).toBe('ss_anne');
     expect(getGauntletIdForNode('route1')).toBeNull();
 
     expect(getGauntletIdForRoute('mansion')).toBe('cinnabar_mansion');
@@ -77,7 +78,7 @@ describe('gauntletEngine', () => {
 
     expect(getFallbackSafeNodeForGauntlet('cinnabar_mansion')).toBe('cinnabar');
     expect(getFallbackSafeNodeForGauntlet('pokemon_tower')).toBe('lavender');
-    expect(getFallbackSafeNodeForGauntlet('ss_anne')).toBeNull();
+    expect(getFallbackSafeNodeForGauntlet('ss_anne')).toBe('vermilion');
 
     expect(getGauntletIdForBuilding('cinnabar_mansion_door', 'Mansión Pokémon')).toBe(
       'cinnabar_mansion'

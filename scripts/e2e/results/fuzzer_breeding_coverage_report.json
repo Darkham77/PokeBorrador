@@ -1,11 +1,11 @@
 {
-  "generatedAt": "2026-08-25T12:28:32.558957031-03:00[America/Buenos_Aires]",
+  "generatedAt": "2026-12-26T09:03:57.282355957-03:00[America/Buenos_Aires]",
   "summary": {
     "total": 2007889,
     "passed": 2007889,
     "failed": 0,
-    "compatibleCount": 3635,
-    "incompatibleCount": 2004254
+    "compatibleCount": 6087,
+    "incompatibleCount": 2001802
   },
   "errors": [],
   "warnings": []

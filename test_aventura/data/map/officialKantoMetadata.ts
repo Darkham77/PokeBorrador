@@ -433,22 +433,14 @@ const CYCLING_ROAD_BASE: RouteGateRule = {
 
 const PROGRESSION_GATES: OfficialKantoProgressionGates = {
   snorlaxR12: {
-    mode: 'any',
-    conditions: [
-      { kind: 'item', itemId: 'pokeflauta' },
-      { kind: 'story_flag', flagId: 'snorlax_despierto' },
-      { kind: 'story_flag', flagId: 'snorlax_r12_cleared' }
-    ],
+    mode: 'all',
+    conditions: [{ kind: 'story_flag', flagId: 'snorlax_r12_cleared' }],
     blockMessage: '¡Un Snorlax gigante duerme en el Puente Silencio! Necesitas la Pokéflauta.',
     obstaclePosition: { x: 398, y: 220 }
   },
   snorlaxR16: {
-    mode: 'any',
-    conditions: [
-      { kind: 'item', itemId: 'pokeflauta' },
-      { kind: 'story_flag', flagId: 'snorlax_despierto' },
-      { kind: 'story_flag', flagId: 'snorlax_r16_cleared' }
-    ],
+    mode: 'all',
+    conditions: [{ kind: 'story_flag', flagId: 'snorlax_r16_cleared' }],
     blockMessage:
       '¡Un Snorlax gigante bloquea la Ruta 16! Necesitas la Pokéflauta para despertarlo.',
     obstaclePosition: { x: 163, y: 143 }

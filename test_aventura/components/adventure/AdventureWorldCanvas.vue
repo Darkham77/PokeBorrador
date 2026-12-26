@@ -82,7 +82,10 @@ import type {
   AdventureWorldNode,
   BuildingInteractionEvent
 } from '../../types/adventure/continentAdventureTypes.ts';
-import type { AdventurePoiMarkerInfo } from '../../types/adventure/poiMarkerTypes.ts';
+import type {
+  AdventurePoiMarkerInfo,
+  AdventureQuestBeacon
+} from '../../types/adventure/poiMarkerTypes.ts';
 import type { SpriteFacingDirection } from '../../types/map/poiTypes.ts';
 
 const HALF_TILE_PX = CANVAS_TILE_SIZE / 2;
@@ -153,6 +156,7 @@ const props = defineProps<{
   readonly fishingBobberWorldPos?: { readonly x: number; readonly y: number } | null;
   readonly isFishingBite?: boolean;
   readonly gateObstacles?: readonly DynamicGateObstacle[];
+  readonly questBeacons?: readonly AdventureQuestBeacon[];
   readonly resolveNodeMarker?: (nodeId: string) => AdventurePoiMarkerInfo | null;
 }>();
 
@@ -160,6 +164,7 @@ const emit = defineEmits<{
   (e: 'select-poi', poiId: DisplayText): void;
   (e: 'building-interact', payload: BuildingInteractionEvent): void;
   (e: 'gate-obstacle-click', obstacle: DynamicGateObstacle): void;
+  (e: 'quest-beacon-click', beacon: AdventureQuestBeacon): void;
   (e: 'territory-flag-click', routeId: string): void;
   (e: 'focus-player'): void;
   (e: 'user-pan-start'): void;
@@ -196,6 +201,109 @@ const playerTokenRef = useTemplateRef<HTMLElement>('playerTokenRef');
 const playerRiderLayerRef = useTemplateRef<HTMLElement>('playerRiderLayerRef');
 const playerSpriteImgRef = useTemplateRef<HTMLImageElement>('playerSpriteImgRef');
 const fishingBobberGroupRef = useTemplateRef<SVGGElement>('fishingBobberGroupRef');
+const QUEST_BEACON_MIN_ZOOM_FLOOR = 0.08;
+const QUEST_BEACON_MIN_INV_SCALE = 0.4;
+const QUEST_BEACON_MAX_INV_SCALE = 12;
+const QUEST_BEACON_PULSE_DURATION_SEC = 1.05;
+const QUEST_BEACON_BOB_OFFSET_PX = -4;
+
+const questBeaconsLayerRef = useTemplateRef<HTMLDivElement>('questBeaconsLayerRef');
+let questBeaconGsapCtx: gsap.Context | null = null;
+
+function disposeQuestBeaconAnim(): void {
+  questBeaconGsapCtx?.revert();
+  questBeaconGsapCtx = null;
+}
+
+const questBeaconInvScale = computed<number>(() =>
+  Math.min(
+    QUEST_BEACON_MAX_INV_SCALE,
+    Math.max(QUEST_BEACON_MIN_INV_SCALE, 1 / Math.max(QUEST_BEACON_MIN_ZOOM_FLOOR, zoom.value))
+  )
+);
+
+const renderedQuestBeacons = computed(() => {
+  const graph = props.graph;
+  const beacons = props.questBeacons ?? [];
+  if (!graph || beacons.length === 0) return [];
+  const obstacles = props.gateObstacles ?? [];
+
+  return beacons
+    .map((beacon) => {
+      if (beacon.buildingId) {
+        for (const node of graph.nodes) {
+          const building = node.urbanLayout?.buildings?.find((b) => b.id === beacon.buildingId);
+          if (building) {
+            return {
+              beacon,
+              pixelX: (building.x + building.width / 2) * CANVAS_TILE_SIZE,
+              pixelY: building.y * CANVAS_TILE_SIZE
+            };
+          }
+          const hotspot = node.routeHotspots?.find((h) => h.id === beacon.buildingId);
+          if (hotspot) {
+            return {
+              beacon,
+              pixelX: hotspot.pixelX,
+              pixelY: hotspot.pixelY - 12
+            };
+          }
+        }
+      }
+
+      if (beacon.gateEdgeMatchers && beacon.gateEdgeMatchers.length > 0) {
+        const lowerMatchers = beacon.gateEdgeMatchers.map((m) => m.toLowerCase());
+        const matchedObs = obstacles.find((obs) => {
+          const edgeLower = obs.baseEdgeId.toLowerCase();
+          return lowerMatchers.some((m) => edgeLower.includes(m));
+        });
+        if (matchedObs) {
+          return {
+            beacon,
+            pixelX: matchedObs.pixelX,
+            pixelY: matchedObs.pixelY - matchedObs.sizePx * 0.55
+          };
+        }
+      }
+
+      const fallbackNode =
+        (beacon.travelNodeIds?.map((id) => graph.nodesById.get(id)).find(Boolean) ??
+          graph.nodesById.get(beacon.nodeId)) ||
+        null;
+      if (!fallbackNode) return null;
+      return {
+        beacon,
+        pixelX: fallbackNode.pixelX,
+        pixelY: fallbackNode.pixelY - 18
+      };
+    })
+    .filter((entry): entry is NonNullable<typeof entry> => entry !== null);
+});
+
+watch(
+  () => [renderedQuestBeacons.value.length, props.graph?.mapKey] as const,
+  ([count]) => {
+    disposeQuestBeaconAnim();
+    if (count === 0 || !questBeaconsLayerRef.value) return;
+    if (
+      typeof globalThis.window !== 'undefined' &&
+      globalThis.window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    ) {
+      return;
+    }
+    questBeaconGsapCtx = gsap.context(() => {
+      gsap.to('.adventure-quest-beacon-bob', {
+        y: QUEST_BEACON_BOB_OFFSET_PX,
+        duration: QUEST_BEACON_PULSE_DURATION_SEC,
+        yoyo: true,
+        repeat: -1,
+        ease: 'sine.inOut'
+      });
+    }, questBeaconsLayerRef.value);
+  },
+  { flush: 'post' }
+);
+
 const fishingRippleRef = useTemplateRef<SVGCircleElement>('fishingRippleRef');
 let fishingAnimTimeline: gsap.core.Timeline | null = null;
 const viewportWidth = ref<number>(0);
@@ -281,7 +389,8 @@ const worldTransformStyle = computed(() => ({
   width: `${worldWidthPx.value}px`,
   height: `${worldHeightPx.value}px`,
   '--poi-label-zoom-scale': String(poiLabelZoomScale.value),
-  '--adventure-player-scale': String(playerBeaconScale.value)
+  '--adventure-player-scale': String(playerBeaconScale.value),
+  '--quest-beacon-inv-scale': String(questBeaconInvScale.value)
 }));
 
 function applyWorldOverlayTransformDom(px: number, py: number, z: number): void {
@@ -1568,6 +1677,7 @@ onDeactivated(() => {
   }
   officialRasterLoader.clear();
   cancelPoiLongPress();
+  disposeQuestBeaconAnim();
   fishingAnimTimeline?.kill();
   fishingAnimTimeline = null;
   activeCameraTween?.kill();
@@ -1583,6 +1693,7 @@ onUnmounted(() => {
   }
   officialRasterLoader.clear();
   cancelPoiLongPress();
+  disposeQuestBeaconAnim();
   fishingAnimTimeline?.kill();
   fishingAnimTimeline = null;
   activeCameraTween?.kill();
@@ -1618,10 +1729,11 @@ defineExpose({
     <!-- 60 FPS Chunked 32px/tile GBA World Canvas -->
     <canvas id="canvas-adventure-world" ref="canvasRef" class="adventure-tilemap-canvas" />
 
-    <!-- Synchronized World-Space Interactive Overlay -->
+    <!-- Synchronized World-Space Interactive Overlay (Shielded from global GSAP hover transforms) -->
     <div
       id="world-container"
       ref="worldOverlayRef"
+      data-gsap-custom-hover="true"
       class="adventure-world-overlay"
       :style="worldTransformStyle"
     >
@@ -1750,7 +1862,6 @@ defineExpose({
           v-for="hotspot in visibleBuildingHotspots"
           :id="`building-hotspot-${hotspot.id}`"
           :key="hotspot.id"
-          v-gsap-hover="'card'"
           type="button"
           class="adventure-building-hotspot"
           :class="getHotspotClass(hotspot)"
@@ -1853,6 +1964,43 @@ defineExpose({
             decoding="async"
             draggable="false"
           />
+        </button>
+      </div>
+
+      <!-- Zoom-Invariant World Quest Exclamation Beacons (`!`) -->
+      <div
+        v-if="renderedQuestBeacons.length > 0"
+        id="adventure-quest-beacons-layer"
+        ref="questBeaconsLayerRef"
+        class="adventure-quest-beacons-layer"
+      >
+        <button
+          v-for="item in renderedQuestBeacons"
+          :id="`quest-beacon-${item.beacon.id}`"
+          :key="item.beacon.id"
+          type="button"
+          class="adventure-quest-beacon-btn"
+          :class="{
+            'is-main_story': item.beacon.category === 'main_story',
+            'is-side': item.beacon.category === 'side',
+            'is-event': item.beacon.category === 'event'
+          }"
+          :style="{ left: `${item.pixelX}px`, top: `${item.pixelY}px` }"
+          :title="item.beacon.title"
+          :aria-label="item.beacon.title"
+          @click.stop="emit('quest-beacon-click', item.beacon)"
+        >
+          <span class="adventure-quest-beacon-bob">
+            <span
+              class="adventure-quest-beacon-badge"
+              :class="{
+                'is-side': item.beacon.category === 'side',
+                'is-event': item.beacon.category === 'event'
+              }"
+            >
+              <span class="adventure-quest-beacon-glyph">!</span>
+            </span>
+          </span>
         </button>
       </div>
 
@@ -2298,6 +2446,7 @@ $continent-beacon-shadow:
   width: 64px;
   height: 96px;
   image-rendering: pixelated;
+  pointer-events: none;
 }
 
 .flag-crown {
@@ -2307,6 +2456,7 @@ $continent-beacon-shadow:
   font-size: $font-size-14;
   line-height: 1.2;
   transform: Translatex(-50%);
+  pointer-events: none;
 }
 
 .adventure-poi-class-pill {
@@ -2350,6 +2500,12 @@ $continent-beacon-shadow:
   pointer-events: auto;
   cursor: pointer;
   box-shadow: var(--shadow-card);
+
+  &:hover .adventure-building-badge,
+  &:focus-visible .adventure-building-badge {
+    filter: Brightness(1.15);
+    border-color: var(--amber-300);
+  }
 
   &:focus-visible {
     outline: 3px solid var(--white);
@@ -2533,6 +2689,12 @@ $continent-beacon-shadow:
   cursor: pointer;
   box-shadow: $offscreen-pointer-shadow;
 
+  &:hover .adventure-building-badge,
+  &:focus-visible .adventure-building-badge {
+    filter: Brightness(1.15);
+    border-color: var(--amber-300);
+  }
+
   &:focus-visible {
     outline: 3px solid var(--white);
     outline-offset: 2px;
@@ -2687,6 +2849,16 @@ $continent-beacon-shadow:
   cursor: pointer;
   pointer-events: auto;
 
+  &:hover .adventure-gate-obstacle-img,
+  &:focus-visible .adventure-gate-obstacle-img {
+    filter: Brightness(1.15) Drop-Shadow(0 2px 6px Rgb(250 204 21 / 65%));
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--yellow);
+    outline-offset: 2px;
+  }
+
   &--indoor {
     width: 54px;
     height: 54px;
@@ -2705,6 +2877,7 @@ $continent-beacon-shadow:
   object-fit: contain;
   image-rendering: pixelated;
   filter: Drop-Shadow(0 2px 3px Rgb(0 0 0 / 55%));
+  pointer-events: none;
 }
 
 .adventure-gate-trainer-box {
@@ -2714,6 +2887,7 @@ $continent-beacon-shadow:
   height: 48px;
   overflow: hidden;
   filter: Drop-Shadow(0 2px 3px Rgb(0 0 0 / 55%));
+  pointer-events: none;
 }
 
 .adventure-gate-trainer-sheet {
@@ -2723,6 +2897,92 @@ $continent-beacon-shadow:
   max-width: none;
   max-height: none;
   image-rendering: pixelated;
+  pointer-events: none;
+}
+
+.adventure-quest-beacons-layer {
+  position: absolute;
+  z-index: calc(var(--z-map-ui) + 2);
+  inset: 0;
+  pointer-events: none;
+}
+
+.adventure-quest-beacon-btn {
+  position: absolute;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  transform: Translate(-50%, -100%) Scale(var(--quest-beacon-inv-scale, 1));
+  transform-origin: center bottom;
+  cursor: pointer;
+  pointer-events: auto;
+
+  &:hover .adventure-quest-beacon-badge,
+  &:focus-visible .adventure-quest-beacon-badge {
+    filter: Brightness(1.16) Drop-Shadow(0 0 8px Rgb(250 204 21 / 75%));
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--white);
+    outline-offset: 2px;
+  }
+}
+
+.adventure-quest-beacon-bob {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  width: 34px;
+  height: 34px;
+  pointer-events: none;
+}
+
+.adventure-quest-beacon-badge {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  width: 30px;
+  height: 30px;
+  border: 3px solid var(--slate-900, $slate-900);
+  border-radius: $radius-full;
+  background: Radial-Gradient(
+    circle at 35% 30%,
+    var(--yellow-light, $yellow-light) 0%,
+    var(--amber-400, $amber-400) 65%,
+    var(--amber-dark, $amber-dark) 100%
+  );
+  box-shadow: $shadow-card;
+  pointer-events: none;
+
+  &.is-side {
+    background: Radial-Gradient(
+      circle at 35% 30%,
+      var(--white, $white) 0%,
+      var(--sky, $sky) 65%,
+      var(--sky-dark, $sky-dark) 100%
+    );
+  }
+
+  &.is-event {
+    background: Radial-Gradient(
+      circle at 35% 30%,
+      var(--white, $white) 0%,
+      var(--green-light, $green-light) 65%,
+      var(--emerald, $emerald) 100%
+    );
+  }
+}
+
+.adventure-quest-beacon-glyph {
+  color: var(--slate-900, $slate-900);
+  font-size: $font-size-20;
+  font-weight: $font-weight-black;
+  line-height: 1;
   pointer-events: none;
 }
 </style>

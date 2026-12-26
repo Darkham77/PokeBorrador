@@ -2,6 +2,7 @@ import { test, expect, type Page } from '@playwright/test';
 
 import { BaseE2ESimulation } from '../base_simulation.ts';
 import { waitForStoreReady, clickResilient } from '../e2e_helpers.ts';
+import { openDaycareMissionsTab, waitForKantoMapHud } from '../helpers/mmoHudNavHelper.ts';
 
 const SIMULATION_BABY_LEVEL = 1;
 const SIMULATION_MASTER_LEVEL = 50;
@@ -94,12 +95,12 @@ class DaycareMissionsSimulation extends BaseE2ESimulation {
       }
     );
 
-    const mapaBtn = this.page.locator('#nav-map-btn').filter({ visible: true }).first();
-    await mapaBtn.waitFor({ state: 'visible', timeout: SIMULATION_NAV_TIMEOUT_MS });
+    await waitForKantoMapHud(this.page, SIMULATION_NAV_TIMEOUT_MS);
   }
 
   public async openDaycareMissions(): Promise<void> {
     await this.openModal('EventMissions');
+    await openDaycareMissionsTab(this.page);
   }
 
   public async getCompletedStatus(): Promise<boolean> {

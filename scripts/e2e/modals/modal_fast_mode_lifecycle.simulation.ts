@@ -15,6 +15,7 @@ import { test, expect, type Page } from '@playwright/test';
 
 import type { ModalRegistryKey } from '../../../src/logic/modals/registry.ts';
 import { BaseBattleSimulation } from '../base_battle_simulation.ts';
+import { switchToLegacyMapCardsViaDebugToggle } from '../helpers/mmoHudNavHelper.ts';
 
 class ModalFastModeSimWrapper extends BaseBattleSimulation {
   constructor(page: Page, username: string) {
@@ -42,6 +43,8 @@ test.describe('Modal Fast Mode (Modo Rápido) Lifecycle Simulation', () => {
   }) => {
     const sim = new ModalFastModeSimWrapper(page, 'TestModalFastMode');
     await sim.setup();
+    // Dismiss fresh-account daily login modal and switch to legacy map cards via the real debug toggle
+    await switchToLegacyMapCardsViaDebugToggle(page);
 
     // 1. Initial State: No modal is open -> isFastMode is false
     expect(await sim.isUiFastModeActive()).toBe(false);

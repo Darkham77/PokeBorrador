@@ -22,6 +22,7 @@ import { test, expect, type Page } from '@playwright/test';
 
 import { BaseE2ESimulation } from '../base_simulation.ts';
 import { clickResilient } from '../e2e_helpers.ts';
+import { navigateToHomeViaMmoHud } from '../helpers/mmoHudNavHelper.ts';
 
 export class RewardsClaimAllAndArchiveSimulation extends BaseE2ESimulation {
   constructor(page: Page, username: string = 'RewardSim') {
@@ -65,7 +66,7 @@ test.describe('Rewards Claim All & Legacy Archive E2E Simulation', () => {
       // 1. Trigger debug rewards simulation via the official debug panel button
       await sim.triggerDebugSimulateRewards();
 
-      // 2. Locate Home pending rewards widget
+      // 2. Locate Home pending rewards widget (debug simulation opens Home automatically)
       const widget = page.locator('#widget-pending-rewards');
       await expect(widget).toBeVisible({ timeout: 10000 });
 
@@ -114,8 +115,9 @@ test.describe('Rewards Claim All & Legacy Archive E2E Simulation', () => {
       expect(eeveeData.obtainedAt).toBeGreaterThan(0);
       expect(eeveeData.obtainedMethod).toBe('reward');
 
-      // 9. Reload page (F5 simulation) and verify persistence (NO claimed rewards reappear!)
+      // 9. Reload page (F5 simulation) and open Home via MMO HUD to verify persistence (NO claimed rewards reappear!)
       await sim.reloadAndSync();
+      await navigateToHomeViaMmoHud(page);
 
       // The widget should still be visible because the legacy archived award remains uncollected
       await expect(widget).toBeVisible({ timeout: 10000 });
@@ -134,8 +136,9 @@ test.describe('Rewards Claim All & Legacy Archive E2E Simulation', () => {
       // 11. Verify widget is completely empty and unmounted/hidden
       await expect(widget).toBeHidden({ timeout: 10000 });
 
-      // 12. Final reload check: ensure widget does NOT reappear
+      // 12. Final reload check: open Home via MMO HUD and ensure widget does NOT reappear
       await sim.reloadAndSync();
+      await navigateToHomeViaMmoHud(page);
       await expect(widget).toHaveCount(0);
 
       sim.finish('Rewards Claim All and Archive E2E Simulation', 'passed');
