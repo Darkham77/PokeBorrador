@@ -69,7 +69,7 @@ const selectNick = (style: LockableCosmeticStyle): void => {
     :id="id"
     :show="show"
     title="VESTIDOR COSMÉTICO"
-    max-width="650px"
+    max-width="780px"
     variant="retro"
     @close="closeCosmetics"
   >
@@ -123,21 +123,32 @@ const selectNick = (style: LockableCosmeticStyle): void => {
     justify-content: center;
     align-items: center;
     width: 100%;
+    min-width: 0;
     min-height: 44px;
+    overflow: hidden;
   }
 
   .preview-nick {
-    font-size: var(--font-16);
+    display: block;
+    max-width: 100%;
+    font-size: clamp(var(--font-12), 2.5dvw, var(--font-15));
     font-weight: $font-weight-extrabold;
     text-align: center;
     white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 }
 
 .modal-footer-internal {
+  padding: 6px 10px;
+  border-radius: $radius-md;
+  background: Rgb(10 12 22 / 92%);
   text-align: center;
+
   p {
-    color: Rgb(71 85 105 / 100%);
+    margin: 0;
+    color: $gray;
     font-size: var(--font-11);
   }
 }

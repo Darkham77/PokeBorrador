@@ -17,16 +17,32 @@ const modalStore = useModalStore();
 const { isLoginPage, isStandaloneDevPage } = useAppRouteGate();
 
 const isAnyModalOpen = computed(
-  () => uiStore.isAnyFullscreenModalOpen || modalStore.stack.some((m) => !m.closing)
+  () =>
+    uiStore.isAnyFullscreenModalOpen ||
+    uiStore.isBattleActive ||
+    uiStore.isChatOpen ||
+    modalStore.stack.some((m) => !m.closing)
 );
 
 const canShowToasts = computed(
   () =>
     hudLayout.isEditMode ||
     loadingStore.isBootComplete ||
+    loadingStore.isGateOpen ||
     isLoginPage.value ||
     isStandaloneDevPage.value
 );
+
+const toastWidgetStyle = computed(() => {
+  const base = hudLayout.getWidgetStyle('notifications');
+  if (isAnyModalOpen.value && !hudLayout.isEditMode) {
+    return {
+      opacity: base.opacity,
+      zoom: base.zoom
+    };
+  }
+  return base;
+});
 
 const TOAST_ENTER_X_OFFSET = 50;
 const TOAST_LEAVE_X_OFFSET = 30;
@@ -128,7 +144,7 @@ function onLeave(el: Element, done: () => void): void {
         'is-modal-open': isAnyModalOpen,
         'is-hud-editable': hudLayout.isEditMode
       }"
-      :style="hudLayout.getWidgetStyle('notifications')"
+      :style="toastWidgetStyle"
       @pointerdown.capture="handleDragStart"
     >
       <div v-if="hudLayout.isEditMode" class="toast-item is-preview-toast">
@@ -168,17 +184,20 @@ function onLeave(el: Element, done: () => void): void {
 
   position: fixed;
   top: 100px;
-  right: 20px;
+  right: 64px;
   z-index: var(--z-toast);
   display: flex;
   flex-direction: column;
   gap: $spacing-md-alt;
-  max-width: 300px;
+  max-width: 340px;
   pointer-events: none;
 
-  &.is-fullscreen-toast {
-    top: 90px;
-    z-index: var(--z-critical);
+  &.is-fullscreen-toast,
+  &.is-modal-open {
+    top: auto;
+    right: 20px;
+    bottom: 20px;
+    z-index: calc(var(--z-critical) + 1);
   }
 
   &.is-hud-editable {
@@ -211,7 +230,7 @@ function onLeave(el: Element, done: () => void): void {
   font-family: var(--font-ui);
   font-size: var(--font-10);
   font-weight: $font-weight-semibold;
-  pointer-events: all;
+  pointer-events: none;
   -webkit-will-change: opacity;
   will-change: opacity;
   border-left: 3px solid var(--yellow, Rgb(241 196 15 / 100%));

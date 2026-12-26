@@ -321,6 +321,7 @@ export function createOfficialRasterImageLoader(onReady: () => void): OfficialRa
 
       const img = new Image();
       img.decoding = 'async';
+      img.fetchPriority = 'high';
       img.onload = (): void => {
         if (token !== loadToken) return;
         currentImage = img;

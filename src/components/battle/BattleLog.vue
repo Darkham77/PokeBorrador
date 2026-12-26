@@ -97,6 +97,7 @@ onMounted(() => {
     :style="{ '--player-class-color': playerClassColor }"
   >
     <div ref="logInner" class="log-scroll-inner">
+      <div class="battle-log-header">REGISTRO DE COMBATE</div>
       <div
         v-for="(log, idx) in logs"
         :key="log.id ? `${log.id}-${idx}` : idx"
@@ -172,8 +173,26 @@ onMounted(() => {
     width: 100%;
   }
 
+  .battle-log-header {
+    @include pixelated;
+
+    position: sticky;
+    top: 0;
+    z-index: calc(var(--z-low) + 1);
+    padding: 8px 6px 6px;
+    background: var(--bg-modal-top, #141824);
+    color: var(--gray);
+    font-size: var(--font-8);
+    letter-spacing: 0.06em;
+    border-bottom: 1px solid Rgb(255 255 255 / 10%);
+    margin-bottom: 4px;
+  }
+
   @media (width <= 560px) {
     padding: 10px !important;
+    .battle-log-header {
+      display: none;
+    }
     .log-scroll-inner {
       gap: $spacing-xs !important;
     }

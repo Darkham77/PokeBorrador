@@ -8,8 +8,8 @@ Game Mechanics / World Exploration Prototyping.
 
 ## Local Contracts
 
-- **Hermetic Sandbox Boundary**: Files in this directory (`views/`, `logic/`, `components/`, `stores/`, `types/`, `assets/`, `scripts/`, `tests/`) serve strictly as an experimental development sandbox and prototype testing suite. They are not bundled into the main game production build (`src/`).
-- **Zero Production Intrusion**: Modules in `src/` MUST NOT import prototypes or assets directly from `test_aventura/`. Access is strictly restricted to developer tooling via the internal debug panel (`LocalDebugPanel.vue`).
+- **Hermetic Sandbox Boundary & Production Kanto Embed Exception**: Standalone sandbox tools inside `test_aventura/` (`App.vue`, editors, `tests/`) remain isolated from `src/` production bundles. The sole sanctioned production integration is `CroquisKantoEmbed.vue` embedding `KantoAdventureView.vue` (`kanto_official`), paired with the `copy-test-aventura-canon-assets` Vite build plugin in `vite.plugins.ts` (`closeBundle`), which copies all canonical PNGs from `test_aventura/assets/canon/` into `dist/test_aventura/assets/canon/`.
+- **Production Canon Asset Parity**: Whenever `test_aventura/assets/canon/` changes or new runtime paths are resolved via `resolveCanonicalAssetUrl`, production builds MUST preserve the `closeBundle` copy into `dist/test_aventura/assets/canon/` (never serve missing PNGs through SPA HTML fallback).
 - **Encapsulated Assets Namespace**: Tiles, sprites, and prefabs used by this suite reside exclusively in `test_aventura/assets/` to ensure zero contamination of `public/assets/` or `_raw-assets/`.
 - **Documentation Preservation**: Design documents located here record exploratory architectural models for the Kanto/Johto world graph.
 - **BFS Seed-Marking Invariant (`floodFillGrid`)**: `floodFillGrid` (`test_aventura/logic/utils/gridBfsUtils.ts`) marks only neighbors `(nx, ny)` as visited, not initial seed cells. Callers such as `computeOceanMask` MUST mark each border seed `visited[y][x] = true` (guarded against duplicates) before invoking `floodFillGrid`.

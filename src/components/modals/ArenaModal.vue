@@ -77,6 +77,7 @@ onMounted(async () => {
       <!-- Navigation Tabs -->
       <nav class="arena-nav-tabs">
         <button
+          id="arena-tab-ranked"
           v-gsap-hover="'button'"
           class="modal-tab-btn"
           :class="{ active: activeTab === 'ranked' }"
@@ -86,6 +87,7 @@ onMounted(async () => {
           <span class="tab-label">RANKED</span>
         </button>
         <button
+          id="arena-tab-casual"
           v-gsap-hover="'button'"
           class="modal-tab-btn"
           :class="{ active: activeTab === 'casual' }"
@@ -95,6 +97,7 @@ onMounted(async () => {
           <span class="tab-label">DUELOS &amp; SALAS</span>
         </button>
         <button
+          id="arena-tab-replays"
           v-gsap-hover="'button'"
           class="modal-tab-btn"
           :class="{ active: activeTab === 'replays' }"
@@ -104,6 +107,7 @@ onMounted(async () => {
           <span class="tab-label">REPETICIONES</span>
         </button>
         <button
+          id="arena-tab-defense"
           v-gsap-hover="'button'"
           class="modal-tab-btn"
           :class="{ active: activeTab === 'defense' }"

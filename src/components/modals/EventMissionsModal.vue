@@ -36,6 +36,7 @@ onMounted(() => {
     :type="isSmallScreen ? 'fullscreen' : 'center'"
     :max-width="isSmallScreen ? '100dvw' : '850px'"
     :height="isSmallScreen ? '100dvh' : 'auto'"
+    :disable-auto-grow="true"
     variant="retro"
     padding="raw"
     accent-color="var(--pokecenter-pink)"

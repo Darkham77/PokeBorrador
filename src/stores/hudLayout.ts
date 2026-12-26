@@ -27,6 +27,19 @@ const MAX_SCALE = 1.5;
 const MIN_OPACITY = 0.4;
 const MAX_OPACITY = 1;
 const MAX_POS_PCT = 95;
+const WIDGET_EDGE_PADDING_PX = 8;
+
+const WIDGET_SAFE_FOOTPRINT: Readonly<
+  Record<HudWidgetId, { readonly minWidthPx: number; readonly minHeightPx: number }>
+> = {
+  mission: { minWidthPx: 220, minHeightPx: 84 },
+  route_chip: { minWidthPx: 220, minHeightPx: 48 },
+  map_tools: { minWidthPx: 44, minHeightPx: 92 },
+  team_rail: { minWidthPx: 56, minHeightPx: 340 },
+  menu_cluster: { minWidthPx: 64, minHeightPx: 112 },
+  eggs_pill: { minWidthPx: 120, minHeightPx: 40 },
+  notifications: { minWidthPx: 280, minHeightPx: 72 }
+};
 
 function clamp(val: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, val));
@@ -235,8 +248,9 @@ export const useHudLayoutStore = defineStore('hudLayout', () => {
     };
 
     if (cfg.xPct !== null && cfg.yPct !== null) {
-      style.left = `${cfg.xPct}%`;
-      style.top = `${cfg.yPct}%`;
+      const footprint = WIDGET_SAFE_FOOTPRINT[id];
+      style.left = `clamp(${WIDGET_EDGE_PADDING_PX}px, ${cfg.xPct}%, max(${WIDGET_EDGE_PADDING_PX}px, calc(100% - ${footprint.minWidthPx + WIDGET_EDGE_PADDING_PX}px)))`;
+      style.top = `clamp(${WIDGET_EDGE_PADDING_PX}px, ${cfg.yPct}%, max(${WIDGET_EDGE_PADDING_PX}px, calc(100% - ${footprint.minHeightPx + WIDGET_EDGE_PADDING_PX}px)))`;
       style.right = 'auto';
       style.bottom = 'auto';
     }

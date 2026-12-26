@@ -30,11 +30,11 @@
 .cloning-body {
   display: grid;
   gap: $spacing-xl;
-  grid-template-columns: 250px 1fr;
+  grid-template-columns: 250px minmax(0, 1fr);
 
   @media (width <= 820px) {
     gap: $spacing-lg;
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
@@ -133,10 +133,17 @@
   display: flex;
   flex-direction: column;
   gap: $spacing-lg;
+  min-width: 0;
+  max-width: 100%;
   padding: 20px;
   border: 1px solid Rgb(255 255 255 / 4%);
   border-radius: $radius-2xl;
   background: Rgb(0 0 0 / 15%);
+  box-sizing: border-box;
+
+  @media (width <= 520px) {
+    padding: 12px;
+  }
 }
 
 .cloning-target-preview {
@@ -159,6 +166,8 @@
   }
 
   .preview-text {
+    min-width: 0;
+
     h4 {
       color: var(--white);
       font-size: var(--font-13);
@@ -174,17 +183,20 @@
 
 /* Interactive Matrix Table */
 .matrix-table-container {
+  max-width: 100%;
   border: 1px solid Rgb(255 255 255 / 6%);
   border-radius: $radius-xl;
   background: Rgb(0 0 0 / 20%);
-  overflow: hidden;
+  overflow: auto hidden;
+  scrollbar-width: thin;
 }
 
 .matrix-table {
   width: 100%;
+  min-width: 480px;
   font-size: var(--font-11);
   border-collapse: collapse;
-  table-layout: fixed;
+  table-layout: auto;
 
   th {
     padding: 12px 14px;
@@ -296,7 +308,9 @@
 /* Status summary & verification details */
 .status-summary-bar {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
+  gap: $spacing-md;
   padding: 12px 16px;
   border: 1px dashed Rgb(255 255 255 / 8%);
   border-radius: $radius-xl;
@@ -306,11 +320,11 @@
     display: flex;
     flex-direction: column;
     gap: $spacing-xs;
+    min-width: 0;
 
     .lbl {
       color: var(--gray);
       font-family: var(--font-pixel);
-      font-size: var(--font-10);
       font-size: var(--font-7);
       text-transform: uppercase;
     }

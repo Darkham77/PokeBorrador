@@ -17,6 +17,7 @@
     align-items: center;
     gap: $spacing-md-alt;
     min-width: 0;
+    flex: 1;
 
     .card-icon {
       font-size: var(--font-20);
@@ -37,6 +38,8 @@
       color: var(--yellow, #facc15);
       font-size: var(--font-13);
       letter-spacing: 0.5px;
+      overflow: hidden;
+      text-overflow: ellipsis;
       white-space: nowrap;
     }
 
@@ -53,6 +56,8 @@
 
   .header-actions {
     @include widget-header-actions;
+
+    flex-shrink: 0;
   }
 }
 

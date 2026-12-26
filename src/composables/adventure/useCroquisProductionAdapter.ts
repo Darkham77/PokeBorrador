@@ -299,6 +299,12 @@ export function useCroquisProductionAdapter(): CroquisProductionAdapter {
   function loadMapProgress(graph: AdventureWorldGraph): AdventureMapProgressSnapshot {
     syncAutomaticMilestones();
     const startId = resolveInitialNodeId(graph);
+    const syncedRoute =
+      resolveCroquisNodeToMapRouteId(startId) ??
+      resolveSyncedMapRouteId(startId, mapStore.currentMap);
+    if (gameStore.state.map && gameStore.state.map.currentMap !== syncedRoute) {
+      gameStore.state.map.currentMap = syncedRoute;
+    }
     const saved = kantoProgress.value?.discoveredNodeIds ?? [];
     const discoveredSet = new Set<string>([startId]);
     for (const nodeId of saved) {

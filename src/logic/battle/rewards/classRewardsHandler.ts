@@ -158,9 +158,12 @@ export function processCurrencyAndTrainerExp(
   totalMoneyGained = applyClassRouteBonuses(ctx, active.locationId, totalMoneyGained);
 
   // Award consolidated rewards
-  ctx.gs.state.money += totalMoneyGained;
-  if ((ctx.gs.state.amuletCoinSecs || 0) > 0) {
-    ctx.addLog('¡Moneda Amuleto duplicó el dinero obtenido!', 'log-success', 'player');
+  if (totalMoneyGained > 0) {
+    ctx.gs.state.money += totalMoneyGained;
+    if ((ctx.gs.state.amuletCoinSecs || 0) > 0) {
+      ctx.addLog('¡Moneda Amuleto duplicó el dinero obtenido!', 'log-success', 'player');
+    }
+    ctx.addLog(`¡Ganaste ₽${totalMoneyGained} en total!`, 'log-info', 'player');
   }
   if ((ctx.gs.state.luckyEggSecs || 0) > 0) {
     ctx.addLog(
@@ -169,7 +172,6 @@ export function processCurrencyAndTrainerExp(
       'player'
     );
   }
-  ctx.addLog(`¡Ganaste ₽${totalMoneyGained} en total!`, 'log-info', 'player');
 
   if (totalCoinsGained > 0) {
     ctx.gs.state.battleCoins = (ctx.gs.state.battleCoins || 0) + totalCoinsGained;

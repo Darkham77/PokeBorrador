@@ -68,6 +68,7 @@ const isLayerVisible = computed(() => {
     class="pv-fx-status-overlay"
     :class="[containerCategoryClass, 'fx-type-' + fx.type]"
     :data-fx-type="fx.type"
+    aria-hidden="true"
   >
     <span
       v-for="i in particleCount"
@@ -79,7 +80,7 @@ const isLayerVisible = computed(() => {
         <img
           :src="getAssetUrl(ASSET_TYPES.FX, 'shiny')"
           class="freeze-asset"
-          alt="Freeze"
+          alt=""
           width="32"
           height="32"
         />
@@ -88,7 +89,7 @@ const isLayerVisible = computed(() => {
         <img
           :src="getAssetUrl(ASSET_TYPES.FX, 'shiny')"
           class="shiny-asset"
-          alt="Shiny"
+          alt=""
           width="32"
           height="32"
         />

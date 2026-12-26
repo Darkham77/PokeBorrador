@@ -170,6 +170,7 @@ export interface TransitNodeStepEvent {
   readonly nodeId: DisplayText;
   readonly nodeName: string;
   readonly isSettlement: boolean;
+  readonly hasWildHabitat?: boolean;
   readonly terrain: TravelTerrainMode;
   readonly isFly: boolean;
   readonly stepIndex: number;
@@ -1376,6 +1377,8 @@ function executeTravelRoute(route: AdventurePlannedRoute): void {
 
         if (!insideAnyCity && checkNode) {
           const isSingleLeg = route.nodeIds.length === 2;
+          const hasWildHabitat =
+            leg.terrain === 'water' || checkNode.hasTallGrass || checkNode.role === 'cave';
           tl.call(
             () => {
               if (!isSingleLeg) {
@@ -1387,6 +1390,7 @@ function executeTravelRoute(route: AdventurePlannedRoute): void {
                 nodeId: checkNode.id,
                 nodeName: checkNode.name,
                 isSettlement: Boolean(checkNode.isPrimary),
+                hasWildHabitat,
                 terrain: leg.terrain === 'water' ? 'water' : 'land',
                 isFly: route.isFly,
                 stepIndex: 1,

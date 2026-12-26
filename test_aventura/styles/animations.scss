@@ -330,6 +330,7 @@ body {
 
 #planning-ui-panel.planning-hidden {
   transform: Translatey(120%);
+  visibility: hidden;
 }
 
 #planning-ui-panel .planning-card {

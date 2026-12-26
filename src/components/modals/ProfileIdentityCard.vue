@@ -59,7 +59,7 @@ const displayEmail = computed(() => {
 </script>
 
 <template>
-  <div class="profile-identity-card">
+  <div id="profile-identity-card" class="profile-identity-card">
     <div
       id="profile-identity-card-div-1"
       role="button"

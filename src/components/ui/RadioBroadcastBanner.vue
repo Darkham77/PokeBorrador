@@ -190,7 +190,7 @@ onBeforeUnmount(() => {
   z-index: calc(var(--z-critical) - 1);
   display: flex;
   align-items: stretch;
-  width: min(94dvw, 1180px);
+  width: min(90dvw, 680px);
   height: 64px;
   border: 3px solid var(--radio-accent);
   border-radius: $radius-md;
@@ -230,8 +230,8 @@ onBeforeUnmount(() => {
   display: flex;
   flex-direction: column;
   justify-content: center;
-  min-width: 158px;
-  padding: 6px 32px 6px 16px;
+  min-width: 176px;
+  padding: 6px 40px 6px 14px;
   background: linear-gradient(
     135deg,
     var(--radio-accent) 0%,
@@ -239,7 +239,7 @@ onBeforeUnmount(() => {
   );
   color: var(--radio-ink);
   flex: 0 0 auto;
-  clip-path: polygon(0 0, 100% 0, 86% 100%, 0 100%);
+  clip-path: polygon(0 0, 100% 0, 90% 100%, 0 100%);
   box-shadow: $shadow-card-dark;
 }
 

@@ -32,11 +32,11 @@ const emit = defineEmits<{
 }>();
 
 const onLoadingEnter = (el: Element, done: () => void): void => {
-  gsap.fromTo(el, { opacity: 0 }, { opacity: 1, duration: 0.5, ease: 'none', onComplete: done });
+  gsap.fromTo(el, { opacity: 0 }, { opacity: 1, duration: 0.2, ease: 'none', onComplete: done });
 };
 
 const onLoadingLeave = (el: Element, done: () => void): void => {
-  gsap.to(el, { opacity: 0, duration: 0.8, ease: 'power2.inOut', onComplete: done });
+  gsap.to(el, { opacity: 0, duration: 0.25, ease: 'power2.inOut', onComplete: done });
 };
 </script>
 

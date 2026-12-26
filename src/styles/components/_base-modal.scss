@@ -289,6 +289,7 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: $spacing-sm;
   min-height: 64px;
   padding: 16px 24px;
   border-bottom: 1px solid Rgb(255 255 255 / 5%);
@@ -347,6 +348,8 @@
 
 .modal-close-btn {
   @extend %modal-close-btn-base;
+
+  flex-shrink: 0;
 }
 
 .modal-close-btn-floating {

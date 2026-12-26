@@ -105,6 +105,7 @@ onMounted(() => {
             class="stamp-item-icon"
             width="32"
             height="32"
+            decoding="async"
           />
           <span class="stamp-money">₽{{ reward.money.toLocaleString() }}</span>
           <span v-if="reward.battleCoins > 0" class="stamp-bc">+{{ reward.battleCoins }} BC</span>
@@ -142,6 +143,7 @@ onMounted(() => {
                 alt="Parche de Naturaleza"
                 width="24"
                 height="24"
+                decoding="async"
               />
               <span>Parche Naturaleza</span>
             </button>
@@ -157,6 +159,7 @@ onMounted(() => {
                 alt="Píldora de Habilidad"
                 width="24"
                 height="24"
+                decoding="async"
               />
               <span>Píldora Habilidad</span>
             </button>

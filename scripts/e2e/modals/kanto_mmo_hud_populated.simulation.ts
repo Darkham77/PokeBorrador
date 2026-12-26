@@ -17,10 +17,12 @@ import { TEST_INVENTORY } from '../../maintenance/populate_inventory.ts';
 import { BaseE2ESimulation } from '../base_simulation.ts';
 import { fileWriterQueue } from '../helpers/fileWriterQueue.ts';
 import {
-  closeActiveOverlays,
-  dismissDailyLoginIfOpen,
-  waitAnimationFrames,
-  waitForImagesDecoded
+  bootstrapPopulatedHudSimulation,
+  collectViewportMetrics,
+  DEFAULT_POPULATED_BOX_SPECS,
+  DEFAULT_POPULATED_TEAM_SPECS,
+  openKantoMenuItem,
+  waitAnimationFrames
 } from './hudTourShared.ts';
 
 interface PopulatedViewport {
@@ -85,72 +87,22 @@ class HudPopulatedSimulation extends BaseE2ESimulation {
   }
 
   private async seedPopulatedAccount(): Promise<void> {
-    if (this.driver === 'sqlite') {
-      await this.cleanupSimulationDb();
-      expect(
-        fs.existsSync(this.getDbPath()),
-        `Expected isolated SQLite DB to be wiped before seeding: ${this.getDbPath()}`
-      ).toBe(false);
-    }
-
-    await this.setup();
-    await this.page.locator('#btn-kanto-mmo-menu').waitFor({ state: 'visible', timeout: 10000 });
-    await dismissDailyLoginIfOpen(this.page);
-
-    await this.page.evaluate(async (inventoryItems) => {
-      const { useGameStore } = await import('../../../src/stores/game.ts');
-      const { pokemonDebugService } =
-        await import('../../../src/logic/debug/pokemonDebugService.ts');
-      const { requirePokemonSpeciesId } = await import('../../../src/data/pokemon/pokedex.ts');
-
-      const gameStore = useGameStore();
-      const teamSpecs = [
-        { id: 'bulbasaur', level: 16 },
-        { id: 'charmander', level: 18 },
-        { id: 'squirtle', level: 17 },
-        { id: 'pikachu', level: 22 },
-        { id: 'pidgeotto', level: 20 },
-        { id: 'gyarados', level: 25 }
-      ] as const;
-      const boxSpecs = [
-        { id: 'eevee', level: 15 },
-        { id: 'snorlax', level: 30 },
-        { id: 'gengar', level: 35 },
-        { id: 'dragonite', level: 55 }
-      ] as const;
-
-      gameStore.state.starterChosen = true;
-      gameStore.state.team = teamSpecs.map((spec) =>
-        pokemonDebugService.generate({
-          id: requirePokemonSpeciesId(spec.id),
-          level: spec.level
-        })
-      );
-      gameStore.state.box = boxSpecs.map((spec) =>
-        pokemonDebugService.generate({
-          id: requirePokemonSpeciesId(spec.id),
-          level: spec.level
-        })
-      );
-      gameStore.state.inventory = { ...gameStore.state.inventory, ...inventoryItems };
-      gameStore.state.money = 50000;
-      gameStore.state.battleCoins = 500;
-      await gameStore.save(false, true, true);
-    }, TEST_INVENTORY);
-
-    await waitAnimationFrames(this.page, 6);
-  }
-
-  private async openMenu(): Promise<void> {
-    const drawer = this.page.locator('#kanto-mmo-menu-drawer');
-    if (await drawer.isVisible().catch(() => false)) return;
-    await this.page.locator('#btn-kanto-mmo-menu').click();
-    await drawer.waitFor({ state: 'visible', timeout: 6000 });
-    await waitAnimationFrames(this.page, 3);
-  }
-
-  private async closeOverlays(): Promise<void> {
-    await closeActiveOverlays(this.page);
+    await bootstrapPopulatedHudSimulation(
+      {
+        isSqlite: this.driver === 'sqlite',
+        cleanupDb: () => this.cleanupSimulationDb(),
+        dbPath: this.getDbPath(),
+        setup: () => this.setup()
+      },
+      this.page,
+      {
+        teamSpecs: DEFAULT_POPULATED_TEAM_SPECS,
+        boxSpecs: DEFAULT_POPULATED_BOX_SPECS,
+        inventoryItems: TEST_INVENTORY,
+        money: 50000,
+        battleCoins: 500
+      }
+    );
   }
 
   public async runTour(): Promise<readonly PopulatedTelemetryRow[]> {
@@ -165,21 +117,10 @@ class HudPopulatedSimulation extends BaseE2ESimulation {
 
       for (const target of TARGETS) {
         this.consoleErrors = [];
-        await this.closeOverlays();
         const shotFile = path.join(outDir, `${target.slug}.png`);
         const relShot = path.relative(process.cwd(), shotFile).replace(/\\/g, '/');
 
-        await this.openMenu();
-        if (target.submenuButtonId) {
-          const item = this.page.locator(target.menuButtonId);
-          if (!(await item.isVisible().catch(() => false))) {
-            await this.page.locator(target.submenuButtonId).click();
-            await waitAnimationFrames(this.page, 3);
-          }
-        }
-        await this.page.locator(target.menuButtonId).click();
-        await waitAnimationFrames(this.page, 10);
-        await waitForImagesDecoded(this.page, 90);
+        await openKantoMenuItem(this.page, target.menuButtonId, target.submenuButtonId);
         await waitAnimationFrames(this.page, 3);
 
         let note: string | undefined;
@@ -192,7 +133,7 @@ class HudPopulatedSimulation extends BaseE2ESimulation {
           ).toBeEnabled();
           note = 'release button enabled with 4 box Pokemon';
         } else if (target.slug === 'profile') {
-          const bodyText = await this.page.locator('.profile-identity-card').textContent();
+          const bodyText = await this.page.locator('#profile-identity-card').textContent();
           expect(bodyText ?? '', 'Profile must mask synthetic local email').toContain(
             'Cuenta local'
           );
@@ -200,20 +141,7 @@ class HudPopulatedSimulation extends BaseE2ESimulation {
           note = 'synthetic email masked as Cuenta local';
         }
 
-        const metrics = await this.page.evaluate(() => {
-          const doc = document.documentElement;
-          let brokenImages = 0;
-          for (const img of Array.from(document.querySelectorAll('img'))) {
-            const rect = img.getBoundingClientRect();
-            if (rect.width > 0 && rect.height > 0 && (!img.complete || img.naturalWidth === 0)) {
-              brokenImages += 1;
-            }
-          }
-          return {
-            hasOverflow: doc.scrollWidth > doc.clientWidth + 2,
-            brokenImages
-          };
-        });
+        const metrics = await collectViewportMetrics(this.page);
 
         await this.page.screenshot({ path: shotFile, fullPage: false, timeout: 10000 });
         const row: PopulatedTelemetryRow = {
@@ -226,7 +154,7 @@ class HudPopulatedSimulation extends BaseE2ESimulation {
             !metrics.hasOverflow && metrics.brokenImages === 0 && this.consoleErrors.length === 0
               ? 'ok'
               : 'error',
-          note,
+          note: metrics.brokenSrcs.length > 0 ? `broken: ${metrics.brokenSrcs.join(', ')}` : note,
           screenshotPath: relShot
         };
         this.rows.push(row);
@@ -236,7 +164,10 @@ class HudPopulatedSimulation extends BaseE2ESimulation {
         );
 
         expect(metrics.hasOverflow, `Overflow on ${vp.id}/${target.slug}`).toBe(false);
-        expect(metrics.brokenImages, `Broken images on ${vp.id}/${target.slug}`).toBe(0);
+        expect(
+          metrics.brokenImages,
+          `Broken images on ${vp.id}/${target.slug}: ${metrics.brokenSrcs.join(', ')}`
+        ).toBe(0);
         expect(this.consoleErrors, `Console/Vue errors on ${vp.id}/${target.slug}`).toEqual([]);
       }
     }

@@ -47,7 +47,7 @@
 
 - **SASS Integrity**: SASS function capitalization is handled automatically by the Vite plugin (`vite-plugin-sass-traps.ts`) during HMR and build. Developers and agents write standard lowercase CSS filters/transforms, and Vite automatically formats them.
 - **GPU Efficiency & Performance**: High-fidelity web video game requirement. All UI and logic implementations MUST prioritize GPU-accelerated rendering and FPS stability. Strict use of Texture Atlases, Object Pooling, layer promotion (`will-change: transform`), and filter chain optimizations (`pokemon-outline-performance`).
-- **GBA Font Spanish Capitalization Constraint**: The primary pixel font lacks uppercase glyphs for 'Ñ' and accented vowels. Any uppercase conversion in the UI (e.g. move names) must preserve or convert these characters to their lowercase equivalents (replacing 'Ñ' with 'ñ') to ensure they render correctly.
+- **GBA Font Spanish Capitalization Support**: The active pixel font (`Pokemon FireRed LeafGreen`) renders uppercase Spanish accented vowels (`Á`, `É`, `Í`, `Ó`, `Ú`) properly (verified live in move slots such as `COLMILLO ÍGNEO`, `DÍA 2`, and `POKÉ MARKET`). Standard `toUpperCase()` is safe for UI display labels; avoid `#` in pixel text (which renders as the `№` ligature).
 
 ## 6. Entity Identifier Formatting Rules
 

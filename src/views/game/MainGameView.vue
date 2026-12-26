@@ -4,12 +4,7 @@ import { computed, onMounted, onUnmounted, watch, nextTick, useTemplateRef } fro
 
 // Sub-components
 import TitleScreen from '@/components/game/TitleScreen.vue';
-import InventoryPills from '@/components/inventory/InventoryPills.vue';
-import BuffsOverlay from '@/components/overlays/BuffsOverlay.vue';
-import TrainerPanel from '@/components/profile/TrainerPanel.vue';
-import ActionButtons from '@/components/ui/ActionButtons.vue';
 import CriminalityBar from '@/components/ui/CriminalityBar.vue';
-import HUD_Navigation from '@/components/ui/HUD_Navigation.vue';
 import HUD_SidebarLeft from '@/components/ui/HUD_SidebarLeft.vue';
 import { useBodyClass } from '@/composables/ui/useBodyClass';
 import { useGlobalModalHotkeys } from '@/composables/ui/useGlobalModalHotkeys';
@@ -24,6 +19,22 @@ import { useGameStore } from '@/stores/game';
 import { useLivePvPStore } from '@/stores/livePvP';
 import { useLoadingStore } from '@/stores/loading';
 import { useUIStore } from '@/stores/ui';
+
+const InventoryPills = defineResilientAsyncComponent(
+  () => import('@/components/inventory/InventoryPills.vue')
+);
+const BuffsOverlay = defineResilientAsyncComponent(
+  () => import('@/components/overlays/BuffsOverlay.vue')
+);
+const TrainerPanel = defineResilientAsyncComponent(
+  () => import('@/components/profile/TrainerPanel.vue')
+);
+const ActionButtons = defineResilientAsyncComponent(
+  () => import('@/components/ui/ActionButtons.vue')
+);
+const HUD_Navigation = defineResilientAsyncComponent(
+  () => import('@/components/ui/HUD_Navigation.vue')
+);
 const LocalDebugPanel = defineResilientAsyncComponent(
   () => import('@/components/admin/LocalDebugPanel.vue')
 );
@@ -99,6 +110,12 @@ const activeTab = computed(() => uiStore.activeTab);
 onMounted(() => {
   logger.info('MainGameView', 'MOUNTED. activeTab:', activeTab.value);
 
+  // Parallel prefetch for Kanto 2D map chunks to flatten the boot waterfall
+  if (!uiStore.useLegacyHud && activeTab.value === 'map') {
+    void import('@/views/game/MapView.vue');
+    void import('@/views/adventure/CroquisKantoEmbed.vue');
+  }
+
   // Initial height calculation
   updateHudHeight();
   gsap.delayedCall(HUD_HEIGHT_UPDATE_DELAY_SEC, updateHudHeight);
@@ -159,7 +176,7 @@ watch(
     <div v-show="gs.starterChosen" id="game-screen" class="screen">
       <!-- HUD PRINCIPAL -->
       <div
-        v-show="!isKantoFullscreenHud"
+        v-if="!isKantoFullscreenHud"
         ref="hudRef"
         class="hud-container main-hud-desktop"
         :class="{ 'hud-hidden': isHudHidden }"

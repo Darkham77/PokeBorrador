@@ -85,6 +85,12 @@ export function injectUidsIntoRequest(
   return ShowdownTeamMapper.injectUidsIntoRequest(battle, player, req);
 }
 
+interface SynchronizedMovePP {
+  id: string;
+  pp: number;
+  maxpp: number;
+}
+
 interface SynchronizedPokemonState {
   uid: string;
   hp: number;
@@ -93,6 +99,7 @@ interface SynchronizedPokemonState {
   fainted: boolean;
   boosts?: Partial<Record<CoreBattleStatKey, number>>;
   volatiles?: string[];
+  movesPP?: SynchronizedMovePP[];
 }
 
 function getSideTeamState(
@@ -104,6 +111,13 @@ function getSideTeamState(
     const uid = Reflect.get(p, 'uid') || p.uid || '';
     const status = p.status || '';
     const volatiles = p.volatiles ? Object.keys(p.volatiles) : [];
+    const movesPP = Array.isArray(p.moveSlots)
+      ? p.moveSlots.map((slot) => ({
+          id: slot.id,
+          pp: slot.pp,
+          maxpp: slot.maxpp
+        }))
+      : undefined;
     return {
       uid,
       hp: p.hp,
@@ -111,7 +125,8 @@ function getSideTeamState(
       status: (status as string) === 'fnt' ? '' : status,
       fainted: !!p.fainted,
       boosts: p.boosts ? { ...p.boosts } : undefined,
-      volatiles: volatiles.length > 0 ? volatiles : undefined
+      volatiles: volatiles.length > 0 ? volatiles : undefined,
+      movesPP
     };
   });
 }
@@ -161,6 +176,39 @@ interface WorkerEventData {
   payload: WorkerEventPayload;
 }
 
+function syncActiveRequestMovesPP(side: Side): void {
+  const activeReq = side.activeRequest as
+    | {
+        active?: Array<{
+          moves?: Array<{ id?: string; pp?: number; maxpp?: number; disabled?: boolean | string }>;
+        }>;
+      }
+    | undefined;
+  const reqMoves = activeReq?.active?.[0]?.moves;
+  if (!Array.isArray(reqMoves)) return;
+
+  const activeMon = side.pokemon.find((p) => p && p.position === 0) || side.pokemon[0];
+  if (!activeMon || !Array.isArray(activeMon.moveSlots)) return;
+
+  const slotById = new Map<string, (typeof activeMon.moveSlots)[number]>();
+  for (const ms of activeMon.moveSlots) {
+    if (ms?.id) slotById.set(ms.id, ms);
+  }
+
+  reqMoves.forEach((reqMove, idx) => {
+    if (!reqMove) return;
+    const correspondingSlot =
+      (reqMove.id ? slotById.get(reqMove.id) : undefined) || activeMon.moveSlots[idx];
+    if (correspondingSlot) {
+      reqMove.pp = correspondingSlot.pp;
+      reqMove.maxpp = correspondingSlot.maxpp;
+      if (correspondingSlot.pp === 0) {
+        reqMove.disabled = true;
+      }
+    }
+  });
+}
+
 // open-record: Pokémon move PP tracking dictionary
 function syncSideMovesPP(
   side: Side,
@@ -185,34 +233,7 @@ function syncSideMovesPP(
     }
   });
 
-  const activeReq = side.activeRequest as
-    | {
-        active?: Array<{
-          moves?: Array<{ id?: string; pp?: number; maxpp?: number; disabled?: boolean | string }>;
-        }>;
-      }
-    | undefined;
-  if (
-    activeReq &&
-    Array.isArray(activeReq.active) &&
-    activeReq.active[0] &&
-    Array.isArray(activeReq.active[0].moves)
-  ) {
-    const activeMon = side.pokemon.find((p) => p && p.position === 0) || side.pokemon[0];
-    if (activeMon && Array.isArray(activeMon.moveSlots)) {
-      activeReq.active[0].moves.forEach((reqMove, idx) => {
-        const correspondingSlot =
-          activeMon.moveSlots.find((ms) => ms && ms.id === reqMove.id) || activeMon.moveSlots[idx];
-        if (correspondingSlot && reqMove) {
-          reqMove.pp = correspondingSlot.pp;
-          reqMove.maxpp = correspondingSlot.maxpp;
-          if (correspondingSlot.pp === 0) {
-            reqMove.disabled = true;
-          }
-        }
-      });
-    }
-  }
+  syncActiveRequestMovesPP(side);
 }
 
 function handleInitBattle(payload: WorkerEventPayload): void {
@@ -405,6 +426,8 @@ function handleExecuteTurn(payload: WorkerEventPayload): void {
 
   syncRequestConditionsWithSimulator(battle.p1);
   syncRequestConditionsWithSimulator(battle.p2);
+  syncActiveRequestMovesPP(battle.p1);
+  syncActiveRequestMovesPP(battle.p2);
 
   const turnLogs = getNewLogs();
   if (p2Skip) {

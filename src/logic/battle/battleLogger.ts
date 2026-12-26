@@ -8,6 +8,7 @@ import { PLAYER_CLASSES, isPlayerClassId } from '@/data/player/playerClasses';
 import { getAssetUrl, ASSET_TYPES } from '@/logic/services/assetService';
 import type { BattleLog, BattleSource, BattleSide } from '@/types/battle/battle';
 import type { Pokemon } from '@/types/pokemon/pokemon';
+import type { GenderId } from '@/types/system/game';
 
 import { logger } from '../utils/logger.ts';
 
@@ -17,6 +18,7 @@ interface LogContext {
       team: Pokemon[];
       playerClass?: string | null;
       avatar_style?: string | null;
+      gender?: GenderId | null;
     };
   };
   activeBattle?: {
@@ -37,7 +39,10 @@ function resolvePlayerAvatarIcon(gs: LogContext['gs']): string {
   const pClass = gs.state.playerClass;
   const cls = typeof pClass === 'string' && isPlayerClassId(pClass) ? PLAYER_CLASSES[pClass] : null;
   const spriteId = cls?.avatarSpriteId || gs.state.avatar_style || 'entrenador';
-  return getAssetUrl(ASSET_TYPES.TRAINER, spriteId, { trainerSuffix: 'avatar' });
+  return getAssetUrl(ASSET_TYPES.TRAINER, spriteId, {
+    trainerSuffix: 'avatar',
+    gender: gs.state.gender === 'm' ? 'm' : 'h'
+  });
 }
 
 function resolveStringSourceIcon(source: string): { icon: string; iconType: string } {

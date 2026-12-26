@@ -39,10 +39,6 @@
       color: var(--white) !important;
     }
   }
-
-  .item-total-price-tag .total-val {
-    color: var(--purple-400) !important;
-  }
 }
 
 .war-shop-item-card {
@@ -104,10 +100,6 @@
     font-size: var(--font-9);
     cursor: not-allowed;
   }
-
-  .item-total-price-tag .total-val {
-    color: var(--red-light) !important;
-  }
 }
 
 .rep-shop-item-card {
@@ -128,10 +120,6 @@
       color: var(--amber);
       filter: Drop-Shadow(0 0 5px Rgb(251 191 36 / 50%));
     }
-  }
-
-  .item-total-price-tag .total-val {
-    color: var(--blue-500) !important;
   }
 }
 
@@ -364,36 +352,49 @@
     }
   }
 
+  .item-cost-summary-row {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: $spacing-xs;
+    min-height: 18px;
+    margin-top: 6px;
+  }
+
+  .item-total-inline {
+    @include pixelated;
+
+    color: var(--yellow);
+    font-size: var(--font-8);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  .balance-preview {
+    @include pixelated;
+
+    color: var(--emerald);
+    font-size: var(--font-7);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+
+    &.insufficient {
+      color: var(--red-light);
+    }
+  }
+
   .item-actions {
     display: flex;
     align-items: center;
     gap: $spacing-sm;
-    margin-top: 10px;
+    margin-top: auto;
+    padding-top: 10px;
 
-    .item-total-price-tag {
-      display: flex;
-      flex-direction: column;
-      justify-content: center;
-      line-height: 1.1;
-      margin-right: auto;
-
-      .total-label {
-        @include pixelated;
-
-        color: Rgb(255 255 255 / 40%);
-        font-size: var(--font-6);
-        text-transform: uppercase;
-        margin-bottom: 2px;
-      }
-
-      .total-val {
-        @include pixelated;
-
-        color: var(--yellow);
-        font-size: var(--font-11);
-        font-weight: $font-weight-extrabold;
-        letter-spacing: 0.5px;
-      }
+    .btn-vicio-primary,
+    .btn-vicio-neutral {
+      min-width: 0;
+      flex: 1;
     }
 
     .qty-ctrl-group {
@@ -404,6 +405,7 @@
       border-radius: $radius-lg-alt;
       background: Rgb(0 0 0 / 25%);
       overflow: hidden;
+      flex-shrink: 0;
 
       .qty-btn {
         display: flex;

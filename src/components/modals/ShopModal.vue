@@ -102,6 +102,7 @@ const close = (): void => {
         <!-- Pestañas Principales en el modal de Tienda -->
         <div class="modal-main-tabs">
           <button
+            id="shop-main-tab-productos"
             class="modal-tab-btn"
             :class="{ active: activeMainTab === 'productos' }"
             @click.stop="activeMainTab = 'productos'"
@@ -109,6 +110,7 @@ const close = (): void => {
             Productos
           </button>
           <button
+            id="shop-main-tab-materiales"
             class="modal-tab-btn"
             :class="{ active: activeMainTab === 'materiales' }"
             @click.stop="activeMainTab = 'materiales'"

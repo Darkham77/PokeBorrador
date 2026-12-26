@@ -2,12 +2,17 @@
 import { gsap } from 'gsap';
 import { computed, defineAsyncComponent, onMounted, onUnmounted, ref } from 'vue';
 
-import HomeBreedingWidget from '@/components/home/HomeBreedingWidget.vue';
-import MapGrid from '@/components/map/MapGrid.vue';
-import MapPokemonCenterBanner from '@/components/map/MapPokemonCenterBanner.vue';
 import { ENABLE_KANTO_2D_MAP } from '@/data/system/constants';
 import type { MapRouteId } from '@/data/world/map-assets';
+import { defineResilientAsyncComponent } from '@/logic/utils/resilientComponent';
 
+const HomeBreedingWidget = defineResilientAsyncComponent(
+  () => import('@/components/home/HomeBreedingWidget.vue')
+);
+const MapGrid = defineResilientAsyncComponent(() => import('@/components/map/MapGrid.vue'));
+const MapPokemonCenterBanner = defineResilientAsyncComponent(
+  () => import('@/components/map/MapPokemonCenterBanner.vue')
+);
 const CroquisKantoEmbed = defineAsyncComponent(
   () => import('@/views/adventure/CroquisKantoEmbed.vue')
 );

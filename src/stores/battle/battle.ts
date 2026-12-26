@@ -142,11 +142,10 @@ export const useBattleStore = defineStore('battle', () => {
   };
 
   watch(
-    () => [activeBattle.value?.playerRequest, activeBattle.value?.player],
+    () => [activeBattle.value?.playerRequest, activeBattle.value?.player?.uid] as const,
     async () => {
       await syncActiveMovesFromRequest('player');
-    },
-    { deep: true }
+    }
   );
 
   watch(

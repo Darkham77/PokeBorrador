@@ -60,6 +60,27 @@ describe('transitEncounterEngine', () => {
         incenseActive: true
       })
     ).toBe(0);
+
+    expect(
+      computeTransitEncounterChance({
+        mode: 'walk',
+        isSettlementNode: false,
+        hasWildHabitat: false,
+        repelActive: false,
+        incenseActive: true
+      })
+    ).toBe(0);
+
+    expect(
+      shouldTriggerTransitEncounter({
+        mode: 'walk',
+        isSettlementNode: false,
+        hasWildHabitat: false,
+        repelActive: false,
+        incenseActive: true,
+        randomValue: 0
+      })
+    ).toBe(false);
   });
 
   it('reduces chance on bike and rain/snow, increases with incense', () => {

@@ -16,7 +16,7 @@ interface Props {
 }
 
 const props = withDefaults(defineProps<Props>(), {
-  placeholder: 'Buscar objeto por nombre...',
+  placeholder: 'Buscar objeto...',
   accentColor: ''
 });
 

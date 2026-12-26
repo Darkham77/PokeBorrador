@@ -156,6 +156,7 @@ async function handleInitBattleSuccessLogs(
   const filteredLogs = filterShowdownLogs(rawLogs);
   for (const logLine of filteredLogs) {
     if (
+      logLine.startsWith('|player|') ||
       logLine.startsWith('|-ability|') ||
       logLine.startsWith('|-transform|') ||
       logLine.startsWith('|-start|') ||

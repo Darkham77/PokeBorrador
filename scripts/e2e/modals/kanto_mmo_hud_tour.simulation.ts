@@ -77,6 +77,12 @@ const PREVIOUS_ROOT = path.resolve(process.cwd(), 'scratch', 'hud_tour_report', 
 const ACTION_TIMEOUT_MS = 6000;
 const SETTLE_RAF_COUNT = 3;
 const COLLISION_TOLERANCE_PX = 2;
+const DESKTOP_MENU_BOTTOM_MARGIN_PX = 10;
+const MIN_DESKTOP_MENU_HEIGHT_PX = 54;
+const MIN_HUD_POPOVER_Z_INDEX = 50;
+const MAX_LAYOUT_SETTLE_ATTEMPTS = 12;
+const LAYOUT_SETTLE_EPSILON_PX = 0.5;
+const LAYOUT_SHIFT_TOLERANCE_PX = 1;
 
 const VIEWPORTS: readonly ViewportSpec[] = [
   { id: 'desktop', width: 1440, height: 900, username: 'KantoHudTourDesk' },
@@ -450,6 +456,22 @@ class HudTourSimulation extends BaseE2ESimulation {
       if (chipText.includes('Pallet Town')) {
         throw new Error('Ratchet B7 failed: English "Pallet Town" still rendered in route chip');
       }
+      if (this.spec.id === 'desktop') {
+        const menuBox = await this.page.locator('#btn-kanto-mmo-menu').boundingBox();
+        if (!menuBox) {
+          throw new Error('Ratchet Bug #8 failed: desktop #btn-kanto-mmo-menu has no bounding box');
+        }
+        if (menuBox.y + menuBox.height > this.spec.height - DESKTOP_MENU_BOTTOM_MARGIN_PX) {
+          throw new Error(
+            `Ratchet Bug #8 failed: desktop #btn-kanto-mmo-menu bottom=${Math.round(menuBox.y + menuBox.height)} > ${this.spec.height - DESKTOP_MENU_BOTTOM_MARGIN_PX}`
+          );
+        }
+        if (menuBox.height < MIN_DESKTOP_MENU_HEIGHT_PX) {
+          throw new Error(
+            `Ratchet Bug #8 failed: desktop #btn-kanto-mmo-menu height=${Math.round(menuBox.height)} < ${MIN_DESKTOP_MENU_HEIGHT_PX}`
+          );
+        }
+      }
       if (this.spec.id === 'mobile') {
         const debugVisible = await this.page
           .locator('#debug-trigger-btn')
@@ -509,7 +531,30 @@ class HudTourSimulation extends BaseE2ESimulation {
         if (rawTypeLeak) {
           throw new Error(`Ratchet daily quests failed: raw uppercase type in "${rawTypeLeak}"`);
         }
-        return `Daily quests descriptions rendered (${descs.length})`;
+        const hudRootZ = await this.page
+          .locator('.kanto-mmo-hud-root')
+          .evaluate((el) => Number.parseInt(window.getComputedStyle(el).zIndex, 10) || 0);
+        if (hudRootZ <= MIN_HUD_POPOVER_Z_INDEX) {
+          throw new Error(
+            `Ratchet Bug #4 failed: .kanto-mmo-hud-root z-index=${hudRootZ} (expected > ${MIN_HUD_POPOVER_Z_INDEX} above map pins)`
+          );
+        }
+        if (this.spec.id === 'desktop') {
+          const panelBox = await this.page.locator('#mmo-daily-quests-panel').boundingBox();
+          const railBox = await this.page.locator('#kanto-team-rail').boundingBox();
+          if (panelBox && railBox) {
+            const horizontallyClear =
+              panelBox.x >= railBox.x + railBox.width - COLLISION_TOLERANCE_PX;
+            const verticallyClear =
+              panelBox.y + panelBox.height <= railBox.y + COLLISION_TOLERANCE_PX;
+            if (!horizontallyClear && !verticallyClear) {
+              throw new Error(
+                `Ratchet Bug #5 failed: desktop #mmo-daily-quests-panel (${Math.round(panelBox.x)},${Math.round(panelBox.y)} ${Math.round(panelBox.width)}x${Math.round(panelBox.height)}) overlaps #kanto-team-rail (${Math.round(railBox.x)},${Math.round(railBox.y)} ${Math.round(railBox.width)}x${Math.round(railBox.height)})`
+              );
+            }
+          }
+        }
+        return `Daily quests descriptions rendered (${descs.length}, hudZ=${hudRootZ})`;
       });
       await this.clickIfVisible('#btn-mmo-daily-quests');
     } else {
@@ -520,6 +565,32 @@ class HudTourSimulation extends BaseE2ESimulation {
       await this.recordStep('hud_route_chip_env', async () => {
         await this.page.locator('#btn-mmo-route-chip').click({ timeout: ACTION_TIMEOUT_MS });
         await this.waitForFrames(SETTLE_RAF_COUNT);
+        await this.page
+          .locator('#kanto-env-details-panel')
+          .waitFor({ state: 'visible', timeout: ACTION_TIMEOUT_MS });
+        const zCheck = await this.page.evaluate(() => {
+          const rootEl = document.querySelector('.kanto-mmo-hud-root');
+          const topRightEl = document.querySelector('.mmo-top-right-wrap');
+          const missionEl = document.querySelector('.mmo-mission-wrap');
+          const parseZ = (el: Element | null): number =>
+            el ? Number.parseInt(window.getComputedStyle(el).zIndex, 10) || 0 : 0;
+          return {
+            rootZ: parseZ(rootEl),
+            topRightZ: parseZ(topRightEl),
+            missionZ: parseZ(missionEl)
+          };
+        });
+        if (zCheck.rootZ <= MIN_HUD_POPOVER_Z_INDEX) {
+          throw new Error(
+            `Ratchet Bug #4 failed: .kanto-mmo-hud-root z-index=${zCheck.rootZ} with env panel open`
+          );
+        }
+        if (zCheck.topRightZ <= zCheck.missionZ) {
+          throw new Error(
+            `Ratchet Bug #4 failed: .mmo-top-right-wrap z-index=${zCheck.topRightZ} <= .mmo-mission-wrap z-index=${zCheck.missionZ}`
+          );
+        }
+        return `Env dropdown open (rootZ=${zCheck.rootZ}, topRightZ=${zCheck.topRightZ} > missionZ=${zCheck.missionZ})`;
       });
       await this.clickIfVisible('#btn-mmo-route-chip');
     } else {
@@ -548,13 +619,56 @@ class HudTourSimulation extends BaseE2ESimulation {
 
     // 3. Map tools (Free Map & Radar)
     if (await this.isVisible('#btn-free-map', 1200)) {
+      let exitedViaPill = false;
       try {
         await this.recordStep('hud_free_map', async () => {
           await this.page.locator('#btn-free-map').click({ timeout: ACTION_TIMEOUT_MS });
           await this.waitForFrames(SETTLE_RAF_COUNT);
+          const exitPill = this.page.locator('#btn-exit-free-map');
+          await exitPill.waitFor({ state: 'visible', timeout: ACTION_TIMEOUT_MS });
+          const exitBox = await exitPill.boundingBox();
+          const chipBox = await this.page.locator('#btn-mmo-route-chip').boundingBox();
+          if (!exitBox) {
+            throw new Error('Ratchet Bug #3 failed: #btn-exit-free-map has no bounding box');
+          }
+          if (chipBox) {
+            const overlapsX =
+              exitBox.x < chipBox.x + chipBox.width - COLLISION_TOLERANCE_PX &&
+              exitBox.x + exitBox.width > chipBox.x + COLLISION_TOLERANCE_PX;
+            const overlapsY =
+              exitBox.y < chipBox.y + chipBox.height - COLLISION_TOLERANCE_PX &&
+              exitBox.y + exitBox.height > chipBox.y + COLLISION_TOLERANCE_PX;
+            if (overlapsX && overlapsY) {
+              throw new Error(
+                `Ratchet Bug #3 failed: #btn-exit-free-map overlaps #btn-mmo-route-chip on ${this.spec.id}`
+              );
+            }
+          }
+          const hitTest = await this.page.evaluate(() => {
+            const btn = document.querySelector('#btn-exit-free-map');
+            if (!btn) return { ok: false, hitTag: 'missing' };
+            const rect = btn.getBoundingClientRect();
+            const hit = document.elementFromPoint(
+              rect.left + rect.width / 2,
+              rect.top + rect.height / 2
+            );
+            return {
+              ok: Boolean(hit && (hit === btn || btn.contains(hit))),
+              hitTag: hit ? `${hit.tagName}#${hit.id}.${hit.className}` : 'null'
+            };
+          });
+          if (!hitTest.ok) {
+            throw new Error(
+              `Ratchet Bug #3 failed: #btn-exit-free-map center hit "${hitTest.hitTag}" instead of exit pill on ${this.spec.id}`
+            );
+          }
+          return `#btn-exit-free-map unobstructed on ${this.spec.id}`;
         });
+        exitedViaPill = await this.clickIfVisible('#btn-exit-free-map');
       } finally {
-        await this.clickIfVisible('#btn-free-map');
+        if (!exitedViaPill) {
+          await this.clickIfVisible('#btn-free-map');
+        }
       }
     } else {
       await this.recordMissing('hud_free_map', '#btn-free-map not visible');
@@ -677,6 +791,62 @@ class HudTourSimulation extends BaseE2ESimulation {
             .catch(() => '');
           if (text && text.toLowerCase().includes('naturepatch')) {
             throw new Error('Ratchet B1 failed: raw item ID "naturepatch" rendered in Arena');
+          }
+        }
+        if (target.slug === 'modal_shop') {
+          const firstCard = this.page.locator('.shop-item-card:not(.locked)').first();
+          const plusBtn = firstCard.locator('[id^="shop-qty-plus-1-"]');
+          const buyBtn = firstCard.locator('#shop-item-card-btn-comprar');
+          if (!(await plusBtn.isVisible()) || !(await buyBtn.isVisible())) {
+            throw new Error(
+              'Ratchet Bug #9 failed: expected first unlocked shop card to expose +1 and COMPRAR buttons'
+            );
+          }
+          // Hover first so globalHover.ts card lift settles before measuring qty 1->3 layout shift
+          await plusBtn.hover({ timeout: ACTION_TIMEOUT_MS });
+          let before = await buyBtn.boundingBox();
+          for (let attempt = 0; attempt < MAX_LAYOUT_SETTLE_ATTEMPTS; attempt++) {
+            await this.waitForFrames(SETTLE_RAF_COUNT);
+            const next = await buyBtn.boundingBox();
+            if (
+              before &&
+              next &&
+              Math.abs(next.x - before.x) <= LAYOUT_SETTLE_EPSILON_PX &&
+              Math.abs(next.y - before.y) <= LAYOUT_SETTLE_EPSILON_PX
+            ) {
+              before = next;
+              break;
+            }
+            before = next;
+          }
+          await plusBtn.click({ timeout: ACTION_TIMEOUT_MS });
+          await plusBtn.click({ timeout: ACTION_TIMEOUT_MS });
+          await this.waitForFrames(SETTLE_RAF_COUNT);
+          const after = await buyBtn.boundingBox();
+          if (
+            before &&
+            after &&
+            (Math.abs(after.x - before.x) > LAYOUT_SHIFT_TOLERANCE_PX ||
+              Math.abs(after.y - before.y) > LAYOUT_SHIFT_TOLERANCE_PX)
+          ) {
+            throw new Error(
+              `Ratchet Bug #9 failed: COMPRAR shifted (${Math.round(before.x)},${Math.round(before.y)}) -> (${Math.round(after.x)},${Math.round(after.y)}) when qty changed 1->3`
+            );
+          }
+        }
+        if (target.slug === 'modal_team' && this.spec.id === 'mobile') {
+          const tabsBox = await this.page
+            .locator('.team-header-tabs:visible')
+            .first()
+            .boundingBox();
+          const closeBox = await this.page
+            .locator('.modal-close-btn:visible')
+            .first()
+            .boundingBox();
+          if (tabsBox && closeBox && tabsBox.x + tabsBox.width > closeBox.x) {
+            throw new Error(
+              `Ratchet Bug #10 failed: mobile .team-header-tabs right=${Math.round(tabsBox.x + tabsBox.width)} > closeBtn left=${Math.round(closeBox.x)}`
+            );
           }
         }
         return target.isHostedView

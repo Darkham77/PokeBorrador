@@ -59,12 +59,13 @@
   flex-wrap: wrap;
   align-items: center;
   gap: $spacing-sm;
+  padding: 8px 16px;
   background: Rgb(0 0 0 / 10%);
-  padding-inline-end: 16px;
   border-bottom: 1px solid Rgb(255 255 255 / 5%);
 
   .shop-search-wrapper {
-    min-width: 240px;
+    min-width: 0;
+    padding: 0;
     background: transparent;
     flex: 1;
     border-bottom: none;
@@ -92,6 +93,17 @@
       background: Rgb(192 132 252 / 14%);
       color: var(--purple-light);
       border-color: var(--purple);
+    }
+  }
+
+  @media (width <= 640px) {
+    gap: $spacing-xs;
+    padding: 8px 12px;
+
+    .shop-search-wrapper {
+      flex-wrap: wrap;
+      width: 100%;
+      flex: 1 1 100%;
     }
   }
 }

@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, ref, watch } from 'vue';
 
 import BattleMoveSlot from '@/components/battle/BattleMoveSlot.vue';
 import BaseModal from '@/components/common/BaseModal.vue';
 import PVIcon from '@/components/common/PVIcon.vue';
-import { useUIStore } from '@/stores/ui';
+import { useUIStore, type LearnItem } from '@/stores/ui';
 import type { Pokemon, Move } from '@/types/pokemon/pokemon';
 
 interface Props {
@@ -17,11 +17,24 @@ defineProps<Props>();
 const uiStore = useUIStore();
 
 const currentData = computed(() => uiStore.currentMoveToLearn);
-const pokemon = computed(() => currentData.value?.pokemon as Pokemon);
-const newMove = computed(() => currentData.value?.move as Move);
+const lastData = ref<LearnItem | null>(currentData.value);
+
+watch(
+  currentData,
+  (next) => {
+    if (next) {
+      lastData.value = next;
+    }
+  },
+  { immediate: true }
+);
+
+const displayData = computed(() => currentData.value ?? lastData.value);
+const pokemon = computed<Pokemon | null>(() => displayData.value?.pokemon ?? null);
+const newMove = computed<Move | null>(() => displayData.value?.move ?? null);
 
 const handleReplace = (slotIndex: number): void => {
-  if (!pokemon.value || !newMove.value) return;
+  if (!currentData.value || !pokemon.value || !newMove.value) return;
 
   const oldMove = pokemon.value.moves[slotIndex];
   const oldMoveName = oldMove ? oldMove.name : '???';
@@ -39,7 +52,7 @@ const handleReplace = (slotIndex: number): void => {
 };
 
 const handleForget = (): void => {
-  if (!pokemon.value || !newMove.value) return;
+  if (!currentData.value || !pokemon.value || !newMove.value) return;
   uiStore.notify(`¡${pokemon.value.name} no aprendió ${newMove.value.name}!`, '📖');
 
   if (currentData.value?.onCancel) {
@@ -62,7 +75,6 @@ const handleForget = (): void => {
   >
     <div class="learning-card-body">
       <header class="card-header">
-        <h2>APRENDIENDO TÉCNICA</h2>
         <p>
           <strong>{{ pokemon?.name }}</strong> quiere aprender
           <span class="highlight">{{ newMove?.name }}</span>.
@@ -72,21 +84,21 @@ const handleForget = (): void => {
       <div class="new-move-display">
         <div class="new-move-title">TÉCNICA NUEVA</div>
         <div class="new-move-slot-wrapper">
-          <BattleMoveSlot :move="newMove" :index="4" :is-processing="false" />
+          <BattleMoveSlot :move="newMove ?? null" :index="4" :is-processing="false" />
         </div>
       </div>
 
       <div class="instruction">
-        ¿Qué movimiento debería olvidar? (Haz clic en uno para reemplazarlo)
+        ¿Qué movimiento debería olvidar? (Hacé clic en uno para reemplazarlo)
       </div>
 
       <div class="moves-list">
         <BattleMoveSlot
-          v-for="(m, index) in pokemon?.moves"
+          v-for="(m, index) in pokemon?.moves ?? []"
           :key="index"
-          :move="m"
+          :move="m ?? null"
           :index="Number(index)"
-          :player-info="pokemon"
+          :player-info="pokemon ?? null"
           @use-move="handleReplace"
         />
       </div>
@@ -109,15 +121,7 @@ const handleForget = (): void => {
 
 .card-header {
   text-align: center;
-  margin-bottom: 24px;
-
-  h2 {
-    @include pixelated;
-
-    margin: 0 0 12px;
-    color: var(--white);
-    font-size: var(--font-14);
-  }
+  margin-bottom: 16px;
 
   p {
     margin: 0;

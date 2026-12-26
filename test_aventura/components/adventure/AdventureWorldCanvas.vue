@@ -450,6 +450,7 @@ const BOOT_PREWARM_CONTINENT_ZOOM = 0.1;
 
 let bootPrewarmActive = false;
 let hasEmittedPrewarmReady = false;
+let hasWarmedOverviewZooms = false;
 let bootPrewarmRafId: number | null = null;
 let bootPrewarmRasterWaitTween: gsap.core.Tween | null = null;
 
@@ -485,16 +486,6 @@ function startBootPrewarmOnce(): void {
   cancelScheduledPrewarm();
 
   const startedAtMs = Temporal.Now.instant().epochMilliseconds;
-  const regionalZoomLevel = Math.max(effectiveMinZoom.value, BOOT_PREWARM_REGIONAL_ZOOM);
-  const continentZoomLevel = Math.max(effectiveMinZoom.value, BOOT_PREWARM_CONTINENT_ZOOM);
-  const halfW = viewportWidth.value / 2;
-  const halfH = viewportHeight.value / 2;
-  const centerWorldX = (halfW - panX.value) / zoom.value;
-  const centerWorldY = (halfH - panY.value) / zoom.value;
-  const regionalPanX = halfW - centerWorldX * regionalZoomLevel;
-  const regionalPanY = halfH - centerWorldY * regionalZoomLevel;
-  const continentPanX = halfW - centerWorldX * continentZoomLevel;
-  const continentPanY = halfH - centerWorldY * continentZoomLevel;
 
   const step = (): void => {
     bootPrewarmRafId = null;
@@ -503,7 +494,7 @@ function startBootPrewarmOnce(): void {
       return;
     }
 
-    let remainingCold = chunkEngine.prewarmVisibleOverscan(
+    const remainingCold = chunkEngine.prewarmVisibleOverscan(
       {
         panX: panX.value,
         panY: panY.value,
@@ -512,28 +503,6 @@ function startBootPrewarmOnce(): void {
         viewportHeight: viewportHeight.value
       },
       PREWARM_OVERSCAN_CHUNKS,
-      BOOT_PREWARM_BUDGET_MS
-    );
-    remainingCold += chunkEngine.prewarmVisibleOverscan(
-      {
-        panX: regionalPanX,
-        panY: regionalPanY,
-        zoom: regionalZoomLevel,
-        viewportWidth: viewportWidth.value,
-        viewportHeight: viewportHeight.value
-      },
-      0,
-      BOOT_PREWARM_BUDGET_MS
-    );
-    remainingCold += chunkEngine.prewarmVisibleOverscan(
-      {
-        panX: continentPanX,
-        panY: continentPanY,
-        zoom: continentZoomLevel,
-        viewportWidth: viewportWidth.value,
-        viewportHeight: viewportHeight.value
-      },
-      0,
       BOOT_PREWARM_BUDGET_MS
     );
 
@@ -645,6 +614,42 @@ function scheduleBackgroundPrewarm(): void {
         PREWARM_OVERSCAN_CHUNKS,
         BACKGROUND_PREWARM_BUDGET_MS
       );
+      if (!hasWarmedOverviewZooms) {
+        const regionalZoomLevel = Math.max(effectiveMinZoom.value, BOOT_PREWARM_REGIONAL_ZOOM);
+        const continentZoomLevel = Math.max(effectiveMinZoom.value, BOOT_PREWARM_CONTINENT_ZOOM);
+        const halfW = viewportWidth.value / 2;
+        const halfH = viewportHeight.value / 2;
+        const centerWorldX = (halfW - panX.value) / zoom.value;
+        const centerWorldY = (halfH - panY.value) / zoom.value;
+        const overviewCold =
+          chunkEngine.prewarmVisibleOverscan(
+            {
+              panX: halfW - centerWorldX * regionalZoomLevel,
+              panY: halfH - centerWorldY * regionalZoomLevel,
+              zoom: regionalZoomLevel,
+              viewportWidth: viewportWidth.value,
+              viewportHeight: viewportHeight.value
+            },
+            0,
+            BACKGROUND_PREWARM_BUDGET_MS
+          ) +
+          chunkEngine.prewarmVisibleOverscan(
+            {
+              panX: halfW - centerWorldX * continentZoomLevel,
+              panY: halfH - centerWorldY * continentZoomLevel,
+              zoom: continentZoomLevel,
+              viewportWidth: viewportWidth.value,
+              viewportHeight: viewportHeight.value
+            },
+            0,
+            BACKGROUND_PREWARM_BUDGET_MS
+          );
+        if (overviewCold <= 0) {
+          hasWarmedOverviewZooms = true;
+        } else {
+          remainingCold += overviewCold;
+        }
+      }
     }
     if (remainingCold > 0) {
       scheduleBackgroundPrewarm();
@@ -1516,10 +1521,15 @@ onMounted(() => {
   applyPlayerTokenDom(props.playerPixelX, props.playerPixelY, props.playerOpacity);
   emitCameraSnapshot();
   if (typeof globalThis.ResizeObserver === 'function' && viewportRef.value) {
-    viewportResizeObserver = new globalThis.ResizeObserver(() => {
+    viewportResizeObserver = new globalThis.ResizeObserver((entries) => {
       const prevW = viewportWidth.value;
       const prevH = viewportHeight.value;
-      measureViewportSize();
+      const contentRect = entries?.[0]?.contentRect;
+      if (contentRect && contentRect.width > 0 && contentRect.height > 0) {
+        viewportRectCache.setObservedSize(contentRect.width, contentRect.height);
+      } else {
+        measureViewportSize();
+      }
       if (
         (viewportWidth.value !== prevW || viewportHeight.value !== prevH) &&
         viewportWidth.value > 0 &&

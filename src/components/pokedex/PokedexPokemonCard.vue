@@ -47,6 +47,8 @@ defineEmits<(e: 'click', event: MouseEvent) => void>();
             :class="[{ silhouette: !p.isCaught }, p.aura ? `aura-${p.aura}-mini` : '']"
             width="32"
             height="32"
+            loading="lazy"
+            decoding="async"
           />
         </PVSpriteFX>
       </template>

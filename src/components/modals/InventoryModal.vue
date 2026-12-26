@@ -470,6 +470,7 @@ const { onBeforeEnter, onEnter, onLeave } = useGridTransitions(isCategorySwitchi
         <!-- Pestañas Principales en el modal de Mochila -->
         <div v-if="!battleMode" class="modal-main-tabs">
           <button
+            id="inventory-main-tab-productos"
             class="modal-tab-btn"
             :class="{ active: !showKeyItemsTab && activeMainTab === 'productos' }"
             @click.stop="
@@ -480,6 +481,7 @@ const { onBeforeEnter, onEnter, onLeave } = useGridTransitions(isCategorySwitchi
             Productos
           </button>
           <button
+            id="inventory-main-tab-materiales"
             class="modal-tab-btn"
             :class="{ active: !showKeyItemsTab && activeMainTab === 'materiales' }"
             @click.stop="

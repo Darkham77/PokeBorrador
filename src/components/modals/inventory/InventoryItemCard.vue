@@ -227,6 +227,8 @@ onMounted(() => {
           class="item-sprite"
           width="32"
           height="32"
+          loading="lazy"
+          decoding="async"
           @error="hasError = true"
         />
         <span v-else class="fallback-icon"><PVIcon name="blocked" :size="16" /></span>

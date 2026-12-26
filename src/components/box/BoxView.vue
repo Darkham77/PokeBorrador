@@ -4,6 +4,7 @@ import { computed, onMounted, onUnmounted, ref } from 'vue';
 import PVIcon from '@/components/common/PVIcon.vue';
 import { useBoxFilters } from '@/composables/pokemon/useBoxFilters';
 import { isEditableHotkeyTarget } from '@/composables/ui/useGlobalModalHotkeys';
+import { getNatureDataByNameOrId } from '@/data/battle/natures';
 import { POKEMON_BOX_SLOT_CAPACITY, DEFAULT_POKEMON_BOX_COUNT } from '@/logic/constants/gameplay';
 import { ASSET_TYPES, getAssetUrl } from '@/logic/services/assetService';
 import { useBoxStore } from '@/stores/box';
@@ -210,6 +211,12 @@ const inspectedIvTotal = computed(() => {
 });
 
 const inspectedIvPct = computed(() => Math.round((inspectedIvTotal.value / 186) * 100));
+
+const inspectedNatureLabel = computed(() => {
+  const nat = inspectedPokemon.value?.nature;
+  if (!nat) return 'Neutra';
+  return getNatureDataByNameOrId(nat)?.name ?? nat;
+});
 
 const openTeamMemberDetail = (mon: Pokemon, idx: number): void => {
   inspectedSource.value = 'team';
@@ -457,8 +464,8 @@ onUnmounted(() => {
               class="inspector-sprite"
             />
             <strong class="inspector-name">{{ inspectedPokemon.name }}</strong>
-            <span class="inspector-sub">
-              Nv. {{ inspectedPokemon.level }} · {{ inspectedPokemon.nature || 'Neutra' }}
+            <span id="box-inspector-sub" class="inspector-sub">
+              Nv. {{ inspectedPokemon.level }} · {{ inspectedNatureLabel }}
             </span>
           </div>
 

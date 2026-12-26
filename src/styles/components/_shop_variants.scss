@@ -243,7 +243,13 @@
     display: flex;
     align-items: center;
     gap: $spacing-md;
-    margin-bottom: 16px;
+    padding: 12px 16px 0;
+    margin-bottom: 12px;
+
+    @media (width <= 640px) {
+      padding: 10px 12px 0;
+      margin-bottom: 8px;
+    }
   }
 
   .modal-tab-btn {

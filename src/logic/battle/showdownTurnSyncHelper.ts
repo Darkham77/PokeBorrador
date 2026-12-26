@@ -1,6 +1,7 @@
 import type { DisplayText } from '@francogp/auditor';
 
 import { logger } from '@/logic/utils/logger';
+import { toID } from '@/logic/utils/strings.ts';
 import type { BattleState, ShowdownPlayerRequest } from '@/types/battle/battle';
 import type { Pokemon } from '@/types/pokemon/pokemon';
 
@@ -8,12 +9,35 @@ import { extractTeamHpAndStatus } from './helpers/showdownSyncHelper.ts';
 import { findMatchingPokemon } from './showdownUidMapper.ts';
 import { resolveBattleStore, resolveGameStore } from './showdownWorkerInstance.ts';
 
+export interface SynchronizedMovePP {
+  id: string;
+  pp: number;
+  maxpp: number;
+}
+
 export interface SynchronizedPokemonState {
   uid: string;
   hp: number;
   maxHp?: number;
   status: string;
   fainted: boolean;
+  movesPP?: SynchronizedMovePP[];
+}
+
+function syncPokemonMovesPP(monState: SynchronizedPokemonState, targetMon: Pokemon): void {
+  if (!Array.isArray(monState.movesPP) || !Array.isArray(targetMon.moves)) return;
+  const ppById = new Map<string, { pp: number; maxpp: number }>();
+  for (const slot of monState.movesPP) {
+    if (slot?.id) ppById.set(toID(slot.id), { pp: slot.pp, maxpp: slot.maxpp });
+  }
+  for (const move of targetMon.moves) {
+    if (!move?.id) continue;
+    const synced = ppById.get(toID(move.id));
+    if (synced) {
+      move.pp = synced.pp;
+      move.maxPP = synced.maxpp;
+    }
+  }
 }
 
 import type { SideID } from '@pkmn/sim';
@@ -54,6 +78,7 @@ function syncPokemonState(
       if (monState.fainted || monState.hp <= 0) {
         match.hp = 0;
       }
+      syncPokemonMovesPP(monState, match);
     }
   });
 }
@@ -70,6 +95,7 @@ function syncActiveCombatant(
     );
     activeMon.hp = activeState.fainted || activeState.hp <= 0 ? 0 : activeState.hp;
     activeMon.status = activeState.status as Pokemon['status'];
+    syncPokemonMovesPP(activeState, activeMon);
   }
 }
 
@@ -112,6 +138,7 @@ export interface WorkerSuccessPayload {
     maxHp: number;
     status: string;
     fainted: boolean;
+    movesPP?: SynchronizedMovePP[];
   } | null>;
   p2TeamState?: Array<{
     uid: string;
@@ -119,6 +146,7 @@ export interface WorkerSuccessPayload {
     maxHp: number;
     status: string;
     fainted: boolean;
+    movesPP?: SynchronizedMovePP[];
   } | null>;
   p1ActionConsumed?: boolean;
   p2ActionConsumed?: boolean;

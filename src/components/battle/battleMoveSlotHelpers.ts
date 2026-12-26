@@ -123,14 +123,7 @@ export function resolveWeatherAuraClass(
 }
 
 export function formatMoveName(name: string): string {
-  return name
-    .toUpperCase()
-    .replace(/Ñ/g, 'ñ')
-    .replace(/Á/g, 'á')
-    .replace(/É/g, 'é')
-    .replace(/Í/g, 'í')
-    .replace(/Ó/g, 'ó')
-    .replace(/Ú/g, 'ú');
+  return name.toUpperCase();
 }
 
 export function hexToRgbString(hex: string | null | undefined): string {

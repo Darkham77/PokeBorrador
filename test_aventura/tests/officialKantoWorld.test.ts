@@ -139,6 +139,7 @@ const BAKED_CYCLING_SOUTH_POS = { x: 176, y: 319 } as const;
 const BAKED_VERMILION_GYM_POS = { x: 283, y: 224 } as const;
 const BAKED_CELADON_GYM_POS = { x: 220, y: 155 } as const;
 const BAKED_VICTORY_ROAD_EXIT_POS = { x: 18, y: 58 } as const;
+const BAKED_LEAGUE_RECEPTION_GUARD_POS = { x: 8, y: 189 } as const;
 const DOORSTEP_CLEARANCE_RADIUS = 1 as const;
 const CORRUPTED_CYCLING_ARCH_PREFAB = 'poke_cycling_arch_blue.png' as const;
 const CYCLING_GUARD_PREFAB = 'npc_sailor_south.png' as const;
@@ -875,6 +876,29 @@ describe('Official FireRed Kanto (410x400) World Integration', () => {
       expect(
         OFFICIAL_KANTO_METADATA.progressionGates.victoryRoadExitStrength.obstaclePosition
       ).toEqual(BAKED_VICTORY_ROAD_EXIT_POS);
+      expect(OFFICIAL_KANTO_METADATA.progressionGates.leagueReceptionR23.obstaclePosition).toEqual(
+        BAKED_LEAGUE_RECEPTION_GUARD_POS
+      );
+      const leagueReceptionGuard = lockedObstacles.find(
+        (o) =>
+          o.gridX === BAKED_LEAGUE_RECEPTION_GUARD_POS.x &&
+          o.gridY === BAKED_LEAGUE_RECEPTION_GUARD_POS.y
+      );
+      expect(leagueReceptionGuard).toBeDefined();
+      expect(leagueReceptionGuard?.prefabFile).toBe(CYCLING_GUARD_PREFAB);
+      expect(leagueReceptionGuard?.isInsideStructure).toBe(true);
+      const eightBadgesObstacles = resolveActiveRouteGateObstacles(
+        graph,
+        makeGateContext({ badgeCount: 8 }),
+        world.pois
+      );
+      expect(
+        eightBadgesObstacles.some(
+          (o) =>
+            o.gridX === BAKED_LEAGUE_RECEPTION_GUARD_POS.x &&
+            o.gridY === BAKED_LEAGUE_RECEPTION_GUARD_POS.y
+        )
+      ).toBe(false);
       for (const guardPos of BAKED_SAFFRON_GUARDS) {
         expect(
           lockedObstacles.some((o) => o.gridX === guardPos.x && o.gridY === guardPos.y),
@@ -1355,7 +1379,21 @@ describe('Official FireRed Kanto (410x400) World Integration', () => {
       });
       expect(r22FishEntry).not.toBeNull();
 
-      // Stage 1: Route 23 South (dry approach up to water pool) is free on foot
+      // Route 23 South is the dry checkpoint corridor (no tall grass) and requires 8 badges at gate_league_reception
+      const r23SouthNode = graph.nodesById.get('route_kanto_r23_south');
+      expect(r23SouthNode?.hasTallGrass).toBe(false);
+
+      const sevenBadgesSurf = makeGateContext({
+        badgeCount: 7,
+        inventory: { ...EMPTY_INVENTORY, Surf: true }
+      });
+      const eightBadgesNoSurf = makeGateContext({ badgeCount: 8 });
+      const eightBadgesSurf = makeGateContext({
+        badgeCount: 8,
+        inventory: { ...EMPTY_INVENTORY, Surf: true }
+      });
+
+      // Stage 1: Route 23 South is blocked until 8 badges (regardless of Surf)
       expect(
         findAdventureRoutes(
           graph,
@@ -1364,10 +1402,30 @@ describe('Official FireRed Kanto (410x400) World Integration', () => {
           emptyCtx.inventory,
           allNodeIds,
           emptyCtx
+        ).routes
+      ).toHaveLength(0);
+      expect(
+        findAdventureRoutes(
+          graph,
+          'viridian',
+          'route_kanto_r23_south',
+          sevenBadgesSurf.inventory,
+          allNodeIds,
+          sevenBadgesSurf
+        ).routes
+      ).toHaveLength(0);
+      expect(
+        findAdventureRoutes(
+          graph,
+          'viridian',
+          'route_kanto_r23_south',
+          eightBadgesNoSurf.inventory,
+          allNodeIds,
+          eightBadgesNoSurf
         ).routes.length
       ).toBeGreaterThanOrEqual(1);
 
-      // Stage 2: Route 23 Water requires Surf (0 badges allowed up to water crossing)
+      // Stage 2: Route 23 Water requires both 8 badges (gatehouse) and Surf
       expect(
         findAdventureRoutes(
           graph,
@@ -1386,14 +1444,30 @@ describe('Official FireRed Kanto (410x400) World Integration', () => {
           surfCtx.inventory,
           allNodeIds,
           surfCtx
+        ).routes
+      ).toHaveLength(0);
+      expect(
+        findAdventureRoutes(
+          graph,
+          'viridian',
+          'route_kanto_r23_water',
+          eightBadgesNoSurf.inventory,
+          allNodeIds,
+          eightBadgesNoSurf
+        ).routes
+      ).toHaveLength(0);
+      expect(
+        findAdventureRoutes(
+          graph,
+          'viridian',
+          'route_kanto_r23_water',
+          eightBadgesSurf.inventory,
+          allNodeIds,
+          eightBadgesSurf
         ).routes.length
       ).toBeGreaterThanOrEqual(1);
 
       // Stage 3: Victory Road requires 8 badges + Surf, and Indigo Plateau requires Fuerza
-      const sevenBadgesSurf = makeGateContext({
-        badgeCount: 7,
-        inventory: { ...EMPTY_INVENTORY, Surf: true }
-      });
       expect(
         findAdventureRoutes(
           graph,
@@ -1404,8 +1478,6 @@ describe('Official FireRed Kanto (410x400) World Integration', () => {
           sevenBadgesSurf
         ).routes
       ).toHaveLength(0);
-
-      const eightBadgesNoSurf = makeGateContext({ badgeCount: 8 });
       expect(
         findAdventureRoutes(
           graph,
@@ -1416,11 +1488,6 @@ describe('Official FireRed Kanto (410x400) World Integration', () => {
           eightBadgesNoSurf
         ).routes
       ).toHaveLength(0);
-
-      const eightBadgesSurf = makeGateContext({
-        badgeCount: 8,
-        inventory: { ...EMPTY_INVENTORY, Surf: true }
-      });
       expect(
         findAdventureRoutes(
           graph,

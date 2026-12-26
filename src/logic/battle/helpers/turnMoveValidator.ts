@@ -60,8 +60,7 @@ function isMoveLockedState(p: Pokemon, isRecharge: boolean): boolean {
     Boolean(p.volatileCounters?.['lockedmove'] && p.volatileCounters['lockedmove'] > 0) ||
     Boolean(p.volatileCounters?.['twoturnmove'] && p.volatileCounters['twoturnmove'] > 0) ||
     Boolean(p.volatileCounters?.['mustrecharge'] && p.volatileCounters['mustrecharge'] > 0) ||
-    Boolean(p.thrashTurns && p.thrashTurns > 0) ||
-    p.moves.length === 1
+    Boolean(p.thrashTurns && p.thrashTurns > 0)
   );
 }
 

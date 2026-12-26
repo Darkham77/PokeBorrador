@@ -516,8 +516,8 @@ const PROGRESSION_GATES: OfficialKantoProgressionGates = {
     mode: 'all',
     conditions: [{ kind: 'min_badges', count: 8 }],
     blockMessage:
-      '¡Solo entrenadores con las 8 Medallas de Kanto pueden acceder a la Calle Victoria!',
-    obstaclePosition: { x: 5, y: 72 }
+      '¡Alto! Solo entrenadores con las 8 Medallas de Kanto pueden cruzar la Caseta de Recepción hacia la Ruta 23 y la Liga Pokémon.',
+    obstaclePosition: { x: 8, y: 189 }
   },
   surfR23Water: {
     mode: 'all',
@@ -2495,7 +2495,8 @@ const ROUTES: readonly OfficialKantoRouteSpec[] = [
       { x: 13, y: 154 }
     ],
     isSeaRoute: false,
-    isWaterCrossing: false
+    isWaterCrossing: false,
+    gate: PROGRESSION_GATES.leagueReceptionR23
   },
   {
     id: 'kanto_r23_water',
@@ -2537,8 +2538,7 @@ const ROUTES: readonly OfficialKantoRouteSpec[] = [
       { x: 5, y: 59 }
     ],
     isSeaRoute: false,
-    isWaterCrossing: false,
-    gate: PROGRESSION_GATES.leagueReceptionR23
+    isWaterCrossing: false
   },
   {
     id: 'kanto_r23_north',

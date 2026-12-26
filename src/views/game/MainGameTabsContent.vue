@@ -3,8 +3,8 @@ import { computed } from 'vue';
 
 import { defineResilientAsyncComponent } from '@/logic/utils/resilientComponent';
 import { useUIStore } from '@/stores/ui';
-import HomeView from '@/views/game/HomeView.vue';
 
+const HomeView = defineResilientAsyncComponent(() => import('@/views/game/HomeView.vue'));
 const PokedexView = defineResilientAsyncComponent(() => import('@/views/pokemon/PokedexView.vue'));
 const MapView = defineResilientAsyncComponent(() => import('@/views/game/MapView.vue'));
 const GymsView = defineResilientAsyncComponent(() => import('@/views/game/GymsView.vue'));

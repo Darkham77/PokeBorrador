@@ -97,6 +97,7 @@ onMounted(() => {
     <div class="social-modal-content-inner">
       <nav class="modal-tabs">
         <button
+          id="social-tab-friends"
           v-gsap-hover
           :class="{ active: activeTab === 'friends' }"
           @click.stop="activeTab = 'friends'"
@@ -110,6 +111,7 @@ onMounted(() => {
           }}</span>
         </button>
         <button
+          id="social-tab-requests"
           v-gsap-hover
           :class="{ active: activeTab === 'requests' }"
           @click.stop="activeTab = 'requests'"
@@ -120,6 +122,7 @@ onMounted(() => {
           }}</span>
         </button>
         <button
+          id="social-tab-search"
           v-gsap-hover
           :class="{ active: activeTab === 'search' }"
           @click.stop="activeTab = 'search'"
@@ -127,6 +130,7 @@ onMounted(() => {
           BUSCAR
         </button>
         <button
+          id="social-tab-trades"
           v-gsap-hover
           :class="{ active: activeTab === 'trades' }"
           @click.stop="activeTab = 'trades'"

@@ -158,6 +158,7 @@ const handleReorderMoves = (from: number, to: number): void => {
 
 <template>
   <BaseModal
+    id="pokemon-detail-modal"
     :show="show"
     :type="isSmallScreen ? 'fullscreen' : 'center'"
     :width="isSmallScreen ? '100dvw' : '700px'"

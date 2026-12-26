@@ -119,6 +119,8 @@ const handleImageError = (e: Event): void => {
           :alt="item.name"
           width="32"
           height="32"
+          loading="lazy"
+          decoding="async"
           @error="handleImageError"
         />
 
@@ -177,18 +179,16 @@ const handleImageError = (e: Event): void => {
           Máx
         </button>
       </div>
+    </div>
+
+    <div v-if="isUnlocked" class="item-cost-summary-row">
+      <span class="item-total-inline">Total: ₽{{ formatCurrency(totalCost) }}</span>
       <span class="balance-preview" :class="{ insufficient: !canAfford }">
         Queda: ₽{{ formatCurrency(remainingMoney) }}
       </span>
     </div>
 
     <div class="item-actions">
-      <!-- Total Price Display (Only if quantity > 1) -->
-      <div v-if="quantity > 1" class="item-total-price-tag">
-        <span class="total-label">Total:</span>
-        <span class="total-val">₽{{ formatCurrency(totalCost) }}</span>
-      </div>
-
       <!-- Quantity controls (Disabled if locked) -->
       <div class="qty-ctrl-group">
         <button

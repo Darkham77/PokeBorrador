@@ -27,9 +27,13 @@ export function parseCondition(cond: string): { hp: number; status: Pokemon['sta
 
 function syncMovesPP(sourceMoves: Pokemon['moves'], targetMoves: Pokemon['moves']): void {
   if (!Array.isArray(sourceMoves) || !Array.isArray(targetMoves)) return;
+  const targetById = new Map<string, Pokemon['moves'][number]>();
+  for (const tm of targetMoves) {
+    if (tm?.id) targetById.set(tm.id, tm);
+  }
   for (const am of sourceMoves) {
     if (!am || !am.id) continue;
-    const tm = targetMoves.find((m) => m && m.id === am.id);
+    const tm = targetById.get(am.id);
     if (tm && typeof am.pp === 'number') {
       tm.pp = am.pp;
       if (typeof am.maxPP === 'number') {
@@ -116,23 +120,34 @@ function syncEnemyTeamState(active: BattleState): void {
 function syncPlayerStateToGameState(active: BattleState, ctx: BattleContext): void {
   if (active.isPvP || !ctx.gs.state.team) return;
 
-  if (active.player) {
-    const teamPoke = ctx.gs.state.team.find(
-      (p: Pokemon) => p && isMatchingUid(p.uid, active.player?.uid)
-    );
+  const teamByUid = new Map<string, Pokemon>();
+  for (const mon of ctx.gs.state.team) {
+    if (mon?.uid) teamByUid.set(mon.uid, mon);
+  }
+
+  const activeUid = active.player?.uid;
+  if (active.player && activeUid) {
+    const teamPoke = teamByUid.get(activeUid);
     if (teamPoke) {
       active.player.hp = teamPoke.hp;
       active.player.status = teamPoke.status;
       syncMovesPP(active.player.moves, teamPoke.moves);
+    }
+    if (Array.isArray(active.playerTeam)) {
+      const battleActive = active.playerTeam.find(
+        (p: Pokemon) => p && isMatchingUid(p.uid, activeUid)
+      );
+      if (battleActive && battleActive !== active.player) {
+        syncMovesPP(active.player.moves, battleActive.moves);
+      }
     }
   }
 
   if (Array.isArray(active.playerTeam)) {
     active.playerTeam.forEach((battlePoke: Pokemon) => {
       if (!battlePoke || !battlePoke.uid) return;
-      const teamPoke = ctx.gs.state.team.find(
-        (p: Pokemon) => p && isMatchingUid(p.uid, battlePoke.uid)
-      );
+      if (activeUid && isMatchingUid(battlePoke.uid, activeUid)) return;
+      const teamPoke = teamByUid.get(battlePoke.uid);
       if (teamPoke) {
         syncMovesPP(battlePoke.moves, teamPoke.moves);
       }

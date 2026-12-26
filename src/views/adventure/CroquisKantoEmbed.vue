@@ -58,6 +58,7 @@ import { EMPTY_KANTO_PROGRESS } from '@/types/world/adventure';
 import KantoMmoViewModal from '@/views/adventure/KantoMmoViewModal.vue';
 
 import { setTravelSpeedOverrides } from '../../../test_aventura/logic/adventure/continentAdventureGraph.ts';
+import { OFFICIAL_KANTO_RASTER_IMAGE_URL } from '../../../test_aventura/logic/map/officialRasterWorldCompiler.ts';
 import { useRegionalContinentStudioStore } from '../../../test_aventura/stores/continentStudioStore.ts';
 
 import '../../../test_aventura/styles/animations.scss';
@@ -135,6 +136,14 @@ const resolveKantoMarker = computed(() => {
       nowMs
     });
 });
+
+let hasPrefetchedHostedViews = false;
+function handlePrefetchHostedViews(): void {
+  if (hasPrefetchedHostedViews) return;
+  hasPrefetchedHostedViews = true;
+  void import('@/views/pokemon/PokedexView.vue');
+  void import('@/views/game/GymsView.vue');
+}
 
 function handleTerritoryFlagClick(routeId: string): void {
   const validRouteId = resolveCroquisNodeToMapRouteId(routeId) ?? routeId;
@@ -245,6 +254,7 @@ function handleTransitNodeEntered(event: TransitNodeStepEvent): void {
   const shouldFight = shouldTriggerTransitEncounter({
     mode,
     isSettlementNode: event.isSettlement,
+    hasWildHabitat: event.hasWildHabitat,
     repelActive: (gameStore.state.repelSecs ?? 0) > 0,
     incenseActive: (gameStore.state.incenseSecs ?? 0) > 0,
     weather: mapStore.currentWeather,
@@ -467,6 +477,18 @@ watch(
 );
 
 onBeforeMount(() => {
+  if (
+    typeof document !== 'undefined' &&
+    !document.getElementById('preload-kanto-official-raster')
+  ) {
+    const preloadLink = document.createElement('link');
+    preloadLink.id = 'preload-kanto-official-raster';
+    preloadLink.rel = 'preload';
+    preloadLink.as = 'image';
+    preloadLink.href = OFFICIAL_KANTO_RASTER_IMAGE_URL;
+    preloadLink.setAttribute('fetchpriority', 'high');
+    document.head.appendChild(preloadLink);
+  }
   studioStore.setOfficialFillerMode('organic');
   if (studioStore.activeCanonicalPresetId !== 'kanto_official' || !studioStore.continentMap) {
     studioStore.loadCanonicalPreset('kanto_official');
@@ -542,6 +564,7 @@ onUnmounted(() => {
       :is-map-overview-parked="Boolean(kantoViewRef?.isParked)"
       @toggle-overview-map="kantoViewRef?.toggleOverviewMap()"
       @open-radar="kantoViewRef?.openRadarModal()"
+      @prefetch-views="handlePrefetchHostedViews"
     >
       <template #view-modal="{ viewId, close }">
         <KantoMmoViewModal :view-id="viewId" @close="close" />
@@ -563,7 +586,7 @@ onUnmounted(() => {
 
   /* Creates a containing block so Croquis's position:fixed HUD stays neatly inside the map frame */
   transform: Translatez(0);
-  overflow: hidden;
+  overflow: clip;
   contain: layout paint;
 
   &.is-fullscreen-hud {

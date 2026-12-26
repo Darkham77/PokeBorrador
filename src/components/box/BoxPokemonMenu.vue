@@ -3,8 +3,11 @@ import { computed } from 'vue';
 
 import BaseModal from '@/components/common/BaseModal.vue';
 import PVIcon from '@/components/common/PVIcon.vue';
+import PVSpriteFX from '@/components/common/PVSpriteFX.vue';
 import PVTooltip from '@/components/common/PVTooltip.vue';
+import FriendshipSealBadge from '@/components/pokemon/FriendshipSealBadge.vue';
 import PokemonTypePills from '@/components/shared/PokemonTypePills.vue';
+import UnifiedBadgePill from '@/components/shared/UnifiedBadgePill.vue';
 import { getNatureInfo } from '@/data/battle/natures';
 import { toPokemonType, type PokemonType } from '@/data/battle/types';
 import { getItemById } from '@/data/inventory/items';

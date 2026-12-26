@@ -374,7 +374,6 @@ const handleReclaim = async (): Promise<void> => {
 
     <!-- Error Global UI -->
     <ErrorOverlay />
-    <ToastNotification />
     <RadioBroadcastBanner :can-play="isBootCurtainGone" />
     <template v-if="!isStandaloneDevPage">
       <ModalHost />
@@ -382,6 +381,7 @@ const handleReclaim = async (): Promise<void> => {
       <BattleArena />
       <PWAManager />
     </template>
+    <ToastNotification />
 
     <!-- Optimized SVG Filters for Pixel Art -->
     <SVGFilters />

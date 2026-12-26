@@ -16,8 +16,12 @@ import { BaseE2ESimulation } from '../base_simulation.ts';
 import { fileWriterQueue } from '../helpers/fileWriterQueue.ts';
 import {
   closeActiveOverlays,
+  collectViewportMetrics,
   dismissDailyLoginIfOpen,
-  waitAnimationFrames
+  openKantoMenuItem,
+  scrollActiveModalToRatio,
+  waitAnimationFrames,
+  waitForImagesDecoded
 } from './hudTourShared.ts';
 
 interface ModalScrollSpec {
@@ -31,7 +35,9 @@ interface ScrollTabTelemetry {
   readonly slug: string;
   readonly viewport: string;
   readonly tabsClicked: number;
-  readonly scrolledPx: number;
+  readonly maxScrollPx: number;
+  readonly midScrollPx: number;
+  readonly bottomScrollPx: number;
   readonly hasOverflow: boolean;
   readonly brokenImages: number;
   readonly status: 'ok' | 'error';
@@ -101,14 +107,6 @@ class HudScrollTabsSimulation extends BaseE2ESimulation {
     await waitAnimationFrames(this.page, count);
   }
 
-  private async openMenu(): Promise<void> {
-    const drawer = this.page.locator('#kanto-mmo-menu-drawer');
-    if (await drawer.isVisible().catch(() => false)) return;
-    await this.page.locator('#btn-kanto-mmo-menu').click();
-    await drawer.waitFor({ state: 'visible', timeout: 6000 });
-    await this.waitFrames(3);
-  }
-
   private async closeOverlays(): Promise<void> {
     await closeActiveOverlays(this.page);
   }
@@ -124,16 +122,7 @@ class HudScrollTabsSimulation extends BaseE2ESimulation {
     for (const spec of MODAL_SPECS) {
       await this.closeOverlays();
       try {
-        await this.openMenu();
-        if (spec.submenuButtonId) {
-          const item = this.page.locator(spec.menuButtonId);
-          if (!(await item.isVisible().catch(() => false))) {
-            await this.page.locator(spec.submenuButtonId).click();
-            await this.waitFrames(3);
-          }
-        }
-        await this.page.locator(spec.menuButtonId).click();
-        await this.waitFrames(10);
+        await openKantoMenuItem(this.page, spec.menuButtonId, spec.submenuButtonId);
 
         let tabsClicked = 0;
         if (spec.expectedTabs) {
@@ -149,70 +138,29 @@ class HudScrollTabsSimulation extends BaseE2ESimulation {
           }
         }
 
-        // Scroll first scrollable container inside modal if present
-        const scrolledPx = await this.page.evaluate(() => {
-          const candidates = Array.from(
-            document.querySelectorAll<HTMLElement>(
-              '.custom-scrollbar-vicio, .custom-scrollbar, .modal-body, .tab-panel'
-            )
-          );
-          for (const el of candidates) {
-            if (el.scrollHeight > el.clientHeight + 20) {
-              el.scrollTop = Math.min(400, el.scrollHeight - el.clientHeight);
-              return Math.round(el.scrollTop);
-            }
-          }
-          return 0;
-        });
-        await this.waitFrames(4);
-        await this.page.evaluate(async () => {
-          const imgs = Array.from(document.querySelectorAll('img')).filter((img) => {
-            const r = img.getBoundingClientRect();
-            return r.width > 0 && r.height > 0 && !img.complete;
-          });
-          if (imgs.length === 0) return;
-          await Promise.race([
-            Promise.all(
-              imgs.map(
-                (img) =>
-                  new Promise<void>((resolve) => {
-                    img.addEventListener('load', () => resolve(), { once: true });
-                    img.addEventListener('error', () => resolve(), { once: true });
-                  })
-              )
-            ),
-            new Promise<void>((resolve) => {
-              let frames = 0;
-              const tick = (): void => {
-                frames += 1;
-                if (frames >= 90) {
-                  resolve();
-                  return;
-                }
-                requestAnimationFrame(tick);
-              };
-              requestAnimationFrame(tick);
-            })
-          ]);
-        });
+        if (spec.slug === 'settings') {
+          await this.page.locator('#settings-tab-hud').click();
+          await this.waitFrames(4);
+        } else if (spec.slug === 'shop') {
+          await this.page.locator('#shop-main-tab-productos').click();
+          await this.waitFrames(4);
+        }
 
-        const metrics = await this.page.evaluate(() => {
-          const doc = document.documentElement;
-          let brokenImages = 0;
-          for (const img of Array.from(document.querySelectorAll('img'))) {
-            const r = img.getBoundingClientRect();
-            if (r.width > 0 && r.height > 0 && (!img.complete || img.naturalWidth === 0)) {
-              brokenImages += 1;
-            }
-          }
-          return {
-            hasOverflow: doc.scrollWidth > doc.clientWidth + 2,
-            brokenImages
-          };
-        });
+        // Scope scroll detection inside active modal/overlay container and test 50% (mid) + 100% (bottom)
+        const midScroll = await scrollActiveModalToRatio(this.page, 0.5);
+        if (midScroll.maxScrollPx > 40) {
+          await this.page.screenshot({
+            path: path.join(OUT_DIR, `${spec.slug}_mid.png`),
+            fullPage: false
+          });
+        }
+
+        const bottomScroll = await scrollActiveModalToRatio(this.page, 1);
+        await waitForImagesDecoded(this.page, 90);
+        const metrics = await collectViewportMetrics(this.page);
 
         await this.page.screenshot({
-          path: path.join(OUT_DIR, `${spec.slug}_scrolled.png`),
+          path: path.join(OUT_DIR, `${spec.slug}_bottom.png`),
           fullPage: false
         });
 
@@ -220,12 +168,20 @@ class HudScrollTabsSimulation extends BaseE2ESimulation {
           slug: spec.slug,
           viewport: '1440x900',
           tabsClicked,
-          scrolledPx,
+          maxScrollPx: midScroll.maxScrollPx,
+          midScrollPx: midScroll.scrollTopPx,
+          bottomScrollPx: bottomScroll.scrollTopPx,
           hasOverflow: metrics.hasOverflow,
           brokenImages: metrics.brokenImages,
           status: 'ok'
         });
 
+        if (midScroll.maxScrollPx > 20) {
+          expect(
+            bottomScroll.scrollTopPx,
+            `Expected ${spec.slug} to reach bottom scroll (${midScroll.maxScrollPx}px)`
+          ).toBeGreaterThanOrEqual(midScroll.maxScrollPx - 2);
+        }
         expect(metrics.hasOverflow, `Overflow in ${spec.slug}`).toBe(false);
         expect(metrics.brokenImages, `Broken images in ${spec.slug}`).toBe(0);
       } catch (err) {
@@ -233,7 +189,9 @@ class HudScrollTabsSimulation extends BaseE2ESimulation {
           slug: spec.slug,
           viewport: '1440x900',
           tabsClicked: 0,
-          scrolledPx: 0,
+          maxScrollPx: 0,
+          midScrollPx: 0,
+          bottomScrollPx: 0,
           hasOverflow: false,
           brokenImages: 0,
           status: 'error',
@@ -244,7 +202,7 @@ class HudScrollTabsSimulation extends BaseE2ESimulation {
       }
 
       await fileWriterQueue.safeWriteFile(
-        'scripts/e2e/results/hud_scroll_tabs.jsonl',
+        'hud_scroll_tabs.jsonl',
         this.rows.map((r) => JSON.stringify(r)).join('\n')
       );
     }

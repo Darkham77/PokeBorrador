@@ -51,6 +51,7 @@ const handleSelect = async (id: PlayerClassId): Promise<void> => {
 
 <template>
   <BaseModal
+    id="class-selection-modal"
     :show="show"
     emoji="⚡"
     title="ELEGÍ TU CLASE"

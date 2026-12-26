@@ -14,6 +14,7 @@ export interface ViewportRectSnapshot {
 
 export interface ViewportRectCache {
   readonly measure: () => ViewportRectSnapshot | null;
+  readonly setObservedSize: (width: number, height: number) => void;
   readonly get: () => ViewportRectSnapshot | null;
   readonly clear: () => void;
 }
@@ -36,8 +37,20 @@ export function createViewportRectCache(
     return cached;
   };
 
+  const setObservedSize = (width: number, height: number): void => {
+    if (width <= 0 || height <= 0) return;
+    cached = {
+      left: cached?.left ?? 0,
+      top: cached?.top ?? 0,
+      width,
+      height
+    };
+    onMeasured?.(Math.round(width), Math.round(height));
+  };
+
   return {
     measure,
+    setObservedSize,
     get: (): ViewportRectSnapshot | null =>
       cached && cached.width > 0 && cached.height > 0 ? cached : measure(),
     clear: (): void => {

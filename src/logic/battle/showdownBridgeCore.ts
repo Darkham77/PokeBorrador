@@ -397,8 +397,10 @@ function handleWinTieToken(ctx: SBCtx): boolean {
     const playerNames = store.activeBattle.value?.playerNames || {};
     const names = winnerName.split(/\s*&\s*/).map((name) => name.trim());
     const hasPlayerNames = Object.keys(playerNames).length > 0;
+    const localTrainerName = store.gs?.state?.trainer?.trim();
     const isPlayerWin =
       names.some((name) => playerNames[name] === 'player') ||
+      (!hasPlayerNames && (localTrainerName ? names.includes(localTrainerName) : false)) ||
       winnerName === 'Player' ||
       winnerName === 'p1';
     const isEnemyWin =

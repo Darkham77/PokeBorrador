@@ -99,6 +99,7 @@ export function getAvailableTransportOptions(
 export interface TransitEncounterRollInput {
   readonly mode: TravelTransportMode;
   readonly isSettlementNode: boolean;
+  readonly hasWildHabitat?: boolean;
   readonly repelActive: boolean;
   readonly incenseActive: boolean;
   readonly weather?: string;
@@ -111,6 +112,7 @@ export interface TransitEncounterRollInput {
  */
 export function computeTransitEncounterChance(input: TransitEncounterRollInput): number {
   if (input.isSettlementNode) return 0;
+  if (input.hasWildHabitat === false) return 0;
   if (input.mode === 'fly') return 0;
   if (input.repelActive) return REPEL_ENCOUNTER_MULTIPLIER;
 

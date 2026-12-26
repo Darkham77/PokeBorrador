@@ -130,6 +130,7 @@ const props = withDefaults(
 const emit = defineEmits<{
   (e: 'toggle-overview-map'): void;
   (e: 'open-radar'): void;
+  (e: 'prefetch-views'): void;
 }>();
 
 const breedingStore = useBreedingStore();
@@ -281,9 +282,24 @@ function onTeamDragEnd(): void {
   dragOverTeamIndex.value = null;
 }
 
+function closeAllHudPopovers(): void {
+  isMenuOpen.value = false;
+  isMissionOpen.value = false;
+  isDailyQuestsOpen.value = false;
+  isEnvOpen.value = false;
+  isBuffsOpen.value = false;
+}
+
 function handleGlobalKeydown(event: KeyboardEvent): void {
-  if (event.key === 'Escape' && isMenuOpen.value) {
-    isMenuOpen.value = false;
+  if (
+    event.key === 'Escape' &&
+    (isMenuOpen.value ||
+      isMissionOpen.value ||
+      isDailyQuestsOpen.value ||
+      isEnvOpen.value ||
+      isBuffsOpen.value)
+  ) {
+    closeAllHudPopovers();
   }
 }
 
@@ -301,10 +317,23 @@ const menuSearchQuery = ref('');
 const activeViewModal = ref<MmoHostedViewId | null>(null);
 let dismissTween: gsap.core.Tween | null = null;
 
+let hasPrefetchedCommonModals = false;
+function prefetchCommonModalsOnce(): void {
+  if (hasPrefetchedCommonModals || import.meta.env.MODE === 'test') return;
+  hasPrefetchedCommonModals = true;
+  void import('@/components/modals/ShopModal.vue');
+  void import('@/components/modals/InventoryModal.vue');
+  void import('@/components/modals/TeamManagementModal.vue');
+  void import('@/components/box/BoxView.vue');
+  emit('prefetch-views');
+}
+
 watch(isMenuOpen, (open) => {
-  if (!open) {
-    menuSearchQuery.value = '';
+  if (open) {
+    prefetchCommonModalsOnce();
+    return;
   }
+  menuSearchQuery.value = '';
 });
 
 const progress = computed(() => gameStore.state.kantoProgress ?? EMPTY_KANTO_PROGRESS);
@@ -631,28 +660,42 @@ const battleCoinsFormatted = computed(() =>
 
 const toast = computed(() => activeKantoQuestToast.value);
 
+const showExitFreeMapPill = computed(
+  () => !props.isMapOverviewParked && !uiStore.isBattleActive && !uiStore.isAnyBlockingModalOpen
+);
+
+const hasOpenHudPopover = computed(
+  () =>
+    isMenuOpen.value ||
+    isMissionOpen.value ||
+    isDailyQuestsOpen.value ||
+    isEnvOpen.value ||
+    isBuffsOpen.value ||
+    showExitFreeMapPill.value
+);
+
 function toggleMission(): void {
-  isMissionOpen.value = !isMissionOpen.value;
-  if (isMissionOpen.value) {
-    isBuffsOpen.value = false;
-    isEnvOpen.value = false;
-  }
+  const next = !isMissionOpen.value;
+  closeAllHudPopovers();
+  isMissionOpen.value = next;
+}
+
+function toggleDailyQuests(): void {
+  const next = !isDailyQuestsOpen.value;
+  closeAllHudPopovers();
+  isDailyQuestsOpen.value = next;
 }
 
 function toggleBuffs(): void {
-  isBuffsOpen.value = !isBuffsOpen.value;
-  if (isBuffsOpen.value) {
-    isMissionOpen.value = false;
-    isEnvOpen.value = false;
-  }
+  const next = !isBuffsOpen.value;
+  closeAllHudPopovers();
+  isBuffsOpen.value = next;
 }
 
 function toggleEnvDetails(): void {
-  isEnvOpen.value = !isEnvOpen.value;
-  if (isEnvOpen.value) {
-    isMissionOpen.value = false;
-    isBuffsOpen.value = false;
-  }
+  const next = !isEnvOpen.value;
+  closeAllHudPopovers();
+  isEnvOpen.value = next;
 }
 
 type MmoMenuTabId = 'home' | 'map' | 'box' | 'pokedex' | 'gyms';
@@ -1001,7 +1044,11 @@ onUnmounted(() => {
   <div
     ref="hudRootRef"
     class="kanto-mmo-hud-root"
-    :class="{ 'is-hud-edit-mode': hudLayout.isEditMode, 'is-menu-open': isMenuOpen }"
+    :class="{
+      'is-hud-edit-mode': hudLayout.isEditMode,
+      'is-menu-open': isMenuOpen,
+      'is-popover-open': hasOpenHudPopover
+    }"
   >
     <!-- HUD Edit Mode Banner -->
     <div
@@ -1033,7 +1080,10 @@ onUnmounted(() => {
     <div
       v-show="hudLayout.isEditMode || hudLayout.widgets.mission.visible"
       class="mmo-mission-wrap"
-      :class="{ 'is-editable-widget': hudLayout.isEditMode }"
+      :class="{
+        'is-editable-widget': hudLayout.isEditMode,
+        'is-panel-open': isMissionOpen || isDailyQuestsOpen
+      }"
       :style="hudLayout.getWidgetStyle('mission')"
       @pointerdown.capture="handleWidgetPointerDown('mission', $event)"
     >
@@ -1081,7 +1131,8 @@ onUnmounted(() => {
         class="mmo-mission-trigger mmo-daily-trigger"
         :class="{ 'is-ready': questsStore.unclaimedQuestsCount > 0 }"
         aria-label="Misiones diarias"
-        @click.stop="isDailyQuestsOpen = !isDailyQuestsOpen"
+        :aria-expanded="isDailyQuestsOpen"
+        @click.stop="toggleDailyQuests"
       >
         <PVIcon name="trophy" :size="14" />
         <span class="mmo-mission-title">
@@ -1096,16 +1147,30 @@ onUnmounted(() => {
         class="mmo-mission-body mmo-daily-body"
         aria-label="Progreso de misiones diarias"
       >
-        <div v-for="slot in questsStore.quests" :key="slot.templateId" class="mmo-daily-row">
+        <div
+          v-for="slot in questsStore.quests"
+          :key="slot.templateId"
+          class="mmo-daily-row"
+          :class="{
+            'is-ready': !slot.claimed && slot.progress >= slot.target,
+            'is-claimed': slot.claimed
+          }"
+        >
           <div class="mmo-daily-info">
             <span class="mmo-daily-name">{{ getCompactQuestTitle(slot) }}</span>
             <span class="mmo-daily-desc">{{ getCompactQuestDescription(slot) }}</span>
           </div>
           <span class="mmo-daily-count">
-            {{ Math.min(slot.progress, slot.target) }}/{{ slot.target }}
+            {{ slot.claimed || slot.progress >= slot.target ? '✓ ' : ''
+            }}{{ Math.min(slot.progress, slot.target) }}/{{ slot.target }}
           </span>
         </div>
-        <button type="button" class="mmo-daily-open-btn" @click.stop="openModal('EventMissions')">
+        <button
+          id="btn-mmo-daily-open-missions"
+          type="button"
+          class="mmo-daily-open-btn"
+          @click.stop="openModal('EventMissions')"
+        >
           Ver / Reclamar
         </button>
       </section>
@@ -1115,7 +1180,10 @@ onUnmounted(() => {
     <div
       v-show="hudLayout.isEditMode || hudLayout.widgets.route_chip.visible"
       class="mmo-top-right-wrap"
-      :class="{ 'is-editable-widget': hudLayout.isEditMode }"
+      :class="{
+        'is-editable-widget': hudLayout.isEditMode,
+        'is-dropdown-open': isEnvOpen || isBuffsOpen
+      }"
       :style="hudLayout.getWidgetStyle('route_chip')"
       @pointerdown.capture="handleWidgetPointerDown('route_chip', $event)"
     >
@@ -1266,16 +1334,6 @@ onUnmounted(() => {
         <PVIcon :name="props.isMapOverviewParked ? 'map' : 'location'" :size="16" />
       </button>
       <button
-        v-if="!props.isMapOverviewParked"
-        id="btn-exit-free-map"
-        type="button"
-        class="mmo-free-map-exit-pill"
-        aria-label="Salir de Mapa libre y volver a tu ubicación"
-        @click.stop="emit('toggle-overview-map')"
-      >
-        Mapa libre · Volver
-      </button>
-      <button
         id="btn-radar"
         type="button"
         class="mmo-tool-circle"
@@ -1286,6 +1344,17 @@ onUnmounted(() => {
         <PVIcon name="compass" :size="16" />
       </button>
     </aside>
+
+    <button
+      v-if="showExitFreeMapPill"
+      id="btn-exit-free-map"
+      type="button"
+      class="mmo-free-map-exit-pill"
+      aria-label="Salir de Mapa libre y volver a tu ubicación"
+      @click.stop="emit('toggle-overview-map')"
+    >
+      Mapa libre · Volver
+    </button>
 
     <!-- Left Edge: Vertical 6-Slot Team Rail -->
     <aside
@@ -1329,6 +1398,7 @@ onUnmounted(() => {
           :alt="slot.name"
           width="40"
           height="40"
+          decoding="async"
           class="mmo-slot-sprite"
         />
         <span v-else class="mmo-slot-empty-dot">—</span>
@@ -1562,7 +1632,8 @@ onUnmounted(() => {
   pointer-events: none;
   inset: 0;
 
-  &.is-menu-open {
+  &.is-menu-open,
+  &.is-popover-open {
     z-index: calc(var(--z-low) + 20);
   }
 }
@@ -1635,7 +1706,11 @@ onUnmounted(() => {
   color: var(--white, #fff);
   pointer-events: auto;
   box-shadow: $shadow-card;
-  overflow: hidden;
+  overflow: visible;
+
+  &.is-panel-open {
+    z-index: calc(var(--z-low) + 5);
+  }
 }
 
 .mmo-mission-trigger {
@@ -1670,11 +1745,19 @@ onUnmounted(() => {
 }
 
 .mmo-mission-body {
+  position: absolute;
+  top: 0;
+  left: calc(100% + 8px);
+  z-index: calc(var(--z-low) + 6);
   display: flex;
   flex-direction: column;
   gap: $spacing-sm-alt;
-  padding: 7px 10px 9px;
-  border-top: 1px solid Rgb(255 255 255 / 12%);
+  width: min(272px, calc(100dvw - 260px));
+  padding: 9px 11px;
+  border: 1px solid Rgb(250 204 21 / 55%);
+  border-radius: $radius-lg-alt;
+  background: Rgb(15 23 42 / 96%);
+  box-shadow: $shadow-card-dark;
 }
 
 .mmo-mission-head {
@@ -1717,6 +1800,10 @@ onUnmounted(() => {
   align-items: flex-end;
   gap: $spacing-sm-alt;
   pointer-events: auto;
+
+  &.is-dropdown-open {
+    z-index: calc(var(--z-low) + 5);
+  }
 }
 
 .mmo-map-tools {
@@ -1852,6 +1939,25 @@ onUnmounted(() => {
   gap: $spacing-sm;
   color: var(--white);
   font-size: var(--font-9);
+  border-left: 2px solid transparent;
+  padding-left: 6px;
+
+  &.is-ready {
+    border-left-color: var(--yellow);
+  }
+
+  &.is-claimed {
+    opacity: 0.72;
+    border-left-color: $emerald-400;
+  }
+}
+
+.mmo-daily-row.is-ready .mmo-daily-count {
+  color: var(--yellow);
+}
+
+.mmo-daily-row.is-claimed .mmo-daily-count {
+  color: $emerald-400;
 }
 
 .mmo-daily-info {
@@ -2141,8 +2247,8 @@ onUnmounted(() => {
 /* --- Bottom-Left: Chat + Circular Menu + Eggs Pill --- */
 .mmo-bottom-left-cluster {
   position: absolute;
-  bottom: 12px;
-  left: 12px;
+  bottom: 16px;
+  left: 14px;
   display: flex;
   align-items: flex-end;
   gap: $spacing-sm;
@@ -2181,8 +2287,10 @@ onUnmounted(() => {
   flex-direction: column;
   justify-content: center;
   align-items: center;
-  width: 52px;
-  height: 52px;
+  gap: $spacing-2xs;
+  width: 56px;
+  height: 56px;
+  padding: 2px;
   border: 2px solid Rgb(255 255 255 / 35%);
   border-radius: $radius-full;
   background: $amber-dark;
@@ -2192,15 +2300,15 @@ onUnmounted(() => {
 }
 
 .mmo-menu-icon {
-  font-size: $font-size-16;
+  font-size: $font-size-14;
   font-weight: $font-weight-black;
   line-height: 1;
 }
 
 .mmo-menu-label {
-  font-size: $font-size-10;
+  font-size: $font-size-9;
   font-weight: $font-weight-black;
-  line-height: 1.15;
+  line-height: 1.2;
 }
 
 .mmo-free-map-exit-pill {
@@ -2538,8 +2646,8 @@ onUnmounted(() => {
 
 .mmo-eggs-pill {
   position: absolute;
-  bottom: 12px;
-  left: 76px;
+  bottom: 16px;
+  left: 82px;
   z-index: calc(var(--z-low) + 2);
   display: inline-flex;
   align-items: center;
@@ -2638,6 +2746,24 @@ onUnmounted(() => {
     left: 8px;
     gap: $spacing-xs;
     max-width: calc(100dvw - 116px);
+  }
+
+  .mmo-mission-body {
+    position: static;
+    width: auto;
+    padding: 7px 10px 9px;
+    border: none;
+    border-radius: 0 0 $radius-lg-alt $radius-lg-alt;
+    background: transparent;
+    border-top: 1px solid Rgb(255 255 255 / 12%);
+    box-shadow: none;
+  }
+
+  .mmo-free-map-exit-pill {
+    top: auto;
+    bottom: 72px;
+    left: 50%;
+    z-index: calc(var(--z-low) + 25);
   }
 
   .mmo-daily-trigger {
