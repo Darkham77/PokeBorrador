@@ -5,13 +5,14 @@ import type { DisplayText } from '@francogp/auditor';
  * without database side effects or state storage.
  */
 
-import type { GymId } from '@/data/world/gyms';
+import { GYM_IDS, type GymId } from '@/data/world/gyms';
 
 import { MAX_POKEMON_LEVEL } from '../../data/system/constants.ts';
 import {
   MINIMUM_POKEMON_LEVEL,
   DECIMAL_PLACES_PRECISION_TWO,
   CLASS_XP_THRESHOLD_RANKS,
+  CLASS_BONUS_MIN_LEVEL,
   CRIMINALITY_DENOMINATOR_FACTOR,
   BUG_SYNERGY_BONUS_PER_BUG,
   BUG_SYNERGY_MAX_COUNT,
@@ -129,11 +130,13 @@ export function hasDoubleRivalChance(
   defeatedGyms: string[],
   gymProgress: Partial<
     Record<GymId, { easy?: boolean; normal?: boolean; hard?: boolean } | undefined>
-  >
+  >,
+  classLevel: number = CLASS_BONUS_MIN_LEVEL.entrenador.doubleRival
 ): boolean {
+  if (classLevel < CLASS_BONUS_MIN_LEVEL.entrenador.doubleRival) return false;
   if (!defeatedGyms || defeatedGyms.length === 0) return false;
-  // Must have defeated all conquered gyms on "hard" difficulty
-  return defeatedGyms.every((gymId) => {
+  // Must have defeated ALL 8 Kanto gyms on "hard" difficulty
+  return GYM_IDS.every((gymId) => {
     const progress = (
       gymProgress as Record<
         DisplayText,

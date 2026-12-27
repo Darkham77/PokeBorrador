@@ -1,6 +1,12 @@
 import { MAX_POKEMON_LEVEL } from '@/data/system/constants.ts';
+import {
+  CLASS_BONUS_MIN_LEVEL,
+  DEFAULT_POKEMON_BOX_COUNT,
+  POKEMON_BOX_SLOT_CAPACITY
+} from '@/logic/constants/gameplay.ts';
 import { gameBus } from '@/logic/events/gameBus';
 import { calculatePoliceBail, POLICE_STEAL_CHANCE_PERCENT } from '@/logic/player/classMath.ts';
+import { cloneReactive } from '@/logic/utils/cloneUtils.ts';
 import type { useUIStore } from '@/stores/ui';
 import type { BattleOutcomeFlags, BattleSide } from '@/types/battle/battle';
 import type { BattleContext } from '@/types/battle/battleContext';
@@ -43,30 +49,37 @@ async function handlePoliceTheft(
   officerName: string,
   uiStore: ReturnType<typeof useUIStore>
 ): Promise<void> {
+  if ((ctx.gs.state.classLevel ?? 1) < CLASS_BONUS_MIN_LEVEL.rocket.policeSteal) return;
   if (Math.random() >= POLICE_STEAL_CHANCE_PERCENT) return;
 
   const pool = active.enemyTeam || [];
   if (pool.length === 0) return;
 
+  const maxCapacity =
+    (ctx.gs.state.boxCount ?? DEFAULT_POKEMON_BOX_COUNT) * POKEMON_BOX_SLOT_CAPACITY;
+  if (ctx.gs.state.box.length >= maxCapacity) {
+    uiStore.notify('¡No tenés espacio en la PC para guardar el Pokémon robado!', '⚠️');
+    return;
+  }
+
   const stolen = pool[Math.floor(Math.random() * pool.length)];
   if (!stolen) return;
 
-  const { makePokemon } = await import('@/logic/pokemon/pokemonFactory');
-  const safeLevel = Math.max(
+  const clone = cloneReactive(stolen);
+  clone.uid = `stolen_${Temporal.Now.instant().epochMilliseconds}_${crypto.randomUUID().slice(0, 8)}`;
+  clone.level = Math.max(
     1,
-    Math.min(MAX_POKEMON_LEVEL, stolen.level || DEFAULT_STOLEN_POKEMON_LEVEL)
+    Math.min(MAX_POKEMON_LEVEL, clone.level || DEFAULT_STOLEN_POKEMON_LEVEL)
   );
-  const clone = makePokemon(stolen.id, safeLevel);
-  if (clone) {
-    clone.caught = true;
-    ctx.gs.state.box.push(clone);
+  clone.hp = clone.maxHp;
+  clone.caught = true;
+  ctx.gs.state.box.push(clone);
 
-    ctx.addLog(`¡Robaste el ${clone.name} de ${officerName}!`, 'log-success', 'player');
-    uiStore.notify(`¡Robaste un ${clone.name}!`, '🏴‍☠️');
+  ctx.addLog(`¡Robaste el ${clone.name} de ${officerName}!`, 'log-success', 'player');
+  uiStore.notify(`¡Robaste un ${clone.name}!`, '🏴‍☠️');
 
-    const audioStore = await import('@/stores/audio').then((m) => m.useAudioStore());
-    await audioStore.play('steal');
-  }
+  const audioStore = await import('@/stores/audio').then((m) => m.useAudioStore());
+  await audioStore.play('steal');
 }
 
 export async function handlePoliceResolution(

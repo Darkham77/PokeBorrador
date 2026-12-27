@@ -20,7 +20,8 @@ import {
   ULTRA_BALL_INVENTORY_COUNT_MULT,
   DEFAULT_MOVE_PP,
   BLACK_MARKET_DEFAULT_DISCOUNT,
-  BATTLE_COIN_TO_MONEY_RATE
+  BATTLE_COIN_TO_MONEY_RATE,
+  CLASS_BONUS_MIN_LEVEL
 } from '@/logic/constants/gameplay.ts';
 import { calculateTotalHealCost } from '@/logic/economy/economyFormulas';
 import { gameBus } from '@/logic/events/gameBus';
@@ -311,7 +312,12 @@ export const useShopStore = defineStore('shop', () => {
   // ── BLACK MARKET (TEAM ROCKET) ─────────────────────────────────────────────
 
   function getBlackMarketItems(): ShopItemData[] {
-    if (gameStore.state.playerClass !== 'rocket') return [];
+    if (
+      gameStore.state.playerClass !== 'rocket' ||
+      (gameStore.state.classLevel || 1) < CLASS_BONUS_MIN_LEVEL.rocket.blackMarket
+    ) {
+      return [];
+    }
 
     if (!gameStore.state.classData) {
       gameStore.state.classData = {
@@ -345,7 +351,12 @@ export const useShopStore = defineStore('shop', () => {
   }
 
   function buyBlackMarketItem(itemId: ItemId): void {
-    if (gameStore.state.playerClass !== 'rocket') return;
+    if (
+      gameStore.state.playerClass !== 'rocket' ||
+      (gameStore.state.classLevel || 1) < CLASS_BONUS_MIN_LEVEL.rocket.blackMarket
+    ) {
+      return;
+    }
     const daily = gameStore.state.classData.blackMarketDaily;
     if (!daily || !daily.items.includes(itemId)) return;
 

@@ -21,6 +21,10 @@ Poké Vicio Development Team.
 - Run fast lint suite: `npm run lint`
 - Run automated tests: `npm run test`
 
+## Key Files
+
+- [`player_classes_runtime_shield.test.ts`](./player_classes_runtime_shield.test.ts): Persistent runtime shield verifying modifiers, formulas, penalties, and idle-mission previews across all 4 player classes.
+
 ## Child DOX Index
 
 - _This directory contains specialized domain logic and files with no subdirectories._

@@ -30,6 +30,7 @@ import {
 import { eggFactory } from '@/logic/breeding/eggFactory.ts';
 import {
   BASE_SHINY_DENOMINATOR,
+  CLASS_BONUS_MIN_LEVEL,
   CRIADOR_PRESERVE_ITEM_CHANCE,
   EGG_SCANNER_MIN_CLASS_LEVEL,
   MAX_POKEMON_VIGOR
@@ -321,7 +322,8 @@ export function applyEggGenerationSideEffects(
   pB.vigor = Math.max(0, Math.min(MAX_POKEMON_VIGOR, getVigor(pB) - 1));
 
   const preservedItems: ItemId[] = [];
-  const canPreserve = playerClass === 'criador' && classLevel >= 5;
+  const canPreserve =
+    playerClass === 'criador' && classLevel >= CLASS_BONUS_MIN_LEVEL.criador.preserveItem;
   let destinyKnotProcessed = false;
 
   for (const parent of [pA, pB]) {

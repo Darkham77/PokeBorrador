@@ -1,5 +1,5 @@
 import { buildHatchedPokemon } from '@/logic/breeding/eggFactory.ts';
-import { CRIADOR_VIGOR_RESTORE_CHANCE } from '@/logic/constants/gameplay';
+import { CLASS_BONUS_MIN_LEVEL, CRIADOR_VIGOR_RESTORE_CHANCE } from '@/logic/constants/gameplay';
 import { gameBus } from '@/logic/events/gameBus.ts';
 import type { Pokemon, PokemonEgg, PokemonStorageLocation } from '@/types/pokemon/pokemon';
 import type { GameState } from '@/types/system/game';
@@ -25,8 +25,12 @@ export function useBreedingActions(
     addPokemon(p, { notify: false });
     gameBus.emit('EGG_HATCHED', { speciesId: p.id, isShiny: Boolean(p.isShiny) });
 
-    // Criador: Eclosión Vigor (15% chance to restore vigor to a daycare parent)
-    if (state.playerClass === 'criador' && Math.random() < CRIADOR_VIGOR_RESTORE_CHANCE) {
+    // Criador (Nv. 5+): Eclosión Vigor (15% chance to restore vigor to a daycare parent)
+    if (
+      state.playerClass === 'criador' &&
+      (state.classLevel ?? 1) >= CLASS_BONUS_MIN_LEVEL.criador.vigorRecovery &&
+      Math.random() < CRIADOR_VIGOR_RESTORE_CHANCE
+    ) {
       gameBus.emit('CRIADOR_ECLOSION_VIGOR');
     }
 

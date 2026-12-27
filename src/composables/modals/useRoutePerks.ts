@@ -8,6 +8,7 @@ import { gsap } from 'gsap';
 import { ref, computed, onMounted, onUnmounted, type Ref, type ComputedRef } from 'vue';
 
 import { isMapRouteId, type MapRouteId } from '@/data/world/map-assets';
+import { CLASS_BONUS_MIN_LEVEL } from '@/logic/constants/gameplay';
 import {
   BUFF_DURATION_30_MIN_MS,
   DURATION_24_HOURS_MS,
@@ -48,9 +49,11 @@ export function useRoutePerks(params: UseRoutePerksParams): UseRoutePerksReturn 
   const uiStore = useUIStore();
 
   const playerClass = computed<string | null>(() => gameStore.state.playerClass ?? null);
+  const classLevel = computed<number>(() => gameStore.state.classLevel ?? 1);
 
   const isOfficialRouteActive = computed(() => {
     if (playerClass.value !== 'entrenador') return false;
+    if (classLevel.value < CLASS_BONUS_MIN_LEVEL.entrenador.officialRoute) return false;
     if (!isMapExtortable(map.value)) return false;
     const classData = gameStore.state.classData || {};
     if (classData.officialRouteId !== map.value.id) return false;
@@ -61,6 +64,7 @@ export function useRoutePerks(params: UseRoutePerksParams): UseRoutePerksReturn 
 
   const isExtortedRouteActive = computed(() => {
     if (playerClass.value !== 'rocket') return false;
+    if (classLevel.value < CLASS_BONUS_MIN_LEVEL.rocket.extortion) return false;
     if (!isMapExtortable(map.value)) return false;
     const classData = gameStore.state.classData || {};
     if (classData.extortedRouteId !== map.value.id) return false;
@@ -161,7 +165,7 @@ export function useRoutePerks(params: UseRoutePerksParams): UseRoutePerksReturn 
     const now = Temporal.Now.instant().epochMilliseconds;
 
     modalStore.open('Confirm', {
-      title: '🏴‍☠️ RUTA DE EXTORSISÓN',
+      title: '🏴‍☠️ RUTA DE EXTORSIÓN',
       message: getExtortionConfirmMessage(map.value.name),
       confirmText: 'EXTORSIONAR',
       cancelText: 'CANCELAR',

@@ -1,7 +1,39 @@
 /**
  * Library Data Module
- * Ported from legacy 22_library.js
+ * Dynamically interpolated from canonical SSoT constants to prevent UI drift.
  */
+
+import { ITEMS_BY_ID } from '@/data/inventory/items';
+import {
+  DAILY_CHEST_RARE_VIGORCANDY_CHANCE,
+  DAILY_CHEST_REWARD_BC,
+  DAILY_CHEST_REWARD_MONEY,
+  FREE_REROLLS_PER_DAY,
+  MAX_DAILY_REROLLS,
+  PAID_REROLL_COST_MONEY
+} from '@/data/quests/dailyLoginData';
+import { BATTLE_COINS_PER_LEVEL_FACTOR } from '@/logic/battle/rewards/classRewardsHandler';
+import { DAYCARE_BERRY_REDUCTION_RATIO } from '@/logic/breeding/breedingData';
+import { DESTINY_KNOT_MISSION_DROP_CHANCE } from '@/logic/breeding/missionEngine';
+import {
+  DOMINANCE_BONUS_EXP_MULT,
+  DOMINANCE_BONUS_SHINY_MULT,
+  DAY_CYCLE_TOTAL_HOURS
+} from '@/logic/constants/gameplay';
+import { FACTION_DEFENDER_ENCOUNTER_PCT } from '@/logic/encounters/npcEncounterChances';
+import { BOTTLE_CAP_IV_BONUS, GOLD_BOTTLE_CAP_IV_BONUS } from '@/logic/pokemon/hyperTrainingMath';
+import { PVP_LOSS_BATTLE_COINS, PVP_WIN_BATTLE_COINS } from '@/logic/pvp/pvpRewardConstants';
+import { MAX_WEEKLY_DEFENSE_WAR_COINS, WAR_COINS_PER_DEFENSE_WIN } from '@/logic/war/warDefendersLogic';
+import { DAILY_COIN_CAP, FACTION_VICTORY_BONUS_COINS } from '@/logic/war/warEngine';
+
+const DOMINANCE_EXP_PCT = Math.round((DOMINANCE_BONUS_EXP_MULT - 1) * 100);
+const DOMINANCE_SHINY_PCT = Math.round((DOMINANCE_BONUS_SHINY_MULT - 1) * 100);
+const BERRY_BRONZE_PCT = Math.round(DAYCARE_BERRY_REDUCTION_RATIO.berrybronze * 100);
+const BERRY_SILVER_PCT = Math.round(DAYCARE_BERRY_REDUCTION_RATIO.berrysilver * 100);
+const BERRY_GOLD_PCT = Math.round(DAYCARE_BERRY_REDUCTION_RATIO.berrygold * 100);
+const DESTINY_KNOT_DROP_PCT = Math.round(DESTINY_KNOT_MISSION_DROP_CHANCE * 100);
+const DAILY_CHEST_VIGOR_PCT = Math.round(DAILY_CHEST_RARE_VIGORCANDY_CHANCE * 100);
+const DAY_PHASE_HOURS = DAY_CYCLE_TOTAL_HOURS / 4;
 
 export const libraryContent = {
   gimnasios: `
@@ -10,7 +42,8 @@ export const libraryContent = {
 
     <h3>Recompensas por Revancha</h3>
     <ul>
-      <li><strong>Revanchas diarias con BC:</strong> Dificultad Fácil (105 BC), Normal (210 BC + 3% MT) y Difícil (315 BC + 5% MT).</li>
+      <li><strong>Revanchas diarias con BC:</strong> Otorgan <strong>150 BC</strong> (250 BC en Ciudad Verde) más objetos especiales.</li>
+      <li><strong>Primera victoria NPC/Gym:</strong> Otorga <code>nivel × ${BATTLE_COINS_PER_LEVEL_FACTOR} BC</code> (mínimo 1 BC), ajustado por tu clase y eventos activos.</li>
       <li><strong>Revanchas normales:</strong> Podés volver a pelear para entrenar sin recibir Battle Coins adicionales.</li>
       <li>Los Entrenadores (clase) reciben un +30% de Battle Coins en victorias de Gimnasio con recompensa.</li>
     </ul>
@@ -85,9 +118,10 @@ export const libraryContent = {
     <div class="class-info-box">
       <h3>Criador</h3>
       <ul>
-        <li>Los hijos heredan 4 IVs de los padres.</li>
-        <li>Los pasos para eclosionar se reducen un 25%.</li>
-        <li>Escáner: Permite gestionar genética detallada.</li>
+        <li>-25% en costos de Guardería y 15% de conservar objetos de crianza equipados (Nv. 5+).</li>
+        <li>25% menos pasos para eclosionar huevos y 15% de recuperar vigor tras eclosionar.</li>
+        <li>Escáner de Huevos diario (Nv. 10+) para revelar IVs y grado antes de recoger.</li>
+        <li>Penalización: -10% EXP en todos los combates y sin acceso al Mercado Negro.</li>
       </ul>
     </div>
   `,
@@ -96,40 +130,44 @@ export const libraryContent = {
     <h1>Sistema de Crianza (MMO)</h1>
     <p>La crianza se realiza en la Guardería con una <strong>incubadora dedicada</strong>: los huevos no ocupan slots de tu equipo de combate.</p>
 
-    <h3>Genética Realista</h3>
+    <h3>Genética Realista y Lazo Destino</h3>
     <ul>
-      <li><strong>Por cada IV:</strong> 25% hereda del Padre, 25% de la Madre, 35% promedio entre ambos y 15% gen recesivo aleatorio (0–31).</li>
-      <li><strong>Mutación simétrica:</strong> 70% exacto, 15% deriva -1..-2, 15% deriva +1..+2.</li>
-      <li><strong>Brazales Recios (consumibles):</strong> Bloquean el 100% del IV elegido sin deriva. No existe Lazo Destino.</li>
-      <li><strong>Piedra Eterna (consumible):</strong> Garantiza la naturaleza del portador.</li>
-      <li><strong>Clase Criador:</strong> 25% menos costo de crianza, 15% de preservar objetos equipados y 25% menos pasos de eclosión.</li>
+      <li><strong>Sin objeto IV:</strong> 25% hereda del Padre, 25% de la Madre, 35% promedio entre ambos y 15% salto recesivo aleatorio (0–31). Mutación: 70% exacto, 15% -1..-2, 15% +1..+2.</li>
+      <li><strong>Lazo Destino (consumible, ${ITEMS_BY_ID.destinyknot.warPrice} War Coins / ${DESTINY_KNOT_DROP_PCT}% drop misiones Nv. 25+):</strong> Estabilizador Genético. Elimina el salto recesivo y la deriva negativa en todos los IVs no fijados (30% Padre A, 30% Padre B, 40% promedio; 85% exacto, 15% +1..+2).</li>
+      <li><strong>Brazales Recios (consumibles, ${ITEMS_BY_ID.powerweight.warPrice} War Coins):</strong> Fijan el 100% del IV elegido sin deriva.</li>
+      <li><strong>Piedra Eterna (consumible, ${ITEMS_BY_ID.everstone.warPrice} War Coins):</strong> Garantiza la naturaleza del portador.</li>
+      <li><strong>Bayas de Guardería (exclusivas de misiones):</strong> Acortan el ciclo actual (${BERRY_BRONZE_PCT}% Bronce / ${BERRY_SILVER_PCT}% Plata / ${BERRY_GOLD_PCT}% Oro, máximo 1 uso por ciclo y tope 50%).</li>
+      <li><strong>Chapas (Entrenamiento Extremo):</strong> Chapa Plateada (+${BOTTLE_CAP_IV_BONUS} IV) y Dorada (+${GOLD_BOTTLE_CAP_IV_BONUS} IV) solo suman a IVs efectivos y <strong>no se heredan</strong>.</li>
+      <li><strong>Costos:</strong> Tarifa normal (1.0x) para todas las clases; Criador paga -25% y tiene 15% de conservar objetos (Nv. 5+).</li>
     </ul>
 
     <h3>Vigor y Retiro</h3>
     <ul>
       <li><strong>Pokémon salvajes:</strong> 6 puntos de Vigor inicial.</li>
       <li><strong>Crías:</strong> 3 puntos de Vigor inicial.</li>
-      <li>Al llegar a 0 de Vigor el Pokémon se retira definitivamente de la crianza.</li>
+      <li>Al llegar a 0 de Vigor el Pokémon se retira de la crianza (Caramelo de Vigor restaura +1; Restaurador de Vigor es exclusivo de Eventos/Liga).</li>
     </ul>
 
     <h3>Almacén, Fósiles y Planear</h3>
-    <p>Usá las pestañas de Almacén, Fósiles y Planear dentro de la Guardería para organizar tus huevos, revivir fósiles y previsualizar compatibilidades y movimientos huevo.</p>
+    <p>Usá las pestañas de Almacén (tope 30 huevos, descartables sin escanear), Fósiles y Planear dentro de la Guardería para organizar tus huevos y previsualizar compatibilidades.</p>
   `,
 
   misiones: `
-    <h1>Misiones Diarias</h1>
-    <p>Los NPCs de la Guardería te asignarán misiones diariamente.</p>
+    <h1>Misiones Diarias y Login</h1>
+    <p>Completá tus 3 misiones diarias y reclamá el cofre diario para progresar en todas las monedas.</p>
     <ul>
-      <li>Se reinician cada 24 horas.</li>
-      <li>Misiones de captura, derrota o entrega de objetos.</li>
+      <li><strong>Re-sorteos:</strong> ${FREE_REROLLS_PER_DAY} gratis por día (máximo ${MAX_DAILY_REROLLS}, costo ₽${PAID_REROLL_COST_MONEY.toLocaleString()}).</li>
+      <li><strong>Cofre Diario:</strong> ₽${DAILY_CHEST_REWARD_MONEY.toLocaleString()} + ${DAILY_CHEST_REWARD_BC} BC + objeto de crianza (${DAILY_CHEST_VIGOR_PCT}% de Caramelo de Vigor).</li>
+      <li><strong>Login Día 7:</strong> Elegí entre Parche de Naturaleza, Píldora de Habilidad, Caramelo de Vigor o Chapa Plateada (+${BOTTLE_CAP_IV_BONUS} IV no heredable).</li>
+      <li><strong>Misiones de Guardería:</strong> Otorgan Bayas de Guardería exclusivas, objetos de crianza y ${DESTINY_KNOT_DROP_PCT}% de Lazo Destino (Nv. 25+).</li>
     </ul>
   `,
 
   encuentros: `
-    <h1>Encuentros y Ciclos</h1>
-    <p>El mundo de Poké Vicio es dinámico. Las especies cambian según el Ciclo Horario.</p>
+    <h1>Encuentros, Ciclos y Pesca</h1>
+    <p>El mundo de Poké Vicio es dinámico. Las especies cambian según el Ciclo Horario y el clima.</p>
 
-    <h3>Ciclo de 4 Horas</h3>
+    <h3>Ciclo Horario (${DAY_PHASE_HOURS} horas reales por fase)</h3>
     <ul>
       <li>Amanecer (04:00 - 08:00)</li>
       <li>Día (08:00 - 16:00)</li>
@@ -137,8 +175,8 @@ export const libraryContent = {
       <li>Noche (20:00 - 04:00)</li>
     </ul>
     
-    <h3>Pesca</h3>
-    <p>Si tenés una caña, podés pescar en el agua mediante un minijuego de ritmo.</p>
+    <h3>Cañas Permanentes y Monturas</h3>
+    <p>Las cañas (Vieja, Buena y Super) son <strong>permanentes</strong> y se equipan en un slot rápido separado del transporte terrestre (A pie / Bici). Los encuentros salvajes otorgan EXP, capturas y EVs, pero <strong>0 ₽</strong>.</p>
   `,
 
   shinys: `
@@ -147,9 +185,9 @@ export const libraryContent = {
 
     <h3>Probabilidades</h3>
     <ul>
-      <li>Tasa Base: 1 en 3,000 encuentros.</li>
-      <li>Bono de Fin de Semana/Dominancia: +30% probabilidad.</li>
-      <li>Racha (Cazabichos): Puede aumentar hasta un x4.0.</li>
+      <li><strong>Bono de Dominancia:</strong> +${DOMINANCE_SHINY_PCT}% probabilidad en rutas dominadas por tu facción.</li>
+      <li><strong>Método Masuda (Crianza):</strong> x1.5 probabilidad con padres de distinto entrenador original o región.</li>
+      <li><strong>Racha (Cazabichos):</strong> Aumenta progresivamente con capturas consecutivas.</li>
     </ul>
   `,
 
@@ -159,6 +197,7 @@ export const libraryContent = {
     <ul>
       <li><strong>STAB:</strong> Movimientos del mismo tipo pegan un 50% más fuerte.</li>
       <li><strong>Críticos:</strong> Según el nivel de ratio de golpe crítico del movimiento, habilidad y objeto (sin fórmula de velocidad de Gen 1).</li>
+      <li><strong>Recompensas:</strong> Los Pokémon salvajes dan <strong>0 ₽</strong>; entrenadores NPC y gimnasios otorgan ₽ y <code>nivel × ${BATTLE_COINS_PER_LEVEL_FACTOR} BC</code>.</li>
       <li><strong>Habilidades, Climas, Terrenos y Hazards:</strong> Resueltos con paridad Showdown Gen 9.</li>
     </ul>
   `,
@@ -170,12 +209,23 @@ export const libraryContent = {
     <h3>Fases: Disputa y Dominancia</h3>
     <ul>
       <li><strong>Disputa:</strong> Capturas, victorias y defensores suman puntos para tu facción.</li>
-      <li><strong>Dominancia:</strong> La facción ganadora recibe <strong>+20% EXP</strong>, <strong>+20% Dinero</strong>, <strong>+30% Shiny</strong> y piso de IV 15 en rutas dominadas.</li>
-      <li><strong>Defensores y War Coins:</strong> Podés asignar 1/2/3 defensores (según puntos 75/225/450) y ganar +10 War Coins por victoria (tope 100/semana).</li>
+      <li><strong>Dominancia:</strong> La facción ganadora recibe <strong>+${DOMINANCE_EXP_PCT}% EXP</strong>, <strong>+${DOMINANCE_SHINY_PCT}% Shiny</strong> y <strong>+1 IV</strong> en rutas dominadas (sin bono de dinero).</li>
+      <li><strong>Defensores y War Coins:</strong> Podés asignar hasta 3 defensores por ruta (${FACTION_DEFENDER_ENCOUNTER_PCT}% de encuentro rival). Tope diario: <strong>${DAILY_COIN_CAP} War Coins</strong>; +${WAR_COINS_PER_DEFENSE_WIN} por defensa ganada (tope ${MAX_WEEKLY_DEFENSE_WAR_COINS}/sem); bono de facción ganadora: +${FACTION_VICTORY_BONUS_COINS} War Coins.</li>
     </ul>
 
     <h3>Guardianes de Ruta</h3>
     <p>Pokémon Alfa que otorgan grandes recompensas y puntos de guerra al ser derrotados.</p>
+  `,
+
+  economia: `
+    <h1>Economía y las 3 Monedas</h1>
+    <p>Cada moneda tiene un rol exclusivo para mantener el equilibrio del servidor:</p>
+    <ul>
+      <li><strong>₽ (Pokédólares):</strong> Curación, Pokéballs y supervivencia. Se obtienen en combates NPC/Gym, misiones, login y Mercado Negro (Rocket). <strong>Los salvajes dan 0 ₽.</strong></li>
+      <li><strong>BC (Battle Coins):</strong> Progresión de combate — Subida de PP (<strong>${ITEMS_BY_ID.ppup.bcPrice} BC</strong>), Máximo PP (<strong>${ITEMS_BY_ID.ppmax.bcPrice} BC</strong>), Parche de Naturaleza, Píldora de Habilidad y Caramelo Raro. Se obtienen en NPC/Gym (<code>nivel × ${BATTLE_COINS_PER_LEVEL_FACTOR} BC</code>), PvP (<strong>${PVP_WIN_BATTLE_COINS}</strong> victoria / <strong>${PVP_LOSS_BATTLE_COINS}</strong> derrota), revanchas de Gym, misiones y torneos.</li>
+      <li><strong>War Coins (moneda más escasa):</strong> Genética y control de rutas — Piedra Eterna (${ITEMS_BY_ID.everstone.warPrice}), Brazales Recios (${ITEMS_BY_ID.powerweight.warPrice}), Lazo Destino (${ITEMS_BY_ID.destinyknot.warPrice}) e Inciensos.</li>
+      <li><strong>Exclusivos sin tienda:</strong> Caramelo de Vigor, Restaurador de Vigor (eventos/liga), Chapa Plateada (+${BOTTLE_CAP_IV_BONUS} IV no heredable), Chapa Dorada (+${GOLD_BOTTLE_CAP_IV_BONUS} IV no heredable, eventos/torneos) y Bayas de Guardería.</li>
+    </ul>
   `,
 
   mercado: `
@@ -191,6 +241,7 @@ export const libraryContent = {
     <h1>Arena PvP Ranked y Espectador</h1>
     <p>Competí en batallas en vivo 1v1 con sistema ELO, temporadas y premios exclusivos.</p>
     <ul>
+      <li><strong>Recompensas por partida Ranked:</strong> <strong>${PVP_WIN_BATTLE_COINS} BC</strong> por victoria y <strong>${PVP_LOSS_BATTLE_COINS} BC</strong> por derrota.</li>
       <li>Mínimo 5 combates ranked en la temporada para acceder a las recompensas finales.</li>
       <li>Tu equipo de defensa pasiva se actualiza con tu ELO actual y se valida contra las reglas de la temporada.</li>
     </ul>
@@ -324,7 +375,7 @@ export const libraryContent = {
 
   arqueologia: `
     <h1>Arqueología y Fósiles</h1>
-    <p>El subsuelo de Kanto oculta secretos del pasado Pokémon. En las zonas con montañas (5% de chance) o cuevas (10% de chance), verás aparecer el indicador de **Arqueología ⛏️**. Al interactuar, podrás jugar al minijuego de excavación para desenterrar fósiles, piedras evolutivas y valiosas gemas o minerales.</p>
+    <p>El subsuelo de Kanto oculta secretos del pasado Pokémon. En las zonas con montañas (5% de chance) o cuevas (10% de chance), verás aparecer el indicador de <strong>Arqueología ⛏️</strong>. Al interactuar, podrás jugar al minijuego de excavación para desenterrar fósiles, piedras evolutivas y valiosas gemas o minerales.</p>
 
     <h3>Probabilidad de Recompensas</h3>
     <p>Al limpiar con éxito las rocas en el minijuego de arqueología, se determina tu botín bajo la siguiente distribución:</p>
@@ -399,7 +450,7 @@ export const libraryContent = {
 
     <h3>4. Nutrición Instantánea: Vitaminas, Plumas y Mochis 🍡</h3>
     <ul>
-      <li>💊 <strong>Vitaminas (+10 EVs):</strong> Más PS, Proteína, Hierro, Calcio, Éter y Carburante otorgan +10 EVs en su estadística respectiva de forma inmediata.</li>
+      <li>💊 <strong>Vitaminas (+10 EVs):</strong> Más PS, Proteína, Hierro, Calcio, Zinc y Carburante otorgan +10 EVs en su estadística respectiva de forma inmediata.</li>
       <li>🪶 <strong>Plumas (+1 EV):</strong> Pluma Ímpetu, Músculo, Aguante, Intelecto, Mente y Vitalidad otorgan +1 EV para ajustes de máxima precisión.</li>
       <li>🍡 <strong>Mochis de Gen 9 (+10 EVs):</strong> Deliciosos dulces de la comarca de Norfeo (<em>Mochi Vitalidad, Mochi Músculo, Mochi Aguante, Mochi Intelecto, Mochi Mente, Mochi Ímpetu</em>).</li>
       <li>✨ <strong>Mochi Reinicio (Fresh-Start Mochi):</strong> Objeto legendario exclusivo que <strong>restablece todos los EVs a 0</strong> de una sola vez, permitiéndote reentrenar a tu Pokémon desde cero sin alterar sus IVs ni su nivel.</li>
@@ -432,6 +483,7 @@ export const libraryCategories = [
   { id: 'shinys', icon: '✨', label: 'Shinys' },
   { id: 'combate', icon: '⚔️', label: 'Combate' },
   { id: 'guerra', icon: '🛡️', label: 'Guerra' },
+  { id: 'economia', icon: '💰', label: 'Economía y Tiendas' },
   { id: 'mercado', icon: '🏪', label: 'Mercado / GTS' },
   { id: 'pvp', icon: '🥊', label: 'PvP / Arena' },
   { id: 'social', icon: '🤝', label: 'Social / Trade' },

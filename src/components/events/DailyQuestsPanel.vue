@@ -4,6 +4,7 @@ import { computed, onMounted } from 'vue';
 
 import PVIcon from '@/components/common/PVIcon.vue';
 import {
+  DAILY_CHEST_RARE_VIGORCANDY_CHANCE,
   DAILY_CHEST_REWARD_BC,
   DAILY_CHEST_REWARD_MONEY,
   MAX_DAILY_REROLLS
@@ -144,7 +145,8 @@ onMounted(() => {
           <div class="chest-title">COFRE DIARIO ({{ claimedCount }} / 3)</div>
           <div class="chest-sub">
             ₽{{ DAILY_CHEST_REWARD_MONEY.toLocaleString() }} + {{ DAILY_CHEST_REWARD_BC }} BC + 1x
-            Piedra Eterna u Objeto Recio aleatorio
+            Piedra Eterna/Objeto Recio ({{ Math.round(DAILY_CHEST_RARE_VIGORCANDY_CHANCE * 100) }}%
+            Caramelo de Vigor)
           </div>
         </div>
       </div>

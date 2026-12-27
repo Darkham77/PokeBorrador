@@ -564,8 +564,42 @@ export const RANDOM_STRING_SUBSTRING_START = 2;
 /** Substring end index for extracting 9-character random token slice. */
 export const RANDOM_STRING_SUBSTRING_END = 11;
 
-/** Bug Catcher (Cazabichos) streak shiny boost multiplier step (+5% per streak, cap 1.50x at streak 10). */
-export const CAZABICHOS_STREAK_SHINY_STEP = 0.05;
+/** Bug Catcher (Cazabichos) capture streak max cap (single source of truth). */
+export const CAZABICHOS_MAX_STREAK = 10 as const;
+
+/** Bug Catcher (Cazabichos) IV floor gained per streak step (capped at 10). */
+export const CAZABICHOS_IV_FLOOR_PER_STREAK = 1 as const;
+
+/** Bug Catcher (Cazabichos) maximum guaranteed IV floor from streak. */
+export const CAZABICHOS_MAX_IV_FLOOR = 10 as const;
+
+/** Bug Catcher (Cazabichos) streak shiny boost multiplier step (+2% per streak, cap 1.20x at streak 10, Bug-type wild only). */
+export const CAZABICHOS_STREAK_SHINY_STEP = 0.02 as const;
+
+/** Canonical runtime unlock level gates for player class abilities (aligned with PLAYER_CLASSES.bonusLevels). */
+export const CLASS_BONUS_MIN_LEVEL = Object.freeze({
+  rocket: Object.freeze({
+    blackMarket: 10,
+    extortion: 15,
+    policeSteal: 20
+  }),
+  cazabichos: Object.freeze({
+    fieldKit: 10,
+    aroma: 15,
+    masterNet: 20
+  }),
+  entrenador: Object.freeze({
+    reputation: 10,
+    officialRoute: 15,
+    doubleRival: 20
+  }),
+  criador: Object.freeze({
+    preserveItem: 5,
+    vigorRecovery: 5,
+    predictNature: 5,
+    eggScanner: 10
+  })
+} as const);
 
 /** Sentinel accuracy value used by Pokémon Showdown for moves that cannot miss (e.g. Aerial Ace). */
 export const ACCURACY_INFINITE_SENTINEL = 1000;

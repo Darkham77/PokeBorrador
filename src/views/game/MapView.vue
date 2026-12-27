@@ -61,6 +61,7 @@ const navigateToMap = async (loc: MapLocation | MapRouteId): Promise<void> => {
     targetRouteId: id,
     targetMap,
     playerClass: gameStore.state.playerClass,
+    classLevel: gameStore.state.classLevel ?? 1,
     isConfirmModalOpen: modalStore.isOpen('Confirm'),
     nowMs: now,
     extortedRouteTimestamp: classData.extortedRouteTimestamp,

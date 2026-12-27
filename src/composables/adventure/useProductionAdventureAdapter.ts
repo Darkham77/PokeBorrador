@@ -109,6 +109,7 @@ export function useProductionAdventureAdapter(): AdventurePlayerPort {
       targetRouteId: routeId,
       targetMap,
       playerClass: gameStore.state.playerClass,
+      classLevel: gameStore.state.classLevel ?? 1,
       isConfirmModalOpen: modalStore.isOpen('Confirm'),
       nowMs: now,
       extortedRouteTimestamp: classData.extortedRouteTimestamp,
@@ -126,7 +127,7 @@ export function useProductionAdventureAdapter(): AdventurePlayerPort {
         return;
       case 'confirm_rocket_extortion':
         modalStore.open('Confirm', {
-          title: '🏴‍☠️ RUTA DE EXTORSISÓN',
+          title: '🏴‍☠️ RUTA DE EXTORSIÓN',
           message: getExtortionConfirmMessage(decision.mapName),
           confirmText: 'EXTORSIONAR',
           cancelText: 'IGNORAR',

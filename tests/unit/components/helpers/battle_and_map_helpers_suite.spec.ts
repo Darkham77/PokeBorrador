@@ -542,6 +542,7 @@ describe('Battle & Map Helpers Domain Suite', () => {
       it('returns entrenador cooldown tag when on cooldown', () => {
         const action = resolveClassRouteAction({
           playerClass: 'entrenador',
+          classLevel: 15,
           isOfficialActive: false,
           isOfficialCooldown: true,
           cooldownText: '12m',
@@ -555,6 +556,7 @@ describe('Battle & Map Helpers Domain Suite', () => {
       it('returns entrenador button when available and not active', () => {
         const action = resolveClassRouteAction({
           playerClass: 'entrenador',
+          classLevel: 15,
           isOfficialActive: false,
           isOfficialCooldown: false,
           cooldownText: '',
@@ -568,6 +570,7 @@ describe('Battle & Map Helpers Domain Suite', () => {
       it('returns rocket cooldown tag when other route is extorted today', () => {
         const action = resolveClassRouteAction({
           playerClass: 'rocket',
+          classLevel: 15,
           isOfficialActive: false,
           isOfficialCooldown: false,
           cooldownText: '',
@@ -581,6 +584,7 @@ describe('Battle & Map Helpers Domain Suite', () => {
       it('returns rocket button when can extort', () => {
         const action = resolveClassRouteAction({
           playerClass: 'rocket',
+          classLevel: 15,
           isOfficialActive: false,
           isOfficialCooldown: false,
           cooldownText: '',

@@ -1,4 +1,5 @@
 import type { MapRouteId } from '@/data/world/map-assets';
+import { CLASS_BONUS_MIN_LEVEL } from '@/logic/constants/gameplay';
 import { isMapExtortable } from '@/logic/map/mapCardHelper';
 import type { MapLocation } from '@/types/pokemon/encounters';
 import type { PlayerClassId } from '@/types/system/game';
@@ -11,6 +12,7 @@ export interface MapNavigationGuardInput {
   readonly targetRouteId: MapRouteId;
   readonly targetMap: MapLocation | undefined;
   readonly playerClass: PlayerClassId | null | undefined;
+  readonly classLevel?: number | null;
   readonly isConfirmModalOpen: boolean;
   readonly nowMs: number;
   readonly extortedRouteTimestamp?: string | number | null;
@@ -57,7 +59,13 @@ export function evaluateMapNavigation(input: MapNavigationGuardInput): MapNaviga
 
   const mapName = targetMap?.name ?? targetRouteId;
 
-  if (playerClass === 'rocket' && isMapExtortable(targetMap)) {
+  const classLevel = input.classLevel ?? 1;
+
+  if (
+    playerClass === 'rocket' &&
+    classLevel >= CLASS_BONUS_MIN_LEVEL.rocket.extortion &&
+    isMapExtortable(targetMap)
+  ) {
     const extTs = Number(input.extortedRouteTimestamp || 0);
     const isExpired = !extTs || nowMs - extTs > ROCKET_EXTORTION_COOLDOWN_MS;
     if (isExpired) {
@@ -65,7 +73,11 @@ export function evaluateMapNavigation(input: MapNavigationGuardInput): MapNaviga
     }
   }
 
-  if (playerClass === 'entrenador' && isMapExtortable(targetMap)) {
+  if (
+    playerClass === 'entrenador' &&
+    classLevel >= CLASS_BONUS_MIN_LEVEL.entrenador.officialRoute &&
+    isMapExtortable(targetMap)
+  ) {
     const offTs = Number(input.officialRouteTimestamp || 0);
     const isCooldownExpired = !offTs || nowMs - offTs > OFFICIAL_ROUTE_COOLDOWN_MS;
     if (isCooldownExpired) {

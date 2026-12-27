@@ -12,7 +12,7 @@ export interface HealButtonState {
 
 export function resolveClassSurcharge(playerClass: string | null | undefined): string | null {
   if (playerClass === 'rocket') {
-    return 'Recargo: Miembro del Equipo Rocket (2x)';
+    return 'Recargo: Miembro del Equipo Rocket (según nivel y tier)';
   }
   return null;
 }

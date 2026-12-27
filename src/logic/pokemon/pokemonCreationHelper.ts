@@ -37,18 +37,9 @@ function clampProvidedIv(val: number): number {
 
 export function computeCreationIVs(
   options: PokemonCreationOptions,
-  piniaActive: ReturnType<typeof getActivePinia>
+  _piniaActive: ReturnType<typeof getActivePinia>
 ): PokemonIVs {
-  let ivFloor = options.ivFloor || 0;
-  if (piniaActive?.state?.value?.playerClass) {
-    const classState = piniaActive.state.value.playerClass as {
-      playerClass?: string;
-      classData?: { captureStreak?: number };
-    };
-    if (classState.playerClass === 'cazabichos') {
-      ivFloor = Math.max(ivFloor, classState.classData?.captureStreak || 0);
-    }
-  }
+  const ivFloor = options.ivFloor || 0;
 
   const isGuardian = Boolean(options.isGuardian);
   const rand = (): number => generateIvPure(Math.random, ivFloor, isGuardian, isGuardian);

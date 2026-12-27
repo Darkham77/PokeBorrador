@@ -2,6 +2,7 @@ import { getActivePinia } from 'pinia';
 
 import { getItemById, type ItemId } from '@/data/inventory/items';
 import type { MapRouteId } from '@/data/world/map-assets';
+import { CLASS_BONUS_MIN_LEVEL } from '@/logic/constants/gameplay';
 import { BUFF_DURATION_30_MIN_SEC } from '@/logic/constants/items';
 import { incrementRecordKey } from '@/logic/utils/mapUtils';
 import { useQuestsStore } from '@/stores/quests';
@@ -65,7 +66,7 @@ function calculateSingleCombatantEarnings(
   isGymRematch: boolean
 ): { money: number; coins: number; exp: number } {
   let money = calculateMoneyGain(e, {
-    bcMult: ctx.classStore.getModifier('bcMult', { isGym: active.isGym }),
+    bcMult: 1,
     totalMoneyMult: warMods.moneyMult + ((ctx.eventStore.globalMultipliers?.money || 1) - 1),
     isTrainer: active.isTrainer,
     isGym: active.isGym
@@ -98,6 +99,7 @@ function applyClassRouteBonuses(
 
   if (
     ctx.gs.state.playerClass === 'rocket' &&
+    (ctx.gs.state.classLevel ?? 1) >= CLASS_BONUS_MIN_LEVEL.rocket.extortion &&
     ctx.gs.state.classData?.extortedRouteId === locationId
   ) {
     const extTimestamp = Number(ctx.gs.state.classData?.extortedRouteTimestamp || 0);
@@ -114,6 +116,7 @@ function applyClassRouteBonuses(
 
   if (
     ctx.gs.state.playerClass === 'entrenador' &&
+    (ctx.gs.state.classLevel ?? 1) >= CLASS_BONUS_MIN_LEVEL.entrenador.officialRoute &&
     ctx.gs.state.classData?.officialRouteId === locationId
   ) {
     const offTimestamp = Number(ctx.gs.state.classData?.officialRouteTimestamp || 0);

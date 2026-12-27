@@ -194,13 +194,12 @@ describe('Class Missions Lifecycle Integration (All 4 Classes)', () => {
 
     await classStore.collectMission();
 
-    // Everstone awarded
-    expect(gameStore.state.inventory?.everstone).toBe(1);
-    // Vigor consumed (5 points for 6h)
-    expect(squirtle.vigor).toBe(25);
-    // Total IVs increased by 1 point
+    // Option A daycare berry awarded (zero free IVs, no vigor drained)
+    expect(gameStore.state.inventory?.berrybronze).toBe(1);
+    expect(squirtle.vigor).toBe(30);
+    // Total IVs unchanged (no random free IV increments)
     const totalIvs = Object.values(squirtle.ivs).reduce((a, b) => a + b, 0);
-    expect(totalIvs).toBe(61);
+    expect(totalIvs).toBe(60);
 
     // Verify Criador 25% hatch step reduction in breedingStore
     gameStore.state.eggs = [

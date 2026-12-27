@@ -17,7 +17,7 @@ import { useWarStore } from '@/stores/war';
 import type { EncounterState, EncounterOptions } from '@/types/pokemon/encounters';
 
 const CLASS_LEVEL_RIVAL_BOOST_MIN_LEVEL = 20;
-const FACTION_DEFENDER_ENCOUNTER_PCT = 5.0;
+export const FACTION_DEFENDER_ENCOUNTER_PCT = 5.0;
 const DEBUG_FORCED_GUARDIAN_PCT = 80.0;
 const ROCKET_MAX_CRIMINALITY = 100;
 const ALL_HARD_GYMS_RIVAL_MULTIPLIER = 2 as const;

@@ -325,7 +325,7 @@ function buildBreedingRoadmap(ctx: BreedingRoadmapContext): BreedingRoadmapStep[
     title: `Generar huevo (₽${formatCurrency(breedingCost)})`,
     detail:
       playerClass === 'criador'
-        ? 'Como Criador pagás -25% y tenés 15% de conservar cada objeto equipado.'
+        ? 'Como Criador pagás -25% y desde Nv. 5 tenés 15% de conservar cada objeto equipado.'
         : 'Confirmá la cruza en Guardería. Ambos padres pierden 1 punto de Vigor (se retiran en 0).',
     done: Boolean(parentA && parentB && money >= breedingCost)
   });

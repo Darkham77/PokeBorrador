@@ -1067,7 +1067,7 @@
       "showInNormalShop": false,
       "showInBCShop": false,
       "showInWarShop": false,
-      "desc": "Equipable. Usada para el Entrenamiento Extremo. Maximiza una característica a 31 IVs.",
+      "desc": "Usable (Entrenamiento Extremo): suma +1 IV efectivo a un stat elegido (tope 31). No modifica los IVs naturales ni se hereda en la guardería.",
       "isCanon": true
     },
     {
@@ -1880,7 +1880,7 @@
       "showInNormalShop": false,
       "showInBCShop": false,
       "showInWarShop": false,
-      "desc": "Equipable. Usada para el Entrenamiento Extremo. Maximiza todas las características a 31 IVs.",
+      "desc": "Usable (Entrenamiento Extremo): suma +3 IV efectivos a un stat elegido (tope 31). No modifica los IVs naturales ni se hereda en la guardería. Exclusiva de eventos y torneos.",
       "isCanon": true
     },
     {

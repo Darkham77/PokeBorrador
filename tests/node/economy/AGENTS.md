@@ -14,6 +14,7 @@ Core Economy & Game Balance Team.
 ## Key Files
 
 - [`economy_balance_shield.test.ts`](./economy_balance_shield.test.ts): Automated invariant suite enforcing the 3-currency law, no-shop exclusives, wild `0 ₽` rule, BC NPC-vs-PvP ratio, War Coin caps, Hyper Training non-inheritability, Day 7 choice balance, and dual DB parity.
+- [`ui_text_truth_shield.test.ts`](./ui_text_truth_shield.test.ts): Anti-drift guard verifying that the in-game Library, item descriptions, player class copy, and key modals reflect live SSoT constants with zero stale mechanics.
 
 ## Work Guidance
 

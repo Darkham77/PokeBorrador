@@ -6,6 +6,7 @@ import { computed, ref, watch } from 'vue';
 import { useCombatantStatus } from '@/composables/battle/useCombatantStatus';
 import { getStatBreakdown } from '@/logic/battle/battleEngine';
 import { supabase } from '@/logic/db/supabase';
+import { getCazabichosStreakMultipliers } from '@/logic/player/classDeploymentEngine';
 import {
   calculateTotalIVs,
   isStatIdExceptHP,
@@ -71,6 +72,31 @@ const isTrainerOrGymOrPvP = computed(() => {
   return battleStore.uiConfig
     ? !battleStore.uiConfig.isWild
     : Boolean(battleStore.state?.isTrainer || battleStore.state?.isGym || battleStore.state?.isPvP);
+});
+
+const cazabichosStreak = computed(() => {
+  if (!props.isPlayer || isTrainerOrGymOrPvP.value) return 0;
+  if (gameStore.state.playerClass !== 'cazabichos') return 0;
+  return Math.max(0, gameStore.state.classData?.captureStreak || 0);
+});
+
+const isEnemyWildBug = computed(() => {
+  const enemy = battleStore.state?.enemy;
+  if (!enemy) return false;
+  return enemy.type === 'bug' || enemy.type2 === 'bug';
+});
+
+const PERCENT_FACTOR = 100 as const;
+
+const cazabichosStreakBonuses = computed(() => {
+  if (cazabichosStreak.value <= 0) return null;
+  const mults = getCazabichosStreakMultipliers(cazabichosStreak.value, isEnemyWildBug.value);
+  return {
+    streak: cazabichosStreak.value,
+    ivFloor: mults.ivFloor,
+    shinyPct: Math.round((mults.shinyMult - 1) * PERCENT_FACTOR),
+    isBugTarget: isEnemyWildBug.value
+  };
 });
 
 const cardRef = ref<HTMLElement | null>(null);
@@ -210,6 +236,18 @@ const teamBallsStatus = computed(() => {
         :is-scrambled="isScrambled"
         :pokemon-uid="p.uid"
       />
+
+      <div
+        v-if="cazabichosStreakBonuses"
+        class="cazabichos-streak-badge"
+        :title="`Racha Cazabichos x${cazabichosStreakBonuses.streak}: +${cazabichosStreakBonuses.ivFloor} IV mínimo${cazabichosStreakBonuses.isBugTarget ? ` y +${cazabichosStreakBonuses.shinyPct}% Shiny (Bicho)` : ' (Shiny solo en tipo Bicho)'}`"
+      >
+        <span class="streak-main">⚡ Racha x{{ cazabichosStreakBonuses.streak }}</span>
+        <span class="streak-bonus">+{{ cazabichosStreakBonuses.ivFloor }} IV mín</span>
+        <span v-if="cazabichosStreakBonuses.isBugTarget" class="streak-shiny">
+          +{{ cazabichosStreakBonuses.shinyPct }}% Shiny
+        </span>
+      </div>
 
       <BattleInfoCardStatusContainer
         v-if="!isScrambled && unifiedStatuses.length > 0"

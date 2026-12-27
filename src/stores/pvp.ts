@@ -470,7 +470,7 @@ export const usePvPStore = defineStore('pvp', () => {
       return 0;
     }
 
-    // Reward Battle Coins only after server-authoritative RPC succeeds (15 win, 5 loss)
+    // Reward Battle Coins only after server-authoritative RPC succeeds
     const bcEarned = won ? PVP_WIN_BATTLE_COINS : PVP_LOSS_BATTLE_COINS;
     gameStore.state.battleCoins = (gameStore.state.battleCoins || 0) + bcEarned;
 

@@ -65,6 +65,7 @@ describe('Slice 3 - mapNavigationGuard shared pre-navigation rules', () => {
         targetRouteId: 'route1',
         targetMap: wildRoute,
         playerClass: 'rocket',
+        classLevel: 15,
         isConfirmModalOpen: false,
         nowMs: now,
         extortedRouteTimestamp: now - ROCKET_EXTORTION_COOLDOWN_MS - 1000
@@ -76,6 +77,7 @@ describe('Slice 3 - mapNavigationGuard shared pre-navigation rules', () => {
         targetRouteId: 'route1',
         targetMap: wildRoute,
         playerClass: 'rocket',
+        classLevel: 15,
         isConfirmModalOpen: false,
         nowMs: now,
         extortedRouteTimestamp: now - 1000
@@ -92,6 +94,7 @@ describe('Slice 3 - mapNavigationGuard shared pre-navigation rules', () => {
         targetRouteId: 'route1',
         targetMap: wildRoute,
         playerClass: 'entrenador',
+        classLevel: 15,
         isConfirmModalOpen: false,
         nowMs: now,
         officialRouteTimestamp: now - OFFICIAL_ROUTE_COOLDOWN_MS + 60_000
@@ -103,6 +106,7 @@ describe('Slice 3 - mapNavigationGuard shared pre-navigation rules', () => {
         targetRouteId: 'route1',
         targetMap: wildRoute,
         playerClass: 'entrenador',
+        classLevel: 15,
         isConfirmModalOpen: false,
         nowMs: now,
         officialRouteTimestamp: now - OFFICIAL_ROUTE_COOLDOWN_MS - 1000

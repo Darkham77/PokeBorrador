@@ -12,6 +12,7 @@ import { describe, it, test } from 'vite-plus/test';
 
 import { isItemId } from '../../../src/data/inventory/items.ts';
 import { CLASS_MISSIONS, type PlayerClassId } from '../../../src/data/player/playerClasses.ts';
+import { GYM_IDS } from '../../../src/data/world/gyms.ts';
 import {
   calculateQuickStealChance,
   calculateBugSymmetryBonus,
@@ -79,11 +80,15 @@ describe('Player Progression Suite', () => {
       };
       assert.strictEqual(hasDoubleRivalChance(defeatedGyms, incompleteProgress), false);
 
-      const completedHardProgress = {
+      const partialHardProgress = {
         pewter: { hard: true },
         cerulean: { hard: true }
       };
-      assert.strictEqual(hasDoubleRivalChance(defeatedGyms, completedHardProgress), true);
+      assert.strictEqual(hasDoubleRivalChance(defeatedGyms, partialHardProgress, 20), false);
+
+      const completedHardProgress = Object.fromEntries(GYM_IDS.map((id) => [id, { hard: true }]));
+      assert.strictEqual(hasDoubleRivalChance([...GYM_IDS], completedHardProgress, 19), false);
+      assert.strictEqual(hasDoubleRivalChance([...GYM_IDS], completedHardProgress, 20), true);
     });
   });
 

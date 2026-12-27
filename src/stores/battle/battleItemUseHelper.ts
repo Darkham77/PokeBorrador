@@ -1,7 +1,13 @@
 import { requireItemId, type ItemId } from '@/data/inventory/items';
 import { handleItemUsage } from '@/logic/battle/battleItems';
 import { BATTLE_STATES, BATTLE_SUBSTATES } from '@/logic/battle/battleStateMachine';
+import {
+  CLASS_BONUS_MIN_LEVEL,
+  DEFAULT_POKEMON_BOX_COUNT,
+  POKEMON_BOX_SLOT_CAPACITY
+} from '@/logic/constants/gameplay';
 import { gameBus } from '@/logic/events/gameBus';
+import { cloneReactive } from '@/logic/utils/cloneUtils';
 import type { BattleSource, BattleSide } from '@/types/battle/battle';
 import type { BattleContext } from '@/types/battle/battleContext';
 import {
@@ -26,7 +32,9 @@ export interface ProcessUseItemInBattleOptions {
     state: {
       team: (Pokemon | null)[];
       box: (Pokemon | null)[];
+      boxCount?: number;
       playerClass?: string | null;
+      classLevel?: number;
       money: number;
       inventory: Inventory;
     };
@@ -62,36 +70,42 @@ function syncActiveBattlePlayer(
   }
 }
 
+const CAZABICHOS_MASTER_NET_DUPLICATE_CHANCE = 0.2;
+
 async function handleCazabichosDuplication(
   cap: Pokemon,
   options: ProcessUseItemInBattleOptions
 ): Promise<void> {
-  const t1 = String(cap.type || '').toLowerCase();
-  const t2 = String(cap.type2 || '').toLowerCase();
-  const isBug = t1 === 'bug' || t1 === 'bicho' || t2 === 'bug' || t2 === 'bicho';
+  if ((options.gs.state.classLevel ?? 1) < CLASS_BONUS_MIN_LEVEL.cazabichos.masterNet) return;
 
-  const CAZABICHOS_MASTER_NET_DUPLICATE_CHANCE = 0.2;
-  if (isBug && Math.random() < CAZABICHOS_MASTER_NET_DUPLICATE_CHANCE) {
-    const { makePokemon } = await import('@/logic/pokemon/pokemonFactory');
-    const clone = makePokemon(cap.id, cap.level || 5);
-    if (clone) {
-      clone.caught = true;
-      clone.nickname = cap.nickname;
-      options.gs.state.box.push(clone);
-      gameBus.emit('POKEMON_CAUGHT', {
-        speciesId: clone.id,
-        level: clone.level || 5,
-        types: [clone.type, ...(clone.type2 ? [clone.type2] : [])],
-        isShiny: Boolean(clone.isShiny)
-      });
-      options.addLog(
-        `¡Red Maestra duplicó la captura! Se envió una copia de ${clone.name} a la caja.`,
-        'log-success',
-        'player'
-      );
-      options.uiStore.notify(`¡Captura duplicada! Copia de ${clone.name} en la caja`, '🕸️');
-    }
+  const isBug = cap.type === 'bug' || cap.type2 === 'bug';
+
+  if (!isBug || Math.random() >= CAZABICHOS_MASTER_NET_DUPLICATE_CHANCE) return;
+
+  const maxCapacity =
+    (options.gs.state.boxCount ?? DEFAULT_POKEMON_BOX_COUNT) * POKEMON_BOX_SLOT_CAPACITY;
+  if (options.gs.state.box.length >= maxCapacity) {
+    options.uiStore.notify('¡No tenés espacio en la PC para la copia de Red Maestra!', '⚠️');
+    return;
   }
+
+  const clone = cloneReactive(cap);
+  clone.uid = `masternet_${Temporal.Now.instant().epochMilliseconds}_${crypto.randomUUID().slice(0, 8)}`;
+  clone.caught = true;
+  clone.nickname = cap.nickname;
+  options.gs.state.box.push(clone);
+  gameBus.emit('POKEMON_CAUGHT', {
+    speciesId: clone.id,
+    level: clone.level || 5,
+    types: [clone.type, ...(clone.type2 ? [clone.type2] : [])],
+    isShiny: Boolean(clone.isShiny)
+  });
+  options.addLog(
+    `¡Red Maestra duplicó la captura! Se envió una copia de ${clone.name} a la caja.`,
+    'log-success',
+    'player'
+  );
+  options.uiStore.notify(`¡Captura duplicada! Copia de ${clone.name} en la caja`, '🕸️');
 }
 
 interface BattleItemUsageResult {

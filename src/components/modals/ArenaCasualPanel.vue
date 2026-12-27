@@ -117,7 +117,7 @@ async function copyRoomCode(): Promise<void> {
               v-gsap-hover="'button'"
               class="rule-pill-btn"
               :class="{ active: selectedLevelRule === 'flat50' }"
-              @click="selectedLevelRule === 'flat50'"
+              @click="selectedLevelRule = 'flat50'"
             >
               <span class="pill-icon"><PVIcon name="scale" :size="16" /></span>
               <span>Nivel 50 Igualado</span>

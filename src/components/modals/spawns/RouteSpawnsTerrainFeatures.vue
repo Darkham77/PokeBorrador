@@ -10,6 +10,7 @@ import { computed } from 'vue';
 import PVIcon from '@/components/common/PVIcon.vue';
 import type { MapRouteId } from '@/data/world/map-assets';
 import { isMapExtortable } from '@/logic/map/mapCardHelper';
+import { useGameStore } from '@/stores/game';
 import type { MapLocation } from '@/types/pokemon/encounters';
 
 import {
@@ -70,11 +71,13 @@ const archaeologyFeature = computed(() =>
   )
 );
 
+const gameStore = useGameStore();
 const canExtort = computed(() => isMapExtortable(props.map));
 
 const classAction = computed(() =>
   resolveClassRouteAction({
     playerClass: props.playerClass,
+    classLevel: gameStore.state.classLevel ?? 1,
     isOfficialActive: props.isOfficialRouteActive,
     isOfficialCooldown: props.isOfficialRouteOnCooldown,
     cooldownText: props.cooldownRemainingText,

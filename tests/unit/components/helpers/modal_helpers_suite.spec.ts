@@ -67,7 +67,7 @@ describe('Modal & Card Helpers Domain Suite', () => {
   describe('healModalHelper', () => {
     describe('resolveClassSurcharge', () => {
       it('returns rocket surcharge message', () => {
-        expect(resolveClassSurcharge('rocket')).toContain('Equipo Rocket (2x)');
+        expect(resolveClassSurcharge('rocket')).toContain('Equipo Rocket (según nivel y tier)');
       });
 
       it('returns null for criador class (surcharge removed)', () => {

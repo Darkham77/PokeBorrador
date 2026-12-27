@@ -14,8 +14,11 @@ import { isPokemonSpeciesId, type PokemonSpeciesId } from '@/data/pokemon/pokede
 import { POKEMON_DB } from '@/data/pokemon/pokemonDB';
 import { FIRE_RED_MAPS } from '@/data/world/maps';
 import {
-  MAX_SINGLE_STAT_IV,
+  CAZABICHOS_IV_FLOOR_PER_STREAK,
+  CAZABICHOS_MAX_IV_FLOOR,
+  CAZABICHOS_MAX_STREAK,
   CAZABICHOS_STREAK_SHINY_STEP,
+  CLASS_BONUS_MIN_LEVEL,
   MAX_TOTAL_IVS_STAT_SUM
 } from '@/logic/constants/gameplay';
 import {
@@ -25,9 +28,8 @@ import {
   BUG_SHINY_DIVISORS_MAP
 } from '@/logic/player/classEngine';
 import { makePokemon } from '@/logic/pokemon/pokemonFactory';
-import { POKEMON_STAT_KEYS, type Pokemon, type PokemonStatKey } from '@/types/pokemon/pokemon';
+import type { Pokemon, PokemonStatKey } from '@/types/pokemon/pokemon';
 
-const CAZABICHOS_KIT_UNLOCK_LEVEL = 10;
 const CAZABICHOS_KIT_CAPTURES_THRESHOLD = 10;
 
 export type DeploymentCostType = 'money' | 'battleCoins' | 'sacrifice';
@@ -275,11 +277,11 @@ export function calculateCazabichosStreak(
     };
   }
 
-  const newStreak = Math.min(4, Math.max(0, currentStreak) + 1);
+  const newStreak = Math.min(CAZABICHOS_MAX_STREAK, Math.max(0, currentStreak) + 1);
   let newKitCaptures = currentKitCaptures;
   let awardedPokeballs = 0;
 
-  if (classLevel >= CAZABICHOS_KIT_UNLOCK_LEVEL) {
+  if (classLevel >= CLASS_BONUS_MIN_LEVEL.cazabichos.fieldKit) {
     newKitCaptures++;
     if (newKitCaptures >= CAZABICHOS_KIT_CAPTURES_THRESHOLD) {
       newKitCaptures = 0;
@@ -294,21 +296,22 @@ export function calculateCazabichosStreak(
   };
 }
 
-const MAX_CAZABICHOS_STREAK = 4 as const;
-const CAZABICHOS_STREAK_STEP_IV = 5 as const;
-const MAX_CAZABICHOS_STREAK_IV = 20 as const;
-
 /**
- * Gets Cazabichos streak multipliers for Shiny boost and minimum IV floor.
+ * Single source of truth for Cazabichos capture streak multipliers.
+ * - IV floor: +1 per streak step (cap 10).
+ * - Shiny multiplier: +2% per streak step (cap 1.20x), applied ONLY to Bug-type wild encounters.
  */
-export function getCazabichosStreakMultipliers(streak: number): {
+export function getCazabichosStreakMultipliers(
+  streak: number,
+  isBugType = false
+): {
   ivFloor: number;
   shinyMult: number;
 } {
-  const safeStreak = Math.max(0, Math.min(MAX_CAZABICHOS_STREAK, streak));
+  const safeStreak = Math.max(0, Math.min(CAZABICHOS_MAX_STREAK, streak));
   return {
-    ivFloor: Math.min(MAX_CAZABICHOS_STREAK_IV, safeStreak * CAZABICHOS_STREAK_STEP_IV),
-    shinyMult: 1.0 + CAZABICHOS_STREAK_SHINY_STEP * safeStreak
+    ivFloor: Math.min(CAZABICHOS_MAX_IV_FLOOR, safeStreak * CAZABICHOS_IV_FLOOR_PER_STREAK),
+    shinyMult: isBugType ? 1.0 + CAZABICHOS_STREAK_SHINY_STEP * safeStreak : 1.0
   };
 }
 
@@ -455,55 +458,53 @@ const BREEDER_SAVE_VIGOR_CHANCE = 0.1 as const;
 const MEDIUM_BREEDER_VIGOR = 10 as const;
 const LONG_BREEDER_VIGOR = 15 as const;
 
-const BREEDER_REWARDS_CONFIG = {
-  mission_6h: { item: 'everstone' as const, qty: 1, xp: SHORT_MISSION_XP, blocks: 1, baseVigor: 5 },
-  // Provisional replacement of inert destinyknot with bottlecap until Classes review
+const BREEDER_REWARDS_CONFIG: Readonly<
+  Record<
+    MissionId,
+    {
+      readonly items: readonly DeploymentItemReward[];
+      readonly xp: number;
+      readonly baseVigor: number;
+    }
+  >
+> = {
+  mission_6h: {
+    items: [{ id: 'berrybronze', qty: 1 }],
+    xp: SHORT_MISSION_XP,
+    baseVigor: 5
+  },
   mission_12h: {
-    item: 'bottlecap' as const,
-    qty: 1,
+    items: [
+      { id: 'berrysilver', qty: 1 },
+      { id: 'rarecandy', qty: 1 }
+    ],
     xp: MEDIUM_MISSION_XP,
-    blocks: 2,
     baseVigor: MEDIUM_BREEDER_VIGOR
   },
   mission_24h: {
-    item: 'goldbottlecap' as const,
-    qty: 1,
+    items: [
+      { id: 'berrygold', qty: 1 },
+      { id: 'rarecandy', qty: 2 }
+    ],
     xp: LONG_MISSION_XP,
-    blocks: 4,
     baseVigor: LONG_BREEDER_VIGOR
   }
 } as const;
 
 function resolveBreederDeployment(
   missionId: MissionId,
-  targetPokemon: Pokemon | null
+  _targetPokemon: Pokemon | null
 ): ResolvedDeploymentRewards {
   const config = BREEDER_REWARDS_CONFIG[missionId] || BREEDER_REWARDS_CONFIG.mission_6h;
   const saveVigor = missionId === 'mission_24h' && Math.random() < BREEDER_SAVE_VIGOR_CHANCE;
   const vigorConsumed = saveVigor ? 0 : config.baseVigor;
 
-  const ivIncrements: PokemonStatKey[] = [];
-  if (targetPokemon) {
-    const pIvs = targetPokemon.ivs || { hp: 0, atk: 0, def: 0, spa: 0, spd: 0, spe: 0 };
-    for (let b = 0; b < config.blocks; b++) {
-      const eligibleStats = POKEMON_STAT_KEYS.filter(
-        (stat) => (pIvs[stat] || 0) < MAX_SINGLE_STAT_IV
-      );
-      if (eligibleStats.length > 0) {
-        const chosen = eligibleStats[Math.floor(Math.random() * eligibleStats.length)];
-        if (chosen) {
-          ivIncrements.push(chosen);
-        }
-      }
-    }
-  }
-
   return {
     ...createEmptyDeploymentRewards(),
-    items: [{ id: config.item, qty: config.qty }],
+    items: config.items.map((entry) => ({ ...entry })),
     classXP: config.xp,
     vigorConsumed,
-    ivIncrements
+    ivIncrements: []
   };
 }
 
@@ -541,34 +542,24 @@ const ROCKET_PROJECTED_ITEMS: Readonly<Record<MissionId, ItemId>> = {
   mission_24h: 'masterball'
 };
 
-const CAZABICHOS_PROJECTED_BALLS = {
-  SHORT: 5,
-  MEDIUM: 10,
-  LONG: 20
-} as const;
-
 const TRAINER_PROJECTED_COINS = {
-  SHORT: 30,
-  MEDIUM: 75,
-  LONG: 200
+  SHORT: 50,
+  MEDIUM: 150,
+  LONG: 400
 } as const;
 
-const CAZABICHOS_BALL_QTYS: Readonly<Record<MissionId, number>> = {
-  mission_6h: CAZABICHOS_PROJECTED_BALLS.SHORT,
-  mission_12h: CAZABICHOS_PROJECTED_BALLS.MEDIUM,
-  mission_24h: CAZABICHOS_PROJECTED_BALLS.LONG
+const CAZABICHOS_PROJECTED_ITEMS: Readonly<Record<MissionId, { item: ItemId; qty: number }>> = {
+  mission_6h: { item: 'netball', qty: 3 },
+  mission_12h: { item: 'silverpowder', qty: 1 },
+  mission_24h: { item: 'focussash', qty: 1 }
 };
 
-const TRAINER_COINS_AND_ITEMS: Readonly<Record<MissionId, { coins: number; item: ItemId }>> = {
-  mission_6h: { coins: TRAINER_PROJECTED_COINS.SHORT, item: 'rarecandy' },
-  mission_12h: { coins: TRAINER_PROJECTED_COINS.MEDIUM, item: 'rarecandy' },
-  mission_24h: { coins: TRAINER_PROJECTED_COINS.LONG, item: 'rarecandy' }
-};
-
-const BREEDER_ITEMS: Readonly<Record<MissionId, ItemId>> = {
-  mission_6h: 'everstone',
-  mission_12h: 'bottlecap',
-  mission_24h: 'goldbottlecap'
+const TRAINER_COINS_AND_ITEMS: Readonly<
+  Record<MissionId, { coins: number; item?: ItemId; qty?: number }>
+> = {
+  mission_6h: { coins: TRAINER_PROJECTED_COINS.SHORT },
+  mission_12h: { coins: TRAINER_PROJECTED_COINS.MEDIUM, item: 'rarecandy', qty: 1 },
+  mission_24h: { coins: TRAINER_PROJECTED_COINS.LONG, item: 'rarecandy', qty: 3 }
 };
 
 const ROCKET_DEFAULT_SACRIFICE_MONEY = 15000 as const;
@@ -593,19 +584,29 @@ export function getInitialProjectedRewards(
     };
   }
   if (cls === 'cazabichos') {
-    const ballQty = CAZABICHOS_BALL_QTYS[missionId] || CAZABICHOS_PROJECTED_BALLS.SHORT;
-    return { rewards: { pokeball: ballQty } };
+    const projected =
+      CAZABICHOS_PROJECTED_ITEMS[missionId] || CAZABICHOS_PROJECTED_ITEMS.mission_6h;
+    return { rewards: { [projected.item]: projected.qty } };
   }
   if (cls === 'entrenador') {
     const config = TRAINER_COINS_AND_ITEMS[missionId] || {
-      coins: TRAINER_PROJECTED_COINS.SHORT,
-      item: 'rarecandy'
+      coins: TRAINER_PROJECTED_COINS.SHORT
     };
-    return { rewards: { battleCoins: config.coins, [config.item]: 1 } };
+    const rewards: Partial<Record<ItemId | 'battleCoins' | 'money', number>> = {
+      battleCoins: config.coins
+    };
+    if (config.item && config.qty) {
+      rewards[config.item] = config.qty;
+    }
+    return { rewards };
   }
   if (cls === 'criador') {
-    const itemId = BREEDER_ITEMS[missionId] || 'everstone';
-    return { rewards: { [itemId]: 1 } };
+    const config = BREEDER_REWARDS_CONFIG[missionId] || BREEDER_REWARDS_CONFIG.mission_6h;
+    const rewards: Partial<Record<ItemId | 'battleCoins' | 'money', number>> = {};
+    for (const entry of config.items) {
+      rewards[entry.id] = entry.qty;
+    }
+    return { rewards };
   }
   return {};
 }

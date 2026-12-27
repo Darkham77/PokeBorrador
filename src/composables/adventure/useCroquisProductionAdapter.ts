@@ -505,6 +505,7 @@ export function useCroquisProductionAdapter(): CroquisProductionAdapter {
       targetRouteId: routeId,
       targetMap,
       playerClass: gameStore.state.playerClass,
+      classLevel: gameStore.state.classLevel ?? 1,
       isConfirmModalOpen: modalStore.isOpen('Confirm'),
       nowMs,
       extortedRouteTimestamp: gameStore.state.classData?.extortedRouteTimestamp,

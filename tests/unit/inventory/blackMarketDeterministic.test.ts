@@ -35,6 +35,7 @@ describe('Deterministic Black Market', () => {
     const shopStore = useShopStore();
 
     gameStore.state.playerClass = 'rocket';
+    gameStore.state.classLevel = 10;
     gameStore.state.money = 1_000_000;
     gameStore.state.inventory = {};
 

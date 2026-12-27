@@ -145,6 +145,7 @@ describe('Shop & Healing Logic', () => {
       const shopStore = useShopStore();
 
       gameStore.state.playerClass = 'rocket';
+      gameStore.state.classLevel = 10;
       const items = shopStore.getBlackMarketItems();
 
       expect(items).toHaveLength(3);
@@ -158,6 +159,7 @@ describe('Shop & Healing Logic', () => {
       const shopStore = useShopStore();
 
       gameStore.state.playerClass = 'rocket';
+      gameStore.state.classLevel = 10;
       gameStore.state.money = 1000000;
 
       const items = shopStore.getBlackMarketItems();

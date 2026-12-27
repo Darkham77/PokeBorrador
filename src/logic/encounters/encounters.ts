@@ -46,7 +46,10 @@ export {
 /**
  * General walking wild encounter tables, weather visitor quota, incense, and region boosts.
  */
-import { resolveFieldEncounterModifiers } from '@/logic/rules/fieldRulesCoordinator';
+import {
+  getCazabichosSpeciesShinyMultiplier,
+  resolveFieldEncounterModifiers
+} from '@/logic/rules/fieldRulesCoordinator';
 
 function generateGroundEncounter(
   loc: MapLocation,
@@ -123,11 +126,16 @@ function generateGroundEncounter(
   }
 
   const legalSpeciesId = devolveForLevel(selectedId, level);
+  const bugShinyMult = getCazabichosSpeciesShinyMultiplier(
+    state.playerClass,
+    state.classData?.captureStreak,
+    legalSpeciesId
+  );
   const pokemon = makePokemon(legalSpeciesId, level, {
     nature: modifiers.natureOverride ?? undefined,
     gender: modifiers.genderOverride ?? undefined,
     heldItemRates: modifiers.heldItemRates,
-    shinyMultiplier: modifiers.shinyMultiplier,
+    shinyMultiplier: modifiers.shinyMultiplier * bugShinyMult,
     ivFloor: modifiers.ivFloor,
     mapId: locId
   }) as Pokemon;
@@ -208,11 +216,16 @@ function generateSurfEncounter(
     activeEvents: options.activeEvents,
     options
   });
+  const bugShinyMult = getCazabichosSpeciesShinyMultiplier(
+    state.playerClass,
+    state.classData?.captureStreak,
+    legalSpeciesId
+  );
   const pokemon = makePokemon(legalSpeciesId, lv, {
     nature: modifiers.natureOverride ?? undefined,
     gender: modifiers.genderOverride ?? undefined,
     heldItemRates: modifiers.heldItemRates,
-    shinyMultiplier: modifiers.shinyMultiplier,
+    shinyMultiplier: modifiers.shinyMultiplier * bugShinyMult,
     ivFloor: modifiers.ivFloor,
     mapId: loc.id
   });

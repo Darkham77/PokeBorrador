@@ -4,7 +4,10 @@ import { resolveClassSurcharge } from '@/components/modals/healModalHelper';
 import { calculateMoneyGain } from '@/logic/battle/battleRewards';
 import { calculateBreedingCost } from '@/logic/breeding/breedingEngine';
 import { CAZABICHOS_STREAK_SHINY_STEP, INITIAL_MONEY } from '@/logic/constants/gameplay';
-import { resolveFieldEncounterModifiers } from '@/logic/rules/fieldRulesCoordinator';
+import {
+  getCazabichosSpeciesShinyMultiplier,
+  resolveFieldEncounterModifiers
+} from '@/logic/rules/fieldRulesCoordinator';
 import type { MapLocation } from '@/types/pokemon/encounters';
 import type { Pokemon } from '@/types/pokemon/pokemon';
 
@@ -34,8 +37,8 @@ describe('Plan 06 — Wild Economy, Initial Money, Classes & Surcharge', () => {
     expect(calculateMoneyGain(enemy, { isTrainer: false, isGym: true })).toBeGreaterThan(0);
   });
 
-  it('balances Cazabichos streak: +5% shiny up to 1.50x and +1 IV floor up to 10 at streak 10', () => {
-    expect(CAZABICHOS_STREAK_SHINY_STEP).toBe(0.05);
+  it('balances Cazabichos streak: +2% shiny (Bug-only) up to 1.20x and +1 IV floor up to 10 at streak 10', () => {
+    expect(CAZABICHOS_STREAK_SHINY_STEP).toBe(0.02);
     const loc = {
       id: 'route1',
       name: 'Ruta 1',
@@ -52,8 +55,10 @@ describe('Plan 06 — Wild Economy, Initial Money, Classes & Surcharge', () => {
       classData: { captureStreak: 15 },
       activeEvents: []
     });
-    expect(mods.shinyMultiplier).toBeCloseTo(1.5, 5);
+    expect(mods.shinyMultiplier).toBeCloseTo(1.0, 5);
     expect(mods.ivFloor).toBe(10);
+    expect(getCazabichosSpeciesShinyMultiplier('cazabichos', 15, 'caterpie')).toBeCloseTo(1.2, 5);
+    expect(getCazabichosSpeciesShinyMultiplier('cazabichos', 15, 'pidgey')).toBeCloseTo(1.0, 5);
   });
 
   it('applies daycareCostMult = 0.75 for criador and normal 1.0x cost for all other classes (no surcharge)', () => {

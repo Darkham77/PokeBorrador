@@ -2,6 +2,7 @@ import { getItemById, requireItemId } from '@/data/inventory/items';
 import { MAX_POKEMON_LEVEL } from '@/data/system/constants';
 import { GYMS_BY_ID, requireGymId, type GymId } from '@/data/world/gyms';
 import {
+  CLASS_BONUS_MIN_LEVEL,
   GYM_REWARD_BASE_EXP_FACTOR,
   GYM_REWARD_BASE_MONEY_FACTOR
 } from '@/logic/constants/gameplay.ts';
@@ -191,6 +192,8 @@ async function handleGymDifficultyProgression(
   prog.attempts++;
 }
 
+export const ENTRENADOR_GYM_REPUTATION_REWARD = 10 as const;
+
 export async function processGymBattleRewards(
   ctx: BattleContext,
   active: BattleState
@@ -202,6 +205,21 @@ export async function processGymBattleRewards(
   const isFirstTimeGym = !ctx.gs.state.defeatedGyms.includes(gid);
 
   handleGymBadgeAndTmAward(ctx, active, gid, diff, isFirstTimeGym);
+
+  if (
+    ctx.gs.state.playerClass === 'entrenador' &&
+    (ctx.gs.state.classLevel ?? 1) >= CLASS_BONUS_MIN_LEVEL.entrenador.reputation
+  ) {
+    const classData = ctx.gs.state.classData;
+    if (classData) {
+      classData.reputation = (Number(classData.reputation) || 0) + ENTRENADOR_GYM_REPUTATION_REWARD;
+      ctx.addLog(
+        `¡Reputación de Entrenador! Ganaste +${ENTRENADOR_GYM_REPUTATION_REWARD} REP.`,
+        'log-success',
+        'player'
+      );
+    }
+  }
 
   if (active.isRematch) {
     await handleDailyRematchReward(ctx, gid);

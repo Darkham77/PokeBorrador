@@ -1,3 +1,5 @@
+import { CLASS_BONUS_MIN_LEVEL } from '@/logic/constants/gameplay';
+
 export interface ActivityTerrainFeature {
   isAvailable: boolean;
   emoji: string;
@@ -27,6 +29,7 @@ export interface ClassRouteAction {
 
 export interface ResolveClassRouteActionParams {
   playerClass: string | null;
+  classLevel?: number | null;
   isOfficialActive: boolean;
   isOfficialCooldown: boolean;
   cooldownText: string;
@@ -88,7 +91,15 @@ export function resolveSpecialRouteBonus(
 export function resolveClassRouteAction(
   params: ResolveClassRouteActionParams
 ): ClassRouteAction | null {
+  const classLevel = params.classLevel ?? 1;
+
   if (params.playerClass === 'entrenador') {
+    if (classLevel < CLASS_BONUS_MIN_LEVEL.entrenador.officialRoute) {
+      return {
+        kind: 'cooldown',
+        text: `📍 Ruta Oficial (Requiere Nv. ${CLASS_BONUS_MIN_LEVEL.entrenador.officialRoute})`
+      };
+    }
     if (params.isOfficialCooldown && !params.isOfficialActive) {
       return { kind: 'cooldown', text: `📍 Cooldown Oficial: ${params.cooldownText}` };
     }
@@ -103,6 +114,12 @@ export function resolveClassRouteAction(
   }
 
   if (params.playerClass === 'rocket') {
+    if (classLevel < CLASS_BONUS_MIN_LEVEL.rocket.extortion) {
+      return {
+        kind: 'cooldown',
+        text: `🏴‍☠️ Extorsión (Requiere Nv. ${CLASS_BONUS_MIN_LEVEL.rocket.extortion})`
+      };
+    }
     if (params.extortedOtherRoute) {
       return { kind: 'cooldown', text: '🏴‍☠️ Ya extorsionaste otra ruta hoy' };
     }

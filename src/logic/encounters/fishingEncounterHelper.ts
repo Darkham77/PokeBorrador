@@ -2,7 +2,10 @@ import type { PokemonSpeciesId } from '@/data/pokemon/pokedex';
 import { FISHING_ROD_META } from '@/logic/adventure/fishingRodHelpers';
 import { devolveForLevel } from '@/logic/evolution/evolutionLogic';
 import { makePokemon } from '@/logic/pokemon/pokemonFactory';
-import { resolveFieldEncounterModifiers } from '@/logic/rules/fieldRulesCoordinator';
+import {
+  getCazabichosSpeciesShinyMultiplier,
+  resolveFieldEncounterModifiers
+} from '@/logic/rules/fieldRulesCoordinator';
 import type { WeatherId } from '@/logic/weather/weatherRegistry';
 import { getWeatherMultiplier } from '@/logic/weather/weatherUtils';
 import type {
@@ -227,8 +230,13 @@ export function generateFishingEncounter(
     options
   });
 
-  const shinyMult = resolved.shinyMult * (modifiers.shinyMultiplier || 1);
   const legalSpeciesId = devolveForLevel(selectedId, level);
+  const bugShinyMult = getCazabichosSpeciesShinyMultiplier(
+    state.playerClass,
+    state.classData?.captureStreak,
+    legalSpeciesId
+  );
+  const shinyMult = resolved.shinyMult * (modifiers.shinyMultiplier || 1) * bugShinyMult;
   const pokemon = makePokemon(legalSpeciesId, level, {
     nature: modifiers.natureOverride ?? undefined,
     gender: modifiers.genderOverride ?? undefined,

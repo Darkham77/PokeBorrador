@@ -37,14 +37,14 @@ export const PLAYER_CLASSES = {
       shopDiscount: 0.2
     },
     technicalBonuses: [
-      'Venta directa en PC: ₽500 + (Nivel Seleccionado x 10). Pokémon de Tier alta dan bonos extra.',
-      '15% de probabilidad base. Escala a 30% al alcanzar el nivel 15 de clase. Solo vs Entrenadores NPC.',
-      'Aplica un modificador de x0.80 al precio de todos los objetos en la Tienda del Entrenador.',
-      'Cada día se elige una ruta al azar. En esa ruta, ganarás x1.5 de dinero al derrotar entrenadores NPC genéricos.',
-      'Al derrotar al Oficial de Policía en batalla, hay un 5% de probabilidad de robarle aleatoriamente uno de los Pokémon que utilizó y enviarlo a tu PC (requiere espacio).'
+      'Venta directa en PC: floor((Nivel × 50 + (IVs Totales / 186) × 500) × 0.80) ₽.',
+      '15% de probabilidad base. Escala +1% por nivel hasta 30% en el nivel 16 de clase. Solo vs Entrenadores NPC.',
+      'Aplica un modificador de x0.80 al precio de todos los objetos en el Mercado Negro.',
+      'Cada 24h podés elegir una ruta para extorsionar: durante 24h ganarás x1.5 de dinero en combates de esa ruta.',
+      'Al derrotar al Oficial de Policía en batalla, hay un 5% de probabilidad de robarle aleatoriamente uno de los Pokémon que utilizó y enviarlo a tu PC.'
     ],
     technicalPenalties: [
-      'El servicio de enfermería básico tiene un recargo del 100% (x2) por ser miembro del Team Rocket.',
+      'La enfermería es gratis para otras clases; Rocket paga un costo basado en nivel del entrenador y Tier del equipo.',
       'Tus patrocinadores te dan un 10% menos de Battle Coins por batalla debido a tu mala reputación.',
       'Los PokéMart oficiales detectan tu afiliación y aplican un recargo del +20% en todos los precios.'
     ],
@@ -60,7 +60,7 @@ export const PLAYER_CLASSES = {
     description:
       'Maestro del campo. Acumula rachas de capturas para aumentar las chances de Shiny e IVs altos. Vive en la naturaleza.',
     bonuses: [
-      '⚡ Racha de Capturas: cada captura seguida aumenta Shiny rate e IVs (máx x4)',
+      '⚡ Racha de Capturas: +2% Shiny en tipo Bicho y +1 IV mínimo por racha (máx 10)',
       '🦋 Sinergia Bicho: +5% catchRate por Pokémon Bicho en el equipo (máx +30%)',
       '🎒 Kit de Campo: cada 10 capturas salvajes recibís 1 Poké Ball',
       '🐝 Aroma Atractivo: chance de atraer Pokémon raros (Scyther/Pinsir)',
@@ -80,7 +80,7 @@ export const PLAYER_CLASSES = {
       catchMult: 1.0
     },
     technicalBonuses: [
-      'Cada captura del mismo tipo suma +1 racha. +1 racha = +15% Shiny rate y +5 IVs garantizados (máx multiplicador x4.0).',
+      'Cada captura seguida suma +1 racha (máx 10). Otorga +1 IV mínimo por racha (máx 10) y +2% Shiny rate exclusivamente en Pokémon salvajes de tipo Bicho (máx x1.20).',
       'Bono de +5% de Catch Rate por cada Pokémon tipo Bicho en tu equipo activo (Bonificador máximo: +30%).',
       'Al ser un experto en el campo, por cada 10 Pokémon salvajes capturados, encontrás 1 Poké Ball extra en el equipo del Kit de Campo.',
       'Probabilidad de 0.5% por paso (10% en Safari) de forzar la aparición de un Pokémon raro (Scyther/Pinsir).',
@@ -88,7 +88,7 @@ export const PLAYER_CLASSES = {
     ],
     technicalPenalties: [
       'Tu enfoque en la naturaleza te hace menos eficiente entrenando contra otros humanos (x0.80 EXP).',
-      'Los premios en metálico se reducen un 15% debido a tu falta de patrocinio oficial.'
+      'Tus Battle Coins se reducen un 15% debido a tu falta de patrocinio oficial.'
     ],
     avatarSpriteId: 'cazabichos',
     showdownSpriteId: 'cazabichos'

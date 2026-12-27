@@ -437,3 +437,33 @@
     text-transform: uppercase;
   }
 }
+
+.cazabichos-streak-badge {
+  @include pixelated;
+
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: $spacing-xs;
+  padding: 2px 6px;
+  border: 1px solid color-mix(in sRGB, var(--green) 50%, transparent);
+  border-radius: $radius-sm;
+  background: color-mix(in sRGB, var(--green) 16%, transparent);
+  color: var(--white);
+  font-size: var(--font-7);
+  margin-block-start: $spacing-xs;
+
+  .streak-main {
+    color: var(--green);
+    font-weight: $font-weight-bold;
+  }
+
+  .streak-bonus {
+    color: var(--gray);
+  }
+
+  .streak-shiny {
+    color: var(--yellow-light);
+    font-weight: $font-weight-bold;
+  }
+}

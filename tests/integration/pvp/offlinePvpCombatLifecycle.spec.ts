@@ -152,7 +152,7 @@ describe('Offline Rival Asynchronous Combat Lifecycle Integration', () => {
 
     // Attacker gained ELO and Battle Coins
     expect(pvpStore.elo).toBeGreaterThan(attackerInitialElo);
-    expect(useGameStore().state.battleCoins).toBe(attackerInitialBc + 15); // +15 BC for ranked win
+    expect(useGameStore().state.battleCoins).toBe(attackerInitialBc + 50); // +50 BC for ranked win
 
     // Server-authoritative ELO RPC + passive defender result RPC were both invoked
     expect(rpcCalls.map((c) => c.name)).toEqual([

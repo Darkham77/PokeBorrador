@@ -1,5 +1,6 @@
 import type { PokemonSpeciesId } from '@/data/pokemon/pokedex';
 import { requireMapRouteId, type MapRouteId } from '@/data/world/map-assets';
+import { CLASS_BONUS_MIN_LEVEL } from '@/logic/constants/gameplay';
 import { generateEncounter } from '@/logic/encounters/encounters';
 import { requireDayPhase, getDayCycle } from '@/logic/utils/timeUtils';
 import { resolveCurrentWeather } from '@/logic/weather/weatherRegistry';
@@ -41,8 +42,6 @@ function buildSearchEncounterOptions(
   };
 }
 
-const CAZABICHOS_AROMA_MIN_LEVEL = 15;
-
 async function tryGenerateCazabichosEncounter(
   ctx: BattleContext,
   routeId: MapRouteId
@@ -53,7 +52,7 @@ async function tryGenerateCazabichosEncounter(
       : CAZABICHOS_SPECIAL_ENCOUNTER_CHANCE;
   if (
     ctx.gs.state.playerClass !== 'cazabichos' ||
-    (ctx.gs.state.classLevel ?? 1) < CAZABICHOS_AROMA_MIN_LEVEL ||
+    (ctx.gs.state.classLevel ?? 1) < CLASS_BONUS_MIN_LEVEL.cazabichos.aroma ||
     Math.random() >= aromaChance
   ) {
     return null;

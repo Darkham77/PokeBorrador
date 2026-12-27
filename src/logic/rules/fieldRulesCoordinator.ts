@@ -15,18 +15,20 @@ import type { NatureId } from '@/data/battle/natures';
 import type { PokemonType } from '@/data/battle/types';
 import type { ItemId } from '@/data/inventory/items';
 import type { PlayerClassId } from '@/data/player/playerClasses';
-import { isPokemonSpeciesId, requirePokemonSpeciesId } from '@/data/pokemon/pokedex';
+import {
+  isPokemonSpeciesId,
+  requirePokemonSpeciesId,
+  type PokemonSpeciesId
+} from '@/data/pokemon/pokedex';
+import { POKEMON_DB } from '@/data/pokemon/pokemonDB';
 import { ACTIVE_GENERATION } from '@/data/system/constants';
 import type { MapRouteId } from '@/data/world/map-assets';
 import { getGeneticsForecast, inheritNature } from '@/logic/breeding/breedingInheritance';
-import {
-  CAZABICHOS_STREAK_SHINY_STEP,
-  DOMINANCE_BONUS_EXP_MULT,
-  DOMINANCE_BONUS_SHINY_MULT
-} from '@/logic/constants/gameplay';
+import { DOMINANCE_BONUS_EXP_MULT, DOMINANCE_BONUS_SHINY_MULT } from '@/logic/constants/gameplay';
 import { SHINY_TICKET_MULTIPLIER } from '@/logic/constants/items';
 import type { Event as GameEvent } from '@/logic/events/eventEngine';
 import { getGlobalMultipliers } from '@/logic/events/eventEngine';
+import { getCazabichosStreakMultipliers } from '@/logic/player/classDeploymentEngine';
 import {
   getEffectiveLeaderAbility,
   resolveSynchronizeNature,
@@ -49,12 +51,8 @@ import type { Pokemon, PokemonGender, PokemonIVs } from '@/types/pokemon/pokemon
 import type { FactionId } from '@/types/system/game';
 import type { DominanceInfo } from '@/types/system/stores';
 
-const MAX_CAZABICHOS_IV_FLOOR = 10;
-const CAZABICHOS_IV_FLOOR_PER_STREAK = 1;
 const ARCHAEOLOGY_EQUIPPED_TOOL_MULTIPLIER = 1.5 as const;
 const DEFAULT_TOOL_MULTIPLIER = 1.0 as const;
-const MAX_CAZABICHOS_SHINY_STREAK = 10 as const;
-const MIN_CAZABICHOS_SHINY_STREAK = 0 as const;
 const DEFAULT_GLOBAL_SHINY = 1 as const;
 const DEFAULT_SHINY_BONUS = 1 as const;
 const DEFAULT_IV_FLOOR = 0 as const;
@@ -79,12 +77,24 @@ function calculateIvFloor(ctx: FieldEncounterContext): number {
   let ivFloor: number = DEFAULT_IV_FLOOR;
   if (ctx.playerClass === 'cazabichos') {
     const streak = ctx.classData?.captureStreak || 0;
-    ivFloor = Math.max(
-      ivFloor,
-      Math.min(MAX_CAZABICHOS_IV_FLOOR, streak * CAZABICHOS_IV_FLOOR_PER_STREAK)
-    );
+    ivFloor = Math.max(ivFloor, getCazabichosStreakMultipliers(streak, false).ivFloor);
   }
   return ivFloor;
+}
+
+/**
+ * Returns the Cazabichos capture-streak Shiny multiplier for a specific wild species.
+ * Applies ONLY when the player is Cazabichos and the wild species has Bug type.
+ */
+export function getCazabichosSpeciesShinyMultiplier(
+  playerClass: PlayerClassId | null | undefined,
+  captureStreak: number | undefined,
+  speciesId: PokemonSpeciesId
+): number {
+  if (playerClass !== 'cazabichos') return DEFAULT_SHINY_BONUS;
+  const species = POKEMON_DB[speciesId];
+  const isBugType = Boolean(species && (species.type === 'bug' || species.type2 === 'bug'));
+  return getCazabichosStreakMultipliers(captureStreak || 0, isBugType).shinyMult;
 }
 
 function calculateShinyMultiplier(ctx: FieldEncounterContext, isDominant: boolean): number {
@@ -92,13 +102,6 @@ function calculateShinyMultiplier(ctx: FieldEncounterContext, isDominant: boolea
   const activeEvents = ctx.activeEvents || [];
   const globalMults = getGlobalMultipliers(activeEvents);
   totalShinyBonus *= globalMults.shiny || DEFAULT_GLOBAL_SHINY;
-  if (ctx.playerClass === 'cazabichos') {
-    const streak = Math.max(
-      MIN_CAZABICHOS_SHINY_STREAK,
-      Math.min(MAX_CAZABICHOS_SHINY_STREAK, ctx.classData?.captureStreak || 0)
-    );
-    totalShinyBonus *= DEFAULT_SHINY_BONUS + CAZABICHOS_STREAK_SHINY_STEP * streak;
-  }
   if (ctx.shinyBoostSecs && ctx.shinyBoostSecs > 0) {
     totalShinyBonus *= SHINY_TICKET_MULTIPLIER;
   }
