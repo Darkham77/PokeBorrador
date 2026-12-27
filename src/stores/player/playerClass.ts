@@ -27,10 +27,10 @@ import {
   CLASS_CHANGE_COST_BATTLE_COINS,
   MAX_CRIMINALITY_LEVEL
 } from '@/logic/player/classMath';
-import { FACTION_CHANGE_COST } from '@/logic/war/warEngine.ts';
 import { useGameStore } from '@/stores/game.ts';
 import { useInventoryStore } from '@/stores/inventory/inventory';
 import { useUIStore } from '@/stores/ui.ts';
+import { useWarStore } from '@/stores/war.ts';
 import type { Pokemon } from '@/types/pokemon/pokemon';
 import { requireFactionId, type FactionId } from '@/types/system/game';
 import type { ActiveMission, PlayerClassState } from '@/types/system/game.ts';
@@ -164,34 +164,12 @@ export const usePlayerClassStore = defineStore('playerClass', () => {
   }
 
   /**
-   * Sets player faction (Union or Power).
+   * Sets player faction (Union or Power) via atomic WarStore RPC.
    */
   async function setFaction(factionId: FactionId): Promise<{ success: boolean }> {
     const resolvedFactionId = requireFactionId(factionId);
-
-    const currentFaction = gameStore.state.faction;
-    if (currentFaction === resolvedFactionId) {
-      uiStore.notify('Ya perteneces a este bando.', '⚠️');
-      return { success: false };
-    }
-
-    // Switch cost (if player already had one)
-    if (currentFaction) {
-      if ((gameStore.state.money || 0) < FACTION_CHANGE_COST) {
-        uiStore.notify(
-          `Necesitas 🪙 ${FACTION_CHANGE_COST.toLocaleString()} para cambiar de bando.`,
-          '❌'
-        );
-        return { success: false };
-      }
-      gameStore.state.money -= FACTION_CHANGE_COST;
-      uiStore.notify(`Cambiaste de bando por 🪙 ${FACTION_CHANGE_COST.toLocaleString()}`, '💸');
-    }
-
-    gameStore.state.faction = resolvedFactionId;
-    uiStore.notify(`¡Te uniste al Equipo ${resolvedFactionId.toUpperCase()}!`, '🚩'); // text-ok: UI text display localization string
-    await gameStore.save(false);
-    return { success: true };
+    const ok = await useWarStore().chooseFaction(resolvedFactionId);
+    return { success: ok };
   }
 
   /**
@@ -272,48 +250,95 @@ export const usePlayerClassStore = defineStore('playerClass', () => {
     return true;
   }
 
+  let isStartingMission = false;
+
   /**
-   * Starts an idle mission with server time validation and cost deduction.
+   * Starts an idle mission with validation before charging and server time sync.
    */
   async function startMission(
     missionId: MissionId,
     extraData: Record<string, unknown> = {}
-  ): Promise<void> {
-    if (!isMissionId(missionId)) return;
+  ): Promise<boolean> {
+    if (isStartingMission) return false;
+    if (!isMissionId(missionId)) return false;
     const m = CLASS_MISSIONS_BY_ID[missionId];
-    if (!m) return;
+    if (!m) return false;
     const cls = playerClass.value;
-    if (!cls) return;
+    if (!cls) return false;
 
-    // Validate deployment costs
-    const cost = getDeploymentCost(cls, missionId);
-    const costResult = deductDeploymentCost(gameStore.state, cost);
-    if (!costResult.success) {
-      uiStore.notify(costResult.errorMsg || 'Fondos insuficientes', '💸');
-      return;
-    }
-
-    // Marcar pokemon como ocupado
-    const p = findMissionTargetPokemon(extraData);
-    if (p && !assignPokemonToMission(p, extraData)) {
-      return;
-    }
-
-    const initialRewards = getInitialProjectedRewards(cls, missionId, p);
-    Object.assign(extraData, initialRewards);
-
-    const now = await db.getServerTime();
     const currentData = gameStore.state.classData;
+    if (currentData.activeMission) {
+      uiStore.notify('Ya tenés una misión en curso.', '⚠️');
+      return false;
+    }
+    if ((gameStore.state.classLevel || 1) < m.reqLv) {
+      uiStore.notify(`Requiere Nivel de Clase ${m.reqLv}.`, '🔒');
+      return false;
+    }
 
-    currentData.activeMission = {
-      id: missionId,
-      startedAt: now,
-      endsAt: now + m.durationHs * ONE_HOUR_MS,
-      ...extraData
-    };
+    const p = findMissionTargetPokemon(extraData);
+    if (cls !== 'cazabichos') {
+      if (!p) {
+        uiStore.notify('Debés seleccionar un Pokémon para esta misión.', '⚠️');
+        return false;
+      }
+      if (
+        p.hp <= 0 ||
+        p.isEgg ||
+        p.onMission ||
+        p.inDaycare ||
+        p.onDefense ||
+        p.onEvent ||
+        p.isIllegal
+      ) {
+        uiStore.notify('Ese Pokémon no está disponible para la misión.', '⚠️');
+        return false;
+      }
+      if (cls === 'rocket' && p.type !== 'poison' && p.type2 !== 'poison') {
+        uiStore.notify('Las misiones Rocket requieren un Pokémon tipo VENENO.', '⚠️');
+        return false;
+      }
+      const inTeam = gameStore.state.team.some((tp: Pokemon | null) => tp && tp.uid === p.uid);
+      if (inTeam && gameStore.state.team.length <= 1) {
+        uiStore.notify('No puedes enviar a tu único Pokémon del equipo.', '⚠️');
+        return false;
+      }
+    }
 
-    uiStore.notify(`¡Misión iniciada! (${m.durationHs}h)`, '📋');
-    await gameStore.save(false);
+    isStartingMission = true;
+    try {
+      const now = await db.getServerTime();
+      const cost = getDeploymentCost(cls, missionId);
+      const costResult = deductDeploymentCost(gameStore.state, cost);
+      if (!costResult.success) {
+        uiStore.notify(costResult.errorMsg || 'Fondos insuficientes', '💸');
+        return false;
+      }
+      if (p && !assignPokemonToMission(p, extraData)) {
+        if (cost.type === 'money') {
+          gameStore.state.money = (gameStore.state.money || 0) + cost.amount;
+        } else if (cost.type === 'battleCoins') {
+          gameStore.state.battleCoins = (gameStore.state.battleCoins || 0) + cost.amount;
+        }
+        return false;
+      }
+
+      const initialRewards = getInitialProjectedRewards(cls, missionId, p);
+      Object.assign(extraData, initialRewards);
+
+      currentData.activeMission = {
+        id: missionId,
+        startedAt: now,
+        endsAt: now + m.durationHs * ONE_HOUR_MS,
+        ...extraData
+      };
+
+      uiStore.notify(`¡Misión iniciada! (${m.durationHs}h)`, '📋');
+      await gameStore.save(false);
+      return true;
+    } finally {
+      isStartingMission = false;
+    }
   }
 
   function applyMissionCurrenciesAndItems(

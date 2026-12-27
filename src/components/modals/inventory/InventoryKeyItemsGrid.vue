@@ -21,7 +21,17 @@ const KEY_ITEM_META: Readonly<Record<KantoKeyItemId, Omit<KeyItemDisplayMeta, 'i
   fishing_rod: {
     icon: '🎣',
     name: 'Caña Vieja',
-    description: 'Permite pescar Pokémon en rutas con agua.'
+    description: 'Permite pescar Pokémon comunes de nivel bajo (sin clima).'
+  },
+  good_rod: {
+    icon: '🎣',
+    name: 'Caña Buena',
+    description: 'Abre especies variadas de nivel medio y visitantes por clima.'
+  },
+  super_rod: {
+    icon: '🎣',
+    name: 'Supercaña',
+    description: 'Abre especies raras y evoluciones, exclusivos por clima y Shiny ×1.5.'
   },
   bike_voucher: {
     icon: '🎟️',

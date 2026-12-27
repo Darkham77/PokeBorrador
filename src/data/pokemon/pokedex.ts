@@ -4015,7 +4015,7 @@ export const LEGENDARY_POKEMON = [
 ] as const;
 export type LegendaryPokemonSpeciesId = (typeof LEGENDARY_POKEMON)[number];
 
-const FOSSIL_POKEMON = [
+export const FOSSIL_POKEMON = [
   'omanyte',
   'omastar',
   'kabuto',

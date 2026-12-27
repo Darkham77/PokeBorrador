@@ -1,11 +1,12 @@
 {
-  "generatedAt": "2026-12-26T09:03:57.282355957-03:00[America/Buenos_Aires]",
+  "generatedAt": "2026-12-27T13:00:39.466281982-03:00[America/Buenos_Aires]",
   "summary": {
     "total": 2007889,
     "passed": 2007889,
     "failed": 0,
-    "compatibleCount": 6087,
-    "incompatibleCount": 2001802
+    "compatibleCount": 5952,
+    "incompatibleCount": 2001937,
+    "hatchedSpeciesVerified": 73
   },
   "errors": [],
   "warnings": []

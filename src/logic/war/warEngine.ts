@@ -12,7 +12,7 @@ import {
  *
  * Absolute isolation: This module does not store state or connect to DB.
  */
-import { normalizeZonedDateTime } from '../utils/timeUtils.ts';
+import { getServerInstant, normalizeZonedDateTime } from '../utils/timeUtils.ts';
 
 const WAR_PTS_CAPTURE_WIN = 5;
 const WAR_PTS_CAPTURE_LOSE = 1;
@@ -75,7 +75,7 @@ export const WEEKLY_REWARD_MILESTONES = [
  * @returns {string}
  */
 export function getWeekId(
-  date: Temporal.ZonedDateTime | Temporal.Instant = Temporal.Now.instant()
+  date: Temporal.ZonedDateTime | Temporal.Instant = getServerInstant()
 ): string {
   const zdt = normalizeZonedDateTime(date);
 
@@ -89,7 +89,7 @@ export function getWeekId(
  * @returns {string}
  */
 export function getPreviousWeekId(
-  date: Temporal.ZonedDateTime | Temporal.Instant = Temporal.Now.instant()
+  date: Temporal.ZonedDateTime | Temporal.Instant = getServerInstant()
 ): string {
   const zdt = normalizeZonedDateTime(date);
   const prevZdt = zdt.subtract({ days: DAYS_PER_WEEK });
@@ -117,7 +117,7 @@ export function getReconciledWeekIds(): string[] {
  * @returns {boolean}
  */
 export function isDisputePhase(
-  date: Temporal.ZonedDateTime | Temporal.Instant = Temporal.Now.instant()
+  date: Temporal.ZonedDateTime | Temporal.Instant = getServerInstant()
 ): boolean {
   const zdt = normalizeZonedDateTime(date);
 

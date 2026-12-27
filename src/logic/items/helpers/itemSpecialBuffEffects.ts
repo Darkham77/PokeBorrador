@@ -1,13 +1,35 @@
 import type { ItemId } from '@/data/inventory/items';
 import { MAX_POKEMON_LEVEL } from '@/data/system/constants';
 import { MIN_VIGOR_VAL, SINGLE_VIGOR_RESTORE, SINGLE_LEVEL_GAIN } from '@/logic/constants/items';
-import { DEFAULT_MAX_VIGOR } from '@/logic/pokemon/pokemonUtils';
+import { canRestorePokemonVigor, getMaxVigor, getVigor } from '@/logic/pokemon/pokemonVigorHelper';
+import { getServerInstant } from '@/logic/utils/timeUtils';
 import type { ItemEffectResult } from '@/types/inventory/items';
 import type { Pokemon } from '@/types/pokemon/pokemon';
 
+import { buildItemResult } from './itemEffectResultHelper.ts';
+
 const pokeEffect = (fn: (p: Pokemon) => ItemEffectResult) => (p: unknown) => fn(p as Pokemon);
 
-import { buildItemResult } from './itemEffectResultHelper.ts';
+function applyVigorRestoreEffect(p: Pokemon, restoreFull: boolean): ItemEffectResult {
+  const maxVigor = getMaxVigor(p);
+  if (p.isAncestral || maxVigor <= MIN_VIGOR_VAL) {
+    return buildItemResult(false, 'Este Pokémon no puede recuperar vigor.');
+  }
+  if (!canRestorePokemonVigor(p)) {
+    return buildItemResult(false, 'Vigor al máximo.');
+  }
+  const currentVigor = getVigor(p);
+  p.vigor = restoreFull ? maxVigor : Math.min(maxVigor, currentVigor + SINGLE_VIGOR_RESTORE);
+  if (p.inDaycare && currentVigor === MIN_VIGOR_VAL && p.vigor > MIN_VIGOR_VAL) {
+    p.daycareDepositedAt = getServerInstant().toString();
+  }
+  return buildItemResult(
+    true,
+    restoreFull
+      ? `recuperó todo su vigor (${p.vigor}/${maxVigor})`
+      : `recuperó ${SINGLE_VIGOR_RESTORE} de vigor (${p.vigor}/${maxVigor})`
+  );
+}
 
 export const ITEM_SPECIAL_BUFF_EFFECTS: Partial<Record<ItemId, (p: unknown) => ItemEffectResult>> =
   {
@@ -18,23 +40,8 @@ export const ITEM_SPECIAL_BUFF_EFFECTS: Partial<Record<ItemId, (p: unknown) => I
         resType: 'levelup'
       });
     }),
-    vigorcandy: pokeEffect((p) => {
-      const maxVigor = p.maxVigor || DEFAULT_MAX_VIGOR;
-      const currentVigor = Number(p.vigor || MIN_VIGOR_VAL);
-      if (currentVigor >= maxVigor) return buildItemResult(false, 'Vigor al máximo.');
-      p.vigor = currentVigor + SINGLE_VIGOR_RESTORE;
-      return buildItemResult(
-        true,
-        `recuperó ${SINGLE_VIGOR_RESTORE} de vigor (${p.vigor}/${maxVigor})`
-      );
-    }),
-    vigorrestorer: pokeEffect((p) => {
-      const maxVigor = p.maxVigor || DEFAULT_MAX_VIGOR;
-      const currentVigor = Number(p.vigor || MIN_VIGOR_VAL);
-      if (currentVigor >= maxVigor) return buildItemResult(false, 'Vigor al máximo.');
-      p.vigor = maxVigor;
-      return buildItemResult(true, `recuperó todo su vigor (${p.vigor}/${maxVigor})`);
-    }),
+    vigorcandy: pokeEffect((p) => applyVigorRestoreEffect(p, false)),
+    vigorrestorer: pokeEffect((p) => applyVigorRestoreEffect(p, true)),
     moverelearner: pokeEffect((_p) =>
       buildItemResult(true, 'abriendo menú de movimientos', {
         resType: 'relearner',

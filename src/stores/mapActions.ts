@@ -30,6 +30,8 @@ import { useEventStore } from '@/stores/events.ts';
 import { useGameStore } from '@/stores/game.ts';
 import { useInventoryStore } from '@/stores/inventory/inventory.ts';
 import { useUIStore } from '@/stores/ui.ts';
+import { useWarStore } from '@/stores/war.ts';
+import type { ActiveWarDefenderInfo } from '@/types/pokemon/encounters';
 import type { Pokemon } from '@/types/pokemon/pokemon';
 import type { DominanceInfo } from '@/types/system/stores';
 
@@ -137,6 +139,7 @@ async function dispatchNavigationEncounter(
     pts?: number;
     faction?: string;
     rarity?: number;
+    defender?: ActiveWarDefenderInfo;
   };
   const useSearchPreview = Boolean(context.uiStore.useLegacyHud);
   if (MINIGAME_OR_WILD_ENCOUNTER_TYPES.has(enc.type)) {
@@ -149,16 +152,40 @@ async function dispatchNavigationEncounter(
   }
   if (enc.type === 'guardian') {
     enc.pokemon.isGuardian = true;
+    const warStore = useWarStore();
     await context.battleStore._startBattle(enc.pokemon, {
       locationId: locId,
       wasSearching: useSearchPreview,
       isGuardian: true,
+      guardianSpawnId: warStore.activeGuardian?.id,
       pts: enc.pts
     });
     return;
   }
-  if (enc.type === 'defender') {
-    context.uiStore.notify(`¡Defensor del Team ${enc.faction?.toUpperCase()} detectado!`, '⚔️');
+  if (enc.type === 'defender' && enc.defender) {
+    const def = enc.defender;
+    const defenderMon = cloneReactive(def.pokemon);
+    defenderMon.hp = defenderMon.maxHp;
+    defenderMon.status = '';
+    const factionLabel = def.faction === 'union' ? 'Unión' : 'Poder';
+    context.uiStore.notify(
+      `¡Defensor de ${def.ownerName} (Team ${factionLabel}) interceptó tu paso!`,
+      '⚔️'
+    );
+    await context.battleStore._startBattle(defenderMon, {
+      locationId: locId,
+      wasSearching: false,
+      isTrainer: true,
+      isWarDefender: true,
+      warDefenderId: def.id,
+      warDefenderOwnerName: def.ownerName,
+      trainerName: `Defensor ${factionLabel}: ${def.ownerName}`,
+      trainerSprite: def.ownerPlayerClass,
+      trainerGender: def.ownerGender,
+      trainerQuote: `¡No pasarás por el territorio del Team ${factionLabel}!`,
+      enemyTeam: [defenderMon],
+      cannotEscape: false
+    });
     return;
   }
   if (enc.type === 'trainer') {
@@ -237,9 +264,8 @@ export async function executeNavigation(
   const encounter = battleStore.debugLoopPokemon
     ? getDebugLoopEncounter(battleStore.debugLoopPokemon)
     : await generateEncounter(locId, gs.state, {
-        activeEvents: state.activeEvents,
+        activeEvents: eventStore.activeEvents,
         dominanceData: state.mapWinners,
-        shinyMultiplier: eventStore.globalMultipliers?.shiny || 1,
         ...(state.surface ? { surface: state.surface } : {}),
         weather: state.currentWeather,
         cycle: state.currentCycle,

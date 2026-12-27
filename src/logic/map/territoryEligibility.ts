@@ -8,6 +8,7 @@
 import type { MapRouteId } from '@/data/world/map-assets';
 import { GUARDIAN_EXCLUDED_MAP_IDS } from '@/logic/war/guardianEngine';
 import type { MapLocation } from '@/types/pokemon/encounters';
+import { FISHING_ROD_TIERS } from '@/types/world/adventure';
 
 function hasWildPoolEntries(pool: MapLocation['wild']): boolean {
   if (!pool) return false;
@@ -16,7 +17,9 @@ function hasWildPoolEntries(pool: MapLocation['wild']): boolean {
 
 function hasAnyEncounterSpawns(loc: MapLocation): boolean {
   if (hasWildPoolEntries(loc.wild)) return true;
-  if (loc.fishing && Array.isArray(loc.fishing.pool) && loc.fishing.pool.length > 0) return true;
+  if (loc.fishing && FISHING_ROD_TIERS.some((tier) => loc.fishing![tier].pool.length > 0)) {
+    return true;
+  }
   if (loc.surf && Array.isArray(loc.surf.pool) && loc.surf.pool.length > 0) return true;
   return false;
 }

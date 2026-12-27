@@ -12,7 +12,7 @@ Game Designers / Systems Engineers.
   1. **Pokémon Team Passives**: Evaluated via `pokemonFieldAbilities.ts` (Leader ability for encounters/fishing; party-wide for Daycare hatching, Pickup loot, and Natural Cure).
   2. **Inventory Items & Tools**: Repels, Incenses, Power Items, Everstone, Destiny Knot, Charms, Fishing Rods, Pickaxes, Brushes, and Held Items.
   3. **Environment & Weather**: Route weather multipliers, Day/Night cycles, and biome multipliers.
-  4. **Player Class & Dominance**: Cazabichos catch streaks, Criador IV bonuses, Rocket criminality, and War Dominance map bonuses.
+  4. **Player Class & Dominance**: Cazabichos catch streaks, Rocket criminality, and War Dominance map bonuses.
   5. **Active Dynamic Events**: Event shiny multipliers, exp/money boosts, and rate multipliers.
 - **Domain-Type-First**: All inputs and outputs must be strictly typed using canonical domain contracts (`AbilityId`, `ItemId`, `PokemonSpeciesId`, `NatureId`, `WeatherId`).
 - **Zero Magic Numbers & Zero Hardcoding**: Probability thresholds, level brackets, and multipliers are derived from central constants or canonical formulas.

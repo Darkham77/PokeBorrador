@@ -309,15 +309,6 @@ export const ITEM_FAMILIES_MATRIX: readonly ItemFamilyDefinition[] = [
         verifySuccessEffect: (_mon, res) => res.success
       },
       {
-        itemId: 'fishingrod',
-        name: 'Caña de Pescar',
-        subCategory: 'Herramienta Pesca (20 min)',
-        isDeferred: false,
-        requiresTarget: false,
-        setupValidTarget: () => {},
-        verifySuccessEffect: (_mon, res) => res.success
-      },
-      {
         itemId: 'pickaxe',
         name: 'Pico de Excavación',
         subCategory: 'Herramienta Minería (20 min)',

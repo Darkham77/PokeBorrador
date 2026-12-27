@@ -13,12 +13,12 @@ import { getPreviousWeekId } from '@/logic/war/warEngine';
 import { useAuthStore } from '@/stores/auth';
 import { useGameStore } from '@/stores/game';
 import { useWarStore } from '@/stores/war';
-import { calculateWarCoinsAwarded } from '@/stores/war/warStoreHelpers';
 import type { GameState } from '@/types/system/game';
 
 describe('War System Integration', () => {
   let insertedPoints: Array<{ map_id: string; points: number }>;
-  let dominanceRecords: Array<{ week_id: string; map_id: string; winner_faction: string }>;
+  let claimedWeeklyWeeks: string[];
+  let warCoinsBalance: number;
   let warStoreRef: ReturnType<typeof useWarStore> | null = null;
 
   beforeEach(() => {
@@ -27,7 +27,8 @@ describe('War System Integration', () => {
     vi.setSystemTime('2026-04-15T12:00:00Z'); // Wednesday, Dispute Phase
 
     insertedPoints = [];
-    dominanceRecords = [];
+    claimedWeeklyWeeks = [];
+    warCoinsBalance = 0;
 
     const gs = useGameStore();
     gs.state = {
@@ -64,6 +65,7 @@ describe('War System Integration', () => {
             p_points?: number;
             p_spawn_id?: string;
             p_is_defeat?: boolean;
+            p_week_id?: string;
           }
         ) => {
           if (fnName === 'add_war_points') {
@@ -77,14 +79,37 @@ describe('War System Integration', () => {
             });
           }
           if (fnName === 'claim_guardian') {
+            const pts = warStoreRef?.activeGuardian?.pts ?? 100;
+            const coinsAdded = Math.floor(pts / 2);
+            warCoinsBalance += coinsAdded;
             insertedPoints.push({
               map_id: warStoreRef?.activeGuardian?.mapId ?? 'route1',
-              points: warStoreRef?.activeGuardian?.pts ?? 100
+              points: pts
             });
             return Promise.resolve({
               data: {
                 success: true,
-                points_added: warStoreRef?.activeGuardian?.pts ?? 100
+                points_added: pts,
+                coins_added: coinsAdded,
+                balance: warCoinsBalance
+              },
+              error: null
+            });
+          }
+          if (fnName === 'claim_weekly_war_rewards') {
+            const weekId = params.p_week_id ?? '';
+            const firstClaim = !claimedWeeklyWeeks.includes(weekId);
+            if (weekId) claimedWeeklyWeeks.push(weekId);
+            const coinsAdded = firstClaim ? 200 : 0;
+            warCoinsBalance += coinsAdded;
+            return Promise.resolve({
+              data: {
+                ok: true,
+                milestone_coins: firstClaim ? 150 : 0,
+                victory_bonus: firstClaim ? 50 : 0,
+                defender_coins: 0,
+                coins_added: coinsAdded,
+                balance: warCoinsBalance
               },
               error: null
             });
@@ -93,6 +118,16 @@ describe('War System Integration', () => {
         }
       ),
       from: vi.fn().mockImplementation((table: string) => {
+        if (table === 'war_coins') {
+          const coinsPayload = { data: { balance: warCoinsBalance }, error: null };
+          const coinsBuilder: Record<string, unknown> = {
+            eq: vi.fn().mockImplementation(() => coinsBuilder),
+            maybeSingle: vi.fn().mockResolvedValue(coinsPayload)
+          };
+          return {
+            select: vi.fn().mockReturnValue(coinsBuilder)
+          };
+        }
         if (table === 'war_user_points') {
           return {
             select: vi.fn().mockReturnValue(mockChainableQuery([{ points: 1600 }]))
@@ -127,14 +162,7 @@ describe('War System Integration', () => {
                 { winner_faction: 'poder' }
               ]);
             }),
-            upsert: vi
-              .fn()
-              .mockImplementation(
-                (rows: Array<{ week_id: string; map_id: string; winner_faction: string }>) => {
-                  dominanceRecords.push(...rows);
-                  return Promise.resolve({ error: null });
-                }
-              )
+            upsert: vi.fn().mockResolvedValue({ error: null })
           };
         }
         return {
@@ -179,21 +207,13 @@ describe('War System Integration', () => {
     await warStore.claimGuardian(targetMap, false);
     expect(warStore.dailyGuardianCaptures).toContain(targetMap);
     expect(insertedPoints.length).toBeGreaterThan(0);
+    const coinsAfterGuardian = warCoinsBalance;
+    expect(warStore.warCoins).toBe(coinsAfterGuardian);
 
-    // 4. Test weekly settlement
-    await warStore.resolveWeekIfNeeded();
-    expect(dominanceRecords.length).toBeGreaterThan(0);
-
-    // 5. Test weekly coins distribution (guardian coins + 150 milestone + 50 victory bonus)
-    const { allowedCoins: expectedGuardianCoins } = calculateWarCoinsAwarded(
-      0,
-      0,
-      activeGuardian!.pts
-    );
-    const expectedTotalCoins = expectedGuardianCoins + 200;
+    // 4. Test server-atomic weekly settlement & rewards RPC (idempotent re-call)
     await warStore.distributeWeeklyWarCoins();
-    expect(warStore.warCoins).toBe(expectedTotalCoins);
-    expect(gameStore.state.warCoins).toBe(expectedTotalCoins);
-    expect(gameStore.state.lastResolvedWeek).toBe(getPreviousWeekId(today));
+    expect(claimedWeeklyWeeks[0]).toBe(getPreviousWeekId(today));
+    expect(warStore.warCoins).toBe(coinsAfterGuardian);
+    expect(gameStore.state.warCoins).toBe(coinsAfterGuardian);
   });
 });

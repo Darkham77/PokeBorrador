@@ -3,12 +3,17 @@ import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 
 import type { MapRouteId } from '@/data/world/map-assets';
 import { resolveKantoNodeMarker } from '@/logic/adventure/kantoMapMarkers';
+import { terminateBattle } from '@/logic/battle/resolution';
+import { resetBattleStateForSearch } from '@/logic/battle/searchLoopHelpers';
 import type { SBCtx } from '@/logic/battle/showdownBridgeCtx';
 import { handleFeedbackEvent } from '@/logic/battle/showdownBridgeFeedback';
+import { gameBus, type BattleEndedPayload } from '@/logic/events/gameBus';
 import { maybeAutoOpenDailyLoginModal } from '@/logic/quests/dailyLoginAutoPrompt';
 import { useGameStore } from '@/stores/game';
 import { useQuestsStore } from '@/stores/quests';
 import { useWarStore } from '@/stores/war';
+import type { BattleContext } from '@/types/battle/battleContext';
+import type { Pokemon } from '@/types/pokemon/pokemon';
 
 const SAMPLE_MAPS: readonly MapRouteId[] = ['route1', 'route2', 'route3'];
 
@@ -208,5 +213,78 @@ describe('handleFeedbackEvent supereffective tracking', () => {
     expect(handleFeedbackEvent(enemyCtx)).toBe(true);
     expect(activeBattle.value.hadPlayerSuperEffectiveHit).toBe(true);
     expect(addLog).toHaveBeenCalledTimes(2);
+  });
+
+  it('emits BATTLE_ENDED with isSuperEffective after KO clears enemy and _initialEnemy', async () => {
+    setActivePinia(createPinia());
+    const emitted: BattleEndedPayload[] = [];
+    const listener = (e: Event): void => {
+      emitted.push((e as CustomEvent<BattleEndedPayload>).detail);
+    };
+    gameBus.on('BATTLE_ENDED', listener);
+
+    const active = {
+      enemy: null,
+      _initialEnemy: null,
+      _initialEnemies: {},
+      _rewardCombatants: [{ id: 'bulbasaur', uid: 'enemy-1', name: 'Bulbasaur' } as Pokemon],
+      enemyTeam: [{ id: 'bulbasaur', uid: 'enemy-1', name: 'Bulbasaur' } as Pokemon],
+      hadPlayerSuperEffectiveHit: true,
+      rewardsProcessed: true,
+      over: true,
+      fled: false,
+      isTrainer: false,
+      isGym: false,
+      isPvP: false,
+      isLeague: false,
+      isWarDefender: false,
+      persistenceMode: 'SINGLE'
+    };
+
+    const mockCtx = {
+      activeBattle: { value: active },
+      faintedSides: { value: new Set<string>(['enemy']) },
+      fsm: {
+        currentState: { value: 'REWARDS_PHASE' },
+        transition: vi.fn(async () => {})
+      },
+      gs: { state: { team: [], stats: {} }, save: vi.fn(async () => {}), scheduleSave: vi.fn() },
+      audio: { play: vi.fn(async () => {}) },
+      addLog: vi.fn(),
+      waitForLogs: vi.fn(async () => {}),
+      isProcessing: { value: false },
+      BATTLE_STATES: {
+        ACTIVE_BATTLE: 'ACTIVE_BATTLE',
+        REWARDS_PHASE: 'REWARDS_PHASE',
+        EXIT_BATTLE: 'EXIT_BATTLE'
+      },
+      BATTLE_SUBSTATES: {
+        CHECK_PERSISTENCE: 'CHECK_PERSISTENCE',
+        EMPTY_WAIT: 'EMPTY_WAIT',
+        CHECK_OUTCOME: 'CHECK_OUTCOME'
+      }
+    } as unknown as BattleContext;
+
+    try {
+      await terminateBattle(mockCtx, true, false);
+    } finally {
+      gameBus.off('BATTLE_ENDED', listener);
+    }
+
+    expect(emitted).toHaveLength(1);
+    expect(emitted[0]).toMatchObject({
+      result: 'win',
+      opponentType: 'wild',
+      enemySpecies: 'bulbasaur',
+      isSuperEffective: true
+    });
+  });
+
+  it('clears hadPlayerSuperEffectiveHit when resetting search battle state', () => {
+    const active = { hadPlayerSuperEffectiveHit: true };
+    resetBattleStateForSearch({
+      activeBattle: { value: active }
+    } as unknown as BattleContext);
+    expect(active.hadPlayerSuperEffectiveHit).toBe(false);
   });
 });

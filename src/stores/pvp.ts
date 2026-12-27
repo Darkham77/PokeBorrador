@@ -17,7 +17,6 @@ import { useModalStore } from '@/stores/modals';
 import { useUIStore } from '@/stores/ui.ts';
 export { RANKED_REWARD_MILESTONES };
 import { DEFAULT_INITIAL_ELO, SEASON_DURATION_MONTHS } from '@/logic/constants/gameplay.ts';
-import { calculateEloDelta, applyEloDelta } from '@/logic/pvp/eloRatingMath.ts';
 import { resolveDefendingTeam, createPassiveTeamSnapshot } from '@/logic/pvp/pvpTeamHelper';
 import { getEloTier } from '@/logic/pvp/rankedEngine';
 import { evaluatePokemonForSeason } from '@/logic/pvp/seasonTeamFilter';
@@ -194,6 +193,7 @@ export const usePvPStore = defineStore('pvp', () => {
   async function checkSeasonRollover(): Promise<ReturnType<
     typeof checkAndResolveSeasonEnd
   > | null> {
+    if (gameStore.db?.mode === 'online') return null;
     try {
       const now = Temporal.Now.zonedDateTimeISO(GAME_TIMEZONE);
       const prevResolvedId = gameStore.state.lastResolvedSeasonId;
@@ -452,34 +452,37 @@ export const usePvPStore = defineStore('pvp', () => {
   ): Promise<number> {
     if (!authStore.user || !gameStore.db) return 0;
 
-    const delta = calculateEloDelta(elo.value, opponentElo, won);
-    elo.value = applyEloDelta(elo.value, delta);
-    gameStore.state.eloRating = elo.value;
+    const { data, error } = await gameStore.db.rpc('record_ranked_match_elo', {
+      p_opponent_elo: opponentElo,
+      p_won: won,
+      p_is_draw: false
+    });
+    const res = data as {
+      ok?: boolean;
+      error?: string;
+      elo_rating?: number;
+      delta?: number;
+      pvp_wins?: number;
+      pvp_losses?: number;
+      ranked_max_elo?: number;
+    } | null;
 
-    // Reward Battle Coins (15 for win, 5 for loss)
+    if (error || !res?.ok) {
+      logger.warn('PvPStore', 'record_ranked_match_elo failed', error ?? res?.error);
+      return 0;
+    }
+
+    // Reward Battle Coins only after server-authoritative RPC succeeds (15 win, 5 loss)
     const bcEarned = won ? PVP_WIN_BATTLE_COINS : PVP_LOSS_BATTLE_COINS;
     gameStore.state.battleCoins = (gameStore.state.battleCoins || 0) + bcEarned;
 
-    if (won) {
-      stats.value.wins++;
-      if (elo.value > maxElo.value) {
-        maxElo.value = elo.value;
-        gameStore.state.rankedMaxElo = maxElo.value;
-      }
-    } else {
-      stats.value.losses++;
-    }
-
-    // Save to DB
-    await gameStore.db
-      .from('profiles')
-      .update({
-        elo_rating: elo.value,
-        pvp_wins: stats.value.wins,
-        pvp_losses: stats.value.losses,
-        ranked_max_elo: maxElo.value
-      })
-      .eq('id', authStore.user.id);
+    const delta = Number(res.delta ?? 0);
+    elo.value = Number(res.elo_rating ?? elo.value);
+    gameStore.state.eloRating = elo.value;
+    stats.value.wins = Number(res.pvp_wins ?? stats.value.wins);
+    stats.value.losses = Number(res.pvp_losses ?? stats.value.losses);
+    maxElo.value = Number(res.ranked_max_elo ?? maxElo.value);
+    gameStore.state.rankedMaxElo = maxElo.value;
 
     await gameStore.save(false);
     return delta;

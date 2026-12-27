@@ -794,6 +794,10 @@ $plate-badge-inset-shadow: inset 0 1px 0 color-mix(in sRGB, var(--white) 28%, tr
   pointer-events: auto;
   box-shadow: var(--shadow-2xl);
 
+  @media (width >= 641px) {
+    max-inline-size: min(calc(100dvw - 22rem), 60rem);
+  }
+
   &.is-hunt-bar {
     border-color: var(--emerald-400);
 

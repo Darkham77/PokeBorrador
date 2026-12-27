@@ -85,17 +85,6 @@ export function canUseFlyToDestination(input: FlyAccessInput): boolean {
   return input.teamHasFlyMove && input.isDestinationFlyable && input.isDestinationDiscovered;
 }
 
-export function getAvailableTransportOptions(
-  caps: TransitCapabilities,
-  options?: { readonly allowFly?: boolean }
-): TravelTransportOption[] {
-  const list: TravelTransportOption[] = [TRAVEL_TRANSPORT_OPTIONS.walk];
-  if (caps.hasBike) list.push(TRAVEL_TRANSPORT_OPTIONS.bike);
-  if (caps.hasSurf) list.push(TRAVEL_TRANSPORT_OPTIONS.surf);
-  if (caps.hasFly && options?.allowFly !== false) list.push(TRAVEL_TRANSPORT_OPTIONS.fly);
-  return list;
-}
-
 export interface TransitEncounterRollInput {
   readonly mode: TravelTransportMode;
   readonly isSettlementNode: boolean;
@@ -148,21 +137,4 @@ export function shouldTriggerTransitEncounter(input: TransitEncounterRollInput):
   if (chance <= 0) return false;
   const roll = input.randomValue ?? Math.random();
   return roll < chance;
-}
-
-export function shouldOpenPreTravelModal(
-  routeLegCount: number,
-  autoTravelEnabled: boolean
-): boolean {
-  return routeLegCount > 1 && !autoTravelEnabled;
-}
-
-export function pickFastestTransportMode(
-  caps: TransitCapabilities,
-  allowFly = true
-): TravelTransportMode {
-  if (caps.hasFly && allowFly) return 'fly';
-  if (caps.hasBike) return 'bike';
-  if (caps.hasSurf) return 'surf';
-  return 'walk';
 }

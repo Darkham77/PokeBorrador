@@ -78,6 +78,7 @@ vi.mock('@/stores/events', () => ({
 
 vi.mock('@/logic/utils/timeUtils', () => ({
   getDayCycle: vi.fn(() => 'day'),
+  getServerInstant: vi.fn(() => Temporal.Instant.from('2026-12-26T15:00:00Z')),
   requireDayPhase: vi.fn((phase: string) => phase)
 }));
 
@@ -489,13 +490,22 @@ describe('World Spawns & Maps Domain Suite', () => {
             });
           }
 
-          if (map.fishing?.pool) {
-            map.fishing.pool.forEach((speciesId) => {
+          if (map.fishing) {
+            for (const tier of ['old', 'good', 'super'] as const) {
+              const tierPool = map.fishing[tier];
               expect(
-                allowedSet.has(speciesId as never),
-                `[MAP DEFINITION ERROR] Pokémon no habilitado '${speciesId}' encontrado en pesca de mapa ${map.name} (${map.id})`
-              ).toBe(true);
-            });
+                tierPool.pool.length,
+                `[MAP DEFINITION ERROR] ${map.id} fishing.${tier} must not be empty`
+              ).toBeGreaterThan(0);
+              expect(tierPool.pool).toHaveLength(tierPool.rates.length);
+              expect(tierPool.lv[0]).toBeLessThanOrEqual(tierPool.lv[1]);
+              tierPool.pool.forEach((speciesId) => {
+                expect(
+                  allowedSet.has(speciesId as never),
+                  `[MAP DEFINITION ERROR] Pokémon no habilitado '${speciesId}' encontrado en pesca (${tier}) de mapa ${map.name} (${map.id})`
+                ).toBe(true);
+              });
+            }
           }
 
           if (map.weather) {
@@ -646,6 +656,44 @@ describe('World Spawns & Maps Domain Suite', () => {
       expect(result!.pokemon!.id).toBe('zapdos');
     });
 
+    it('should guarantee zero silent devolveForLevel degradation across all 18x3 fishing pools', async () => {
+      const { devolveForLevel } = await import('@/logic/evolution/evolutionLogic');
+      const { FISHING_ROD_TIERS } = await import('@/types/world/adventure');
+
+      const fishingMaps = FIRE_RED_MAPS.filter((m) => Boolean(m.fishing));
+      expect(fishingMaps).toHaveLength(18);
+      for (const map of fishingMaps) {
+        for (const tier of FISHING_ROD_TIERS) {
+          const tierPool = map.fishing![tier];
+          for (const speciesId of tierPool.pool) {
+            expect(
+              devolveForLevel(speciesId, tierPool.lv[0]),
+              `${map.id}.fishing.${tier}: ${speciesId} devolves at min level ${tierPool.lv[0]}`
+            ).toBe(speciesId);
+          }
+        }
+      }
+    });
+
+    it('should resolve old/good/super fishing tiers with correct weather and shiny rules', async () => {
+      const { resolveFishingPoolForTier } =
+        await import('@/logic/encounters/fishingEncounterHelper');
+      const { MAPS_BY_ROUTE_ID } = await import('@/data/world/maps');
+
+      const route12 = MAPS_BY_ROUTE_ID.route12;
+      const oldPool = resolveFishingPoolForTier(route12, 'old', 'rain');
+      expect(oldPool?.entries.map((e) => e.id)).toEqual(['magikarp']);
+      expect(oldPool?.shinyMult).toBe(1.0);
+
+      const goodPool = resolveFishingPoolForTier(route12, 'good', 'rain');
+      expect(goodPool?.entries.some((e) => e.isExclusive)).toBe(false);
+      expect(goodPool?.shinyMult).toBe(1.0);
+
+      const superPool = resolveFishingPoolForTier(route12, 'super', 'rain');
+      expect(superPool?.entries.some((e) => e.id === 'poliwhirl' && e.isExclusive)).toBe(true);
+      expect(superPool?.shinyMult).toBe(1.5);
+    });
+
     it('should generate fishing encounter and apply weather multipliers/visitors/exclusives to fishing pool', async () => {
       const { pokemonDataProvider } = await import('@/logic/providers/pokemonDataProvider');
 
@@ -655,9 +703,13 @@ describe('World Spawns & Maps Domain Suite', () => {
           wild: { day: ['pidgey'] },
           rates: { day: [100] },
           lv: [3, 5],
-          fishing: { pool: ['magikarp', 'poliwag'], rates: [80, 20], lv: [5, 10] },
+          fishing: {
+            old: { pool: ['magikarp'], rates: [100], lv: [5, 5] },
+            good: { pool: ['magikarp', 'poliwag'], rates: [80, 20], lv: [5, 10] },
+            super: { pool: ['poliwag', 'poliwhirl'], rates: [70, 30], lv: [25, 35] }
+          },
           weather: {
-            rain: { visitors: { psyduck: 100 } }
+            rain: { fishingVisitors: { psyduck: 100 } }
           }
         }
       ] as unknown as ReturnType<typeof pokemonDataProvider.getMaps>);
@@ -675,8 +727,21 @@ describe('World Spawns & Maps Domain Suite', () => {
 
       const result = await generateEncounter(
         'route22',
-        mockState as unknown as Parameters<typeof generateEncounter>[1],
-        { weather: 'rain' }
+        {
+          ...mockState,
+          equippedFishingRod: 'super',
+          kantoProgress: {
+            keyItems: ['super_rod'],
+            hms: [],
+            storyFlags: [],
+            completedQuests: [],
+            activeQuests: [],
+            completedGauntlets: [],
+            clearedStaticEncounters: [],
+            discoveredNodeIds: []
+          }
+        } as unknown as Parameters<typeof generateEncounter>[1],
+        { weather: 'rain', surface: 'fishing' }
       );
 
       expect(result).toBeDefined();

@@ -54,6 +54,7 @@ import { useUIStore } from '@/stores/ui';
 import type { MapLocation, EncounterState } from '@/types/pokemon/encounters';
 import type { PillFxType } from '@/types/system/game';
 import type { DayPhase } from '@/types/system/time';
+import type { FishingRodTier } from '@/types/world/adventure';
 
 const debugStore = useDebugStore();
 const isDebugActive = computed(() => {
@@ -177,7 +178,10 @@ const routeSpawnsProps = reactive({
   cycle: currentDayPhase
 });
 
-const { fishingSpawns } = useRouteSpawnsFishing(routeSpawnsProps);
+const activeFishingRodTier = computed<FishingRodTier>(
+  () => gameStore.state.equippedFishingRod ?? 'old'
+);
+const { fishingSpawns } = useRouteSpawnsFishing(routeSpawnsProps, activeFishingRodTier);
 const { archaeologyRewards } = useRouteSpawnsArchaeology(routeSpawnsProps);
 
 interface FishingSpawnItem {

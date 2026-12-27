@@ -2,32 +2,40 @@
 import gsap from 'gsap';
 import { computed, ref, watch, onMounted, onUnmounted } from 'vue';
 
+import DaycareBerryAccelerator from '@/components/breeding/DaycareBerryAccelerator.vue';
 import PVIcon from '@/components/common/PVIcon.vue';
 import PVTooltip from '@/components/common/PVTooltip.vue';
 import { COMPAT_TEXT } from '@/data/breeding/breedingConstants';
+import { calculateBreedingCost } from '@/logic/breeding/breedingEngine';
 import { getGeneticsForecast, type GeneticsForecast } from '@/logic/breeding/breedingInheritance';
+import { EGG_WAREHOUSE_MAX_CAPACITY } from '@/logic/constants/gameplay';
+import { getVigor } from '@/logic/pokemon/pokemonVigorHelper';
+import { STAT_SHORT_NAMES_ES } from '@/logic/pokemon/statsMath';
+import { formatCurrency } from '@/logic/utils/formatters';
 import { getServerTime } from '@/logic/utils/timeUtils';
 import { useBreedingStore } from '@/stores/breeding';
+import { isEggSpeciesEligible } from '@/stores/breeding/breedingStoreHelpers';
 import { usePlayerClassStore } from '@/stores/player/playerClass';
+
+const TIMER_POLL_INTERVAL_SEC = 1;
 
 const breedingStore = useBreedingStore();
 const classStore = usePlayerClassStore();
 
 const heartRef = ref<HTMLElement | null>(null);
 let pulseTween: gsap.core.Tween | null = null;
+let timerCall: gsap.core.Tween | null = null;
 
 const startPulse = (): void => {
   if (pulseTween) return;
   if (!heartRef.value) return;
 
-  // Set initial state
   gsap.set(heartRef.value, {
     scale: 1.0,
     opacity: 1,
     filter: 'grayscale(0%) drop-shadow(0 0 0px rgba(239, 68, 68, 0))'
   });
 
-  // Pulsing animation
   pulseTween = gsap.to(heartRef.value, {
     scale: 1.2,
     filter: 'grayscale(0%) drop-shadow(0 0 15px rgba(239, 68, 68, 0.65))',
@@ -60,11 +68,22 @@ const hasVigor = computed(() => {
   const pA = breedingStore.slots[0]?.pokemon;
   const pB = breedingStore.slots[1]?.pokemon;
   if (!pA || !pB) return false;
-  return (pA.vigor ?? 0) > 0 && (pB.vigor ?? 0) > 0;
+  return getVigor(pA) > 0 && getVigor(pB) > 0;
+});
+
+const isEligibleSpecies = computed(() => {
+  const sp = breedingStore.compatibility?.eggSpecies;
+  return sp ? isEggSpeciesEligible(sp) : false;
 });
 
 const isActivelyBreeding = computed(() => {
-  return breedingStore.isBreeding && isCompatible.value && hasVigor.value;
+  return (
+    breedingStore.isBreeding &&
+    isCompatible.value &&
+    hasVigor.value &&
+    !breedingStore.isWarehouseFull &&
+    isEligibleSpecies.value
+  );
 });
 
 watch(isActivelyBreeding, (active) => {
@@ -76,18 +95,35 @@ watch(isActivelyBreeding, (active) => {
 });
 
 const forecast = computed<GeneticsForecast | null>(() => {
-  if (
-    !breedingStore.isBreeding ||
-    !breedingStore.slots[0]?.pokemon ||
-    !breedingStore.slots[1]?.pokemon
-  )
-    return null;
-  return getGeneticsForecast(
-    breedingStore.slots[0].pokemon,
-    breedingStore.slots[1].pokemon,
-    classStore.playerClass || ''
-  );
+  const pA = breedingStore.slots[0]?.pokemon;
+  const pB = breedingStore.slots[1]?.pokemon;
+  if (!breedingStore.isBreeding || !pA || !pB) return null;
+  return getGeneticsForecast(pA, pB);
 });
+
+const geneticsModeLabel = computed(() => {
+  const fc = forecast.value;
+  if (!fc) return 'Realista (±1-2)';
+  const lockedText = fc.lockedStats.map((s) => STAT_SHORT_NAMES_ES[s]).join(', ');
+  if (fc.stabilizerActive && lockedText) {
+    return `ESTABILIZADA + ${lockedText}`;
+  }
+  if (fc.stabilizerActive) {
+    return 'ESTABILIZADA';
+  }
+  if (lockedText) {
+    return `Fijado: ${lockedText}`;
+  }
+  return 'Realista (±1-2)';
+});
+
+const estimatedCost = computed(() => {
+  const pA = breedingStore.slots[0]?.pokemon ?? null;
+  const pB = breedingStore.slots[1]?.pokemon ?? null;
+  return calculateBreedingCost(pA, pB, classStore.playerClass ?? null);
+});
+
+const isCriadorDiscount = computed(() => classStore.playerClass === 'criador');
 
 const compatStyle = computed(() => {
   if (!breedingStore.isBreeding) {
@@ -115,20 +151,27 @@ const formatMs = (ms: number | null): string => {
   return `${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
 };
 
-// GSAP Ticker: updates timer display every frame without setInterval
+// 1Hz GSAP delayedCall loop (avoids 60fps ticker churn)
 const displayTime = ref(formatMs(breedingStore.nextEggTime));
 
-const tickerFn = (): void => {
+const tickTimer = (): void => {
   displayTime.value = formatMs(breedingStore.nextEggTime);
 
-  // Capa 3: Check in real-time if timer hit zero while active
-  if (breedingStore.isBreeding && breedingStore.nextEggTime) {
-    const nowMs = getServerTime();
-    if (nowMs >= breedingStore.nextEggTime) {
-      breedingStore.checkAndGenerateEgg();
+  if (isActivelyBreeding.value && breedingStore.nextEggTime !== null) {
+    if (getServerTime() >= breedingStore.nextEggTime) {
+      void breedingStore.checkAndGenerateEgg();
     }
   }
+
+  timerCall = gsap.delayedCall(TIMER_POLL_INTERVAL_SEC, tickTimer);
 };
+
+watch(
+  () => breedingStore.nextEggTime,
+  (val) => {
+    displayTime.value = formatMs(val);
+  }
+);
 
 onMounted(() => {
   if (isActivelyBreeding.value) {
@@ -136,12 +179,15 @@ onMounted(() => {
   } else {
     stopPulse();
   }
-  gsap.ticker.add(tickerFn);
+  tickTimer();
 });
 
 onUnmounted(() => {
   stopPulse();
-  gsap.ticker.remove(tickerFn);
+  if (timerCall) {
+    timerCall.kill();
+    timerCall = null;
+  }
 });
 
 const getCompatEmoji = (label: string): string => {
@@ -152,11 +198,42 @@ const getCompatEmoji = (label: string): string => {
   return match ? match[0] : '';
 };
 
-const getCompatText = (label: string): string => {
-  if (!label) return '';
-  const emoji = getCompatEmoji(label);
-  return emoji ? label.replace(emoji, '').trim() : label;
-};
+const compatEmoji = computed(() => getCompatEmoji(compatStyle.value.label));
+const compatText = computed(() => {
+  const emoji = compatEmoji.value;
+  return emoji ? compatStyle.value.label.replace(emoji, '').trim() : compatStyle.value.label;
+});
+
+const isWarehouseAlert = computed(() => isCompatible.value && breedingStore.isWarehouseFull);
+const isExhaustedAlert = computed(
+  () => isCompatible.value && !breedingStore.isWarehouseFull && !hasVigor.value
+);
+const timerAlertText = computed(() => {
+  if (isWarehouseAlert.value) {
+    return `ALMACÉN LLENO (${breedingStore.warehouseEggs.length}/${EGG_WAREHOUSE_MAX_CAPACITY})`;
+  }
+  if (isExhaustedAlert.value) {
+    return 'CANSADOS (SIN VIGOR)';
+  }
+  return '';
+});
+
+const hasIvBonus = computed(() =>
+  Boolean(
+    forecast.value && (forecast.value.stabilizerActive || forecast.value.lockedStats.length > 0)
+  )
+);
+const natureLabel = computed(() =>
+  forecast.value?.natureGuaranteed ? 'GARANTIZADA' : 'Aleatoria'
+);
+const masudaLabel = computed(() =>
+  forecast.value?.masudaActive ? `ACTIVO (x${forecast.value.shinyMultiplier})` : 'Inactivo'
+);
+const hasEggMoves = computed(() => (forecast.value?.eggMovesCount ?? 0) > 0);
+const eggMovesLabel = computed(() =>
+  hasEggMoves.value ? `SÍ (${forecast.value?.eggMovesCount ?? 0})` : 'Ninguno'
+);
+const formattedEstimatedCost = computed(() => formatCurrency(estimatedCost.value));
 </script>
 
 <template>
@@ -164,37 +241,27 @@ const getCompatText = (label: string): string => {
     <div class="compat-section">
       <div class="compat-indicator" :style="{ color: compatStyle.color }">
         <div class="compat-label">
-          <span v-if="getCompatEmoji(compatStyle.label)" class="emoji compat-emoji">{{
-            getCompatEmoji(compatStyle.label)
-          }}</span>
-          <span class="compat-text">{{ getCompatText(compatStyle.label) }}</span>
+          <span v-if="compatEmoji" class="emoji compat-emoji">{{ compatEmoji }}</span>
+          <span class="compat-text">{{ compatText }}</span>
         </div>
         <div v-if="breedingStore.isBreeding" class="timer">
-          <template v-if="!isCompatible">
-            <PVIcon name="hourglass" :size="16" class="timer-icon" />
-            {{ displayTime }}
-          </template>
-          <template v-else-if="!hasVigor">
-            <span class="emoji timer-icon font-large">💤</span>
-            <span
-              style="
-                color: var(--red-light);
-                font-weight: bold;
-                text-shadow: 0 0 5px rgb(239 68 68 / 40%);
-              "
-              >CANSADOS (SIN VIGOR)</span
-            >
+          <template v-if="timerAlertText">
+            <span v-if="isExhaustedAlert" class="emoji timer-icon font-large">💤</span>
+            <PVIcon v-else name="warning" :size="16" class="timer-icon" />
+            <span class="timer-alert">{{ timerAlertText }}</span>
           </template>
           <template v-else>
             <PVIcon name="hourglass" :size="16" class="timer-icon" />
-            {{ displayTime }}
+            <span>{{ displayTime }}</span>
           </template>
         </div>
       </div>
       <div ref="heartRef" class="heart-fx emoji">❤️</div>
+
+      <DaycareBerryAccelerator v-if="isActivelyBreeding" />
     </div>
 
-    <div v-if="breedingStore.isBreeding && forecast" class="forecast-card">
+    <div v-if="forecast" class="forecast-card">
       <div class="forecast-header">
         <PVIcon name="genetics" :size="16" class="icon" />
         <h4>Pronóstico de Herencia</h4>
@@ -204,12 +271,12 @@ const getCompatText = (label: string): string => {
         <PVTooltip
           tag="div"
           class="forecast-item"
-          :class="{ positive: forecast.ivsInherited >= 5 }"
-          title="IVs HEREDADOS"
-          description="Cantidad de valores individuales (IVs) que la cría heredará de sus padres. Equipar Lazo Destino a un padre aumenta los IVs heredados de 3 a 5 de 6."
+          :class="{ positive: hasIvBonus }"
+          title="GENÉTICA DE IVs"
+          description="Herencia realista (85% padres/promedio, 15% salto recesivo, mutación ±1-2). Brazales Recios fijan 1 stat exacto al 100%. Lazo Destino elimina el salto recesivo y la deriva negativa (30/30/40, +0 a +2)."
         >
-          <span class="label">IVs heredados:</span>
-          <span class="value">{{ forecast.ivsInherited }} de 6</span>
+          <span class="label">Genética IVs:</span>
+          <span class="value">{{ geneticsModeLabel }}</span>
         </PVTooltip>
 
         <PVTooltip
@@ -220,7 +287,7 @@ const getCompatText = (label: string): string => {
           description="Por defecto, la naturaleza de la cría es aleatoria. Equipar una Piedra Eterna a uno de los padres garantiza transmitir su naturaleza al 100%."
         >
           <span class="label">Naturaleza:</span>
-          <span class="value">{{ forecast.natureGuaranteed ? 'GARANTIZADA' : 'Aleatoria' }}</span>
+          <span class="value">{{ natureLabel }}</span>
         </PVTooltip>
 
         <PVTooltip
@@ -228,33 +295,39 @@ const getCompatText = (label: string): string => {
           class="forecast-item"
           :class="{ active: forecast.masudaActive }"
           title="MÉTODO MASUDA"
-          description="Se activa si los padres son de distintas nacionalidades (por ej. un Ditto extranjero). Multiplica por 6 la probabilidad de que la cría sea Shiny."
+          description="Se activa si los padres tienen distinto entrenador original o región. Multiplica por 1.5 la probabilidad de que la cría sea Shiny."
         >
           <span class="label">Método Masuda:</span>
-          <span class="value">{{
-            forecast.masudaActive ? `ACTIVO (x${forecast.shinyMultiplier})` : 'Inactivo'
-          }}</span>
+          <span class="value">{{ masudaLabel }}</span>
         </PVTooltip>
 
         <PVTooltip
           tag="div"
           class="forecast-item"
-          :class="{ positive: forecast.eggMovesCount > 0 }"
+          :class="{ positive: hasEggMoves }"
           title="MOVIMIENTOS HUEVO"
-          description="Movimientos especiales que el bebé puede aprender al nacer si alguno de los padres conoce un movimiento compatible en su lista de movimientos huevo."
+          description="Movimientos especiales que el bebé puede aprender al nacer si alguno de los padres conoce un movimiento compatible en la lista de movimientos huevo de la especie."
         >
           <span class="label">Movimientos Huevo:</span>
-          <span class="value"
-            >{{ forecast.eggMovesCount > 0 ? 'SÍ' : 'Ninguno' }}
-            <PVIcon v-if="forecast.eggMovesCount > 0" name="shiny" :size="16"
-          /></span>
+          <span class="value">
+            {{ eggMovesLabel }}
+            <PVIcon v-if="hasEggMoves" name="shiny" :size="16" />
+          </span>
         </PVTooltip>
+      </div>
+
+      <div class="forecast-cost-row">
+        <span class="cost-label">Costo al recoger:</span>
+        <span class="cost-val">
+          ₽{{ formattedEstimatedCost }}
+          <span v-if="isCriadorDiscount" class="cost-discount">(-25% Criador)</span>
+        </span>
       </div>
 
       <div class="forecast-help">
         <p>
-          <PVIcon name="info" :size="16" /> Usa Piedra Eterna para la Naturaleza y Lazo Destino para
-          heredar más IVs.
+          <PVIcon name="info" :size="16" /> Piedra Eterna fija naturaleza, Brazales fijan 1 stat al
+          100% y Lazo Destino estabiliza el resto de los IVs.
         </p>
       </div>
     </div>
@@ -267,14 +340,14 @@ const getCompatText = (label: string): string => {
 .breeding-summary {
   display: flex;
   flex-direction: column;
-  gap: $spacing-2xl;
+  gap: $spacing-xl;
 }
 
 .compat-section {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: $spacing-lg;
+  gap: $spacing-md;
 }
 
 .compat-indicator {
@@ -287,7 +360,7 @@ const getCompatText = (label: string): string => {
     gap: $spacing-sm;
     font-size: var(--font-10);
     font-weight: $font-weight-extrabold;
-    margin-bottom: 4px;
+    margin-block-end: 4px;
     text-transform: uppercase;
 
     .compat-emoji {
@@ -305,7 +378,7 @@ const getCompatText = (label: string): string => {
     gap: $spacing-sm;
     color: $white;
     font-size: var(--font-10);
-    margin-top: 8px;
+    margin-block-start: 8px;
 
     .timer-icon {
       font-size: var(--font-26);
@@ -318,6 +391,10 @@ const getCompatText = (label: string): string => {
   }
 }
 
+.timer-alert {
+  color: var(--red-light);
+}
+
 .heart-fx {
   font-size: var(--font-32);
   opacity: 0.1;
@@ -326,11 +403,11 @@ const getCompatText = (label: string): string => {
 }
 
 .forecast-card {
-  width: 100%;
   padding: 12px;
-  border: 1px solid Rgb(255 51 102 / 25%);
+  border: 1px solid color-mix(in oklch, var(--pokecenter-pink) 25%, transparent);
   border-radius: $radius-2xl;
-  background: Rgb(30 41 59 / 85%);
+  background: color-mix(in oklch, $slate-800 85%, transparent);
+  inline-size: 100%;
   box-shadow: var(--shadow-xl);
   box-sizing: border-box;
 
@@ -338,13 +415,14 @@ const getCompatText = (label: string): string => {
     display: flex;
     align-items: center;
     gap: $spacing-sm;
-    margin-bottom: 12px;
-    padding-bottom: 8px;
-    border-bottom: 1px solid Rgb(255 255 255 / 5%);
+    margin-block-end: 12px;
+    padding-block-end: 8px;
+    border-block-end: 1px solid color-mix(in oklch, $white 8%, transparent);
 
     .icon {
       font-size: var(--font-16);
     }
+
     h4 {
       color: $white;
       font-size: var(--font-11);
@@ -360,7 +438,7 @@ const getCompatText = (label: string): string => {
   display: grid;
   gap: $spacing-sm;
   grid-template-columns: 1fr 1fr;
-  margin-bottom: 12px;
+  margin-block-end: 10px;
 }
 
 .forecast-item {
@@ -369,11 +447,11 @@ const getCompatText = (label: string): string => {
   justify-content: flex-start !important;
   align-items: stretch !important;
   gap: $spacing-sm-alt;
-  width: 100% !important;
   padding: 8px !important;
   border: 1px solid transparent;
   border-radius: $radius-lg-alt;
-  background: Rgb(0 0 0 / 20%);
+  background: color-mix(in oklch, $black 22%, transparent);
+  inline-size: 100% !important;
   box-sizing: border-box;
   cursor: help;
 
@@ -394,27 +472,59 @@ const getCompatText = (label: string): string => {
   }
 
   &.active {
-    background: Rgb(255 51 102 / 4%);
-    border-color: Rgb(255 51 102 / 35%);
+    background: color-mix(in oklch, var(--pokecenter-pink) 6%, transparent);
+    border-color: color-mix(in oklch, var(--pokecenter-pink) 35%, transparent);
+
     .value {
       color: var(--rose);
     }
   }
 
   &.positive {
-    background: Rgb(34 197 94 / 5%);
-    border-color: Rgb(34 197 94 / 40%);
+    background: color-mix(in oklch, var(--green-light) 7%, transparent);
+    border-color: color-mix(in oklch, var(--green-light) 40%, transparent);
+
     .value {
-      color: Rgb(74 222 128 / 100%);
+      color: var(--green-light);
     }
   }
 }
 
+.forecast-cost-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: $spacing-xs;
+  border-radius: $radius-md;
+  background: color-mix(in oklch, $black 22%, transparent);
+  font-size: var(--font-9);
+  margin-block-end: 10px;
+  min-inline-size: 0;
+  padding-block: 6px;
+  padding-inline: 8px;
+}
+
+.cost-label {
+  color: $muted;
+}
+
+.cost-val {
+  color: var(--yellow);
+  font-weight: $font-weight-bold;
+}
+
+.cost-discount {
+  color: var(--green-light);
+  font-size: var(--font-8);
+}
+
 .forecast-help {
-  padding-top: 10px;
-  border-top: 1px dashed Rgb(51 65 85 / 100%);
+  padding-block-start: 10px;
+  border-block-start: 1px dashed $slate-700;
+
   p {
-    color: Rgb(148 163 184 / 100%);
+    color: $gray;
     font-size: var(--font-9);
     line-height: 1.6;
   }

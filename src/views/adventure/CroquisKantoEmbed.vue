@@ -14,7 +14,6 @@ import { computed, onBeforeMount, onMounted, onUnmounted, ref, watch } from 'vue
 import DungeonGauntletModal from '@/components/adventure/DungeonGauntletModal.vue';
 import KantoMmoHudOverlay from '@/components/adventure/KantoMmoHudOverlay.vue';
 import KantoQuestLogHud from '@/components/adventure/KantoQuestLogHud.vue';
-import PreTravelModal from '@/components/adventure/PreTravelModal.vue';
 import QuestBeaconPopover from '@/components/adventure/QuestBeaconPopover.vue';
 import { useCroquisProductionAdapter } from '@/composables/adventure/useCroquisProductionAdapter';
 import { resolveCroquisNodeToMapRouteId } from '@/data/world/adventureNodeMap';
@@ -36,16 +35,14 @@ import {
   resolveQuestGuidance
 } from '@/logic/adventure/kantoQuestEngine';
 import { emitKantoQuestToast } from '@/logic/adventure/kantoQuestEvents';
-import {
-  shouldTriggerTransitEncounter,
-  type TravelTransportMode
-} from '@/logic/adventure/transitEncounterEngine';
+import { shouldTriggerTransitEncounter } from '@/logic/adventure/transitEncounterEngine';
 import { isMapVisibleInWorld } from '@/logic/encounters/encounterHelpers';
 import { devolveForLevel } from '@/logic/evolution/evolutionLogic';
 import { getTerritoryEligibleMapIds } from '@/logic/map/territoryEligibility';
 import { makePokemon } from '@/logic/pokemon/pokemonFactory';
 import { pokemonDataProvider } from '@/logic/providers/pokemonDataProvider';
 import { maybeAutoOpenDailyLoginModal } from '@/logic/quests/dailyLoginAutoPrompt';
+import { getServerInstant } from '@/logic/utils/timeUtils';
 import { useAuthStore } from '@/stores/auth';
 import { useBattleStore } from '@/stores/battle/battle';
 import { useBreedingStore } from '@/stores/breeding';
@@ -68,7 +65,6 @@ import { useRegionalContinentStudioStore } from '../../../test_aventura/stores/c
 import '../../../test_aventura/styles/animations.scss';
 import type { AdventureQuestBeacon } from '../../../test_aventura/types/adventure/poiMarkerTypes.ts';
 import KantoAdventureView, {
-  type PreTravelRequestEvent,
   type TransitNodeStepEvent
 } from '../../../test_aventura/views/KantoAdventureView.vue';
 
@@ -85,7 +81,7 @@ const authStore = useAuthStore();
 const questsStore = useQuestsStore();
 const adapter = useCroquisProductionAdapter();
 
-const guardianNowMs = ref<number>(Temporal.Now.instant().epochMilliseconds);
+const guardianNowMs = ref<number>(getServerInstant().epochMilliseconds);
 let guardianCountdownTween: gsap.core.Tween | null = null;
 
 const GUARDIAN_COUNTDOWN_TICK_SEC = 1;
@@ -94,7 +90,7 @@ const DEFAULT_HUNT_SURF_PCT = 20;
 const DEFAULT_FISHING_PCT = 10;
 
 function tickGuardianCountdown(): void {
-  guardianNowMs.value = Temporal.Now.instant().epochMilliseconds;
+  guardianNowMs.value = getServerInstant().epochMilliseconds;
   guardianCountdownTween = gsap.delayedCall(GUARDIAN_COUNTDOWN_TICK_SEC, tickGuardianCountdown);
 }
 
@@ -174,6 +170,7 @@ async function handleStartGauntletFloor(): Promise<void> {
   if (!lead) return;
 
   gauntletStore.closeModal();
+  kantoBattleContext.value = null;
   kantoBattleSurface.value = 'grass';
   isGauntletBattleInFlight.value = true;
   lastGauntletWinner.value = null;
@@ -203,47 +200,7 @@ async function handleStartGauntletFloor(): Promise<void> {
   });
 }
 
-const REPEL_DURATION_SECS = 300;
-const pendingPreTravel = ref<PreTravelRequestEvent | null>(null);
-const activeTransitMode = ref<TravelTransportMode | null>(null);
 let transitEncounterCooldownRolls = 0;
-
-const ownedRepelCount = ref(0);
-function refreshRepelCount(): void {
-  ownedRepelCount.value = gameStore.state.inventory?.repel ?? 0;
-}
-
-function handleRequestPreTravel(payload: PreTravelRequestEvent): void {
-  if (uiStore.autoTravel) {
-    kantoViewRef.value?.executePendingTravel();
-    return;
-  }
-  refreshRepelCount();
-  pendingPreTravel.value = payload;
-}
-
-function handleConfirmPreTravel(payload: {
-  readonly mode: TravelTransportMode;
-  readonly useRepel: boolean;
-}): void {
-  activeTransitMode.value = payload.mode;
-  transitEncounterCooldownRolls = 0;
-  if (payload.useRepel && gameStore.state.inventory) {
-    const qty = gameStore.state.inventory.repel ?? 0;
-    if (qty > 0) {
-      gameStore.state.inventory.repel = qty - 1;
-      gameStore.state.repelSecs = (gameStore.state.repelSecs ?? 0) + REPEL_DURATION_SECS;
-      gameStore.scheduleSave();
-    }
-  }
-  pendingPreTravel.value = null;
-  kantoViewRef.value?.executePendingTravel(payload.mode);
-}
-
-function handleCancelPreTravel(): void {
-  pendingPreTravel.value = null;
-  kantoViewRef.value?.cancelPendingTravel();
-}
 
 function handleTransitNodeEntered(event: TransitNodeStepEvent): void {
   if (battleStore.isBattleActive || !adapter.hasHealthyTeam.value) return;
@@ -251,10 +208,15 @@ function handleTransitNodeEntered(event: TransitNodeStepEvent): void {
     transitEncounterCooldownRolls -= 1;
     return;
   }
+  const effectiveBike =
+    adapter.inventory.value.Bicicleta && adapter.preferredLandMount.value === 'bike';
   const mode = event.isFly
     ? 'fly'
-    : (activeTransitMode.value ??
-      (event.terrain === 'water' ? 'surf' : adapter.inventory.value.Bicicleta ? 'bike' : 'walk'));
+    : event.terrain === 'water'
+      ? 'surf'
+      : effectiveBike
+        ? 'bike'
+        : 'walk';
 
   const shouldFight = shouldTriggerTransitEncounter({
     mode,
@@ -312,8 +274,6 @@ const kantoViewRef = ref<{
   stopHuntAndReturn: () => void;
   abortActiveTravel: () => void;
   cancelActiveTravelAndReturn: () => void;
-  executePendingTravel: (preferredMode?: TravelTransportMode) => void;
-  cancelPendingTravel: () => void;
   teleportToNode: (nodeId: string) => void;
   planTravel: (nodeId: string) => void;
   planTravelToQuestBeacon: (beacon: AdventureQuestBeacon) => void;
@@ -577,7 +537,6 @@ onUnmounted(() => {
       :quest-beacons="activeQuestBeacons"
       :resolve-node-marker="resolveKantoMarker"
       @transit-node-entered="handleTransitNodeEntered"
-      @request-pre-travel="handleRequestPreTravel"
       @territory-flag-click="handleTerritoryFlagClick"
       @quest-beacon-click="(beacon) => (activeQuestPopoverBeacon = beacon)"
       @steps-walked="breedingStore.addWalkingSteps"
@@ -587,21 +546,6 @@ onUnmounted(() => {
       :beacon="activeQuestPopoverBeacon"
       @close="activeQuestPopoverBeacon = null"
       @navigate="handleQuestBeaconNavigate"
-    />
-    <PreTravelModal
-      :show="pendingPreTravel !== null"
-      :destination-name="pendingPreTravel?.destinationName ?? ''"
-      :leg-count="pendingPreTravel?.legCount ?? 0"
-      :capabilities="{
-        hasBike: adapter.inventory.value.Bicicleta,
-        hasSurf: adapter.inventory.value.Surf,
-        hasFly: adapter.inventory.value.Vuelo
-      }"
-      :allow-fly="Boolean(pendingPreTravel?.allowFly)"
-      :repel-secs="gameStore.state.repelSecs ?? 0"
-      :repel-owned-count="ownedRepelCount"
-      @confirm="handleConfirmPreTravel"
-      @cancel="handleCancelPreTravel"
     />
     <KantoMmoHudOverlay
       v-if="!uiStore.useLegacyHud"

@@ -48,6 +48,7 @@ describe('Tier 2 Integration: Ranked Season Awarding & Passive Combat Parity', (
         username TEXT,
         email TEXT,
         elo_rating INTEGER DEFAULT 1000,
+        ranked_max_elo INTEGER DEFAULT 1000,
         pvp_wins INTEGER DEFAULT 0,
         pvp_losses INTEGER DEFAULT 0,
         pvp_draws INTEGER DEFAULT 0
@@ -255,7 +256,7 @@ describe('Tier 2 Integration: Ranked Season Awarding & Passive Combat Parity', (
     )) as Array<{ elo_rating: number }>;
     expect(defenderProfile[0]!.elo_rating).toBe(1000); // Floored at 1000
 
-    // Defender wins 30 ELO -> 1000 + 30 = 1030
+    // Defender wins 30 ELO -> clamped to +24 max gain per battle (1000 + 24 = 1024)
     const res2 = await emulateRecordPassiveBattleResult(
       {} as SQLiteDatabase,
       {
@@ -271,7 +272,7 @@ describe('Tier 2 Integration: Ranked Season Awarding & Passive Combat Parity', (
     const updatedProfile = (await queryLocal(
       `SELECT elo_rating FROM profiles WHERE id = 'u_defender'`
     )) as Array<{ elo_rating: number }>;
-    expect(updatedProfile[0]!.elo_rating).toBe(1030);
+    expect(updatedProfile[0]!.elo_rating).toBe(1024);
 
     // Verify passive_battle_reports row was created
     const reports = (await queryLocal(

@@ -181,7 +181,7 @@ describe('Kanto quest guidance, DAG integrity & 0->League progression sanity', (
     expect(earlyRod).not.toBeNull();
     expect(earlyRod?.grantedKeyItems).toContain('fishing_rod');
 
-    // After defeating Brock & Misty, both Vermilion Fan Club side quests unlock and share 1 blue pin
+    // After defeating Brock & Misty, Vermilion unlocks separate blue pins for Old Rod & Bike Voucher
     const afterMisty: KantoProgressState = {
       ...EMPTY_KANTO_PROGRESS,
       completedQuests: ['kanto_gym_pewter', 'kanto_gym_cerulean']
@@ -190,15 +190,18 @@ describe('Kanto quest guidance, DAG integrity & 0->League progression sanity', (
       makeEvalCtx({ progress: afterMisty, badgeCount: 2, defeatedGyms: ['pewter', 'cerulean'] })
     );
     expect(mistyGuidance.primaryQuest?.id).toBe('cape_ss_anne_ticket');
+    const fishingHouseBeacons = mistyGuidance.mapBeacons.filter(
+      (b) => b.buildingId === 'vermilion_fishing_house'
+    );
+    expect(fishingHouseBeacons).toHaveLength(1);
+    expect(fishingHouseBeacons[0]?.category).toBe('side');
+    expect(fishingHouseBeacons[0]?.quests.map((q) => q.id)).toEqual(['vermilion_old_rod']);
     const fanClubBeacons = mistyGuidance.mapBeacons.filter(
       (b) => b.buildingId === 'vermilion_fan_club'
     );
     expect(fanClubBeacons).toHaveLength(1);
     expect(fanClubBeacons[0]?.category).toBe('side');
-    expect(fanClubBeacons[0]?.quests.map((q) => q.id)).toEqual([
-      'vermilion_old_rod',
-      'vermilion_bike_voucher'
-    ]);
+    expect(fanClubBeacons[0]?.quests.map((q) => q.id)).toEqual(['vermilion_bike_voucher']);
 
     // Buying the bicycle for cash suppresses the obsolete vermilion_bike_voucher pin
     const afterCashBike: KantoProgressState = {
@@ -213,10 +216,14 @@ describe('Kanto quest guidance, DAG integrity & 0->League progression sanity', (
         defeatedGyms: ['pewter', 'cerulean']
       })
     );
-    const fanClubAfterBike = bikeGuidance.mapBeacons.find(
-      (b) => b.buildingId === 'vermilion_fan_club'
-    );
-    expect(fanClubAfterBike?.quests.map((q) => q.id)).toEqual(['vermilion_old_rod']);
+    expect(
+      bikeGuidance.mapBeacons.find((b) => b.buildingId === 'vermilion_fan_club')
+    ).toBeUndefined();
+    expect(
+      bikeGuidance.mapBeacons
+        .find((b) => b.buildingId === 'vermilion_fishing_house')
+        ?.quests.map((q) => q.id)
+    ).toEqual(['vermilion_old_rod']);
     expect(bikeGuidance.visibleSideQuests.some((q) => q.id === 'vermilion_bike_voucher')).toBe(
       false
     );

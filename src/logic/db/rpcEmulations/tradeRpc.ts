@@ -387,7 +387,7 @@ export async function emulateAcceptTrade(
   );
 
   sqliteDb.run(
-    "UPDATE trade_offers SET status = 'accepted', created_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now') WHERE id = ?",
+    "UPDATE trade_offers SET status = 'accepted', updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now') WHERE id = ?",
     [p_trade_id]
   );
 
@@ -474,7 +474,7 @@ export async function emulateRejectTrade(
 
   // Marcar como rechazado
   sqliteDb.run(
-    "UPDATE trade_offers SET status = 'rejected', created_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now') WHERE id = ?",
+    "UPDATE trade_offers SET status = 'rejected', updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now') WHERE id = ?",
     [p_trade_id]
   );
 

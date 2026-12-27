@@ -2,7 +2,10 @@
  * breedingData.ts
  * Stores egg groups, compatibility, and mappings.
  */
+import type { ItemId } from '@/data/inventory/items';
 import type { PokemonSpeciesId } from '@/data/pokemon/pokedex';
+import { MILLISECONDS_PER_HOUR } from '@/logic/constants/gameplay';
+import type { PokemonIVs } from '@/types/pokemon/pokemon';
 
 const EGG_GROUP_IDS = [
   'monster',
@@ -251,17 +254,82 @@ export const BABY_MAP: Partial<Record<PokemonSpeciesId, PokemonSpeciesId>> = {
 export const BREEDING_CONSTANTS = {
   MASUDA_MULTIPLIER: 1.5, // Multiplies shiny rate x1.5 if parents have different origins
   HIDDEN_ABILITY_CHANCE: 0.6, // 60% chance to inherit ability from current slot (mother/ditto)
-  NATURE_INHERIT_CHANCE: 1.0, // 100% with Everstone (migrated from Gen 4+ for QoL)
-  IV_INHERIT_DEFAULT: 3,
-  IV_INHERIT_DESTINY_KNOT: 5
+  NATURE_INHERIT_CHANCE: 1.0 // 100% with Everstone (migrated from Gen 4+ for QoL)
 } as const;
 
 export type BreedingConstantKey = keyof typeof BREEDING_CONSTANTS;
 
-import { MILLISECONDS_PER_HOUR } from '@/logic/constants/gameplay';
+export const POWER_ITEM_STAT_MAP: Readonly<Partial<Record<ItemId, keyof PokemonIVs>>> =
+  Object.freeze({
+    powerweight: 'hp',
+    powerbracer: 'atk',
+    powerbelt: 'def',
+    powerlens: 'spa',
+    powerband: 'spd',
+    poweranklet: 'spe'
+  });
+
+export const POWER_ITEM_BY_STAT: Readonly<Record<keyof PokemonIVs, ItemId>> = Object.freeze({
+  hp: 'powerweight',
+  atk: 'powerbracer',
+  def: 'powerbelt',
+  spa: 'powerlens',
+  spd: 'powerband',
+  spe: 'poweranklet'
+});
+
+export const POWER_ITEM_IDS = [
+  'powerweight',
+  'powerbracer',
+  'powerbelt',
+  'powerlens',
+  'powerband',
+  'poweranklet'
+] as const satisfies readonly ItemId[];
+
+export const DAYCARE_BERRY_IDS = [
+  'berrybronze',
+  'berrysilver',
+  'berrygold'
+] as const satisfies readonly ItemId[];
+
+export type DaycareBerryId = (typeof DAYCARE_BERRY_IDS)[number];
+
+export const DAYCARE_BERRY_POOLS_BY_TIER: Readonly<{
+  novice: readonly DaycareBerryId[];
+  apprentice: readonly DaycareBerryId[];
+  veteran: readonly DaycareBerryId[];
+}> = Object.freeze({
+  novice: ['berrybronze'],
+  apprentice: ['berrybronze', 'berrysilver'],
+  veteran: ['berrysilver', 'berrygold']
+});
+
+const DAYCARE_BERRY_ID_SET: ReadonlySet<string> = new Set(DAYCARE_BERRY_IDS); // runtime-set: Fast O(1) membership lookup set
+
+export function isDaycareBerryId(id: string): id is DaycareBerryId {
+  return DAYCARE_BERRY_ID_SET.has(id);
+}
+
+export const DAYCARE_BERRY_REDUCTION_RATIO: Readonly<Record<DaycareBerryId, number>> =
+  Object.freeze({
+    berrybronze: 0.1,
+    berrysilver: 0.3,
+    berrygold: 0.5
+  });
+
+export const MAX_DAYCARE_BERRY_REDUCTION_RATIO = 0.5 as const;
+
+const EGG_SPAWN_LOW_COMPAT_HOURS = 8 as const;
+const EGG_SPAWN_MID_COMPAT_HOURS = 4 as const;
+const EGG_SPAWN_HIGH_COMPAT_HOURS = 2 as const;
 
 export const EGG_SPAWN_INTERVAL_MS: Record<number, number> = {
-  1: MILLISECONDS_PER_HOUR * 8, // Low interest: 8h
-  2: MILLISECONDS_PER_HOUR * 4, // Compatible: 4h
-  3: MILLISECONDS_PER_HOUR * 2 // Very compatible: 2h
+  1: MILLISECONDS_PER_HOUR * EGG_SPAWN_LOW_COMPAT_HOURS, // Low interest: 8h
+  2: MILLISECONDS_PER_HOUR * EGG_SPAWN_MID_COMPAT_HOURS, // Compatible: 4h
+  3: MILLISECONDS_PER_HOUR * EGG_SPAWN_HIGH_COMPAT_HOURS // Very compatible: 2h
 };
+
+export const MAX_DAYCARE_BERRY_REDUCTION_MS = Math.round(
+  MILLISECONDS_PER_HOUR * EGG_SPAWN_LOW_COMPAT_HOURS * MAX_DAYCARE_BERRY_REDUCTION_RATIO
+);

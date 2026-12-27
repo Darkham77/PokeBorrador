@@ -1,4 +1,5 @@
 import { ITEMS_BY_ID, type ItemId } from '@/data/inventory/items';
+import { DAYCARE_BERRY_IDS, POWER_ITEM_IDS } from '@/logic/breeding/breedingData';
 import { itemEffects } from '@/logic/items/itemEffects';
 
 const CLONABLE_FOSSIL_IDS: ReadonlySet<ItemId> = new Set<ItemId>([
@@ -17,20 +18,19 @@ const SELLABLE_TREASURE_IDS: ReadonlySet<ItemId> = new Set<ItemId>([
   'bignugget'
 ]);
 
+const ACTIVE_HYPER_TRAINING_IDS: ReadonlySet<ItemId> = new Set<ItemId>([
+  'bottlecap',
+  'goldbottlecap'
+]);
+
 const ACTIVE_BREEDING_ITEM_IDS: ReadonlySet<ItemId> = new Set<ItemId>([
   'everstone',
-  'powerweight',
-  'powerbracer',
-  'powerbelt',
-  'powerlens',
-  'powerband',
-  'poweranklet'
+  'destinyknot',
+  ...POWER_ITEM_IDS,
+  ...DAYCARE_BERRY_IDS
 ]);
 
 const ACTIVE_MINIGAME_TOOL_IDS: ReadonlySet<ItemId> = new Set<ItemId>([
-  'fishingrod',
-  'fishingrodgood',
-  'fishingrodsuper',
   'pickaxe',
   'pickaxesilver',
   'pickaxegold',
@@ -84,10 +84,7 @@ const INERT_NON_CRAFT_ITEMS: ReadonlySet<ItemId> = new Set<ItemId>([
   'microscope',
   'scale',
   'bicycle',
-  'pokedex',
-  'destinyknot',
-  'vigorcandy',
-  'vigorrestorer'
+  'pokedex'
 ]);
 
 const DEFERRED_CRAFT_CATEGORY_IDS = [
@@ -129,6 +126,7 @@ export function isItemFunctionallyActive(itemId: ItemId): ItemCapabilityStatus {
   if (CLONABLE_FOSSIL_IDS.has(itemId)) return { active: true };
   if (SELLABLE_TREASURE_IDS.has(itemId)) return { active: true };
   if (ACTIVE_BREEDING_ITEM_IDS.has(itemId)) return { active: true };
+  if (ACTIVE_HYPER_TRAINING_IDS.has(itemId)) return { active: true };
   if (ACTIVE_MINIGAME_TOOL_IDS.has(itemId)) return { active: true };
   if (ACTIVE_SPECIAL_POKEBALL_IDS.has(itemId)) return { active: true };
 

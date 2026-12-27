@@ -6,7 +6,9 @@ import type { MapRouteId } from '@/data/world/map-assets';
 import { requireMapRouteId } from '@/data/world/map-assets';
 import { DEBUG_GUARDIAN_CHANCE_PERCENT } from '@/logic/constants/encounters.ts';
 import { GUARDIAN_ENCOUNTER_CHANCE_PERCENT } from '@/logic/constants/gameplay';
+import { getGlobalMultipliers } from '@/logic/events/eventEngine';
 import { makePokemon } from '@/logic/pokemon/pokemonFactory';
+import { getServerInstant } from '@/logic/utils/timeUtils';
 import { getGuardianData } from '@/logic/war/guardianEngine';
 import { isDisputePhase } from '@/logic/war/warEngine';
 import { useGameStore } from '@/stores/game';
@@ -25,7 +27,7 @@ export interface ViteDebugEncounterConfig {
   defenderChancePct?: number | null;
 }
 
-const DEFENDER_ENCOUNTER_CHANCE = 0.2;
+const DEFENDER_ENCOUNTER_CHANCE = 0.05;
 const ENTRENATOR_DOUBLE_RIVAL_CLASS_LEVEL = 20;
 const ENTRENADOR_RIVAL_CHANCE_MULTIPLIER = 2;
 
@@ -119,13 +121,13 @@ export function checkRivalSpecialEncounter(
   return null;
 }
 
-export function checkDefenderSpecialEncounter(
+export async function checkDefenderSpecialEncounter(
   debug: ViteDebugEncounterConfig | undefined,
   locId: MapRouteId,
   state: EncounterState,
   options: EncounterOptions
-): Encounter | null {
-  if (isDisputePhase() || options.forceEncounter) return null;
+): Promise<Encounter | null> {
+  if (isDisputePhase(getServerInstant()) || options.forceEncounter) return null;
 
   const hasDefenderOverride =
     debug?.defenderChancePct !== undefined && debug?.defenderChancePct !== null;
@@ -136,7 +138,13 @@ export function checkDefenderSpecialEncounter(
     const dominance = (options.dominanceData || {})[requireMapRouteId(locId)];
     const winner = dominance?.winner || null;
     if (winner && winner !== state.faction) {
-      return { type: 'defender', faction: winner };
+      const piniaActive = Boolean(getActivePinia());
+      const warStore = piniaActive ? useWarStore() : null;
+      const defender = warStore
+        ? await warStore.pickRandomRivalDefender(requireMapRouteId(locId))
+        : null;
+      if (!defender) return null;
+      return { type: 'defender', faction: winner, defender };
     }
   }
 
@@ -181,7 +189,9 @@ export function checkGuardianSpecialEncounter(
     return {
       type: 'guardian',
       pokemon: makePokemon(guardian.id, guardian.lv, {
-        shinyMultiplier: options.shinyMultiplier,
+        shinyMultiplier:
+          (options.shinyMultiplier ?? 1) *
+          (getGlobalMultipliers(options.activeEvents ?? []).shiny || 1),
         isGuardian: true,
         mapId: locId
       }) as Pokemon,

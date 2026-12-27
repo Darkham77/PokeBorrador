@@ -70,6 +70,9 @@ describe('Magikarp Contest Automated Awarding & Claiming (SQLite RPC)', () => {
         winner_name TEXT NOT NULL,
         winner_email TEXT NOT NULL,
         prize TEXT NOT NULL,
+        rank TEXT,
+        category_id TEXT,
+        category_name TEXT,
         awarded_at TEXT,
         claimed INTEGER DEFAULT 0,
         claimed_at TEXT,
@@ -219,7 +222,11 @@ describe('Magikarp Contest Automated Awarding & Claiming (SQLite RPC)', () => {
     assert.strictEqual(prizeP3.amount, 10000);
 
     // 7. Test claiming an award
-    const claimRes = await emulateClaimAward(mockSqliteDb, { p_award_id: awardP1.id });
+    const claimRes = await emulateClaimAward(
+      mockSqliteDb,
+      { p_award_id: awardP1.id },
+      { userId: 'player_1' }
+    );
     assert.strictEqual(claimRes.error, null);
     const claimData = claimRes.data as {
       ok?: boolean;
@@ -237,7 +244,11 @@ describe('Magikarp Contest Automated Awarding & Claiming (SQLite RPC)', () => {
     assert.ok(claimedRow.received_at !== null);
 
     // Trying to claim again should be rejected
-    const repeatClaim = await emulateClaimAward(mockSqliteDb, { p_award_id: awardP1.id });
+    const repeatClaim = await emulateClaimAward(
+      mockSqliteDb,
+      { p_award_id: awardP1.id },
+      { userId: 'player_1' }
+    );
     const repeatData = repeatClaim.data as { ok?: boolean }; // domain-ok: Open dynamic text or non-domain string payload
     assert.strictEqual(repeatData?.ok, false);
 

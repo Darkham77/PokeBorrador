@@ -7,12 +7,8 @@
 import { requirePokemonSpeciesId } from '@/data/pokemon/pokedex.ts';
 import { requireMapRouteId, type MapRouteId } from '@/data/world/map-assets.ts';
 import type { DBRouter } from '@/logic/db/dbRouter.ts';
-import { logger } from '@/logic/utils/logger.ts';
 import { requireGuardianTier, type GlobalGuardianSpawn } from '@/logic/war/guardianEngine.ts';
 import {
-  DAILY_COIN_CAP,
-  WAR_POINTS_PER_COIN,
-  WEEKLY_REWARD_MILESTONES,
   FACTION_VICTORY_BONUS_COINS,
   getPointReward,
   type WarEventType
@@ -89,171 +85,59 @@ export interface DominanceRecord {
   winner_faction: WarWinnerFaction | null;
 }
 
-export interface WarCoinsCalculationResult {
-  allowedCoins: number;
-  nextAccumulator: number;
-  nextDailyCoins: number;
-}
-
-export function calculateWarCoinsAwarded(
-  currentDailyCoins: number,
-  currentAccumulator: number,
-  ptsEarned: number,
-  dailyCap: number = DAILY_COIN_CAP,
-  ptsPerCoin: number = WAR_POINTS_PER_COIN
-): WarCoinsCalculationResult {
-  if (currentDailyCoins >= dailyCap) {
-    return {
-      allowedCoins: 0,
-      nextAccumulator: currentAccumulator,
-      nextDailyCoins: currentDailyCoins
-    };
-  }
-
-  const updatedAccumulator = currentAccumulator + ptsEarned;
-  if (updatedAccumulator < ptsPerCoin) {
-    return {
-      allowedCoins: 0,
-      nextAccumulator: updatedAccumulator,
-      nextDailyCoins: currentDailyCoins
-    };
-  }
-
-  const newCoins = Math.floor(updatedAccumulator / ptsPerCoin);
-  const allowedCoins = Math.min(newCoins, dailyCap - currentDailyCoins);
-  const nextDailyCoins = currentDailyCoins + allowedCoins;
-  const nextAccumulator = updatedAccumulator % ptsPerCoin;
-
-  return { allowedCoins, nextAccumulator, nextDailyCoins };
-}
-
-function computeMilestoneCoins(userPts: number): number {
-  let milestoneCoins = 0;
-  for (const milestone of WEEKLY_REWARD_MILESTONES) {
-    if (userPts >= milestone.pt) {
-      milestoneCoins = milestone.coins;
-    }
-  }
-  return milestoneCoins;
-}
-
-interface FactionWinsTally {
-  unionWins: number;
-  poderWins: number;
-}
-
-function countFactionWins(domData: DominanceRecord[]): FactionWinsTally {
-  let unionWins = 0;
-  let poderWins = 0;
-  for (const d of domData) {
-    if (d.winner_faction === 'union') unionWins++;
-    else if (d.winner_faction === 'poder') poderWins++;
-  }
-  return { unionWins, poderWins };
-}
-
-function isFactionVictor(userFaction: FactionId, unionWins: number, poderWins: number): boolean {
-  if (userFaction === 'union') return unionWins > poderWins;
-  if (userFaction === 'poder') return poderWins > unionWins;
-  return false;
-}
-
-function computeVictoryBonus(
-  domData: DominanceRecord[] | null,
-  userFaction: FactionId | null,
-  bonusAmount: number = FACTION_VICTORY_BONUS_COINS
-): number {
-  if (!domData || !Array.isArray(domData) || !userFaction) return 0;
-  const { unionWins, poderWins } = countFactionWins(domData);
-  return isFactionVictor(userFaction, unionWins, poderWins) ? bonusAmount : 0;
-}
-
-interface DominancePayloadRow {
-  week_id: string; // infra-id-ok: Temporal ISO week identifier string (YYYY-Www)
-  map_id: MapRouteId;
-  winner_faction: string;
-}
-
-function computeWeeklyMapDominanceRows(
-  pointsList: WarPointsRecord[],
-  prevWeek: string
-): DominancePayloadRow[] {
-  const mapTotals: Partial<Record<MapRouteId, { union: number; poder: number }>> = {};
-  for (const row of pointsList) {
-    const routeId = requireMapRouteId(row.map_id);
-    const factionId = requireFactionId(row.faction);
-    if (!mapTotals[routeId]) mapTotals[routeId] = { union: 0, poder: 0 };
-    mapTotals[routeId][factionId] += row.points;
-  }
-
-  return Object.entries(mapTotals).map(([map_id, totals]) => {
-    let winner_faction = 'tie';
-    if (totals.union > totals.poder) winner_faction = 'union';
-    else if (totals.poder > totals.union) winner_faction = 'poder';
-
-    return {
-      week_id: prevWeek,
-      map_id: requireMapRouteId(map_id),
-      winner_faction
-    };
-  });
-}
-
-function syncGuardianCapturesState(
-  state: GuardianCapturesState,
-  typedGuardians: GuardianCaptureEntry[],
-  today: string
-): MapRouteId[] {
-  if (!state.guardianCaptures) {
-    state.guardianCaptures = {};
-  }
-  const routeIds: MapRouteId[] = [];
-  for (const g of typedGuardians) {
-    const routeId = requireMapRouteId(g.map_id);
-    routeIds.push(routeId);
-    state.guardianCaptures[routeId] = today;
-  }
-  return routeIds;
-}
-
 export interface UserWeeklyProgressData {
   weeklyPoints: number;
+  weeklyPointsByMap: Partial<Record<MapRouteId, number>>;
   guardianRoutes: MapRouteId[];
   guardianSpawnIds: string[];
+  warCoinsBalance: number;
 }
 
 export async function fetchUserWeeklyProgress(
   db: DBRouter,
   userId: string,
   weekId: string, // infra-id-ok: Temporal ISO week identifier string (YYYY-Www)
-  state: GuardianCapturesState,
   today: string
 ): Promise<UserWeeklyProgressData> {
   const MAX_WAR_BATCH_LIMIT = 500;
-  const { data: pts } = await db
-    .from('war_user_points')
-    .select('points')
-    .eq('user_id', userId)
-    .eq('week_id', weekId)
-    .limit(MAX_WAR_BATCH_LIMIT);
+  const [{ data: pts }, { data: guardians }, { data: coinRow }] = await Promise.all([
+    db
+      .from('war_user_points')
+      .select('map_id, points')
+      .eq('user_id', userId)
+      .eq('week_id', weekId)
+      .limit(MAX_WAR_BATCH_LIMIT),
+    db
+      .from('guardian_captures')
+      .select('map_id, spawn_id')
+      .eq('user_id', userId)
+      .eq('capture_date', today)
+      .limit(MAX_WAR_BATCH_LIMIT),
+    db.from('war_coins').select('balance').eq('user_id', userId).maybeSingle()
+  ]);
 
-  const weeklyPoints =
-    (pts as Array<{ points: number }> | null)?.reduce((acc, r) => acc + (r.points || 0), 0) || 0;
-
-  const { data: guardians } = await db
-    .from('guardian_captures')
-    .select('map_id, spawn_id')
-    .eq('user_id', userId)
-    .eq('capture_date', today)
-    .limit(MAX_WAR_BATCH_LIMIT);
+  const weeklyPointsByMap: Partial<Record<MapRouteId, number>> = {};
+  let weeklyPoints = 0;
+  for (const r of (pts as Array<{ map_id?: string; points?: number }> | null) ?? []) {
+    const val = Number(r.points ?? 0);
+    weeklyPoints += val;
+    if (r.map_id) {
+      const routeId = requireMapRouteId(r.map_id);
+      weeklyPointsByMap[routeId] = (weeklyPointsByMap[routeId] ?? 0) + val;
+    }
+  }
 
   const typedGuardians = (guardians as GuardianCaptureEntry[] | null) || [];
-  const guardianRoutes = syncGuardianCapturesState(state, typedGuardians, today);
+  const guardianRoutes = typedGuardians.map((g) => requireMapRouteId(g.map_id));
   const guardianSpawnIds = typedGuardians
     .map((g) => g.spawn_id)
     .filter((id): id is string => typeof id === 'string' && id.length > 0);
+  const warCoinsBalance = Math.max(
+    0,
+    Number((coinRow as { balance?: number } | null)?.balance ?? 0)
+  );
 
-  return { weeklyPoints, guardianRoutes, guardianSpawnIds };
+  return { weeklyPoints, weeklyPointsByMap, guardianRoutes, guardianSpawnIds, warCoinsBalance };
 }
 
 export function registerGuardianLockout(
@@ -265,7 +149,7 @@ export function registerGuardianLockout(
   if (!state.guardianCaptures) {
     state.guardianCaptures = {};
   }
-  state.guardianCaptures[routeId] = today;
+  state.guardianCaptures[routeId] = requireISODateKey(today);
   if (!dailyCaptures.includes(routeId)) {
     dailyCaptures.push(routeId);
   }
@@ -308,100 +192,14 @@ export function resolveRewardPoints(
   return customPoints !== undefined ? customPoints : getPointReward(eventType, success);
 }
 
-async function upsertDominanceRows(db: DBRouter, rows: DominancePayloadRow[]): Promise<void> {
-  try {
-    const { error } = await db.from('war_dominance').upsert(rows);
-    if (error) {
-      const errMsg =
-        typeof error === 'string'
-          ? error
-          : error instanceof Error
-            ? error.message
-            : ((error as { message?: string })?.message ?? 'Unknown error');
-      logger.warn('WarStore', `Failed to upsert war dominance: ${errMsg}`);
-    }
-  } catch (err) {
-    logger.warn('WarStore', `Error resolving weekly dominance: ${(err as Error).message}`);
-  }
-}
-
-export async function executeResolveWeekDominance(
-  db: DBRouter,
-  prevWeek: string // infra-id-ok: Temporal ISO week identifier string (YYYY-Www)
-): Promise<void> {
-  const MAX_DOMINANCE_LIMIT = 500;
-  const { data: existingDom } = await db
-    .from('war_dominance')
-    .select('map_id')
-    .eq('week_id', prevWeek)
-    .limit(MAX_DOMINANCE_LIMIT);
-
-  if (Array.isArray(existingDom) && existingDom.length > 0) return;
-
-  const { data: pointsData } = await db
-    .from('war_points')
-    .select('map_id, faction, points')
-    .eq('week_id', prevWeek)
-    .limit(MAX_DOMINANCE_LIMIT);
-
-  const pointsList = pointsData as WarPointsRecord[] | null;
-  if (!pointsList || pointsList.length === 0) return;
-
-  const dominanceRows = computeWeeklyMapDominanceRows(pointsList, prevWeek);
-  if (dominanceRows.length === 0) return;
-
-  await upsertDominanceRows(db, dominanceRows);
-}
-
-function sumPoints(pts: Array<{ points: number }> | null): number {
-  return pts?.reduce((acc, r) => acc + (r.points || 0), 0) || 0;
-}
-
-export interface WeeklyRewardResult {
-  milestoneCoins: number;
-  victoryBonus: number;
-  totalReward: number;
-}
-
-export async function fetchWeeklyRewardCalculation(
-  db: DBRouter,
-  userId: string,
-  prevWeek: string, // infra-id-ok: Temporal ISO week identifier string (YYYY-Www)
-  userFaction: FactionId
-): Promise<WeeklyRewardResult | null> {
-  const MAX_REWARD_RECORDS_LIMIT = 500;
-  const { data: ptsData } = await db
-    .from('war_user_points')
-    .select('points')
-    .eq('user_id', userId)
-    .eq('week_id', prevWeek)
-    .limit(MAX_REWARD_RECORDS_LIMIT);
-
-  const userPts = sumPoints(ptsData as Array<{ points: number }> | null);
-  if (userPts <= 0) return null;
-
-  const milestoneCoins = computeMilestoneCoins(userPts);
-
-  const { data: domData } = await db
-    .from('war_dominance')
-    .select('winner_faction')
-    .eq('week_id', prevWeek)
-    .limit(MAX_REWARD_RECORDS_LIMIT);
-
-  const victoryBonus = computeVictoryBonus(domData as DominanceRecord[] | null, userFaction);
-  const totalReward = milestoneCoins + victoryBonus;
-
-  if (totalReward <= 0) return null;
-
-  return { milestoneCoins, victoryBonus, totalReward };
-}
-
 export function formatWeeklyRewardNotification(
   milestoneCoins: number,
   victoryBonus: number,
-  totalReward: number
+  totalReward: number,
+  defenderCoins = 0
 ): string {
   const victoryText =
     victoryBonus > 0 ? ` + ${FACTION_VICTORY_BONUS_COINS} por victoria de facción` : '';
-  return `¡Recompensa semanal recibida! ⚡+${totalReward} Monedas de Guerra (${milestoneCoins} por hitos${victoryText}).`;
+  const defenseText = defenderCoins > 0 ? ` + ${defenderCoins} por defensas` : '';
+  return `¡Recompensa semanal recibida! ⚡+${totalReward} Monedas de Guerra (${milestoneCoins} por hitos${victoryText}${defenseText}).`;
 }

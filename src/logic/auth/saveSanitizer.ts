@@ -45,7 +45,33 @@ function validateCachedSaveData(
     typeof data === 'object' && data !== null ? (data as { box?: (Pokemon | null)[] }) : {};
   const rawBox = Array.isArray(rawData.box) ? rawData.box : [];
   const currentBoxHash = rawBox
-    .map((p) => (p ? `${p.uid}_${p.level}_${p.exp}_${p.hp}` : ''))
+    .map((p) =>
+      p
+        ? [
+            p.uid,
+            p.level,
+            p.exp,
+            p.hp,
+            p.vigor ?? '',
+            p.maxVigor ?? '',
+            p.heldItem ?? '',
+            p.nature ?? '',
+            p.ability ?? '',
+            p.friendship ?? '',
+            p.isShiny ? 1 : 0,
+            p.status ?? '',
+            p.isIllegal ? 1 : 0,
+            p.onDefense ? 1 : 0,
+            p.onMission ? 1 : 0,
+            p.onEvent ? 1 : 0,
+            p.inDaycare ? 1 : 0,
+            JSON.stringify(p.ivs ?? {}),
+            JSON.stringify(p.hyperTrainedIvs ?? {}),
+            JSON.stringify(p.evs ?? {}),
+            (p.moves ?? []).map((m) => (m ? `${m.id}:${m.pp}` : '')).join('|')
+          ].join('_')
+        : ''
+    )
     .join(',');
   const isBoxDirty =
     !boxValidationCache.lastBoxHash ||

@@ -26,24 +26,32 @@ describe('Kanto Tanda 1 Quest Engine & Key Item Protection', () => {
     expect(isProtectedKeyItem('pokeball')).toBe(false);
   });
 
-  it('completes Old Rod quest and prevents claiming twice', () => {
-    const first = applyKantoQuestCompletion('vermilion_old_rod', {
-      progress: EMPTY_KANTO_PROGRESS,
-      badgeCount: 0,
-      pokedexCount: 1,
-      money: 0
-    });
-    expect(first).not.toBeNull();
-    expect(first!.grantedKeyItems).toContain('fishing_rod');
-    expect(first!.grantedInventoryItems).toEqual([{ itemId: 'fishingrod', qty: 1 }]);
+  it('completes all three permanent fishing rod quests without inventory items and prevents claiming twice', () => {
+    const rods = [
+      { questId: 'vermilion_old_rod', keyItem: 'fishing_rod' },
+      { questId: 'fuchsia_good_rod', keyItem: 'good_rod' },
+      { questId: 'route12_super_rod', keyItem: 'super_rod' }
+    ] as const;
 
-    const second = canCompleteKantoQuest('vermilion_old_rod', {
-      progress: first!.nextProgress,
-      badgeCount: 0,
-      pokedexCount: 1,
-      money: 0
-    });
-    expect(second.eligible).toBe(false);
+    for (const rod of rods) {
+      const first = applyKantoQuestCompletion(rod.questId, {
+        progress: EMPTY_KANTO_PROGRESS,
+        badgeCount: 0,
+        pokedexCount: 1,
+        money: 0
+      });
+      expect(first).not.toBeNull();
+      expect(first!.grantedKeyItems).toContain(rod.keyItem);
+      expect(first!.grantedInventoryItems).toEqual([]);
+
+      const second = canCompleteKantoQuest(rod.questId, {
+        progress: first!.nextProgress,
+        badgeCount: 0,
+        pokedexCount: 1,
+        money: 0
+      });
+      expect(second.eligible).toBe(false);
+    }
   });
 
   it('consumes bike_voucher when exchanging for Bicycle at Cerulean Bike Shop', () => {
@@ -345,8 +353,8 @@ describe('Kanto Tanda 1 Quest Engine & Key Item Protection', () => {
       articunoTicketSecs: 0,
       mewtwoTicketSecs: 0,
       repelSecs: 0,
-      fishingRodSecs: 0,
-      fishingRodType: null,
+      equippedLandMount: 'walk',
+      equippedFishingRod: null,
       pickaxeSecs: 0,
       pickaxeType: null,
       brushSecs: 0,

@@ -72,7 +72,6 @@ export function registerTimeTools(debug: DebugSystem): void {
         if (current > 0) {
           s[field] = Math.max(0, current - secs);
           if (s[field] === 0) {
-            if (field === 'fishingRodSecs') s.fishingRodType = null;
             if (field === 'pickaxeSecs') s.pickaxeType = null;
             if (field === 'brushSecs') s.brushType = null;
             if (field === 'incenseSecs') s.incenseType = null;
@@ -99,7 +98,6 @@ export function registerTimeTools(debug: DebugSystem): void {
       if (BUFF_FIELDS_SET.has(buffField)) {
         s[buffField] = Math.max(0, seconds);
         if (s[buffField] === 0) {
-          if (buffField === 'fishingRodSecs') s.fishingRodType = null;
           if (buffField === 'pickaxeSecs') s.pickaxeType = null;
           if (buffField === 'brushSecs') s.brushType = null;
           if (buffField === 'incenseSecs') s.incenseType = null;

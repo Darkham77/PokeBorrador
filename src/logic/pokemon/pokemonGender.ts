@@ -2,6 +2,15 @@ import type { PokemonSpeciesId } from '@/data/pokemon/pokedex';
 import { SPECIES_GENDERS } from '@/data/pokemon/speciesGenders.ts';
 import type { PokemonGender, Pokemon } from '@/types/pokemon/pokemon';
 
+/**
+ * Canonical gender normalizer accepting typed runtime/Dex values or raw persisted strings.
+ */
+export function normalizePokemonGender(gender: string | null | undefined): PokemonGender {
+  if (gender === 'm' || gender === 'M') return 'm';
+  if (gender === 'f' || gender === 'F') return 'f';
+  return null;
+}
+
 export function isGenderlessSpeciesId(id: PokemonSpeciesId): boolean {
   return SPECIES_GENDERS[id] === 'N';
 }
@@ -24,10 +33,23 @@ export function assignGender(id: PokemonSpeciesId): PokemonGender {
 
 export function ensurePokemonGender(p: Pokemon): boolean {
   if (!p) return false;
-  const isGenderless = isGenderlessSpeciesId(p.id);
-  if (p.gender === undefined || (!p.gender && !isGenderless)) {
-    p.gender = assignGender(p.id);
-    return true;
+  if (isGenderlessSpeciesId(p.id)) {
+    if (p.gender !== null) {
+      p.gender = null;
+      return true;
+    }
+    return false;
   }
-  return false;
+
+  const normalized = normalizePokemonGender(p.gender);
+  if (normalized !== null) {
+    if (p.gender !== normalized) {
+      p.gender = normalized;
+      return true;
+    }
+    return false;
+  }
+
+  p.gender = assignGender(p.id);
+  return true;
 }

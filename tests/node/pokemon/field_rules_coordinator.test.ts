@@ -109,12 +109,15 @@ describe('fieldRulesCoordinator - Unified Modifiers Engine', () => {
       const modifiers = resolveFieldBreedingModifiers({
         team,
         parentA,
-        parentB,
-        playerClass: 'criador'
+        parentB
       });
 
       assert.strictEqual(modifiers.hatchSpeedMultiplier, 2, 'Flamebody must grant 2x');
-      assert.strictEqual(modifiers.inheritedIvsCount, 5, 'Destiny knot must grant 5 IVs');
+      assert.strictEqual(
+        modifiers.stabilizerActive,
+        true,
+        'Destiny knot must enable Genetic Stabilizer'
+      );
       assert.strictEqual(modifiers.natureFromItem, 'adamant', 'Everstone must pass nature');
     });
   });

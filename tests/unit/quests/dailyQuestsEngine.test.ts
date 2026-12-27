@@ -68,6 +68,17 @@ describe('Expansion Plan 01 — Daily Quests & Stamps Engine', () => {
     expect(rerolled[0]?.templateId).not.toBe(q1[0]?.templateId);
   });
 
+  it('never rolls play_fishing_2 when player lacks fishing rod access', () => {
+    for (let i = 0; i < 40; i++) {
+      const generated = generateDailyQuests(`no-rod-${i}`, '2026-12-21', {
+        badges: 3,
+        hasArchaeologyAccess: false,
+        hasFishingRodAccess: false
+      });
+      expect(generated.some((q) => q.templateId === 'play_fishing_2')).toBe(false);
+    }
+  });
+
   it('respects Plan 06 wild battle 0 money rule when applying streak money multiplier', () => {
     expect(computeStreakMoneyGain(0, 7, true)).toBe(0);
     expect(computeStreakMoneyGain(500, 7, true)).toBe(0);

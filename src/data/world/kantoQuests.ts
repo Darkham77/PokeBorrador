@@ -26,7 +26,7 @@ export interface KantoQuestReward {
   readonly keyItems?: readonly KantoKeyItemId[];
   readonly storyFlags?: readonly KantoStoryFlagId[];
   readonly inventoryItems?: ReadonlyArray<{
-    readonly itemId: 'bicycle' | 'fishingrod';
+    readonly itemId: 'bicycle';
     readonly qty: number;
   }>;
 }
@@ -130,7 +130,7 @@ export const KANTO_QUESTS: Readonly<Record<KantoQuestId, KantoQuestDefinition>> 
     trigger: { kind: 'gauntlet', gauntletId: 'ss_anne' },
     prerequisites: ['cape_ss_anne_ticket'],
     requiredKeyItems: ['ss_anne_ticket'],
-    travelApproachNodeIds: ['vermilion_port'],
+    travelApproachNodeIds: ['vermilion'],
     reward: {
       hms: ['cut']
     },
@@ -433,18 +433,51 @@ export const KANTO_QUESTS: Readonly<Record<KantoQuestId, KantoQuestDefinition>> 
   vermilion_old_rod: {
     id: 'vermilion_old_rod',
     category: 'side',
-    title: 'La Caña del Pescador',
-    description: 'Hablá con el Pescador en Ciudad Carmín para recibir tu primera Caña de Pescar.',
+    title: 'La Caña Vieja del Pescador',
+    description:
+      'Hablá con el Pescador en la casita al oeste del Centro Pokémon de Ciudad Carmín para recibir la Caña Vieja.',
     giverNodeId: 'vermilion',
     giverLabel: 'Pescador de Ciudad Carmín',
-    trigger: { kind: 'building', buildingIdMatchers: ['vermilion_fan_club'] },
+    trigger: { kind: 'building', buildingIdMatchers: ['vermilion_fishing_house'] },
     prerequisites: ['kanto_gym_cerulean'],
-    mapBuildingId: 'vermilion_fan_club',
+    mapBuildingId: 'vermilion_fishing_house',
     reward: {
-      keyItems: ['fishing_rod'],
-      inventoryItems: [{ itemId: 'fishingrod', qty: 1 }]
+      keyItems: ['fishing_rod']
     },
-    missingHint: 'Visitá al Pescador en Ciudad Carmín para conseguir la Caña Vieja.'
+    missingHint: 'Visitá al Pescador junto al Centro Pokémon de Ciudad Carmín.'
+  },
+  fuchsia_good_rod: {
+    id: 'fuchsia_good_rod',
+    category: 'side',
+    title: 'La Caña Buena de Fucsia',
+    description:
+      'Visitá al hermano del Pescador en la casa derecha al sur del estanque de Ciudad Fucsia para recibir la Caña Buena.',
+    giverNodeId: 'fuchsia',
+    giverLabel: 'Hermano del Pescador',
+    trigger: { kind: 'building', buildingIdMatchers: ['fuchsia_good_rod_house'] },
+    prerequisites: ['route12_snorlax'],
+    mapBuildingId: 'fuchsia_good_rod_house',
+    reward: {
+      keyItems: ['good_rod']
+    },
+    missingHint: 'Visitá la casa del Pescador al este del Centro Pokémon de Ciudad Fucsia.'
+  },
+  route12_super_rod: {
+    id: 'route12_super_rod',
+    category: 'side',
+    title: 'La Supercaña de Ruta 12',
+    description:
+      'Despertá al Snorlax de Ruta 12 y visitá la casita de la isla sobre el agua para recibir la Supercaña.',
+    giverNodeId: 'route12',
+    giverLabel: 'Gurú de la Pesca (Ruta 12)',
+    trigger: { kind: 'building', buildingIdMatchers: ['route12_fishing_house'] },
+    prerequisites: ['route12_snorlax'],
+    mapBuildingId: 'route12_fishing_house',
+    travelApproachNodeIds: ['kanto_r12_fishing_house'],
+    reward: {
+      keyItems: ['super_rod']
+    },
+    missingHint: 'Llegá a la casita del Pescador en la Ruta 12 (al sur del Snorlax).'
   },
   vermilion_bike_voucher: {
     id: 'vermilion_bike_voucher',

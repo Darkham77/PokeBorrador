@@ -255,7 +255,7 @@ export async function emulateBuyListing(
   );
 
   sqliteDb.run(
-    "UPDATE market_listings SET status = 'sold', buyer_id = ?, created_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now') WHERE id = ?",
+    "UPDATE market_listings SET status = 'sold', buyer_id = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now') WHERE id = ?",
     [userId, p_listing_id]
   );
 
@@ -320,7 +320,7 @@ export async function emulateCancelListing(
   );
 
   sqliteDb.run(
-    "UPDATE market_listings SET status = 'cancelled', created_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now') WHERE id = ?",
+    "UPDATE market_listings SET status = 'cancelled', updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now') WHERE id = ?",
     [p_listing_id]
   );
 
@@ -335,28 +335,18 @@ async function resolveClaimUserSave(
   userId: string, // uuid-ok: Supabase authentication user UUID identifier
   claimUserId: string // uuid-ok: Supabase authentication user UUID identifier
 ): Promise<{ userSave: OfflineSaveData; resolvedUserUid: string } | null> {
-  let userSaves = await queryLocal('SELECT save_data, user_id FROM game_saves WHERE user_id = ?', [
-    userId
-  ]);
-  let resolvedUserUid = userId;
-  if (userSaves.length === 0) {
-    userSaves = await queryLocal('SELECT save_data, user_id FROM game_saves WHERE user_id = ?', [
-      claimUserId
-    ]);
-    if (userSaves.length > 0) {
-      resolvedUserUid = claimUserId;
-    } else {
-      userSaves = await queryLocal('SELECT save_data, user_id FROM game_saves LIMIT 1');
-      if (userSaves.length > 0) {
-        resolvedUserUid = String(userSaves[0]!.user_id);
-      }
-    }
+  if (userId !== claimUserId) {
+    return null;
   }
+  const userSaves = await queryLocal(
+    'SELECT save_data, user_id FROM game_saves WHERE user_id = ?',
+    [userId]
+  );
   if (userSaves.length === 0) return null;
 
   const rawData = userSaves[0]!.save_data;
   const userSave = (typeof rawData === 'string' ? JSON.parse(rawData) : rawData) as OfflineSaveData;
-  return { userSave, resolvedUserUid };
+  return { userSave, resolvedUserUid: userId };
 }
 
 function parseClaimAssetPayload(rawAssetData: unknown): ClaimAssetPayload | null {

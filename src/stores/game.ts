@@ -10,6 +10,7 @@ import { DURATION_24_HOURS_MS, BUFF_DURATION_30_MIN_MS } from '@/logic/constants
 import { type DBRouter } from '@/logic/db/dbRouter';
 import { supabase } from '@/logic/db/supabase';
 import { gameBus } from '@/logic/events/gameBus.ts';
+import { cloneReactive } from '@/logic/utils/cloneUtils.ts';
 import { logger } from '@/logic/utils/logger';
 import { safeStorage, LOCAL_STORAGE_KEYS } from '@/logic/utils/storage';
 import { getGMT3Date } from '@/logic/utils/timeUtils';
@@ -212,7 +213,7 @@ export const useGameStore = defineStore('game', () => {
 
   function enterSandboxMode(): void {
     if (isSandboxActive.value) return;
-    realStateBackup.value = structuredClone(state);
+    realStateBackup.value = cloneReactive(state);
 
     // Clear current state and load sandbox save if it exists
     Object.keys(state).forEach((key) => {
@@ -400,6 +401,6 @@ export const useGameStore = defineStore('game', () => {
   };
 });
 
-if (typeof globalThis.window !== 'undefined') {
+if (import.meta.env.DEV && typeof globalThis.window !== 'undefined') {
   globalThis.window.__VITE_DEBUG_GAME_STORE_RESOLVER__ = () => useGameStore();
 }

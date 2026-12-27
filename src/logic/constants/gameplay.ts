@@ -201,8 +201,8 @@ export const ISO_DAY_FRIDAY = 5;
 /** ISO-8601 day index for Sunday (7). */
 export const ISO_DAY_SUNDAY = 7;
 
-/** Shiny rate multiplier when controlling map dominance (1.3x). */
-export const DOMINANCE_BONUS_SHINY_MULT = 1.3;
+/** Shiny rate multiplier when controlling map dominance (1.1x = +10%). */
+export const DOMINANCE_BONUS_SHINY_MULT = 1.1;
 
 /** EXP gain multiplier when controlling map dominance (1.3x). */
 export const DOMINANCE_BONUS_EXP_MULT = 1.3;
@@ -329,19 +329,6 @@ export const BOX_ADVANCED_BUY_COST = 1_000_000;
 // --- Breeding constants ---
 /** Base shiny rate denominator (1/4096 without chain/charm). */
 export const BASE_SHINY_DENOMINATOR = 4096;
-
-// --- Travel Buff Durations in Seconds ---
-/** Repel buff duration in seconds (5 minutes = 300s). */
-export const TRAVEL_BUFF_REPEL_DURATION_SEC = 300;
-
-/** Super Repel / Incense buff duration in seconds (15 minutes = 900s). */
-export const TRAVEL_BUFF_SUPER_REPEL_DURATION_SEC = 900;
-
-/** Max Repel / Lucky Egg / Incense buff duration in seconds (30 minutes = 1800s). */
-export const TRAVEL_BUFF_MAX_REPEL_DURATION_SEC = 1800;
-
-/** Amulet Coin / Ticket Shiny buff duration in seconds (60 minutes = 3600s). */
-export const TRAVEL_BUFF_LONG_DURATION_SEC = 3600;
 
 // --- Breeding cost tiers ---
 /** Max perfect IVs to qualify for the cheapest breeding tier. */

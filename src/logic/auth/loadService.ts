@@ -175,7 +175,8 @@ function getLocalStorageRawSave(userId: string): string | null {
   const lsRaw = safeStorage.getItem(lsKey);
   if (lsRaw) return lsRaw;
 
-  // Legacy Fallback (v1 -> v2 migration)
+  // Legacy Fallback (v1 -> v2 migration) scoped exclusively to local_ash
+  if (userId !== 'local_ash') return null;
   const legacyRaw = safeStorage.getItem(LOCAL_STORAGE_KEYS.SAVE_V3_ASH);
   if (legacyRaw) {
     logger.info('LOAD', 'Legacy save found for migration.');

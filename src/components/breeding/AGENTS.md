@@ -11,6 +11,7 @@ Frontend Developers / Systems Engineers.
 ### Directory Structure
 
 - `BreedingSummary.vue`: Daycare summary panel showing active pairs and breeding rate.
+- `DaycareBerryAccelerator.vue`: Dedicated daycare berry accelerator button, picker, and active bonus badge (max 1 use per egg cycle).
 - `DaycareSlot.vue`: Single daycare Pokémon slot for depositing/withdrawing breeding parents.
 - `DaycareSlotFilled.vue`: Filled daycare slot card displaying deposited Pokémon sprite, IVs, nature tooltip, vigor bar, held item, and withdraw action.
 - `EggWarehouse.vue`: Warehouse grid component displaying stored eggs, capacity badge, and scanner cooldown.
@@ -33,6 +34,7 @@ Frontend Developers / Systems Engineers.
 - `FossilCloning.styles.scss`: Module implementation.
 - [`BreedingPlannerPanel.vue`](./BreedingPlannerPanel.vue): Guided MMO breeding planner panel with checklist, probabilities, roadmap, and equip-pair action.
 - [`BreedingSummary.vue`](./BreedingSummary.vue): Module implementation.
+- [`DaycareBerryAccelerator.vue`](./DaycareBerryAccelerator.vue): Dedicated daycare berry accelerator control and picker.
 - [`DaycareSlot.vue`](./DaycareSlot.vue): Module implementation.
 - [`DaycareSlotFilled.vue`](./DaycareSlotFilled.vue): Module implementation.
 - [`EggWarehouse.vue`](./EggWarehouse.vue): Module implementation.

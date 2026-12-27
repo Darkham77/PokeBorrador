@@ -4,9 +4,13 @@ import { computed } from 'vue';
 
 import BaseModal from '@/components/common/BaseModal.vue';
 import PVIcon from '@/components/common/PVIcon.vue';
+import { makePokemon } from '@/logic/pokemon/pokemonFactory';
+import { useBattleStore } from '@/stores/battle/battle';
 import { useGameStore } from '@/stores/game';
 import { useLeagueStore } from '@/stores/league';
 import { useModalStore } from '@/stores/modals';
+import { useUIStore } from '@/stores/ui';
+import type { Pokemon } from '@/types/pokemon/pokemon';
 
 interface Props {
   id?: string;
@@ -23,8 +27,10 @@ const emit = defineEmits<{
 }>();
 
 const leagueStore = useLeagueStore();
+const battleStore = useBattleStore();
 const gameStore = useGameStore();
 const modalStore = useModalStore();
+const uiStore = useUIStore();
 
 const { activeRun, currentChallenger } = storeToRefs(leagueStore);
 
@@ -41,8 +47,39 @@ const openTeam = (): void => {
   modalStore.open('TeamManagement');
 };
 
-const handleStartRoom = (): void => {
+const handleStartRoom = async (): Promise<void> => {
+  const run = activeRun.value;
+  const challenger = currentChallenger.value;
+  if (!run || !challenger || battleStore.isBattleActive) return;
+
+  const roster = run.tier === 'rematch' ? challenger.rematchTeam : challenger.initialTeam;
+  const enemyTeam: Pokemon[] = [];
+  for (const spec of roster) {
+    const mon = makePokemon(
+      spec.speciesId,
+      spec.level,
+      spec.heldItem ? { heldItem: spec.heldItem } : {}
+    );
+    if (mon) enemyTeam.push(mon);
+  }
+  const lead = enemyTeam[0];
+  if (!lead) {
+    uiStore.notify('No se pudo preparar el equipo del retador.', '⚠️');
+    return;
+  }
+
   emit('close');
+  await battleStore.startBattle(lead, {
+    isTrainer: true,
+    isLeague: true,
+    cannotEscape: true,
+    wasSearching: false,
+    locationId: 'indigo_plateau',
+    trainerName: challenger.name,
+    trainerSprite: challenger.spriteId,
+    trainerQuote: challenger.introLine,
+    enemyTeam
+  });
 };
 </script>
 

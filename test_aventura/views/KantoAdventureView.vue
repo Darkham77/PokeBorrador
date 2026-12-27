@@ -181,16 +181,9 @@ export interface TransitNodeStepEvent {
   readonly totalSteps: number;
 }
 
-export interface PreTravelRequestEvent {
-  readonly destinationName: string;
-  readonly legCount: number;
-  readonly allowFly: boolean;
-}
-
 const emit = defineEmits<{
   (e: 'wild-hunt-encounter', payload: WildHuntEncounterEvent): void;
   (e: 'transit-node-entered', payload: TransitNodeStepEvent): void;
-  (e: 'request-pre-travel', payload: PreTravelRequestEvent): void;
   (e: 'steps-walked', stepCount: number): void;
   (e: 'territory-flag-click', routeId: string): void;
   (e: 'quest-beacon-click', beacon: AdventureQuestBeacon): void;
@@ -245,7 +238,16 @@ const playerKeyItems = computed<ReadonlySet<RouteGateKeyItemId>>(
 const playerStoryFlags = computed<ReadonlySet<RouteGateStoryFlagId>>(
   () => playerAdapter.value.storyFlags.value
 );
-const hasFishingRod = computed<boolean>(() => playerKeyItems.value.has('cana_pescar'));
+const hasFishingRod = computed<boolean>(() =>
+  playerAdapter.value.activeFishingRod
+    ? playerAdapter.value.activeFishingRod.value !== null
+    : playerKeyItems.value.has('cana_pescar')
+);
+const effectiveUseBike = computed<boolean>(
+  () =>
+    playerInventory.value.Bicicleta &&
+    (playerAdapter.value.preferredLandMount?.value ?? 'bike') === 'bike'
+);
 const currentDayPhase = ref<RouteGateDayPhase>('day');
 
 const activeGateContext = computed<AdventureGateContext>(() => ({
@@ -450,7 +452,7 @@ const activePlayerMotionMode = computed<PlayerMotionMode>(() =>
     isMoving: isMoving.value,
     isFlying: isFlying.value,
     isSurfing: isSurfing.value,
-    hasBike: playerInventory.value.Bicicleta
+    hasBike: effectiveUseBike.value
   })
 );
 
@@ -520,7 +522,7 @@ function updatePlayerIdleFrame(): void {
     isMoving: isMoving.value,
     isFlying: isFlying.value,
     isSurfing: isSurfing.value,
-    hasBike: playerInventory.value.Bicicleta
+    hasBike: effectiveUseBike.value
   });
   walkFrame.value = resolvePlayerIdleFrame(mode);
 }
@@ -948,7 +950,7 @@ function resolveLegMotionMode(leg: AdventureTravelLeg, forceWalk = false): Playe
   if (leg.kind === 'surf') return 'surf';
   if (leg.kind === 'bike') return 'bike';
   if (leg.kind === 'cave_warp' || leg.kind === 'gate_pass') {
-    return playerInventory.value.Bicicleta ? 'bike' : 'walk';
+    return effectiveUseBike.value ? 'bike' : 'walk';
   }
   return 'walk';
 }
@@ -1278,7 +1280,7 @@ function executeTravelRoute(route: AdventurePlannedRoute): void {
   if (!graph) return;
   if (!canEnterRouteNodes(route.nodeIds, route.isFly)) return;
 
-  const compiled = compileAdventureTravelLegs(graph, route, playerInventory.value.Bicicleta);
+  const compiled = compileAdventureTravelLegs(graph, route, effectiveUseBike.value);
   if (compiled.legs.length === 0) return;
 
   abortActiveTravel();
@@ -1423,34 +1425,29 @@ function ensureHealthyTeamToAct(): boolean {
   return false;
 }
 
-function executePendingTravel(preferredMode?: 'walk' | 'bike' | 'surf' | 'fly'): void {
-  const route =
-    preferredMode === 'fly'
-      ? (plannedRoutes.value.find((candidate) => candidate.isFly) ?? selectedPlanRoute.value)
-      : selectedPlanRoute.value;
+const hasFlyRouteOption = computed<boolean>(() =>
+  plannedRoutes.value.some((candidate) => candidate.isFly)
+);
+
+function startPlannedRoute(route: AdventurePlannedRoute | null | undefined): void {
   if (!route) return;
   if (!canEnterRouteNodes(route.nodeIds, route.isFly)) return;
-  if (preferredMode === 'fly' && route.isFly) {
-    const flyIdx = plannedRoutes.value.indexOf(route);
-    if (flyIdx >= 0) selectedPlanIndex.value = flyIdx;
-  }
   executeTravelRoute(route);
 }
 
 function confirmTravel(): void {
   if (!ensureHealthyTeamToAct()) return;
-  const route = selectedPlanRoute.value;
-  if (!route) return;
-  if (!canEnterRouteNodes(route.nodeIds, route.isFly)) return;
-  if (props.productionMode && route.nodeIds.length > 2) {
-    emit('request-pre-travel', {
-      destinationName: planningTargetLabel.value,
-      legCount: route.nodeIds.length - 1,
-      allowFly: Boolean(route.isFly || plannedRoutes.value.some((candidate) => candidate.isFly))
-    });
-    return;
-  }
-  executeTravelRoute(route);
+  const selected = selectedPlanRoute.value;
+  const nonFlyRoute =
+    selected && !selected.isFly
+      ? selected
+      : (plannedRoutes.value.find((candidate) => !candidate.isFly) ?? selected);
+  startPlannedRoute(nonFlyRoute);
+}
+
+function confirmFlyTravel(): void {
+  if (!ensureHealthyTeamToAct()) return;
+  startPlannedRoute(plannedRoutes.value.find((candidate) => candidate.isFly));
 }
 
 function travelToAdjacent(targetId: DisplayText): void {
@@ -1506,7 +1503,7 @@ function finishHuntAndReturnToRoad(): void {
 
   const returnPlan = compileWildHuntReturnPlan(graph, node, currentHuntTile, {
     allowSurf: playerInventory.value.Surf,
-    hasBike: playerInventory.value.Bicicleta,
+    hasBike: effectiveUseBike.value,
     blockedTileKeys: activeObstacleBlockedKeys.value
   });
   if (returnPlan.legs.length === 0) {
@@ -1576,7 +1573,7 @@ function runNextWildHuntPatrolStep(): void {
   const stepDistancePx = Math.hypot(targetX - proxy.x, targetY - proxy.y);
   const facing = resolveStepFacing(proxy.x, proxy.y, targetX, targetY);
   const patrolMode: PlayerMotionMode =
-    surface === 'water' ? 'surf' : playerInventory.value.Bicicleta ? 'bike' : 'walk';
+    surface === 'water' ? 'surf' : effectiveUseBike.value ? 'bike' : 'walk';
   const stepDurationSec = computeTravelLegDurationSec(stepDistancePx, patrolMode);
   const tracker: TravelAnimTracker = {
     lastX: proxy.x,
@@ -1652,7 +1649,7 @@ function runNextInCaveHuntPulseStep(): void {
   }
 
   const patrolMode: PlayerMotionMode =
-    surface === 'water' ? 'surf' : playerInventory.value.Bicicleta ? 'bike' : 'walk';
+    surface === 'water' ? 'surf' : effectiveUseBike.value ? 'bike' : 'walk';
   const facing = IN_CAVE_FACING_CYCLE[huntStepsCount.value % IN_CAVE_FACING_CYCLE.length]!;
   const stepFrame = resolvePlayerStepFrame(patrolMode, (huntStepsCount.value + 1) * HALF_TILE_PX);
   const proxy = { phase: 0 };
@@ -1765,7 +1762,7 @@ function startWildHunt(surface: AdventureHuntSurface): void {
     return;
   }
   if (surface === 'fishing' && !hasFishingRod.value) {
-    showActionAlert('🎣 Necesitas la Caña de Pescar en tu equipo para pescar.');
+    showActionAlert('🎣 Necesitás la Caña Vieja para pescar (conseguila en Ciudad Carmín).');
     return;
   }
 
@@ -1787,7 +1784,7 @@ function startWildHunt(surface: AdventureHuntSurface): void {
     ? null
     : compileWildHuntEntryPlan(graph, node, surface, {
         allowSurf: playerInventory.value.Surf,
-        hasBike: playerInventory.value.Bicicleta,
+        hasBike: effectiveUseBike.value,
         blockedTileKeys: activeObstacleBlockedKeys.value,
         tallGrassTilesOverride: liveHunt?.tallGrassTiles,
         waterHuntTilesOverride: liveHunt?.waterHuntTiles
@@ -2309,8 +2306,6 @@ defineExpose({
   stopHuntAndReturn,
   abortActiveTravel,
   cancelActiveTravelAndReturn,
-  executePendingTravel,
-  cancelPendingTravel: cancelPlanning,
   teleportToNode,
   planTravel,
   planTravelToQuestBeacon
@@ -2548,8 +2543,17 @@ defineExpose({
           >
             <span class="emoji">🔄</span> Alternativa
           </button>
+          <button
+            v-if="hasFlyRouteOption"
+            id="btn-planning-fly"
+            type="button"
+            class="planning-btn-alt"
+            @click="confirmFlyTravel"
+          >
+            Volar
+          </button>
           <button id="btn-planning-go" type="button" class="planning-btn-go" @click="confirmTravel">
-            ¡VIAJAR!
+            {{ hasFlyRouteOption ? 'Ir' : '¡VIAJAR!' }}
           </button>
         </div>
       </div>

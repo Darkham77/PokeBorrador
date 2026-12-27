@@ -90,7 +90,7 @@ export async function runSessionInitialization(params: RunSessionInitParams): Pr
     currentPath === '/game' ||
     currentPath === '/' ||
     currentPath.endsWith('/map');
-  if (!isMapRoute) {
+  if (!isMapRoute || params.uiStore.useLegacyHud) {
     params.loadingStore?.sealBoot();
   }
 }

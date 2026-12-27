@@ -39,7 +39,17 @@ export const useLeagueStore = defineStore('league', () => {
       gameStore.state.hasChampionTitle = value;
     }
   });
-  const lastRematchRewardWeek = ref<string | null>(null);
+  const lastRematchRewardWeek = computed<string | null>(() => {
+    for (const entry of hallOfFameEntries.value) {
+      if (entry.tier !== 'rematch' || !entry.inductedAt) continue;
+      try {
+        return getLeagueWeekKey(Temporal.Instant.from(entry.inductedAt));
+      } catch {
+        continue;
+      }
+    }
+    return null;
+  });
 
   const authStore = useAuthStore();
   const gameStore = useGameStore();
@@ -130,17 +140,27 @@ export const useLeagueStore = defineStore('league', () => {
 
     hallOfFameEntries.value = [entry, ...hallOfFameEntries.value];
 
-    const { error } = await db.from('hall_of_fame').insert({
-      id: entryId,
-      user_id: userId,
-      trainer_name: trainerName,
-      tier,
-      run_number: runNumber,
-      team_data: JSON.stringify(teamSummary),
-      inducted_at: inductedAt
+    const { data, error } = await db.rpc('record_hall_of_fame', {
+      p_tier: tier,
+      p_team_data: teamSummary
     });
-    if (error) {
-      logger.warn('LeagueStore', 'Failed to persist hall_of_fame entry', { cause: error });
+    const res = data as { ok?: boolean; id?: string; run_number?: number } | null;
+    if (error || !res?.ok) {
+      hallOfFameEntries.value = hallOfFameEntries.value.filter((e) => e.id !== entryId);
+      logger.warn('LeagueStore', 'Failed to persist hall_of_fame entry', {
+        cause: error ?? res
+      });
+      return;
+    }
+    if (res.id || typeof res.run_number === 'number') {
+      const updatedEntry: HallOfFameEntry = {
+        ...entry,
+        ...(res.id ? { id: res.id } : {}),
+        ...(typeof res.run_number === 'number' ? { runNumber: res.run_number } : {})
+      };
+      hallOfFameEntries.value = hallOfFameEntries.value.map((e) =>
+        e.id === entryId ? updatedEntry : e
+      );
     }
   }
 
@@ -149,13 +169,6 @@ export const useLeagueStore = defineStore('league', () => {
     if (!run) return;
 
     const challenger = getLeagueChallengerByRoom(run.currentRoomIndex);
-    gameBus.emit('BATTLE_ENDED', {
-      result: won ? 'win' : 'loss',
-      opponentType: 'league',
-      enemySpecies: challenger.initialTeam[0]?.speciesId ?? 'charizard',
-      isSuperEffective: false,
-      moneyAwarded: 0
-    });
 
     if (!won) {
       activeRun.value = null;
@@ -201,9 +214,6 @@ export const useLeagueStore = defineStore('league', () => {
       unlocked.add('av-sq-league-champion');
       gameStore.state.unlockedCosmetics = [...unlocked];
     }
-    if (!isFirstTime && rewards.money > 0) {
-      lastRematchRewardWeek.value = currentWeekKey.value;
-    }
 
     await recordHallOfFameEntry(run.tier);
     activeRun.value = null;
@@ -223,7 +233,7 @@ export const useLeagueStore = defineStore('league', () => {
     try {
       const { data, error } = await db
         .from('hall_of_fame')
-        .select('id, user_id, team_data, inducted_at, is_rematch, total_turns, total_faints')
+        .select('id, user_id, trainer_name, tier, run_number, team_data, inducted_at')
         .eq('user_id', authStore.currentUserId)
         .order('inducted_at', { ascending: false })
         .limit(20);

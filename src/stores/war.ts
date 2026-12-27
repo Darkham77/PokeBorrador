@@ -1,35 +1,36 @@
-import type { DisplayText } from '@francogp/auditor';
 import gsap from 'gsap';
 import { defineStore } from 'pinia';
 import { ref, computed } from 'vue';
 
+import { DEFAULT_PLAYER_CLASS, isPlayerClassId } from '@/data/player/playerClasses';
 import { requireMapRouteId, type MapRouteId } from '@/data/world/map-assets';
 import { MAPS_BY_ROUTE_ID } from '@/data/world/maps';
-import { getTerritoryEligibleMapIds } from '@/logic/map/territoryEligibility';
+import { setLatestCommittedSaveId } from '@/logic/auth/saveService';
+import { gameBus } from '@/logic/events/gameBus';
 import { pokemonDataProvider } from '@/logic/providers/pokemonDataProvider';
-import { formatCurrency } from '@/logic/utils/formatters';
 import { logger } from '@/logic/utils/logger';
+import { safeStorage } from '@/logic/utils/storage';
 import { getGMT3Date, getServerInstant } from '@/logic/utils/timeUtils';
 import {
-  buildDeterministicGuardianForWindow,
   getCurrentGuardianWindow,
   msUntilNextGuardianWindow,
-  toGuardianSpawnRpcParams,
   type GlobalGuardianSpawn
 } from '@/logic/war/guardianEngine';
 import {
   getWeekId,
   getPreviousWeekId,
   isDisputePhase,
-  FACTION_CHANGE_COST,
   type WarEventType
 } from '@/logic/war/warEngine';
 import { useAuthStore } from '@/stores/auth.ts';
 import { useGameStore } from '@/stores/game.ts';
 import { useRadioStore } from '@/stores/radio.ts';
 import { useUIStore } from '@/stores/ui.ts';
+import type { ActiveWarDefenderInfo } from '@/types/pokemon/encounters';
+import type { Pokemon } from '@/types/pokemon/pokemon';
 import {
   requireFactionId,
+  requireGenderId,
   requireISODateKey,
   FACTION_IDS,
   type FactionId,
@@ -38,15 +39,12 @@ import {
 import type { DominanceInfo } from '@/types/system/stores';
 
 import {
-  calculateWarCoinsAwarded,
   parsePointsToDominance,
   parseGlobalGuardianSpawnRow,
   mergeSettledWinners,
   fetchUserWeeklyProgress,
   registerGuardianLockout,
   resolveRewardPoints,
-  executeResolveWeekDominance,
-  fetchWeeklyRewardCalculation,
   formatWeeklyRewardNotification,
   type WarPointsRecord,
   type DominanceRecord
@@ -54,6 +52,17 @@ import {
 
 export const WAR_WINNER_FACTIONS = [...FACTION_IDS, 'tie'] as const;
 export type WarWinnerFaction = (typeof WAR_WINNER_FACTIONS)[number];
+
+export interface WarDefenderRow {
+  id: string | number;
+  user_id: string;
+  map_id: string;
+  faction: string;
+  pokemon_uid: string;
+  pokemon_data: string | Pokemon | null;
+  wins_count: number;
+  slot_index?: number;
+}
 
 function getTodayISODateKey(): ISODateKey {
   return requireISODateKey(getGMT3Date().toPlainDate().toString());
@@ -69,6 +78,7 @@ export const useWarStore = defineStore('war', () => {
   const faction = ref<FactionId | null>(null);
   const warCoins = ref(0);
   const weeklyPoints = ref(0);
+  const weeklyPointsByMap = ref<Partial<Record<MapRouteId, number>>>({});
   const mapDominance = ref<Partial<Record<MapRouteId, DominanceInfo>>>({});
   const dailyGuardianCaptures = ref<MapRouteId[]>([]);
   const activeGuardian = ref<GlobalGuardianSpawn | null>(null);
@@ -78,7 +88,9 @@ export const useWarStore = defineStore('war', () => {
   const isLoaded = ref(false);
   let inFlightPromise: Promise<void> | null = null;
   let guardianRotationTimer: gsap.core.Tween | null = null;
+  let guardianChannel: { unsubscribe?: () => unknown } | null = null;
   let guardianRealtimeSubscribed = false;
+  let cycleListenerBound = false;
   let dominanceCache: {
     fetchedAtMs: number;
     weekId: string;
@@ -86,17 +98,32 @@ export const useWarStore = defineStore('war', () => {
     userId: string | null;
   } | null = null;
 
-  // Reactive engine-based state anchored to server clock
-  const currentWeekId = computed(() => getWeekId(getServerInstant()));
-  const isDisputeActive = computed(() => isDisputePhase(getServerInstant()));
+  // Reactive engine-based state anchored to server clock and GAME_CYCLE_TICK
+  const cycleTick = ref(0);
+  const currentWeekId = computed(() =>
+    cycleTick.value >= 0 ? getWeekId(getServerInstant()) : getWeekId(getServerInstant())
+  );
+  const isDisputeActive = computed(() =>
+    cycleTick.value >= 0 ? isDisputePhase(getServerInstant()) : isDisputePhase(getServerInstant())
+  );
+
+  function getLastBroadcastKey(): string {
+    return `pokevicio_last_guardian_spawn_${authStore.user?.id ?? 'anon'}`;
+  }
 
   function invalidateDominanceCache(): void {
     dominanceCache = null;
   }
 
   function announceGuardianIfNew(spawn: GlobalGuardianSpawn, force = false): void {
-    if (!force && lastBroadcastedGuardianSpawnId.value === spawn.id) return;
+    const storageKey = getLastBroadcastKey();
+    const persisted = safeStorage.getItem(storageKey);
+    if (!force && (lastBroadcastedGuardianSpawnId.value === spawn.id || persisted === spawn.id)) {
+      lastBroadcastedGuardianSpawnId.value = spawn.id;
+      return;
+    }
     lastBroadcastedGuardianSpawnId.value = spawn.id;
+    safeStorage.setItem(storageKey, spawn.id);
 
     const speciesData = pokemonDataProvider.getPokemonData(spawn.speciesId);
     const routeData = MAPS_BY_ROUTE_ID[spawn.mapId];
@@ -130,6 +157,7 @@ export const useWarStore = defineStore('war', () => {
     if (guardianRealtimeSubscribed || !gameStore.db) return;
     const channel = gameStore.db.channel?.('global-guardian-spawns');
     if (!channel) return;
+    guardianChannel = channel;
     guardianRealtimeSubscribed = true;
     channel
       .on(
@@ -148,23 +176,134 @@ export const useWarStore = defineStore('war', () => {
       .subscribe();
   }
 
-  async function syncActiveGuardian(forceBroadcast = false): Promise<GlobalGuardianSpawn | null> {
-    if (!gameStore.db) return null;
-    const now = getServerInstant();
-    const window = getCurrentGuardianWindow(now);
-    const allMapIds = getTerritoryEligibleMapIds(pokemonDataProvider.getMaps());
-    const candidate = buildDeterministicGuardianForWindow(allMapIds, window);
-    if (!candidate) return null;
+  const onCycleTick = (): void => {
+    cycleTick.value += 1;
+    invalidateDominanceCache();
+    void fetchMapDominance(true);
+    void syncActiveGuardian();
+    void returnExpiredWarDefenders();
+  };
 
-    const { data, error } = await gameStore.db.rpc('get_or_create_active_guardian', {
-      ...toGuardianSpawnRpcParams(candidate)
-    });
-    const resolved = !error ? parseGlobalGuardianSpawnRow(data) : null;
-    const finalSpawn = resolved ?? candidate;
+  function bindCycleListener(): void {
+    if (cycleListenerBound) return;
+    cycleListenerBound = true;
+    gameBus.on('GAME_CYCLE_TICK', onCycleTick);
+    gameBus.on('AUTH_LOGOUT', resetAndUnbind);
+  }
+
+  function resetAndUnbind(): void {
+    if (guardianRotationTimer !== null) {
+      guardianRotationTimer.kill();
+      guardianRotationTimer = null;
+    }
+    if (guardianChannel?.unsubscribe) {
+      void guardianChannel.unsubscribe();
+    }
+    guardianChannel = null;
+    guardianRealtimeSubscribed = false;
+    if (cycleListenerBound) {
+      gameBus.off('GAME_CYCLE_TICK', onCycleTick);
+      gameBus.off('AUTH_LOGOUT', resetAndUnbind);
+      cycleListenerBound = false;
+    }
+    faction.value = null;
+    warCoins.value = 0;
+    weeklyPoints.value = 0;
+    weeklyPointsByMap.value = {};
+    mapDominance.value = {};
+    dailyGuardianCaptures.value = [];
+    activeGuardian.value = null;
+    claimedGuardianSpawnIds.value = [];
+    lastBroadcastedGuardianSpawnId.value = null;
+    dominanceCache = null;
+    isLoaded.value = false;
+    inFlightPromise = null;
+  }
+
+  async function syncActiveGuardian(forceBroadcast = false): Promise<GlobalGuardianSpawn | null> {
+    if (!gameStore.db || !authStore.user) return null;
+    const { data, error } = await gameStore.db.rpc('get_or_create_active_guardian', {});
+    if (error) {
+      logger.warn('WarStore', `get_or_create_active_guardian failed: ${JSON.stringify(error)}`);
+      return null;
+    }
+    const finalSpawn = parseGlobalGuardianSpawnRow(data);
+    if (!finalSpawn) return null;
     activeGuardian.value = finalSpawn;
     announceGuardianIfNew(finalSpawn, forceBroadcast);
     scheduleNextGuardianRotation();
     return finalSpawn;
+  }
+
+  interface ReturnedDefenderPayload {
+    pokemon_uid?: string;
+    returned_to?: string;
+    pokemon?: unknown;
+  }
+
+  function removePokemonFromLocalState(pokemonUid: string): void {
+    if (Array.isArray(gameStore.state.team)) {
+      gameStore.state.team = gameStore.state.team.filter((p) => !(p && p.uid === pokemonUid));
+    }
+    if (Array.isArray(gameStore.state.box)) {
+      gameStore.state.box = gameStore.state.box.filter((p) => !(p && p.uid === pokemonUid));
+    }
+  }
+
+  function insertReturnedPokemonLocally(rawPoke: unknown, target: 'team' | 'box'): boolean {
+    const parsed = typeof rawPoke === 'string' ? (JSON.parse(rawPoke) as Pokemon) : rawPoke;
+    if (!parsed || typeof parsed !== 'object' || !('uid' in parsed)) return false;
+    const cleanPoke: Pokemon = { ...(parsed as Pokemon) };
+    if (!cleanPoke.uid) return false;
+    delete cleanPoke.onDefense;
+    const inTeam = (gameStore.state.team ?? []).some((p) => p?.uid === cleanPoke.uid);
+    const inBox = (gameStore.state.box ?? []).some((p) => p?.uid === cleanPoke.uid);
+    if (inTeam || inBox) return false;
+    const MAX_TEAM_SIZE = 6;
+    if (target === 'team' && (gameStore.state.team?.length ?? 0) < MAX_TEAM_SIZE) {
+      gameStore.state.team = [...(gameStore.state.team ?? []), cleanPoke];
+    } else {
+      gameStore.state.box = [...(gameStore.state.box ?? []), cleanPoke];
+    }
+    return true;
+  }
+
+  function applyReturnedDefenders(
+    returned: ReturnedDefenderPayload[] | undefined,
+    lastSaveId?: string | null
+  ): number {
+    let insertedCount = 0;
+    for (const item of returned ?? []) {
+      if ((item.returned_to === 'team' || item.returned_to === 'box') && item.pokemon) {
+        if (insertReturnedPokemonLocally(item.pokemon, item.returned_to)) {
+          insertedCount++;
+        }
+      }
+    }
+    if (lastSaveId) {
+      setLatestCommittedSaveId(lastSaveId);
+    }
+    if (insertedCount > 0) {
+      const label = insertedCount === 1 ? 'defensor regresó' : 'defensores regresaron';
+      uiStore.notify(`${insertedCount} ${label} a tu equipo/PC.`, '🛡️');
+    }
+    return insertedCount;
+  }
+
+  async function returnExpiredWarDefenders(): Promise<void> {
+    if (!authStore.user || !gameStore.db) return;
+    const { data, error } = await gameStore.db.rpc('return_expired_war_defenders', {});
+    if (error) {
+      logger.warn('WarStore', `return_expired_war_defenders failed: ${JSON.stringify(error)}`);
+      return;
+    }
+    const res = data as {
+      ok?: boolean;
+      returned?: ReturnedDefenderPayload[];
+      last_save_id?: string | null;
+    } | null;
+    if (!res?.ok) return;
+    applyReturnedDefenders(res.returned, res.last_save_id);
   }
 
   /**
@@ -175,30 +314,37 @@ export const useWarStore = defineStore('war', () => {
     if (!force && isLoaded.value) return;
     if (inFlightPromise) return inFlightPromise;
 
+    bindCycleListener();
     isLoading.value = true;
     inFlightPromise = (async () => {
       try {
-        // 1. Load Faction and Coins from Game State BEFORE resolving rewards
         faction.value = gameStore.state.faction || null;
-        warCoins.value = gameStore.state.warCoins || 0;
 
-        // 0. Resolve previous/current week dominance & distribute rewards if applicable
-        await resolveWeekIfNeeded();
+        // 1. Settle & claim previous week rewards atomically via RPC
         await distributeWeeklyWarCoins();
 
-        // 2. Load Individual Weekly Progress
+        // 2. Load individual weekly progress & authoritative war_coins balance
         if (authStore.user && gameStore.db) {
           const today = getTodayISODateKey();
           const progress = await fetchUserWeeklyProgress(
             gameStore.db,
             authStore.user.id,
             currentWeekId.value,
-            gameStore.state,
             today
           );
           weeklyPoints.value = progress.weeklyPoints;
+          weeklyPointsByMap.value = progress.weeklyPointsByMap;
           dailyGuardianCaptures.value = progress.guardianRoutes;
+          const syncedCaptures: Partial<Record<MapRouteId, ReturnType<typeof getTodayISODateKey>>> =
+            {};
+          for (const route of progress.guardianRoutes) {
+            syncedCaptures[route] = today;
+          }
+          gameStore.state.guardianCaptures = syncedCaptures;
           claimedGuardianSpawnIds.value = progress.guardianSpawnIds;
+          warCoins.value = progress.warCoinsBalance;
+          gameStore.state.warCoins = progress.warCoinsBalance;
+          await returnExpiredWarDefenders();
         }
 
         // 3. Load Dominance Data & Sync Global Active Guardian
@@ -216,8 +362,6 @@ export const useWarStore = defineStore('war', () => {
 
   /**
    * Adds war points for the current faction via hardened server-side RPC.
-   * Server enforces dispute phase (Mon-Fri GMT-3), faction lookup, canonical
-   * point values, and atomic DAILY_MAP_CAP = 300 in war_user_daily_cap.
    */
   async function addPoints(
     mapId: MapRouteId,
@@ -241,93 +385,70 @@ export const useWarStore = defineStore('war', () => {
       return 0;
     }
 
-    const added =
-      typeof data === 'object' && data !== null && 'points_added' in data
-        ? Math.max(0, Number((data as { points_added?: unknown }).points_added ?? 0))
-        : 0;
+    const res = data as {
+      points_added?: unknown;
+      coins_added?: unknown;
+      balance?: unknown;
+    } | null;
+    const added = Math.max(0, Number(res?.points_added ?? 0));
     if (added <= 0) {
       logger.warn('WarStore', `add_war_points skipped on ${routeId} (${eventType})`, data);
       return 0;
     }
 
     weeklyPoints.value += added;
+    weeklyPointsByMap.value[routeId] = (weeklyPointsByMap.value[routeId] ?? 0) + added;
     uiStore.notify(`+${added} PT de guerra`, '🚩');
-    handleWarCoins(added);
+
+    const coinsAdded = Math.max(0, Number(res?.coins_added ?? 0));
+    if (typeof res?.balance === 'number') {
+      warCoins.value = res.balance;
+      gameStore.state.warCoins = res.balance;
+    }
+    if (coinsAdded > 0) {
+      const coinSuffix = coinsAdded > 1 ? 's' : '';
+      uiStore.notify(`¡Ganaste ${coinsAdded} Moneda${coinSuffix} de Guerra!`, '⚡');
+    }
+
     await fetchMapDominance(true);
     return added;
   }
 
   /**
-   * Progressively awards War Coins based on points earned.
-   * Cap: 50 coins per day (Legacy Parity).
-   */
-  function handleWarCoins(pts: number): void {
-    const today = getTodayISODateKey();
-    if (!gameStore.state.warDailyCoins) gameStore.state.warDailyCoins = {};
-
-    const dailyCoins = gameStore.state.warDailyCoins as Record<DisplayText, number>; // open-record: Generic key-value data dictionary container
-    const currentDailyCoins = dailyCoins[today] ?? 0;
-    const currentAccumulator = gameStore.state.warPointsAccumulator || 0;
-
-    const { allowedCoins, nextAccumulator, nextDailyCoins } = calculateWarCoinsAwarded(
-      currentDailyCoins,
-      currentAccumulator,
-      pts
-    );
-
-    gameStore.state.warPointsAccumulator = nextAccumulator;
-    dailyCoins[today] = nextDailyCoins;
-
-    if (allowedCoins > 0) {
-      warCoins.value += allowedCoins;
-      gameStore.state.warCoins = (gameStore.state.warCoins || 0) + allowedCoins;
-      const coinSuffix = allowedCoins > 1 ? 's' : '';
-      uiStore.notify(`¡Ganaste ${allowedCoins} Moneda${coinSuffix} de Guerra!`, '⚡');
-    }
-  }
-
-  /**
-   * Assigns or changes the player's faction.
-   * Cost: 25k for changes.
+   * Assigns or changes the player's faction atomically via server RPC.
    */
   async function chooseFaction(newFaction: string): Promise<boolean> {
     const resolvedFaction = requireFactionId(newFaction);
     if (!authStore.user || !gameStore.db) return false;
 
-    const isChange = !!faction.value;
-    if (isChange) {
-      if (faction.value === resolvedFaction) return true;
-      if (gameStore.state.money < FACTION_CHANGE_COST) {
-        uiStore.notify(
-          `Necesitás 🪙${formatCurrency(FACTION_CHANGE_COST)} para cambiar de bando.`,
-          '⛔'
-        );
-        return false;
-      }
+    if (faction.value && faction.value !== resolvedFaction) {
+      await gameStore.save(false);
     }
+    const { data, error } = await gameStore.db.rpc('change_player_faction', {
+      p_new_faction: resolvedFaction
+    });
+    const res = data as {
+      ok?: boolean;
+      error?: string;
+      faction?: FactionId;
+      money?: number;
+      returned?: ReturnedDefenderPayload[];
+      last_save_id?: string;
+    } | null;
 
-    const { error } = await gameStore.db
-      .from('war_factions')
-      .upsert({ user_id: authStore.user.id, faction: resolvedFaction });
-
-    if (error) {
-      logger.warn('WarStore', `chooseFaction upsert failed: ${JSON.stringify(error)}`);
+    if (error || !res?.ok) {
+      uiStore.notify(res?.error || 'No se pudo cambiar de facción.', '⛔');
       return false;
     }
 
-    if (isChange) {
-      // Legacy rule: Charge & reset points only AFTER war_factions upsert succeeds
-      gameStore.state.money -= FACTION_CHANGE_COST;
-      const { error: resetError } = await gameStore.db.rpc(
-        'reset_my_war_points_for_faction_change',
-        {}
-      );
-      if (resetError) {
-        logger.warn('WarStore', `reset_my_war_points failed: ${JSON.stringify(resetError)}`);
-      }
-      weeklyPoints.value = 0;
+    if (typeof res.money === 'number') {
+      gameStore.state.money = res.money;
     }
-
+    if (faction.value && faction.value !== resolvedFaction) {
+      weeklyPoints.value = 0;
+      weeklyPointsByMap.value = {};
+    }
+    applyReturnedDefenders(res.returned, res.last_save_id);
     faction.value = resolvedFaction;
     gameStore.state.faction = resolvedFaction;
     invalidateDominanceCache();
@@ -340,18 +461,24 @@ export const useWarStore = defineStore('war', () => {
 
   /**
    * Records a guardian capture or defeat atomically via `claim_guardian` RPC.
-   * Global guardians are exempt from DAILY_MAP_CAP because they spawn 1 per 2h.
    */
-  async function claimGuardian(mapId: MapRouteId, isDefeat = false): Promise<void> {
+  async function claimGuardian(
+    mapId: MapRouteId,
+    isDefeat = false,
+    explicitSpawnId?: string
+  ): Promise<void> {
     const routeId = requireMapRouteId(mapId);
     const today = getTodayISODateKey();
-    const currentSpawn =
-      activeGuardian.value && activeGuardian.value.mapId === routeId ? activeGuardian.value : null;
+    const spawnId =
+      explicitSpawnId ||
+      (activeGuardian.value && activeGuardian.value.mapId === routeId
+        ? activeGuardian.value.id
+        : null);
 
-    if (!authStore.user || !gameStore.db || !currentSpawn) return;
+    if (!authStore.user || !gameStore.db || !spawnId) return;
 
     const { data, error } = await gameStore.db.rpc('claim_guardian', {
-      p_spawn_id: currentSpawn.id,
+      p_spawn_id: spawnId,
       p_is_defeat: isDefeat
     });
 
@@ -359,30 +486,40 @@ export const useWarStore = defineStore('war', () => {
       logger.warn('WarStore', `claim_guardian failed: ${JSON.stringify(error)}`);
       return;
     }
-    const result = data as { success?: boolean; points_added?: unknown } | null;
+    const result = data as {
+      success?: boolean;
+      points_added?: unknown;
+      coins_added?: unknown;
+      balance?: unknown;
+    } | null;
     if (!result?.success) return;
 
-    // Lock out locally ONLY after server RPC confirms the claim succeeded
     registerGuardianLockout(gameStore.state, dailyGuardianCaptures.value, routeId, today);
-    if (!claimedGuardianSpawnIds.value.includes(currentSpawn.id)) {
-      claimedGuardianSpawnIds.value.push(currentSpawn.id);
+    if (!claimedGuardianSpawnIds.value.includes(spawnId)) {
+      claimedGuardianSpawnIds.value.push(spawnId);
     }
-    await gameStore.save();
 
     const ptsAwarded = Math.max(0, Number(result.points_added ?? 0));
+    const coinsAdded = Math.max(0, Number(result.coins_added ?? 0));
+    if (typeof result.balance === 'number') {
+      warCoins.value = result.balance;
+      gameStore.state.warCoins = result.balance;
+    }
     if (ptsAwarded > 0) {
       weeklyPoints.value += ptsAwarded;
-      handleWarCoins(ptsAwarded);
+      weeklyPointsByMap.value[routeId] = (weeklyPointsByMap.value[routeId] ?? 0) + ptsAwarded;
       await fetchMapDominance(true);
+    }
+    if (coinsAdded > 0) {
+      const coinSuffix = coinsAdded > 1 ? 's' : '';
+      uiStore.notify(`¡Ganaste ${coinsAdded} Moneda${coinSuffix} de Guerra!`, '⚡');
     }
     const actionText = isDefeat ? 'Derrotado' : 'Capturado';
     uiStore.notify(`¡Guardián ${actionText}! +${ptsAwarded} PT.`, '🏆');
   }
 
   /**
-   * Fetches the current dominance state with low-DB caching:
-   * - Dominance Phase (Sat-Sun): cached for the entire session (same weekId + userId).
-   * - Dispute Phase (Mon-Fri): TTL 5 minutes unless `force` is true (e.g. after addPoints).
+   * Fetches the current dominance state with low-DB caching.
    */
   async function fetchMapDominance(force = false): Promise<void> {
     if (!gameStore.db) return;
@@ -430,54 +567,185 @@ export const useWarStore = defineStore('war', () => {
   }
 
   /**
-   * Resolves dominance for the previous week if not already settled.
+   * Atomically settles & claims weekly War Coins (milestones + victory bonus + defense wins).
    */
-  async function resolveWeekIfNeeded(): Promise<void> {
-    if (!gameStore.db) return;
-    const now = getServerInstant();
-    const prevWeek = getPreviousWeekId(now);
-    await executeResolveWeekDominance(gameStore.db, prevWeek);
-    if (!isDisputePhase(now)) {
-      await executeResolveWeekDominance(gameStore.db, currentWeekId.value);
+  async function distributeWeeklyWarCoins(): Promise<void> {
+    if (!authStore.user || !gameStore.db) return;
+
+    const prevWeek = getPreviousWeekId(getServerInstant());
+    const { data, error } = await gameStore.db.rpc('claim_weekly_war_rewards', {
+      p_week_id: prevWeek
+    });
+    if (error) {
+      logger.warn('WarStore', `claim_weekly_war_rewards failed: ${JSON.stringify(error)}`);
+      return;
+    }
+    const res = data as {
+      ok?: boolean;
+      milestone_coins?: number;
+      victory_bonus?: number;
+      defender_coins?: number;
+      coins_added?: number;
+      balance?: number;
+      returned?: ReturnedDefenderPayload[];
+      last_save_id?: string | null;
+    } | null;
+    if (!res?.ok) return;
+
+    applyReturnedDefenders(res.returned, res.last_save_id);
+
+    if (typeof res.balance === 'number') {
+      warCoins.value = res.balance;
+      gameStore.state.warCoins = res.balance;
+    }
+    const added = Number(res.coins_added ?? 0);
+    if (added > 0) {
+      uiStore.notify(
+        formatWeeklyRewardNotification(
+          Number(res.milestone_coins ?? 0),
+          Number(res.victory_bonus ?? 0),
+          added,
+          Number(res.defender_coins ?? 0)
+        ),
+        '🎁'
+      );
     }
   }
 
-  /**
-   * Distributes weekly reward War Coins based on user's weekly PT milestone + victory bonus.
-   */
-  async function distributeWeeklyWarCoins(): Promise<void> {
-    if (!authStore.user || !gameStore.db || !faction.value) return;
+  async function fetchMyRouteDefenders(mapId: MapRouteId): Promise<WarDefenderRow[]> {
+    if (!authStore.user || !gameStore.db) return [];
+    const { data, error } = await gameStore.db
+      .from('war_defenders')
+      .select('id, user_id, map_id, faction, pokemon_uid, pokemon_data, wins_count, slot_index')
+      .eq('user_id', authStore.user.id)
+      .eq('week_id', currentWeekId.value)
+      .eq('map_id', mapId)
+      .is('returned_at', null)
+      .order('slot_index', { ascending: true });
+    if (error || !Array.isArray(data)) return [];
+    return data as WarDefenderRow[];
+  }
 
-    const prevWeek = getPreviousWeekId(getServerInstant());
-    if (gameStore.state.lastResolvedWeek === prevWeek) return;
+  async function assignDefender(mapId: MapRouteId, pokemonUid: string): Promise<boolean> {
+    if (!authStore.user || !gameStore.db) return false;
+    await gameStore.save(false);
+    const { data, error } = await gameStore.db.rpc('assign_war_defender', {
+      p_map_id: mapId,
+      p_pokemon_uid: pokemonUid
+    });
+    const res = data as { ok?: boolean; error?: string; last_save_id?: string } | null;
+    if (error || !res?.ok) {
+      uiStore.notify(res?.error || 'No se pudo asignar el defensor.', '⚠️');
+      return false;
+    }
+    removePokemonFromLocalState(pokemonUid);
+    if (res.last_save_id) setLatestCommittedSaveId(res.last_save_id);
+    uiStore.notify('¡Defensor asignado a la ruta! (Salió de tu equipo/PC)', '🛡️');
+    return true;
+  }
 
-    const reward = await fetchWeeklyRewardCalculation(
-      gameStore.db,
-      authStore.user.id,
-      prevWeek,
-      faction.value
-    );
-    if (!reward) return;
+  async function removeDefender(mapId: MapRouteId, pokemonUid: string): Promise<boolean> {
+    if (!authStore.user || !gameStore.db) return false;
+    await gameStore.save(false);
+    const { data, error } = await gameStore.db.rpc('remove_war_defender', {
+      p_map_id: mapId,
+      p_pokemon_uid: pokemonUid
+    });
+    const res = data as {
+      ok?: boolean;
+      error?: string;
+      returned_to?: 'team' | 'box' | 'duplicate_skipped';
+      pokemon?: unknown;
+      last_save_id?: string;
+    } | null;
+    if (error || !res?.ok) {
+      uiStore.notify(res?.error || 'No se pudo retirar el defensor.', '⚠️');
+      return false;
+    }
+    if ((res.returned_to === 'team' || res.returned_to === 'box') && res.pokemon) {
+      insertReturnedPokemonLocally(res.pokemon, res.returned_to);
+    }
+    if (res.last_save_id) setLatestCommittedSaveId(res.last_save_id);
+    const destLabel = res.returned_to === 'team' ? 'tu equipo' : 'tu PC';
+    uiStore.notify(`Defensor retirado y devuelto a ${destLabel}.`, '↩️');
+    return true;
+  }
 
-    warCoins.value += reward.totalReward;
-    gameStore.state.warCoins = (gameStore.state.warCoins || 0) + reward.totalReward;
-    gameStore.state.lastResolvedWeek = prevWeek;
-    await gameStore.save();
+  async function pickRandomRivalDefender(mapId: MapRouteId): Promise<ActiveWarDefenderInfo | null> {
+    if (!authStore.user || !gameStore.db) return null;
+    const { data, error } = await gameStore.db.rpc('pick_random_war_defender', {
+      p_map_id: mapId
+    });
+    if (error) {
+      logger.warn('WarStore', `pick_random_war_defender failed: ${JSON.stringify(error)}`);
+      return null;
+    }
+    const res = data as {
+      ok?: boolean;
+      defender?: {
+        id?: string;
+        faction?: string;
+        owner_name?: string;
+        owner_player_class?: string | null;
+        owner_gender?: string | null;
+        pokemon_data?: unknown;
+      } | null;
+    } | null;
+    const pick = res?.ok ? res.defender : null;
+    if (!pick?.id || !pick.faction || !pick.pokemon_data) return null;
+    let parsedPoke: Pokemon | null = null;
+    try {
+      const raw =
+        typeof pick.pokemon_data === 'string' ? JSON.parse(pick.pokemon_data) : pick.pokemon_data;
+      if (raw && typeof raw === 'object') parsedPoke = raw as Pokemon;
+    } catch {
+      return null;
+    }
+    if (!parsedPoke) return null;
+    return {
+      id: String(pick.id),
+      ownerName: pick.owner_name || 'Entrenador',
+      ownerPlayerClass: isPlayerClassId(pick.owner_player_class)
+        ? pick.owner_player_class
+        : DEFAULT_PLAYER_CLASS,
+      ownerGender: requireGenderId(pick.owner_gender),
+      faction: requireFactionId(pick.faction),
+      pokemon: parsedPoke
+    };
+  }
 
-    uiStore.notify(
-      formatWeeklyRewardNotification(
-        reward.milestoneCoins,
-        reward.victoryBonus,
-        reward.totalReward
-      ),
-      '🎁'
-    );
+  async function resolveDefenderBattle(defenderId: string, attackerWon: boolean): Promise<void> {
+    if (!authStore.user || !gameStore.db) return;
+    const { data, error } = await gameStore.db.rpc('resolve_war_defender_battle', {
+      p_defender_id: defenderId,
+      p_attacker_won: attackerWon
+    });
+    if (error) {
+      logger.warn('WarStore', `resolve_war_defender_battle failed: ${JSON.stringify(error)}`);
+      return;
+    }
+    const res = data as {
+      ok?: boolean;
+      deduplicated?: boolean;
+      coins_added?: number;
+      balance?: number;
+    } | null;
+    if (!res?.ok || res.deduplicated) return;
+    if (typeof res.balance === 'number') {
+      warCoins.value = res.balance;
+      gameStore.state.warCoins = res.balance;
+    }
+    const coinsAdded = Number(res.coins_added ?? 0);
+    if (attackerWon && coinsAdded > 0) {
+      uiStore.notify(`¡Venciste al Defensor! +${coinsAdded} Moneda de Guerra`, '⚡');
+    }
   }
 
   return {
     faction,
     warCoins,
     weeklyPoints,
+    weeklyPointsByMap,
     mapDominance,
     isDisputeActive,
     currentWeekId,
@@ -492,7 +760,12 @@ export const useWarStore = defineStore('war', () => {
     addPoints,
     chooseFaction,
     claimGuardian,
-    resolveWeekIfNeeded,
-    distributeWeeklyWarCoins
+    distributeWeeklyWarCoins,
+    fetchMyRouteDefenders,
+    assignDefender,
+    removeDefender,
+    pickRandomRivalDefender,
+    resolveDefenderBattle,
+    resetAndUnbind
   };
 });

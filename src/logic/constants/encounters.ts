@@ -43,15 +43,6 @@ export const WEATHER_MAP: Partial<Record<ShowdownWeatherId, string>> = {
   deltastream: 'Delta Stream'
 };
 
-/** Spawn budget weight for fishing with a Super Rod. */
-export const SUPER_ROD_SPAWN_BUDGET = 20;
-
-/** Spawn budget weight for fishing with a Standard/Good Rod. */
-export const STANDARD_ROD_SPAWN_BUDGET = 10;
-
-/** Default fishing spawn rate weight multiplier. */
-export const DEFAULT_FISHING_RATE_WEIGHT = 10;
-
 /** Default spawn weight for exclusive weather wild species. */
 export const DEFAULT_EXCLUSIVE_SPAWN_WEIGHT = 5;
 

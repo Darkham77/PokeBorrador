@@ -98,7 +98,7 @@ describe('Composable Helpers Domain Suite', () => {
       };
 
       resolveEvent();
-      expect(config.injectedItems.value.has('berrybronze')).toBe(true);
+      expect(config.injectedItems.value.has('oranberry')).toBe(true);
       expect(config.triggerExtraLoot).toHaveBeenCalled();
     });
 

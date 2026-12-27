@@ -7,6 +7,7 @@
 
 import type { GenderName } from '@pkmn/sim';
 
+import { normalizePokemonGender } from '@/logic/pokemon/pokemonGender.ts';
 import { cloneReactive } from '@/logic/utils/cloneUtils.ts';
 import type { SaveDataDto } from '@/logic/validation/schemas';
 import type { Pokemon, PokemonEgg, PokemonGender } from '@/types/pokemon/pokemon';
@@ -154,7 +155,6 @@ export function serializeSaveGenderCodes(data: SaveDataDto): unknown {
 }
 
 export function normalizeRuntimePokemonGender(pokemon: { gender?: string | null }): void {
-  if (Object.is(pokemon.gender, 'M')) pokemon.gender = 'm';
-  if (Object.is(pokemon.gender, 'F')) pokemon.gender = 'f';
-  if (Object.is(pokemon.gender, 'N')) pokemon.gender = null;
+  if (pokemon.gender === undefined) return;
+  pokemon.gender = normalizePokemonGender(pokemon.gender);
 }

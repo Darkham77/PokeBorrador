@@ -180,22 +180,22 @@ class FishingEventSimulation extends BaseBattleSimulation {
         rates: { morning: [100], day: [100], dusk: [100], night: [100] },
         lv: [10, 20],
         fishing: {
-          pool: [requirePokemonSpeciesId('magikarp')],
-          rates: [100],
-          lv: [10, 20]
+          old: { pool: [requirePokemonSpeciesId('magikarp')], rates: [100], lv: [5, 5] },
+          good: { pool: [requirePokemonSpeciesId('magikarp')], rates: [100], lv: [10, 20] },
+          super: { pool: [requirePokemonSpeciesId('magikarp')], rates: [100], lv: [20, 30] }
         }
       };
 
       const baseWeights = calculateEncounterTypeWeights(
         testLocation,
         'clear',
-        { faction: null, fishingRodType: 'standard', fishingRodSecs: 0 },
+        { faction: null, equippedFishingRod: 'good' },
         { eventFishingBonus: 1 }
       );
       const boostedWeights = calculateEncounterTypeWeights(
         testLocation,
         'clear',
-        { faction: null, fishingRodType: 'standard', fishingRodSecs: 0 },
+        { faction: null, equippedFishingRod: 'good' },
         { eventFishingBonus: 2 }
       );
 

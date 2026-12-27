@@ -3462,6 +3462,8 @@
     }
   ],
   "marketSoldSeenIds": [],
+  "equippedLandMount": "walk",
+  "equippedFishingRod": null,
   "lastPokemonCenterHeal": 1782782359135,
   "playtime": 76923,
   "_last_updated": 1783909246175

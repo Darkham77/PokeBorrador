@@ -217,6 +217,7 @@ export interface BattleState {
   trainerGender?: GenderId;
   trainerArchetype?: NpcArchetype;
   isGym?: boolean;
+  isLeague?: boolean;
   isRematch?: boolean;
   gymId?: GymId;
   fixedCycle?: DayPhase;
@@ -287,6 +288,10 @@ export interface BattleState {
   wasSearching?: boolean;
   cannotEscape?: boolean;
   isGuardian?: boolean;
+  guardianSpawnId?: string;
+  isWarDefender?: boolean;
+  warDefenderId?: string;
+  warDefenderOwnerName?: string;
   stolenResources?: {
     money: number;
     items: Inventory;

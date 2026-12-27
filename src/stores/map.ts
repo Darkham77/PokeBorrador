@@ -15,6 +15,7 @@ import type { DayPhase, Season } from '@/logic/utils/timeUtils';
 import { registerWeatherResolver, type WeatherId } from '@/logic/weather/weatherRegistry';
 import { getRouteWeather } from '@/logic/weather/weatherUtils';
 import { useGameStore } from '@/stores/game.ts';
+import { useWarStore } from '@/stores/war.ts';
 import type { DominanceInfo } from '@/types/system/stores';
 
 const TIME_TICK_SAMPLE_INTERVAL_SEC = 10 as const;
@@ -41,7 +42,7 @@ export const useMapStore = defineStore('map', () => {
 
   const setFreezeClock = (freeze: boolean): void => {
     isTimeTickerFrozen.value = freeze;
-    if (typeof globalThis.window !== 'undefined') {
+    if (import.meta.env.DEV && typeof globalThis.window !== 'undefined') {
       if (!globalThis.__VITE_DEBUG__) {
         globalThis.__VITE_DEBUG__ = {};
       }
@@ -128,7 +129,10 @@ export const useMapStore = defineStore('map', () => {
   const activeEvents = ref<Event[]>([]);
   const lastNavigateTime = ref(0);
   const lastTrainerChanceIncrementAt = ref(Temporal.Now.instant().epochMilliseconds);
-  const mapWinners = ref<Partial<Record<MapRouteId, DominanceInfo>>>({}); // locId -> winner
+  const warStore = useWarStore();
+  const mapWinners = computed<Partial<Record<MapRouteId, DominanceInfo>>>(
+    () => warStore.mapDominance
+  );
 
   const setGlobalSeason = (s: string | null): void => {
     if (!s) {
@@ -226,6 +230,6 @@ export const useMapStore = defineStore('map', () => {
   };
 });
 
-if (typeof globalThis.window !== 'undefined') {
+if (import.meta.env.DEV && typeof globalThis.window !== 'undefined') {
   globalThis.window.__VITE_DEBUG_MAP_STORE_RESOLVER__ = () => useMapStore();
 }

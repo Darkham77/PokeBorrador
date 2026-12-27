@@ -33,7 +33,7 @@ export const POSTGREST_CONTAINER_NAME = `${PROJECT_SLUG}-test-rest`;
 export const GATEWAY_CONTAINER_NAME = `${PROJECT_SLUG}-test-gateway`;
 export const POSTGRES_PORT = LITE_TEST_PROFILE?.ports.postgres ?? 54329;
 export const POSTGRES_URL = `postgres://postgres:postgres@localhost:${POSTGRES_PORT}/postgres`;
-export const POSTGREST_PORT = LITE_TEST_PROFILE?.ports.gateway ?? 54321;
+export const POSTGREST_PORT = LITE_TEST_PROFILE?.ports.gateway ?? 54328;
 export const POSTGREST_URL = `http://127.0.0.1:${POSTGREST_PORT}`;
 export const JWT_SECRET = 'super-secret-jwt-token-with-at-least-32-characters-long';
 
@@ -321,6 +321,10 @@ export async function applyMigrationsToPostgres(dbUrl: string): Promise<void> {
           RETURN sub_val::UUID;
         END IF;
 
+        IF current_user IN ('anon', 'authenticated') THEN
+          RETURN NULL;
+        END IF;
+
         RETURN '11111111-1111-1111-1111-111111111111'::UUID;
       END;
       $$;
@@ -388,6 +392,25 @@ export async function applyMigrationsToPostgres(dbUrl: string): Promise<void> {
       await sql`CREATE TABLE IF NOT EXISTS public._migrations (id TEXT PRIMARY KEY, applied_at TIMESTAMPTZ DEFAULT NOW())`;
     }
 
+    // 2.5 Setup baseline PostgREST grants BEFORE patch migrations so explicit REVOKEs are preserved
+    await sql.unsafe(`
+      DO $$
+      BEGIN
+        IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'authenticator') THEN
+          CREATE ROLE authenticator LOGIN PASSWORD 'postgres';
+        END IF;
+        CREATE SCHEMA IF NOT EXISTS storage;
+        GRANT anon, authenticated, service_role TO authenticator;
+        GRANT USAGE ON SCHEMA public, auth, storage TO anon, authenticated, service_role;
+        GRANT ALL ON ALL TABLES IN SCHEMA public TO anon, authenticated, service_role;
+        GRANT ALL ON ALL SEQUENCES IN SCHEMA public TO anon, authenticated, service_role;
+        GRANT ALL ON ALL ROUTINES IN SCHEMA public TO anon, authenticated, service_role;
+        ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON TABLES TO anon, authenticated, service_role;
+        ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON SEQUENCES TO anon, authenticated, service_role;
+        ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON ROUTINES TO anon, authenticated, service_role;
+      END $$;
+    `);
+
     // 3. Apply patch migrations
     const appliedRows = await sql`SELECT id FROM public._migrations`;
     const appliedIds = new Set(appliedRows.map((r) => r.id as string));
@@ -448,31 +471,14 @@ export async function applyMigrationsToPostgres(dbUrl: string): Promise<void> {
       ON CONFLICT (key) DO NOTHING;
     `);
 
-    // 5. Setup PostgREST authentication and schema access grants
+    // 5. Grant service_role full access for admin/test setup without overriding anon/authenticated REVOKEs
     await sql.unsafe(`
       DO $$
       BEGIN
-        IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'anon') THEN
-          CREATE ROLE anon NOLOGIN;
-        END IF;
-        IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'authenticated') THEN
-          CREATE ROLE authenticated NOLOGIN;
-        END IF;
-        IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'service_role') THEN
-          CREATE ROLE service_role NOLOGIN;
-        END IF;
-        IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'authenticator') THEN
-          CREATE ROLE authenticator LOGIN PASSWORD 'postgres';
-        END IF;
-        CREATE SCHEMA IF NOT EXISTS storage;
-        GRANT anon, authenticated, service_role TO authenticator;
         GRANT USAGE ON SCHEMA public, auth, storage TO anon, authenticated, service_role;
-        GRANT ALL ON ALL TABLES IN SCHEMA public TO anon, authenticated, service_role;
-        GRANT ALL ON ALL SEQUENCES IN SCHEMA public TO anon, authenticated, service_role;
-        GRANT ALL ON ALL ROUTINES IN SCHEMA public TO anon, authenticated, service_role;
-        ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON TABLES TO anon, authenticated, service_role;
-        ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON SEQUENCES TO anon, authenticated, service_role;
-        ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON ROUTINES TO anon, authenticated, service_role;
+        GRANT ALL ON ALL TABLES IN SCHEMA public TO service_role;
+        GRANT ALL ON ALL SEQUENCES IN SCHEMA public TO service_role;
+        GRANT ALL ON ALL ROUTINES IN SCHEMA public TO service_role;
       END $$;
     `);
 

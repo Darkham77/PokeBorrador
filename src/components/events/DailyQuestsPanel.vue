@@ -144,7 +144,7 @@ onMounted(() => {
           <div class="chest-title">COFRE DIARIO ({{ claimedCount }} / 3)</div>
           <div class="chest-sub">
             ₽{{ DAILY_CHEST_REWARD_MONEY.toLocaleString() }} + {{ DAILY_CHEST_REWARD_BC }} BC + 1x
-            Piedra Eterna o Brazal Recio
+            Piedra Eterna u Objeto Recio aleatorio
           </div>
         </div>
       </div>

@@ -1,24 +1,10 @@
 import type { DisplayText } from '@francogp/auditor';
 import { ref, computed, watch, type ComputedRef, type Ref } from 'vue';
 
-import { SHOP_ITEMS, requireItemId, type ItemId, type ShopItemData } from '@/data/inventory/items';
 import { isMapRouteId } from '@/data/world/map-assets';
 import { MAPS_BY_ROUTE_ID } from '@/data/world/maps';
-import {
-  TRAVEL_BUFF_REPEL_DURATION_SEC,
-  TRAVEL_BUFF_SUPER_REPEL_DURATION_SEC,
-  TRAVEL_BUFF_MAX_REPEL_DURATION_SEC,
-  TRAVEL_BUFF_LONG_DURATION_SEC
-} from '@/logic/constants/gameplay';
-import {
-  isTravelBuffItemId,
-  isTravelIncenseItemId,
-  calculateActiveTravelModifiers,
-  type TravelBuffItemId
-} from '@/logic/utils/routeSpawnHelpers';
-import { useBuffsStore } from '@/stores/battle/buffs';
+import { calculateActiveTravelModifiers } from '@/logic/utils/routeSpawnHelpers';
 import { type useGameStore } from '@/stores/game';
-import { type useInventoryStore } from '@/stores/inventory/inventory';
 import { type useShopStore } from '@/stores/inventory/shop';
 import { type useMapStore } from '@/stores/map';
 import type { Pokemon, Move } from '@/types/pokemon/pokemon';
@@ -29,22 +15,15 @@ import {
   type AdventureNodeId
 } from '../../../test_aventura/logic/adventure/kantoGraph.ts';
 
-const REPEL_ITEM_ID_VALUES = ['repel', 'superrepel', 'maxrepel'] as const;
-const REPEL_ITEM_IDS_SET: ReadonlySet<string> = new Set<string>(REPEL_ITEM_ID_VALUES);
-
 export interface UseAdventureRoutingReturn {
   originMap: Ref<AdventureNodeId>;
   destinationMap: Ref<AdventureNodeId>;
   activeHMs: Ref<Set<string>>;
-  showPreTravelModal: Ref<boolean>;
-  selectedTravelItems: Ref<Set<TravelBuffItemId>>;
-  pendingManualDestination: Ref<AdventureNodeId | null>;
   activeSweetScent: Ref<boolean>;
   isTraveling: Ref<boolean>;
   calculatedPath: Ref<AdventureNodeId[]>;
   hasBicycle: ComputedRef<boolean>;
   isBikeActive: ComputedRef<boolean>;
-  toggleTravelItem: (item: TravelBuffItemId) => void;
   activeTravelModifiers: ComputedRef<ReturnType<typeof calculateActiveTravelModifiers>>;
   availableActiveMoves: ComputedRef<
     {
@@ -57,9 +36,6 @@ export interface UseAdventureRoutingReturn {
   >;
   useActiveRouteMove: (pokemonUid: string, moveName: string) => void;
   startManualTravel: (destId: AdventureNodeId) => void;
-  cancelPreTravel: () => void;
-  confirmPreTravel: () => void;
-  filteredBuffItems: ComputedRef<Array<ShopItemData & { id: TravelBuffItemId }>>;
   toggleHM: (hm: string) => void;
   calculateRoute: () => void;
 }
@@ -68,7 +44,6 @@ export function useAdventureRouting(options: {
   gameStore: ReturnType<typeof useGameStore>;
   mapStore: ReturnType<typeof useMapStore>;
   shopStore: ReturnType<typeof useShopStore>;
-  inventoryStore: ReturnType<typeof useInventoryStore>;
   travelLog: Ref<string[]>;
   hasHealthyTeam: Ref<boolean>;
   startTravel: () => void;
@@ -77,9 +52,6 @@ export function useAdventureRouting(options: {
   const originMap = ref<AdventureNodeId>('route1');
   const destinationMap = ref<AdventureNodeId>('route3');
   const activeHMs = ref<Set<string>>(new Set());
-  const showPreTravelModal = ref(false);
-  const selectedTravelItems = ref<Set<TravelBuffItemId>>(new Set());
-  const pendingManualDestination = ref<AdventureNodeId | null>(null);
   const activeSweetScent = ref(false);
   const isTraveling = ref(false);
   const calculatedPath = ref<AdventureNodeId[]>([]);
@@ -102,32 +74,8 @@ export function useAdventureRouting(options: {
     }
   });
 
-  const toggleTravelItem = (itemId: ItemId): void => {
-    const travelItemId = requireItemId(itemId);
-    if (!isTravelBuffItemId(travelItemId)) {
-      throw new Error(`[useAdventureRouting] Invalid travel buff item id: ${itemId}`);
-    }
-    const next = new Set(selectedTravelItems.value);
-    if (next.has(travelItemId)) {
-      next.delete(travelItemId);
-    } else {
-      if (REPEL_ITEM_IDS_SET.has(travelItemId)) {
-        next.delete('repel');
-        next.delete('superrepel');
-        next.delete('maxrepel');
-      }
-      if (isTravelIncenseItemId(travelItemId)) {
-        next.forEach((id) => {
-          if (isTravelIncenseItemId(id)) next.delete(id);
-        });
-      }
-      next.add(travelItemId);
-    }
-    selectedTravelItems.value = next;
-  };
-
   const activeTravelModifiers = computed(() => {
-    return calculateActiveTravelModifiers(selectedTravelItems.value);
+    return calculateActiveTravelModifiers(new Set());
   });
 
   const availableActiveMoves = computed(() => {
@@ -199,37 +147,6 @@ export function useAdventureRouting(options: {
     }
   };
 
-  const startManualTravel = (targetId: string): void => {
-    if (isTraveling.value) return;
-    const targetMapId = requireAdventureNodeId(targetId);
-
-    if (!options.hasHealthyTeam.value) {
-      options.travelLog.value.push(
-        '⚠️ No puedes iniciar un viaje o ruta: Necesitas al menos 1 Pokémon con vida en tu equipo.'
-      );
-      return;
-    }
-
-    pendingManualDestination.value = targetMapId;
-
-    const path = findShortestPath(originMap.value, targetMapId, activeHMs.value);
-    if (!path || path.length === 0) {
-      options.travelLog.value.push(
-        `❌ Ruta bloqueada: Faltan MOs necesarias para avanzar hacia allí.`
-      );
-      return;
-    }
-
-    selectedTravelItems.value.clear();
-    showPreTravelModal.value = true;
-  };
-
-  const cancelPreTravel = (): void => {
-    showPreTravelModal.value = false;
-    pendingManualDestination.value = null;
-    selectedTravelItems.value.clear();
-  };
-
   const calculateRoute = (): void => {
     const path = findShortestPath(originMap.value, destinationMap.value, activeHMs.value);
     if (path) {
@@ -248,54 +165,28 @@ export function useAdventureRouting(options: {
     }
   };
 
-  const confirmPreTravel = (): void => {
-    if (!pendingManualDestination.value) return;
-    destinationMap.value = pendingManualDestination.value;
+  const startManualTravel = (targetId: string): void => {
+    if (isTraveling.value) return;
+    const targetMapId = requireAdventureNodeId(targetId);
 
+    if (!options.hasHealthyTeam.value) {
+      options.travelLog.value.push(
+        '⚠️ No puedes iniciar un viaje o ruta: Necesitas al menos 1 Pokémon con vida en tu equipo.'
+      );
+      return;
+    }
+
+    destinationMap.value = targetMapId;
     calculateRoute();
     if (calculatedPath.value.length === 0) {
       options.travelLog.value.push(
         `❌ Ruta bloqueada: Faltan MOs necesarias para avanzar hacia allí.`
       );
-      cancelPreTravel();
       return;
     }
 
-    selectedTravelItems.value.forEach((itemId) => {
-      options.inventoryStore.removeItem(itemId, 1);
-      options.travelLog.value.push(`🎒 Consumido: -1x ${itemId} de tu mochila real.`);
-
-      const buffsStore = useBuffsStore();
-      if (itemId === 'repel') buffsStore.addBuff('repel', TRAVEL_BUFF_REPEL_DURATION_SEC);
-      else if (itemId === 'superrepel')
-        buffsStore.addBuff('repel', TRAVEL_BUFF_SUPER_REPEL_DURATION_SEC);
-      else if (itemId === 'maxrepel')
-        buffsStore.addBuff('repel', TRAVEL_BUFF_MAX_REPEL_DURATION_SEC);
-      else if (itemId === 'luckyegg')
-        buffsStore.addBuff('lucky-egg', TRAVEL_BUFF_MAX_REPEL_DURATION_SEC);
-      else if (itemId === 'amuletcoin') buffsStore.addBuff('amulet', TRAVEL_BUFF_LONG_DURATION_SEC);
-      else if (itemId === 'ticketshiny') buffsStore.addBuff('shiny', TRAVEL_BUFF_LONG_DURATION_SEC);
-      else if (isTravelIncenseItemId(itemId)) {
-        buffsStore.addBuff('incense', TRAVEL_BUFF_MAX_REPEL_DURATION_SEC, itemId);
-      }
-    });
-
-    selectedTravelItems.value.clear();
-
-    showPreTravelModal.value = false;
-    pendingManualDestination.value = null;
-
     options.startTravel();
   };
-
-  const filteredBuffItems = computed<Array<ShopItemData & { id: TravelBuffItemId }>>(() => {
-    return SHOP_ITEMS.flatMap((item) => {
-      const itemId = requireItemId(item.id);
-      if (!isTravelBuffItemId(itemId)) return [];
-      if ((options.gameStore.state.inventory?.[itemId] || 0) <= 0) return [];
-      return [{ ...item, id: itemId }];
-    });
-  });
 
   const toggleHM = (hmName: string): void => {
     const next = new Set(activeHMs.value);
@@ -321,22 +212,15 @@ export function useAdventureRouting(options: {
     originMap,
     destinationMap,
     activeHMs,
-    showPreTravelModal,
-    selectedTravelItems,
-    pendingManualDestination,
     activeSweetScent,
     isTraveling,
     calculatedPath,
     hasBicycle,
     isBikeActive,
-    toggleTravelItem,
     activeTravelModifiers,
     availableActiveMoves,
     useActiveRouteMove,
     startManualTravel,
-    cancelPreTravel,
-    confirmPreTravel,
-    filteredBuffItems,
     toggleHM,
     calculateRoute
   };

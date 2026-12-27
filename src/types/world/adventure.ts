@@ -68,11 +68,19 @@ export type AdventureNodeId = (typeof ADVENTURE_NODE_IDS)[number];
 
 export const DEFAULT_ADVENTURE_NODE_ID: AdventureNodeId = 'pallet';
 
+export const FISHING_ROD_TIERS = ['old', 'good', 'super'] as const;
+export type FishingRodTier = (typeof FISHING_ROD_TIERS)[number];
+
+export const LAND_MOUNT_IDS = ['walk', 'bike'] as const;
+export type LandMountId = (typeof LAND_MOUNT_IDS)[number];
+
 export const ADVENTURE_HM_IDS = ['cut', 'surf', 'strength', 'flash', 'fly', 'bicycle'] as const;
 export type AdventureHmId = (typeof ADVENTURE_HM_IDS)[number];
 
 export const KANTO_KEY_ITEM_IDS = [
   'fishing_rod',
+  'good_rod',
+  'super_rod',
   'bike_voucher',
   'pokeflute',
   'ss_anne_ticket',
@@ -132,6 +140,8 @@ export const KANTO_QUEST_IDS = [
   'kanto_pokemon_league_champion',
   // Side quests (canonical tie-breaker order)
   'vermilion_old_rod',
+  'fuchsia_good_rod',
+  'route12_super_rod',
   'vermilion_bike_voucher',
   'cerulean_bicycle',
   'route2_hm_flash',
@@ -169,6 +179,7 @@ const ADVENTURE_BUILDING_KINDS = [
   'gym',
   'daycare',
   'league',
+  'fishing_house',
   'landmark'
 ] as const;
 export type AdventureBuildingKind = (typeof ADVENTURE_BUILDING_KINDS)[number];

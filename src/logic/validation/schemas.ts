@@ -28,10 +28,12 @@ import {
 import type { PersistedGameState } from '@/types/system/game.ts';
 import {
   ADVENTURE_HM_IDS,
+  FISHING_ROD_TIERS,
   GAUNTLET_IDS,
   KANTO_KEY_ITEM_IDS,
   KANTO_QUEST_IDS,
   KANTO_STORY_FLAG_IDS,
+  LAND_MOUNT_IDS,
   STATIC_ENCOUNTER_IDS
 } from '@/types/world/adventure.ts';
 
@@ -204,8 +206,8 @@ export const saveDataSchema = object({
   articunoTicketSecs: optional(number()),
   mewtwoTicketSecs: optional(number()),
   repelSecs: optional(number()),
-  fishingRodSecs: optional(number()),
-  fishingRodType: optional(nullable(string())),
+  equippedLandMount: picklist(LAND_MOUNT_IDS),
+  equippedFishingRod: nullable(picklist(FISHING_ROD_TIERS)),
   pickaxeSecs: optional(number()),
   pickaxeType: optional(nullable(string())),
   brushSecs: optional(number()),
@@ -248,8 +250,8 @@ export const saveDataSchema = object({
     array(union([notificationItemSchema, string(), record(string(), unknown())]))
   ),
   marketSoldSeenIds: optional(array(union([string(), number()]))),
-  lastPokemonCenterHeal: number(),
-  playtime: number(),
+  lastPokemonCenterHeal: optional(number()),
+  playtime: optional(number()),
   lastSeen: optional(union([number(), string()])),
   _last_updated: optional(number())
 });

@@ -12,9 +12,7 @@ import {
 import { hashString, mulberry32 } from '@/logic/utils/math';
 import { GAME_TIMEZONE, getGMT3Date } from '@/logic/utils/timeUtils';
 import {
-  DAILY_CHEST_BREEDING_POOL,
   DAILY_QUEST_CATEGORIES,
-  type DailyChestBreedingItemId,
   type DailyQuestCategory,
   type DailyQuestEligibility,
   type DailyQuestSlot,
@@ -103,7 +101,9 @@ export function resolveActionStreak(state: DailyStampState, todayKey: string): D
     return state;
   }
   if (diff === 1) {
-    return { ...state, actionStreakDays: state.actionStreakDays + 1, lastActionDate: todayKey };
+    const nextStreak =
+      state.actionStreakDays >= DAILY_STAMP_CYCLE_LENGTH ? 1 : state.actionStreakDays + 1;
+    return { ...state, actionStreakDays: nextStreak, lastActionDate: todayKey };
   }
   return { ...state, actionStreakDays: 1, lastActionDate: todayKey };
 }
@@ -141,6 +141,9 @@ function getEligibleTemplatesForCategory(
       return false;
     }
     if (t.requiresArchaeology && !eligibility.hasArchaeologyAccess) {
+      return false;
+    }
+    if (t.requiresFishingRod && !eligibility.hasFishingRodAccess) {
       return false;
     }
     return true;
@@ -196,16 +199,6 @@ export function rerollSingleQuest(
   const picked = candidates[Math.floor(rng() * candidates.length)] ?? candidates[0]!;
   const nextSlot = buildQuestSlot(picked, rng);
   return quests.map((q, idx) => (idx === slotIndex ? nextSlot : q));
-}
-
-export function pickDailyChestBreedingItem(
-  userId: string,
-  todayKey: string
-): DailyChestBreedingItemId {
-  const rng = mulberry32(hashString(`${userId}:${todayKey}:chest`));
-  return (
-    DAILY_CHEST_BREEDING_POOL[Math.floor(rng() * DAILY_CHEST_BREEDING_POOL.length)] ?? 'everstone'
-  );
 }
 
 function getDeltaForQuest(slot: DailyQuestSlot, event: QuestProgressEvent): number {

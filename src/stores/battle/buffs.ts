@@ -30,10 +30,6 @@ function decrementActiveBuffs(s: GameState): boolean {
     }
   }
 
-  if (s.fishingRodSecs <= 0 && s.fishingRodType !== null) {
-    s.fishingRodType = null;
-    changed = true;
-  }
   if (s.pickaxeSecs <= 0 && s.pickaxeType !== null) {
     s.pickaxeType = null;
     changed = true;
@@ -104,11 +100,6 @@ function applyToolBuff(
   extraData: string | null
 ): boolean {
   const tier = (extraData as GatheringToolTier | null) || 'standard';
-  if (buffName === 'fishing-rod') {
-    s.fishingRodSecs = seconds;
-    s.fishingRodType = tier;
-    return true;
-  }
   if (buffName === 'pickaxe') {
     s.pickaxeSecs = seconds;
     s.pickaxeType = tier;

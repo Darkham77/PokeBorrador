@@ -6,22 +6,25 @@
 
 import { NATURES, isNatureId } from '@/data/battle/natures.ts';
 import type { NatureId } from '@/data/battle/natures.ts';
-import {
-  isBabyPokemonSpeciesId,
-  isFossilPokemonSpeciesId,
-  isLegendaryPokemonSpeciesId,
-  requirePokemonSpeciesId
-} from '@/data/pokemon/pokedex.ts';
+import type { ItemId } from '@/data/inventory/items.ts';
+import type { PlayerClassId } from '@/data/player/playerClasses.ts';
 import type { PokemonSpeciesId } from '@/data/pokemon/pokedex.ts';
 import { POKEMON_DB } from '@/data/pokemon/pokemonDB.ts';
 import { isEnabledPokemonId } from '@/data/system/constants.ts';
-import { EGG_SPAWN_INTERVAL_MS } from '@/logic/breeding/breedingData.ts';
 import {
-  POWER_ITEM_STAT_MAP,
+  EGG_SPAWN_INTERVAL_MS,
+  MAX_DAYCARE_BERRY_REDUCTION_RATIO,
+  POWER_ITEM_STAT_MAP
+} from '@/logic/breeding/breedingData.ts';
+import {
+  calculateBreedingCost,
+  evaluateDaycareEligibility
+} from '@/logic/breeding/breedingEngine.ts';
+import {
   calculateInheritance,
   inheritNature,
   inheritMoves,
-  inheritAbility,
+  inheritAbilitySlot,
   calculateShinyChance
 } from '@/logic/breeding/breedingInheritance.ts';
 import { eggFactory } from '@/logic/breeding/eggFactory.ts';
@@ -31,10 +34,9 @@ import {
   EGG_SCANNER_MIN_CLASS_LEVEL,
   MAX_POKEMON_VIGOR
 } from '@/logic/constants/gameplay.ts';
-import { checkPokemonLegality } from '@/logic/pokemon/pokemonLegality.ts';
-import { DEFAULT_MAX_VIGOR } from '@/logic/pokemon/pokemonUtils.ts';
+import { getMaxVigor, getVigor } from '@/logic/pokemon/pokemonVigorHelper.ts';
 import { safeStorage, LOCAL_STORAGE_KEYS } from '@/logic/utils/storage.ts';
-import { calculateBreedingCost } from '@/stores/breedingActions.ts';
+import { getGMT3Date, getServerInstant, parseZonedTime } from '@/logic/utils/timeUtils.ts';
 import type { DaycareSlot, DaycareEgg, DaycareWarehouseItem } from '@/types/breeding/breeding.ts';
 import type { BreedingCompatibility, Pokemon } from '@/types/pokemon/pokemon.ts';
 import type { PlayerClassState } from '@/types/system/game.ts';
@@ -42,18 +44,37 @@ import type { PlayerClassState } from '@/types/system/game.ts';
 // ─── Egg Timer Helpers ────────────────────────────────────────────────────────
 
 function hasValidBreedingVigor(pokemon: Pokemon | null): boolean {
-  return pokemon !== null && (pokemon.vigor || 0) > 0;
+  return pokemon !== null && getMaxVigor(pokemon) > 0 && getVigor(pokemon) > 0;
 }
 
 function resolveDepositTimestamp(slot: DaycareSlot | undefined): number | null {
-  if (!slot?.deposited_at) return null;
-  return Temporal.Instant.from(slot.deposited_at).epochMilliseconds;
+  const slotIso = slot?.deposited_at ?? null;
+  const pokeIso = slot?.pokemon?.daycareDepositedAt ?? null;
+  const slotMs = slotIso ? Temporal.Instant.from(slotIso).epochMilliseconds : null;
+  const pokeMs = pokeIso ? Temporal.Instant.from(pokeIso).epochMilliseconds : null;
+  if (slotMs !== null && pokeMs !== null) {
+    return Math.max(slotMs, pokeMs);
+  }
+  return pokeMs ?? slotMs;
+}
+
+export function clampDaycareBerryReduction(
+  compatibilityLevel: number,
+  berryReductionMs: number
+): number {
+  const interval = EGG_SPAWN_INTERVAL_MS[compatibilityLevel];
+  if (!interval || !Number.isFinite(berryReductionMs) || berryReductionMs <= 0) return 0;
+  return Math.min(
+    Math.floor(interval * MAX_DAYCARE_BERRY_REDUCTION_RATIO),
+    Math.floor(berryReductionMs)
+  );
 }
 
 export function calculateNextEggTime(
   compatibilityLevel: number,
   slotA: DaycareSlot | undefined,
-  slotB: DaycareSlot | undefined
+  slotB: DaycareSlot | undefined,
+  berryReductionMs = 0
 ): number | null {
   if (compatibilityLevel === 0) return null;
   const interval = EGG_SPAWN_INTERVAL_MS[compatibilityLevel];
@@ -70,7 +91,9 @@ export function calculateNextEggTime(
   const depB = resolveDepositTimestamp(slotB);
   if (depA === null || depB === null) return null;
 
-  return Math.max(depA, depB) + interval;
+  const clampedReduction = clampDaycareBerryReduction(compatibilityLevel, berryReductionMs);
+
+  return Math.max(depA, depB) + (interval - clampedReduction);
 }
 
 // ─── Daycare Load Helpers ─────────────────────────────────────────────────────
@@ -92,7 +115,8 @@ export function restoreWarehouseEggs(
   persistedWarehouse: DaycareWarehouseItem[] | undefined,
   userId: string
 ): DaycareEgg[] {
-  if (Array.isArray(persistedWarehouse) && persistedWarehouse.length > 0) {
+  // Persisted save_data warehouse is authoritative whenever present (including empty [])
+  if (Array.isArray(persistedWarehouse)) {
     const validEggs = persistedWarehouse.filter(
       (e): e is DaycareEgg => 'isEgg' in e && Boolean(e.isEgg)
     );
@@ -121,7 +145,7 @@ function resolveSlotIndex(
 
 function ensureDepositTimestamp(p: Pokemon): boolean {
   if (!p.daycareDepositedAt) {
-    p.daycareDepositedAt = Temporal.Now.instant().toString();
+    p.daycareDepositedAt = getServerInstant().toString();
     return true;
   }
   return false;
@@ -160,55 +184,23 @@ export interface DepositValidationResult {
   icon?: string;
 }
 
-function isSpeciesEligibleForBreeding(pokemon: Pokemon): boolean {
-  const isFossil = isFossilPokemonSpeciesId(pokemon.id);
-  const isLegendary = isLegendaryPokemonSpeciesId(pokemon.id);
-  const maxVig = pokemon.maxVigor !== undefined ? pokemon.maxVigor : DEFAULT_MAX_VIGOR;
-  return maxVig > 0 && !isFossil && !isLegendary;
-}
-
 export function validateDaycareDeposit(
   pokemon: Pokemon,
   isDebugMode: boolean
 ): DepositValidationResult {
-  if (pokemon.hp <= 0) {
+  const eligibility = evaluateDaycareEligibility(pokemon, {
+    checkLegality: true,
+    allowUnreleased: isDebugMode
+  });
+  if (!eligibility.eligible) {
+    if (eligibility.markIllegal) {
+      pokemon.isIllegal = true;
+    }
     return {
       canDeposit: false,
-      reason: 'No puedes depositar un Pokémon debilitado en la Guardería.',
+      reason: eligibility.reason,
       icon: '⚠️'
     };
-  }
-
-  if (!isSpeciesEligibleForBreeding(pokemon)) {
-    return {
-      canDeposit: false,
-      reason: 'Este Pokémon ya se retiró de la crianza (Vigor 0), pero sigue listo para combatir.',
-      icon: '⚠️'
-    };
-  }
-
-  if (isBabyPokemonSpeciesId(pokemon.id)) {
-    return {
-      canDeposit: false,
-      reason: 'Los Pokémon bebé no pueden reproducirse en la Guardería.',
-      icon: '⚠️'
-    };
-  }
-
-  if (
-    pokemon.isIllegal ||
-    !checkPokemonLegality(pokemon, { allowUnreleased: isDebugMode }).isLegal
-  ) {
-    pokemon.isIllegal = true;
-    return {
-      canDeposit: false,
-      reason: 'No puedes depositar un Pokémon ilegal en la Guardería.',
-      icon: '⚠️'
-    };
-  }
-
-  if (pokemon.onMission || pokemon.onDefense) {
-    return { canDeposit: false, reason: 'Este Pokémon está ocupado.', icon: '⚠️' };
   }
 
   return { canDeposit: true };
@@ -251,7 +243,7 @@ export function canGenerateEgg(
   if (!isBreedingActive || compatLevel === 0) return false;
   if (!slotA?.pokemon || !slotB?.pokemon) return false;
   if (!nextEggEpoch || nowEpoch < nextEggEpoch) return false;
-  return (slotA.pokemon.vigor || 0) > 0 && (slotB.pokemon.vigor || 0) > 0;
+  return hasValidBreedingVigor(slotA.pokemon) && hasValidBreedingVigor(slotB.pokemon);
 }
 
 export function isEggSpeciesEligible(speciesId: PokemonSpeciesId): boolean {
@@ -266,9 +258,7 @@ export function isEggSpeciesEligible(speciesId: PokemonSpeciesId): boolean {
 }
 
 export function checkParentVigorDepleted(pA: Pokemon, pB: Pokemon): boolean {
-  const vigorA = pA.vigor ?? 0;
-  const vigorB = pB.vigor ?? 0;
-  return vigorA <= 0 || vigorB <= 0;
+  return getVigor(pA) <= 0 || getVigor(pB) <= 0;
 }
 
 function resolveChosenNature(inheritedNature: string | null): NatureId {
@@ -280,19 +270,18 @@ export interface GenerateEggParams {
   pA: Pokemon;
   pB: Pokemon;
   compat: BreedingCompatibility;
-  playerClass: string;
+  playerClass: PlayerClassId | null;
   shinyMultiplier: number;
 }
 
 export function buildDaycareEgg(params: GenerateEggParams): DaycareEgg {
   const { pA, pB, compat, playerClass, shinyMultiplier } = params;
   const eggSpecies = compat.eggSpecies!;
-  const itemA = pA.heldItem || '';
-  const itemB = pB.heldItem || '';
+  const itemA = pA.heldItem ?? null;
+  const itemB = pB.heldItem ?? null;
 
-  const abilityName = inheritAbility(pA, pB);
-  const abilityIndex = abilityName ? 1 : 0;
-  const breedingCost = calculateBreedingCost(pA, pB);
+  const abilityIndex = inheritAbilitySlot(pA, pB, eggSpecies);
+  const breedingCost = calculateBreedingCost(pA, pB, playerClass);
   const inheritedNature = inheritNature(pA, pB, itemA, itemB);
   const chosenNature = resolveChosenNature(inheritedNature);
 
@@ -301,8 +290,8 @@ export function buildDaycareEgg(params: GenerateEggParams): DaycareEgg {
 
   return eggFactory.createDaycareEgg({
     species: eggSpecies,
-    motherId: compat.motherId ? requirePokemonSpeciesId(compat.motherId) : eggSpecies,
-    ivs: calculateInheritance(pA, pB, itemA, itemB, playerClass),
+    motherId: compat.motherId ?? eggSpecies,
+    ivs: calculateInheritance(pA, pB, itemA, itemB),
     nature: chosenNature,
     movesAtBirth: inheritMoves(pA, pB, eggSpecies),
     abilityIndex,
@@ -311,9 +300,11 @@ export function buildDaycareEgg(params: GenerateEggParams): DaycareEgg {
   });
 }
 
-function isConsumableBreedingItem(itemId: string | null | undefined): boolean {
+function isConsumableBreedingItem(itemId: ItemId | null | undefined): boolean {
   if (!itemId) return false;
-  return itemId === 'everstone' || Object.hasOwn(POWER_ITEM_STAT_MAP, itemId);
+  return (
+    itemId === 'everstone' || itemId === 'destinyknot' || Object.hasOwn(POWER_ITEM_STAT_MAP, itemId)
+  );
 }
 
 export function applyEggGenerationSideEffects(
@@ -322,23 +313,31 @@ export function applyEggGenerationSideEffects(
   slotA: DaycareSlot,
   slotB: DaycareSlot,
   isoNow: string,
-  playerClass: string | null = null,
+  playerClass: PlayerClassId | null = null,
   classLevel: number = 1,
   rand: () => number = Math.random
-): { preservedItems: string[] } {
-  pA.vigor = Math.max(0, Math.min(MAX_POKEMON_VIGOR, (pA.vigor || 0) - 1));
-  pB.vigor = Math.max(0, Math.min(MAX_POKEMON_VIGOR, (pB.vigor || 0) - 1));
+): { preservedItems: ItemId[] } {
+  pA.vigor = Math.max(0, Math.min(MAX_POKEMON_VIGOR, getVigor(pA) - 1));
+  pB.vigor = Math.max(0, Math.min(MAX_POKEMON_VIGOR, getVigor(pB) - 1));
 
-  const preservedItems: string[] = [];
+  const preservedItems: ItemId[] = [];
   const canPreserve = playerClass === 'criador' && classLevel >= 5;
+  let destinyKnotProcessed = false;
 
   for (const parent of [pA, pB]) {
-    if (isConsumableBreedingItem(parent.heldItem)) {
-      if (canPreserve && rand() < CRIADOR_PRESERVE_ITEM_CHANCE) {
-        preservedItems.push(parent.heldItem!);
-      } else {
-        parent.heldItem = null;
-      }
+    const held = parent.heldItem;
+    if (!isConsumableBreedingItem(held) || !held) continue;
+
+    // Destiny Knot does not stack: if both parents hold one, only process/consume the first
+    if (held === 'destinyknot') {
+      if (destinyKnotProcessed) continue;
+      destinyKnotProcessed = true;
+    }
+
+    if (canPreserve && rand() < CRIADOR_PRESERVE_ITEM_CHANCE) {
+      preservedItems.push(held);
+    } else {
+      parent.heldItem = null;
     }
   }
 
@@ -359,8 +358,24 @@ export interface EggScanValidation {
   icon?: string;
 }
 
+/**
+ * Compares any persisted UTC ISO timestamp or YYYY-MM-DD date string against today's game-timezone date (GMT-3).
+ * Eliminates the 21:00-23:59 GMT-3 UTC date-rollover drift.
+ */
+export function isSameGameDay(
+  storedTimestamp: string | null | undefined,
+  todayGameDateStr: string = getGMT3Date().toPlainDate().toString()
+): boolean {
+  if (!storedTimestamp) return false;
+  const trimmed = storedTimestamp.trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
+    return trimmed === todayGameDateStr;
+  }
+  return parseZonedTime(trimmed).toPlainDate().toString() === todayGameDateStr;
+}
+
 export function validateEggScanEligibility(
-  playerClass: string | null,
+  playerClass: PlayerClassId | null,
   classLevel: number,
   lastEggScanDate?: string | null
 ): EggScanValidation {
@@ -374,8 +389,7 @@ export function validateEggScanEligibility(
       icon: '🔒'
     };
   }
-  const todayStr = Temporal.Now.instant().toString().split('T')[0] || '';
-  if (lastEggScanDate && lastEggScanDate.startsWith(todayStr)) {
+  if (isSameGameDay(lastEggScanDate)) {
     return { canScan: false, reason: 'Ya has usado el escáner de IVs hoy.', icon: '⚠️' };
   }
   return { canScan: true };
@@ -384,7 +398,7 @@ export function validateEggScanEligibility(
 function applyEggScan(egg: DaycareEgg, classData: PlayerClassState): void {
   if (!egg.inherited_ivs) egg.inherited_ivs = {};
   egg.inherited_ivs._scanned = true;
-  classData.lastEggScanDate = Temporal.Now.instant().toString();
+  classData.lastEggScanDate = getServerInstant().toString();
 }
 
 export function executeEggScan(

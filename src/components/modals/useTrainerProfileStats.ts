@@ -2,6 +2,7 @@ import { computed, type ComputedRef, type Ref } from 'vue';
 
 import type { GymId } from '@/data/world/gyms';
 import { useGameStore } from '@/stores/game';
+import { useWarStore } from '@/stores/war';
 
 import {
   resolveStatField,
@@ -146,9 +147,10 @@ export function useTrainerProfileStats(
   });
 
   const totalWarPoints = computed<number>(() => {
-    const warMap = isOwnProfile.value
-      ? gameStore.state.warMyPtsLocal
-      : saveState.value?.warMyPtsLocal;
+    if (isOwnProfile.value) {
+      return useWarStore().weeklyPoints;
+    }
+    const warMap = saveState.value?.warMyPtsLocal;
     if (!warMap) return 0;
     const points = Object.values(warMap);
     return points.reduce((a: number, b: number) => Number(a) + Number(b), 0);

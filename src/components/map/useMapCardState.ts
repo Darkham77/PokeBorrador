@@ -258,7 +258,10 @@ export function useMapCardState(
       const isExclusive =
         !!weatherConfig?.exclusive &&
         getSpeciesEntries(weatherConfig.exclusive).some((entry) => entry.id === id);
-      const isFishingActive = !!props.map.fishing?.pool?.includes(id);
+      const isFishingActive = Boolean(
+        props.map.fishing &&
+        Object.values(props.map.fishing).some((tierPool) => tierPool.pool.includes(id))
+      );
       const hasWildRestrictions = !!props.map.wild;
       const isWildActive =
         !hasWildRestrictions ||

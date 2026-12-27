@@ -5,10 +5,12 @@ import BaseModal from '@/components/common/BaseModal.vue';
 import { useRoutePerks } from '@/composables/modals/useRoutePerks';
 import { useRouteSpawnsCalculation } from '@/composables/modals/useRouteSpawnsCalculation';
 import { requirePokemonSpeciesId, type PokemonSpeciesId } from '@/data/pokemon/pokedex';
+import { FISHING_ROD_META } from '@/logic/adventure/fishingRodHelpers';
 import type { DayPhase } from '@/logic/utils/timeUtils';
 import type { WeatherId } from '@/logic/weather/weatherRegistry';
 import { useModalStore } from '@/stores/modals';
 import type { MapLocation } from '@/types/pokemon/encounters';
+import { FISHING_ROD_TIERS } from '@/types/world/adventure';
 
 import RouteSpawnsTable from './RouteSpawnsTable.vue';
 import RouteSpawnsWeatherEffectsCard from './spawns/RouteSpawnsWeatherEffectsCard.vue';
@@ -67,6 +69,8 @@ const {
   getStatusTooltip,
   wildSpawns,
   fishingSpawns,
+  ownedFishingRods,
+  selectedFishingRodTier,
   terrainTags,
   activeFishingChance,
   baseFishingChance,
@@ -157,6 +161,27 @@ const typedNpcSpawns = computed<NpcChanceInfo[]>(() => npcSpawns.value);
       />
 
       <!-- Fishing Spawns List -->
+      <div v-if="map.fishing" class="fishing-tier-bar" role="tablist" aria-label="Tipo de caña">
+        <button
+          v-for="tier in FISHING_ROD_TIERS"
+          :id="`btn-spawns-rod-${tier}`"
+          :key="tier"
+          type="button"
+          role="tab"
+          :aria-selected="selectedFishingRodTier === tier"
+          class="fishing-tier-pill"
+          :class="{
+            'is-active': selectedFishingRodTier === tier,
+            'is-locked': !ownedFishingRods.includes(tier)
+          }"
+          @click="selectedFishingRodTier = tier"
+        >
+          <span>{{ FISHING_ROD_META[tier].shortLabel }}</span>
+          <span v-if="!ownedFishingRods.includes(tier)" class="fishing-tier-hint">
+            ({{ FISHING_ROD_META[tier].obtainHint }})
+          </span>
+        </button>
+      </div>
       <RouteSpawnsTable
         v-if="fishingSpawns.length"
         emoji="🎣"

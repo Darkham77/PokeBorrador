@@ -1,7 +1,8 @@
 import type { DisplayText } from '@francogp/auditor';
-import { computed, type ComputedRef } from 'vue';
+import { computed, ref, watch, type ComputedRef, type Ref } from 'vue';
 
 import { ACTIVE_GENERATION } from '@/data/system/constants';
+import { getOwnedFishingRods, resolveActiveFishingRod } from '@/logic/adventure/fishingRodHelpers';
 import { pokemonDataProvider } from '@/logic/providers/pokemonDataProvider';
 import type { RouteSpawnMappedItem } from '@/logic/utils/routeSpawnHelpers';
 import { type DayPhase } from '@/logic/utils/timeUtils';
@@ -17,6 +18,7 @@ import { getNpcEncounterChances, type NpcChanceInfo } from '@/logic/weather/weat
 import { useEventStore } from '@/stores/events';
 import { useGameStore } from '@/stores/game';
 import type { MapLocation } from '@/types/pokemon/encounters';
+import type { FishingRodTier } from '@/types/world/adventure';
 
 import {
   computeActiveWeights,
@@ -46,6 +48,8 @@ export interface UseRouteSpawnsCalculationReturn {
   getStatusTooltip: (type: string) => { title: string; desc: string };
   wildSpawns: ComputedRef<RouteSpawnMappedItem[]>;
   fishingSpawns: ComputedRef<RouteSpawnMappedItem[]>;
+  ownedFishingRods: ComputedRef<readonly FishingRodTier[]>;
+  selectedFishingRodTier: Ref<FishingRodTier>;
   terrainTags: ComputedRef<string>;
   activeWeights: ComputedRef<RouteSpawnWeights>;
   activeFishingChance: ComputedRef<number>;
@@ -74,8 +78,29 @@ export function useRouteSpawnsCalculation(
   const gameStore = useGameStore();
   const eventStore = useEventStore();
 
+  const ownedFishingRods = computed<readonly FishingRodTier[]>(() =>
+    getOwnedFishingRods(gameStore.state.kantoProgress)
+  );
+  const selectedFishingRodTier = ref<FishingRodTier>(
+    resolveActiveFishingRod(gameStore.state.equippedFishingRod, gameStore.state.kantoProgress) ??
+      'old'
+  );
+  watch(
+    () => props.map.id,
+    () => {
+      selectedFishingRodTier.value =
+        resolveActiveFishingRod(
+          gameStore.state.equippedFishingRod,
+          gameStore.state.kantoProgress
+        ) ?? 'old';
+    }
+  );
+
   const { wildSpawns, getWildSpawnTooltip } = useRouteSpawnsWild(props);
-  const { fishingSpawns, getFishingSpawnTooltip } = useRouteSpawnsFishing(props);
+  const { fishingSpawns, getFishingSpawnTooltip } = useRouteSpawnsFishing(
+    props,
+    selectedFishingRodTier
+  );
   const { archaeologyRewards, getArchaeologySpawnTooltip } = useRouteSpawnsArchaeology(props);
 
   const weatherEmoji = computed(() => {
@@ -151,7 +176,9 @@ export function useRouteSpawnsCalculation(
   });
 
   const activeWeights = computed(() => {
-    const hasFishingRod = (gameStore.state.fishingRodSecs ?? 0) > 0;
+    const hasFishingRod =
+      resolveActiveFishingRod(gameStore.state.equippedFishingRod, gameStore.state.kantoProgress) !==
+      null;
     const hasPickaxeOrBrush =
       (gameStore.state.pickaxeSecs ?? 0) > 0 || (gameStore.state.brushSecs ?? 0) > 0;
     const eventFishingBonus = eventStore.globalMultipliers?.fishing ?? 1;
@@ -257,6 +284,8 @@ export function useRouteSpawnsCalculation(
     getStatusTooltip,
     wildSpawns,
     fishingSpawns,
+    ownedFishingRods,
+    selectedFishingRodTier,
     terrainTags,
     activeWeights,
     activeFishingChance,

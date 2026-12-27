@@ -72,6 +72,7 @@ export interface BattleOptions {
   isTrainer?: boolean;
   trainerName?: DisplayText;
   isGym?: boolean;
+  isLeague?: boolean;
   isRematch?: boolean;
   gymId?: GymId;
   locationId?: MapRouteId;
@@ -79,6 +80,10 @@ export interface BattleOptions {
   enemyTeam?: Pokemon[];
   minigame?: BattleMinigame | null;
   isGuardian?: boolean;
+  guardianSpawnId?: string;
+  isWarDefender?: boolean;
+  warDefenderId?: string;
+  warDefenderOwnerName?: string;
   pts?: number;
   isDebug?: boolean;
   difficulty?: BattleDifficulty;
@@ -407,7 +412,7 @@ export interface WarStore {
     success: boolean,
     customPoints?: number
   ) => Promise<number>;
-  claimGuardian: (mapId: MapRouteId, isDefeat?: boolean) => Promise<void>;
+  claimGuardian: (mapId: MapRouteId, isDefeat?: boolean, explicitSpawnId?: string) => Promise<void>;
 }
 
 export interface PlayerClassStore {

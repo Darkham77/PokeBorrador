@@ -83,6 +83,7 @@ export function resetBattleStateForSearch(ctx: BattleContext): void {
   b.over = false;
   b.fled = false;
   b.playerFled = false;
+  b.hadPlayerSuperEffectiveHit = false;
   b._rewardCombatants = [];
   b.wasSearching = true;
 

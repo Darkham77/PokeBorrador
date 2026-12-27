@@ -1,3 +1,4 @@
+import { getActivePinia } from 'pinia';
 import { toValue } from 'vue';
 
 import { LUCKY_EGG_EXP_MULTIPLIER } from '@/logic/constants/gameplay.ts';
@@ -5,6 +6,7 @@ import { gsapSleep } from '@/logic/utils/gsapHelpers';
 import { getBattleRewardModifiers } from '@/logic/war/bonusEngine';
 import { resolveWarEventType } from '@/logic/war/warEngine';
 import { useModalStore } from '@/stores/modals';
+import { useQuestsStore } from '@/stores/quests';
 import { useUIStore } from '@/stores/ui';
 import type { BattleState } from '@/types/battle/battle.ts';
 import type { BattleContext } from '@/types/battle/battleContext';
@@ -61,10 +63,11 @@ async function claimWarBattlePoints(
   combatants: Pokemon[],
   isTr: boolean
 ): Promise<void> {
+  if (active.isWarDefender || active.isLeague) return;
   const primaryEnemy = combatants[0];
   const locId = active.locationId;
   if (primaryEnemy?.isGuardian) {
-    await ctx.warStore.claimGuardian(locId, !active.isCapture);
+    await ctx.warStore.claimGuardian(locId, !active.isCapture, active.guardianSpawnId);
     return;
   }
   const eventType = resolveWarEventType({
@@ -141,6 +144,10 @@ export async function calculateBattleRewards(ctx: BattleContext): Promise<void> 
     ctx,
     warMods
   );
+  const dailyExpMult =
+    ctx.gs.state && getActivePinia()
+      ? useQuestsStore().peekDailyStreakExpMultiplier(Boolean(active.isCapture))
+      : 1;
   const classMult = ctx.classStore.getModifier('expMult', { isTrainer: active.isTrainer });
   const participantsSet = new Set(active.participants);
 
@@ -149,8 +156,8 @@ export async function calculateBattleRewards(ctx: BattleContext): Promise<void> 
     combatants,
     participantsSet,
     classMult,
-    totalExpMult,
-    totalExpMultWithoutEvent,
+    totalExpMult: totalExpMult * dailyExpMult,
+    totalExpMultWithoutEvent: totalExpMultWithoutEvent * dailyExpMult,
     eventExpMultiplier
   });
 

@@ -2,9 +2,9 @@ import { describe, expect, it } from 'vite-plus/test';
 
 import { resolveClassSurcharge } from '@/components/modals/healModalHelper';
 import { calculateMoneyGain } from '@/logic/battle/battleRewards';
+import { calculateBreedingCost } from '@/logic/breeding/breedingEngine';
 import { CAZABICHOS_STREAK_SHINY_STEP, INITIAL_MONEY } from '@/logic/constants/gameplay';
 import { resolveFieldEncounterModifiers } from '@/logic/rules/fieldRulesCoordinator';
-import { calculateBreedingCost } from '@/stores/breedingActions';
 import type { MapLocation } from '@/types/pokemon/encounters';
 import type { Pokemon } from '@/types/pokemon/pokemon';
 
@@ -56,12 +56,13 @@ describe('Plan 06 — Wild Economy, Initial Money, Classes & Surcharge', () => {
     expect(mods.ivFloor).toBe(10);
   });
 
-  it('applies daycareCostMult = 1.5 for cazabichos and entrenador, and 0.75 for criador', () => {
+  it('applies daycareCostMult = 0.75 for criador and normal 1.0x cost for all other classes (no surcharge)', () => {
     const a = makePoke(20);
     const b = makePoke(20);
     const base = calculateBreedingCost(a, b, null);
-    expect(calculateBreedingCost(a, b, 'cazabichos')).toBe(Math.round(base * 1.5));
-    expect(calculateBreedingCost(a, b, 'entrenador')).toBe(Math.round(base * 1.5));
+    expect(calculateBreedingCost(a, b, 'cazabichos')).toBe(base);
+    expect(calculateBreedingCost(a, b, 'entrenador')).toBe(base);
+    expect(calculateBreedingCost(a, b, 'rocket')).toBe(base);
     expect(calculateBreedingCost(a, b, 'criador')).toBe(Math.round(base * 0.75));
   });
 

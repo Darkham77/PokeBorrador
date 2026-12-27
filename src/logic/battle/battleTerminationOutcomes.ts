@@ -26,7 +26,8 @@ function resolveEnemyExitAnimation(
   const enemy = active.enemy;
   if (!enemy) return Promise.resolve();
 
-  const isTrainerOrGym = active.isTrainer || active.isGym || active.isPvP;
+  const isTrainerOrGym =
+    active.isTrainer || active.isGym || active.isPvP || active.isLeague || active.isWarDefender;
   if (isTrainerOrGym) {
     return ctx.animations?.handleCatchRequest
       ? ctx.animations.handleCatchRequest({ side: 'enemy', pokemon: enemy })

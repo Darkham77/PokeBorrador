@@ -2,6 +2,7 @@
 import { computed, onMounted } from 'vue';
 
 import PVIcon from '@/components/common/PVIcon.vue';
+import { GUARDIANS_PER_DAY } from '@/logic/constants/gameplay';
 import { getAssetUrl, ASSET_TYPES } from '@/logic/services/assetService';
 import { formatCurrency } from '@/logic/utils/formatters';
 import { WEEKLY_REWARD_MILESTONES } from '@/logic/war/warEngine';
@@ -125,7 +126,7 @@ onMounted(async () => {
       </div>
       <div class="stat-item">
         <div class="label">Capturas de Guardianes</div>
-        <div class="value">{{ warStore.dailyGuardianCaptures.length }}/5</div>
+        <div class="value">{{ warStore.dailyGuardianCaptures.length }}/{{ GUARDIANS_PER_DAY }}</div>
       </div>
     </div>
 

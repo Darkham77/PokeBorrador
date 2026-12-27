@@ -44,6 +44,7 @@ function mapBuildingKind(rawType: string): AdventureBuildingKind {
   if (lower.includes('mart') || lower.includes('shop') || lower.includes('dept')) return 'pokemart';
   if (lower.includes('gym')) return 'gym';
   if (lower.includes('daycare')) return 'daycare';
+  if (lower.includes('fishing_house')) return 'fishing_house';
   if (lower.includes('league') || lower.includes('plateau')) return 'league';
   return 'landmark';
 }
@@ -81,6 +82,7 @@ function resolveEdgeNodeId(rawId: string): AdventureNodeId | null {
     kanto_r5_daycare: 'route5',
     kanto_r10_pokecenter: 'route10',
     kanto_r16_fly_house: 'route16',
+    kanto_r12_fishing_house: 'route12',
     vermilion_port: 'vermilion'
   };
   return caveAliases[rawId] ?? null;
@@ -121,7 +123,7 @@ async function bakeWorldJson(): Promise<BakedKantoWorld> {
 
     for (const b of s.buildings ?? []) {
       buildings.push({
-        id: `${s.id}_${b.type}_${b.x}_${b.y}`,
+        id: String(b.id),
         nodeId: s.id,
         kind: mapBuildingKind(String(b.type)),
         label: String(b.type),
@@ -169,6 +171,22 @@ async function bakeWorldJson(): Promise<BakedKantoWorld> {
       anchorY: r.anchor.y,
       hasWildGrass: r.routeType !== 'water_crossing',
       hasWater: r.routeType === 'water_crossing'
+    });
+  }
+
+  for (const lm of OFFICIAL_KANTO_METADATA.roadsideLandmarks) {
+    if (!lm.building) continue;
+    const hostNodeId = resolveEdgeNodeId(String(lm.id));
+    if (!hostNodeId) continue;
+    buildings.push({
+      id: String(lm.building.id),
+      nodeId: hostNodeId,
+      kind: mapBuildingKind(String(lm.building.type)),
+      label: lm.name,
+      x: lm.building.x,
+      y: lm.building.y,
+      w: lm.building.width ?? 2,
+      h: lm.building.height ?? 2
     });
   }
 

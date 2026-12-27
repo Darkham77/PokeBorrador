@@ -327,9 +327,9 @@ const RAW_FIRE_RED_MAPS: MapLocation[] = [
       lv: [15, 30]
     },
     fishing: {
-      pool: ['magikarp', 'goldeen', 'poliwag'],
-      rates: [40, 40, 20],
-      lv: [1, 5]
+      old: { pool: ['magikarp'], rates: [100], lv: [5, 5] },
+      good: { pool: ['magikarp', 'goldeen', 'poliwag'], rates: [50, 30, 20], lv: [5, 15] },
+      super: { pool: ['poliwag', 'goldeen', 'poliwhirl', 'seaking'], rates: [40, 30, 20, 10], lv: [33, 38] }
     },
     archaeology: {
       pool: ['kabuto', 'omanyte'],
@@ -783,9 +783,9 @@ const RAW_FIRE_RED_MAPS: MapLocation[] = [
       lv: [15, 28]
     },
     fishing: {
-      pool: ['psyduck', 'krabby', 'horsea'],
-      rates: [35, 35, 30],
-      lv: [1, 5]
+      old: { pool: ['magikarp'], rates: [100], lv: [5, 5] },
+      good: { pool: ['magikarp', 'psyduck', 'krabby', 'horsea'], rates: [40, 20, 20, 20], lv: [5, 15] },
+      super: { pool: ['psyduck', 'krabby', 'horsea', 'kingler', 'gyarados'], rates: [30, 25, 20, 15, 10], lv: [28, 36] }
     },
     weather: {
       rain: {
@@ -1125,9 +1125,9 @@ const RAW_FIRE_RED_MAPS: MapLocation[] = [
       lv: [18, 30]
     },
     fishing: {
-      pool: ['slowpoke', 'shellder', 'poliwhirl'],
-      rates: [45, 45, 10],
-      lv: [10, 15]
+      old: { pool: ['magikarp'], rates: [100], lv: [5, 5] },
+      good: { pool: ['magikarp', 'poliwag', 'slowpoke', 'shellder'], rates: [40, 25, 20, 15], lv: [5, 15] },
+      super: { pool: ['poliwag', 'slowpoke', 'shellder', 'poliwhirl', 'gyarados'], rates: [30, 25, 20, 15, 10], lv: [25, 35] }
     },
     weather: {
       rain: {
@@ -1949,9 +1949,9 @@ const RAW_FIRE_RED_MAPS: MapLocation[] = [
       lv: [5, 40]
     },
     fishing: {
-      pool: ['tentacool', 'seel', 'staryu'],
-      rates: [40, 40, 20],
-      lv: [10, 15]
+      old: { pool: ['magikarp'], rates: [100], lv: [5, 5] },
+      good: { pool: ['magikarp', 'tentacool', 'krabby', 'horsea'], rates: [35, 25, 20, 20], lv: [10, 18] },
+      super: { pool: ['tentacool', 'seel', 'staryu', 'tentacruel', 'gyarados'], rates: [30, 25, 20, 15, 10], lv: [30, 38] }
     },
     weather: {
       rain: {
@@ -2221,9 +2221,9 @@ const RAW_FIRE_RED_MAPS: MapLocation[] = [
       lv: [20, 35]
     },
     fishing: {
-      pool: ['seaking', 'dratini', 'dragonair'],
-      rates: [90, 8, 2],
-      lv: [30, 35]
+      old: { pool: ['magikarp'], rates: [100], lv: [5, 5] },
+      good: { pool: ['magikarp', 'poliwag', 'goldeen'], rates: [40, 30, 30], lv: [5, 15] },
+      super: { pool: ['seaking', 'dratini', 'dragonair', 'gyarados'], rates: [75, 13, 2, 10], lv: [33, 40] }
     },
     weather: {
       rain: {
@@ -2406,9 +2406,9 @@ const RAW_FIRE_RED_MAPS: MapLocation[] = [
       lv: [25, 38]
     },
     fishing: {
-      pool: ['shellder', 'dewgong', 'tentacruel'],
-      rates: [50, 25, 25],
-      lv: [30, 40]
+      old: { pool: ['magikarp'], rates: [100], lv: [5, 5] },
+      good: { pool: ['shellder', 'krabby', 'horsea', 'tentacool'], rates: [35, 25, 20, 20], lv: [10, 20] },
+      super: { pool: ['shellder', 'dewgong', 'tentacruel', 'kingler', 'gyarados'], rates: [30, 20, 20, 15, 15], lv: [34, 42] }
     },
     archaeology: {
       pool: ['kabuto', 'omanyte', 'aerodactyl'],
@@ -2810,9 +2810,9 @@ const RAW_FIRE_RED_MAPS: MapLocation[] = [
       lv: [35, 55]
     },
     fishing: {
-      pool: ['golduck', 'poliwhirl', 'gyarados'],
-      rates: [50, 40, 10],
-      lv: [30, 50]
+      old: { pool: ['magikarp'], rates: [100], lv: [5, 10] },
+      good: { pool: ['poliwag', 'goldeen', 'slowpoke', 'psyduck'], rates: [30, 30, 20, 20], lv: [20, 30] },
+      super: { pool: ['golduck', 'poliwhirl', 'seaking', 'slowbro', 'gyarados'], rates: [30, 25, 20, 15, 10], lv: [37, 50] }
     },
     archaeology: {
       pool: ['kabuto', 'omanyte', 'aerodactyl'],
@@ -3028,9 +3028,9 @@ const RAW_FIRE_RED_MAPS: MapLocation[] = [
       lv: [5, 35]
     },
     fishing: {
-      pool: ['magikarp', 'krabby', 'horsea', 'gyarados'],
-      rates: [45, 30, 20, 5],
-      lv: [15, 30]
+      old: { pool: ['magikarp'], rates: [100], lv: [5, 5] },
+      good: { pool: ['magikarp', 'krabby', 'horsea'], rates: [40, 35, 25], lv: [10, 18] },
+      super: { pool: ['krabby', 'horsea', 'kingler', 'seadra', 'gyarados'], rates: [30, 25, 20, 15, 10], lv: [32, 40] }
     },
     weather: {
       wind: { visitors: { dodrio: 100 } },
@@ -3052,9 +3052,9 @@ const RAW_FIRE_RED_MAPS: MapLocation[] = [
       lv: [5, 40]
     },
     fishing: {
-      pool: ['magikarp', 'horsea', 'krabby', 'staryu', 'shellder', 'gyarados'],
-      rates: [30, 25, 20, 10, 10, 5],
-      lv: [15, 35]
+      old: { pool: ['magikarp', 'tentacool'], rates: [80, 20], lv: [5, 8] },
+      good: { pool: ['horsea', 'krabby', 'staryu', 'shellder'], rates: [35, 30, 20, 15], lv: [10, 20] },
+      super: { pool: ['horsea', 'krabby', 'staryu', 'shellder', 'seadra', 'gyarados'], rates: [25, 20, 15, 15, 15, 10], lv: [32, 40] }
     },
     weather: {
       thunderstorm: { fishingVisitors: { gyarados: 60, starmie: 40 } },
@@ -3076,9 +3076,9 @@ const RAW_FIRE_RED_MAPS: MapLocation[] = [
       lv: [5, 40]
     },
     fishing: {
-      pool: ['magikarp', 'horsea', 'krabby', 'staryu', 'shellder', 'gyarados', 'seadra'],
-      rates: [25, 25, 15, 12, 12, 6, 5],
-      lv: [15, 35]
+      old: { pool: ['magikarp', 'tentacool'], rates: [80, 20], lv: [5, 8] },
+      good: { pool: ['horsea', 'krabby', 'staryu', 'shellder'], rates: [30, 30, 20, 20], lv: [10, 20] },
+      super: { pool: ['horsea', 'krabby', 'staryu', 'shellder', 'seadra', 'gyarados'], rates: [25, 20, 15, 15, 15, 10], lv: [32, 40] }
     },
     weather: {
       coldwave: { fishingVisitors: { seel: 40, dewgong: 40, lapras: 20 } }
@@ -3111,9 +3111,9 @@ const RAW_FIRE_RED_MAPS: MapLocation[] = [
       lv: [5, 40]
     },
     fishing: {
-      pool: ['magikarp', 'horsea', 'krabby', 'staryu', 'shellder', 'gyarados', 'seadra'],
-      rates: [25, 25, 15, 12, 12, 6, 5],
-      lv: [15, 35]
+      old: { pool: ['magikarp', 'tentacool'], rates: [80, 20], lv: [5, 8] },
+      good: { pool: ['horsea', 'krabby', 'staryu', 'shellder'], rates: [30, 30, 20, 20], lv: [10, 20] },
+      super: { pool: ['horsea', 'krabby', 'staryu', 'shellder', 'seadra', 'gyarados'], rates: [25, 20, 15, 15, 15, 10], lv: [32, 40] }
     },
     weather: {
       sun: { visitors: { exeggutor: 100 } },
@@ -3136,9 +3136,9 @@ const RAW_FIRE_RED_MAPS: MapLocation[] = [
       lv: [5, 40]
     },
     fishing: {
-      pool: ['magikarp', 'poliwag', 'goldeen', 'krabby', 'horsea', 'shellder', 'gyarados'],
-      rates: [30, 15, 15, 15, 10, 10, 5],
-      lv: [5, 35]
+      old: { pool: ['magikarp'], rates: [100], lv: [5, 5] },
+      good: { pool: ['magikarp', 'poliwag', 'goldeen', 'krabby'], rates: [40, 25, 20, 15], lv: [5, 15] },
+      super: { pool: ['poliwag', 'goldeen', 'krabby', 'horsea', 'shellder', 'gyarados'], rates: [25, 20, 20, 15, 10, 10], lv: [20, 35] }
     }
   },
   {
@@ -3156,9 +3156,9 @@ const RAW_FIRE_RED_MAPS: MapLocation[] = [
       lv: [20, 40]
     },
     fishing: {
-      pool: ['magikarp', 'poliwag', 'goldeen', 'poliwhirl', 'gyarados'],
-      rates: [35, 25, 20, 12, 8],
-      lv: [5, 35]
+      old: { pool: ['magikarp'], rates: [100], lv: [5, 5] },
+      good: { pool: ['magikarp', 'poliwag', 'goldeen'], rates: [50, 25, 25], lv: [5, 15] },
+      super: { pool: ['poliwag', 'goldeen', 'poliwhirl', 'gyarados'], rates: [40, 30, 20, 10], lv: [25, 35] }
     }
   },
   {
@@ -3186,9 +3186,9 @@ const RAW_FIRE_RED_MAPS: MapLocation[] = [
       lv: [20, 40]
     },
     fishing: {
-      pool: ['magikarp', 'poliwag', 'goldeen', 'krabby', 'horsea', 'seaking', 'gyarados'],
-      rates: [30, 20, 15, 15, 10, 5, 5],
-      lv: [5, 35]
+      old: { pool: ['magikarp'], rates: [100], lv: [5, 5] },
+      good: { pool: ['magikarp', 'poliwag', 'goldeen', 'krabby'], rates: [40, 25, 20, 15], lv: [5, 15] },
+      super: { pool: ['poliwag', 'goldeen', 'krabby', 'horsea', 'seaking', 'gyarados'], rates: [25, 20, 15, 15, 15, 10], lv: [33, 40] }
     }
   },
   {
@@ -3207,9 +3207,9 @@ const RAW_FIRE_RED_MAPS: MapLocation[] = [
       lv: [5, 40]
     },
     fishing: {
-      pool: ['magikarp', 'krabby', 'shellder', 'horsea', 'staryu', 'gyarados'],
-      rates: [30, 20, 15, 15, 12, 8],
-      lv: [5, 35]
+      old: { pool: ['magikarp'], rates: [100], lv: [5, 5] },
+      good: { pool: ['magikarp', 'krabby', 'shellder', 'horsea'], rates: [35, 25, 20, 20], lv: [5, 15] },
+      super: { pool: ['krabby', 'shellder', 'horsea', 'staryu', 'gyarados'], rates: [25, 25, 20, 18, 12], lv: [20, 35] }
     }
   },
   {
@@ -3237,9 +3237,9 @@ const RAW_FIRE_RED_MAPS: MapLocation[] = [
       lv: [15, 40]
     },
     fishing: {
-      pool: ['magikarp', 'poliwag', 'goldeen', 'grimer', 'slowpoke', 'poliwhirl'],
-      rates: [35, 20, 15, 15, 10, 5],
-      lv: [5, 35]
+      old: { pool: ['magikarp'], rates: [100], lv: [5, 5] },
+      good: { pool: ['magikarp', 'poliwag', 'goldeen', 'slowpoke'], rates: [40, 25, 20, 15], lv: [5, 15] },
+      super: { pool: ['poliwag', 'grimer', 'slowpoke', 'poliwhirl', 'muk'], rates: [30, 25, 20, 15, 10], lv: [38, 44] }
     }
   },
   {
@@ -3267,9 +3267,9 @@ const RAW_FIRE_RED_MAPS: MapLocation[] = [
       lv: [5, 25]
     },
     fishing: {
-      pool: ['magikarp', 'poliwag', 'goldeen', 'seaking', 'gyarados'],
-      rates: [40, 25, 20, 10, 5],
-      lv: [5, 35]
+      old: { pool: ['magikarp'], rates: [100], lv: [5, 5] },
+      good: { pool: ['magikarp', 'poliwag', 'goldeen'], rates: [40, 30, 30], lv: [5, 15] },
+      super: { pool: ['poliwag', 'goldeen', 'seaking', 'gyarados'], rates: [35, 30, 20, 15], lv: [33, 40] }
     }
   },
   {
@@ -3288,9 +3288,9 @@ const RAW_FIRE_RED_MAPS: MapLocation[] = [
       lv: [5, 40]
     },
     fishing: {
-      pool: ['magikarp', 'horsea', 'krabby', 'staryu', 'shellder', 'seadra', 'gyarados'],
-      rates: [25, 20, 18, 12, 12, 7, 6],
-      lv: [15, 35]
+      old: { pool: ['magikarp', 'tentacool'], rates: [80, 20], lv: [5, 8] },
+      good: { pool: ['horsea', 'krabby', 'staryu', 'shellder'], rates: [30, 30, 20, 20], lv: [10, 20] },
+      super: { pool: ['horsea', 'krabby', 'staryu', 'shellder', 'seadra', 'gyarados'], rates: [25, 20, 15, 15, 15, 10], lv: [32, 40] }
     }
   }
 ];

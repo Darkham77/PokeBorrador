@@ -104,13 +104,6 @@ export const useUIStore = defineStore('ui', () => {
     setUseLegacyHud(!useLegacyHud.value);
   }
 
-  // Auto-travel flag: when true, multi-leg trips skip PreTravelModal and use fastest transport
-  const autoTravel = ref<boolean>(safeStorage.getItem('auto-travel') === 'true');
-  function setAutoTravel(val: boolean): void {
-    autoTravel.value = val;
-    safeStorage.setItem('auto-travel', val ? 'true' : 'false');
-  }
-
   // Team Management Debug Flags
   const pvpAutoFillDisabled = ref(false);
   const warAutoFillDisabled = ref(false);
@@ -375,8 +368,6 @@ export const useUIStore = defineStore('ui', () => {
     useLegacyHud,
     setUseLegacyHud,
     toggleLegacyHud,
-    autoTravel,
-    setAutoTravel,
 
     // Relearner
     activePokemonForRelearner,

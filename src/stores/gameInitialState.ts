@@ -6,6 +6,7 @@ import {
   MAX_POKEMON_TEAM_SIZE
 } from '@/logic/constants/gameplay.ts';
 import type { GameState } from '@/types/system/game';
+import { EMPTY_KANTO_PROGRESS } from '@/types/world/adventure';
 
 export function createInitialGameState(): GameState {
   return {
@@ -58,8 +59,8 @@ export function createInitialGameState(): GameState {
     articunoTicketSecs: 0,
     mewtwoTicketSecs: 0,
     repelSecs: 0,
-    fishingRodSecs: 0,
-    fishingRodType: null,
+    equippedLandMount: 'walk',
+    equippedFishingRod: null,
     pickaxeSecs: 0,
     pickaxeType: null,
     brushSecs: 0,
@@ -111,7 +112,17 @@ export function createInitialGameState(): GameState {
     warTeam: [],
     warSlots: MAX_POKEMON_TEAM_SIZE,
     guardianCaptures: {},
-    playtime: 0
+    playtime: 0,
+    hasChampionTitle: false,
+    unlockedCosmetics: [],
+    kantoProgress: {
+      hms: [...EMPTY_KANTO_PROGRESS.hms],
+      keyItems: [...EMPTY_KANTO_PROGRESS.keyItems],
+      storyFlags: [...EMPTY_KANTO_PROGRESS.storyFlags],
+      completedQuests: [...EMPTY_KANTO_PROGRESS.completedQuests],
+      activeQuests: [...EMPTY_KANTO_PROGRESS.activeQuests],
+      clearedStaticEncounters: [...(EMPTY_KANTO_PROGRESS.clearedStaticEncounters ?? [])]
+    }
   };
 }
 

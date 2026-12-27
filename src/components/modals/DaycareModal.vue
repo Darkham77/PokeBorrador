@@ -51,9 +51,13 @@ const withdraw = (slotIdx: number): void => {
   const pokemon = breedingStore.slots[slotIdx]?.pokemon;
   if (!pokemon) return;
 
+  const berryWarning = breedingStore.hasActiveBerry
+    ? '\n\nAtención: perderás el bono de baya activo en este ciclo.'
+    : '';
+
   uiStore.openConfirm({
     title: 'RETIRAR POKÉMON',
-    message: `¿Quieres retirar a ${pokemon.name} de la guardería?`,
+    message: `¿Quieres retirar a ${pokemon.name} de la guardería?${berryWarning}`,
     onConfirm: () => {
       breedingStore.withdraw(slotIdx);
     }
@@ -85,9 +89,9 @@ onMounted(() => {
       <div class="daycare-header-hint">
         <PVIcon name="psychic" :size="16" class="hint-icon" />
         <p>
-          Depositá dos Pokémon compatibles para conseguir huevos (máx. 1 huevo listo por ciclo).
-          Brazales Recios clavan 1 stat al 100% y Piedra Eterna clava la naturaleza - ambos se
-          consumen al generar el huevo.
+          Deposita dos Pokémon compatibles para generar huevos. Brazales Recios fijan 1 stat al
+          100%, Piedra Eterna fija la naturaleza y las Bayas de Guardería acortan el tiempo del
+          ciclo actual (1 uso por ciclo).
         </p>
         <button
           id="daycare-planner-toggle-btn"
@@ -120,24 +124,25 @@ onMounted(() => {
           </p>
         </div>
         <div class="help-block">
-          <strong>🔗 Asegurar stats y naturaleza</strong>
+          <strong><PVIcon name="bag" :size="16" /> Objetos y estabilización</strong>
           <p>
-            Brazales Recios fijan 1 stat exacto al 100% y Piedra Eterna fija la naturaleza al 100%.
-            Ambos se consumen al nacer el huevo (Criador Nv. 5: 15% chance de conservarlos).
+            Brazales Recios fijan 1 stat al 100%, Piedra Eterna fija la naturaleza y Lazo Destino
+            estabiliza los IVs restantes (sin deriva negativa ni salto recesivo). Son consumibles
+            (Criador Nv. 5: 15% de conservarlos).
           </p>
         </div>
         <div class="help-block">
-          <strong><PVIcon name="bolt" :size="16" /> Vigor y retiro</strong>
+          <strong><PVIcon name="bolt" :size="16" /> Vigor y Bayas</strong>
           <p>
-            Salvajes nacen con 6 de Vigor y crías con 3. Al llegar a 0 se retiran de la Guardería,
-            pero siguen combatiendo al 100%.
+            Salvajes nacen con 6 de Vigor y crías con 3. Usa Bayas de Guardería (de misiones) en el
+            panel central para acortar el ciclo (-10% / -30% / -50%, 1 uso por ciclo).
           </p>
         </div>
         <div class="help-block">
-          <strong>💡 Consejo de criador</strong>
+          <strong><PVIcon name="info" :size="16" /> Consejo de criador</strong>
           <p>
-            Usá padres salvajes de buen IV para renovar sangre fresca y aprovechar la clase Criador
-            (-25% costo en huevos).
+            Usa padres salvajes de buen IV para renovar sangre fresca y aprovecha la clase Criador
+            (-25% costo en huevos; las demás clases pagan tarifa normal sin recargo).
           </p>
         </div>
       </div>
@@ -240,6 +245,9 @@ onMounted(() => {
 .daycare-help-toggle {
   @include pixelated;
 
+  display: inline-flex;
+  align-items: center;
+  gap: $spacing-xs;
   padding: 6px 10px;
   border: 1px solid var(--pokecenter-pink);
   border-radius: $radius-sm;

@@ -53,8 +53,10 @@ export function getServerTime(): number {
 /**
  * Returns a ZonedDateTime adjusted to the configured game timezone.
  */
-export function getGMT3Date(): Temporal.ZonedDateTime {
-  return getServerInstant().toZonedDateTimeISO(GAME_TIMEZONE);
+export function getGMT3Date(
+  instant: Temporal.Instant = getServerInstant()
+): Temporal.ZonedDateTime {
+  return instant.toZonedDateTimeISO(GAME_TIMEZONE);
 }
 
 function isDayPhase(value: string): value is DayPhase {

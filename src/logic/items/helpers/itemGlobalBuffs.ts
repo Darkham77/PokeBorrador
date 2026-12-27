@@ -15,18 +15,6 @@ const stateEffect = (fn: (s: GameState) => ItemEffectResult) => (p: unknown) => 
 
 export const GLOBAL_BUFF_EFFECTS: Record<DisplayText, (p: unknown) => ItemEffectResult> = {
   // open-record: Generic key-value data dictionary container
-  fishingrod: stateEffect((_state) => {
-    useBuffsStore().addBuff('fishing-rod', BUFF_DURATION_20_MIN_SEC, 'standard');
-    return { success: true, message: 'activó una Caña de pescar (20 min)' };
-  }),
-  fishingrodgood: stateEffect((_state) => {
-    useBuffsStore().addBuff('fishing-rod', BUFF_DURATION_40_MIN_SEC, 'good');
-    return { success: true, message: 'activó una Caña Buena (40 min)' };
-  }),
-  fishingrodsuper: stateEffect((_state) => {
-    useBuffsStore().addBuff('fishing-rod', BUFF_DURATION_60_MIN_SEC, 'super');
-    return { success: true, message: 'activó la Supercaña (60 min)' };
-  }),
   pickaxe: stateEffect((_state) => {
     useBuffsStore().addBuff('pickaxe', BUFF_DURATION_20_MIN_SEC, 'standard');
     return { success: true, message: 'activó un Pico de excavación (20 min)' };

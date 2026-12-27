@@ -193,7 +193,8 @@ describeWithDatabase('Passive Battle Persistence Parity', (engine, getDb) => {
         CREATE TABLE IF NOT EXISTS profiles (
           id TEXT PRIMARY KEY,
           username TEXT,
-          elo_rating INTEGER DEFAULT 1000
+          elo_rating INTEGER DEFAULT 1000,
+          ranked_max_elo INTEGER DEFAULT 1000
         );
 
         CREATE TABLE IF NOT EXISTS passive_teams (
@@ -265,13 +266,29 @@ describeWithDatabase('Passive Battle Persistence Parity', (engine, getDb) => {
       expect(reportRows[0]?.result).toBe('defeat');
       expect(reportRows[0]?.opponent_id).toBe(attackerId);
 
-      // Verify floor limit at 1000 ELO
+      // Verify anti-cheat delta clamp (-24 max loss per battle)
       await emulateRecordPassiveBattleResult(
         sqliteMock,
         {
           p_defender_id: defenderId,
           p_result: 'defeat',
           p_delta_elo: -500,
+          p_report_data: { opponent: 'AttackerRed', turns: 2 }
+        },
+        { userId: attackerId, username: 'AttackerRed' }
+      );
+
+      const clampedRow = profileStmt.get(defenderId) as { elo_rating: number };
+      expect(clampedRow.elo_rating).toBe(1160);
+
+      // Verify floor limit at 1000 ELO
+      memoryDb.prepare('UPDATE profiles SET elo_rating = 1010 WHERE id = ?').run(defenderId);
+      await emulateRecordPassiveBattleResult(
+        sqliteMock,
+        {
+          p_defender_id: defenderId,
+          p_result: 'defeat',
+          p_delta_elo: -24,
           p_report_data: { opponent: 'AttackerRed', turns: 2 }
         },
         { userId: attackerId, username: 'AttackerRed' }

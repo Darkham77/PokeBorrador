@@ -97,10 +97,24 @@ const handleEquipPair = (): void => {
         : '.'
     }`,
     onConfirm: async () => {
+      if (breedingStore.slots[0]?.pokemon) {
+        breedingStore.withdraw(0);
+      }
+      if (breedingStore.slots[1]?.pokemon) {
+        breedingStore.withdraw(1);
+      }
+
+      const okA = await breedingStore.deposit(parentA, 0);
+      if (!okA) return;
+
+      const okB = await breedingStore.deposit(parentB, 1);
+      if (!okB) {
+        breedingStore.withdraw(0);
+        return;
+      }
+
       equipItemOnParent(parentA, suggestedParentAItem);
       equipItemOnParent(parentB, suggestedParentBItem);
-      await breedingStore.deposit(parentA, 0);
-      await breedingStore.deposit(parentB, 1);
       uiStore.notify(`¡Pareja ${parentA.name} + ${parentB.name} lista en Guardería!`, '🥚');
     }
   });

@@ -15,17 +15,15 @@ export async function emulateSaveGameTrusted(
   const { userId } = context;
   const newSaveId = crypto.randomUUID();
 
-  // 1. Verificar concurrencia (optimistic lock)
-  if (p_expected_id) {
-    const current = await queryLocal('SELECT last_save_id FROM game_saves WHERE user_id = ?', [
-      userId
-    ]);
-    if (current.length > 0 && current[0]!.last_save_id !== p_expected_id) {
-      return {
-        data: { success: false, error: 'OUT_OF_SYNC', current_id: current[0]!.last_save_id },
-        error: null
-      };
-    }
+  // 1. Verificar concurrencia (optimistic lock estricto: rechaza p_expected_id null si ya existe fila)
+  const current = await queryLocal('SELECT last_save_id FROM game_saves WHERE user_id = ?', [
+    userId
+  ]);
+  if (current.length > 0 && (!p_expected_id || current[0]!.last_save_id !== p_expected_id)) {
+    return {
+      data: { success: false, error: 'OUT_OF_SYNC', current_id: current[0]!.last_save_id },
+      error: null
+    };
   }
 
   // 2. Upsert del save
@@ -45,12 +43,13 @@ export async function emulateSaveGameTrusted(
 
 export async function emulateReportPassiveBattle(
   sqliteDb: SQLiteDatabase,
-  params: Record<string, unknown>
+  params: Record<string, unknown>,
+  context: { userId: string } = { userId: 'local_user' }
 ): Promise<DBResponse> {
   const { p_opponent_id, p_result, p_report_data } = params;
   sqliteDb.run(
     `INSERT INTO passive_battle_reports (user_id, opponent_id, result, report_data) VALUES (?, ?, ?, ?)`,
-    ['local_user', p_opponent_id, p_result, JSON.stringify(p_report_data)]
+    [context.userId, p_opponent_id, p_result, JSON.stringify(p_report_data)]
   );
   await persistSQLite();
   return { data: { success: true }, error: null };

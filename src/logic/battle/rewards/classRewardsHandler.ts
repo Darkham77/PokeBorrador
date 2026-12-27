@@ -1,7 +1,10 @@
+import { getActivePinia } from 'pinia';
+
 import { getItemById, type ItemId } from '@/data/inventory/items';
 import type { MapRouteId } from '@/data/world/map-assets';
 import { BUFF_DURATION_30_MIN_SEC } from '@/logic/constants/items';
 import { incrementRecordKey } from '@/logic/utils/mapUtils';
+import { useQuestsStore } from '@/stores/quests';
 import type { BattleState } from '@/types/battle/battle';
 import type { BattleContext } from '@/types/battle/battleContext';
 import type { Pokemon } from '@/types/pokemon/pokemon';
@@ -156,6 +159,14 @@ export function processCurrencyAndTrainerExp(
   }
 
   totalMoneyGained = applyClassRouteBonuses(ctx, active.locationId, totalMoneyGained);
+  const isWildBattle =
+    !active.isTrainer && !active.isGym && !active.isLeague && !active.isWarDefender;
+  if (getActivePinia()) {
+    totalMoneyGained = useQuestsStore().peekDailyStreakMoneyMultiplier(
+      totalMoneyGained,
+      isWildBattle
+    );
+  }
 
   // Award consolidated rewards
   if (totalMoneyGained > 0) {

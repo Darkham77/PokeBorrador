@@ -7,10 +7,15 @@ import {
   type PokemonSpeciesId
 } from '@/data/pokemon/pokedex';
 import { MAX_POKEMON_LEVEL, isEnabledPokemonId } from '@/data/system/constants';
+import {
+  BRED_INITIAL_VIGOR,
+  MAX_LEARNED_MOVES_SLOTS,
+  WILD_INITIAL_VIGOR
+} from '@/logic/constants/gameplay';
 import { getMovesAtLevel } from '@/logic/pokemon/pokemonUtils';
 import { pokemonDataProvider } from '@/logic/providers/pokemonDataProvider';
 import { toID } from '@/logic/utils/strings.ts';
-import type { Pokemon, Move } from '@/types/pokemon/pokemon';
+import type { Pokemon, Move, ObtainedMethod } from '@/types/pokemon/pokemon';
 
 import { recalcPokemonStats } from './pokemonFactory.ts';
 import { canLearnMove, getMaxAllowedMoves } from './pokemonLearnset.ts';
@@ -84,13 +89,15 @@ function validateMoveLegality(
   speciesName: string,
   level: number,
   moves: (Move | null)[] | undefined,
-  issues: string[]
+  issues: string[],
+  obtainedMethod?: ObtainedMethod
 ): void {
   const activeMoves = (moves || []).filter((m): m is Move => Boolean(m && m.id));
   if (activeMoves.length === 0) {
     issues.push('El Pokémon debe poseer al menos 1 movimiento.');
   } else {
-    const maxAllowedMoves = getMaxAllowedMoves(speciesId, level);
+    const maxAllowedMoves =
+      obtainedMethod === 'egg' ? MAX_LEARNED_MOVES_SLOTS : getMaxAllowedMoves(speciesId, level);
     if (activeMoves.length > maxAllowedMoves) {
       issues.push(
         `El Pokémon al nivel ${level} solo puede conocer hasta ${maxAllowedMoves} movimiento(s) según su etapa de aprendizaje (posee ${activeMoves.length}).`
@@ -149,7 +156,7 @@ export function checkPokemonLegality(
   }
 
   validateAbilityLegality(speciesId, speciesData.name, p.ability, issues);
-  validateMoveLegality(speciesId, speciesData.name, p.level, p.moves, issues);
+  validateMoveLegality(speciesId, speciesData.name, p.level, p.moves, issues, p.obtainedMethod);
 
   return {
     isLegal: issues.length === 0,
@@ -181,18 +188,20 @@ function repairLevel(p: Pokemon, changes: string[]): void {
 }
 
 function repairVigor(p: Pokemon, changes: string[]): void {
-  const isSpecial = isLegendaryPokemonSpeciesId(p.id) || isFossilPokemonSpeciesId(p.id);
+  const isSpecial =
+    isLegendaryPokemonSpeciesId(p.id) || isFossilPokemonSpeciesId(p.id) || Boolean(p.isAncestral);
   if (isSpecial) {
     if (p.vigor !== 0 || p.maxVigor !== 0) {
       p.vigor = 0;
       p.maxVigor = 0;
-      changes.push('Vigor de Legendario/Fósil ajustado a 0/0');
+      changes.push('Vigor de Legendario/Fósil/Ancestral ajustado a 0/0');
     }
     return;
   }
   if (p.maxVigor === undefined || p.maxVigor === null || isNaN(p.maxVigor) || p.maxVigor <= 0) {
-    p.maxVigor = 100;
-    changes.push('Vigor máximo inicializado a 100');
+    const isBred = p.obtainedMethod === 'egg';
+    p.maxVigor = isBred ? BRED_INITIAL_VIGOR : WILD_INITIAL_VIGOR;
+    changes.push(`Vigor máximo inicializado a ${p.maxVigor}`);
   }
   if (p.vigor === undefined || p.vigor === null || isNaN(p.vigor)) {
     p.vigor = p.maxVigor;
@@ -267,16 +276,20 @@ function fillDefaultMoves(
   changes: string[]
 ): void {
   const defaultMoves = getMovesAtLevel(p.id, p.level, true);
-  const targetMoveCount = Math.max(1, Math.min(4, defaultMoves.length));
+  const maxLegalCount =
+    p.obtainedMethod === 'egg'
+      ? MAX_LEARNED_MOVES_SLOTS
+      : Math.max(1, Math.min(MAX_LEARNED_MOVES_SLOTS, defaultMoves.length));
+  const minFillCount = Math.max(1, Math.min(MAX_LEARNED_MOVES_SLOTS, defaultMoves.length));
 
-  if (legalMoves.length > targetMoveCount) {
-    legalMoves.splice(targetMoveCount);
-    changes.push(`Movimientos excedentes para el nivel ${p.level} recortados a ${targetMoveCount}`);
+  if (legalMoves.length > maxLegalCount) {
+    legalMoves.splice(maxLegalCount);
+    changes.push(`Movimientos excedentes para el nivel ${p.level} recortados a ${maxLegalCount}`);
     return;
   }
 
   for (const defMove of defaultMoves) {
-    if (legalMoves.length >= targetMoveCount) break;
+    if (legalMoves.length >= minFillCount) break;
     if (!defMove?.id || seenMoveIds.has(defMove.id)) continue;
 
     legalMoves.push({

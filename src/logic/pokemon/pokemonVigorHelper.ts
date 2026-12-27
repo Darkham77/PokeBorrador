@@ -65,3 +65,9 @@ export function getMaxVigor(p: Pokemon | null | undefined): number {
   if (isLegendaryOrFossil(p.id)) return 0;
   return p.maxVigor !== undefined ? p.maxVigor : DEFAULT_MAX_VIGOR;
 }
+
+export function canRestorePokemonVigor(p: Pokemon | null | undefined): boolean {
+  if (!p || p.isAncestral) return false;
+  const maxVig = getMaxVigor(p);
+  return maxVig > 0 && getVigor(p) < maxVig;
+}

@@ -11,6 +11,7 @@ import {
 import { PLAYER_CLASSES } from '@/data/player/playerClasses';
 import type { PokemonSpeciesId } from '@/data/pokemon/pokedex';
 import { isEnabledPokemonId } from '@/data/system/constants';
+import { setLatestCommittedSaveId } from '@/logic/auth/saveService';
 import { clearVolatileStatus } from '@/logic/battle/battleStatus';
 import {
   MAX_ITEM_PURCHASE_QTY,
@@ -193,38 +194,71 @@ export const useShopStore = defineStore('shop', () => {
     return true;
   }
 
-  function buyItemWar(itemId: ItemId): void {
+  let isBuyingWarItem = false;
+
+  async function buyItemWar(itemId: ItemId): Promise<boolean> {
+    if (isBuyingWarItem) return false;
     const item = getItemById(itemId);
-    if (!item || !item.showInWarShop) return;
+    if (!item || !item.showInWarShop || !gameStore.db) return false;
 
     const warPrice = item.warPrice || 0;
 
     if (gameStore.state.trainerLevel < (item.unlockLv || 1)) {
       uiStore.notify('¡Ítem bloqueado!', '🔒');
-      return;
+      return false;
     }
 
     if ((warStore.warCoins || 0) < warPrice) {
       uiStore.notify('¡No tenés suficientes Monedas de Guerra!', '⚡');
-      return;
+      return false;
     }
 
-    // Deduct coins
-    warStore.warCoins -= warPrice;
-    gameStore.state.warCoins = warStore.warCoins;
+    isBuyingWarItem = true;
+    try {
+      const { data, error } = await gameStore.db.rpc('purchase_war_shop_item', {
+        p_item_id: item.id,
+        p_qty: 1
+      });
+      const res = data as {
+        ok?: boolean;
+        error?: string;
+        balance?: number;
+        total_spent?: number;
+        inventory?: Partial<Record<ItemId, number>>;
+        last_save_id?: string;
+      } | null;
 
-    // Add to inventory
-    gameStore.state.inventory[item.id] = (gameStore.state.inventory[item.id] || 0) + 1;
+      if (error || !res?.ok) {
+        uiStore.notify(res?.error || 'No se pudo completar la compra de Guerra.', '⚠️');
+        return false;
+      }
 
-    uiStore.notify(`¡Compraste ${item.name}!`, '⚔️');
-    uiStore.notify(`Gastaste ${warPrice} Monedas de Guerra`, '⚡');
-    gameBus.emit('ITEM_BOUGHT', {
-      itemId: item.id,
-      qty: 1,
-      totalCost: warPrice,
-      currency: 'war'
-    });
-    gameStore.scheduleSave();
+      if (typeof res.balance === 'number') {
+        warStore.warCoins = res.balance;
+        gameStore.state.warCoins = res.balance;
+      }
+      if (typeof res.total_spent === 'number') {
+        gameStore.state.warCoinsSpent = res.total_spent;
+      }
+      if (res.inventory) {
+        gameStore.state.inventory = { ...res.inventory };
+      }
+      if (res.last_save_id) {
+        setLatestCommittedSaveId(res.last_save_id);
+      }
+
+      uiStore.notify(`¡Compraste ${item.name}!`, '⚔️');
+      uiStore.notify(`Gastaste ${warPrice} Monedas de Guerra`, '⚡');
+      gameBus.emit('ITEM_BOUGHT', {
+        itemId: item.id,
+        qty: 1,
+        totalCost: warPrice,
+        currency: 'war'
+      });
+      return true;
+    } finally {
+      isBuyingWarItem = false;
+    }
   }
 
   // ── POKÉMON CENTER HEALING ─────────────────────────────────────────────────

@@ -6,7 +6,7 @@ import PVGenderBadge from '@/components/common/PVGenderBadge.vue';
 import PVIcon from '@/components/common/PVIcon.vue';
 import PVTooltip from '@/components/common/PVTooltip.vue';
 import { NATURE_DATA, isNatureId, getNatureInfo } from '@/data/battle/natures';
-import { getItemById } from '@/data/inventory/items';
+import { getItemById, getItemName } from '@/data/inventory/items';
 import { getVigor, getMaxVigor } from '@/logic/pokemon/pokemonUtils';
 import { getAssetUrl, ASSET_TYPES } from '@/logic/services/assetService';
 import { useGameStore } from '@/stores/game';
@@ -117,9 +117,9 @@ const handleItemClick = (): void => {
   }
 
   if (p.heldItem) {
-    const item = p.heldItem;
+    const itemLabel = heldItemName.value || p.heldItem;
     inventoryStore.unequipItem(loc.context, loc.index);
-    uiStore.notify(`¡${item} retirado!`, '🎒');
+    uiStore.notify(`¡${itemLabel} retirado!`, '🎒');
   } else {
     uiStore.toggleInventory(loc.context, loc.index);
   }
@@ -133,6 +133,12 @@ const getNatureDescription = (natureName: string): string => {
   const clean = (natureName || '').toLowerCase().trim();
   return isNatureId(clean) ? NATURE_DATA[clean].desc : 'Sin efecto en estadísticas.';
 };
+
+const heldItemName = computed(() => {
+  const held = props.pokemon.heldItem;
+  if (!held) return '';
+  return getItemName(held);
+});
 
 const heldItemSprite = computed(() => {
   const held = props.pokemon.heldItem;
@@ -238,13 +244,13 @@ const heldItemSprite = computed(() => {
         <img
           v-if="heldItemSprite"
           :src="heldItemSprite"
-          :alt="pokemon.heldItem || 'Objeto equipado'"
+          :alt="heldItemName || 'Objeto equipado'"
           class="item-mini-sprite"
           width="32"
           height="32"
         />
-        <PVIcon name="box" :size="16" class="item-emoji-fallback" v-else />
-        {{ pokemon.heldItem }}
+        <PVIcon v-else name="box" :size="16" class="item-emoji-fallback" />
+        {{ heldItemName }}
       </div>
       <div v-else class="item-badge none">SIN OBJETO</div>
     </div>

@@ -457,8 +457,9 @@ const LONG_BREEDER_VIGOR = 15 as const;
 
 const BREEDER_REWARDS_CONFIG = {
   mission_6h: { item: 'everstone' as const, qty: 1, xp: SHORT_MISSION_XP, blocks: 1, baseVigor: 5 },
+  // Provisional replacement of inert destinyknot with bottlecap until Classes review
   mission_12h: {
-    item: 'destinyknot' as const,
+    item: 'bottlecap' as const,
     qty: 1,
     xp: MEDIUM_MISSION_XP,
     blocks: 2,
@@ -560,13 +561,13 @@ const CAZABICHOS_BALL_QTYS: Readonly<Record<MissionId, number>> = {
 
 const TRAINER_COINS_AND_ITEMS: Readonly<Record<MissionId, { coins: number; item: ItemId }>> = {
   mission_6h: { coins: TRAINER_PROJECTED_COINS.SHORT, item: 'rarecandy' },
-  mission_12h: { coins: TRAINER_PROJECTED_COINS.MEDIUM, item: 'protein' },
-  mission_24h: { coins: TRAINER_PROJECTED_COINS.LONG, item: 'choiceband' }
+  mission_12h: { coins: TRAINER_PROJECTED_COINS.MEDIUM, item: 'rarecandy' },
+  mission_24h: { coins: TRAINER_PROJECTED_COINS.LONG, item: 'rarecandy' }
 };
 
 const BREEDER_ITEMS: Readonly<Record<MissionId, ItemId>> = {
   mission_6h: 'everstone',
-  mission_12h: 'destinyknot',
+  mission_12h: 'bottlecap',
   mission_24h: 'goldbottlecap'
 };
 

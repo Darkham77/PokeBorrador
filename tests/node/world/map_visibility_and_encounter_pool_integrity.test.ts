@@ -94,7 +94,11 @@ describe('Map Visibility and Encounter Pool Integrity', () => {
       name: 'Muelle de Pesca',
       icon: '🎣',
       desc: 'Solo pesca',
-      fishing: { pool: ['magikarp'], rates: [100], lv: [5, 10] },
+      fishing: {
+        old: { pool: ['magikarp'], rates: [100], lv: [5, 10] },
+        good: { pool: ['magikarp'], rates: [100], lv: [5, 10] },
+        super: { pool: ['magikarp'], rates: [100], lv: [5, 10] }
+      },
       lv: [5, 10]
     };
     expect(hasMapEncounterSpawns(fishingOnlyMap)).toBe(true);

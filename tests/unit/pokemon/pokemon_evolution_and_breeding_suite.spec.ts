@@ -18,7 +18,7 @@ import {
 import {
   calculateInheritance,
   inheritMoves,
-  inheritAbility,
+  inheritAbilitySlot,
   calculateShinyChance,
   getGeneticsForecast
 } from '@/logic/breeding/breedingInheritance';
@@ -33,6 +33,7 @@ import {
   legacyAbilityMap,
   legacyMoveMap
 } from '../../helpers/legacyDataMocks.ts';
+import { createMockPokemon } from '../../helpers/mockPokemon.ts';
 
 vi.mock('@/logic/db/supabase', () => ({
   supabase: {
@@ -66,7 +67,13 @@ vi.mock('@/logic/evolution/evolutionLogic', () => ({
 
 vi.mock('@/logic/providers/pokemonDataProvider', () => ({
   pokemonDataProvider: {
-    getPokemonData: vi.fn((id: string) => ({ id, name: id.toUpperCase() }))
+    getPokemonData: vi.fn((id: string) => ({ id, name: id.toUpperCase() })),
+    getSpeciesAbilities: vi.fn((id: string) => {
+      if (id === 'bulbasaur') return ['overgrow', 'chlorophyll'];
+      if (id === 'pikachu' || id === 'pichu') return ['static', 'lightningrod'];
+      if (id === 'charmander') return ['blaze', 'solarpower'];
+      return ['overgrow'];
+    })
   }
 }));
 
@@ -142,7 +149,7 @@ describe('Pokemon Evolution & Breeding Domain Suite', () => {
           id: 'pB',
           ivs: { hp: 10, atk: 10, def: 10, spa: 10, spd: 10, spe: 10 }
         } as unknown as Pokemon;
-        const res = calculateInheritance(pA, pB, 'powerweight', '');
+        const res = calculateInheritance(pA, pB, 'powerweight', null);
         expect(res.hp).toBe(31);
       });
     });
@@ -169,11 +176,12 @@ describe('Pokemon Evolution & Breeding Domain Suite', () => {
       });
     });
 
-    describe('inheritAbility', () => {
-      it('should inherit ability from the mother', () => {
-        const pA = { id: 'bulbasaur', gender: 'f', ability: 'chlorophyll' } as unknown as Pokemon;
-        const pB = { id: 'charmander', gender: 'm', ability: 'blaze' } as unknown as Pokemon;
-        inheritAbility(pA, pB);
+    describe('inheritAbilitySlot', () => {
+      it('should inherit ability slot from the mother when roll succeeds', () => {
+        const pA = createMockPokemon({ id: 'bulbasaur', gender: 'f', ability: 'chlorophyll' });
+        const pB = createMockPokemon({ id: 'charmander', gender: 'm', ability: 'blaze' });
+        expect(inheritAbilitySlot(pA, pB, 'bulbasaur', () => 0.1)).toBe(1);
+        expect(inheritAbilitySlot(pA, pB, 'bulbasaur', () => 0.9)).toBe(0);
       });
     });
 
@@ -187,18 +195,24 @@ describe('Pokemon Evolution & Breeding Domain Suite', () => {
     });
 
     describe('getGeneticsForecast', () => {
-      it('should return correct summary for UI', () => {
-        const pA = {
+      it('should return truthful Realistic Genetics summary for UI', () => {
+        const pA = createMockPokemon({
           id: 'pikachu',
           gender: 'f',
           moves: [{ id: 'volttackle', name: 'Volt Tackle', pp: 15, maxPP: 15 }],
           heldItem: 'everstone'
-        } as unknown as Pokemon;
-        const pB = { id: 'pikachu', gender: 'm', moves: [] } as unknown as Pokemon;
-        const res = getGeneticsForecast(pA, pB, '');
+        });
+        const pB = createMockPokemon({
+          id: 'pikachu',
+          gender: 'm',
+          moves: [],
+          heldItem: 'destinyknot'
+        });
+        const res = getGeneticsForecast(pA, pB);
         expect(res.natureGuaranteed).toBe(true);
         expect(res.eggMovesCount).toBe(1);
-        expect(res.ivsInherited).toBe(3);
+        expect(res.stabilizerActive).toBe(true);
+        expect(res.recessiveChancePct).toBe(0);
       });
     });
 

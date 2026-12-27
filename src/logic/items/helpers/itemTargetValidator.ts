@@ -1,4 +1,5 @@
 import { MAX_POKEMON_LEVEL } from '@/data/system/constants';
+import { isDaycareBerryId } from '@/logic/breeding/breedingData.ts';
 import {
   EV_BERRIES,
   VITAMINS,
@@ -8,7 +9,8 @@ import {
   canUseEvBerry,
   calculateTotalEvs
 } from '@/logic/pokemon/evMath.ts';
-import { DEFAULT_MAX_VIGOR } from '@/logic/pokemon/pokemonUtils';
+import { canRestorePokemonVigor } from '@/logic/pokemon/pokemonVigorHelper.ts';
+import type { Item as ItemData } from '@/types/inventory/items';
 import type { Pokemon } from '@/types/pokemon/pokemon';
 
 import { getItemById, requireItemId, type ItemId } from '../../../data/inventory/items.ts';
@@ -63,8 +65,8 @@ const STATIC_TARGET_VALIDATORS: Partial<Record<ItemId, (p: Pokemon) => boolean>>
   elixirmax: canRestorePP,
 
   rarecandy: (p) => p.level < MAX_POKEMON_LEVEL,
-  vigorcandy: (p) => Number(p.vigor || 0) < DEFAULT_MAX_VIGOR,
-  vigorrestorer: (p) => Number(p.vigor || 0) < DEFAULT_MAX_VIGOR,
+  vigorcandy: canRestorePokemonVigor,
+  vigorrestorer: canRestorePokemonVigor,
 
   freshstartmochi: (p) => calculateTotalEvs(p.evs) > 0,
 
@@ -117,6 +119,13 @@ interface TmOrHeldTargetFlags {
   itemExists: boolean;
 }
 
+export function isEquippableHeldItem(item: Pick<ItemData, 'cat' | 'id'>): boolean {
+  return (
+    item.cat === 'combat_held' ||
+    (item.cat === 'breeding_held' && item.id !== 'vigorrestorer' && !isDaycareBerryId(item.id))
+  );
+}
+
 function validateTmOrHeldTarget(
   resolvedId: ItemId,
   pokemon: Pokemon,
@@ -128,13 +137,7 @@ function validateTmOrHeldTarget(
   }
   if (itemExists) {
     const itemData = getItemById(resolvedId);
-    if (
-      itemData &&
-      (itemData.cat === 'combat_held' ||
-        (itemData.cat === 'breeding_held' &&
-          itemData.id !== 'vigorrestorer' &&
-          !itemData.id.includes('berry')))
-    ) {
+    if (itemData && isEquippableHeldItem(itemData)) {
       return true;
     }
   }

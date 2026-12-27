@@ -111,7 +111,13 @@ async function recordPreTerminationState(
   await handlePoliceResolution(ctx, active, { win, fled }, uiStore);
 
   const persistenceMode = (active.persistenceMode as string) || 'PERSISTENT';
-  const isSingle = Boolean(persistenceMode === 'SINGLE' || active.isGym || active.isPvP);
+  const isSingle = Boolean(
+    persistenceMode === 'SINGLE' ||
+    active.isGym ||
+    active.isPvP ||
+    active.isLeague ||
+    active.isWarDefender
+  );
 
   syncAndPersist(ctx);
   return { win, isSingle };
@@ -214,7 +220,8 @@ async function finalizeBattleFlow(
 
 function resolveBattleOpponentKind(active: ActiveBattleInstance): BattleOpponentKind {
   if (active.isGym) return 'gym';
-  if (active.isGuardian) return 'war_defender';
+  if (active.isLeague) return 'league';
+  if (active.isGuardian || active.isWarDefender) return 'war_defender';
   if (active.isPvP) return 'pvp';
   if (active.isTrainer || active.isRival || active.trainerName) return 'trainer';
   return 'wild';
@@ -241,7 +248,11 @@ export async function terminateBattle(
   TERMINATING_BATTLES.add(active);
   try {
     const { win, isSingle } = await recordPreTerminationState(ctx, active, { win: winParam, fled });
-    const preVacationEnemyId = active.enemy?.id ?? active._initialEnemy?.id;
+    const preVacationEnemyId =
+      active.enemy?.id ??
+      active._initialEnemy?.id ??
+      active._rewardCombatants?.[0]?.id ??
+      active.enemyTeam?.[0]?.id;
 
     // 1. Salida y vaciado de asientos
     const vacated = await handleCombatantVacation(ctx, active, { win, fled });
@@ -269,11 +280,23 @@ export async function terminateBattle(
           moneyAwarded: 0
         });
       }
+      if (active.isWarDefender && active.warDefenderId) {
+        const { useWarStore } = await import('@/stores/war.ts');
+        await useWarStore().resolveDefenderBattle(active.warDefenderId, false);
+      }
+      if (active.isLeague) {
+        const { useLeagueStore } = await import('@/stores/league.ts');
+        await useLeagueStore().onLeagueBattleFinished(false);
+      }
       await handleBattleDefeatFlow(ctx, active);
       return;
     }
 
     if (fled) {
+      if (active.isWarDefender && active.warDefenderId) {
+        const { useWarStore } = await import('@/stores/war.ts');
+        await useWarStore().resolveDefenderBattle(active.warDefenderId, false);
+      }
       await handleBattleFleeFlow(ctx, active, isSingle);
       return;
     }
@@ -286,6 +309,14 @@ export async function terminateBattle(
         isSuperEffective: Boolean(active.hadPlayerSuperEffectiveHit),
         moneyAwarded: 0
       });
+    }
+    if (win && active.isWarDefender && active.warDefenderId) {
+      const { useWarStore } = await import('@/stores/war.ts');
+      await useWarStore().resolveDefenderBattle(active.warDefenderId, true);
+    }
+    if (win && active.isLeague) {
+      const { useLeagueStore } = await import('@/stores/league.ts');
+      await useLeagueStore().onLeagueBattleFinished(true);
     }
 
     await ctx.gs.save(false);

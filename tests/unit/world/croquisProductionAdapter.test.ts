@@ -94,6 +94,13 @@ describe('useCroquisProductionAdapter - building modals & whiteout safety', () =
     const modalStore = useModalStore();
     const openSpy = vi.spyOn(modalStore, 'open').mockImplementation(() => null);
     gameStore.state.team = [makePokemon({ hp: 30, maxHp: 30 })];
+    gameStore.state.kantoProgress = {
+      hms: [],
+      keyItems: ['fishing_rod'],
+      storyFlags: [],
+      completedQuests: [],
+      activeQuests: []
+    };
 
     const adapter = useCroquisProductionAdapter();
 
@@ -196,15 +203,29 @@ describe('useCroquisProductionAdapter - building modals & whiteout safety', () =
     );
   });
 
-  it('derives bicycle and fishing rod ownership reactively from gameStore.state.inventory', () => {
+  it('derives bicycle and fishing rod ownership reactively from inventory and kantoProgress.keyItems', () => {
     const gameStore = useGameStore();
-    gameStore.state.inventory = { bicycle: 0, fishingrod: 0 };
+    gameStore.state.inventory = { bicycle: 0 };
+    gameStore.state.kantoProgress = {
+      hms: [],
+      keyItems: [],
+      storyFlags: [],
+      completedQuests: [],
+      activeQuests: []
+    };
     const adapter = useCroquisProductionAdapter();
 
     expect(adapter.inventory.value.Bicicleta).toBe(false);
     expect(adapter.keyItems.value.has('cana_pescar')).toBe(false);
 
-    gameStore.state.inventory = { bicycle: 1, fishingrodgood: 1 };
+    gameStore.state.inventory = { bicycle: 1 };
+    gameStore.state.kantoProgress = {
+      hms: [],
+      keyItems: ['good_rod'],
+      storyFlags: [],
+      completedQuests: [],
+      activeQuests: []
+    };
     expect(adapter.inventory.value.Bicicleta).toBe(true);
     expect(adapter.keyItems.value.has('cana_pescar')).toBe(true);
   });
@@ -217,19 +238,20 @@ describe('useCroquisProductionAdapter - building modals & whiteout safety', () =
     gameStore.state.money = 0;
     const adapter = useCroquisProductionAdapter();
 
-    // 1. Old Rod from Vermilion Fan Club (1st click)
+    // 1. Old Rod from Vermilion Fishing House (permanent key item, no inventory item)
     adapter.onBuildingInteract({
       poiId: 'vermilion',
       poiName: 'Ciudad Carmín',
-      buildingId: 'vermilion_fan_club',
-      buildingType: 'fan_club',
-      label: 'Club de Fans',
+      buildingId: 'vermilion_fishing_house',
+      buildingType: 'fishing_house',
+      label: 'Casa del Pescador',
       actionKind: 'landmark_info'
     });
     expect(gameStore.state.kantoProgress?.keyItems).toContain('fishing_rod');
-    expect(gameStore.state.inventory.fishingrod).toBe(1);
+    expect(gameStore.state.inventory.fishingrod).toBeUndefined();
+    expect(gameStore.state.equippedFishingRod).toBe('old');
 
-    // 2. Bike Voucher from Vermilion Fan Club (2nd click)
+    // 2. Bike Voucher from Vermilion Fan Club
     adapter.onBuildingInteract({
       poiId: 'vermilion',
       poiName: 'Ciudad Carmín',

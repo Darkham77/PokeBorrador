@@ -864,7 +864,7 @@ export default defineAuditConfig({
             },
             ports: {
               postgres: 54329,
-              gateway: 54321
+              gateway: 54328
             },
             schemas: ['public', 'storage'],
             restEnv: new Map([

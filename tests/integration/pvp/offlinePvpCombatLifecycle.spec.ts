@@ -86,6 +86,21 @@ describe('Offline Rival Asynchronous Combat Lifecycle Integration', () => {
       }),
       rpc: vi.fn().mockImplementation((name: string, params: Record<string, unknown>) => {
         rpcCalls.push({ name, params });
+        if (name === 'record_ranked_match_elo') {
+          const won = Boolean(params.p_won);
+          const delta = won ? 16 : -16;
+          return Promise.resolve({
+            data: {
+              ok: true,
+              elo_rating: 1500 + delta,
+              delta,
+              pvp_wins: won ? 1 : 0,
+              pvp_losses: won ? 0 : 1,
+              ranked_max_elo: won ? 1516 : 1500
+            },
+            error: null
+          });
+        }
         return Promise.resolve({ data: { ok: true, success: true }, error: null });
       })
     } as unknown as typeof gameStore.db;
@@ -139,10 +154,12 @@ describe('Offline Rival Asynchronous Combat Lifecycle Integration', () => {
     expect(pvpStore.elo).toBeGreaterThan(attackerInitialElo);
     expect(useGameStore().state.battleCoins).toBe(attackerInitialBc + 15); // +15 BC for ranked win
 
-    // RPC record_passive_battle_result was invoked for DefenderBlue
-    expect(rpcCalls).toHaveLength(1);
-    const rpc = rpcCalls[0]!;
-    expect(rpc.name).toBe('record_passive_battle_result');
+    // Server-authoritative ELO RPC + passive defender result RPC were both invoked
+    expect(rpcCalls.map((c) => c.name)).toEqual([
+      'record_ranked_match_elo',
+      'record_passive_battle_result'
+    ]);
+    const rpc = rpcCalls[1]!;
     expect(rpc.params.p_defender_id).toBe('usr-defender-blue');
     expect(rpc.params.p_result).toBe('defeat'); // From defender's perspective
     expect(Number(rpc.params.p_delta_elo)).toBeLessThan(0); // Negative delta for defender

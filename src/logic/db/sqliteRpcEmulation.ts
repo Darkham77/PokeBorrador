@@ -4,18 +4,20 @@ import type { DBResponse } from '@/types/system/database';
 
 import { logger } from '../utils/logger.ts';
 import { safeStorage } from '../utils/storage.ts';
-import { emulateAwardEventAutomated, emulateClaimAward } from './rpcEmulations/eventRpc.ts';
-import { emulateGetOrCreateActiveGuardian } from './rpcEmulations/guardianRpc.ts';
+import { getServerInstant } from '../utils/timeUtils.ts';
+import { emulateDailyRewardsAction } from './rpcEmulations/dailyRpc.ts';
 import {
-  emulatePublishListing,
+  emulateAwardEventAutomated,
+  emulateClaimAward,
+  emulateDiscardAward
+} from './rpcEmulations/eventRpc.ts';
+import {
   emulateBuyListing,
   emulateCancelListing,
-  emulateClaimAsset
+  emulateClaimAsset,
+  emulatePublishListing
 } from './rpcEmulations/marketRpc.ts';
-// Import sub-modules for offline RPC emulations
 import {
-  emulateAddWarPoints,
-  emulateClaimGuardian,
   emulateGetPlayersPresence,
   emulateGetTradePartnerPokemon,
   emulateJoinPvpRoom,
@@ -25,16 +27,31 @@ import {
 import { emulateChangeUsername } from './rpcEmulations/profileRpc.ts';
 import {
   emulateAwardRankedSeasonAutomated,
-  emulateRecordPassiveBattleResult,
+  emulateGetFeaturedReplays,
   emulatePublishBattleReplay,
-  emulateGetFeaturedReplays
+  emulateRecordHallOfFame,
+  emulateRecordPassiveBattleResult,
+  emulateRecordRankedMatchElo
 } from './rpcEmulations/rankedRpc.ts';
-import { emulateSaveGameTrusted, emulateReportPassiveBattle } from './rpcEmulations/saveRpc.ts';
+import { emulateReportPassiveBattle, emulateSaveGameTrusted } from './rpcEmulations/saveRpc.ts';
 import {
-  emulateSendTradeOffer,
   emulateAcceptTrade,
-  emulateRejectTrade
+  emulateRejectTrade,
+  emulateSendTradeOffer
 } from './rpcEmulations/tradeRpc.ts';
+import {
+  emulateAddWarPoints,
+  emulateAssignWarDefender,
+  emulateChangePlayerFaction,
+  emulateClaimGuardian,
+  emulateClaimWeeklyWarRewards,
+  emulateGetOrCreateActiveGuardian,
+  emulatePickRandomWarDefender,
+  emulatePurchaseWarShopItem,
+  emulateRemoveWarDefender,
+  emulateResolveWarDefenderBattle,
+  emulateReturnExpiredWarDefenders
+} from './rpcEmulations/warRpc.ts';
 import { initSQLite, type SQLiteDatabase } from './sqliteEngine.ts';
 
 /**
@@ -71,7 +88,7 @@ export async function emulateOfflineRpc(
     // open-record: Dynamic RPC procedure dispatch table
     change_username: (db, p, ctx) => emulateChangeUsername(db, p, ctx),
     save_game_trusted: (db, p, ctx) => emulateSaveGameTrusted(db, p, ctx),
-    fn_report_passive_battle: (db, p) => emulateReportPassiveBattle(db, p),
+    fn_report_passive_battle: (db, p, ctx) => emulateReportPassiveBattle(db, p, ctx),
     publish_listing_v2: (db, p, ctx) => emulatePublishListing(db, p, ctx),
     buy_listing_v2: (db, p, ctx) => emulateBuyListing(db, p, ctx),
     cancel_listing_v2: (db, p, ctx) => emulateCancelListing(db, p, ctx),
@@ -80,9 +97,12 @@ export async function emulateOfflineRpc(
     accept_trade_v2: (db, p, ctx) => emulateAcceptTrade(db, p, ctx),
     reject_trade_v2: (db, p, ctx) => emulateRejectTrade(db, p, ctx),
     fn_award_event_automated: (db, p) => emulateAwardEventAutomated(db, p),
-    claim_award: (db, p) => emulateClaimAward(db, p),
+    claim_award: (db, p, ctx) => emulateClaimAward(db, p, ctx),
+    discard_award: (db, p, ctx) => emulateDiscardAward(db, p, ctx),
     fn_award_ranked_season_automated: (db, p) => emulateAwardRankedSeasonAutomated(db, p),
     record_passive_battle_result: (db, p, ctx) => emulateRecordPassiveBattleResult(db, p, ctx),
+    record_ranked_match_elo: (db, p, ctx) => emulateRecordRankedMatchElo(db, p, ctx),
+    record_hall_of_fame: (db, p, ctx) => emulateRecordHallOfFame(db, p, ctx),
     fn_publish_battle_replay: (db, p, ctx) => emulatePublishBattleReplay(db, p, ctx),
     fn_get_featured_replays: (db, p) => emulateGetFeaturedReplays(db, p),
     fn_get_trade_partner_pokemon: (db, p, ctx) => emulateGetTradePartnerPokemon(db, p, ctx),
@@ -91,9 +111,18 @@ export async function emulateOfflineRpc(
     fn_match_ranked_queue: (db, p, ctx) => emulateMatchRankedQueue(db, p, ctx),
     add_war_points: (db, p, ctx) => emulateAddWarPoints(db, p, ctx),
     claim_guardian: (db, p, ctx) => emulateClaimGuardian(db, p, ctx),
+    change_player_faction: (db, p, ctx) => emulateChangePlayerFaction(db, p, ctx),
+    claim_weekly_war_rewards: (db, p, ctx) => emulateClaimWeeklyWarRewards(db, p, ctx),
+    assign_war_defender: (db, p, ctx) => emulateAssignWarDefender(db, p, ctx),
+    remove_war_defender: (db, p, ctx) => emulateRemoveWarDefender(db, p, ctx),
+    return_expired_war_defenders: (db, p, ctx) => emulateReturnExpiredWarDefenders(db, p, ctx),
+    pick_random_war_defender: (db, p, ctx) => emulatePickRandomWarDefender(db, p, ctx),
+    resolve_war_defender_battle: (db, p, ctx) => emulateResolveWarDefenderBattle(db, p, ctx),
+    purchase_war_shop_item: (db, p, ctx) => emulatePurchaseWarShopItem(db, p, ctx),
+    daily_rewards_action: (db, p, ctx) => emulateDailyRewardsAction(db, p, ctx),
     reset_my_war_points_for_faction_change: (db, p, ctx) => emulateResetWarPoints(db, p, ctx),
-    get_or_create_active_guardian: (db, p) => emulateGetOrCreateActiveGuardian(db, p),
-    fn_get_server_time: async () => ({ data: Temporal.Now.instant().toString(), error: null })
+    get_or_create_active_guardian: (db) => emulateGetOrCreateActiveGuardian(db),
+    fn_get_server_time: async () => ({ data: getServerInstant().toString(), error: null })
   };
 
   const handler = RPC_DISPATCH_TABLE[name];

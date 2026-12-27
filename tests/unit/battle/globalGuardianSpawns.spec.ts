@@ -14,6 +14,7 @@ import {
   getGuardianData,
   msUntilNextGuardianWindow
 } from '@/logic/war/guardianEngine';
+import { useAuthStore } from '@/stores/auth';
 import { useGameStore } from '@/stores/game';
 import { useRadioStore } from '@/stores/radio';
 import { useWarStore } from '@/stores/war';
@@ -93,6 +94,7 @@ describe('War Store global guardian sync and Radio broadcast', () => {
     setActivePinia(createPinia());
     vi.useFakeTimers();
     vi.setSystemTime('2026-12-23T15:00:00Z');
+    useAuthStore().user = { id: 'test_user', user_metadata: { username: 'test_user' } };
   });
 
   it('broadcasts to Radio once per spawn_id and uses DB row returned by RPC', async () => {

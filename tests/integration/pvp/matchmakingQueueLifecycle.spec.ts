@@ -58,16 +58,18 @@ describe('Matchmaking Queue Lifecycle & Ranked Pairing Integration', () => {
               })
             })),
             select: vi.fn().mockReturnValue({
-              neq: vi.fn().mockReturnValue({
-                order: vi.fn().mockReturnValue({
-                  limit: vi.fn().mockImplementation(() => {
-                    const opponent = Object.values(rankedQueueEntries).find(
-                      (e) => e.user_id !== 'usr-player-alice'
-                    );
-                    return Promise.resolve({
-                      data: opponent ? [opponent] : [],
-                      error: null
-                    });
+              eq: vi.fn().mockReturnValue({
+                neq: vi.fn().mockReturnValue({
+                  order: vi.fn().mockReturnValue({
+                    limit: vi.fn().mockImplementation(() => {
+                      const opponent = Object.values(rankedQueueEntries).find(
+                        (e) => e.user_id !== 'usr-player-alice'
+                      );
+                      return Promise.resolve({
+                        data: opponent ? [opponent] : [],
+                        error: null
+                      });
+                    })
                   })
                 })
               })
@@ -99,6 +101,14 @@ describe('Matchmaking Queue Lifecycle & Ranked Pairing Integration', () => {
         }
 
         return {};
+      }),
+      rpc: vi.fn().mockImplementation((name: string, params: { p_opponent_id?: string }) => {
+        if (name === 'fn_match_ranked_queue' && params.p_opponent_id) {
+          delete rankedQueueEntries['usr-player-alice'];
+          delete rankedQueueEntries[params.p_opponent_id];
+          return Promise.resolve({ data: true, error: null });
+        }
+        return Promise.resolve({ data: null, error: null });
       }),
       channel: vi.fn().mockReturnValue({
         on: vi.fn().mockReturnThis(),

@@ -90,7 +90,7 @@ export interface BreedingCompatibility {
   reason: DisplayText;
   sharedGroups: DisplayText[];
   eggSpecies?: PokemonSpeciesId;
-  motherId?: DisplayText;
+  motherId?: PokemonSpeciesId;
 }
 
 export type StatSpread = Record<PokemonStatKey, number>;

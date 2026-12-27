@@ -66,6 +66,9 @@ describe('Tier 1: PL/pgSQL Variable Scope & Multi-Category Event Awarding', () =
         winner_name TEXT,
         winner_email TEXT,
         prize TEXT,
+        rank TEXT,
+        category_id TEXT,
+        category_name TEXT,
         awarded_at TEXT,
         claimed INTEGER DEFAULT 0,
         received_at TEXT

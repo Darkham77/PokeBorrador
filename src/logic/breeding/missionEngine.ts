@@ -14,6 +14,7 @@ import {
 import { requireNpcSpriteId, type NpcSpriteId } from '@/data/pokemon/npcSpriteCatalog';
 import type { PokemonSpeciesId } from '@/data/pokemon/pokedex';
 import { POKEMON_DB, isPokemonDbSpeciesId } from '@/data/pokemon/pokemonDB';
+import { DAYCARE_BERRY_POOLS_BY_TIER, POWER_ITEM_IDS } from '@/logic/breeding/breedingData';
 import { STAT_SHORT_NAMES_ES } from '@/logic/pokemon/statsMath';
 import { generateNpcName } from '@/logic/utils/npcNameGenerator';
 import { getSpritesForArchetype, type NpcArchetype } from '@/logic/utils/npcSpriteRouter';
@@ -32,12 +33,8 @@ export type { DaycareMission, MissionRequirement, MissionReward };
 const TRAINER_LEVEL_APPRENTICE_THRESHOLD = 10;
 const TRAINER_LEVEL_VETERAN_THRESHOLD = 25;
 const TRAINER_LEVEL_MASTER_THRESHOLD = 40;
-const TRAINER_LEVEL_MID_THRESHOLD = 20;
 const TRAINER_LEVEL_IV31_UNLOCK_THRESHOLD = 15;
 const MAX_PERFECT_IV_VAL = 31;
-const REWARD_QTY_MASTER = 4;
-const REWARD_QTY_MID = 3;
-const REWARD_QTY_BASE = 2;
 const MISSION_LEVEL_VARIANCE_RANGE = 16;
 const MISSION_BASE_TOTAL_IV_REQUIREMENT = 90;
 const MISSION_TOTAL_IV_RANDOM_SPAN = 21;
@@ -234,19 +231,12 @@ const MISSION_DIALOGUES_BASE: Partial<Record<NpcArchetype, string[]>> = {
   ]
 };
 
+const MISSION_BERRY_REWARD_CHANCE = 0.45 as const;
+
 interface RewardCandidate {
   readonly id: ItemId;
   readonly qty: number;
 }
-
-const POWER_ITEM_IDS: readonly ItemId[] = [
-  'powerweight',
-  'powerbracer',
-  'powerbelt',
-  'powerlens',
-  'powerband',
-  'poweranklet'
-];
 
 function resolveMissionTarget(trainerLevel: number): PokemonSpeciesId {
   let possibleTargets: PokemonSpeciesId[] = [...(POOLS['novice'] || [])];
@@ -299,31 +289,35 @@ function generateMissionRequirement(trainerLevel: number): {
   return { requirement, reqText };
 }
 
-function generateMissionReward(trainerLevel: number): MissionReward {
-  const rewardQty =
-    trainerLevel >= TRAINER_LEVEL_MASTER_THRESHOLD
-      ? REWARD_QTY_MASTER
-      : trainerLevel >= TRAINER_LEVEL_MID_THRESHOLD
-        ? REWARD_QTY_MID
-        : REWARD_QTY_BASE;
+export function generateMissionReward(
+  trainerLevel: number,
+  rand: () => number = Math.random
+): MissionReward {
+  const defaultCandidate: RewardCandidate = { id: 'everstone', qty: 1 };
+  let activeCandidates: RewardCandidate[];
 
-  const baseRewards: readonly RewardCandidate[] = [
-    { id: 'berrybronze', qty: rewardQty + 1 },
-    { id: 'berrysilver', qty: rewardQty },
-    { id: 'berrygold', qty: Math.max(1, rewardQty - 2) },
-    { id: 'everstone', qty: 1 }
-  ];
-
-  const activeCandidates: RewardCandidate[] = [...baseRewards];
-  if (trainerLevel >= TRAINER_LEVEL_IV31_UNLOCK_THRESHOLD) {
-    for (const powerId of POWER_ITEM_IDS) {
-      activeCandidates.push({ id: powerId, qty: 1 });
+  if (rand() < MISSION_BERRY_REWARD_CHANCE) {
+    // Exclusive daycare berry pools scaled by trainer level
+    let berryPool: readonly ItemId[];
+    if (trainerLevel >= TRAINER_LEVEL_VETERAN_THRESHOLD) {
+      berryPool = DAYCARE_BERRY_POOLS_BY_TIER.veteran;
+    } else if (trainerLevel >= TRAINER_LEVEL_APPRENTICE_THRESHOLD) {
+      berryPool = DAYCARE_BERRY_POOLS_BY_TIER.apprentice;
+    } else {
+      berryPool = DAYCARE_BERRY_POOLS_BY_TIER.novice;
+    }
+    activeCandidates = berryPool.map((id) => ({ id, qty: 1 }));
+  } else {
+    activeCandidates = [defaultCandidate];
+    if (trainerLevel >= TRAINER_LEVEL_IV31_UNLOCK_THRESHOLD) {
+      for (const powerId of POWER_ITEM_IDS) {
+        activeCandidates.push({ id: powerId, qty: 1 });
+      }
     }
   }
 
-  const defaultCandidate: RewardCandidate = { id: 'berrybronze', qty: rewardQty + 1 };
   const chosenReward =
-    activeCandidates[Math.floor(Math.random() * activeCandidates.length)] ??
+    activeCandidates[Math.floor(rand() * activeCandidates.length)] ??
     activeCandidates[0] ??
     defaultCandidate;
   const itemDef = getItemById(chosenReward.id);

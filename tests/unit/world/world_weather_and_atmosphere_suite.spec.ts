@@ -193,7 +193,7 @@ describe('World Weather & Atmosphere Domain Suite', () => {
       }
     });
 
-    it('debe forzar el encuentro con el Rival si el flag __VITE_DEBUG__.forceRival está activo', () => {
+    it('debe forzar el encuentro con el Rival si el flag __VITE_DEBUG__.forceRival está activo', async () => {
       if (typeof window !== 'undefined') {
         (window as unknown as Record<string, unknown>).__VITE_DEBUG__ = { forceRival: true };
       } else {
@@ -202,7 +202,7 @@ describe('World Weather & Atmosphere Domain Suite', () => {
         };
       }
 
-      const res = checkSpecialEncounters('route1', { faction: null }, {}, []);
+      const res = await checkSpecialEncounters('route1', { faction: null }, {}, []);
       expect(res).toEqual({ type: 'rival' });
 
       if (typeof window === 'undefined') {

@@ -98,7 +98,7 @@ const PICKUP_LOOT_TABLES: {
   {
     minLevel: PICKUP_BRACKET_FIFTH_MIN_LEVEL,
     maxLevel: 100,
-    pool: ['fullrestore', 'revivemax', 'nugget', 'rarecandy', 'leftovers', 'destinyknot']
+    pool: ['fullrestore', 'revivemax', 'nugget', 'rarecandy', 'leftovers', 'bottlecap']
   }
 ];
 

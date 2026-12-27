@@ -575,6 +575,8 @@ describe('System Infrastructure, Database & Schemas Suite', () => {
           rankedMaxElo: 1000,
           passiveTeamActive: false,
           daycare_mission_refreshes: 3,
+          equippedLandMount: 'walk',
+          equippedFishingRod: null,
           boxCount: 4,
           classLevel: 1,
           classXP: 0,

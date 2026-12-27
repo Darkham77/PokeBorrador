@@ -5,7 +5,6 @@ import { onMounted, computed } from 'vue';
 import AdventureDirectionPad from '@/components/adventure/AdventureDirectionPad.vue';
 import AdventureEventModal from '@/components/adventure/AdventureEventModal.vue';
 import AdventureManualSidebar from '@/components/adventure/AdventureManualSidebar.vue';
-import PreTravelModal from '@/components/adventure/PreTravelModal.vue';
 import PVIcon from '@/components/common/PVIcon.vue';
 import PVTooltip from '@/components/common/PVTooltip.vue';
 import MapCard from '@/components/map/MapCard.vue';
@@ -34,8 +33,6 @@ const {
   destinationMap,
   isBikeActive,
   activeHMs,
-  showPreTravelModal,
-  selectedTravelItems,
   isTraveling,
   travelProgress,
   travelLog,
@@ -69,9 +66,6 @@ const {
   currentMapId,
   adjacentConnections,
   startManualTravel,
-  cancelPreTravel,
-  confirmPreTravel,
-  filteredBuffItems,
   pathSet,
   toggleHM,
   resolveEvent,
@@ -82,7 +76,6 @@ const {
   resumeTravelAfterEvent,
   cancelTravel,
   moLabels,
-  toggleTravelItem,
   activeTeamPassives,
   availableActiveMoves,
   useActiveRouteMove,
@@ -428,18 +421,6 @@ function getNodeClass(nodeId: AdventureNodeId): {
       :active-h-ms="activeHMs"
       @resolve="resolveEvent"
       @resume="resumeTravelAfterEvent"
-    />
-
-    <!-- Pre-Travel Modal -->
-    <PreTravelModal
-      :show="showPreTravelModal"
-      :has-bicycle="hasBicycle"
-      :filtered-buff-items="filteredBuffItems"
-      :selected-travel-items="selectedTravelItems"
-      :inventory="gameStore.state.inventory || {}"
-      @toggle-item="toggleTravelItem"
-      @confirm="confirmPreTravel"
-      @cancel="cancelPreTravel"
     />
 
     <!-- Minigame Modals -->

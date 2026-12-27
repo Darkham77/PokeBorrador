@@ -143,24 +143,6 @@ interface ToolTierConfig {
   desc: string;
 }
 
-const FISHING_ROD_CONFIGS: Record<GatheringToolTier, ToolTierConfig> = {
-  standard: {
-    name: 'Caña de pescar', // spanish-ok: UI Spanish text localization label
-    itemId: 'fishingrod',
-    desc: `Sube mucho la pesca por ${BUFF_DURATION_MIN} min. Ver % exacto en el mapa.`
-  },
-  good: {
-    name: 'Caña Buena', // spanish-ok: UI Spanish text localization label
-    itemId: 'fishingrodgood',
-    desc: 'Sube la pesca y bonifica a los Pokémon raros (+500 pts).'
-  },
-  super: {
-    name: 'Supercaña', // spanish-ok: UI Spanish text localization label
-    itemId: 'fishingrodsuper',
-    desc: 'Sube la pesca y bonifica a los Pokémon raros (+1000 pts). Aumenta chance de Shiny x1.5.'
-  }
-};
-
 const PICKAXE_CONFIGS: Record<GatheringToolTier, ToolTierConfig> = {
   standard: {
     name: 'Pico de excavación', // spanish-ok: UI Spanish text localization label
@@ -303,12 +285,6 @@ export function buildActivePlayerItemBuffs(s: GameState): ActiveBuffItem[] {
       desc: 'Aleja Pokémon salvajes de nivel inferior al tuyo.',
       icon: getAssetUrl(ASSET_TYPES.ITEM, 'repel')
     });
-  }
-
-  if (s.fishingRodSecs > 0) {
-    list.push(
-      buildToolBuff('fishing-rod', s.fishingRodSecs, s.fishingRodType, '🎣', FISHING_ROD_CONFIGS)
-    );
   }
 
   if (s.pickaxeSecs > 0) {

@@ -36,7 +36,8 @@ function buildSearchEncounterOptions(
     eventFishingBonus: resolveMultiplier(globalMultipliers?.fishing, 'fishing'),
     eventRivalBonus: resolveMultiplier(globalMultipliers?.rival, 'rival'),
     weather: resolveCurrentWeather(),
-    cycle: requireDayPhase(getDayCycle())
+    cycle: requireDayPhase(getDayCycle()),
+    getSpeciesBonus: (id) => eventStore.getSpeciesBonuses(id)?.rate ?? 1
   };
 }
 
@@ -65,7 +66,9 @@ async function tryGenerateCazabichosEncounter(
   const maxLv = currentMapData?.lv?.[1] ?? minLv;
   const level = Math.floor(Math.random() * (maxLv - minLv + 1)) + minLv;
   const chosenBug = BUG_ATTRACT_SPECIES[Math.floor(Math.random() * BUG_ATTRACT_SPECIES.length)]!;
-  const generatedBug = makePokemon(chosenBug, level);
+  const generatedBug = makePokemon(chosenBug, level, {
+    shinyMultiplier: resolveMultiplier(useEventStore().globalMultipliers?.shiny, 'shiny')
+  });
   if (generatedBug) {
     ctx.uiStore.notify(`¡Aroma Atractivo atrajo a un ${generatedBug.name} salvaje!`, '🐝');
     return { type: 'wild', pokemon: generatedBug };

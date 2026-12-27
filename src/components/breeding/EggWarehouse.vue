@@ -2,16 +2,21 @@
 /**
  * EggWarehouse.vue
  */
-const CRIADOR_CLASS_MIN_LEVEL = 20;
-const MAX_INVENTORY_EGGS_LIMIT = 6;
-const MAX_WAREHOUSE_EGGS_CAPACITY = 30;
 import { gsap } from 'gsap';
 import { ref, computed, watch, onUnmounted } from 'vue';
 
 import { requirePokemonSpeciesId } from '@/data/pokemon/pokedex';
 import { POKEMON_DB } from '@/data/pokemon/pokemonDB';
+import {
+  EGG_SCANNER_MIN_CLASS_LEVEL,
+  EGG_WAREHOUSE_MAX_CAPACITY,
+  MAX_CARRIED_EGGS
+} from '@/logic/constants/gameplay';
 import { getAssetUrl, ASSET_TYPES } from '@/logic/services/assetService';
+import { formatCurrency } from '@/logic/utils/formatters';
+import { getGMT3Date } from '@/logic/utils/timeUtils';
 import { useBreedingStore } from '@/stores/breeding';
+import { isSameGameDay } from '@/stores/breeding/breedingStoreHelpers';
 import { useGameStore } from '@/stores/game';
 import { useUIStore } from '@/stores/ui';
 import type { DaycareEgg } from '@/types/breeding/breeding';
@@ -24,7 +29,7 @@ const gameStore = useGameStore();
 
 const isCriador = computed(() => gameStore.state.playerClass === 'criador');
 const isLevelAdequate = computed(
-  () => (gameStore.state.classLevel || 1) >= CRIADOR_CLASS_MIN_LEVEL
+  () => (gameStore.state.classLevel || 1) >= EGG_SCANNER_MIN_CLASS_LEVEL
 );
 
 const getPokemonName = (id: string): string => {
@@ -47,15 +52,14 @@ const checkCooldown = (): void => {
     return;
   }
 
-  const todayStr = Temporal.Now.instant().toString().split('T')[0] || '';
-  if (!lastScan.startsWith(todayStr)) {
+  const todayStr = getGMT3Date().toPlainDate().toString();
+  if (!isSameGameDay(lastScan, todayStr)) {
     cooldownText.value = '';
     return;
   }
 
-  // Last scan was today, so we wait until midnight of the local day (or tomorrow morning)
-  // Let's compute the remaining time until tomorrow starts
-  const now = Temporal.Now.zonedDateTimeISO();
+  // Last scan was today, so we wait until midnight of the game timezone
+  const now = getGMT3Date();
   const tomorrow = now.add({ days: 1 }).with({ hour: 0, minute: 0, second: 0, millisecond: 0 });
   const duration = now.until(tomorrow);
 
@@ -94,19 +98,21 @@ onUnmounted(() => {
 const handleClaim = (egg: DaycareEgg): void => {
   // Early slot guard — show toast immediately without opening any dialog
   const regularEggs = (gameStore.state.eggs || []).filter((e) => !e.isNpc);
-  if (regularEggs.length >= MAX_INVENTORY_EGGS_LIMIT) {
-    uiStore.notify('Tu incubadora está llena. Puedes llevar un máximo de 6 huevos.', '🥚');
+  if (regularEggs.length >= MAX_CARRIED_EGGS) {
+    uiStore.notify(
+      `Tu incubadora está llena. Puedes llevar un máximo de ${MAX_CARRIED_EGGS} huevos.`,
+      '🥚'
+    );
     return;
   }
 
-  const cost = (egg.inherited_ivs?._cost as number) || 0;
+  const cost = egg.cost;
   const isScanned = !!egg.inherited_ivs?._scanned;
   const displayName = isScanned ? `huevo de ${getPokemonName(egg.species)}` : 'Huevo Pokémon';
 
   const lastScan = gameStore.state.classData?.lastEggScanDate;
-  const todayStr = Temporal.Now.instant().toString().split('T')[0] || '';
-  const canScan =
-    isCriador.value && isLevelAdequate.value && (!lastScan || !lastScan.startsWith(todayStr));
+  const todayStr = getGMT3Date().toPlainDate().toString();
+  const canScan = isCriador.value && isLevelAdequate.value && !isSameGameDay(lastScan, todayStr);
 
   if (canScan && !isScanned) {
     uiStore.openConfirm({
@@ -120,7 +126,7 @@ const handleClaim = (egg: DaycareEgg): void => {
       onCancel: () => {
         uiStore.openConfirm({
           title: 'RECOGER HUEVO',
-          message: `¿Quieres recoger este Huevo Pokémon por ₽${cost.toLocaleString()}?`,
+          message: `¿Quieres recoger este Huevo Pokémon por ₽${formatCurrency(cost)}?`,
           onConfirm: () => {
             breedingStore.claimEgg(egg.id);
           }
@@ -132,7 +138,7 @@ const handleClaim = (egg: DaycareEgg): void => {
 
   uiStore.openConfirm({
     title: 'RECOGER HUEVO',
-    message: `¿Quieres recoger este ${displayName} por ₽${cost.toLocaleString()}?`,
+    message: `¿Quieres recoger este ${displayName} por ₽${formatCurrency(cost)}?`,
     onConfirm: () => {
       breedingStore.claimEgg(egg.id);
     }
@@ -165,7 +171,7 @@ const handleDeleteEgg = (egg: DaycareEgg): void => {
         </div>
       </div>
       <div class="count-badge" :class="{ empty: breedingStore.warehouseEggs.length === 0 }">
-        {{ breedingStore.warehouseEggs.length }} / {{ MAX_WAREHOUSE_EGGS_CAPACITY }}
+        {{ breedingStore.warehouseEggs.length }} / {{ EGG_WAREHOUSE_MAX_CAPACITY }}
       </div>
     </header>
 
@@ -179,7 +185,7 @@ const handleDeleteEgg = (egg: DaycareEgg): void => {
           height="32"
         />
       </div>
-      <p>El almacén está vacío. ¡Put a criar a tus Pokémon!</p>
+      <p>El almacén está vacío. ¡Pon a criar a tus Pokémon!</p>
     </div>
 
     <div v-else class="egg-grid">

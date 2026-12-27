@@ -16,7 +16,7 @@ function checkEscapePreconditions(active: ActiveBattleRef | null): string | null
   if (active.isGym) {
     return '¡No puedes huir de un combate de gimnasio!';
   }
-  if (active.isTrainer) {
+  if (active.isTrainer && !active.isWarDefender) {
     return '¡No puedes huir de un combate de entrenador!';
   }
   if (active.player?.volatileCounters?.['partiallytrapped']) {

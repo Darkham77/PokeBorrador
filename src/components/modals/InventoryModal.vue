@@ -8,12 +8,12 @@ import PVIcon from '@/components/common/PVIcon.vue';
 import UnifiedSidebar from '@/components/common/UnifiedSidebar.vue';
 import { useGridTransitions } from '@/composables/ui/useGridTransitions';
 import { getItemById } from '@/data/inventory/items';
+import { isEquippableHeldItem } from '@/logic/items/helpers/itemTargetValidator';
 import { isGlobalItem } from '@/logic/providers/itemProvider';
 import { useBattleStore } from '@/stores/battle/battle';
 import { useGameStore } from '@/stores/game';
 import { useInventoryStore } from '@/stores/inventory/inventory';
 import {
-  isEquippableHeldItem,
   mapInventoryToItems,
   type Item as InventoryListItem
 } from '@/stores/inventory/inventoryHelpers';

@@ -183,20 +183,26 @@ export abstract class BaseEventSimulation extends BaseE2ESimulation {
       await this.queryTestDb('UPDATE events_config SET last_awarded_at = NULL WHERE id = ?', [
         eventId
       ]);
+      await this.queryTestDb('SELECT public.fn_award_event_automated(?)', [eventId]);
     }
-    await this.page.evaluate(async (id) => {
-      const { useGameStore } = await import('../../../src/stores/game.ts');
-      const gameStore = useGameStore();
-      if (!gameStore.db) throw new Error('[BaseEventSimulation] Game database is not ready');
-      await gameStore.db.rpc('fn_award_event_automated', { target_event_id: id });
-      const isOffline = localStorage.getItem('pokevicio_session_mode') === 'offline';
-      if (isOffline) {
-        const { persistSQLite } = await import('../../../src/logic/db/sqliteEngine.ts');
-        await persistSQLite();
-      }
-      const { useEventStore } = await import('../../../src/stores/events.ts');
-      await useEventStore().fetchEvents(true);
-    }, eventId);
+    await this.page.evaluate(
+      async ({ id, alreadyAwardedOnServer }) => {
+        if (!alreadyAwardedOnServer) {
+          const { useGameStore } = await import('../../../src/stores/game.ts');
+          const gameStore = useGameStore();
+          if (!gameStore.db) throw new Error('[BaseEventSimulation] Game database is not ready');
+          await gameStore.db.rpc('fn_award_event_automated', { target_event_id: id });
+          const isOffline = localStorage.getItem('pokevicio_session_mode') === 'offline';
+          if (isOffline) {
+            const { persistSQLite } = await import('../../../src/logic/db/sqliteEngine.ts');
+            await persistSQLite();
+          }
+        }
+        const { useEventStore } = await import('../../../src/stores/events.ts');
+        await useEventStore().fetchEvents(true);
+      },
+      { id: eventId, alreadyAwardedOnServer: this.driver === 'postgres' }
+    );
   }
 
   /**

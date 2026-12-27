@@ -1,5 +1,9 @@
 import { getItemById, requireItemId, isItemId, type ItemId } from '@/data/inventory/items';
+import { isProtectedKeyItem } from '@/logic/adventure/kantoQuestEngine';
+import { isDaycareBerryId } from '@/logic/breeding/breedingData.ts';
+import { isEquippableHeldItem } from '@/logic/items/helpers/itemTargetValidator.ts';
 import { itemEffects as ITEM_EFFECTS, getDynamicItemEffect } from '@/logic/items/itemEffects';
+import { canRestorePokemonVigor } from '@/logic/pokemon/pokemonVigorHelper.ts';
 import { isGlobalItem } from '@/logic/providers/itemProvider.ts';
 import { type useGameStore } from '@/stores/game.ts';
 import type {
@@ -42,9 +46,10 @@ export function isItemUsableOn(itemId: ItemId, pokemon: Pokemon): boolean {
 
   if (pokemon.inDaycare) {
     if (!item) return false;
-    const isVigorRestorer = item.id === 'vigorrestorer' || item.id === 'vigorcandy';
-    const isBreedingHeld = item.cat === 'breeding_held';
-    return !!(isVigorRestorer || isBreedingHeld);
+    if (item.id === 'vigorrestorer' || item.id === 'vigorcandy') {
+      return canRestorePokemonVigor(pokemon);
+    }
+    return item.cat === 'breeding_held' && isEquippableHeldItem(item);
   }
 
   if (item && isEquippableHeldItem(item)) return true;
@@ -59,13 +64,6 @@ export function isItemUsableOn(itemId: ItemId, pokemon: Pokemon): boolean {
 
   const dynamicRes = getDynamicItemEffect(itemId, p);
   return Boolean(dynamicRes && dynamicRes.success);
-}
-
-export function isEquippableHeldItem(item: Pick<ItemData, 'cat' | 'id'>): boolean {
-  return (
-    item.cat === 'combat_held' ||
-    (item.cat === 'breeding_held' && item.id !== 'vigorrestorer' && !item.id.includes('berry'))
-  );
 }
 
 export function consumeItem(gameStore: ReturnType<typeof useGameStore>, itemId: ItemId): void {
@@ -232,7 +230,7 @@ function isValuableItemId(value: ItemId): value is ValuableItemId {
 }
 
 export function isItemUsableOutsideCombat(
-  item: Pick<Item, 'id' | 'cat' | 'kind'> | null | undefined
+  item: Pick<ItemData, 'id' | 'cat' | 'kind'> | null | undefined
 ): boolean {
   if (!item) return false;
   const cat = item.cat;
@@ -240,6 +238,8 @@ export function isItemUsableOutsideCombat(
   const kind = item.kind;
 
   if (isValuableItemId(id)) return false;
+  if (isProtectedKeyItem(id)) return false;
+  if (isDaycareBerryId(id)) return false;
   if (cat === 'pokeballs') return false;
   if (id && id.startsWith('tm')) return true;
   if (kind === 'usable') return true;

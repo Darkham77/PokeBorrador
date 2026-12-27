@@ -110,6 +110,7 @@ export const URBAN_BUILDING_TYPES = [
   'bike_shop',
   'daycare',
   'fan_club',
+  'fishing_house',
   'tower',
   'pokemon_league',
   'checkpoint_gate',

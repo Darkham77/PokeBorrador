@@ -14,7 +14,8 @@ import { it, expect } from 'vite-plus/test';
 import {
   createSignedJwt,
   POSTGREST_URL,
-  SUPABASE_TEST_ANON_KEY
+  SUPABASE_TEST_ANON_KEY,
+  SUPABASE_TEST_SERVICE_KEY
 } from '../../../scripts/testing/postgres_test_container.ts';
 import { describeWithDatabase } from '../../dbTestHelper.ts';
 
@@ -204,10 +205,23 @@ describeWithDatabase('Magikarp Contest Awarding Parity', (engine) => {
         );
       `;
 
-      // 3. Trigger awarding RPC via client
+      // 3. Verify non-admin authenticated user is blocked from closing events, then trigger via service_role
       await sql`UPDATE public.events_config SET last_awarded_at = NULL WHERE id = 'torneo_pesca'`;
 
-      const rpcRes = await client.rpc('fn_award_event_automated', {
+      const deniedRpc = await client.rpc('fn_award_event_automated', {
+        target_event_id: 'torneo_pesca'
+      });
+      expect(deniedRpc.error?.code).toBe('42501');
+
+      const serviceClient = createClient(POSTGREST_URL, SUPABASE_TEST_SERVICE_KEY, {
+        auth: { persistSession: false },
+        global: {
+          headers: {
+            Authorization: `Bearer ${SUPABASE_TEST_SERVICE_KEY}`
+          }
+        }
+      });
+      const rpcRes = await serviceClient.rpc('fn_award_event_automated', {
         target_event_id: 'torneo_pesca'
       });
       expect(rpcRes.error).toBeNull();

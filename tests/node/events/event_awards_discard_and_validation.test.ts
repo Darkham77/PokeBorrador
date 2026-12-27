@@ -203,23 +203,14 @@ describe('Event Awards Validation and Discard System', () => {
   });
 
   describe('discardAward (Action)', () => {
-    let mockDeleteFn: ReturnType<typeof vi.fn>;
-    let mockEqFn: ReturnType<typeof vi.fn>;
+    let mockRpcFn: ReturnType<typeof vi.fn>;
     let ctx: EventAwardsContext;
 
     beforeEach(() => {
-      mockEqFn = vi.fn().mockResolvedValue({ data: true, error: null });
-      mockDeleteFn = vi.fn().mockReturnValue({ eq: mockEqFn });
+      mockRpcFn = vi.fn().mockResolvedValue({ data: { ok: true, success: true }, error: null });
 
       const mockDb = {
-        from: vi.fn((table: string) => {
-          if (table === 'awards') {
-            return {
-              delete: mockDeleteFn
-            };
-          }
-          return {};
-        })
+        rpc: mockRpcFn
       };
 
       const pendingAwards = ref<PendingAward[]>([
@@ -276,8 +267,7 @@ describe('Event Awards Validation and Discard System', () => {
       const result = await discardAward(ctx, 'award-to-discard');
 
       expect(result).toBe(true);
-      expect(mockDeleteFn).toHaveBeenCalled();
-      expect(mockEqFn).toHaveBeenCalledWith('id', 'award-to-discard');
+      expect(mockRpcFn).toHaveBeenCalledWith('discard_award', { p_award_id: 'award-to-discard' });
       expect(ctx.pendingAwards.value.map((a) => a.id)).toEqual(['award-keep']);
       expect(ctx.pastEvents.value[0]?.myAward).toBeNull();
       expect(ctx.pastEvents.value[0]?.hasUnclaimedAward).toBe(false);

@@ -100,16 +100,23 @@ describe('Fishing & Event Experience Mathematics', () => {
       },
       lv: [10, 20],
       fishing: {
-        pool: [requirePokemonSpeciesId('magikarp'), requirePokemonSpeciesId('poliwag')],
-        rates: [70, 30],
-        lv: [10, 20]
+        old: { pool: [requirePokemonSpeciesId('magikarp')], rates: [100], lv: [5, 5] },
+        good: {
+          pool: [requirePokemonSpeciesId('magikarp'), requirePokemonSpeciesId('poliwag')],
+          rates: [70, 30],
+          lv: [10, 20]
+        },
+        super: {
+          pool: [requirePokemonSpeciesId('poliwag'), requirePokemonSpeciesId('poliwhirl')],
+          rates: [60, 40],
+          lv: [25, 35]
+        }
       }
     };
 
     const mockState: EncounterState = {
       faction: null,
-      fishingRodType: 'standard',
-      fishingRodSecs: 0
+      equippedFishingRod: null
     };
 
     // 1. Without event (bonus = 1)

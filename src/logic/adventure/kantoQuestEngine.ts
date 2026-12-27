@@ -3,6 +3,7 @@ import {
   type KantoConsumableDrinkId,
   type KantoQuestDefinition
 } from '@/data/world/kantoQuests';
+import { FISHING_ROD_ITEM_IDS } from '@/logic/adventure/fishingRodHelpers';
 import { ADVENTURE_HM_TO_ITEM_ID, HM_ITEM_IDS, type HmItemId } from '@/logic/items/helpers/hmItems';
 import {
   ADVENTURE_HM_IDS,
@@ -24,9 +25,7 @@ const PROTECTED_ITEM_IDS: ReadonlySet<string> = new Set([
   ...ADVENTURE_HM_IDS,
   ...HM_ITEM_IDS,
   'bicycle',
-  'fishingrod',
-  'fishingrodgood',
-  'fishingrodsuper'
+  ...FISHING_ROD_ITEM_IDS
 ]);
 
 const CATEGORY_PRIORITY: Readonly<Record<QuestCategoryId, number>> = Object.freeze({
@@ -435,7 +434,7 @@ export interface QuestCompletionOutcome {
   readonly grantedKeyItems: readonly KantoKeyItemId[];
   readonly grantedStoryFlags: readonly KantoStoryFlagId[];
   readonly grantedInventoryItems: ReadonlyArray<{
-    readonly itemId: 'bicycle' | 'fishingrod';
+    readonly itemId: 'bicycle';
     readonly qty: number;
   }>;
 }

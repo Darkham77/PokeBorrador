@@ -34,6 +34,15 @@ import {
   kantoBattleSurface
 } from '@/logic/adventure/croquisDebugBridge';
 import {
+  FISHING_ROD_META,
+  getFishingRodTierForKeyItem,
+  getOwnedFishingRods,
+  hasOwnedBicycleForState,
+  resolveActiveFishingRod,
+  resolveLandMountForState,
+  resolveRodAfterUnlock
+} from '@/logic/adventure/fishingRodHelpers';
+import {
   getFallbackSafeNodeForGauntlet,
   getGauntletIdForBuilding,
   getGauntletIdForNode,
@@ -68,7 +77,8 @@ import {
   DEFAULT_ADVENTURE_NODE_ID,
   EMPTY_KANTO_PROGRESS,
   type AdventureNodeId,
-  type KantoQuestId
+  type KantoQuestId,
+  type LandMountId
 } from '@/types/world/adventure';
 
 import {
@@ -122,22 +132,22 @@ export function useCroquisProductionAdapter(): CroquisProductionAdapter {
 
   const kantoProgress = computed(() => gameStore.state.kantoProgress);
 
-  const hasOwnedRod = computed<boolean>(() => {
-    const inv = gameStore.state.inventory;
-    if (
-      inv &&
-      ((inv.fishingrod ?? 0) > 0 || (inv.fishingrodgood ?? 0) > 0 || (inv.fishingrodsuper ?? 0) > 0)
-    ) {
-      return true;
-    }
-    return Boolean(kantoProgress.value?.keyItems.includes('fishing_rod'));
-  });
+  const hasOwnedRod = computed<boolean>(() => getOwnedFishingRods(kantoProgress.value).length > 0);
 
-  const hasOwnedBicycle = computed<boolean>(() => {
-    const inv = gameStore.state.inventory;
-    if (inv && (inv.bicycle ?? 0) > 0) return true;
-    return Boolean(kantoProgress.value?.hms.includes('bicycle'));
-  });
+  const activeFishingRod = computed(() =>
+    resolveActiveFishingRod(gameStore.state.equippedFishingRod, kantoProgress.value)
+  );
+
+  const hasOwnedBicycle = computed<boolean>(() => hasOwnedBicycleForState(gameStore.state));
+
+  const preferredLandMount = computed<LandMountId>(() => resolveLandMountForState(gameStore.state));
+
+  function setPreferredLandMount(mount: LandMountId): void {
+    const next: LandMountId = mount === 'bike' && hasOwnedBicycle.value ? 'bike' : 'walk';
+    if (gameStore.state.equippedLandMount === next) return;
+    gameStore.state.equippedLandMount = next;
+    gameStore.scheduleSave();
+  }
 
   const teamHasFlyMove = computed<boolean>(() =>
     (gameStore.state.team ?? []).some((mon) => Boolean(mon?.moves?.some((mv) => mv?.id === 'fly')))
@@ -179,6 +189,7 @@ export function useCroquisProductionAdapter(): CroquisProductionAdapter {
     if (savedFlags.has('pokemon_tower_cleared')) next.add('torre_pokemon_libre');
     if (savedFlags.has('saffron_guard_drink')) next.add('guardia_azafran_agua');
     if (savedFlags.has('league_unlocked')) next.add('liga_desbloqueada');
+    if (gameStore.state.hasChampionTitle) next.add('campeon_kanto');
     const clearedStatic = new Set(kantoProgress.value?.clearedStaticEncounters ?? []);
     for (const id of clearedStatic) {
       const def = STATIC_OVERWORLD_ENCOUNTERS[id];
@@ -553,20 +564,32 @@ export function useCroquisProductionAdapter(): CroquisProductionAdapter {
         uiStore.notify('Esta zona no tiene encuentros de pesca configurados.', '🎣');
         return;
       }
+      if (!hasOwnedRod.value || !activeFishingRod.value) {
+        uiStore.notify(
+          `Necesitás la ${FISHING_ROD_META.old.label} (${FISHING_ROD_META.old.obtainHint}) para pescar.`,
+          '🎣'
+        );
+        return;
+      }
       if (modalStore.isOpen('Fishing')) return;
 
       kantoBattleContext.value = 'fishing';
       kantoBattleSurface.value = 'fishing';
       void (async () => {
-        const encounter = await generateEncounter(routeId, gameStore.state, {
-          activeEvents: eventStore.activeEvents,
-          dominanceData: mapStore.mapWinners,
-          shinyMultiplier: eventStore.globalMultipliers?.shiny || 1,
-          surface: 'fishing',
-          weather: mapStore.currentWeather,
-          cycle: mapStore.currentCycle,
-          eventFishingBonus: eventStore.globalMultipliers?.fishing || 1
-        });
+        const encounter = await generateEncounter(
+          routeId,
+          { ...gameStore.state, equippedFishingRod: activeFishingRod.value },
+          {
+            activeEvents: eventStore.activeEvents,
+            dominanceData: mapStore.mapWinners,
+            surface: 'fishing',
+            weather: mapStore.currentWeather,
+            cycle: mapStore.currentCycle,
+            forceEncounter: true,
+            eventFishingBonus: eventStore.globalMultipliers?.fishing || 1,
+            getSpeciesBonus: (id) => eventStore.getSpeciesBonuses(id)?.rate ?? 1
+          }
+        );
         if (!encounter?.pokemon) return;
 
         const targetPokemon = encounter.pokemon;
@@ -589,7 +612,7 @@ export function useCroquisProductionAdapter(): CroquisProductionAdapter {
             await battleStore._startBattle(targetPokemon, {
               locationId: routeId,
               wasSearching: false,
-              minigame: null
+              minigame: 'fishing'
             });
           },
           onFail: () => {
@@ -651,6 +674,16 @@ export function useCroquisProductionAdapter(): CroquisProductionAdapter {
 
     gameStore.state.kantoProgress = outcome.nextProgress;
     gameStore.state.money = outcome.nextMoney;
+
+    for (const keyItem of outcome.grantedKeyItems) {
+      const unlockedTier = getFishingRodTierForKeyItem(keyItem);
+      if (unlockedTier) {
+        gameStore.state.equippedFishingRod = resolveRodAfterUnlock(
+          gameStore.state.equippedFishingRod,
+          unlockedTier
+        );
+      }
+    }
 
     if (outcome.consumedDrinkId && gameStore.state.inventory) {
       const d = outcome.consumedDrinkId;
@@ -801,6 +834,9 @@ export function useCroquisProductionAdapter(): CroquisProductionAdapter {
     keyItems,
     storyFlags,
     isDebugFlyEnabled,
+    preferredLandMount,
+    activeFishingRod,
+    setPreferredLandMount,
     setInventoryFlag,
     setAllInventoryFlags,
     setCompanion,

@@ -4,19 +4,11 @@ import { NATURES } from '@/data/battle/natures';
 import { requireItemId, type ItemId } from '@/data/inventory/items';
 import type { PokemonSpeciesId } from '@/data/pokemon/pokedex';
 import { POKEMON_DB } from '@/data/pokemon/pokemonDB';
+import { rollStandardAbilitySlot } from '@/logic/breeding/breedingInheritance';
 import { eggFactory } from '@/logic/breeding/eggFactory';
 import {
-  BREEDING_COST_LOWEST_TIER,
-  BREEDING_COST_MID_LOW_TIER,
-  BREEDING_COST_MID_HIGH_TIER,
-  BREEDING_COST_MAXIMUM_TIER,
-  BREEDING_TIER_1_MAX_PERFECT_IVS,
-  BREEDING_TIER_2_MAX_PERFECT_IVS,
-  BREEDING_TIER_3_MAX_PERFECT_IVS,
-  CRIADOR_BREEDING_COST_MULT,
   EGG_WAREHOUSE_MAX_CAPACITY,
-  FOSSIL_CLONE_BASE_SUCCESS_CHANCE,
-  MAX_SINGLE_STAT_IV
+  FOSSIL_CLONE_BASE_SUCCESS_CHANCE
 } from '@/logic/constants/gameplay.ts';
 import {
   calculateCloningCost,
@@ -25,38 +17,13 @@ import {
 } from '@/logic/minigames/minigameMath';
 import { generateRandomIVs } from '@/logic/pokemon/pokemonUtils';
 import { calculateTotalIVs } from '@/logic/pokemon/statsMath';
+import { pokemonDataProvider } from '@/logic/providers/pokemonDataProvider';
+import { formatCurrency } from '@/logic/utils/formatters';
 import { useGameStore } from '@/stores/game.ts';
 import { useInventoryStore } from '@/stores/inventory/inventory.ts';
 import { useUIStore } from '@/stores/ui.ts';
 import type { DaycareEgg } from '@/types/breeding/breeding';
-import type { Pokemon, PokemonIVs } from '@/types/pokemon/pokemon';
-
-export function calculateBreedingCost(
-  pA: Pokemon,
-  pB: Pokemon,
-  playerClass: string | null = null
-): number {
-  const NEAR_PERFECT_IV_MIN = MAX_SINGLE_STAT_IV - 1;
-  const countPerfect = (p: Pokemon): number => {
-    if (!p.ivs) return 0;
-    return Object.values(p.ivs).filter((val) => val >= NEAR_PERFECT_IV_MIN).length;
-  };
-  const totalPerfect = countPerfect(pA) + countPerfect(pB);
-  let baseCost: number;
-  if (totalPerfect <= BREEDING_TIER_1_MAX_PERFECT_IVS) baseCost = BREEDING_COST_LOWEST_TIER;
-  else if (totalPerfect <= BREEDING_TIER_2_MAX_PERFECT_IVS) baseCost = BREEDING_COST_MID_LOW_TIER;
-  else if (totalPerfect <= BREEDING_TIER_3_MAX_PERFECT_IVS) baseCost = BREEDING_COST_MID_HIGH_TIER;
-  else baseCost = BREEDING_COST_MAXIMUM_TIER;
-
-  const DAYCARE_NON_BREEDER_PENALTY_MULT = 1.5;
-  if (playerClass === 'criador') {
-    return Math.round(baseCost * CRIADOR_BREEDING_COST_MULT);
-  }
-  if (playerClass === 'cazabichos' || playerClass === 'entrenador') {
-    return Math.round(baseCost * DAYCARE_NON_BREEDER_PENALTY_MULT);
-  }
-  return baseCost;
-}
+import type { PokemonIVs } from '@/types/pokemon/pokemon';
 
 export function executeCloneFossil(
   fossilId: ItemId,
@@ -87,7 +54,7 @@ export function executeCloneFossil(
   const totalCost = calculateCloningCost(extraQty);
   if (gameStore.state.money < totalCost) {
     uiStore.notify(
-      `No tienes suficiente dinero. Requieres ₽${totalCost.toLocaleString()} y tienes ₽${gameStore.state.money.toLocaleString()}.`,
+      `No tienes suficiente dinero. Requieres ₽${formatCurrency(totalCost)} y tienes ₽${formatCurrency(gameStore.state.money)}.`,
       '💰'
     );
     return false;
@@ -138,13 +105,15 @@ export function executeCloneFossil(
   const isShiny = Math.random() < shinyChance;
 
   const randomNature = NATURES[Math.floor(Math.random() * NATURES.length)] || 'serious';
+  const speciesAbilities = pokemonDataProvider.getSpeciesAbilities(speciesId);
+  const abilityIndex = rollStandardAbilitySlot(speciesAbilities.length);
 
   const egg = eggFactory.createDaycareEgg({
     species: speciesId,
     ivs: bestIVs,
     nature: randomNature,
     movesAtBirth: [],
-    abilityIndex: 0,
+    abilityIndex,
     isShiny,
     cost: 0, // Paid upfront
     tint: 'rgba(139, 90, 43, 0.7)',

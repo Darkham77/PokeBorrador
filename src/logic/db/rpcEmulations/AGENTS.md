@@ -12,14 +12,15 @@ Backend / Database Developers.
 
 ## Key Files
 
+- `dailyRpc.ts`: Offline emulation for atomic `daily_rewards_action` RPC.
 - `eventRpc.ts`: Module implementation.
-- `guardianRpc.ts`: Offline emulation for `get_or_create_active_guardian`.
 - `marketRpc.ts`: Module implementation.
-- `presenceAndRoomRpc.ts`: Offline emulations for `fn_get_trade_partner_pokemon`, `fn_get_players_presence`, `fn_join_pvp_room`, and `add_war_points`.
+- `presenceAndRoomRpc.ts`: Offline emulations for `fn_get_trade_partner_pokemon`, `fn_get_players_presence`, `fn_join_pvp_room`, `fn_match_ranked_queue`, and `reset_my_war_points_for_faction_change`.
 - `profileRpc.ts`: Module implementation.
 - `rankedRpc.ts`: Module implementation.
 - `saveRpc.ts`: Module implementation.
 - `tradeRpc.ts`: Module implementation.
+- `warRpc.ts`: Offline emulations for Faction War, Guardians, War Defenders, and War Shop RPCs.
 
 ## Work Guidance
 

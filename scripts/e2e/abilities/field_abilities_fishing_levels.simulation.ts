@@ -63,7 +63,7 @@ class FieldAbilitiesFishingLevelsSimulation extends BaseE2ESimulation {
         {
           faction: gameStore.state.faction,
           team: gameStore.state.team,
-          fishingRodSecs: 3600
+          equippedFishingRod: 'old'
         },
         { forceEncounter: true }
       );

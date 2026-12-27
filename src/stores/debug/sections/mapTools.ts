@@ -5,6 +5,7 @@ import type { DayPhase } from '@/logic/utils/timeUtils';
 import { requireWeatherId } from '@/logic/weather/weatherRegistry';
 import { useMapStore } from '@/stores/map';
 import { useUIStore } from '@/stores/ui';
+import { useWarStore } from '@/stores/war';
 import type { DebugSystem } from '@/types/system/debug.ts';
 import { requireFactionId } from '@/types/system/game';
 import type { DominanceInfo } from '@/types/system/stores';
@@ -55,7 +56,7 @@ export function registerMapTools(debug: DebugSystem): void {
           };
         });
       }
-      map.mapWinners = winnerMap;
+      useWarStore().mapDominance = winnerMap;
       ui.notify(`Debug: Dominio global asignado a ${faction}`, '🚩');
     },
     description: 'Establece el bando dominante en todos los mapas.'

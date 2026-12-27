@@ -141,6 +141,7 @@ const OFFICIAL_KANTO_ROADSIDE_LANDMARK_IDS = [
   'kanto_r5_daycare',
   'kanto_r10_pokecenter',
   'kanto_r16_fly_house',
+  'kanto_r12_fishing_house',
   'vermilion_port'
 ] as const;
 export type OfficialKantoRoadsideLandmarkId = (typeof OFFICIAL_KANTO_ROADSIDE_LANDMARK_IDS)[number];
@@ -532,7 +533,7 @@ const PROGRESSION_GATES: OfficialKantoProgressionGates = {
     mode: 'all',
     conditions: [
       { kind: 'hm', hmId: 'Surf' },
-      { kind: 'story_flag', flagId: 'liga_desbloqueada' }
+      { kind: 'story_flag', flagId: 'campeon_kanto' }
     ],
     blockMessage:
       'La Cueva Celeste exige MO03 Surf y haber conquistado la Liga Pokémon (Campeón de Kanto).',
@@ -752,6 +753,7 @@ const SETTLEMENTS: readonly OfficialKantoSettlementSpec[] = [
     isSurfOnly: false,
     buildings: [
       building('vermilion_pokecenter', 'pokecenter', 277, 203, 5, 4, 279, 206),
+      building('vermilion_fishing_house', 'fishing_house', 272, 203, 5, 4, 273, 206),
       building('vermilion_fan_club', 'fan_club', 275, 214, 5, 4, 276, 217),
       building('vermilion_pokemart', 'pokemart', 291, 214, 4, 4, 293, 217),
       building('vermilion_gym', 'gym', 275, 221, 7, 5, 278, 225, PROGRESSION_GATES.vermilionGym)
@@ -866,7 +868,8 @@ const SETTLEMENTS: readonly OfficialKantoSettlementSpec[] = [
       building('fuchsia_safari_gate', 'safari_zone_gate', 214, 298, 6, 8, 216, 305),
       building('fuchsia_pokemart', 'pokemart', 201, 312, 4, 4, 203, 315),
       building('fuchsia_gym', 'gym', 198, 328, 7, 5, 201, 332),
-      building('fuchsia_pokecenter', 'pokecenter', 215, 328, 5, 4, 217, 331)
+      building('fuchsia_pokecenter', 'pokecenter', 215, 328, 5, 4, 217, 331),
+      building('fuchsia_good_rod_house', 'fishing_house', 229, 328, 5, 4, 230, 331)
     ]
   },
   {
@@ -1473,6 +1476,15 @@ const ROADSIDE_LANDMARKS: readonly OfficialKantoRoadsideLandmarkSpec[] = [
     connectedNodeId: 'gate_r16_fly_north',
     anchor: { x: 142, y: 136 },
     building: building('r16_fly_house', 'fan_club', 141, 133, 5, 3, 142, 135)
+  },
+  {
+    id: 'kanto_r12_fishing_house',
+    name: 'Casa del Pescador (Ruta 12)',
+    poiType: 'water_landmark',
+    hostRouteNumber: 12,
+    connectedNodeId: 'junction_r12_r13',
+    anchor: { x: 396, y: 237 },
+    building: building('route12_fishing_house', 'fishing_house', 395, 234, 5, 3, 396, 236)
   },
   {
     id: 'vermilion_port',

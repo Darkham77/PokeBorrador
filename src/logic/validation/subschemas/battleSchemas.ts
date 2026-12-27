@@ -79,6 +79,12 @@ export const battleMinigameSchema = union([literal('fishing'), literal('archaeol
 
 export const activeBattleSchema = object({
   isGym: boolean(),
+  isLeague: optional(boolean()),
+  isGuardian: optional(boolean()),
+  guardianSpawnId: optional(nullable(string())),
+  isWarDefender: optional(boolean()),
+  warDefenderId: optional(nullable(string())),
+  warDefenderOwnerName: optional(nullable(string())),
   gymId: nullable(string()),
   isTrainer: boolean(),
   trainerName: nullable(string()),

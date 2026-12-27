@@ -196,7 +196,8 @@ function makeFullUnlockedGateContext(): AdventureGateContext {
       'guardia_azafran_agua',
       'torre_pokemon_libre',
       'silph_co_liberada',
-      'liga_desbloqueada'
+      'liga_desbloqueada',
+      'campeon_kanto'
     ])
   });
 }
@@ -1541,7 +1542,7 @@ describe('Official FireRed Kanto (410x400) World Integration', () => {
       ).toHaveLength(0);
       const postLeagueSurf = makeGateContext({
         inventory: { ...EMPTY_INVENTORY, Surf: true },
-        storyFlags: new Set(['liga_desbloqueada'])
+        storyFlags: new Set(['liga_desbloqueada', 'campeon_kanto'])
       });
       expect(
         findAdventureRoutes(

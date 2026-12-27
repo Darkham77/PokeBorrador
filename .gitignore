@@ -49,3 +49,6 @@ test-results/
 # Auditor tool caches (Added by @francogp/auditor)
 .claude/skills/
 .agents/skills/.gitignore
+
+# E2E HUD sweep JSONL logs
+scripts/e2e/results/*.jsonl

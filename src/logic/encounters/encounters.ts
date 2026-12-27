@@ -186,7 +186,7 @@ function resolveActivityEncounter(
 
 function generateSurfEncounter(
   loc: MapLocation,
-  _weather: WeatherId,
+  weather: WeatherId,
   state: EncounterState,
   options: EncounterOptions
 ): Encounter | null {
@@ -196,8 +196,25 @@ function generateSurfEncounter(
   const maxLv = loc.surf.lv[1] ?? loc.lv[1] ?? minLv;
   const lv = minLv + Math.floor(Math.random() * Math.max(1, maxLv - minLv + 1));
   const legalSpeciesId = devolveForLevel(speciesId, lv);
+  const modifiers = resolveFieldEncounterModifiers({
+    team: state.team,
+    mapId: loc.id,
+    loc,
+    weather,
+    playerClass: state.playerClass,
+    classData: state.classData,
+    faction: state.faction,
+    dominanceData: options.dominanceData,
+    activeEvents: options.activeEvents,
+    options
+  });
   const pokemon = makePokemon(legalSpeciesId, lv, {
-    shinyMultiplier: options.shinyMultiplier
+    nature: modifiers.natureOverride ?? undefined,
+    gender: modifiers.genderOverride ?? undefined,
+    heldItemRates: modifiers.heldItemRates,
+    shinyMultiplier: modifiers.shinyMultiplier,
+    ivFloor: modifiers.ivFloor,
+    mapId: loc.id
   });
   if (!pokemon) return null;
   return {
@@ -222,45 +239,58 @@ export async function generateEncounter(
 
   const cycle = requireDayPhase(options.cycle || getDayCycle());
   const eventStore = useEventStore() as { activeEvents: GameEvent[] };
-  const activeEvents = options.activeEvents || eventStore.activeEvents || [] || [];
+  const activeEvents = options.activeEvents ?? eventStore.activeEvents ?? [];
+  const resolvedOptions: EncounterOptions =
+    options.activeEvents !== undefined ? options : { ...options, activeEvents };
   const allMapIds = maps.map((m) => requireMapRouteId(m.id));
 
   // 1. Check special overrides (debug, rival, defender, guardian)
-  const specialEncounter = checkSpecialEncounters(routeId, state, options, allMapIds);
+  const specialEncounter = await checkSpecialEncounters(routeId, state, resolvedOptions, allMapIds);
   if (specialEncounter) return specialEncounter;
 
   // 2. Repellent logic
-  if ((state.repelSecs || 0) > 0 && !options.forceEncounter) {
-    return handleRepellentEncounter(loc, cycle, state, options, activeEvents);
+  if ((state.repelSecs || 0) > 0 && !resolvedOptions.forceEncounter) {
+    return handleRepellentEncounter(loc, cycle, state, resolvedOptions, activeEvents);
   }
 
   // 3. Base Trainer Chance (never interrupt fishing encounters)
-  if (options.surface !== 'fishing' && (await checkTrainerEncounter(state, options))) {
+  if (
+    resolvedOptions.surface !== 'fishing' &&
+    (await checkTrainerEncounter(state, resolvedOptions))
+  ) {
     return { type: 'trainer' };
   }
 
   // 4. Explicit surface override (2D map Grass / Surf / Fishing) or weighted roll
-  const weather = requireWeatherId(options.weather || 'clear');
-  if (options.surface === 'water') {
-    const surfEnc = generateSurfEncounter(loc, weather, state, options);
+  const weather = requireWeatherId(resolvedOptions.weather || 'clear');
+  if (resolvedOptions.surface === 'water') {
+    const surfEnc = generateSurfEncounter(loc, weather, state, resolvedOptions);
     if (surfEnc) return surfEnc;
     if (loc.fishing) {
-      return generateFishingEncounter(loc, weather, state, options);
+      return generateFishingEncounter(loc, weather, state, resolvedOptions);
     }
-  } else if (options.surface === 'fishing') {
+  } else if (resolvedOptions.surface === 'fishing') {
     if (loc.fishing) {
-      return generateFishingEncounter(loc, weather, state, options);
+      return generateFishingEncounter(loc, weather, state, resolvedOptions);
     }
-  } else if (options.surface !== 'grass') {
-    const activityEncounter = resolveActivityEncounter(loc, weather, state, options);
+  } else if (resolvedOptions.surface !== 'grass') {
+    const activityEncounter = resolveActivityEncounter(loc, weather, state, resolvedOptions);
     if (activityEncounter) return activityEncounter;
   }
 
   // 5. Water-only routes (e.g., Route 19, Route 20) fall back to surf table instead of returning null
   if (!loc.wild && loc.surf) {
-    return generateSurfEncounter(loc, weather, state, options);
+    return generateSurfEncounter(loc, weather, state, resolvedOptions);
   }
 
   // 6. Wild Pokemon Pool Selection (Normal)
-  return generateGroundEncounter(loc, cycle, weather, state, options, activeEvents, routeId);
+  return generateGroundEncounter(
+    loc,
+    cycle,
+    weather,
+    state,
+    resolvedOptions,
+    activeEvents,
+    routeId
+  );
 }

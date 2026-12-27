@@ -5,34 +5,10 @@ import {
   canUseFlyToDestination,
   computeTransitEncounterChance,
   computeTransitRollOffsets,
-  getAvailableTransportOptions,
-  pickFastestTransportMode,
-  shouldOpenPreTravelModal,
   shouldTriggerTransitEncounter
 } from '@/logic/adventure/transitEncounterEngine';
 
 describe('transitEncounterEngine', () => {
-  it('returns only unlocked transport modes', () => {
-    expect(
-      getAvailableTransportOptions({ hasBike: false, hasSurf: false, hasFly: false }).map(
-        (o) => o.mode
-      )
-    ).toEqual(['walk']);
-
-    expect(
-      getAvailableTransportOptions({ hasBike: true, hasSurf: true, hasFly: false }).map(
-        (o) => o.mode
-      )
-    ).toEqual(['walk', 'bike', 'surf']);
-
-    expect(
-      getAvailableTransportOptions(
-        { hasBike: true, hasSurf: true, hasFly: true },
-        { allowFly: true }
-      ).map((o) => o.mode)
-    ).toEqual(['walk', 'bike', 'surf', 'fly']);
-  });
-
   it('guarantees zero encounters on fly, settlements, and active repel', () => {
     expect(
       computeTransitEncounterChance({
@@ -139,16 +115,6 @@ describe('transitEncounterEngine', () => {
         randomValue: 0.99
       })
     ).toBe(false);
-  });
-
-  it('opens PreTravelModal only for multi-leg routes when autoTravel is disabled', () => {
-    expect(shouldOpenPreTravelModal(1, false)).toBe(false);
-    expect(shouldOpenPreTravelModal(2, false)).toBe(true);
-    expect(shouldOpenPreTravelModal(4, true)).toBe(false);
-    expect(pickFastestTransportMode({ hasBike: true, hasSurf: false, hasFly: true })).toBe('fly');
-    expect(pickFastestTransportMode({ hasBike: true, hasSurf: false, hasFly: true }, false)).toBe(
-      'bike'
-    );
   });
 
   it('enforces Fly access rules for team move, discovery, and admin debug override', () => {

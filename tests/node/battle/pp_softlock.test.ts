@@ -453,7 +453,7 @@ describe('PP Soft-lock Prevention – Thrash / Locked-move Mechanics', () => {
 
   describe('Real @pkmn/sim Struggle submission', () => {
     it('executes Struggle cleanly when a seat submits internal "struggle" choice after all PP hit 0', () => {
-      const battle = new Battle({ formatid: toID('gen9customgame') });
+      const battle = new Battle({ formatid: toID('gen9customgame'), seed: '1,2,3,4' });
       battle.setPlayer('p1', {
         name: 'Player',
         team: [

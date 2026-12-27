@@ -56,7 +56,9 @@ export function getFallbackSafeNodeForGauntlet(gauntletId: GauntletId): Adventur
 }
 
 const KEY_ITEM_LABELS: Readonly<Record<KantoKeyItemId, string>> = Object.freeze({
-  fishing_rod: 'Caña de Pescar',
+  fishing_rod: 'Caña Vieja (Ciudad Carmín)',
+  good_rod: 'Caña Buena (Ciudad Fucsia)',
+  super_rod: 'Supercaña (Ruta 12)',
   bike_voucher: 'Vale por una Bici',
   pokeflute: 'PokéFlauta (Torre Pokémon, Pueblo Lavanda)',
   ss_anne_ticket: 'Ticket S.S. Anne (Casa de Bill, Ruta 25)',

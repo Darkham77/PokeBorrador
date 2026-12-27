@@ -20,7 +20,7 @@ import {
   VISITOR_WEIGHT_REPLACEMENT_VALUE,
   DEFAULT_WEATHER_MULTIPLIER_NORMAL
 } from '@/logic/constants/encounters';
-import type { Event as GameEvent } from '@/logic/events/eventEngine';
+import { getGlobalMultipliers, type Event as GameEvent } from '@/logic/events/eventEngine';
 import { devolveForLevel } from '@/logic/evolution/evolutionLogic';
 import { makePokemon } from '@/logic/pokemon/pokemonFactory';
 import {
@@ -95,12 +95,12 @@ export function selectFromPool<T extends string>(pool: readonly T[], rates: numb
 /**
  * Checks for special, non-wild override encounters (debug overrides, rival, defender battles, guardians).
  */
-export function checkSpecialEncounters(
+export async function checkSpecialEncounters(
   locId: MapRouteId,
   state: EncounterState,
   options: EncounterOptions,
   allMapIds: MapRouteId[]
-): Encounter | null {
+): Promise<Encounter | null> {
   const win = (typeof globalThis.window !== 'undefined' ? globalThis : null) as
     | (Window & {
         __VITE_DEBUG__?: ViteDebugEncounterConfig;
@@ -127,7 +127,7 @@ export function checkSpecialEncounters(
   const rival = checkRivalSpecialEncounter(debug, state, options);
   if (rival) return rival;
 
-  const defender = checkDefenderSpecialEncounter(debug, locId, state, options);
+  const defender = await checkDefenderSpecialEncounter(debug, locId, state, options);
   if (defender) return defender;
 
   const guardian = checkGuardianSpecialEncounter(debug, locId, state, options, allMapIds);
@@ -170,7 +170,8 @@ export function handleRepellentEncounter(
       return {
         type: 'wild',
         pokemon: makePokemon(devolveForLevel(selectedId, level), level, {
-          shinyMultiplier: options.shinyMultiplier
+          shinyMultiplier:
+            (options.shinyMultiplier ?? 1) * (getGlobalMultipliers(activeEvents).shiny || 1)
         }) as Pokemon
       };
     }
@@ -201,7 +202,9 @@ export function generateArchaeologyEncounter(
   return {
     type: 'archaeology',
     pokemon: makePokemon(devolveForLevel(selectedId, level), level, {
-      shinyMultiplier: options.shinyMultiplier
+      shinyMultiplier:
+        (options.shinyMultiplier ?? 1) *
+        (getGlobalMultipliers(options.activeEvents ?? []).shiny || 1)
     }) as Pokemon,
     rarity
   };
@@ -219,7 +222,7 @@ function calculateFishingWeight(
     ? debugChancePct / PERCENTAGE_MULTIPLIER_FACTOR
     : GAME_RATIOS.encounters.fishing;
   let fishingWeight = baseFishing * FISHING_WEIGHT_SCALE * fishingBonus;
-  if ((state.fishingRodSecs || 0) > 0) {
+  if (state.equippedFishingRod) {
     fishingWeight += EQUIPPED_TOOL_ENCOUNTER_BONUS_WEIGHT;
   }
   return fishingWeight;
@@ -312,7 +315,7 @@ function hasWeatherConfigSpawns(weather?: MapLocation['weather']): boolean {
 export function hasMapEncounterSpawns(loc: MapLocation): boolean {
   if (hasWildSpawns(loc.wild)) return true;
   if (loc.surf?.pool?.length) return true;
-  if (loc.fishing?.pool?.length) return true;
+  if (loc.fishing) return true;
   if (loc.archaeology?.pool?.length) return true;
   return hasWeatherConfigSpawns(loc.weather);
 }

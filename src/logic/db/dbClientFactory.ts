@@ -36,13 +36,14 @@ export function resolveInitialDbSession(
   }
 
   if (e2eDriver === 'postgres') {
-    const isLocalContainer = Boolean(
-      config.url && (config.url.includes('127.0.0.1') || config.url.includes('localhost'))
+    const isLocalE2eGateway = Boolean(
+      config.url &&
+      (config.url.includes('127.0.0.1:54328') || config.url.includes('localhost:54328'))
     );
-    const finalConfig = isLocalContainer
+    const finalConfig = isLocalE2eGateway
       ? config
       : {
-          url: 'http://127.0.0.1:54321',
+          url: 'http://127.0.0.1:54328',
           key: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoiYW5vbiIsImlzcyI6InN1cGFiYXNlIiwiaWF0IjoxNjAwMDAwMDAwLCJleHAiOjI1MDAwMDAwMDB9.bWuWcdy1ICtTs7Zq7TNjum7G0VIS5je9rFlzshoeBLA'
         };
     return { mode: 'online', config: finalConfig };

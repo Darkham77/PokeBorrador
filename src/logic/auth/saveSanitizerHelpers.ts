@@ -1,5 +1,6 @@
 import type { DisplayText } from '@francogp/auditor';
 
+import { MAX_DAYCARE_BERRY_REDUCTION_MS } from '@/logic/breeding/breedingData.ts';
 import type { SaveDataDto } from '@/logic/validation/schemas';
 
 export function sanitizeNumericFields(sanitizedData: SaveDataDto, issues: string[]): void {
@@ -14,6 +15,16 @@ export function sanitizeNumericFields(sanitizedData: SaveDataDto, issues: string
   if (sanitizedData.trainerLevel < 1) {
     sanitizedData.trainerLevel = 1;
     issues.push('Nivel inválido corregido');
+  }
+  const berryReduction = sanitizedData.daycare_berry_egg_time;
+  if (
+    berryReduction !== undefined &&
+    (!Number.isFinite(berryReduction) ||
+      berryReduction < 0 ||
+      berryReduction > MAX_DAYCARE_BERRY_REDUCTION_MS)
+  ) {
+    sanitizedData.daycare_berry_egg_time = 0;
+    issues.push('Reducción de baya de guardería fuera de rango corregida');
   }
 }
 

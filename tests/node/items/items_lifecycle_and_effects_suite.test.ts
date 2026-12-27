@@ -302,17 +302,17 @@ describe('Items Domain: Lifecycle, Effects & Matrices Suite', () => {
       const debugStore = useDebugStore();
       registerTimeTools(debugStore);
 
-      buffsStore.addBuff('fishing-rod', 1200, 'super');
+      buffsStore.addBuff('pickaxe', 1200, 'super');
       buffsStore.addBuff('repel', 300);
-      expect(gameStore.state.fishingRodType).toBe('super');
+      expect(gameStore.state.pickaxeType).toBe('super');
 
       const advanceCmd = debugStore.tools.find((t) => t.command === 'advanceBuffSeconds');
       expect(advanceCmd).toBeDefined();
 
       advanceCmd?.action(1200 as never);
 
-      expect(gameStore.state.fishingRodSecs).toBe(0);
-      expect(gameStore.state.fishingRodType).toBeNull();
+      expect(gameStore.state.pickaxeSecs).toBe(0);
+      expect(gameStore.state.pickaxeType).toBeNull();
       expect(gameStore.state.repelSecs).toBe(0);
     });
 

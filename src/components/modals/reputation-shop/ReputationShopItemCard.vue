@@ -2,6 +2,7 @@
 import { computed } from 'vue';
 
 import type { ItemId } from '@/data/inventory/items';
+import { gameBus } from '@/logic/events/gameBus';
 import { getAssetUrl, ASSET_TYPES } from '@/logic/services/assetService';
 import { getItemTierLabel, getItemTierColor } from '@/logic/utils/itemTierResolver';
 import { useGameStore } from '@/stores/game';
@@ -70,6 +71,12 @@ const buy = async (): Promise<void> => {
   }
 
   uiStore.notify(`¡Canjeaste ${props.item.name}!`, '🏆');
+  gameBus.emit('ITEM_BOUGHT', {
+    itemId: props.item.givesId,
+    qty: props.item.givesQty,
+    totalCost: props.item.repCost,
+    currency: 'reputation'
+  });
   gameStore.scheduleSave();
 };
 

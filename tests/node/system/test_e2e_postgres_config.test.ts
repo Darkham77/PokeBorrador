@@ -25,7 +25,7 @@ describe('E2E PostgreSQL Configuration Parity', () => {
     (globalThis as unknown as { __E2E_DRIVER__?: string }).__E2E_DRIVER__ = originalDriver;
   });
 
-  it('routes to local 54321 test container even when initial config contains production URL', () => {
+  it('routes to local 54328 test container even when initial config contains production URL', () => {
     const prodConfig = {
       url: 'https://wakrkvizmoqdlrtnxcth.supabase.co',
       key: 'production_anon_key'
@@ -33,20 +33,20 @@ describe('E2E PostgreSQL Configuration Parity', () => {
 
     const session = resolveInitialDbSession(prodConfig, 'online', {});
     expect(session.mode).toBe('online');
-    expect(session.config.url).toBe('http://127.0.0.1:54321');
+    expect(session.config.url).toBe('http://127.0.0.1:54328');
   });
 
   it('switches server to test_postgres without falling back to default production server', () => {
     switchServer('test_postgres');
     expect(safeStorage.getItem('pokevicio_selected_server_id')).toBe('test_postgres');
-    expect(supabase.config.url).toBe('http://127.0.0.1:54321');
+    expect(supabase.config.url).toBe('http://127.0.0.1:54328');
   });
 
   it('preserves offline SQLite routing when E2E driver is set to sqlite', () => {
     (globalThis as unknown as { __E2E_DRIVER__?: string }).__E2E_DRIVER__ = 'sqlite';
 
     const testConfig = {
-      url: 'http://127.0.0.1:54321',
+      url: 'http://127.0.0.1:54328',
       key: 'test_key'
     };
 

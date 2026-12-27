@@ -35,6 +35,7 @@ const WIDGET_SAFE_FOOTPRINT: Readonly<
   mission: { minWidthPx: 220, minHeightPx: 84 },
   route_chip: { minWidthPx: 220, minHeightPx: 48 },
   map_tools: { minWidthPx: 44, minHeightPx: 92 },
+  quick_gear: { minWidthPx: 140, minHeightPx: 44 },
   team_rail: { minWidthPx: 56, minHeightPx: 340 },
   menu_cluster: { minWidthPx: 64, minHeightPx: 112 },
   eggs_pill: { minWidthPx: 120, minHeightPx: 40 },

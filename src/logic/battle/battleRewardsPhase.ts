@@ -49,7 +49,12 @@ async function handleFieldPassiveRewards(
   active: NonNullable<BattleContext['activeBattle']['value']>,
   uiStore: ReturnType<typeof useUIStore>
 ): Promise<void> {
-  const isWild = !active.isTrainer && !active.isGym && !active.isPvP;
+  const isWild =
+    !active.isTrainer &&
+    !active.isGym &&
+    !active.isPvP &&
+    !active.isLeague &&
+    !active.isWarDefender;
   const results = resolveFieldBattleRewards({
     team: ctx.gs.state.team,
     isWild,
@@ -105,7 +110,12 @@ export async function processBattleRewardsPhase(
 
   if (win && !fled && !active.rewardsProcessed) {
     active.rewardsProcessed = true;
-    const isWild = !active.isTrainer && !active.isGym && !active.isPvP;
+    const isWild =
+      !active.isTrainer &&
+      !active.isGym &&
+      !active.isPvP &&
+      !active.isLeague &&
+      !active.isWarDefender;
     if (!isWild) {
       await ctx.audio.play('victoryTrainer');
     }

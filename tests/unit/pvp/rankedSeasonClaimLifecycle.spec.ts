@@ -90,9 +90,13 @@ describe('Ranked Season Awards Claim Lifecycle Integration', () => {
   });
 
   it('successfully claims an unclaimed seasonal award and returns the prize payload', async () => {
-    const res = await emulateClaimAward({} as SQLiteDatabase, {
-      p_award_id: 'award_ranked_season_1_pokemon'
-    });
+    const res = await emulateClaimAward(
+      {} as SQLiteDatabase,
+      {
+        p_award_id: 'award_ranked_season_1_pokemon'
+      },
+      { userId: 'usr_champion' }
+    );
 
     expect(res.error).toBeNull();
     expect(res.data).toBeDefined();
@@ -116,16 +120,33 @@ describe('Ranked Season Awards Claim Lifecycle Integration', () => {
 
   it('rejects duplicate claims with clear error message', async () => {
     // First claim: success
-    const firstRes = await emulateClaimAward({} as SQLiteDatabase, {
-      p_award_id: 'award_ranked_season_1_bc'
-    });
+    const firstRes = await emulateClaimAward(
+      {} as SQLiteDatabase,
+      {
+        p_award_id: 'award_ranked_season_1_bc'
+      },
+      { userId: 'usr_champion' }
+    );
     expect((firstRes.data as { ok: boolean }).ok).toBe(true);
 
     // Second claim: rejected
-    const secondRes = await emulateClaimAward({} as SQLiteDatabase, {
-      p_award_id: 'award_ranked_season_1_bc'
-    });
+    const secondRes = await emulateClaimAward(
+      {} as SQLiteDatabase,
+      {
+        p_award_id: 'award_ranked_season_1_bc'
+      },
+      { userId: 'usr_champion' }
+    );
     expect(secondRes.data).toEqual({ ok: false, error: 'Recompensa ya reclamada' });
+  });
+
+  it('rejects cross-user claim attempts', async () => {
+    const res = await emulateClaimAward(
+      {} as SQLiteDatabase,
+      { p_award_id: 'award_ranked_season_1_bc' },
+      { userId: 'usr_other' }
+    );
+    expect(res.data).toEqual({ ok: false, error: 'Recompensa no encontrada' });
   });
 
   it('returns error when award ID does not exist', async () => {

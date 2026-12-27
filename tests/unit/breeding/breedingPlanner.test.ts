@@ -12,9 +12,10 @@ function makeParent(overrides: Partial<Pokemon> = {}): Pokemon {
     hp: 60,
     maxHp: 60,
     type: 'electric',
-    gender: 'M',
+    gender: 'm',
     nature: 'jolly',
     vigor: 6,
+    maxVigor: 6,
     ivs: { hp: 31, atk: 31, def: 15, spa: 10, spd: 12, spe: 31 },
     evs: { hp: 0, atk: 0, def: 0, spa: 0, spd: 0, spe: 0 },
     moves: [],
@@ -45,8 +46,86 @@ describe('Expansion Plan 03 — Guided MMO Breeding Planner (Plan 04B)', () => {
     expect(res.parentA?.uid).toBe('v1');
     expect(res.parentB).toBeNull();
     expect(res.suggestedParentAItem).toBe('everstone');
-    expect(res.suggestedParentBItem).toBe('poweranklet');
+    // parentB is null so poweranklet must NOT be assigned to a non-existent parent
+    expect(res.suggestedParentBItem).toBeNull();
     expect(JSON.stringify(res)).not.toContain('destinyknot');
+  });
+
+  it('assigns Everstone and Power Item strictly to parents that match target nature and IV 31', () => {
+    const father = makeParent({
+      uid: 'm-nature',
+      gender: 'm',
+      nature: 'jolly',
+      ivs: { hp: 10, atk: 10, def: 10, spa: 10, spd: 10, spe: 10 }
+    });
+    const mother = makeParent({
+      uid: 'f-spe31',
+      gender: 'f',
+      nature: 'modest',
+      ivs: { hp: 10, atk: 10, def: 10, spa: 10, spd: 10, spe: 31 }
+    });
+
+    const matched = evaluateBreedingPlan(
+      {
+        id: 'p-match',
+        speciesId: 'pikachu',
+        targetNature: 'jolly',
+        targetStats31: ['spe']
+      },
+      [father, mother],
+      { everstone: 1, poweranklet: 1 },
+      5000,
+      'entrenador'
+    );
+    // mother ranks first by IV 31 coverage -> parentA gets poweranklet, father (parentB) gets everstone
+    expect(matched.parentA?.uid).toBe('f-spe31');
+    expect(matched.parentB?.uid).toBe('m-nature');
+    expect(matched.suggestedParentAItem).toBe('poweranklet');
+    expect(matched.suggestedParentBItem).toBe('everstone');
+    expect(matched.probabilities[0]?.lockedByPowerItem).toBe(true);
+
+    // Neither parent has targetNature='timid' nor IV 31 in 'spa' -> neither item is falsely suggested
+    const unmatched = evaluateBreedingPlan(
+      {
+        id: 'p-miss',
+        speciesId: 'pikachu',
+        targetNature: 'timid',
+        targetStats31: ['spa']
+      },
+      [father, mother],
+      { everstone: 1, powerlens: 1 },
+      5000,
+      'entrenador'
+    );
+    expect(unmatched.suggestedParentAItem).toBeNull();
+    expect(unmatched.suggestedParentBItem).toBeNull();
+    expect(unmatched.probabilities[0]?.lockedByPowerItem).toBe(false);
+  });
+
+  it('refuses same-gender pairs and pairs opposite genders cleanly', () => {
+    const maleA = makeParent({ uid: 'm1', gender: 'm' });
+    const maleB = makeParent({ uid: 'm2', gender: 'm' });
+    const female = makeParent({ uid: 'f1', gender: 'f' });
+
+    const sameGender = evaluateBreedingPlan(
+      { id: 'p-same', speciesId: 'pikachu', targetNature: null, targetStats31: ['spe'] },
+      [maleA, maleB],
+      {},
+      5000,
+      'entrenador'
+    );
+    expect(sameGender.parentA?.uid).toBe('m1');
+    expect(sameGender.parentB).toBeNull();
+
+    const oppositeGender = evaluateBreedingPlan(
+      { id: 'p-opp', speciesId: 'pikachu', targetNature: null, targetStats31: ['spe'] },
+      [maleA, female],
+      {},
+      5000,
+      'entrenador'
+    );
+    expect(oppositeGender.parentA?.uid).toBe('m1');
+    expect(oppositeGender.parentB?.uid).toBe('f1');
   });
 
   it('computes Realistic Genetics probabilities accurately', () => {

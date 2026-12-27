@@ -100,6 +100,7 @@ export const BUILDING_HOTSPOT_META: Readonly<
   power_plant: { actionKind: 'landmark_info', label: 'Central Energía', icon: '⚡' },
   cinnabar_mansion: { actionKind: 'landmark_info', label: 'Mansión Pokémon', icon: '🏚️' },
   fan_club: { actionKind: 'landmark_info', label: 'Club de Fans', icon: '⭐' },
+  fishing_house: { actionKind: 'landmark_info', label: 'Casa del Pescador', icon: '🎣' },
   house: null,
   condo: null,
   checkpoint_gate: null

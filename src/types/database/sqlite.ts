@@ -10,4 +10,5 @@ export interface SQLiteDatabase {
   exec: (sql: string, params?: unknown[]) => SQLiteResult[];
   export: () => Uint8Array;
   prepare: (sql: string) => unknown;
+  getRowsModified?: () => number;
 }

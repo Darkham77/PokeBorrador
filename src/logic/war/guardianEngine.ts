@@ -69,20 +69,7 @@ export interface GlobalGuardianSpawn {
   readonly endsAt: string;
 }
 
-export interface GuardianSpawnRpcParams {
-  readonly p_spawn_id: string;
-  readonly p_spawn_date: ISODateKey;
-  readonly p_slot_index: number;
-  readonly p_map_id: MapRouteId;
-  readonly p_species_id: PokemonSpeciesId;
-  readonly p_tier: GuardianTier;
-  readonly p_level: number;
-  readonly p_pts: number;
-  readonly p_starts_at: string;
-  readonly p_ends_at: string;
-}
-
-const GUARDIAN_POOL: Record<GuardianTier, readonly GuardianBase[]> = {
+export const GUARDIAN_POOL: Record<GuardianTier, readonly GuardianBase[]> = {
   common: [
     { id: 'arcanine', lv: GUARDIAN_LEVELS.COMMON_HIGH, pts: BASE_GUARDIAN_POINTS },
     { id: 'pidgeot', lv: GUARDIAN_LEVELS.COMMON_MID_LOW, pts: BASE_GUARDIAN_POINTS },
@@ -126,7 +113,9 @@ const GUARDIAN_POOL: Record<GuardianTier, readonly GuardianBase[]> = {
 
 export const GUARDIAN_EXCLUDED_MAP_IDS: ReadonlySet<MapRouteId> = new Set<MapRouteId>([
   'safari_zone',
-  'indigo_plateau'
+  'indigo_plateau',
+  'pokemon_tower',
+  'mansion'
 ]);
 
 const MIN_NEXT_WINDOW_DELAY_MS = 1000;
@@ -217,21 +206,6 @@ export function buildDeterministicGuardianForWindow(
     pts: base.pts,
     startsAt: window.startsAt,
     endsAt: window.endsAt
-  };
-}
-
-export function toGuardianSpawnRpcParams(spawn: GlobalGuardianSpawn): GuardianSpawnRpcParams {
-  return {
-    p_spawn_id: spawn.id,
-    p_spawn_date: spawn.spawnDate,
-    p_slot_index: spawn.slotIndex,
-    p_map_id: spawn.mapId,
-    p_species_id: spawn.speciesId,
-    p_tier: spawn.tier,
-    p_level: spawn.level,
-    p_pts: spawn.pts,
-    p_starts_at: spawn.startsAt,
-    p_ends_at: spawn.endsAt
   };
 }
 

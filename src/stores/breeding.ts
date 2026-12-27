@@ -1,21 +1,35 @@
 import { defineStore } from 'pinia';
 import { ref, computed } from 'vue';
 
-import type { ItemId } from '@/data/inventory/items';
+import { getItemName, type ItemId } from '@/data/inventory/items';
 import { kantoTuning } from '@/logic/adventure/croquisDebugBridge';
+import {
+  DAYCARE_BERRY_REDUCTION_RATIO,
+  EGG_SPAWN_INTERVAL_MS,
+  isDaycareBerryId,
+  type DaycareBerryId
+} from '@/logic/breeding/breedingData';
 import { checkCompatibility } from '@/logic/breeding/breedingEngine';
 import { eggFactory } from '@/logic/breeding/eggFactory';
-import { MAX_CARRIED_EGGS, MAX_POKEMON_VIGOR } from '@/logic/constants/gameplay';
+import {
+  EGG_WAREHOUSE_MAX_CAPACITY,
+  MAX_CARRIED_EGGS,
+  MAX_POKEMON_VIGOR
+} from '@/logic/constants/gameplay';
 import { gameBus } from '@/logic/events/gameBus.ts';
 import { HATCH_STEP_REDUCTION_CRIADOR } from '@/logic/player/classDeploymentEngine';
 import { processWalkingFriendshipStepAccumulation } from '@/logic/pokemon/friendshipLogic.ts';
 import { getHatchSpeedMultiplier } from '@/logic/pokemon/pokemonFieldAbilities';
+import { getMaxVigor, getVigor } from '@/logic/pokemon/pokemonVigorHelper.ts';
+import { formatCurrency } from '@/logic/utils/formatters';
 import { safeStorage, LOCAL_STORAGE_KEYS } from '@/logic/utils/storage.ts';
+import { getServerInstant, getServerTime } from '@/logic/utils/timeUtils.ts';
 import { useAuthStore } from '@/stores/auth.ts';
 import { executeCloneFossil } from '@/stores/breedingActions.ts';
 import { useDaycareMissionsStore } from '@/stores/daycareMissions.ts';
 import { useEventStore } from '@/stores/events.ts';
 import { useGameStore } from '@/stores/game.ts';
+import { useInventoryStore } from '@/stores/inventory/inventory.ts';
 import { usePlayerClassStore } from '@/stores/player/playerClass.ts';
 import { useUIStore } from '@/stores/ui.ts';
 import type { DaycareSlot, DaycareEgg, DaycareMission } from '@/types/breeding/breeding';
@@ -23,6 +37,7 @@ import type { BreedingCompatibility, Pokemon } from '@/types/pokemon/pokemon';
 
 import {
   calculateNextEggTime,
+  clampDaycareBerryReduction,
   restoreWarehouseEggs,
   restoreDaycareSlots,
   validateDaycareDeposit,
@@ -42,15 +57,19 @@ export const useBreedingStore = defineStore('breeding', () => {
   const classStore = usePlayerClassStore();
   const eventStore = useEventStore();
   const authStore = useAuthStore();
+  const inventoryStore = useInventoryStore();
   const daycareMissionsStore = useDaycareMissionsStore();
 
   const slots = ref<DaycareSlot[]>([
     { pokemon: null, slotIndex: 0, deposited_at: null },
     { pokemon: null, slotIndex: 1, deposited_at: null }
-  ]); // [{ pokemon, slot_index, deposited_at }]
-  const warehouseEggs = ref<DaycareEgg[]>([]); // Eggs waiting to be claimed
+  ]);
+  const warehouseEggs = ref<DaycareEgg[]>([]);
   const isLoaded = ref(false);
   let inFlightPromise: Promise<void> | null = null;
+  let isGeneratingEgg = false;
+  let isApplyingBerry = false;
+
   const dailyMissions = computed<DaycareMission[]>({
     get: () => daycareMissionsStore.dailyMissions,
     set: (val) => {
@@ -66,14 +85,14 @@ export const useBreedingStore = defineStore('breeding', () => {
 
   // --- HELPERS & PERSISTENCE ---
 
-  function saveWarehouseEggs(): void {
+  function saveWarehouseEggs(immediate = false): void {
     const userId = authStore.user?.id || 'default';
     safeStorage.setItem(
       `${LOCAL_STORAGE_KEYS.DAYCARE_WAREHOUSE_EGGS_PREFIX}${userId}`,
       JSON.stringify(warehouseEggs.value)
     );
     gameStore.state.daycareWarehouse = [...warehouseEggs.value];
-    gameStore.scheduleSave();
+    gameStore.scheduleSave(immediate ? 0 : undefined);
   }
 
   // --- GETTERS ---
@@ -91,8 +110,22 @@ export const useBreedingStore = defineStore('breeding', () => {
     return checkCompatibility(p1, p2);
   });
 
+  const activeBerryReductionMs = computed(() =>
+    Math.max(0, gameStore.state.daycare_berry_egg_time || 0)
+  );
+  const effectiveBerryReductionMs = computed(() =>
+    clampDaycareBerryReduction(compatibility.value.level, activeBerryReductionMs.value)
+  );
+  const hasActiveBerry = computed(() => activeBerryReductionMs.value > 0);
+  const isWarehouseFull = computed(() => warehouseEggs.value.length >= EGG_WAREHOUSE_MAX_CAPACITY);
+
   const nextEggTime = computed(() => {
-    return calculateNextEggTime(compatibility.value.level, slots.value[0], slots.value[1]);
+    return calculateNextEggTime(
+      compatibility.value.level,
+      slots.value[0],
+      slots.value[1],
+      activeBerryReductionMs.value
+    );
   });
 
   // --- ACTIONS ---
@@ -120,7 +153,17 @@ export const useBreedingStore = defineStore('breeding', () => {
           gameStore.state.box || [],
           slots.value
         );
-        if (needsSave) {
+
+        let clearedStaleBerry = false;
+        if (
+          (!isBreeding.value || compatibility.value.level === 0) &&
+          (gameStore.state.daycare_berry_egg_time || 0) > 0
+        ) {
+          gameStore.state.daycare_berry_egg_time = 0;
+          clearedStaleBerry = true;
+        }
+
+        if (needsSave || clearedStaleBerry) {
           gameStore.scheduleSave();
         }
 
@@ -135,6 +178,12 @@ export const useBreedingStore = defineStore('breeding', () => {
   }
 
   async function deposit(pokemon: Pokemon, slotIndex: number): Promise<boolean> {
+    if (slotIndex !== 0 && slotIndex !== 1) return false;
+    if (slots.value[slotIndex]?.pokemon) {
+      uiStore.notify('Ese espacio ya está ocupado. Retira primero al Pokémon actual.', '⚠️');
+      return false;
+    }
+
     const isDebugMode =
       typeof globalThis.window !== 'undefined' &&
       Boolean(globalThis.__VITE_DEBUG__ || globalThis.location?.search?.includes('debug'));
@@ -157,12 +206,15 @@ export const useBreedingStore = defineStore('breeding', () => {
 
     pokemon.inDaycare = true;
     pokemon.daycareSlot = slotIndex;
-    // Preserve deposited_at from the first deposit so the egg timer never resets
     if (!pokemon.daycareDepositedAt) {
-      pokemon.daycareDepositedAt = Temporal.Now.instant().toString();
+      pokemon.daycareDepositedAt = getServerInstant().toString();
     }
     const now = pokemon.daycareDepositedAt;
     slots.value[slotIndex] = { pokemon, slotIndex, deposited_at: now };
+
+    if ((gameStore.state.daycare_berry_egg_time || 0) > 0) {
+      gameStore.state.daycare_berry_egg_time = 0;
+    }
 
     uiStore.notify(`¡${pokemon.name} depositado en la Guardería!`, '🏡');
     gameStore.scheduleSave();
@@ -186,13 +238,97 @@ export const useBreedingStore = defineStore('breeding', () => {
     }
 
     slots.value[slotIndex] = { pokemon: null, slotIndex, deposited_at: null };
+    if ((gameStore.state.daycare_berry_egg_time || 0) > 0) {
+      gameStore.state.daycare_berry_egg_time = 0;
+    }
+
     uiStore.notify(`¡${slot.pokemon.name} retirado de la Guardería!`, '🏡');
     gameStore.scheduleSave();
     return true;
   }
 
+  async function applyDaycareBerry(berryId: DaycareBerryId): Promise<boolean> {
+    if (!isDaycareBerryId(berryId)) return false;
+    if (isApplyingBerry) return false;
+
+    isApplyingBerry = true;
+    try {
+      const compat = compatibility.value;
+      const pA = slots.value[0]?.pokemon ?? null;
+      const pB = slots.value[1]?.pokemon ?? null;
+
+      if (!isBreeding.value || compat.level === 0 || !compat.eggSpecies || !pA || !pB) {
+        uiStore.notify('Necesitas una pareja compatible en la Guardería.', '⚠️');
+        return false;
+      }
+
+      if (!isEggSpeciesEligible(compat.eggSpecies)) {
+        uiStore.notify('Esta especie no está habilitada para generar huevos.', '⚠️');
+        return false;
+      }
+
+      if (getVigor(pA) <= 0 || getVigor(pB) <= 0) {
+        uiStore.notify('Uno de los padres no tiene vigor suficiente.', '💤');
+        return false;
+      }
+
+      if (isWarehouseFull.value) {
+        uiStore.notify(
+          `El almacén de huevos está lleno (${EGG_WAREHOUSE_MAX_CAPACITY}/${EGG_WAREHOUSE_MAX_CAPACITY}). Recoge o descarta un huevo antes de usar una baya.`,
+          '⚠️'
+        );
+        return false;
+      }
+
+      if (hasActiveBerry.value) {
+        uiStore.notify(
+          'Ya aplicaste una baya en este ciclo de huevo (máximo 1 uso por ciclo).',
+          '⚠️'
+        );
+        return false;
+      }
+
+      const targetTime = nextEggTime.value;
+      if (targetTime === null) return false;
+
+      if (getServerTime() >= targetTime) {
+        await checkAndGenerateEgg();
+        return false;
+      }
+
+      const stock = gameStore.state.inventory[berryId] ?? 0;
+      if (stock <= 0) {
+        uiStore.notify('No tienes esa baya en la mochila.', '⚠️');
+        return false;
+      }
+
+      const baseInterval = EGG_SPAWN_INTERVAL_MS[compat.level];
+      if (!baseInterval) return false;
+
+      const ratio = DAYCARE_BERRY_REDUCTION_RATIO[berryId];
+      const reductionMs = Math.round(baseInterval * ratio);
+
+      inventoryStore.removeItem(berryId, 1);
+      gameStore.state.daycare_berry_egg_time = reductionMs;
+      gameStore.scheduleSave(0);
+
+      uiStore.notify(
+        `¡${getItemName(berryId)} aplicada! Tiempo del huevo reducido un ${Math.round(ratio * 100)}%.`,
+        '⚡'
+      );
+
+      await checkAndGenerateEgg();
+      return true;
+    } finally {
+      isApplyingBerry = false;
+    }
+  }
+
   async function checkAndGenerateEgg(): Promise<void> {
-    const nowEpoch = Temporal.Now.instant().epochMilliseconds;
+    if (isGeneratingEgg) return;
+    if (warehouseEggs.value.length >= EGG_WAREHOUSE_MAX_CAPACITY) return;
+
+    const nowEpoch = getServerTime();
     if (
       !canGenerateEgg(
         isBreeding.value,
@@ -218,28 +354,42 @@ export const useBreedingStore = defineStore('breeding', () => {
       return;
     }
 
-    const egg = buildDaycareEgg({
-      pA,
-      pB,
-      compat,
-      playerClass: classStore.playerClass as string,
-      shinyMultiplier: eventStore.globalMultipliers?.shiny ?? 1
-    });
+    isGeneratingEgg = true;
+    try {
+      const egg = buildDaycareEgg({
+        pA,
+        pB,
+        compat,
+        playerClass: classStore.playerClass ?? null,
+        shinyMultiplier: eventStore.globalMultipliers?.shiny ?? 1
+      });
 
-    warehouseEggs.value.push(egg);
-    saveWarehouseEggs();
+      warehouseEggs.value.push(egg);
+      gameStore.state.daycare_berry_egg_time = 0;
 
-    const isoNow = Temporal.Now.instant().toString();
-    applyEggGenerationSideEffects(pA, pB, slots.value[0]!, slots.value[1]!, isoNow);
-
-    uiStore.notify(' ¡Apareció un huevo en la Guardería!', '🥚');
-    if (checkParentVigorDepleted(pA, pB)) {
-      uiStore.notify(
-        '¡Uno de los padres se ha quedado sin vigor! Consigue Caramelos de vigor o Restauradores de vigor para continuar criando.',
-        '💤'
+      const isoNow = getServerInstant().toString();
+      applyEggGenerationSideEffects(
+        pA,
+        pB,
+        slots.value[0]!,
+        slots.value[1]!,
+        isoNow,
+        classStore.playerClass ?? null,
+        classStore.classLevel ?? 1
       );
+
+      saveWarehouseEggs(true);
+
+      uiStore.notify('¡Apareció un huevo en la Guardería!', '🥚');
+      if (checkParentVigorDepleted(pA, pB)) {
+        uiStore.notify(
+          '¡Uno de los padres se ha quedado sin vigor! Consigue Caramelos de vigor o Restauradores de vigor para continuar criando.',
+          '💤'
+        );
+      }
+    } finally {
+      isGeneratingEgg = false;
     }
-    gameStore.scheduleSave();
   }
 
   function claimEgg(eggUid: string): void {
@@ -262,7 +412,7 @@ export const useBreedingStore = defineStore('breeding', () => {
     }
 
     if (gameStore.state.money < egg.cost) {
-      uiStore.notify(`No tienes suficiente dinero ($${egg.cost.toLocaleString()}).`, '💰');
+      uiStore.notify(`No tienes suficiente dinero (₽${formatCurrency(egg.cost)}).`, '💰');
       return;
     }
 
@@ -280,16 +430,15 @@ export const useBreedingStore = defineStore('breeding', () => {
     gameStore.state.eggs.push(eggToPush);
     gameStore.state.money -= egg.cost;
     warehouseEggs.value.splice(eggIndex, 1);
-    saveWarehouseEggs();
+    saveWarehouseEggs(true);
 
     uiStore.notify('¡Huevo recogido! Camina para eclosionarlo.', '🥚');
-    gameStore.scheduleSave();
   }
 
   function scanEgg(eggUid: string): void {
     const classLevel = gameStore.state.classLevel ?? 1;
     const validation = validateEggScanEligibility(
-      classStore.playerClass,
+      classStore.playerClass ?? null,
       classLevel,
       gameStore.state.classData?.lastEggScanDate
     );
@@ -370,8 +519,7 @@ export const useBreedingStore = defineStore('breeding', () => {
     const idx = warehouseEggs.value.findIndex((e) => e.id === eggUid);
     if (idx !== -1) {
       warehouseEggs.value.splice(idx, 1);
-      saveWarehouseEggs();
-      gameStore.scheduleSave();
+      saveWarehouseEggs(true);
     }
   }
 
@@ -385,9 +533,19 @@ export const useBreedingStore = defineStore('breeding', () => {
       const chosenSlot = healthyParents[Math.floor(Math.random() * healthyParents.length)];
       if (chosenSlot && chosenSlot.pokemon) {
         const parent = chosenSlot.pokemon;
-        const prevVigor = parent.vigor ?? MAX_POKEMON_VIGOR;
+        const maxVig = getMaxVigor(parent);
+        if (maxVig <= 0 || parent.isAncestral) return;
+        const prevVigor = getVigor(parent);
         const VIGOR_RECOVERY_BONUS = 5;
-        parent.vigor = Math.min(MAX_POKEMON_VIGOR, prevVigor + VIGOR_RECOVERY_BONUS);
+        parent.vigor = Math.min(
+          maxVig,
+          Math.min(MAX_POKEMON_VIGOR, prevVigor + VIGOR_RECOVERY_BONUS)
+        );
+        if (prevVigor === 0 && parent.vigor > 0) {
+          const resetIso = getServerInstant().toString();
+          parent.daycareDepositedAt = resetIso;
+          chosenSlot.deposited_at = resetIso;
+        }
         useUIStore().notify(
           `¡Eclosión Vigorosa! Su progenitor ${parent.name} recuperó +${VIGOR_RECOVERY_BONUS} de vigor.`,
           '❤️'
@@ -404,10 +562,15 @@ export const useBreedingStore = defineStore('breeding', () => {
     missionRefreshes,
     isBreeding,
     compatibility,
+    activeBerryReductionMs,
+    effectiveBerryReductionMs,
+    hasActiveBerry,
+    isWarehouseFull,
     nextEggTime,
     loadDaycare,
     deposit,
     withdraw,
+    applyDaycareBerry,
     claimEgg,
     checkDailyReset,
     refreshMissions,
@@ -422,6 +585,6 @@ export const useBreedingStore = defineStore('breeding', () => {
   };
 });
 
-if (typeof globalThis.window !== 'undefined') {
+if (import.meta.env.DEV && typeof globalThis.window !== 'undefined') {
   globalThis.window.__VITE_DEBUG_BREEDING_STORE_RESOLVER__ = () => useBreedingStore();
 }

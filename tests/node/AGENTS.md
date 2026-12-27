@@ -15,6 +15,7 @@ Frontend Developers / Systems Engineers.
 - **Deterministic & Self-Contained Tests**: Vitest tests under `tests/node/` must be 100% self-contained and deterministic with frozen in-memory fixtures. They must NEVER dynamically read or depend on transient/mutable CLI output files from `scripts/e2e/results/`.
 - **Auditor Subprocess Scoping**: When executing CLI maintenance scripts via `execSync` / `child_process` in tests, ALWAYS scope target paths using clean parameters (e.g. `auditor suite=audit_project paths=src/data/inventory`). Never execute un-scoped repository-wide audits inside test assertions.
 - **Container Reuse Concurrency Resilience Contract**: Micro-benchmark assertions validating Docker test container reuse MUST distinguish between warm container reuse and full cold-start SQL migration replays (~15,000ms). To eliminate false-positive timing flakiness under high Vitest worker concurrency (550+ test files), reuse threshold assertions MUST allow a resilient ceiling (e.g. `< 2500ms`) rather than ultra-tight micro-benchmarks (< 1000ms), absorbing CPU scheduling latency while strictly preventing container restarts.
+- **Inline SQLite Fixture Schema Parity**: Tests creating inline `:memory:` SQLite tables to exercise `src/logic/db/rpcEmulations/**` MUST mirror the canonical columns declared in `src/logic/db/schema.ts` (including `awards.rank`, `awards.category_id`, `awards.category_name`, and `profiles.ranked_max_elo`) so RPC emulations never fail against stale test DDL.
 
 ## Work Guidance
 
@@ -44,6 +45,7 @@ Frontend Developers / Systems Engineers.
 - [player/](./player/AGENTS.md): Domain module documentation for player.
 - [pokemon/](./pokemon/AGENTS.md): Domain module documentation for pokemon.
 - [pvp/](./pvp/AGENTS.md): Node.js unit tests for PvP persistence and team actions.
+- [security/](./security/AGENTS.md): Real PostgreSQL 17 RLS/trigger/grant security tests and MMO launch hardening regressions.
 - [system/](./system/AGENTS.md): Domain module documentation for system.
 - [trading/](./trading/AGENTS.md): Domain module documentation for trading.
 - [ui/](./ui/AGENTS.md): Node.js unit tests for headless UI state logic and composables.

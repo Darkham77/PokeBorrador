@@ -40,6 +40,7 @@ Poké Vicio Development Team.
 - [`generate_migrations.ts`](./generate_migrations.ts): Generates TypeScript migration manifests from SQL files and runs certification checks (`npm run database:generate-migrations`).
 - [`generate_species_purge_migration.ts`](./generate_species_purge_migration.ts): Dynamic generator creating SQL migrations to purge non-whitelisted species and unreleased eggs from player saves.
 - [`generate_universal_entity_sanitizer.ts`](./generate_universal_entity_sanitizer.ts): Code generator creating exhaustive SQL replacement migrations for legacy entity and move identifiers.
+- [`generate_war_catalog_migration.ts`](./generate_war_catalog_migration.ts): Generator producing PostgreSQL and SQLite migrations for server-authoritative MMO catalogs (`territory_eligible_maps`, `guardian_pool`, `war_shop_catalog`, `non_breeding_species`, daily login/quest/chest pools).
 - [`import_backup_to_sqlite.ts`](./import_backup_to_sqlite.ts): Converts upgraded JSON backups to local browser SQLite databases for offline development and QA (`npm run database:local-import [<profile> | server=<profile> | file=<path>]`).
 - [`migrate_backup_saves_to_showdown.ts`](./migrate_backup_saves_to_showdown.ts): Migrates legacy backup save payloads to canonical Showdown Gen 9 format (`npm run database:migrate-saves [<path> | file=<path>] [backup]`).
 - [`restore_supabase_db.ts`](./restore_supabase_db.ts): Transactionally restores JSON backup files to target Supabase server profiles (`npm run database:restore [<profile> | server=<profile>] [file=<path>]`).

@@ -1,11 +1,12 @@
 import { requireItemId, type ItemId } from '@/data/inventory/items';
 import { isPlayerClassId } from '@/data/player/playerClasses';
 import { requireNpcSpriteId, type NpcSpriteId } from '@/data/pokemon/npcSpriteCatalog';
-import { requirePokemonSpeciesId } from '@/data/pokemon/pokedex';
+import { requirePokemonSpeciesId, type PokemonSpeciesId } from '@/data/pokemon/pokedex';
 import { requireGymId, type GymId } from '@/data/world/gyms';
 import { requireMapRouteId, type MapRouteId } from '@/data/world/map-assets';
 import { type MAPS_BY_ROUTE_ID, getMapLocationById } from '@/data/world/maps';
 import { PERCENT_BASE_MULTIPLIER } from '@/logic/constants/gameplay';
+import { resolveFishingPoolForTier } from '@/logic/encounters/fishingEncounterHelper';
 import { getMapEnvironment } from '@/logic/environment/map/mapEnvironmentRegistry.ts';
 import { clampFriendship } from '@/logic/pokemon/friendshipLogic.ts';
 import { cloneReactive } from '@/logic/utils/cloneUtils.ts';
@@ -23,6 +24,7 @@ import type { MapLocation } from '@/types/pokemon/encounters';
 import type { Pokemon } from '@/types/pokemon/pokemon';
 import { isGenderId, type GenderId, type PlayerClassId } from '@/types/system/game';
 import type { BattleOptions } from '@/types/system/stores.ts';
+import type { FishingRodTier } from '@/types/world/adventure';
 
 import {
   isWeatherId,
@@ -33,7 +35,6 @@ import {
 import { getMapBiomeAndTags } from './biomeHelper.ts';
 import { generateNPCInventory } from './trainerInventory.ts';
 
-const INITIAL_RATE_CUMULATIVE_SUM = 0 as const;
 const DEFAULT_RARITY_WEIGHT_BASE = 50 as const;
 
 export interface ResolvedLocationData {
@@ -93,6 +94,12 @@ function resolveDifficultyAndReward(options: BattleOptions): {
 
 export interface ExtractedBattleConfig {
   isGym: boolean;
+  isLeague: boolean;
+  isGuardian: boolean;
+  guardianSpawnId: string | undefined;
+  isWarDefender: boolean;
+  warDefenderId: string | undefined;
+  warDefenderOwnerName: string | undefined;
   resolvedGymId: GymId | undefined;
   isTrainer: boolean;
   enemyTeam: Pokemon[] | undefined;
@@ -148,6 +155,12 @@ export function extractBattleConfig(options: BattleOptions): ExtractedBattleConf
 
   return {
     isGym,
+    isLeague: Boolean(options.isLeague || battleOptions.isLeague),
+    isGuardian: Boolean(options.isGuardian || battleOptions.isGuardian),
+    guardianSpawnId: options.guardianSpawnId,
+    isWarDefender: Boolean(options.isWarDefender || battleOptions.isWarDefender),
+    warDefenderId: options.warDefenderId,
+    warDefenderOwnerName: options.warDefenderOwnerName,
     resolvedGymId,
     isTrainer,
     enemyTeam,
@@ -203,20 +216,24 @@ export function resolveBattleWeather(
 export function calculateFishingRarity(
   minigame: string | null,
   locationMap: (typeof MAPS_BY_ROUTE_ID)[keyof typeof MAPS_BY_ROUTE_ID] | undefined,
-  enemyPoke: Pokemon
+  enemyPoke: Pokemon,
+  fishingRodTier: FishingRodTier | null = null,
+  weather: WeatherId = 'clear',
+  getSpeciesBonus?: (id: PokemonSpeciesId) => number
 ): number {
-  if (minigame !== 'fishing' || !locationMap?.fishing) {
+  if (minigame !== 'fishing' || !locationMap?.fishing || !fishingRodTier) {
     return DEFAULT_RARITY_WEIGHT_BASE;
   }
-  const { pool, rates } = locationMap.fishing;
+  const resolved = resolveFishingPoolForTier(locationMap, fishingRodTier, weather, getSpeciesBonus);
+  if (!resolved || resolved.totalWeight <= 0) {
+    return DEFAULT_RARITY_WEIGHT_BASE;
+  }
   const enemySpeciesId = requirePokemonSpeciesId(enemyPoke.id);
-  const idx = pool.indexOf(enemySpeciesId);
-  if (idx === -1) {
+  const entry = resolved.entries.find((e) => e.id === enemySpeciesId);
+  if (!entry) {
     return DEFAULT_RARITY_WEIGHT_BASE;
   }
-  const totalRate = rates.reduce((a, b) => a + b, INITIAL_RATE_CUMULATIVE_SUM);
-  const rateVal = rates[idx] ?? INITIAL_RATE_CUMULATIVE_SUM;
-  return (rateVal / totalRate) * PERCENT_BASE_MULTIPLIER;
+  return (entry.weight / resolved.totalWeight) * PERCENT_BASE_MULTIPLIER;
 }
 
 function resolveTrainerSprite(rawSprite?: string): NpcSpriteId | PlayerClassId | undefined {
@@ -329,6 +346,12 @@ export function buildInitialBattleState(p: BuildBattleStateParams): BattleState 
     _initialEnemies: buildInitialEnemiesMap(finalEnemyTeam, startingEnemyPoke),
     _rewardCombatants: [],
     isGym: cfg.isGym,
+    isLeague: cfg.isLeague,
+    isGuardian: cfg.isGuardian,
+    guardianSpawnId: cfg.guardianSpawnId,
+    isWarDefender: cfg.isWarDefender,
+    warDefenderId: cfg.warDefenderId,
+    warDefenderOwnerName: cfg.warDefenderOwnerName,
     gymId: cfg.resolvedGymId,
     isTrainer: cfg.isTrainer,
     enemyTeam: finalEnemyTeam,

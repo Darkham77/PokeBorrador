@@ -8,7 +8,11 @@
 import { MAX_POKEMON_TEAM_SIZE } from '@/logic/constants/gameplay';
 import type { SaveDataDto } from '@/logic/validation/schemas';
 import type { GameState } from '@/types/system/game';
-import { EMPTY_KANTO_PROGRESS } from '@/types/world/adventure';
+import {
+  EMPTY_KANTO_PROGRESS,
+  type FishingRodTier,
+  type LandMountId
+} from '@/types/world/adventure';
 
 import { serializeActiveBattle } from './battleSerializerHelper.ts';
 import { parseMarketSoldSeenIds } from './saveSanitizerHelpers.ts';
@@ -57,8 +61,8 @@ function serializeTicketBuffs(state: GameState | SaveDataDto): {
 }
 
 function serializeToolBuffs(state: GameState | SaveDataDto): {
-  fishingRodSecs: number;
-  fishingRodType: string | null;
+  equippedLandMount: LandMountId;
+  equippedFishingRod: FishingRodTier | null;
   pickaxeSecs: number;
   pickaxeType: string | null;
   brushSecs: number;
@@ -67,8 +71,8 @@ function serializeToolBuffs(state: GameState | SaveDataDto): {
   incenseType: string | null;
 } {
   return {
-    fishingRodSecs: state.fishingRodSecs ?? 0,
-    fishingRodType: state.fishingRodType ?? null,
+    equippedLandMount: state.equippedLandMount,
+    equippedFishingRod: state.equippedFishingRod ?? null,
     pickaxeSecs: state.pickaxeSecs ?? 0,
     pickaxeType: state.pickaxeType ?? null,
     brushSecs: state.brushSecs ?? 0,
@@ -100,8 +104,8 @@ function serializeTimedBuffs(state: GameState | SaveDataDto): {
   luckyEggSecs: number;
   ivScannerSecs: number;
   daycare_berry_egg_time: number;
-  fishingRodSecs: number;
-  fishingRodType: string | null;
+  equippedLandMount: LandMountId;
+  equippedFishingRod: FishingRodTier | null;
   pickaxeSecs: number;
   pickaxeType: string | null;
   brushSecs: number;

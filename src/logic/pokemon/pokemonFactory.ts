@@ -114,16 +114,29 @@ export function makePokemon(
     ? toNatureId(toID(options.nature))
     : NATURES[Math.floor(Math.random() * NATURES.length)] || 'serious';
   const abilityList = pokemonDataProvider.getSpeciesAbilities(id);
+  let slotAbility: (typeof abilityList)[number] | undefined;
+  if (options.abilitySlot !== undefined) {
+    if (
+      !Number.isInteger(options.abilitySlot) ||
+      options.abilitySlot < 0 ||
+      options.abilitySlot >= abilityList.length
+    ) {
+      throw new Error(
+        `[pokemonFactory] Invalid abilitySlot ${options.abilitySlot} for species ${id} (valid: 0..${Math.max(0, abilityList.length - 1)})`
+      );
+    }
+    slotAbility = abilityList[options.abilitySlot];
+  }
   const selectedAbility = options.ability
     ? toID(options.ability)
-    : abilityList[Math.floor(Math.random() * abilityList.length)];
+    : (slotAbility ?? abilityList[Math.floor(Math.random() * abilityList.length)]);
   if (!selectedAbility) throw new Error(`[pokemonFactory] No ability available for species ${id}`);
   const ability = requireAbilityId(selectedAbility);
   const gender = options.gender !== undefined ? options.gender : assignGender(id);
   const isShiny = computeCreationShiny(id, options, piniaActive);
 
   let heldItem: ItemId | null = options.heldItem || null;
-  if (!heldItem) {
+  if (!heldItem && options.obtainedMethod !== 'egg') {
     heldItem = getWildHeldItem(id, options.heldItemRates);
   }
 

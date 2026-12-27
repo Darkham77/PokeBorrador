@@ -1,5 +1,6 @@
 import { setActivePinia, createPinia } from 'pinia';
 import { describe, it, expect, beforeEach } from 'vite-plus/test';
+import { ref } from 'vue';
 
 import { useRouteSpawnsFishing } from '@/composables/modals/useRouteSpawnsFishing';
 import { useRouteSpawnsWild } from '@/composables/modals/useRouteSpawnsWild';
@@ -21,6 +22,7 @@ import { makePokemon } from '@/logic/pokemon/pokemonFactory';
 import { useEventStore } from '@/stores/events';
 import { useGameStore } from '@/stores/game';
 import type { Pokemon } from '@/types/pokemon/pokemon';
+import type { FishingRodTier } from '@/types/world/adventure';
 
 const ALL_SYSTEM_EVENTS: GameEvent[] = [
   {
@@ -584,11 +586,15 @@ describe('System Events Engine Domain Suite', () => {
         }).not.toThrow();
 
         // 2. Fishing spawns test on Route 4 (has fishing)
-        const fishingState = useRouteSpawnsFishing({
-          map: route4,
-          cycle: 'day',
-          weather: 'clear'
-        });
+        const rodTier = ref<FishingRodTier>('old');
+        const fishingState = useRouteSpawnsFishing(
+          {
+            map: route4,
+            cycle: 'day',
+            weather: 'clear'
+          },
+          rodTier
+        );
 
         expect(() => {
           const fSpawns = fishingState.fishingSpawns.value;
@@ -727,11 +733,15 @@ describe('System Events Engine Domain Suite', () => {
 
           if (map.fishing) {
             expect(() => {
-              const { fishingSpawns, getFishingSpawnTooltip } = useRouteSpawnsFishing({
-                map,
-                cycle: 'day',
-                weather: 'clear'
-              });
+              const rodTier = ref<FishingRodTier>('super');
+              const { fishingSpawns, getFishingSpawnTooltip } = useRouteSpawnsFishing(
+                {
+                  map,
+                  cycle: 'day',
+                  weather: 'clear'
+                },
+                rodTier
+              );
               const fSpawns = fishingSpawns.value;
               for (const sp of fSpawns) {
                 const tooltip = getFishingSpawnTooltip(sp);

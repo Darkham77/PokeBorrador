@@ -147,48 +147,11 @@ const prepareResult = async (): Promise<void> => {
   }
 
   if (props.egg) {
-    const { makePokemon, recalcPokemonStats } = await import('@/logic/pokemon/pokemonFactory');
-    const { getEggSpecies } = await import('@/logic/breeding/breedingEngine');
-    const rawSpeciesId = props.egg.pokemonId ?? props.egg.id;
-    const speciesId = getEggSpecies(rawSpeciesId);
+    const { buildHatchedPokemon } = await import('@/logic/breeding/eggFactory');
     const isDebugMode =
       typeof globalThis.window !== 'undefined' &&
       Boolean(globalThis.__VITE_DEBUG__ || globalThis.location?.search?.includes('debug'));
-    const p = makePokemon(speciesId, 1, {
-      isShiny: Boolean(props.egg.isShiny),
-      isGuardian: Boolean(props.egg.isGuardian),
-      nature: props.egg.nature,
-      abilitySlot: props.egg.abilitySlot,
-      gender: props.egg.gender,
-      obtainedMethod: 'egg',
-      isNpcEgg: props.egg.isNpc,
-      bypassWhitelist: isDebugMode
-    });
-    if (p) {
-      if (props.egg.isAncestral) {
-        p.isAncestral = true;
-        p.maxVigor = 0;
-        p.vigor = 0;
-      }
-      if (props.egg.ivs) {
-        p.ivs = { ...p.ivs, ...props.egg.ivs };
-      }
-      if (props.egg.movesAtBirth && props.egg.movesAtBirth.length > 0) {
-        const { pokemonDataProvider } = await import('@/logic/providers/pokemonDataProvider');
-        p.moves = props.egg.movesAtBirth.map((mId) => {
-          const mData = pokemonDataProvider.getMoveData(mId);
-          return {
-            id: mId,
-            name: mData.name,
-            pp: mData.pp,
-            maxPP: mData.pp
-          };
-        });
-      }
-      recalcPokemonStats(p, isDebugMode);
-      p.hp = p.maxHp;
-      resultPokemon.value = p;
-    }
+    resultPokemon.value = buildHatchedPokemon(props.egg, isDebugMode);
   }
 };
 
@@ -492,7 +455,7 @@ const handleEggClick = (): void => {
 const handleClose = async (): Promise<void> => {
   cleanupAnimations();
   if (props.egg) {
-    await gameStore.executeHatch(props.egg);
+    await gameStore.executeHatch(props.egg, resultPokemon.value ?? undefined);
   }
   emit('close');
 };

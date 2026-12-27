@@ -120,7 +120,7 @@ export const DAILY_QUEST_POOL: readonly DailyQuestTemplate[] = [
     id: 'win_trainer_1',
     category: 'combat',
     label: 'Desafío de Entrenador',
-    description: 'Vencé a 1 Entrenador NPC, Líder de Gimnasio o Defensor de Guerra.',
+    description: 'Vencé a 1 Entrenador NPC, Líder, Liga, PvP o Defensor.',
     target: 1,
     money: 1200,
     battleCoins: 15
@@ -161,7 +161,8 @@ export const DAILY_QUEST_POOL: readonly DailyQuestTemplate[] = [
     description: 'Completá 2 intentos exitosos de Pesca.',
     target: 2,
     money: 1000,
-    battleCoins: 10
+    battleCoins: 10,
+    requiresFishingRod: true
   },
   {
     id: 'play_archaeology_1',

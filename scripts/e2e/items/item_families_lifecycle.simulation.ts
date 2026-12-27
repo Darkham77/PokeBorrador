@@ -86,7 +86,6 @@ class ItemFamiliesSimulation extends BaseE2ESimulation {
         'luckyegg',
         'amuletcoin',
         'repel',
-        'fishingrod',
         'pickaxe',
         'incensefire',
         'ivscanner',

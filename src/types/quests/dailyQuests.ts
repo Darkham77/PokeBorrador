@@ -68,6 +68,7 @@ export interface DailyQuestTemplate {
   readonly battleCoins: number;
   readonly requiresMinBadges?: number;
   readonly requiresArchaeology?: boolean;
+  readonly requiresFishingRod?: boolean;
   readonly usesTargetType?: boolean;
 }
 
@@ -94,6 +95,7 @@ export interface DailyStampState {
 export interface DailyQuestEligibility {
   readonly badges: number;
   readonly hasArchaeologyAccess: boolean;
+  readonly hasFishingRodAccess?: boolean;
 }
 
 export interface DailyRewardPayload {

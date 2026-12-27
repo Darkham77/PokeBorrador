@@ -18,7 +18,12 @@ import type { PlayerClassId } from '@/data/player/playerClasses';
 import { isPokemonSpeciesId, requirePokemonSpeciesId } from '@/data/pokemon/pokedex';
 import { ACTIVE_GENERATION } from '@/data/system/constants';
 import type { MapRouteId } from '@/data/world/map-assets';
-import { CAZABICHOS_STREAK_SHINY_STEP } from '@/logic/constants/gameplay';
+import { getGeneticsForecast, inheritNature } from '@/logic/breeding/breedingInheritance';
+import {
+  CAZABICHOS_STREAK_SHINY_STEP,
+  DOMINANCE_BONUS_EXP_MULT,
+  DOMINANCE_BONUS_SHINY_MULT
+} from '@/logic/constants/gameplay';
 import { SHINY_TICKET_MULTIPLIER } from '@/logic/constants/items';
 import type { Event as GameEvent } from '@/logic/events/eventEngine';
 import { getGlobalMultipliers } from '@/logic/events/eventEngine';
@@ -46,14 +51,12 @@ import type { DominanceInfo } from '@/types/system/stores';
 
 const MAX_CAZABICHOS_IV_FLOOR = 10;
 const CAZABICHOS_IV_FLOOR_PER_STREAK = 1;
-const DOMINANCE_IV_FLOOR = 15;
-const DOMINANCE_SHINY_MULT = 1.3;
 const ARCHAEOLOGY_EQUIPPED_TOOL_MULTIPLIER = 1.5 as const;
 const DEFAULT_TOOL_MULTIPLIER = 1.0 as const;
 const MAX_CAZABICHOS_SHINY_STREAK = 10 as const;
 const MIN_CAZABICHOS_SHINY_STREAK = 0 as const;
-const DEFAULT_SHINY_BONUS = 1 as const;
 const DEFAULT_GLOBAL_SHINY = 1 as const;
+const DEFAULT_SHINY_BONUS = 1 as const;
 const DEFAULT_IV_FLOOR = 0 as const;
 const PIDGEY_SPECIES_KEY = 'pidgey' as const;
 
@@ -72,7 +75,7 @@ function resolveNatureAndGender(
   return { natureOverride, genderOverride };
 }
 
-function calculateIvFloor(ctx: FieldEncounterContext, isDominant: boolean): number {
+function calculateIvFloor(ctx: FieldEncounterContext): number {
   let ivFloor: number = DEFAULT_IV_FLOOR;
   if (ctx.playerClass === 'cazabichos') {
     const streak = ctx.classData?.captureStreak || 0;
@@ -80,9 +83,6 @@ function calculateIvFloor(ctx: FieldEncounterContext, isDominant: boolean): numb
       ivFloor,
       Math.min(MAX_CAZABICHOS_IV_FLOOR, streak * CAZABICHOS_IV_FLOOR_PER_STREAK)
     );
-  }
-  if (isDominant) {
-    ivFloor = Math.max(ivFloor, DOMINANCE_IV_FLOOR);
   }
   return ivFloor;
 }
@@ -103,7 +103,7 @@ function calculateShinyMultiplier(ctx: FieldEncounterContext, isDominant: boolea
     totalShinyBonus *= SHINY_TICKET_MULTIPLIER;
   }
   if (isDominant) {
-    totalShinyBonus *= DOMINANCE_SHINY_MULT;
+    totalShinyBonus *= DOMINANCE_BONUS_SHINY_MULT;
   }
   return totalShinyBonus;
 }
@@ -120,7 +120,6 @@ export interface FieldEncounterContext {
   shinyBoostSecs?: number;
   incenseSecs?: number;
   incenseType?: ItemId | null;
-  fishingRodSecs?: number;
   pickaxeSecs?: number;
   brushSecs?: number;
   playerClass?: PlayerClassId | null;
@@ -190,8 +189,8 @@ export function resolveFieldEncounterModifiers(
     ctx.faction && ctx.dominanceData && ctx.dominanceData[ctx.mapId]?.winner === ctx.faction
   );
 
-  // 7. IV Floor (Cazabichos class + Dominance)
-  const ivFloor = calculateIvFloor(ctx, isDominant);
+  // 7. IV Floor (Cazabichos class; dominance +1 IV is applied after generation in bonusEngine)
+  const ivFloor = calculateIvFloor(ctx);
 
   // 8. Shiny Multiplier (Events + Dominance + Options + Cazabichos Streak)
   const shinyMultiplier = calculateShinyMultiplier(ctx, isDominant);
@@ -218,57 +217,31 @@ export interface FieldBreedingContext {
   team: readonly (Pokemon | null)[] | null | undefined;
   parentA: Pokemon;
   parentB: Pokemon;
-  playerClass?: string;
   activeEvents?: GameEvent[];
 }
 
 export interface ResolvedBreedingModifiers {
   hatchSpeedMultiplier: number;
-  inheritedIvsCount: number;
-  forcedStatFromItem: keyof PokemonIVs | null;
+  stabilizerActive: boolean;
+  lockedStats: readonly (keyof PokemonIVs)[];
   natureFromItem: NatureId | null;
   shinyMultiplier: number;
 }
 
 /**
- * Resolves all breeding and egg hatching modifiers.
+ * Resolves all breeding and egg hatching modifiers using Realistic Genetics rules.
  */
 export function resolveFieldBreedingModifiers(
   ctx: FieldBreedingContext
 ): ResolvedBreedingModifiers {
   const hatchSpeedMultiplier = getHatchSpeedMultiplier(ctx.team);
-
-  // Power Items mapping
-  const POWER_ITEMS_TO_STAT: Partial<Record<ItemId, keyof PokemonIVs>> = {
-    powerweight: 'hp',
-    powerbracer: 'atk',
-    powerbelt: 'def',
-    powerlens: 'spa',
-    powerband: 'spd',
-    poweranklet: 'spe'
-  };
-
-  const itemA = ctx.parentA.heldItem;
-  const itemB = ctx.parentB.heldItem;
-  const forcedStatFromItem =
-    (itemA && POWER_ITEMS_TO_STAT[itemA]) || (itemB && POWER_ITEMS_TO_STAT[itemB]) || null;
-
-  // Everstone Nature Inheritance
-  let natureFromItem: NatureId | null = null;
-  if (itemA === 'everstone') {
-    natureFromItem = ctx.parentA.nature;
-  } else if (itemB === 'everstone') {
-    natureFromItem = ctx.parentB.nature;
-  }
-
-  // IV count inheritance (Base 3, Breeder class = 4, Destiny Knot = 5)
-  let inheritedIvsCount = 3;
-  if (ctx.playerClass === 'criador') {
-    inheritedIvsCount = 4;
-  }
-  if (itemA === 'destinyknot' || itemB === 'destinyknot') {
-    inheritedIvsCount = 5;
-  }
+  const forecast = getGeneticsForecast(ctx.parentA, ctx.parentB);
+  const natureFromItem = inheritNature(
+    ctx.parentA,
+    ctx.parentB,
+    ctx.parentA.heldItem,
+    ctx.parentB.heldItem
+  );
 
   // Event Shiny Boosts
   const activeEvents = ctx.activeEvents || [];
@@ -277,8 +250,8 @@ export function resolveFieldBreedingModifiers(
 
   return {
     hatchSpeedMultiplier,
-    inheritedIvsCount,
-    forcedStatFromItem,
+    stabilizerActive: forecast.stabilizerActive,
+    lockedStats: forecast.lockedStats,
     natureFromItem,
     shinyMultiplier
   };
@@ -351,15 +324,13 @@ export function resolveFieldBattleRewards(ctx: FieldBattleRewardContext): Resolv
     moneyMult *= 2.0;
   }
 
-  const FACTION_DOMINANCE_REWARD_MULTIPLIER = 1.2 as const;
   const isDominant =
     ctx.faction &&
     ctx.dominanceData &&
     ctx.mapId &&
     ctx.dominanceData[ctx.mapId]?.winner === ctx.faction;
   if (isDominant) {
-    moneyMult *= FACTION_DOMINANCE_REWARD_MULTIPLIER;
-    expMult *= FACTION_DOMINANCE_REWARD_MULTIPLIER;
+    expMult *= DOMINANCE_BONUS_EXP_MULT;
   }
 
   const activeEvents = ctx.activeEvents || [];

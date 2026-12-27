@@ -1,3 +1,5 @@
+import { getActiveFishingRodForState } from '@/logic/adventure/fishingRodHelpers';
+import { getSpeciesBoosts } from '@/logic/events/eventEngine';
 import type { BattleContext } from '@/types/battle/battleContext';
 import type { Pokemon } from '@/types/pokemon/pokemon';
 import type { BattleOptions } from '@/types/system/stores.ts';
@@ -103,7 +105,7 @@ export async function startBattleSequence(
 
   const maxEnemyLv = Math.max(...finalEnemyTeam.map((p) => p?.level || 1));
   const npcInvResult = generateNpcInventoryForBattle(cfg, maxEnemyLv);
-  const { weather } = resolveBattleWeather(options, cfg, loc);
+  const { activeWeatherId, weather } = resolveBattleWeather(options, cfg, loc);
 
   ctx.activeBattle.value = buildInitialBattleState({
     cfg,
@@ -142,7 +144,15 @@ export async function startBattleSequence(
 
   // Weight Calculation
   await fsm.transition(BATTLE_STATES.CONTEXT_SETUP, BATTLE_SUBSTATES.WEIGHT_CALCULATION);
-  const rarity = calculateFishingRarity(cfg.minigame || null, loc.locationMap, finalEnemyPoke);
+  const activeRodTier = getActiveFishingRodForState(ctx.gs.state);
+  const rarity = calculateFishingRarity(
+    cfg.minigame || null,
+    loc.locationMap,
+    finalEnemyPoke,
+    activeRodTier,
+    activeWeatherId,
+    (id) => getSpeciesBoosts(ctx.eventStore.activeEvents, id).rate
+  );
   if (ctx.activeBattle.value) ctx.activeBattle.value.rarity = rarity;
 
   await fsm.transition(BATTLE_STATES.CONTEXT_SETUP, BATTLE_SUBSTATES.INJECT_FILTERS);

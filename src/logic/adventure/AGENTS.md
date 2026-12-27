@@ -20,6 +20,7 @@ World Exploration & Map Integration Team.
   4. Ship both a **Contract Validator** (matching triggers & zero circular gates) and a **Fixed-Point BFS Reachability Simulator** evaluating edge gates AND `buildingGates` from the starting node through all 8 badges and the Pokémon League.
 
 - [`croquisDebugBridge.ts`](./croquisDebugBridge.ts): Module implementation.
+- [`fishingRodHelpers.ts`](./fishingRodHelpers.ts): Permanent fishing rod catalog metadata, `getOwnedFishingRods` (SSoT over `kantoProgress.keyItems`), `resolveActiveFishingRod`, and `resolveRodAfterUnlock`.
 - [`gauntletEngine.ts`](./gauntletEngine.ts): Module implementation.
 - [`kantoMapMarkers.ts`](./kantoMapMarkers.ts): Pure O(1) resolver for daily guardians, faction dominance, and active class route markers on the Kanto 2D map.
 - [`kantoNavPathfinder.ts`](./kantoNavPathfinder.ts): Module implementation.

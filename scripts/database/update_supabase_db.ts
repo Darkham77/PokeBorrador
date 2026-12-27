@@ -164,7 +164,7 @@ async function syncSystemConfigVersions(sql: postgres.Sql, profile: string): Pro
     );
     await sql`
       INSERT INTO public.system_config (key, value) 
-      VALUES ('db_version', ${maxAppliedVersion}::jsonb) 
+      VALUES ('db_version', ${sql.json(maxAppliedVersion)}) 
       ON CONFLICT (key) 
       DO UPDATE SET value = EXCLUDED.value, updated_at = NOW()
     `;
@@ -189,7 +189,7 @@ async function syncSystemConfigVersions(sql: postgres.Sql, profile: string): Pro
   );
   await sql`
     INSERT INTO public.system_config (key, value) 
-    VALUES ('app_version', ${appVersion}::jsonb) 
+    VALUES ('app_version', ${sql.json(appVersion)}) 
     ON CONFLICT (key) 
     DO UPDATE SET value = EXCLUDED.value, updated_at = NOW()
   `;

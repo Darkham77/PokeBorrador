@@ -24,7 +24,9 @@ const HM_LABELS: Readonly<Record<AdventureHmId, string>> = {
 };
 
 const KEY_ITEM_LABELS: Readonly<Record<KantoKeyItemId, string>> = {
-  fishing_rod: 'Caña',
+  fishing_rod: 'Caña Vieja',
+  good_rod: 'Caña Buena',
+  super_rod: 'Supercaña',
   bike_voucher: 'Vale Bici',
   pokeflute: 'PokéFlauta',
   ss_anne_ticket: 'Ticket S.S. Anne',

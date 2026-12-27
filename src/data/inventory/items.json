@@ -4439,7 +4439,7 @@
     },
     {
       "id": "berrybronze",
-      "craftingTier": 0,
+      "craftingTier": 3,
       "cat": "breeding_held",
       "sprite": "crafting/tier0/oranberry",
       "name": "Baya de Bronce",
@@ -4452,12 +4452,12 @@
       "showInNormalShop": false,
       "showInBCShop": false,
       "showInWarShop": false,
-      "desc": "Acorta el tiempo de la guardería un 10%. Solo un uso por ciclo.",
+      "desc": "Se aplica desde el botón de Bayas en la Guardería. Acorta el tiempo del huevo actual un 10% (máximo 1 uso por ciclo).",
       "isCanon": false
     },
     {
       "id": "berrysilver",
-      "craftingTier": 0,
+      "craftingTier": 3,
       "cat": "breeding_held",
       "sprite": "crafting/tier0/sitrusberry",
       "name": "Baya de Plata",
@@ -4470,12 +4470,12 @@
       "showInNormalShop": false,
       "showInBCShop": false,
       "showInWarShop": false,
-      "desc": "Acorta el tiempo de la guardería un 30%. Solo un uso por ciclo.",
+      "desc": "Se aplica desde el botón de Bayas en la Guardería. Acorta el tiempo del huevo actual un 30% (máximo 1 uso por ciclo).",
       "isCanon": false
     },
     {
       "id": "berrygold",
-      "craftingTier": 0,
+      "craftingTier": 3,
       "cat": "breeding_held",
       "sprite": "crafting/tier0/lumberry",
       "name": "Baya de Oro",
@@ -4488,7 +4488,7 @@
       "showInNormalShop": false,
       "showInBCShop": false,
       "showInWarShop": false,
-      "desc": "Acorta el tiempo de la guardería un 50%. Solo un uso por ciclo.",
+      "desc": "Se aplica desde el botón de Bayas en la Guardería. Acorta el tiempo del huevo actual un 50% (máximo 1 uso por ciclo).",
       "isCanon": false
     },
     {
@@ -4524,7 +4524,7 @@
       "showInNormalShop": false,
       "showInBCShop": false,
       "showInWarShop": false,
-      "desc": "Equipado en la guardería, hace que la cría herede 5 IVs de los padres en lugar de 3.",
+      "desc": "Estabilizador Genético (consumible en guardería): elimina el salto recesivo y la deriva negativa en todos los IVs no fijados (30% padre A, 30% padre B, 40% promedio, +0 a +2).",
       "isCanon": true
     },
     {
@@ -4539,10 +4539,11 @@
       "warPrice": 167,
       "unlockLv": 10,
       "tier": "epic",
+      "type": "usable",
       "showInNormalShop": false,
       "showInBCShop": false,
       "showInWarShop": false,
-      "desc": "Restaura el vigor de un Pokémon veterano para que pueda volver a criar. ¡Uso limitado!",
+      "desc": "Restaura todo el vigor de un Pokémon veterano para que pueda volver a criar. ¡Exclusivo de eventos y liga!",
       "isCanon": false
     },
     {
@@ -6075,7 +6076,7 @@
       "craftingTier": 3,
       "cat": "tools",
       "sprite": "crafting/tier3/fishingrod",
-      "name": "Caña de pescar",
+      "name": "Caña Vieja",
       "icon": "🎣",
       "price": 15000,
       "bcPrice": 1500,
@@ -6083,11 +6084,11 @@
       "unlockLv": 1,
       "tier": "rare",
       "type": "usable",
-      "isGlobal": true,
-      "showInNormalShop": true,
-      "showInBCShop": true,
+      "isGlobal": false,
+      "showInNormalShop": false,
+      "showInBCShop": false,
       "showInWarShop": false,
-      "desc": "Sube mucho la pesca por 20 min. Ver % exacto en el mapa.",
+      "desc": "Caña Vieja permanente. Permite pescar Pokémon comunes de nivel bajo.",
       "isCanon": false
     },
     {
@@ -6103,11 +6104,11 @@
       "unlockLv": 10,
       "tier": "rare",
       "type": "usable",
-      "isGlobal": true,
-      "showInNormalShop": true,
-      "showInBCShop": true,
+      "isGlobal": false,
+      "showInNormalShop": false,
+      "showInBCShop": false,
       "showInWarShop": false,
-      "desc": "Sube la pesca por 40 min y bonifica la aparición de Pokémon raros (+500 pts).",
+      "desc": "Caña Buena permanente. Abre especies variadas de nivel medio y visitantes por clima.",
       "isCanon": false
     },
     {
@@ -6123,11 +6124,11 @@
       "unlockLv": 20,
       "tier": "epic",
       "type": "usable",
-      "isGlobal": true,
-      "showInNormalShop": true,
-      "showInBCShop": true,
+      "isGlobal": false,
+      "showInNormalShop": false,
+      "showInBCShop": false,
       "showInWarShop": false,
-      "desc": "Sube la pesca por 60 min, bonifica raros (+1000 pts) y aumenta la probabilidad de Shiny x1.5.",
+      "desc": "Supercaña permanente. Abre especies raras y evoluciones de nivel alto, exclusivos por clima y Shiny ×1.5.",
       "isCanon": false
     },
     {

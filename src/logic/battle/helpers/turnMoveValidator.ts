@@ -37,6 +37,7 @@ function resolveForcedMoveByRequest(
 ): number | null {
   if (playerRequestMoves?.length === 1 && playerRequestMoves[0]?.id) {
     const singleReqId = playerRequestMoves[0].id;
+    if (singleReqId === 'struggle') return -1;
     const forcedIdx = p.moves.findIndex((m) => m?.id === singleReqId);
     return forcedIdx !== -1 ? forcedIdx : 0;
   }

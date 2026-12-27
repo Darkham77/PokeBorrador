@@ -7,10 +7,7 @@ import { isEnabledPokemonId } from '@/data/system/constants';
 import {
   REPEL_ENCOUNTER_RATE_MODIFIER,
   SUPER_REPEL_ENCOUNTER_RATE_MODIFIER,
-  MAX_REPEL_ENCOUNTER_RATE_MODIFIER,
-  SUPER_ROD_SPAWN_BUDGET,
-  STANDARD_ROD_SPAWN_BUDGET,
-  DEFAULT_FISHING_RATE_WEIGHT
+  MAX_REPEL_ENCOUNTER_RATE_MODIFIER
 } from '@/logic/constants/encounters.ts';
 import { calculateTotalBaseStats } from '@/logic/pokemon/statsMath';
 import { pokemonDataProvider } from '@/logic/providers/pokemonDataProvider';
@@ -61,14 +58,6 @@ const TRAVEL_INCENSE_TYPES: Record<TravelIncenseItemId, PokemonType> = {
 
 export const TRAVEL_BUFF_ITEM_IDS_SET: ReadonlySet<string> = new Set(TRAVEL_BUFF_ITEM_IDS);
 export const TRAVEL_INCENSE_ITEM_IDS_SET: ReadonlySet<string> = new Set(TRAVEL_INCENSE_ITEM_IDS);
-
-export function isTravelBuffItemId(value: ItemId): value is TravelBuffItemId {
-  return TRAVEL_BUFF_ITEM_IDS_SET.has(value);
-}
-
-export function isTravelIncenseItemId(value: TravelBuffItemId): value is TravelIncenseItemId {
-  return TRAVEL_INCENSE_ITEM_IDS_SET.has(value);
-}
 
 export interface SelectableSpeciesOption {
   id: PokemonSpeciesId;
@@ -343,31 +332,6 @@ export function redistributeWeatherSpawns(
       const relativeWeight = Math.abs(rates[idx] || 0) / (sumRelativeWeights || 1);
       rates[idx] = visitorQuota * relativeWeight;
     });
-  }
-}
-
-export function applyFishingRodBudget(
-  rates: number[],
-  pool: string[],
-  fishingRodType: string
-): void {
-  if ((fishingRodType === 'good' || fishingRodType === 'super') && pool.length > 0) {
-    let budget = fishingRodType === 'super' ? SUPER_ROD_SPAWN_BUDGET : STANDARD_ROD_SPAWN_BUDGET;
-    const indexedPool = pool
-      .map((id, index) => ({ id, index, rate: rates[index] || DEFAULT_FISHING_RATE_WEIGHT }))
-      .sort((a, b) => a.rate - b.rate);
-
-    for (let i = 0; i < indexedPool.length; i++) {
-      const item = indexedPool[i]!;
-      if (i === indexedPool.length - 1) {
-        rates[item.index] = (rates[item.index] || DEFAULT_FISHING_RATE_WEIGHT) + budget;
-        budget = 0;
-      } else {
-        const portion = Math.round(budget / 2);
-        rates[item.index] = (rates[item.index] || DEFAULT_FISHING_RATE_WEIGHT) + portion;
-        budget -= portion;
-      }
-    }
   }
 }
 

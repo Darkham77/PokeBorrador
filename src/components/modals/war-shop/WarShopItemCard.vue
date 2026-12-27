@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
 
 import PVIcon from '@/components/common/PVIcon.vue';
 import type { ItemId } from '@/data/inventory/items';
@@ -39,7 +39,10 @@ const hasEnoughCoins = computed(() => {
   return (warStore.warCoins || 0) >= (props.item.warPrice || 0);
 });
 
-const buy = (): void => {
+const isBuying = ref(false);
+
+const buy = async (): Promise<void> => {
+  if (isBuying.value) return;
   if (!isUnlocked.value) {
     uiStore.notify('¡Objeto bloqueado! Sube tu nivel de entrenador.', '🔒');
     return;
@@ -48,7 +51,12 @@ const buy = (): void => {
     uiStore.notify('No tienes suficientes Monedas de Guerra.', '⚡');
     return;
   }
-  shopStore.buyItemWar(props.item.id);
+  isBuying.value = true;
+  try {
+    await shopStore.buyItemWar(props.item.id);
+  } finally {
+    isBuying.value = false;
+  }
 };
 
 const tierLabel = computed(() => getItemTierLabel(props.item.tier));

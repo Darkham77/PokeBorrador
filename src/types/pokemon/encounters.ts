@@ -9,8 +9,9 @@ import type { NpcArchetype } from '@/logic/utils/npcSpriteRouter';
 import type { DayPhase } from '@/logic/utils/timeUtils';
 import type { WeatherId, WeatherMechanical } from '@/logic/weather/weatherRegistry';
 import type { Pokemon } from '@/types/pokemon/pokemon';
-import type { FactionId, PlayerClassId, PlayerClassState } from '@/types/system/game';
+import type { FactionId, GenderId, PlayerClassId, PlayerClassState } from '@/types/system/game';
 import type { DominanceInfo } from '@/types/system/stores';
+import type { FishingRodTier } from '@/types/world/adventure';
 
 export const ENCOUNTER_TYPES = [
   'wild',
@@ -36,12 +37,22 @@ export type AdventureEventType = (typeof ADVENTURE_EVENT_TYPES)[number];
 export const ROUTE_SPAWN_TABS = ['pokemon', 'item', 'fishing', 'npc'] as const;
 export type RouteSpawnTab = (typeof ROUTE_SPAWN_TABS)[number];
 
+export interface ActiveWarDefenderInfo {
+  id: string;
+  ownerName: DisplayText;
+  ownerPlayerClass: PlayerClassId;
+  ownerGender: GenderId;
+  faction: FactionId;
+  pokemon: Pokemon;
+}
+
 export interface Encounter {
   type: EncounterType;
   pokemon?: Pokemon;
   rarity?: number;
   pts?: number;
   faction?: FactionId;
+  defender?: ActiveWarDefenderInfo;
 }
 
 export interface MapLocationWeatherConfig {
@@ -50,6 +61,14 @@ export interface MapLocationWeatherConfig {
   fishingExclusive?: PokemonSpeciesId[] | Partial<Record<PokemonSpeciesId, number>>;
   fishingVisitors?: PokemonSpeciesId[] | Partial<Record<PokemonSpeciesId, number>>;
 }
+
+export interface FishingTierPool {
+  readonly pool: readonly PokemonSpeciesId[];
+  readonly rates: readonly number[];
+  readonly lv: readonly [number, number];
+}
+
+export type MapFishingPools = Record<FishingRodTier, FishingTierPool>;
 
 export interface MapLocation {
   id: MapRouteId;
@@ -89,11 +108,7 @@ export interface MapLocation {
     night?: number[];
   };
   lv: number[];
-  fishing?: {
-    pool: PokemonSpeciesId[];
-    rates: number[];
-    lv: number[];
-  };
+  fishing?: MapFishingPools;
   surf?: {
     pool: PokemonSpeciesId[];
     rates: number[];
@@ -121,6 +136,7 @@ export interface EncounterOptions {
   eventTrainerBonus?: number;
   eventFishingBonus?: number;
   eventRivalBonus?: number;
+  getSpeciesBonus?: (id: PokemonSpeciesId) => number;
 }
 
 export const GATHERING_TOOL_TIERS = ['standard', 'good', 'super'] as const;
@@ -130,8 +146,7 @@ export interface EncounterState {
   faction: FactionId | null;
   dailyGuardianCaptures?: MapRouteId[];
   repelSecs?: number;
-  fishingRodSecs?: number;
-  fishingRodType?: GatheringToolTier | null;
+  equippedFishingRod?: FishingRodTier | null;
   pickaxeSecs?: number;
   pickaxeType?: GatheringToolTier | null;
   brushSecs?: number;

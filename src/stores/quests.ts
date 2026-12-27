@@ -2,12 +2,14 @@ import { defineStore } from 'pinia';
 import * as v from 'valibot';
 import { computed, ref } from 'vue';
 
+import type { ItemId } from '@/data/inventory/items';
 import {
   DAILY_CHEST_REWARD_BC,
   DAILY_CHEST_REWARD_MONEY,
-  DAILY_LOGIN_REWARDS,
   DAILY_STAMP_CYCLE_LENGTH
 } from '@/data/quests/dailyLoginData';
+import { getOwnedFishingRods } from '@/logic/adventure/fishingRodHelpers';
+import { setLatestCommittedSaveId } from '@/logic/auth/saveService';
 import { supabase as db } from '@/logic/db/supabase';
 import {
   gameBus,
@@ -24,16 +26,12 @@ import {
   getGMT3DateKey,
   getQuestTemplate,
   getRerollCost,
-  pickDailyChestBreedingItem,
-  rerollSingleQuest,
-  resolveActionStreak,
-  resolveNextStampState,
   type QuestProgressEvent
 } from '@/logic/quests/dailyQuestsEngine';
 import { logger } from '@/logic/utils/logger';
+import { getServerInstant } from '@/logic/utils/timeUtils';
 import { useAuthStore } from '@/stores/auth';
 import { useGameStore } from '@/stores/game';
-import { useInventoryStore } from '@/stores/inventory/inventory';
 import { useUIStore } from '@/stores/ui';
 import {
   DailyQuestsArraySchema,
@@ -62,28 +60,45 @@ interface DailyQuestsRow {
   chest_claimed?: boolean | number;
 }
 
+interface DailyRpcResponse {
+  ok?: boolean;
+  error?: string;
+  updated?: boolean;
+  day?: number;
+  total_cycles_completed?: number;
+  last_stamp_date?: string;
+  action_streak_days?: number;
+  bonus_item?: string | null;
+  quests?: unknown;
+  rerolls_used?: number;
+  cost?: number;
+  item_id?: string;
+  money?: number;
+  battleCoins?: number;
+  inventory?: Partial<Record<ItemId, number>>;
+  last_save_id?: string;
+}
+
 export const useQuestsStore = defineStore('quests', () => {
   const stampState = ref<DailyStampState>(createDefaultDailyStampState());
   const quests = ref<DailyQuestSlot[]>([]);
-  const questDate = ref<string>(getGMT3DateKey());
+  const questDate = ref<string>(getGMT3DateKey(getServerInstant()));
+  const todayKey = ref<string>(getGMT3DateKey(getServerInstant()));
   const rerollsUsed = ref(0);
   const chestClaimed = ref(false);
   const isLoaded = ref(false);
 
   let busBound = false;
+  let loadedUserId: string | null = null;
   let inFlightPromise: Promise<void> | null = null;
 
   const authStore = useAuthStore();
   const gameStore = useGameStore();
-  const inventoryStore = useInventoryStore();
   const uiStore = useUIStore();
 
-  const todayKey = computed<string>(() => getGMT3DateKey());
-
-  const nextStampDay = computed<number>(() => {
-    const day = (stampState.value.currentStampDay % DAILY_STAMP_CYCLE_LENGTH) + 1;
-    return day;
-  });
+  const nextStampDay = computed<number>(
+    () => (stampState.value.currentStampDay % DAILY_STAMP_CYCLE_LENGTH) + 1
+  );
 
   const canClaimDailyStamp = computed<boolean>(
     () => stampState.value.lastStampDate !== todayKey.value
@@ -115,8 +130,12 @@ export const useQuestsStore = defineStore('quests', () => {
     return {
       badges: gameStore.state.badges ?? 0,
       hasArchaeologyAccess: Boolean(
-        (inv?.brush ?? 0) > 0 || (inv?.brushgood ?? 0) > 0 || (inv?.brushsuper ?? 0) > 0
-      )
+        (inv?.brush ?? 0) > 0 ||
+        (inv?.brushgood ?? 0) > 0 ||
+        (inv?.brushsuper ?? 0) > 0 ||
+        (gameStore.state.brushSecs ?? 0) > 0
+      ),
+      hasFishingRodAccess: getOwnedFishingRods(gameStore.state.kantoProgress).length > 0
     };
   };
 
@@ -127,40 +146,25 @@ export const useQuestsStore = defineStore('quests', () => {
       if (!result.success) return null;
       return result.output as DailyQuestSlot[];
     } catch {
-      // Corrupt JSON falls back to regenerating today's deterministic quests
       return null;
     }
   };
 
-  async function persistStamps(): Promise<void> {
-    const userId = authStore.currentUserId;
-    if (!userId) return;
-    const nowIso = Temporal.Now.instant().toString();
-    const { error } = await db.from('user_daily_stamps').upsert({
-      user_id: userId,
-      current_stamp_day: stampState.value.currentStampDay,
-      last_stamp_date: stampState.value.lastStampDate,
-      total_cycles_completed: stampState.value.totalCyclesCompleted,
-      action_streak_days: stampState.value.actionStreakDays,
-      last_action_date: stampState.value.lastActionDate,
-      first_capture_date: stampState.value.firstCaptureDate,
-      first_win_date: stampState.value.firstWinDate,
-      day7_bonus_claimed_date: stampState.value.day7BonusClaimedDate,
-      updated_at: nowIso
-    });
-    if (error) {
-      logger.warn('QuestsStore', 'Failed to persist user_daily_stamps', { cause: error });
-    }
+  function applyEconomyPatch(res: DailyRpcResponse): void {
+    if (typeof res.money === 'number') gameStore.state.money = res.money;
+    if (typeof res.battleCoins === 'number') gameStore.state.battleCoins = res.battleCoins;
+    if (res.inventory) gameStore.state.inventory = { ...res.inventory };
+    if (res.last_save_id) setLatestCommittedSaveId(res.last_save_id);
   }
 
   async function persistQuests(): Promise<void> {
     const userId = authStore.currentUserId;
     if (!userId) return;
-    const nowIso = Temporal.Now.instant().toString();
+    const nowIso = getServerInstant().toString();
     const { error } = await db.from('user_daily_quests').upsert({
       user_id: userId,
       quest_date: questDate.value,
-      quests_json: JSON.stringify(quests.value),
+      quests_json: quests.value,
       rerolls_used: rerollsUsed.value,
       chest_claimed: chestClaimed.value,
       updated_at: nowIso
@@ -171,7 +175,8 @@ export const useQuestsStore = defineStore('quests', () => {
   }
 
   function ensureTodayQuests(): void {
-    const today = getGMT3DateKey();
+    const today = getGMT3DateKey(getServerInstant());
+    todayKey.value = today;
     if (questDate.value !== today || quests.value.length === 0) {
       questDate.value = today;
       quests.value = generateDailyQuests(authStore.currentUserId, today, getEligibility());
@@ -179,6 +184,54 @@ export const useQuestsStore = defineStore('quests', () => {
       chestClaimed.value = false;
     }
   }
+
+  let sessionEpoch = 0;
+
+  async function recordStreakActionRpc(
+    action: 'record_capture' | 'record_win',
+    expectedUserId: string,
+    expectedEpoch: number
+  ): Promise<void> {
+    if (
+      sessionEpoch !== expectedEpoch ||
+      !expectedUserId ||
+      authStore.currentUserId !== expectedUserId ||
+      loadedUserId !== expectedUserId
+    ) {
+      return;
+    }
+    const today = getGMT3DateKey(getServerInstant());
+    const { data, error } = await db.rpc('daily_rewards_action', { p_action: action });
+    if (error) {
+      logger.warn('QuestsStore', `${action} RPC failed`, { cause: error });
+      return;
+    }
+    if (
+      sessionEpoch !== expectedEpoch ||
+      !authStore.currentUserId ||
+      authStore.currentUserId !== expectedUserId ||
+      loadedUserId !== expectedUserId
+    ) {
+      return;
+    }
+    const res = data as DailyRpcResponse | null;
+    if (!res?.ok || !res.updated) return;
+
+    applyEconomyPatch(res);
+    stampState.value = {
+      ...stampState.value,
+      actionStreakDays: Number(res.action_streak_days ?? stampState.value.actionStreakDays),
+      lastActionDate: today,
+      firstCaptureDate: action === 'record_capture' ? today : stampState.value.firstCaptureDate,
+      firstWinDate: action === 'record_win' ? today : stampState.value.firstWinDate,
+      day7BonusClaimedDate: res.bonus_item ? today : stampState.value.day7BonusClaimedDate
+    };
+    if (res.bonus_item) {
+      uiStore.notify('¡Bonus Racha Día 7! +1 Caramelo Raro', '🍬');
+    }
+  }
+
+  let streakQueue: Promise<void> = Promise.resolve();
 
   function applyProgressEvent(event: QuestProgressEvent): void {
     ensureTodayQuests();
@@ -189,34 +242,23 @@ export const useQuestsStore = defineStore('quests', () => {
       void persistQuests();
     }
 
-    const today = getGMT3DateKey();
-    let stampChanged = false;
-    let nextStamp = stampState.value;
-
-    if (event.kind === 'POKEMON_CAUGHT' && nextStamp.firstCaptureDate !== today) {
-      nextStamp = { ...resolveActionStreak(nextStamp, today), firstCaptureDate: today };
-      stampChanged = true;
+    const today = todayKey.value;
+    const enqueuedUserId = authStore.currentUserId;
+    const enqueuedEpoch = sessionEpoch;
+    if (!enqueuedUserId) return;
+    if (event.kind === 'POKEMON_CAUGHT' && stampState.value.firstCaptureDate !== today) {
+      streakQueue = streakQueue
+        .then(() => recordStreakActionRpc('record_capture', enqueuedUserId, enqueuedEpoch))
+        .catch((err) => logger.warn('QuestsStore', 'record_capture streak failed', err));
     }
     if (
       event.kind === 'BATTLE_ENDED' &&
       event.result === 'win' &&
-      nextStamp.firstWinDate !== today
+      stampState.value.firstWinDate !== today
     ) {
-      nextStamp = { ...resolveActionStreak(nextStamp, today), firstWinDate: today };
-      stampChanged = true;
-    }
-
-    if (stampChanged) {
-      if (
-        nextStamp.actionStreakDays >= DAILY_STAMP_CYCLE_LENGTH &&
-        nextStamp.day7BonusClaimedDate !== today
-      ) {
-        inventoryStore.addItem('rarecandy', 1);
-        nextStamp = { ...nextStamp, day7BonusClaimedDate: today };
-        uiStore.notify('¡Bonus Racha Día 7! +1 Caramelo Raro', '🍬');
-      }
-      stampState.value = nextStamp;
-      void persistStamps();
+      streakQueue = streakQueue
+        .then(() => recordStreakActionRpc('record_win', enqueuedUserId, enqueuedEpoch))
+        .catch((err) => logger.warn('QuestsStore', 'record_win streak failed', err));
     }
   }
 
@@ -250,6 +292,13 @@ export const useQuestsStore = defineStore('quests', () => {
       success: detail.success
     });
   };
+  const onCycleTick = (): void => {
+    const nextDay = getGMT3DateKey(getServerInstant());
+    if (nextDay !== todayKey.value) {
+      todayKey.value = nextDay;
+      void loadQuestsData(true);
+    }
+  };
 
   function bindBusListeners(): void {
     if (busBound) return;
@@ -259,6 +308,8 @@ export const useQuestsStore = defineStore('quests', () => {
     gameBus.on('EGG_HATCHED', onEggHatched);
     gameBus.on('ITEM_BOUGHT', onItemBought);
     gameBus.on('MINIGAME_COMPLETED', onMinigameCompleted);
+    gameBus.on('GAME_CYCLE_TICK', onCycleTick);
+    gameBus.on('AUTH_LOGOUT', resetAndUnbind);
   }
 
   function unbindBusListeners(): void {
@@ -269,16 +320,35 @@ export const useQuestsStore = defineStore('quests', () => {
     gameBus.off('EGG_HATCHED', onEggHatched);
     gameBus.off('ITEM_BOUGHT', onItemBought);
     gameBus.off('MINIGAME_COMPLETED', onMinigameCompleted);
+    gameBus.off('GAME_CYCLE_TICK', onCycleTick);
+    gameBus.off('AUTH_LOGOUT', resetAndUnbind);
+  }
+
+  function resetAndUnbind(): void {
+    sessionEpoch += 1;
+    unbindBusListeners();
+    stampState.value = createDefaultDailyStampState();
+    quests.value = [];
+    rerollsUsed.value = 0;
+    chestClaimed.value = false;
+    isLoaded.value = false;
+    loadedUserId = null;
+    inFlightPromise = null;
   }
 
   async function loadQuestsData(force = false): Promise<void> {
-    if (isLoaded.value && !force) return;
-    if (inFlightPromise && !force) return inFlightPromise;
+    const userId = authStore.currentUserId;
+    if (!userId) return;
+    if (isLoaded.value && !force && loadedUserId === userId) return;
+    if (inFlightPromise && !force && loadedUserId === userId) return inFlightPromise;
 
     bindBusListeners();
-    inFlightPromise = (async () => {
-      const userId = authStore.currentUserId;
-      const today = getGMT3DateKey();
+    loadedUserId = userId;
+    const expectedEpoch = sessionEpoch;
+    let currentPromise: Promise<void> | null = null;
+    currentPromise = (async () => {
+      const today = getGMT3DateKey(getServerInstant());
+      todayKey.value = today;
       try {
         const [stampsRes, questsRes] = await Promise.all([
           db
@@ -294,6 +364,21 @@ export const useQuestsStore = defineStore('quests', () => {
             .eq('user_id', userId)
             .maybeSingle()
         ]);
+
+        if (
+          sessionEpoch !== expectedEpoch ||
+          authStore.currentUserId !== userId ||
+          loadedUserId !== userId
+        ) {
+          return;
+        }
+        if (stampsRes.error || questsRes.error) {
+          logger.warn('QuestsStore', 'Skipping overwrite due to DB error loading dailies', {
+            stampsError: stampsRes.error,
+            questsError: questsRes.error
+          });
+          return;
+        }
 
         const sRow = stampsRes.data as DailyStampRow | null;
         if (sRow) {
@@ -322,64 +407,85 @@ export const useQuestsStore = defineStore('quests', () => {
           rerollsUsed.value = 0;
           chestClaimed.value = false;
           await persistQuests();
+          if (
+            sessionEpoch !== expectedEpoch ||
+            authStore.currentUserId !== userId ||
+            loadedUserId !== userId
+          ) {
+            return;
+          }
         }
         isLoaded.value = true;
       } catch (e: unknown) {
         logger.warn('QuestsStore', `Failed loading daily quests: ${(e as Error).message}`);
-        ensureTodayQuests();
       } finally {
-        inFlightPromise = null;
+        if (inFlightPromise === currentPromise) {
+          inFlightPromise = null;
+        }
       }
     })();
 
-    return inFlightPromise;
+    inFlightPromise = currentPromise;
+    return currentPromise;
   }
 
   async function claimDailyStamp(day7Choice?: Day7ChoiceItemId): Promise<boolean> {
-    const today = getGMT3DateKey();
-    if (stampState.value.lastStampDate === today) {
-      uiStore.notify('Ya reclamaste el sello de hoy.', 'ℹ️');
+    const expectedEpoch = sessionEpoch;
+    const expectedUserId = authStore.currentUserId;
+    if (!expectedUserId) return false;
+    const choice = day7Choice && isValidDay7Choice(day7Choice) ? day7Choice : 'naturepatch';
+    const { data, error } = await db.rpc('daily_rewards_action', {
+      p_action: 'claim_stamp',
+      p_choice: choice
+    });
+    if (sessionEpoch !== expectedEpoch || authStore.currentUserId !== expectedUserId) return false;
+    const res = data as DailyRpcResponse | null;
+    if (error || !res?.ok) {
+      uiStore.notify(res?.error || 'No se pudo reclamar el sello diario.', 'ℹ️');
       return false;
     }
 
-    const dayNumber = (stampState.value.currentStampDay % DAILY_STAMP_CYCLE_LENGTH) + 1;
-    const reward = DAILY_LOGIN_REWARDS[dayNumber - 1];
-    if (!reward) return false;
-
-    const grantedItemId = reward.isPlayerChoice
-      ? day7Choice && isValidDay7Choice(day7Choice)
-        ? day7Choice
-        : 'naturepatch'
-      : reward.itemId;
-
-    stampState.value = resolveNextStampState(stampState.value, today);
-    gameStore.state.money = (gameStore.state.money ?? 0) + reward.money;
-    gameStore.state.battleCoins = (gameStore.state.battleCoins ?? 0) + reward.battleCoins;
-    if (grantedItemId && reward.itemQty > 0) {
-      inventoryStore.addItem(grantedItemId, reward.itemQty);
-    }
-
+    applyEconomyPatch(res);
+    const claimedDay = Number(res.day ?? nextStampDay.value);
+    stampState.value = {
+      ...stampState.value,
+      currentStampDay: claimedDay,
+      lastStampDate: res.last_stamp_date ?? todayKey.value,
+      totalCyclesCompleted: Number(
+        res.total_cycles_completed ?? stampState.value.totalCyclesCompleted
+      )
+    };
     gameBus.emit('PLAY_SOUND', 'levelUp');
-    uiStore.notify(`¡Sello Día ${dayNumber} reclamado! +₽${reward.money.toLocaleString()}`, '📅');
-    await Promise.all([persistStamps(), gameStore.save(false, true, true)]);
+    uiStore.notify(`¡Sello Día ${claimedDay} reclamado!`, '📅');
     return true;
   }
 
   async function claimQuest(slotIndex: number): Promise<boolean> {
+    const expectedEpoch = sessionEpoch;
+    const expectedUserId = authStore.currentUserId;
     const slot = quests.value[slotIndex];
-    if (!slot || slot.claimed || slot.progress < slot.target) return false;
+    if (!expectedUserId || !slot || slot.claimed || slot.progress < slot.target) return false;
 
+    const { data, error } = await db.rpc('daily_rewards_action', {
+      p_action: 'claim_quest',
+      p_slot_index: slotIndex
+    });
+    if (sessionEpoch !== expectedEpoch || authStore.currentUserId !== expectedUserId) return false;
+    const res = data as DailyRpcResponse | null;
+    if (error || !res?.ok) {
+      uiStore.notify(res?.error || 'No se pudo reclamar la misión.', '⚠️');
+      return false;
+    }
+
+    applyEconomyPatch(res);
+    const parsed = parseQuestsJson(res.quests);
+    if (parsed) quests.value = parsed;
     const tpl = getQuestTemplate(slot);
-    quests.value = quests.value.map((q, idx) => (idx === slotIndex ? { ...q, claimed: true } : q));
-    gameStore.state.money = (gameStore.state.money ?? 0) + tpl.money;
-    gameStore.state.battleCoins = (gameStore.state.battleCoins ?? 0) + tpl.battleCoins;
-
     gameBus.emit('PLAY_SOUND', 'money');
     uiStore.notify(
       `¡Misión completada! +₽${tpl.money.toLocaleString()} y +${tpl.battleCoins} BC`,
       '🎁'
     );
-    await Promise.all([persistQuests(), gameStore.save(false, true, true)]);
     return true;
   }
 
@@ -397,47 +503,59 @@ export const useQuestsStore = defineStore('quests', () => {
       return false;
     }
 
-    gameStore.state.money = (gameStore.state.money ?? 0) - cost;
-    const nextCount = rerollsUsed.value + 1;
-    rerollsUsed.value = nextCount;
-    quests.value = rerollSingleQuest(
-      quests.value,
-      slotIndex,
-      authStore.currentUserId,
-      getGMT3DateKey(),
-      getEligibility(),
-      nextCount
-    );
+    const expectedEpoch = sessionEpoch;
+    const expectedUserId = authStore.currentUserId;
+    if (!expectedUserId) return false;
+    const { data, error } = await db.rpc('daily_rewards_action', {
+      p_action: 'reroll_quest',
+      p_slot_index: slotIndex
+    });
+    if (sessionEpoch !== expectedEpoch || authStore.currentUserId !== expectedUserId) return false;
+    const res = data as DailyRpcResponse | null;
+    if (error || !res?.ok) {
+      uiStore.notify(res?.error || 'No se pudo re-sortear la misión.', '⚠️');
+      return false;
+    }
+
+    applyEconomyPatch(res);
+    const parsed = parseQuestsJson(res.quests);
+    if (parsed) quests.value = parsed;
+    rerollsUsed.value = Number(res.rerolls_used ?? rerollsUsed.value + 1);
     uiStore.notify(
-      cost === 0
+      Number(res.cost ?? cost) === 0
         ? '¡Misión re-sorteada gratis!'
-        : `¡Misión re-sorteada por ₽${cost.toLocaleString()}!`,
+        : `¡Misión re-sorteada por ₽${Number(res.cost ?? cost).toLocaleString()}!`,
       '🎲'
     );
-    await Promise.all([persistQuests(), gameStore.save(false, true, true)]);
     return true;
   }
 
   async function claimDailyChest(): Promise<boolean> {
-    if (!canClaimDailyChest.value) return false;
+    const expectedEpoch = sessionEpoch;
+    const expectedUserId = authStore.currentUserId;
+    if (!expectedUserId || !canClaimDailyChest.value) return false;
+    const { data, error } = await db.rpc('daily_rewards_action', {
+      p_action: 'claim_chest'
+    });
+    if (sessionEpoch !== expectedEpoch || authStore.currentUserId !== expectedUserId) return false;
+    const res = data as DailyRpcResponse | null;
+    if (error || !res?.ok) {
+      uiStore.notify(res?.error || 'No se pudo abrir el Cofre Diario.', '⚠️');
+      return false;
+    }
+
     chestClaimed.value = true;
-    const breedingItem = pickDailyChestBreedingItem(authStore.currentUserId, getGMT3DateKey());
-
-    gameStore.state.money = (gameStore.state.money ?? 0) + DAILY_CHEST_REWARD_MONEY;
-    gameStore.state.battleCoins = (gameStore.state.battleCoins ?? 0) + DAILY_CHEST_REWARD_BC;
-    inventoryStore.addItem(breedingItem, 1);
-
+    applyEconomyPatch(res);
     gameBus.emit('PLAY_SOUND', 'levelUp');
     uiStore.notify(
       `¡Cofre Diario! +₽${DAILY_CHEST_REWARD_MONEY.toLocaleString()}, +${DAILY_CHEST_REWARD_BC} BC y +1 objeto de crianza`,
       '🧰'
     );
-    await Promise.all([persistQuests(), gameStore.save(false, true, true)]);
     return true;
   }
 
   function peekDailyStreakExpMultiplier(isCapture: boolean): number {
-    const today = getGMT3DateKey();
+    const today = todayKey.value;
     const eligible = isCapture
       ? stampState.value.firstCaptureDate !== today
       : stampState.value.firstWinDate !== today;
@@ -445,7 +563,7 @@ export const useQuestsStore = defineStore('quests', () => {
   }
 
   function peekDailyStreakMoneyMultiplier(baseMoney: number, isWild: boolean): number {
-    const today = getGMT3DateKey();
+    const today = todayKey.value;
     if (isWild || baseMoney <= 0 || stampState.value.firstWinDate === today) return baseMoney;
     return computeStreakMoneyGain(baseMoney, stampState.value.actionStreakDays, isWild);
   }
@@ -473,6 +591,7 @@ export const useQuestsStore = defineStore('quests', () => {
     applyProgressEvent,
     peekDailyStreakExpMultiplier,
     peekDailyStreakMoneyMultiplier,
-    unbindBusListeners
+    unbindBusListeners,
+    resetAndUnbind
   };
 });

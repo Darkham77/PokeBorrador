@@ -49,10 +49,12 @@ describe('Ranked Matchmaking & Passive Fallback (No Team Preview, Strict ELO, Ze
 
       let insertedInvite: any = null;
       const mockDb = {
+        rpc: vi.fn().mockResolvedValue({ data: true, error: null }),
         from: vi.fn((table: string) => {
           if (table === 'ranked_queue') {
             return {
               select: vi.fn().mockReturnThis(),
+              eq: vi.fn().mockReturnThis(),
               neq: vi.fn().mockReturnThis(),
               order: vi.fn().mockReturnThis(),
               limit: vi.fn().mockResolvedValue({ data: queueEntries }),
@@ -113,6 +115,7 @@ describe('Ranked Matchmaking & Passive Fallback (No Team Preview, Strict ELO, Ze
           if (table === 'ranked_queue') {
             return {
               select: vi.fn().mockReturnThis(),
+              eq: vi.fn().mockReturnThis(),
               neq: vi.fn().mockReturnThis(),
               order: vi.fn().mockReturnThis(),
               limit: vi.fn().mockResolvedValue({ data: queueEntries })

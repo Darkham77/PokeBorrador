@@ -425,7 +425,12 @@ export interface PlayerFaintResolutionActions {
 
 function isEnemyFaintedAndBattleEnds(active: BattleState): boolean {
   if (active.over) return true;
-  const isWild = !active.isTrainer && !active.isGym && !active.isPvP;
+  const isWild =
+    !active.isTrainer &&
+    !active.isGym &&
+    !active.isPvP &&
+    !active.isLeague &&
+    !active.isWarDefender;
   const enemyHasHealthy = Boolean(active.enemyTeam?.some((p: Pokemon) => p && p.hp > 0));
   const enemyIsDown = !active.enemy || active.enemy.hp <= 0;
   return enemyIsDown && (isWild || !enemyHasHealthy);

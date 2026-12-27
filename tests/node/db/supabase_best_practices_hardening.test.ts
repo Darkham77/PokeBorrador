@@ -136,6 +136,12 @@ describe('Supabase Postgres Best Practices Hardening & Public Profile Parity', (
           ON CONFLICT (user_id) DO UPDATE SET save_data = EXCLUDED.save_data;
         `;
 
+        await sql`
+          INSERT INTO public.war_coins (user_id, balance, total_earned, total_spent)
+          VALUES (${ashId}, 100, 100, 0)
+          ON CONFLICT (user_id) DO UPDATE SET balance = EXCLUDED.balance;
+        `;
+
         const viewRows = await sql<
           Array<{
             id: string;

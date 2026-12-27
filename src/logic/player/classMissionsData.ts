@@ -393,9 +393,9 @@ export const CLASS_MISSIONS_METADATA: Readonly<
         'Entrenamiento genético intensivo y selección de rasgos para mejorar estadísticas base.',
       activationReq: 'Costo genético: 600 Battle Coins y asignar 1 Pokémon con vigor disponible.',
       rewardConditions:
-        'Optimización Dual: Consume 10 de Vigor del Pokémon y aumenta permanentemente +2 puntos de IV en estadísticas menores a 31. Al finalizar las 12h, recibes 1 Lazo Destino de crianza y 250 EXP de Criador.',
+        'Optimización Dual: Consume 10 de Vigor del Pokémon y aumenta permanentemente +2 puntos de IV en estadísticas menores a 31. Al finalizar las 12h, recibes 1 Chapa Plateada y 250 EXP de Criador.',
       rulesText:
-        'Cuesta 600 BC. Consume 10 de Vigor del Pokémon y aumenta permanentemente +2 IVs en estadísticas menores a 31. Al culminar las 12h, cobras 1 Lazo Destino y 250 EXP Criador.',
+        'Cuesta 600 BC. Consume 10 de Vigor del Pokémon y aumenta permanentemente +2 IVs en estadísticas menores a 31. Al culminar las 12h, cobras 1 Chapa Plateada y 250 EXP Criador.',
       rewards: [
         {
           icon: '🧬',
@@ -406,13 +406,13 @@ export const CLASS_MISSIONS_METADATA: Readonly<
             'Mejora simultáneamente dos estadísticas de IVs hasta el límite máximo de 31.'
         },
         {
-          id: 'destinyknot',
+          id: 'bottlecap',
           isItem: true,
-          label: 'Lazo Destino',
-          val: 'Lazo Destino x1',
-          tooltipTitle: 'Lazo Destino (Destiny Knot)',
+          label: 'Chapa Plateada',
+          val: 'Chapa Plateada x1',
+          tooltipTitle: 'Chapa Plateada (Bottle Cap)',
           tooltipDesc:
-            'Objeto supremo de crianza que garantiza heredar 4 o 5 IVs de los progenitores.'
+            'Aumenta permanentemente +1 IV en la estadística que elijas (Hiperentrenamiento).'
         },
         {
           icon: '🧬',
@@ -447,7 +447,7 @@ export const CLASS_MISSIONS_METADATA: Readonly<
           val: 'Chapa Dorada x1',
           tooltipTitle: 'Chapa Dorada (Gold Bottle Cap)',
           tooltipDesc:
-            'Chapa de valor incalculable para maximizar al instante todos los IVs de un Pokémon.'
+            'Chapa de valor incalculable que aumenta permanentemente +3 IVs en la estadística elegida (Hiperentrenamiento).'
         },
         {
           icon: '🧬',

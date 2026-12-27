@@ -306,7 +306,9 @@ export async function initWorkerForBattle(
     const worker = getShowdownWorker()!;
     attachWorkerInitListeners(worker, ctx, resolve, reject);
 
-    const isCompetitive = Boolean(battleState?.isPvP || battleState?.isRanked);
+    const isCompetitive = Boolean(
+      battleState?.isPvP || battleState?.isRanked || battleState?.isWarDefender
+    );
     const p1ObedienceCap = isCompetitive
       ? undefined
       : getRegionalLevelCap('kanto', ctx.gs.state.badges ?? 0);

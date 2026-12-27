@@ -51,6 +51,7 @@ const ROUTE_GATE_STORY_FLAG_IDS = [
   'lago_furia_liberado',
   'torre_radio_liberada',
   'guarida_dragon_aprobada',
+  'campeon_kanto',
   'campeon_johto'
 ] as const;
 export type RouteGateStoryFlagId = (typeof ROUTE_GATE_STORY_FLAG_IDS)[number];
@@ -114,6 +115,7 @@ export const ROUTE_GATE_STORY_FLAG_CATALOG: Readonly<
     label: 'Guarida Dragón aprobada',
     emoji: '🐲'
   },
+  campeon_kanto: { id: 'campeon_kanto', label: 'Campeón de Kanto', emoji: '👑' },
   campeon_johto: { id: 'campeon_johto', label: 'Campeón de Johto', emoji: '👑' }
 } as const;
 

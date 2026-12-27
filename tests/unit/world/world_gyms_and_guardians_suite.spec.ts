@@ -233,7 +233,7 @@ describe('World Domain: Gyms & Guardians Suite', () => {
       const today = requireISODateKey(Temporal.Now.plainDateISO().toString());
       gameStore.state.guardianCaptures = { route1: today };
 
-      const res = checkSpecialEncounters('route1', gameStore.state, {}, ['route1']);
+      const res = await checkSpecialEncounters('route1', gameStore.state, {}, ['route1']);
       expect(res).toBeNull();
     });
 

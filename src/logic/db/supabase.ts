@@ -13,7 +13,7 @@ const TEST_POSTGRES_SERVER: OfficialServer = {
   id: 'test_postgres',
   name: 'Test Postgres (Local)',
   region: 'Local',
-  url: 'http://127.0.0.1:54321',
+  url: 'http://127.0.0.1:54328',
   anonKey:
     'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoiYW5vbiIsImlzcyI6InN1cGFiYXNlIiwiaWF0IjoxNjAwMDAwMDAwLCJleHAiOjI1MDAwMDAwMDB9.bWuWcdy1ICtTs7Zq7TNjum7G0VIS5je9rFlzshoeBLA'
 };
@@ -24,7 +24,7 @@ const isLocal = isLocalEnvironment();
 // Get stored server or use default
 const storedServerId = safeStorage.getItem('pokevicio_selected_server_id');
 const selectedServer =
-  (storedServerId === 'test_postgres'
+  (import.meta.env.DEV && storedServerId === 'test_postgres'
     ? TEST_POSTGRES_SERVER
     : storedServerId
       ? OFFICIAL_SERVERS_BY_ID[storedServerId]
@@ -46,7 +46,9 @@ export const supabase = new DBRouter(
  */
 export const switchServer = (serverId: string): void => {
   const server =
-    serverId === 'test_postgres' ? TEST_POSTGRES_SERVER : OFFICIAL_SERVERS_BY_ID[serverId];
+    import.meta.env.DEV && serverId === 'test_postgres'
+      ? TEST_POSTGRES_SERVER
+      : OFFICIAL_SERVERS_BY_ID[serverId];
   if (!server) return;
 
   supabase.updateConfig({ url: server.url, key: server.anonKey });

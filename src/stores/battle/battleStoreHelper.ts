@@ -44,17 +44,18 @@ export function hasForceSwitchRequest(battle: BattleState): boolean {
 function resolveBattleMode(b: BattleState): BattleMode {
   if (b.isPvP) return b.isRanked ? 'pvp_ranked' : 'pvp_casual';
   if (b.isGym) return 'gym';
-  if (b.isTrainer) return 'trainer';
+  if (b.isTrainer || b.isLeague || b.isWarDefender) return 'trainer';
   return 'wild';
 }
 
 export function resolveBattleUiConfig(b: BattleState | null): BattleUiConfig {
   if (!b) return createBattleUiConfig('wild');
   const mode = resolveBattleMode(b);
-  const isWild = !b.isTrainer && !b.isGym && !b.isPvP && !b.isGuardian;
+  const isWild =
+    !b.isTrainer && !b.isGym && !b.isPvP && !b.isGuardian && !b.isLeague && !b.isWarDefender;
   return createBattleUiConfig(mode, {
     allowCatch: isWild && !b.uncatchable,
-    allowFlee: isWild && !b.cannotEscape,
+    allowFlee: (isWild || Boolean(b.isWarDefender)) && !b.cannotEscape,
     enableContinuousSearch: isWild && b.wasSearching !== false && !b.isGauntlet
   });
 }

@@ -1,3 +1,5 @@
+import { CRIADOR_BREEDING_COST_MULT } from '@/logic/constants/gameplay';
+
 /**
  * PLAYER_CLASSES: Static definitions of player classes.
  * Includes bonuses, penalties, battle modifiers, and sprites.
@@ -67,15 +69,14 @@ export const PLAYER_CLASSES = {
     bonusLevels: [1, 1, 10, 15, 20],
     penalties: [
       '⚔️ -20% EXP en batallas contra entrenadores NPC',
-      '🪙 -15% Battle Coins en todas las balallas',
-      '🏠 Guardería cuesta 1.5x más'
+      '🪙 -15% Battle Coins en todas las batallas'
     ],
     modifiers: {
       expMult: 1.0,
       expMultTrainer: 0.8,
       bcMult: 0.85,
       healCostMult: 1.0,
-      daycareCostMult: 1.5,
+      daycareCostMult: 1.0,
       catchMult: 1.0
     },
     technicalBonuses: [
@@ -87,8 +88,7 @@ export const PLAYER_CLASSES = {
     ],
     technicalPenalties: [
       'Tu enfoque en la naturaleza te hace menos eficiente entrenando contra otros humanos (x0.80 EXP).',
-      'Los premios en metálico se reducen un 15% debido a tu falta de patrocinio oficial.',
-      'La infraestructura de la guardería no está adaptada para tus métodos de crianza rústicos (x1.50 costo).'
+      'Los premios en metálico se reducen un 15% debido a tu falta de patrocinio oficial.'
     ],
     avatarSpriteId: 'cazabichos',
     showdownSpriteId: 'cazabichos'
@@ -111,7 +111,6 @@ export const PLAYER_CLASSES = {
     bonusLevels: [1, 1, 10, 15, 20],
     penalties: [
       '🎯 -10% catchRate en Pokémon con IV total > 120',
-      '🏠 Guardería cuesta 1.5x más',
       '🚫 Sin acceso al Mercado Negro'
     ],
     modifiers: {
@@ -119,7 +118,7 @@ export const PLAYER_CLASSES = {
       bcMult: 1.0,
       bcGymMult: 1.3,
       healCostMult: 1.0,
-      daycareCostMult: 1.5,
+      daycareCostMult: 1.0,
       catchMult: 1.0
     },
     technicalBonuses: [
@@ -131,7 +130,6 @@ export const PLAYER_CLASSES = {
     ],
     technicalPenalties: [
       'Tu ética profesional te impide capturar Pokémon genéticamente perfectos con facilidad (-10% Catch Rate si IV > 120).',
-      'Prefieres el entrenamiento en campo; el mantenimiento en guardería te resulta más costoso (x1.50).',
       'Como figura pública, no puedes ser visto operando en mercados de dudosa legalidad.'
     ],
     avatarSpriteId: 'entrenador',
@@ -146,25 +144,25 @@ export const PLAYER_CLASSES = {
     description:
       'Maestro genético. Produce los Pokémon con mejores IVs y habilidades del servidor. Domina el meta competitivo desde la guardería.',
     bonuses: [
-      '🧬 Lazo Destino: Hereda 4 IVs aleatorios de los padres (vs 3 normal).',
+      '💰 Descuento de Criador: -25% en costos de Guardería y 15% de conservar objetos de crianza (Nv. 5+).',
       '🥚 Incubación Rápida: Los pasos para eclosionar se reducen un 25%.',
       '❤️ Vigor: 15% de chance de recuperar vigor tras eclosionar.',
       '👁️ Predecir Naturaleza: Permite ver la naturaleza del Pokémon rival en batalla.',
       '🔍 Escáner de Huevos: Escanea y revela los IVs y el Grado de un Huevo del Almacén (1 vez al día).'
     ],
-    bonusLevels: [1, 1, 5, 5, 20],
+    bonusLevels: [1, 1, 5, 5, 10],
     penalties: ['📉 -10% EXP en todos los combates', '🚫 Sin acceso al Mercado Negro'],
     modifiers: {
       expMult: 0.9,
       bcMult: 1.0,
       healCostMult: 1.0,
-      daycareCostMult: 1.0,
+      daycareCostMult: CRIADOR_BREEDING_COST_MULT,
       catchMult: 1.0
     },
     technicalBonuses: [
-      'Al criar, se eligen 4 IVs aleatorios de entre los 12 disponibles de los padres (normalmente son solo 3).',
+      'Reduce el costo de todos los huevos de Guardería un 25% (x0.75) y desde Nivel 5 otorga un 15% de conservar cada objeto de crianza consumible equipado.',
       'El contador de pasos requerido para que un huevo eclosione se reduce en un 25%.',
-      'Cada eclosión tiene un 15% de posibilidad de recuperar 1 punto de vigor en uno de los padres en la guardería.',
+      'Cada eclosión tiene un 15% de posibilidad de recuperar vigor en uno de los padres en la guardería.',
       'Muestra la Naturaleza (Modificadores de Stats) del Pokémon rival directamente en el HUD de batalla.',
       'Permite revelar por completo la genética (IVs y Grado de IVs) de un huevo depositado en el Almacén de la Guardería. Limitado a un escaneo diario.'
     ],

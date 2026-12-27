@@ -2,6 +2,7 @@ import { defineStore } from 'pinia';
 import { ref, computed, watch } from 'vue';
 
 import { getItemById, type ItemId } from '@/data/inventory/items';
+import { isEquippableHeldItem } from '@/logic/items/helpers/itemTargetValidator.ts';
 import { isGlobalItem } from '@/logic/providers/itemProvider.ts';
 import { safeStorage } from '@/logic/utils/storage';
 import { useGameStore } from '@/stores/game.ts';
@@ -16,7 +17,6 @@ import {
   unequipItemAction
 } from '@/stores/inventory/inventoryActionHelpers.ts';
 import {
-  isEquippableHeldItem,
   isItemUsableOn as helperIsItemUsableOn,
   mapInventoryToItems,
   isItemUsableOutsideCombat,

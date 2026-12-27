@@ -10,7 +10,7 @@ export const WILD_HELD_ITEMS: Partial<
 > = {
   butterfree: { rare: 'silverpowder' },
   beedrill: { rare: 'poisonbarb' },
-  pikachu: { common: 'berrybronze', rare: 'lightball' },
+  pikachu: { rare: 'lightball' },
   meowth: { rare: 'amuletcoin' },
   abra: { rare: 'twistedspoon' },
   kadabra: { rare: 'twistedspoon' },

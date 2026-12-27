@@ -5,6 +5,7 @@ import { ref, watch, computed } from 'vue';
 import { SESSION_ID } from '@/logic/auth/sessionId.ts';
 import { syncServerTime } from '@/logic/auth/timeSync.ts';
 import { supabase } from '@/logic/db/supabase.ts';
+import { gameBus } from '@/logic/events/gameBus.ts';
 import { isLocalEnvironment } from '@/logic/utils/env.ts';
 import { logger } from '@/logic/utils/logger.ts';
 import {
@@ -345,6 +346,9 @@ export const useAuthStore = defineStore('auth', () => {
     username: string,
     gender: GenderId = 'h'
   ): Promise<{ user: User | null; session: Session | null }> {
+    if (supabase && typeof supabase.setMode === 'function') {
+      supabase.setMode('online');
+    }
     const { data, error } = await supabase.auth.signUp({
       email,
       password,
@@ -509,6 +513,8 @@ export const useAuthStore = defineStore('auth', () => {
     } catch (e) {
       logger.warn('Auth', `SignOut error: ${(e as Error).message}`);
     }
+
+    gameBus.emit('AUTH_LOGOUT');
 
     safeStorage.removeItem(LOCAL_STORAGE_KEYS.LOCAL_USER);
     safeStorage.removeItem(LOCAL_STORAGE_KEYS.SESSION_MODE);

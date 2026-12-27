@@ -63,7 +63,11 @@ function collectAllKantoBuildings() {
   return result;
 }
 
-function buildGateContext(progress: KantoProgressState, badgeCount: number): AdventureGateContext {
+function buildGateContext(
+  progress: KantoProgressState,
+  badgeCount: number,
+  hasChampionTitle: boolean
+): AdventureGateContext {
   const hms = new Set(progress.hms);
   const keys = new Set(progress.keyItems);
   const flags = new Set(progress.storyFlags);
@@ -83,6 +87,7 @@ function buildGateContext(progress: KantoProgressState, badgeCount: number): Adv
   if (flags.has('pokemon_tower_cleared')) mappedFlags.add('torre_pokemon_libre');
   if (flags.has('saffron_guard_drink')) mappedFlags.add('guardia_azafran_agua');
   if (flags.has('league_unlocked')) mappedFlags.add('liga_desbloqueada');
+  if (hasChampionTitle) mappedFlags.add('campeon_kanto');
   for (const id of clearedStatic) {
     mappedFlags.add(STATIC_OVERWORLD_ENCOUNTERS[id].routeGateStoryFlag);
   }
@@ -253,7 +258,8 @@ describe('Kanto Full Progression BFS Simulator (Pallet -> Indigo Plateau & Cerul
     while (changed && iterations < 50) {
       iterations += 1;
       changed = false;
-      const gateCtx = buildGateContext(progress, gymsEarned.size);
+      const hasChampionTitle = reachable.has('indigo_plateau') && gymsEarned.size >= 8;
+      const gateCtx = buildGateContext(progress, gymsEarned.size, hasChampionTitle);
 
       // BFS from pallet
       reachable = new Set<string>(['pallet']);

@@ -27,6 +27,7 @@ import { getWeatherMultiplier } from '@/logic/weather/weatherUtils';
 import type { MapLocation, MapLocationWeatherConfig } from '@/types/pokemon/encounters';
 import type { Pokemon } from '@/types/pokemon/pokemon';
 import { DAY_PHASES, type DayPhase } from '@/types/system/time';
+import { FISHING_ROD_TIERS } from '@/types/world/adventure';
 
 export type WeightedSpeciesSource =
   | PokemonSpeciesId[]
@@ -72,7 +73,7 @@ function populateBaseSpawns(
   });
 }
 
-function resolveWeatherConfig(
+export function resolveWeatherConfig(
   loc: MapLocation,
   weather: WeatherId
 ): MapLocationWeatherConfig | undefined {
@@ -358,12 +359,15 @@ export function getMapSpawnPoolData(
   });
 
   if (loc.fishing) {
-    loc.fishing.pool.forEach((id: PokemonSpeciesId, index: number) => {
-      if (!generic.includes(id) && !specific.includes(id)) {
-        generic.push(id);
-        ratesMap[id] = loc.fishing!.rates[index] || DEFAULT_SPAWN_RATE_WEIGHT;
-      }
-    });
+    for (const tier of FISHING_ROD_TIERS) {
+      const tierPool = loc.fishing[tier];
+      tierPool.pool.forEach((id: PokemonSpeciesId, index: number) => {
+        if (!generic.includes(id) && !specific.includes(id)) {
+          generic.push(id);
+          ratesMap[id] = tierPool.rates[index] ?? DEFAULT_SPAWN_RATE_WEIGHT;
+        }
+      });
+    }
   }
 
   return { generic, specific, rates: ratesMap };

@@ -157,16 +157,16 @@ export function resolveAdventureObstacleCut(
   isManualExploration: boolean,
   onFinished: () => void
 ): void {
-  config.inventoryStore.addItem('berrybronze', 2);
-  config.injectedItems.value.add('berrybronze');
-  config.inventoryStore.addItem('berrysilver', 1);
-  config.injectedItems.value.add('berrysilver');
+  config.inventoryStore.addItem('oranberry', 2);
+  config.injectedItems.value.add('oranberry');
+  config.inventoryStore.addItem('sitrusberry', 1);
+  config.injectedItems.value.add('sitrusberry');
   config.travelLog.value.push('✂️ ¡Cortas el arbusto con MO Corte y recolectas bayas del árbol!');
   config.travelLog.value.push(
-    '🫐 +2 Baya de Bronce, +1 Baya de Plata obtenidas en tu mochila de pruebas.'
+    '🫐 +2 Baya Aranja, +1 Baya Zidra obtenidas en tu mochila de pruebas.'
   );
 
-  config.triggerExtraLoot('berrybronze', 1);
+  config.triggerExtraLoot('oranberry', 1);
 
   if (isManualExploration) {
     onFinished();

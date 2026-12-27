@@ -425,19 +425,6 @@ function finalizeClaimAward(
   );
 }
 
-async function claimAwardFallbackUpdate(
-  gameStore: ReturnType<typeof useGameStore>,
-  awardId: string,
-  nowIso: string
-): Promise<boolean> {
-  if (!gameStore.db) return false;
-  const { error } = await gameStore.db
-    .from('awards')
-    .update({ received_at: nowIso, claimed: true })
-    .eq('id', awardId);
-  return !error;
-}
-
 function isClaimRpcSuccess(
   error: unknown,
   claimResult: { ok?: boolean; success?: boolean } | null
@@ -467,12 +454,6 @@ async function executeClaimAwardDbOperation(
     if (isClaimRpcSuccess(error, claimResult)) {
       finalizeClaimAward(ctx, awardId, targetAward, claimResult?.prize, nowIso, options);
       return resolveClaimReturnToken(claimResult?.prize);
-    }
-
-    const updated = await claimAwardFallbackUpdate(gameStore, awardId, nowIso);
-    if (updated) {
-      finalizeClaimAward(ctx, awardId, targetAward, targetAward.prize, nowIso, options);
-      return 'claimed';
     }
   } catch (e) {
     logger.error('Events', `Error claiming award: ${(e as Error).message}`);
@@ -569,9 +550,10 @@ export async function discardAward(ctx: EventAwardsContext, awardId: string): Pr
   if (!gameStore.db) return false;
 
   try {
-    const { error } = await gameStore.db.from('awards').delete().eq('id', awardId);
+    const { data, error } = await gameStore.db.rpc('discard_award', { p_award_id: awardId });
+    const result = data as { ok?: boolean } | null;
 
-    if (!error) {
+    if (!error && result?.ok) {
       pendingAwards.value = pendingAwards.value.filter((a) => a.id !== awardId);
       updatePastEventsAwardDiscarded(pastEvents, awardId);
       healStuckEventPokemon(

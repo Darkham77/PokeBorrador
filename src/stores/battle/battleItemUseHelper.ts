@@ -78,6 +78,12 @@ async function handleCazabichosDuplication(
       clone.caught = true;
       clone.nickname = cap.nickname;
       options.gs.state.box.push(clone);
+      gameBus.emit('POKEMON_CAUGHT', {
+        speciesId: clone.id,
+        level: clone.level || 5,
+        types: [clone.type, ...(clone.type2 ? [clone.type2] : [])],
+        isShiny: Boolean(clone.isShiny)
+      });
       options.addLog(
         `¡Red Maestra duplicó la captura! Se envió una copia de ${clone.name} a la caja.`,
         'log-success',

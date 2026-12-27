@@ -120,6 +120,8 @@ describe('Event Competition Persistence & Valibot Validation Roundtrip', () => {
       rankedMaxElo: 1450,
       passiveTeamActive: false,
       daycare_mission_refreshes: 3,
+      equippedLandMount: 'walk',
+      equippedFishingRod: null,
       boxCount: 4,
       classLevel: 5,
       classXP: 2500,

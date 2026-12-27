@@ -283,34 +283,6 @@ const formatKeyLabel = (key: string): string => {
             </button>
           </div>
         </div>
-
-        <div class="setting-section">
-          <label class="setting-label">Viaje Automático (Omitir Pre-Viaje):</label>
-          <div class="power-buttons">
-            <button
-              id="settings-auto-travel-on-btn"
-              type="button"
-              class="btn-vicio-sm"
-              :class="uiStore.autoTravel ? 'btn-vicio-primary' : 'btn-vicio-neutral'"
-              @click="uiStore.setAutoTravel(true)"
-            >
-              ACTIVADO
-            </button>
-            <button
-              id="settings-auto-travel-off-btn"
-              type="button"
-              class="btn-vicio-sm"
-              :class="!uiStore.autoTravel ? 'btn-vicio-primary' : 'btn-vicio-neutral'"
-              @click="uiStore.setAutoTravel(false)"
-            >
-              DESACTIVADO
-            </button>
-          </div>
-          <p class="power-desc">
-            Si está activado, los viajes de varias rutas inician directo con el transporte más
-            rápido disponible.
-          </p>
-        </div>
       </div>
 
       <!-- TAB: HUD Y DISEÑO -->

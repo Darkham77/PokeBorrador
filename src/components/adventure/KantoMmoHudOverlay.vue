@@ -19,6 +19,13 @@ import PVIcon from '@/components/common/PVIcon.vue';
 import { useUnifiedRewards } from '@/composables/rewards/useUnifiedRewards';
 import { PLAYER_CLASSES } from '@/data/player/playerClasses';
 import { getMapLocationById } from '@/data/world/maps';
+import {
+  FISHING_ROD_META,
+  getOwnedFishingRods,
+  hasOwnedBicycleForState,
+  resolveActiveFishingRod,
+  resolveLandMountForState
+} from '@/logic/adventure/fishingRodHelpers';
 import { resolveQuestGuidance } from '@/logic/adventure/kantoQuestEngine';
 import { activeKantoQuestToast, clearKantoQuestToast } from '@/logic/adventure/kantoQuestEvents';
 import type { Event as GameEvent } from '@/logic/events/eventEngine';
@@ -51,7 +58,9 @@ import type { HudWidgetId } from '@/types/ui/hudLayout';
 import {
   EMPTY_KANTO_PROGRESS,
   type AdventureHmId,
-  type KantoKeyItemId
+  type FishingRodTier,
+  type KantoKeyItemId,
+  type LandMountId
 } from '@/types/world/adventure';
 
 const TOAST_AUTO_DISMISS_SEC = 3.6;
@@ -71,7 +80,9 @@ const HM_LABELS: Readonly<Record<AdventureHmId, string>> = {
 };
 
 const KEY_ITEM_LABELS: Readonly<Record<KantoKeyItemId, string>> = {
-  fishing_rod: 'Caña',
+  fishing_rod: 'Caña Vieja',
+  good_rod: 'Caña Buena',
+  super_rod: 'Supercaña',
   bike_voucher: 'Vale Bici',
   pokeflute: 'PokéFlauta',
   ss_anne_ticket: 'Ticket S.S. Anne',
@@ -286,6 +297,7 @@ function closeAllHudPopovers(): void {
   isDailyQuestsOpen.value = false;
   isEnvOpen.value = false;
   isBuffsOpen.value = false;
+  isRodPickerOpen.value = false;
 }
 
 function handleGlobalKeydown(event: KeyboardEvent): void {
@@ -295,9 +307,18 @@ function handleGlobalKeydown(event: KeyboardEvent): void {
       isMissionOpen.value ||
       isDailyQuestsOpen.value ||
       isEnvOpen.value ||
-      isBuffsOpen.value)
+      isBuffsOpen.value ||
+      isRodPickerOpen.value)
   ) {
     closeAllHudPopovers();
+  }
+}
+
+function handleDocumentClick(event: MouseEvent): void {
+  if (!isRodPickerOpen.value) return;
+  const target = event.target as HTMLElement | null;
+  if (!target?.closest('#kanto-rod-picker') && !target?.closest('#btn-quick-fishing-rod')) {
+    isRodPickerOpen.value = false;
   }
 }
 
@@ -305,12 +326,60 @@ onMounted(() => {
   globalThis.addEventListener('kanto-mmo-toggle-menu', handleExternalToggleMenu);
   globalThis.addEventListener('kanto-mmo-open-tab', handleExternalOpenTab);
   globalThis.addEventListener('keydown', handleGlobalKeydown);
+  globalThis.addEventListener('click', handleDocumentClick);
 });
 
 const isMissionOpen = ref(false);
 const isBuffsOpen = ref(false);
 const isEnvOpen = ref(false);
 const isMenuOpen = ref(false);
+const isRodPickerOpen = ref(false);
+
+const hasOwnedBicycle = computed<boolean>(() => hasOwnedBicycleForState(gameStore.state));
+const hasOwnedSurf = computed<boolean>(() =>
+  Boolean(gameStore.state.kantoProgress?.hms.includes('surf'))
+);
+const ownedFishingRods = computed<readonly FishingRodTier[]>(() =>
+  getOwnedFishingRods(gameStore.state.kantoProgress)
+);
+const activeFishingRod = computed<FishingRodTier | null>(() =>
+  resolveActiveFishingRod(gameStore.state.equippedFishingRod, gameStore.state.kantoProgress)
+);
+const effectiveLandMount = computed<LandMountId>(() => resolveLandMountForState(gameStore.state));
+
+function toggleLandMount(): void {
+  if (hudLayout.isEditMode) return;
+  if (!hasOwnedBicycle.value) {
+    uiStore.notify('Conseguí la Bicicleta en Ciudad Celeste para alternar montura.', 'ℹ️');
+    return;
+  }
+  gameStore.state.equippedLandMount = effectiveLandMount.value === 'bike' ? 'walk' : 'bike';
+  gameStore.scheduleSave();
+}
+
+function handleSurfSlotClick(): void {
+  if (hudLayout.isEditMode) return;
+  if (!hasOwnedSurf.value) {
+    uiStore.notify('Desbloqueá MO03 Surf en la Zona Safari para viajar por agua.', 'ℹ️');
+    return;
+  }
+  uiStore.notify('Surf activo automáticamente al cruzar agua.', '🌊');
+}
+
+function toggleRodPicker(): void {
+  if (hudLayout.isEditMode) return;
+  if (ownedFishingRods.value.length <= 1) return;
+  const next = !isRodPickerOpen.value;
+  closeAllHudPopovers();
+  isRodPickerOpen.value = next;
+}
+
+function selectFishingRod(tier: FishingRodTier): void {
+  if (!ownedFishingRods.value.includes(tier)) return;
+  gameStore.state.equippedFishingRod = tier;
+  gameStore.scheduleSave();
+  isRodPickerOpen.value = false;
+}
 const menuSearchQuery = ref('');
 const activeViewModal = ref<MmoHostedViewId | null>(null);
 let dismissTween: gsap.core.Tween | null = null;
@@ -407,16 +476,6 @@ const activeBuffs = computed<readonly BuffPill[]>(() => {
       label: '₽ ×2',
       timeLabel: formatShortDuration(s.amuletCoinSecs),
       tone: 'emerald'
-    });
-  }
-  if ((s.fishingRodSecs ?? 0) > 0) {
-    list.push({
-      id: 'fishing',
-      kind: 'buff',
-      icon: '🎣',
-      label: 'Pesca',
-      timeLabel: formatShortDuration(s.fishingRodSecs),
-      tone: 'sky'
     });
   }
   if ((s.repelSecs ?? 0) > 0) {
@@ -656,6 +715,7 @@ const hasOpenHudPopover = computed(
     isDailyQuestsOpen.value ||
     isEnvOpen.value ||
     isBuffsOpen.value ||
+    isRodPickerOpen.value ||
     showExitFreeMapPill.value
 );
 
@@ -1025,6 +1085,7 @@ onUnmounted(() => {
   globalThis.removeEventListener('kanto-mmo-toggle-menu', handleExternalToggleMenu);
   globalThis.removeEventListener('kanto-mmo-open-tab', handleExternalOpenTab);
   globalThis.removeEventListener('keydown', handleGlobalKeydown);
+  globalThis.removeEventListener('click', handleDocumentClick);
   if (dismissTween) {
     dismissTween.kill();
     dismissTween = null;
@@ -1349,6 +1410,133 @@ onUnmounted(() => {
       >
         <PVIcon name="compass" :size="16" />
       </button>
+    </aside>
+
+    <!-- Quick Gear Slots: Land Mount, Surf Mount, Fishing Rod -->
+    <aside
+      v-show="hudLayout.isEditMode || hudLayout.widgets.quick_gear.visible"
+      id="kanto-quick-gear"
+      class="mmo-quick-gear"
+      :class="{ 'is-editable-widget': hudLayout.isEditMode }"
+      :style="hudLayout.getWidgetStyle('quick_gear')"
+      aria-label="Accesos rápidos de montura y caña"
+      @pointerdown.capture="handleWidgetPointerDown('quick_gear', $event)"
+    >
+      <button
+        id="btn-quick-land-mount"
+        type="button"
+        class="mmo-gear-slot"
+        :class="{
+          'is-active': effectiveLandMount === 'bike',
+          'is-locked': !hasOwnedBicycle
+        }"
+        :aria-pressed="effectiveLandMount === 'bike'"
+        :title="
+          !hasOwnedBicycle
+            ? 'Montura terrestre: A pie (Bici en Ciudad Celeste)'
+            : effectiveLandMount === 'bike'
+              ? 'Montura terrestre: Bicicleta (clic para caminar)'
+              : 'Montura terrestre: A pie (clic para usar Bici)'
+        "
+        :aria-label="
+          effectiveLandMount === 'bike'
+            ? 'Cambiar montura terrestre a pie'
+            : 'Cambiar montura terrestre a bicicleta'
+        "
+        @click.stop="toggleLandMount"
+      >
+        <img
+          v-if="effectiveLandMount === 'bike'"
+          :src="getAssetUrl(ASSET_TYPES.ITEM, 'bicycle')"
+          alt="Bicicleta"
+          width="24"
+          height="24"
+          class="mmo-gear-sprite"
+        />
+        <PVIcon v-else name="walk" :size="18" />
+      </button>
+
+      <button
+        id="btn-quick-surf-mount"
+        type="button"
+        class="mmo-gear-slot is-surf-slot"
+        :class="{
+          'is-active': hasOwnedSurf,
+          'is-locked': !hasOwnedSurf,
+          'is-hidden-mobile': !hasOwnedSurf
+        }"
+        :title="
+          hasOwnedSurf
+            ? 'Montura acuática: Surf (se activa al cruzar agua)'
+            : 'Montura acuática bloqueada (MO03 Surf en Zona Safari)'
+        "
+        :aria-label="hasOwnedSurf ? 'Montura acuática Surf activa' : 'Montura acuática bloqueada'"
+        @click.stop="handleSurfSlotClick"
+      >
+        <PVIcon :name="hasOwnedSurf ? 'type_water' : 'lock'" :size="18" />
+      </button>
+
+      <div
+        v-if="activeFishingRod || hudLayout.isEditMode"
+        class="mmo-gear-rod-wrap"
+        :class="{ 'is-hidden-mobile': !activeFishingRod }"
+      >
+        <button
+          id="btn-quick-fishing-rod"
+          type="button"
+          class="mmo-gear-slot is-active"
+          :aria-expanded="isRodPickerOpen"
+          aria-controls="kanto-rod-picker"
+          :title="
+            activeFishingRod
+              ? `${FISHING_ROD_META[activeFishingRod].label}: ${FISHING_ROD_META[activeFishingRod].bonusSummary}`
+              : 'Caña de pescar'
+          "
+          :aria-label="
+            activeFishingRod
+              ? `Caña equipada: ${FISHING_ROD_META[activeFishingRod].label}`
+              : 'Caña de pescar'
+          "
+          @click.stop="toggleRodPicker"
+        >
+          <img
+            :src="getAssetUrl(ASSET_TYPES.ITEM, FISHING_ROD_META[activeFishingRod ?? 'old'].itemId)"
+            :alt="FISHING_ROD_META[activeFishingRod ?? 'old'].label"
+            width="24"
+            height="24"
+            class="mmo-gear-sprite"
+          />
+        </button>
+
+        <div
+          v-if="isRodPickerOpen && ownedFishingRods.length > 1"
+          id="kanto-rod-picker"
+          class="mmo-rod-picker"
+          role="menu"
+          aria-label="Elegir caña de pescar"
+        >
+          <button
+            v-for="tier in ownedFishingRods"
+            :id="`btn-pick-rod-${tier}`"
+            :key="tier"
+            type="button"
+            role="menuitemradio"
+            :aria-checked="activeFishingRod === tier"
+            class="mmo-rod-picker-row"
+            :class="{ 'is-active': activeFishingRod === tier }"
+            @click.stop="selectFishingRod(tier)"
+          >
+            <img
+              :src="getAssetUrl(ASSET_TYPES.ITEM, FISHING_ROD_META[tier].itemId)"
+              :alt="FISHING_ROD_META[tier].label"
+              width="20"
+              height="20"
+              class="mmo-gear-sprite"
+            />
+            <span>{{ FISHING_ROD_META[tier].label }}</span>
+          </button>
+        </div>
+      </div>
     </aside>
 
     <button
@@ -1860,6 +2048,88 @@ onUnmounted(() => {
 
   &:hover {
     border-color: var(--amber-300, #fcd34d);
+  }
+}
+
+.mmo-quick-gear {
+  position: absolute;
+  right: 16px;
+  bottom: 14px;
+  z-index: calc(var(--z-low) + 2);
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: $spacing-xs;
+  pointer-events: auto;
+}
+
+.mmo-gear-rod-wrap {
+  position: relative;
+}
+
+.mmo-gear-slot {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  width: 42px;
+  height: 42px;
+  border: 1px solid color-mix(in sRGB, var(--white) 24%, transparent);
+  border-radius: $radius-md;
+  background: color-mix(in sRGB, $slate-900 92%, transparent);
+  color: var(--white);
+  cursor: pointer;
+  box-shadow: $shadow-card;
+
+  &.is-active {
+    border-color: var(--yellow);
+  }
+
+  &.is-locked {
+    opacity: 0.55;
+  }
+}
+
+.mmo-gear-sprite {
+  @include sprite-render;
+
+  width: 24px;
+  height: 24px;
+  object-fit: contain;
+}
+
+.mmo-rod-picker {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 8px);
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-2xs;
+  min-width: 152px;
+  padding: $spacing-xs;
+  border: 1px solid color-mix(in sRGB, var(--white) 20%, transparent);
+  border-radius: $radius-md;
+  background: color-mix(in sRGB, $slate-900 96%, transparent);
+  box-shadow: $shadow-card-dark;
+}
+
+.mmo-rod-picker-row {
+  display: flex;
+  align-items: center;
+  gap: $spacing-xs;
+  padding: $spacing-xs $spacing-sm;
+  border: 1px solid transparent;
+  border-radius: $radius-sm;
+  background: transparent;
+  color: var(--white);
+  font-size: var(--font-10);
+  font-weight: $font-weight-bold;
+  text-align: left;
+  cursor: pointer;
+  white-space: nowrap;
+
+  &.is-active {
+    background: color-mix(in sRGB, var(--blue) 22%, $slate-800);
+    border-color: var(--blue);
   }
 }
 
@@ -2896,6 +3166,22 @@ onUnmounted(() => {
   .mmo-eggs-pill {
     bottom: 64px;
     left: 10px;
+  }
+
+  .mmo-quick-gear {
+    right: 8px;
+    bottom: 268px;
+    flex-direction: column;
+    gap: $spacing-2xs;
+  }
+
+  .mmo-gear-slot {
+    width: 40px;
+    height: 40px;
+  }
+
+  .is-hidden-mobile {
+    display: none;
   }
 }
 </style>

@@ -122,8 +122,10 @@ export const useEventStore = defineStore('events', () => {
           isEventActiveNow(ev, synchronizedDate)
         );
 
-        // 3. Check for concluded competition events with pending entries and award them automatically
-        await autoAwardConcludedEvents(db, events || [], synchronizedDate);
+        // 3. Auto-award concluded events only in offline SQLite mode or for admins (online uses server cron/service_role)
+        if (db.mode !== 'online' || authStore.user?.role === 'admin') {
+          await autoAwardConcludedEvents(db, events || [], synchronizedDate);
+        }
 
         // 4. Fetch user competition entries, pending awards, and past event history
         await fetchUserEntries();

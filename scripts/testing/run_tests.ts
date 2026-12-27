@@ -188,7 +188,12 @@ function executeVitestSuite(
   return vitestProcess.status ?? 0;
 }
 
-function printTestSummaryReport(vitestExitCode: number, postgresReady: boolean): void {
+function printTestSummaryReport(opts: {
+  vitestExitCode: number;
+  postgresReady: boolean;
+  dockerRunning: boolean;
+}): void {
+  const { vitestExitCode, postgresReady, dockerRunning } = opts;
   console.log();
   if (vitestExitCode === 0) {
     if (postgresReady) {
@@ -218,7 +223,12 @@ function printTestSummaryReport(vitestExitCode: number, postgresReady: boolean):
       );
       console.log(styleText('bold', styleText('yellow', '⚠️  ADVERTENCIA DE ENTORNO DE PRUEBAS:')));
       console.log(
-        styleText('yellow', '   Docker no fue detectado o no está en ejecución en este sistema.')
+        styleText(
+          'yellow',
+          dockerRunning
+            ? '   Docker estaba activo, pero no se pudo inicializar el contenedor PostgreSQL efímero.'
+            : '   Docker no fue detectado o no está en ejecución en este sistema.'
+        )
       );
       console.log(
         styleText('yellow', '   Los tests se ejecutaron exclusivamente en emulación SQLite (RAM).')
@@ -256,7 +266,9 @@ function printTestSummaryReport(vitestExitCode: number, postgresReady: boolean):
       console.log(
         styleText(
           'yellow',
-          '   ℹ️  Nota: Docker no estuvo activo; las fallas ocurrieron en SQLite (RAM).'
+          dockerRunning
+            ? '   ℹ️  Nota: Docker estaba activo pero PostgreSQL efímero falló; las fallas ocurrieron en SQLite (RAM).'
+            : '   ℹ️  Nota: Docker no estuvo activo; las fallas ocurrieron en SQLite (RAM).'
         )
       );
     }
@@ -313,7 +325,11 @@ async function runTestRunner(options: VitestCliOptions): Promise<void> {
     cleanupContainer();
   }
 
-  printTestSummaryReport(vitestExitCode, postgresReady);
+  printTestSummaryReport({
+    vitestExitCode,
+    postgresReady,
+    dockerRunning: dockerInfo.isRunning
+  });
   process.exit(vitestExitCode);
 }
 

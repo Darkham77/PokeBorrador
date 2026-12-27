@@ -120,8 +120,6 @@ describe('Stores Domain Suite', () => {
     it('builds active player item buffs when timers are active', () => {
       const dummyState = {
         repelSecs: 120,
-        fishingRodSecs: 300,
-        fishingRodType: 'super',
         shinyBoostSecs: 600,
         amuletCoinSecs: 0,
         luckyEggSecs: 0,
@@ -136,8 +134,8 @@ describe('Stores Domain Suite', () => {
       } as unknown as GameState;
 
       const buffs = buildActivePlayerItemBuffs(dummyState);
-      expect(buffs).toHaveLength(3);
-      expect(buffs.map((b) => b.id)).toEqual(['repel', 'fishing-rod', 'shiny']);
+      expect(buffs).toHaveLength(2);
+      expect(buffs.map((b) => b.id)).toEqual(['repel', 'shiny']);
     });
 
     it('formats event bonus description with multiple multipliers', () => {

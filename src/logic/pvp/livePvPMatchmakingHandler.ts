@@ -77,6 +77,7 @@ export async function executePollMatchmaking(ctx: {
   const res = await ctx.db
     .from('ranked_queue')
     .select('user_id, elo, status, created_at')
+    .eq('status', 'searching')
     .neq('user_id', ctx.userId)
     .order('created_at', { ascending: true })
     .limit(RANKED_QUEUE_FETCH_LIMIT);
@@ -90,6 +91,12 @@ export async function executePollMatchmaking(ctx: {
             .sort((a, b) => Math.abs(a.elo - ctx.myElo!) - Math.abs(b.elo - ctx.myElo!))[0]
         : data[0];
     if (!match) return;
+
+    const matchRes = await ctx.db.rpc('fn_match_ranked_queue', {
+      p_opponent_id: match.user_id
+    });
+    if (matchRes.error || matchRes.data !== true) return;
+
     const invRes = await ctx.db
       .from('battle_invites')
       .insert({
@@ -106,7 +113,6 @@ export async function executePollMatchmaking(ctx: {
     const error = invRes.error;
     if (!error && invite) {
       ctx.killSearchCountdown();
-      await ctx.db.from('ranked_queue').delete().in('user_id', [ctx.userId, match.user_id]);
       ctx.isSearching.value = false;
       ctx.searchPhase.value = 'matched';
       ctx.onMatched(invite);

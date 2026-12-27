@@ -1,3 +1,4 @@
+import { createPinia, setActivePinia } from 'pinia';
 import { describe, it, expect, vi, afterEach } from 'vite-plus/test';
 
 import { getWeatherFamily } from '@/data/system/weatherFamilies';
@@ -16,7 +17,9 @@ import { getDayCycle, getSeason } from '@/logic/utils/timeUtils';
 import * as warEngine from '@/logic/war/warEngine';
 import { WEATHER_REGISTRY, type WeatherId } from '@/logic/weather/weatherRegistry';
 import { getRouteWeather } from '@/logic/weather/weatherUtils';
+import { useWarStore } from '@/stores/war';
 import type { MapLocation, EncounterState } from '@/types/pokemon/encounters';
+import type { Pokemon } from '@/types/pokemon/pokemon';
 
 describe('Encounters & Weather Domain Suite', () => {
   describe('Legendary Tickets Dynamic Spawn Injection', () => {
@@ -177,13 +180,28 @@ describe('Encounters & Weather Domain Suite', () => {
       expect(enc).toBeNull();
     });
 
-    it('evaluates defender special encounter when defender override is set during dominance phase', () => {
+    it('evaluates defender special encounter when defender override is set during dominance phase', async () => {
+      setActivePinia(createPinia());
       vi.spyOn(warEngine, 'isDisputePhase').mockReturnValue(false);
+      const mockDefender = {
+        id: 'def-1',
+        ownerName: 'Rival',
+        ownerPlayerClass: 'entrenador' as const,
+        ownerGender: 'h' as const,
+        faction: 'union' as const,
+        pokemon: { id: 'pikachu', name: 'Pikachu', level: 30, hp: 60, maxHp: 60 } as Pokemon
+      };
+      vi.spyOn(useWarStore(), 'pickRandomRivalDefender').mockResolvedValue(mockDefender);
 
-      const enc = checkDefenderSpecialEncounter({ defenderChancePct: 100 }, 'route1', dummyState, {
-        dominanceData: { route1: { winner: 'union' } }
-      });
-      expect(enc).toEqual({ type: 'defender', faction: 'union' });
+      const enc = await checkDefenderSpecialEncounter(
+        { defenderChancePct: 100 },
+        'route1',
+        dummyState,
+        {
+          dominanceData: { route1: { winner: 'union' } }
+        }
+      );
+      expect(enc).toEqual({ type: 'defender', faction: 'union', defender: mockDefender });
     });
   });
 

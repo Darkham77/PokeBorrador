@@ -54,7 +54,7 @@ describe('Plan 04B — MMO Breeding Realistic Genetics & Vigor 6/3', () => {
       for (let i = 0; i < pop.length; i++) {
         const a = pop[i]!;
         const b = pop[(i + 1) % pop.length]!;
-        const child = calculateInheritance(makeParent(a), makeParent(b), '', '', '', rand);
+        const child = calculateInheritance(makeParent(a), makeParent(b), null, null, rand);
         next.push(child);
       }
       pop = next;
@@ -82,8 +82,8 @@ describe('Plan 04B — MMO Breeding Realistic Genetics & Vigor 6/3', () => {
     let commonSum = 0;
     const trials = 120;
     for (let i = 0; i < trials; i++) {
-      const gChild = calculateInheritance(makeParent(good), makeParent(good), '', '', '', rand);
-      const cChild = calculateInheritance(makeParent(common), makeParent(common), '', '', '', rand);
+      const gChild = calculateInheritance(makeParent(good), makeParent(good), null, null, rand);
+      const cChild = calculateInheritance(makeParent(common), makeParent(common), null, null, rand);
       goodSum += gChild.hp + gChild.atk + gChild.def + gChild.spa + gChild.spd + gChild.spe;
       commonSum += cChild.hp + cChild.atk + cChild.def + cChild.spa + cChild.spd + cChild.spe;
     }

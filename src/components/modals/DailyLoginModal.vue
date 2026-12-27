@@ -6,7 +6,7 @@ import { computed, onMounted, ref } from 'vue';
 import BaseModal from '@/components/common/BaseModal.vue';
 import PVIcon from '@/components/common/PVIcon.vue';
 import { getItemById } from '@/data/inventory/items';
-import { DAILY_LOGIN_REWARDS } from '@/data/quests/dailyLoginData';
+import { DAILY_LOGIN_REWARDS, DAILY_STAMP_CYCLE_LENGTH } from '@/data/quests/dailyLoginData';
 import { getAssetUrl, ASSET_TYPES } from '@/logic/services/assetService';
 import { useQuestsStore } from '@/stores/quests';
 import type { Day7ChoiceItemId } from '@/types/quests/dailyQuests';
@@ -26,7 +26,7 @@ const emit = defineEmits<{
 }>();
 
 const questsStore = useQuestsStore();
-const { stampState, nextStampDay, canClaimDailyStamp, currentStreakEntry } =
+const { stampState, nextStampDay, canClaimDailyStamp, currentStreakEntry, todayKey } =
   storeToRefs(questsStore);
 
 const selectedDay7Item = ref<Day7ChoiceItemId>('naturepatch');
@@ -35,7 +35,15 @@ const isClaiming = ref(false);
 const day7Reward = computed(() => DAILY_LOGIN_REWARDS[6]!);
 const regularRewards = computed(() => DAILY_LOGIN_REWARDS.slice(0, 6));
 
-const isDayClaimed = (day: number): boolean => day <= stampState.value.currentStampDay;
+const isDayClaimed = (day: number): boolean => {
+  if (
+    stampState.value.currentStampDay >= DAILY_STAMP_CYCLE_LENGTH &&
+    stampState.value.lastStampDate !== todayKey.value
+  ) {
+    return false;
+  }
+  return day <= stampState.value.currentStampDay;
+};
 const isDayCurrent = (day: number): boolean =>
   canClaimDailyStamp.value && day === nextStampDay.value;
 

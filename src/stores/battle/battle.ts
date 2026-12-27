@@ -574,7 +574,7 @@ export const useBattleStore = defineStore('battle', () => {
     return buildCombatReplayPayload(active);
   };
 
-  if (typeof globalThis.window !== 'undefined') {
+  if (import.meta.env.DEV && typeof globalThis.window !== 'undefined') {
     globalThis.window.__VITE_DEBUG_STORE_RESOLVER__ = () => useBattleStore() as DebugStore;
     setupBattleDebug(getContext());
   }

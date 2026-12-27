@@ -41,6 +41,11 @@ import {
   type RouteGateStoryFlagId
 } from './routeGateTypes.ts';
 
+const ADVENTURE_LAND_MOUNT_IDS = ['walk', 'bike'] as const;
+export type AdventureLandMountId = (typeof ADVENTURE_LAND_MOUNT_IDS)[number];
+const ADVENTURE_FISHING_ROD_TIERS = ['old', 'good', 'super'] as const;
+export type AdventureFishingRodTier = (typeof ADVENTURE_FISHING_ROD_TIERS)[number];
+
 export interface AdventurePlayerAdapter {
   readonly inventory: Readonly<Ref<AdventureInventoryState>>;
   readonly activeCompanion: Readonly<Ref<AdventureCompanionId>>;
@@ -50,12 +55,19 @@ export interface AdventurePlayerAdapter {
   readonly keyItems: Readonly<Ref<ReadonlySet<RouteGateKeyItemId>>>;
   readonly storyFlags: Readonly<Ref<ReadonlySet<RouteGateStoryFlagId>>>;
   readonly isDebugFlyEnabled?: Readonly<Ref<boolean>> | ComputedRef<boolean>;
+  readonly preferredLandMount?:
+    | Readonly<Ref<AdventureLandMountId>>
+    | ComputedRef<AdventureLandMountId>;
+  readonly activeFishingRod?:
+    | Readonly<Ref<AdventureFishingRodTier | null>>
+    | ComputedRef<AdventureFishingRodTier | null>;
 
   setInventoryFlag(hm: AdventureHmId, enabled: boolean): void;
   setAllInventoryFlags(next: AdventureInventoryState): void;
   setCompanion(companion: AdventureCompanionId): void;
   setSkin(skin: PlayerSkinId): void;
   setBadgeCount(count: number): void;
+  setPreferredLandMount?(mount: AdventureLandMountId): void;
   toggleKeyItem(itemId: RouteGateKeyItemId): void;
   toggleStoryFlag(flagId: RouteGateStoryFlagId): void;
   loadMapProgress(graph: AdventureWorldGraph): AdventureMapProgressSnapshot;

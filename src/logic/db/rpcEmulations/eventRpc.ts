@@ -214,7 +214,7 @@ async function evaluateSubCompetitionWinners(
           : { rank, type: 'money', amount: DEFAULT_PRIZE_AMOUNT };
       const awardId = `award_${targetEventKey}_${sub.id}_${entry.player_id}_${getServerInstant().epochMilliseconds}_${i}`;
 
-      valuePlaceholders.push('(?, ?, ?, ?, ?, ?, ?, 0, NULL)');
+      valuePlaceholders.push('(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, NULL)');
       params.push(
         awardId,
         targetEventKey,
@@ -222,6 +222,9 @@ async function evaluateSubCompetitionWinners(
         entry.player_name,
         entry.player_email || '',
         JSON.stringify(prize),
+        rank,
+        sub.id,
+        resolvedCategoryName,
         nowIso
       );
 
@@ -243,7 +246,7 @@ async function evaluateSubCompetitionWinners(
 
     await queryLocal(
       `
-      INSERT INTO awards (id, event_id, winner_id, winner_name, winner_email, prize, awarded_at, claimed, received_at)
+      INSERT INTO awards (id, event_id, winner_id, winner_name, winner_email, prize, rank, category_id, category_name, awarded_at, claimed, received_at)
       VALUES ${valuePlaceholders.join(', ')}
     `,
       params
@@ -369,7 +372,8 @@ export async function emulateAwardEventAutomated(
  */
 export async function emulateClaimAward(
   _sqliteDb: SQLiteDatabase,
-  params: Record<string, unknown> = {}
+  params: Record<string, unknown> = {},
+  context: { userId: string } = { userId: 'local_user' }
 ): Promise<DBResponse> {
   const awardId = (params.p_award_id ?? params.awardId) as string;
   if (!awardId) {
@@ -377,7 +381,10 @@ export async function emulateClaimAward(
   }
 
   try {
-    const awardRows = await queryLocal('SELECT * FROM awards WHERE id = ?', [awardId]);
+    const awardRows = await queryLocal('SELECT * FROM awards WHERE id = ? AND winner_id = ?', [
+      awardId,
+      context.userId
+    ]);
     const awardRow = awardRows[0] as
       | {
           id: string;
@@ -419,4 +426,26 @@ export async function emulateClaimAward(
     logger.error('DBRouter', `[EventRPC] Error claiming award: ${(err as Error).message}`);
     return { data: null, error: (err as Error).message };
   }
+}
+
+export async function emulateDiscardAward(
+  sqliteDb: SQLiteDatabase,
+  params: Record<string, unknown> = {},
+  context: { userId: string } = { userId: 'local_user' }
+): Promise<DBResponse> {
+  const awardId = (params.p_award_id ?? params.awardId) as string;
+  if (!awardId) {
+    return { data: { ok: false, error: 'p_award_id is required' }, error: null };
+  }
+
+  const rows = await queryLocal('SELECT id FROM awards WHERE id = ? AND winner_id = ? LIMIT 1', [
+    awardId,
+    context.userId
+  ]);
+  if (rows.length === 0) {
+    return { data: { ok: false, error: 'Recompensa no encontrada o no autorizada.' }, error: null };
+  }
+  sqliteDb.run('DELETE FROM awards WHERE id = ? AND winner_id = ?', [awardId, context.userId]);
+  await persistSQLite();
+  return { data: { ok: true, success: true }, error: null };
 }

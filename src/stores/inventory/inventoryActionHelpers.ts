@@ -12,7 +12,7 @@ export function calculateBagSellTotalGain(
 ): number {
   let total = 0;
   Object.entries(bagSellSelected).forEach(([id, q]) => {
-    if (isItemId(id) && typeof q === 'number') {
+    if (isItemId(id) && typeof q === 'number' && !isProtectedKeyItem(id)) {
       const itemInfo = getItemById(id);
       if (itemInfo) total += Math.floor((itemInfo.price || 0) * ITEM_SELL_REFUND_FACTOR) * q;
     }
@@ -31,7 +31,7 @@ export function confirmBagSellAction(
   const inv: Partial<Record<ItemId, number>> = { ...gameStore.state.inventory };
 
   selectedEntries.forEach(([key, qty]) => {
-    if (isItemId(key) && typeof qty === 'number') {
+    if (isItemId(key) && typeof qty === 'number' && !isProtectedKeyItem(key)) {
       const current = inv[key] || 0;
       const next = current - qty;
       if (next <= 0) {

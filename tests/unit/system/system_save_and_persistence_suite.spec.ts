@@ -114,7 +114,8 @@ function createValidGameState(): GameState {
     warCoins: 0,
     warCoinsSpent: 0,
     lastPokemonCenterHeal: 0,
-    playtime: 0
+    playtime: 0,
+    equippedLandMount: 'walk'
   } as unknown as GameState;
 }
 

@@ -141,6 +141,7 @@ const STORY_FLAG_OBSTACLE_PREFAB: Readonly<Record<RouteGateStoryFlagId, AssetUri
   lago_furia_liberado: ROCKET_FALLBACK_PREFAB,
   torre_radio_liberada: ROCKET_FALLBACK_PREFAB,
   guarida_dragon_aprobada: 'npc_blackbelt_south.png',
+  campeon_kanto: 'npc_blackbelt_south.png',
   campeon_johto: 'npc_blackbelt_south.png'
 };
 

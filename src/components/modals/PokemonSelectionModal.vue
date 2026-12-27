@@ -2,21 +2,18 @@
 import { ref, computed, watch } from 'vue';
 
 import BaseModal from '@/components/common/BaseModal.vue';
+import { checkCompatibility, evaluateDaycareEligibility } from '@/logic/breeding/breedingEngine';
 import {
-  isBabyPokemonSpeciesId,
-  isFossilPokemonSpeciesId,
-  isLegendaryPokemonSpeciesId,
-  requirePokemonSpeciesId
-} from '@/data/pokemon/pokedex';
-import { checkCompatibility } from '@/logic/breeding/breedingEngine';
-import { isPokemonFilterTagId, type PokemonFilterTagId } from '@/logic/constants/tags';
+  isPokemonBusy,
+  isPokemonFilterTagId,
+  type PokemonFilterTagId
+} from '@/logic/constants/tags';
 import type {
   ResolvedSubCompetition,
   SubCompetitionConfig
 } from '@/logic/events/eventCompetitions';
 import { filterAndSortPokemon } from '@/logic/pokemon/pokemonSelectionFilter.ts';
-import { getMaxVigor } from '@/logic/pokemon/pokemonUtils';
-import { calculateTotalPower } from '@/logic/pokemon/pokemonUtils.ts';
+import { calculateTotalPower } from '@/logic/pokemon/pokemonUtils';
 import { logger } from '@/logic/utils/logger';
 import { safeStorage } from '@/logic/utils/storage';
 import { useBattleStore } from '@/stores/battle/battle';
@@ -256,10 +253,7 @@ const availablePokemon = computed<
   // Filter out busy/invalid status
   const validSourceList = props.isBattleSwitch
     ? sourceList.filter((item) => Boolean(item.pokemon))
-    : sourceList.filter((item) => {
-        const p = item.pokemon;
-        return p && !p.onMission && !p.inDaycare && !p.onDefense;
-      });
+    : sourceList.filter((item) => Boolean(item.pokemon) && !isPokemonBusy(item.pokemon));
 
   let result = filterAndSortPokemon(validSourceList, {
     searchQuery: searchQuery.value,
@@ -275,17 +269,7 @@ const availablePokemon = computed<
   });
 
   if (props.isDaycareContext) {
-    result = result.filter((item) => {
-      const p = item.pokemon;
-      if (!p.id) return true;
-      const speciesId = requirePokemonSpeciesId(p.id);
-      const maxVig = getMaxVigor(p);
-      if (maxVig <= 0) return false;
-      if (isLegendaryPokemonSpeciesId(speciesId)) return false;
-      if (isBabyPokemonSpeciesId(speciesId)) return false;
-      if (isFossilPokemonSpeciesId(speciesId)) return false;
-      return true;
-    });
+    result = result.filter((item) => evaluateDaycareEligibility(item.pokemon).eligible);
   }
 
   if (props.isDaycareContext && filterCompatibleOnly.value && otherDaycarePokemon.value) {

@@ -27,6 +27,12 @@ const DEFAULT_POKEMON_FRIENDSHIP_FALLBACK = 70;
 
 export interface ActiveBattleSerialized {
   isGym: boolean;
+  isLeague?: boolean;
+  isGuardian?: boolean;
+  guardianSpawnId?: string | null;
+  isWarDefender?: boolean;
+  warDefenderId?: string | null;
+  warDefenderOwnerName?: string | null;
   gymId: GymId | null;
   isTrainer: boolean;
   trainerName: string | null;
@@ -107,6 +113,12 @@ type BattleSerializeInput = BattleState & Partial<ActiveBattleSerialized> & { en
 
 function serializeBattleTrainerMeta(battle: BattleSerializeInput): {
   isGym: boolean;
+  isLeague: boolean;
+  isGuardian: boolean;
+  guardianSpawnId: string | null;
+  isWarDefender: boolean;
+  warDefenderId: string | null;
+  warDefenderOwnerName: string | null;
   gymId: GymId | null;
   isTrainer: boolean;
   isRival: boolean;
@@ -122,6 +134,12 @@ function serializeBattleTrainerMeta(battle: BattleSerializeInput): {
   );
   return {
     isGym: battle.isGym || false,
+    isLeague: Boolean(battle.isLeague),
+    isGuardian: Boolean(battle.isGuardian),
+    guardianSpawnId: battle.guardianSpawnId ?? null,
+    isWarDefender: Boolean(battle.isWarDefender),
+    warDefenderId: battle.warDefenderId ?? null,
+    warDefenderOwnerName: battle.warDefenderOwnerName ?? null,
     gymId: battle.gymId || null,
     isTrainer: battle.isTrainer || false,
     isRival,
@@ -331,10 +349,19 @@ export function serializeActiveBattle(
     (battle.turnCount && battle.turnCount > 0) ||
     battle.isTrainer ||
     battle.isGym ||
+    battle.isLeague ||
+    battle.isWarDefender ||
     (hasActiveEnemy && !(battle as { inSearchPhase?: boolean }).inSearchPhase)
   );
 
-  if ((battle.isTrainer || battle.isGym || hasActiveEnemy) && isActualCombat) {
+  if (
+    (battle.isTrainer ||
+      battle.isGym ||
+      battle.isLeague ||
+      battle.isWarDefender ||
+      hasActiveEnemy) &&
+    isActualCombat
+  ) {
     return serializeCombatBattle(battle);
   }
 

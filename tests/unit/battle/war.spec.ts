@@ -140,8 +140,29 @@ describe('War Store Logic', () => {
     } as unknown as GameState;
 
     const serverCap = new Map<string, number>();
+    let serverMoney = 100000;
+    let serverCoins = 0;
+    let serverFaction: string | null = null;
     gs.db = {
       rpc: vi.fn().mockImplementation(async (fnName: string, params?: Record<string, unknown>) => {
+        if (fnName === 'change_player_faction') {
+          const newFaction = typeof params?.p_new_faction === 'string' ? params.p_new_faction : '';
+          if (serverFaction && serverFaction !== newFaction) {
+            if (serverMoney < 25000)
+              return { data: { ok: false, error: 'Dinero insuficiente' }, error: null };
+            serverMoney -= 25000;
+          }
+          serverFaction = newFaction;
+          return {
+            data: {
+              ok: true,
+              faction: newFaction,
+              money: serverMoney,
+              last_save_id: 'save-faction-1'
+            },
+            error: null
+          };
+        }
         if (fnName === 'add_war_points') {
           const mapId = typeof params?.p_map_id === 'string' ? params.p_map_id : '';
           const ev = typeof params?.p_event_type === 'string' ? params.p_event_type : '';
@@ -161,8 +182,16 @@ describe('War Store Logic', () => {
           const next = Math.min(300, prev + raw);
           const added = Math.max(0, next - prev);
           serverCap.set(mapId, next);
+          const coinsAdded = Math.floor(added / 10);
+          serverCoins += coinsAdded;
           return {
-            data: { success: true, points_added: added, daily_remaining: 300 - next },
+            data: {
+              success: true,
+              points_added: added,
+              coins_added: coinsAdded,
+              balance: serverCoins,
+              daily_remaining: 300 - next
+            },
             error: null
           };
         }
@@ -240,39 +269,27 @@ describe('War Store Logic', () => {
     const gameStore = useGameStore();
     await war.chooseFaction('union');
 
-    // Mock DB queries for previous week points and dominance
+    // Mock server-atomic weekly rewards RPC (600 PT = 75 milestone + 50 victory bonus = 125)
     gameStore.db = {
-      from: vi.fn().mockImplementation((table: string) => {
-        if (table === 'war_user_points') {
-          return {
-            select: vi.fn().mockReturnValue(mockChainableQuery([{ points: 600 }]))
-          };
-        }
-        if (table === 'war_dominance') {
-          return {
-            select: vi
-              .fn()
-              .mockReturnValue(
-                mockChainableQuery([
-                  { winner_faction: 'union' },
-                  { winner_faction: 'union' },
-                  { winner_faction: 'poder' }
-                ])
-              )
-          };
-        }
-        return {
-          select: vi.fn().mockReturnValue(mockChainableQuery([])),
-          upsert: vi.fn().mockResolvedValue({ error: null })
-        };
+      rpc: vi.fn().mockResolvedValue({
+        data: {
+          ok: true,
+          milestone_coins: 75,
+          victory_bonus: 50,
+          defender_coins: 0,
+          coins_added: 125,
+          balance: 125
+        },
+        error: null
       })
     } as unknown as DBRouter;
 
     await war.distributeWeeklyWarCoins();
 
-    // 600 PT milestone awards 75 coins + 50 coins victory bonus = 125 coins
     expect(war.warCoins).toBe(125);
     expect(gameStore.state.warCoins).toBe(125);
-    expect(gameStore.state.lastResolvedWeek).toBe('2026-W15');
+    expect(gameStore.db.rpc).toHaveBeenCalledWith('claim_weekly_war_rewards', {
+      p_week_id: '2026-W15'
+    });
   });
 });

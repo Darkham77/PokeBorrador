@@ -58,6 +58,7 @@ export interface GameBusEventMap {
   readonly ITEM_BOUGHT: ItemBoughtPayload;
   readonly MINIGAME_COMPLETED: MinigameCompletedPayload;
   readonly MINIGAME_ACTION: MinigameActionPayload;
+  readonly AUTH_LOGOUT: undefined;
 }
 
 /**

@@ -33,7 +33,7 @@ import { initGlobalHoverSystem } from '@/logic/hover/globalHover';
 const app = createApp(App);
 const pinia = createPinia();
 
-if (typeof globalThis.window !== 'undefined') {
+if (import.meta.env.DEV && typeof globalThis.window !== 'undefined') {
   globalThis.window.Pinia = pinia;
   globalThis.window.gsap = gsap;
   if (globalThis.window.__E2E__ || globalThis.location.search.includes('e2e=true')) {

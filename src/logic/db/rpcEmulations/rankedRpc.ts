@@ -353,9 +353,18 @@ export async function emulateRecordPassiveBattleResult(
   const reportData = params.p_report_data || params.report_data || {};
   const callerId = context.userId || 'local_user';
 
-  if (!defenderId) {
-    return { data: null, error: 'p_defender_id is required' };
+  if (!defenderId || defenderId === callerId) {
+    return { data: { ok: false, error: 'Defensor inválido.' }, error: null };
   }
+  if (result !== 'victory' && result !== 'defeat' && result !== 'draw') {
+    return { data: { ok: false, error: 'Resultado inválido.' }, error: null };
+  }
+  const clampedDelta =
+    result === 'victory'
+      ? Math.min(24, Math.max(0, Number.isFinite(deltaElo) ? deltaElo : 12))
+      : result === 'defeat'
+        ? Math.max(-24, Math.min(0, Number.isFinite(deltaElo) ? deltaElo : -12))
+        : 0;
 
   try {
     const reportDataStr = typeof reportData === 'string' ? reportData : JSON.stringify(reportData);
@@ -372,19 +381,21 @@ export async function emulateRecordPassiveBattleResult(
     await queryLocal(
       `
       UPDATE profiles
-      SET elo_rating = MAX(${MIN_INITIAL_ELO}, COALESCE(elo_rating, ${MIN_INITIAL_ELO}) + ?)
+      SET
+        elo_rating = MAX(${MIN_INITIAL_ELO}, COALESCE(elo_rating, ${MIN_INITIAL_ELO}) + ?),
+        ranked_max_elo = MAX(COALESCE(ranked_max_elo, ${MIN_INITIAL_ELO}), MAX(${MIN_INITIAL_ELO}, COALESCE(elo_rating, ${MIN_INITIAL_ELO}) + ?))
       WHERE id = ?
     `,
-      [deltaElo, defenderId]
+      [clampedDelta, clampedDelta, defenderId]
     );
 
     await persistSQLite();
 
     logger.info(
       'DBRouter',
-      `[RankedRPC] Recorded passive battle against defender ${defenderId}: result=${result}, deltaElo=${deltaElo}`
+      `[RankedRPC] Recorded passive battle against defender ${defenderId}: result=${result}, deltaElo=${clampedDelta}`
     );
-    return { data: { ok: true, success: true }, error: null };
+    return { data: { ok: true, success: true, delta_applied: clampedDelta }, error: null };
   } catch (err) {
     logger.error(
       'DBRouter',
@@ -394,7 +405,106 @@ export async function emulateRecordPassiveBattleResult(
   }
 }
 
+export async function emulateRecordRankedMatchElo(
+  sqliteDb: SQLiteDatabase,
+  params: Record<string, unknown> = {},
+  context: { userId: string } = { userId: 'local_user' }
+): Promise<DBResponse> {
+  const rawOppElo = Number(params.p_opponent_elo ?? 1000);
+  if (!Number.isFinite(rawOppElo)) {
+    return { data: { ok: false, error: 'ELO de rival inválido.' }, error: null };
+  }
+  const oppElo = Math.min(5000, Math.max(MIN_INITIAL_ELO, rawOppElo));
+  const won = Boolean(params.p_won);
+  const isDraw = Boolean(params.p_is_draw);
+
+  const rows = (await queryLocal(
+    'SELECT elo_rating, pvp_wins, pvp_losses, pvp_draws, ranked_max_elo FROM profiles WHERE id = ? LIMIT 1',
+    [context.userId]
+  )) as Array<{
+    elo_rating?: number;
+    pvp_wins?: number;
+    pvp_losses?: number;
+    pvp_draws?: number;
+    ranked_max_elo?: number;
+  }>;
+  const row = rows[0];
+  if (!row) return { data: { ok: false, error: 'Perfil no encontrado.' }, error: null };
+
+  const currElo = Number(row.elo_rating ?? MIN_INITIAL_ELO);
+  const expected = 1 / (1 + 10 ** ((oppElo - currElo) / 400));
+  const actual = isDraw ? 0.5 : won ? 1 : 0;
+  const delta = Math.min(32, Math.max(-32, Math.round(32 * (actual - expected))));
+  const newElo = Math.max(MIN_INITIAL_ELO, currElo + delta);
+  const wins = Number(row.pvp_wins ?? 0) + (!isDraw && won ? 1 : 0);
+  const losses = Number(row.pvp_losses ?? 0) + (!isDraw && !won ? 1 : 0);
+  const draws = Number(row.pvp_draws ?? 0) + (isDraw ? 1 : 0);
+  const maxElo = Math.max(Number(row.ranked_max_elo ?? MIN_INITIAL_ELO), newElo);
+
+  sqliteDb.run(
+    'UPDATE profiles SET elo_rating = ?, pvp_wins = ?, pvp_losses = ?, pvp_draws = ?, ranked_max_elo = ? WHERE id = ?',
+    [newElo, wins, losses, draws, maxElo, context.userId]
+  );
+  await persistSQLite();
+  return {
+    data: {
+      ok: true,
+      elo_rating: newElo,
+      delta,
+      pvp_wins: wins,
+      pvp_losses: losses,
+      pvp_draws: draws,
+      ranked_max_elo: maxElo
+    },
+    error: null
+  };
+}
+
+export async function emulateRecordHallOfFame(
+  sqliteDb: SQLiteDatabase,
+  params: Record<string, unknown> = {},
+  context: { userId: string } = { userId: 'local_user' }
+): Promise<DBResponse> {
+  const tier = typeof params.p_tier === 'string' ? params.p_tier : '';
+  const rawTeam = params.p_team_data;
+  if (tier !== 'initial' && tier !== 'rematch') {
+    return { data: { ok: false, error: 'Tier inválido.' }, error: null };
+  }
+  let teamArr: unknown;
+  try {
+    teamArr = typeof rawTeam === 'string' ? JSON.parse(rawTeam) : rawTeam;
+  } catch {
+    return { data: { ok: false, error: 'team_data inválido.' }, error: null };
+  }
+  if (!Array.isArray(teamArr) || teamArr.length < 1 || teamArr.length > MAX_HOF_TEAM_SIZE) {
+    return { data: { ok: false, error: 'team_data inválido.' }, error: null };
+  }
+  const serialized = JSON.stringify(teamArr);
+  if (new TextEncoder().encode(serialized).byteLength > MAX_HOF_PAYLOAD_BYTES) {
+    return { data: { ok: false, error: 'team_data demasiado grande.' }, error: null };
+  }
+
+  const profRows = (await queryLocal('SELECT username FROM profiles WHERE id = ? LIMIT 1', [
+    context.userId
+  ])) as Array<{ username?: string }>;
+  const trainerName = String(profRows[0]?.username ?? 'Entrenador');
+  const maxRows = (await queryLocal(
+    'SELECT COALESCE(MAX(run_number), 0) AS max_run FROM hall_of_fame WHERE user_id = ?',
+    [context.userId]
+  )) as Array<{ max_run?: number }>;
+  const runNumber = Number(maxRows[0]?.max_run ?? 0) + 1;
+  const id = crypto.randomUUID();
+  sqliteDb.run(
+    'INSERT INTO hall_of_fame (id, user_id, trainer_name, tier, run_number, team_data, inducted_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+    [id, context.userId, trainerName, tier, runNumber, serialized, getServerInstant().toString()]
+  );
+  await persistSQLite();
+  return { data: { ok: true, id, run_number: runNumber }, error: null };
+}
+
 const TOP_REPLAY_PLAYERS_LIMIT = 10 as const;
+const MAX_HOF_TEAM_SIZE = 6 as const;
+const MAX_HOF_PAYLOAD_BYTES = 8192 as const;
 
 async function checkReplayParticipantsTop10(
   p1UserUid: string,

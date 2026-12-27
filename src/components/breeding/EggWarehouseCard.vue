@@ -7,6 +7,7 @@ import PVIcon from '@/components/common/PVIcon.vue';
 import { requirePokemonSpeciesId } from '@/data/pokemon/pokedex';
 import { POKEMON_DB } from '@/data/pokemon/pokemonDB';
 import { getPokemonTier } from '@/logic/pokemon/tierEngine';
+import { formatCurrency } from '@/logic/utils/formatters';
 import type { DaycareEgg } from '@/types/breeding/breeding';
 
 const CARD_HOVER_OFFSET_Y_PX = -4;
@@ -37,6 +38,8 @@ const eggTierInfo = computed(() => {
   if (!props.egg.ivs) return null;
   return getPokemonTier({ ivs: props.egg.ivs });
 });
+
+const eggCost = computed(() => props.egg.cost);
 
 const handleCardMouseEnter = (e: MouseEvent): void => {
   const el = e.currentTarget as HTMLElement;
@@ -167,10 +170,10 @@ const handleTrashMouseLeave = (e: MouseEvent): void => {
     @mouseenter="handleCardMouseEnter"
     @mouseleave="handleCardMouseLeave"
   >
-    <!-- Trash button to discard egg (only if scanned) -->
+    <!-- Trash button to discard egg (available to all players to prevent 30/30 warehouse soft-locks) -->
     <button
-      v-if="egg.inherited_ivs?._scanned"
-      id="egg-warehouse-card-btn-tirar-huevo"
+      :id="'egg-warehouse-card-btn-tirar-' + egg.id"
+      type="button"
       class="egg-trash-btn"
       title="Tirar huevo"
       aria-label="Tirar huevo"
@@ -216,9 +219,7 @@ const handleTrashMouseLeave = (e: MouseEvent): void => {
         <div class="iv-stat"><span>SPD</span>{{ egg.ivs.spd }}</div>
         <div class="iv-stat"><span>SPE</span>{{ egg.ivs.spe }}</div>
       </div>
-      <div v-if="egg.inherited_ivs?._cost" class="cost">
-        Costo: <span>₽{{ (egg.inherited_ivs?._cost || 0).toLocaleString() }}</span>
-      </div>
+      <div v-if="eggCost > 0" class="cost">Costo: <span>₽{{ formatCurrency(eggCost) }}</span></div>
     </div>
 
     <div
