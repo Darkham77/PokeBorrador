@@ -23,7 +23,7 @@ const ROCKET_EXTORTION_WINDOW_MS = 24 * 3600 * 1000;
 const ROCKET_EXTORTION_BONUS_PCT_TEXT = '50%';
 const LUCKY_EGG_EXP_BONUS_PCT_TEXT = '50%';
 const AMULET_COIN_MONEY_MULTIPLIER = 2;
-const BATTLE_COINS_PER_LEVEL_FACTOR = 2;
+export const BATTLE_COINS_PER_LEVEL_FACTOR = 0.5 as const;
 const GYM_EXP_FACTOR_PER_LEVEL = 5;
 const TRAINER_EXP_FACTOR_PER_LEVEL = 2;
 const SECONDS_TO_MS_MULTIPLIER = 1000;
@@ -77,10 +77,9 @@ function calculateSingleCombatantEarnings(
 
   let coins = 0;
   if ((active.isTrainer || active.isGym) && !isGymRematch) {
-    const rawCoins = Math.floor(e.level * BATTLE_COINS_PER_LEVEL_FACTOR);
     const bcMult = ctx.classStore.getModifier('bcMult', { isGym: active.isGym });
     const eventMult = ctx.eventStore.globalMultipliers?.bc || 1;
-    coins = Math.floor(rawCoins * bcMult * eventMult);
+    coins = Math.max(1, Math.floor(e.level * BATTLE_COINS_PER_LEVEL_FACTOR * bcMult * eventMult));
   }
 
   const exp = active.isGym

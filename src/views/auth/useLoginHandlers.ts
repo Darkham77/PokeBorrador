@@ -107,8 +107,8 @@ export function useLoginHandlers(params: UseLoginHandlersParams): {
       success.value = '¡Cuenta creada! Revisa tu email para confirmar.';
       authTab.value = 'login';
     } catch (err: unknown) {
-      logger.error('Auth', 'Error técnico al registrar usuario (handleSignup):', err);
-      error.value = (err as Error).message || 'Error al registrarse';
+      logger.warn('Auth', 'No se pudo completar el registro (handleSignup):', err);
+      error.value = getFriendlyErrorMessage(err);
     } finally {
       loading.value = false;
     }

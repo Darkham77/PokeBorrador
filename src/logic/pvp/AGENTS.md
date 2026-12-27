@@ -41,6 +41,7 @@ Frontend Developers / Systems Engineers.
 - `pvpDefenseReportsHelper.ts`: Module implementation.
 - `pvpMatchHistoryHelper.ts`: Module implementation.
 - `pvpReconnectHelper.ts`: Module implementation.
+- `pvpRewardConstants.ts`: Pure Battle Coin reward constants (`PVP_WIN_BATTLE_COINS`, `PVP_LOSS_BATTLE_COINS`) shared with Economy Shield tests.
 - `pvpRoomCodeHelper.ts`: Module implementation.
 - `pvpSpectatorHelper.ts`: Module implementation.
 - `pvpTeamHelper.ts`: Module implementation.

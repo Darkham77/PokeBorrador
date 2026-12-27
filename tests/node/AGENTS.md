@@ -37,6 +37,7 @@ Frontend Developers / Systems Engineers.
 - [db/](./db/AGENTS.md): Domain module documentation for database buffer validation and SQLite integrity.
 - [debug/](./debug/AGENTS.md): Domain module documentation for debug.
 - [e2e/](./e2e/AGENTS.md): Domain module documentation for e2e.
+- [economy/](./economy/AGENTS.md): Automated Economy Shield tests guarding the 3-currency law, shop exclusivity, and dual DB catalog parity.
 - [evolution/](./evolution/AGENTS.md): Domain module documentation for evolution.
 - [events/](./events/AGENTS.md): Domain module documentation for events.
 - [inventory/](./inventory/AGENTS.md): Domain module documentation for inventory.

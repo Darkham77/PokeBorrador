@@ -7,11 +7,15 @@ import { logger } from './logger.ts';
 
 export const getFriendlyErrorMessage = (error: unknown): string => {
   let message: string;
+  let code = '';
 
   if (error instanceof Error) {
     message = error.message;
-  } else if (typeof error === 'object' && error !== null && 'message' in error) {
-    message = String(Reflect.get(error, 'message'));
+  } else if (typeof error === 'object' && error !== null) {
+    message = 'message' in error ? String(Reflect.get(error, 'message')) : JSON.stringify(error);
+    if ('code' in error) {
+      code = String(Reflect.get(error, 'code'));
+    }
   } else {
     message = String(error);
   }
@@ -30,7 +34,23 @@ export const getFriendlyErrorMessage = (error: unknown): string => {
     return 'El servidor está tardando mucho en responder... ⏳';
   }
 
-  // 3. Authentication Errors
+  // 3. Authentication & Registration Errors
+  if (
+    message.includes('profiles_username_key') ||
+    (code === '23505' && message.toLowerCase().includes('username'))
+  ) {
+    return 'Ese nombre de entrenador ya está en uso. ¡Elige otro! 🏷️';
+  }
+
+  if (
+    message.includes('User already registered') ||
+    message.includes('already been registered') ||
+    message.includes('profiles_email_key') ||
+    (code === '23505' && message.toLowerCase().includes('email'))
+  ) {
+    return 'Ese email ya está registrado. Intenta iniciar sesión o usa otro 📧';
+  }
+
   if (message.includes('Invalid login credentials')) {
     return 'Email o contraseña incorrectos. ¡Inténtalo de nuevo! ❌';
   }

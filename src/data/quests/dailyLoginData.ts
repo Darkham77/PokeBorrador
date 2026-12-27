@@ -13,6 +13,7 @@ export const PAID_REROLL_COST_MONEY = 1500;
 
 export const DAILY_CHEST_REWARD_MONEY = 2500;
 export const DAILY_CHEST_REWARD_BC = 50;
+export const DAILY_CHEST_RARE_VIGORCANDY_CHANCE = 0.1;
 
 export const DAILY_STAMP_CYCLE_LENGTH = 7;
 
@@ -83,7 +84,7 @@ export const DAILY_LOGIN_REWARDS: readonly DailyLoginReward[] = [
     itemQty: 1,
     isPlayerChoice: true,
     choiceOptions: DAY7_CHOICE_ITEM_IDS,
-    note: 'Elección: Parche de Naturaleza o Píldora de Habilidad'
+    note: 'Elección: Parche de Naturaleza, Píldora de Habilidad, Caramelo de Vigor o Chapa Plateada'
   }
 ] as const;
 

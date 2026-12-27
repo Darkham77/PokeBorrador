@@ -17,13 +17,11 @@ import { useModalStore } from '@/stores/modals';
 import { useUIStore } from '@/stores/ui.ts';
 export { RANKED_REWARD_MILESTONES };
 import { DEFAULT_INITIAL_ELO, SEASON_DURATION_MONTHS } from '@/logic/constants/gameplay.ts';
+import { PVP_LOSS_BATTLE_COINS, PVP_WIN_BATTLE_COINS } from '@/logic/pvp/pvpRewardConstants.ts';
 import { resolveDefendingTeam, createPassiveTeamSnapshot } from '@/logic/pvp/pvpTeamHelper';
 import { getEloTier } from '@/logic/pvp/rankedEngine';
 import { evaluatePokemonForSeason } from '@/logic/pvp/seasonTeamFilter';
 import { GAME_TIMEZONE, parseZonedTime } from '@/logic/utils/timeUtils';
-
-const PVP_WIN_BATTLE_COINS = 15 as const;
-const PVP_LOSS_BATTLE_COINS = 5 as const;
 
 export const RANKED_REWARD_TIER_MARKS = [
   { name: 'Plata', elo: 1200, color: '#9E9E9E' },

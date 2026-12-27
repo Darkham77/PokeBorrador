@@ -24,7 +24,9 @@ export type DailyStampDay = (typeof DAILY_STAMP_DAYS)[number];
 
 export const DAY7_CHOICE_ITEM_IDS = [
   'naturepatch',
-  'abilitypill'
+  'abilitypill',
+  'vigorcandy',
+  'bottlecap'
 ] as const satisfies readonly ItemId[];
 export type Day7ChoiceItemId = (typeof DAY7_CHOICE_ITEM_IDS)[number];
 

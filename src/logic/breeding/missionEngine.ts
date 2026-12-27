@@ -231,6 +231,7 @@ const MISSION_DIALOGUES_BASE: Partial<Record<NpcArchetype, string[]>> = {
   ]
 };
 
+export const DESTINY_KNOT_MISSION_DROP_CHANCE = 0.05 as const;
 const MISSION_BERRY_REWARD_CHANCE = 0.45 as const;
 
 interface RewardCandidate {
@@ -294,9 +295,25 @@ export function generateMissionReward(
   rand: () => number = Math.random
 ): MissionReward {
   const defaultCandidate: RewardCandidate = { id: 'everstone', qty: 1 };
+  const roll = rand();
+
+  if (trainerLevel >= TRAINER_LEVEL_VETERAN_THRESHOLD && roll < DESTINY_KNOT_MISSION_DROP_CHANCE) {
+    const dkDef = getItemById('destinyknot');
+    return {
+      id: 'destinyknot',
+      name: dkDef.name,
+      qty: 1,
+      icon: dkDef.icon || '🧶'
+    };
+  }
+
+  const berryThreshold =
+    trainerLevel >= TRAINER_LEVEL_VETERAN_THRESHOLD
+      ? DESTINY_KNOT_MISSION_DROP_CHANCE + MISSION_BERRY_REWARD_CHANCE
+      : MISSION_BERRY_REWARD_CHANCE;
   let activeCandidates: RewardCandidate[];
 
-  if (rand() < MISSION_BERRY_REWARD_CHANCE) {
+  if (roll < berryThreshold) {
     // Exclusive daycare berry pools scaled by trainer level
     let berryPool: readonly ItemId[];
     if (trainerLevel >= TRAINER_LEVEL_VETERAN_THRESHOLD) {

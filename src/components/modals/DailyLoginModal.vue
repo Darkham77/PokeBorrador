@@ -9,7 +9,7 @@ import { getItemById } from '@/data/inventory/items';
 import { DAILY_LOGIN_REWARDS, DAILY_STAMP_CYCLE_LENGTH } from '@/data/quests/dailyLoginData';
 import { getAssetUrl, ASSET_TYPES } from '@/logic/services/assetService';
 import { useQuestsStore } from '@/stores/quests';
-import type { Day7ChoiceItemId } from '@/types/quests/dailyQuests';
+import { DAY7_CHOICE_ITEM_IDS, type Day7ChoiceItemId } from '@/types/quests/dailyQuests';
 
 interface Props {
   id?: string;
@@ -140,36 +140,23 @@ onMounted(() => {
           </div>
           <div class="day7-choices">
             <button
-              id="day7-choice-naturepatch"
+              v-for="itemId in DAY7_CHOICE_ITEM_IDS"
+              :id="'day7-choice-' + itemId"
+              :key="itemId"
               type="button"
               class="choice-btn"
-              :class="{ active: selectedDay7Item === 'naturepatch' }"
-              @click="selectedDay7Item = 'naturepatch'"
+              :class="{ active: selectedDay7Item === itemId }"
+              @click="selectedDay7Item = itemId"
             >
               <img
-                :src="getAssetUrl(ASSET_TYPES.ITEM, 'naturepatch')"
-                alt="Parche de Naturaleza"
+                :src="getAssetUrl(ASSET_TYPES.ITEM, itemId)"
+                :alt="getItemLabel(itemId)"
                 width="24"
                 height="24"
                 decoding="async"
+                draggable="false"
               />
-              <span>Parche Naturaleza</span>
-            </button>
-            <button
-              id="day7-choice-abilitypill"
-              type="button"
-              class="choice-btn"
-              :class="{ active: selectedDay7Item === 'abilitypill' }"
-              @click="selectedDay7Item = 'abilitypill'"
-            >
-              <img
-                :src="getAssetUrl(ASSET_TYPES.ITEM, 'abilitypill')"
-                alt="Píldora de Habilidad"
-                width="24"
-                height="24"
-                decoding="async"
-              />
-              <span>Píldora Habilidad</span>
+              <span>{{ getItemLabel(itemId) }}</span>
             </button>
           </div>
         </div>
@@ -253,15 +240,10 @@ onMounted(() => {
 
 .stamp-card-day7 {
   display: flex;
-  flex-direction: row;
-  justify-content: space-between;
-  align-items: center;
+  flex-direction: column;
+  align-items: stretch;
   gap: $spacing-md;
   grid-column: 1 / -1;
-
-  @media (width <= 600px) {
-    flex-direction: column;
-  }
 }
 
 .day7-info {
@@ -273,6 +255,7 @@ onMounted(() => {
 
 .day7-choices {
   display: flex;
+  flex-wrap: wrap;
   gap: $spacing-sm;
 }
 

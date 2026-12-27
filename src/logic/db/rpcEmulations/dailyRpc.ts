@@ -6,6 +6,7 @@
 
 import { requireItemId, type ItemId } from '@/data/inventory/items';
 import {
+  DAILY_CHEST_RARE_VIGORCANDY_CHANCE,
   DAILY_CHEST_REWARD_BC,
   DAILY_CHEST_REWARD_MONEY,
   KANTO_ABUNDANT_CATCH_TYPES,
@@ -13,6 +14,7 @@ import {
   PAID_REROLL_COST_MONEY
 } from '@/data/quests/dailyLoginData.ts';
 import { getGMT3Date, getServerInstant } from '@/logic/utils/timeUtils.ts';
+import { isValidDay7Choice } from '@/types/quests/dailyQuests.ts';
 import type { DBResponse } from '@/types/system/database';
 
 import { persistSQLite, queryLocal, type SQLiteDatabase } from '../sqliteEngine.ts';
@@ -114,9 +116,12 @@ export async function emulateDailyRewardsAction(
     let itemId: ItemId | null = cat.item_id ? requireItemId(cat.item_id) : null;
     let itemQty = Number(cat.item_qty ?? 0);
     if (Number(cat.is_choice) === 1) {
-      if (choice !== 'naturepatch' && choice !== 'abilitypill') {
+      if (typeof choice !== 'string' || !isValidDay7Choice(choice)) {
         return {
-          data: { ok: false, error: 'Debés elegir naturepatch o abilitypill.' },
+          data: {
+            ok: false,
+            error: 'Debés elegir naturepatch, abilitypill, vigorcandy o bottlecap.'
+          },
           error: null
         };
       }
@@ -354,14 +359,19 @@ export async function emulateDailyRewardsAction(
       return { data: { ok: false, error: 'Reclamá las 3 misiones diarias primero.' }, error: null };
     }
 
-    const poolRows = (await queryLocal('SELECT item_id FROM daily_chest_pool')) as Array<{
-      item_id?: string;
-    }>;
-    if (poolRows.length === 0 || !poolRows[0]?.item_id) {
-      throw new Error('[dailyRpc] daily_chest_pool is empty.');
+    let itemId: ItemId;
+    if (Math.random() < DAILY_CHEST_RARE_VIGORCANDY_CHANCE) {
+      itemId = 'vigorcandy';
+    } else {
+      const poolRows = (await queryLocal('SELECT item_id FROM daily_chest_pool')) as Array<{
+        item_id?: string;
+      }>;
+      if (poolRows.length === 0 || !poolRows[0]?.item_id) {
+        throw new Error('[dailyRpc] daily_chest_pool is empty.');
+      }
+      const pickedRow = poolRows[Math.floor(Math.random() * poolRows.length)]!;
+      itemId = requireItemId(String(pickedRow.item_id));
     }
-    const pickedRow = poolRows[Math.floor(Math.random() * poolRows.length)]!;
-    const itemId = requireItemId(String(pickedRow.item_id));
     money += DAILY_CHEST_REWARD_MONEY;
     battleCoins += DAILY_CHEST_REWARD_BC;
     inventory[itemId] = Number(inventory[itemId] ?? 0) + 1;
