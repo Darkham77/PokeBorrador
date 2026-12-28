@@ -226,8 +226,19 @@ function attachWorkerInitListeners(
   }
 
   const handleWorkerError = (event: ErrorEvent): void => {
-    const errorText = event.message || 'Showdown worker failed before initializing the battle';
-    logger.error('ShowdownWorker', `Error del worker al inicializar batalla: ${errorText}`);
+    const detail = [
+      event.message,
+      event.filename ? `at ${event.filename}:${event.lineno}:${event.colno}` : '',
+      event.error instanceof Error ? event.error.message : ''
+    ]
+      .filter(Boolean)
+      .join(' ');
+    const errorText = detail || 'Showdown worker failed before initializing the battle';
+    logger.error(
+      'ShowdownWorker',
+      `Error del worker al inicializar batalla: ${errorText}`,
+      event.error
+    );
     if (typeof globalThis.window !== 'undefined' && globalThis.__VITE_DEBUG__) {
       globalThis.__VITE_DEBUG__.lastWorkerInitError = errorText;
     }

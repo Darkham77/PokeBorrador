@@ -39,7 +39,7 @@ const subcategoriesByMainTab: Record<
     { id: 'breeding_held', label: 'Crianza', icon: '🥚' },
     { id: 'machinery', label: 'Maquinaria', icon: '🏭' },
     { id: 'tools', label: 'Herramientas', icon: '🛠️' },
-    { id: 'tms', label: 'Discos MT', icon: '📀' },
+    { id: 'tms', label: 'MT/MO', icon: '📀' },
     { id: 'otros', label: 'Otros', icon: '✨' }
   ],
   materiales: [

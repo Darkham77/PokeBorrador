@@ -1,6 +1,7 @@
 import { getItemById, requireItemId, isItemId, type ItemId } from '@/data/inventory/items';
 import { isProtectedKeyItem } from '@/logic/adventure/kantoQuestEngine';
 import { isDaycareBerryId } from '@/logic/breeding/breedingData.ts';
+import { isHmItemId } from '@/logic/items/helpers/hmItems.ts';
 import { isEquippableHeldItem } from '@/logic/items/helpers/itemTargetValidator.ts';
 import { itemEffects as ITEM_EFFECTS, getDynamicItemEffect } from '@/logic/items/itemEffects';
 import { canRestorePokemonVigor } from '@/logic/pokemon/pokemonVigorHelper.ts';
@@ -238,6 +239,7 @@ export function isItemUsableOutsideCombat(
   const kind = item.kind;
 
   if (isValuableItemId(id)) return false;
+  if (isHmItemId(id)) return true;
   if (isProtectedKeyItem(id)) return false;
   if (isDaycareBerryId(id)) return false;
   if (cat === 'pokeballs') return false;

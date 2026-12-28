@@ -130,9 +130,13 @@ interface TeamRailSlot {
 const props = withDefaults(
   defineProps<{
     isMapOverviewParked?: boolean;
+    occluded?: boolean;
+    lowPower?: boolean;
   }>(),
   {
-    isMapOverviewParked: true
+    isMapOverviewParked: true,
+    occluded: false,
+    lowPower: false
   }
 );
 
@@ -140,6 +144,7 @@ const emit = defineEmits<{
   (e: 'toggle-overview-map'): void;
   (e: 'open-radar'): void;
   (e: 'prefetch-views'): void;
+  (e: 'view-modal-change', isOpen: boolean): void;
 }>();
 
 const breedingStore = useBreedingStore();
@@ -382,6 +387,10 @@ function selectFishingRod(tier: FishingRodTier): void {
 }
 const menuSearchQuery = ref('');
 const activeViewModal = ref<MmoHostedViewId | null>(null);
+
+watch(activeViewModal, (next) => {
+  emit('view-modal-change', next !== null);
+});
 let dismissTween: gsap.core.Tween | null = null;
 
 let hasPrefetchedCommonModals = false;
@@ -1104,717 +1113,727 @@ onUnmounted(() => {
       'is-menu-open': isMenuOpen,
       'is-popover-open': hasOpenHudPopover
     }"
+    :data-low-power="props.lowPower ? 'true' : undefined"
   >
-    <!-- HUD Edit Mode Input Lock Backdrop -->
-    <div
-      v-if="hudLayout.isEditMode"
-      id="mmo-hud-edit-backdrop"
-      class="mmo-edit-backdrop"
-      aria-hidden="true"
-      @pointerdown.stop.prevent
-      @pointermove.stop.prevent
-      @pointerup.stop.prevent
-      @wheel.stop.prevent
-      @touchstart.stop.prevent
-      @touchmove.stop.prevent
-    />
-
-    <!-- HUD Edit Mode Banner -->
-    <div
-      v-if="hudLayout.isEditMode"
-      class="mmo-edit-banner"
-      role="status"
-      aria-label="Modo edición de HUD"
-    >
-      <span>Arrastrá el HUD</span>
-      <button
-        id="btn-mmo-hud-reset"
-        type="button"
-        class="mmo-edit-btn"
-        @click.stop="hudLayout.resetLayout()"
-      >
-        Restablecer
-      </button>
-      <button
-        id="btn-mmo-hud-done"
-        type="button"
-        class="mmo-edit-btn is-done"
-        @click.stop="hudLayout.setEditMode(false)"
-      >
-        Listo
-      </button>
-    </div>
-
-    <!-- Top-Left: Collapsible Next Mission Pill (no spoilers) -->
-    <div
-      v-show="hudLayout.isEditMode || hudLayout.widgets.mission.visible"
-      class="mmo-mission-wrap"
-      :class="{
-        'is-editable-widget': hudLayout.isEditMode,
-        'is-panel-open': isMissionOpen || isDailyQuestsOpen
-      }"
-      :style="hudLayout.getWidgetStyle('mission')"
-      @pointerdown.capture="handleWidgetPointerDown('mission', $event)"
-    >
-      <button
-        id="btn-kanto-quest-log"
-        type="button"
-        class="mmo-mission-trigger"
-        :class="{ 'is-ready': nextQuest?.ready }"
-        aria-label="Misión actual de Kanto"
-        @click.stop="toggleMission"
-      >
-        <PVIcon name="scroll" :size="16" />
-        <span class="mmo-mission-title">{{
-          nextQuest ? nextQuest.title : 'Misiones de Kanto'
-        }}</span>
-        <span class="mmo-mission-arrow">{{ isMissionOpen ? '▾' : '▸' }}</span>
-      </button>
-
-      <section
-        v-if="isMissionOpen"
-        id="kanto-quest-log-panel"
-        class="mmo-mission-body"
-        aria-label="Detalle de siguiente misión"
-      >
-        <template v-if="nextQuest">
-          <div class="mmo-mission-head">
-            <span class="mmo-mission-giver"
-              ><PVIcon name="location" :size="16" /> {{ nextQuest.giverLabel }}</span
-            >
-            <span class="mmo-badge-ready">{{ nextQuest.ready ? 'En curso' : 'Pendiente' }}</span>
-          </div>
-          <p class="mmo-mission-desc">
-            {{ nextQuest.ready ? nextQuest.description : nextQuest.missingHint }}
-          </p>
-        </template>
-        <p v-else class="mmo-mission-desc">
-          <PVIcon name="trophy" :size="16" /> ¡Completaste todas las misiones de Kanto!
-        </p>
-      </section>
-
-      <button
-        v-if="questsStore.quests.length > 0"
-        id="btn-mmo-daily-quests"
-        type="button"
-        class="mmo-mission-trigger mmo-daily-trigger"
-        :class="{ 'is-ready': questsStore.unclaimedQuestsCount > 0 }"
-        aria-label="Misiones diarias"
-        :aria-expanded="isDailyQuestsOpen"
-        @click.stop="toggleDailyQuests"
-      >
-        <PVIcon name="trophy" :size="14" />
-        <span class="mmo-mission-title">
-          Diarias {{ dailyCompletedCount }}/{{ questsStore.quests.length }}
-        </span>
-        <span class="mmo-mission-arrow">{{ isDailyQuestsOpen ? '▾' : '▸' }}</span>
-      </button>
-
-      <section
-        v-if="isDailyQuestsOpen && questsStore.quests.length > 0"
-        id="mmo-daily-quests-panel"
-        class="mmo-mission-body mmo-daily-body"
-        aria-label="Progreso de misiones diarias"
-      >
-        <div
-          v-for="slot in questsStore.quests"
-          :key="slot.templateId"
-          class="mmo-daily-row"
-          :class="{
-            'is-ready': !slot.claimed && slot.progress >= slot.target,
-            'is-claimed': slot.claimed
-          }"
-        >
-          <div class="mmo-daily-info">
-            <span class="mmo-daily-name">{{ getCompactQuestTitle(slot) }}</span>
-            <span class="mmo-daily-desc">{{ getCompactQuestDescription(slot) }}</span>
-          </div>
-          <span class="mmo-daily-count">
-            {{ slot.claimed || slot.progress >= slot.target ? '✓ ' : ''
-            }}{{ Math.min(slot.progress, slot.target) }}/{{ slot.target }}
-          </span>
-        </div>
-        <button
-          id="btn-mmo-daily-open-missions"
-          type="button"
-          class="mmo-daily-open-btn"
-          @click.stop="openModal('EventMissions')"
-        >
-          Ver / Reclamar
-        </button>
-      </section>
-    </div>
-
-    <!-- Top-Right: Route Chip + Weather + Spawns + Unified Events/Buffs Dropdown -->
-    <div
-      v-show="hudLayout.isEditMode || hudLayout.widgets.route_chip.visible"
-      class="mmo-top-right-wrap"
-      :class="{
-        'is-editable-widget': hudLayout.isEditMode,
-        'is-dropdown-open': isEnvOpen || isBuffsOpen
-      }"
-      :style="hudLayout.getWidgetStyle('route_chip')"
-      @pointerdown.capture="handleWidgetPointerDown('route_chip', $event)"
-    >
-      <div class="mmo-route-row">
-        <button
-          id="btn-mmo-route-chip"
-          type="button"
-          class="mmo-route-chip"
-          aria-label="Ubicación y estado ambiental actual"
-          :aria-expanded="isEnvOpen"
-          @click.stop="toggleEnvDetails"
-        >
-          <PVIcon name="location" :size="16" />
-          <span class="mmo-route-name">{{ currentLocationLabel }}</span>
-          <span class="mmo-chip-sep">·</span>
-          <span class="emoji" :title="currentSeason.label">{{ currentSeason.icon }}</span>
-          <span class="mmo-chip-sep">·</span>
-          <span class="emoji" :title="weatherMeta.label">{{ weatherMeta.icon }}</span>
-          <span class="mmo-chip-sep">·</span>
-          <span class="emoji" :title="dayPhaseLabel">{{ dayPhaseEmoji }}</span>
-          <template v-if="factionLabel">
-            <span class="mmo-chip-sep">·</span>
-            <span class="mmo-faction-text">{{ factionLabel }}</span>
-          </template>
-          <span class="mmo-chip-arrow">{{ isEnvOpen ? '▴' : '▾' }}</span>
-        </button>
-
-        <button
-          id="btn-mmo-route-spawns"
-          type="button"
-          class="mmo-spawns-chip"
-          title="Ver spawns de la ruta"
-          aria-label="Ver spawns de la ruta actual"
-          @click.stop="openRouteSpawns"
-        >
-          <PVIcon name="search" :size="20" />
-        </button>
-      </div>
-
+    <div v-show="!props.occluded" class="kanto-mmo-hud-chrome">
+      <!-- HUD Edit Mode Input Lock Backdrop -->
       <div
-        v-if="isRocketClass"
-        id="mmo-rocket-criminality-bar"
-        class="mmo-criminality-wrap"
-        :class="{ 'is-wanted': isRocketWanted }"
-        :title="`Criminalidad Team Rocket: ${rocketCriminality}/100`"
+        v-if="hudLayout.isEditMode"
+        id="mmo-hud-edit-backdrop"
+        class="mmo-edit-backdrop"
+        aria-hidden="true"
+        @pointerdown.stop.prevent
+        @pointermove.stop.prevent
+        @pointerup.stop.prevent
+        @wheel.stop.prevent
+        @touchstart.stop.prevent
+        @touchmove.stop.prevent
+      />
+
+      <!-- HUD Edit Mode Banner -->
+      <div
+        v-if="hudLayout.isEditMode"
+        class="mmo-edit-banner"
+        role="status"
+        aria-label="Modo edición de HUD"
       >
-        <span class="mmo-criminality-label">
-          {{ isRocketWanted ? 'Policía' : 'Crim.' }} {{ rocketCriminality }}
-        </span>
-        <div class="mmo-criminality-track">
-          <div class="mmo-criminality-fill" :style="{ width: `${rocketCriminality}%` }" />
-        </div>
+        <span>Arrastrá el HUD</span>
+        <button
+          id="btn-mmo-hud-reset"
+          type="button"
+          class="mmo-edit-btn"
+          @click.stop="hudLayout.resetLayout()"
+        >
+          Restablecer
+        </button>
+        <button
+          id="btn-mmo-hud-done"
+          type="button"
+          class="mmo-edit-btn is-done"
+          @click.stop="hudLayout.setEditMode(false)"
+        >
+          Listo
+        </button>
       </div>
 
-      <section
-        v-if="isEnvOpen"
-        id="kanto-env-details-panel"
-        class="mmo-env-dropdown"
-        aria-label="Estado ambiental de la ruta"
+      <!-- Top-Left: Collapsible Next Mission Pill (no spoilers) -->
+      <div
+        v-show="hudLayout.isEditMode || hudLayout.widgets.mission.visible"
+        class="mmo-mission-wrap"
+        :class="{
+          'is-editable-widget': hudLayout.isEditMode,
+          'is-panel-open': isMissionOpen || isDailyQuestsOpen
+        }"
+        :style="hudLayout.getWidgetStyle('mission')"
+        @pointerdown.capture="handleWidgetPointerDown('mission', $event)"
       >
-        <div class="mmo-buffs-dd-title"><span class="emoji">🌤️</span> ESTADO AMBIENTAL</div>
-        <div class="mmo-env-grid">
-          <span class="mmo-env-row">
-            <span class="mmo-env-label">Estación:</span>
-            <span class="mmo-env-value">
-              <span class="emoji">{{ currentSeason.icon }}</span> {{ currentSeason.label }}
-            </span>
-          </span>
-          <span class="mmo-env-row">
-            <span class="mmo-env-label">Ciclo:</span>
-            <span class="mmo-env-value">
-              <span class="emoji">{{ dayPhaseEmoji }}</span> {{ dayPhaseLabel }}
-            </span>
-          </span>
-          <span class="mmo-env-row">
-            <span class="mmo-env-label">Clima:</span>
-            <span class="mmo-env-value">
-              <span class="emoji">{{ weatherMeta.icon }}</span> {{ weatherMeta.label }}
-            </span>
-          </span>
-        </div>
-        <p class="mmo-env-modifiers" :class="{ 'is-empty': !weatherMeta.modifiersText }">
-          {{
-            weatherMeta.modifiersText
-              ? weatherMeta.modifiersText
-              : 'Sin modificadores de clima activos.'
-          }}
-        </p>
-      </section>
-
-      <!-- Unified Events & Buffs: always compact icon/count chip; expands into full list on click -->
-      <div v-if="activeBuffs.length > 0" class="mmo-buffs-collapsible">
         <button
-          id="btn-mmo-buffs-toggle"
+          id="btn-kanto-quest-log"
           type="button"
-          class="mmo-buffs-toggle"
-          :aria-expanded="isBuffsOpen"
-          aria-label="Eventos y buffs activos"
-          @click.stop="toggleBuffs"
+          class="mmo-mission-trigger"
+          :class="{ 'is-ready': nextQuest?.ready }"
+          aria-label="Misión actual de Kanto"
+          @click.stop="toggleMission"
         >
-          <PVIcon name="bolt" :size="14" />
-          <span v-for="buff in activeBuffs.slice(0, 4)" :key="buff.id" class="mmo-buff-mini">
-            {{ buff.icon }}
-          </span>
-          <span v-if="activeBuffs.length > 4" class="mmo-buff-more">
-            +{{ activeBuffs.length - 4 }}
-          </span>
-          <span>{{ isBuffsOpen ? '▴' : '▾' }}</span>
+          <PVIcon name="scroll" :size="16" />
+          <span class="mmo-mission-title">{{
+            nextQuest ? nextQuest.title : 'Misiones de Kanto'
+          }}</span>
+          <span class="mmo-mission-arrow">{{ isMissionOpen ? '▾' : '▸' }}</span>
         </button>
 
-        <div v-if="isBuffsOpen" class="mmo-buffs-dropdown">
-          <div class="mmo-buffs-dd-title">
-            <PVIcon name="bolt" :size="16" /> Eventos y Buffs ({{ activeBuffs.length }})
+        <section
+          v-if="isMissionOpen"
+          id="kanto-quest-log-panel"
+          class="mmo-mission-body"
+          aria-label="Detalle de siguiente misión"
+        >
+          <template v-if="nextQuest">
+            <div class="mmo-mission-head">
+              <span class="mmo-mission-giver"
+                ><PVIcon name="location" :size="16" /> {{ nextQuest.giverLabel }}</span
+              >
+              <span class="mmo-badge-ready">{{ nextQuest.ready ? 'En curso' : 'Pendiente' }}</span>
+            </div>
+            <p class="mmo-mission-desc">
+              {{ nextQuest.ready ? nextQuest.description : nextQuest.missingHint }}
+            </p>
+          </template>
+          <p v-else class="mmo-mission-desc">
+            <PVIcon name="trophy" :size="16" /> ¡Completaste todas las misiones de Kanto!
+          </p>
+        </section>
+
+        <button
+          v-if="questsStore.quests.length > 0"
+          id="btn-mmo-daily-quests"
+          type="button"
+          class="mmo-mission-trigger mmo-daily-trigger"
+          :class="{ 'is-ready': questsStore.unclaimedQuestsCount > 0 }"
+          aria-label="Misiones diarias"
+          :aria-expanded="isDailyQuestsOpen"
+          @click.stop="toggleDailyQuests"
+        >
+          <PVIcon name="trophy" :size="14" />
+          <span class="mmo-mission-title">
+            Diarias {{ dailyCompletedCount }}/{{ questsStore.quests.length }}
+          </span>
+          <span class="mmo-mission-arrow">{{ isDailyQuestsOpen ? '▾' : '▸' }}</span>
+        </button>
+
+        <section
+          v-if="isDailyQuestsOpen && questsStore.quests.length > 0"
+          id="mmo-daily-quests-panel"
+          class="mmo-mission-body mmo-daily-body"
+          aria-label="Progreso de misiones diarias"
+        >
+          <div
+            v-for="slot in questsStore.quests"
+            :key="slot.templateId"
+            class="mmo-daily-row"
+            :class="{
+              'is-ready': !slot.claimed && slot.progress >= slot.target,
+              'is-claimed': slot.claimed
+            }"
+          >
+            <div class="mmo-daily-info">
+              <span class="mmo-daily-name">{{ getCompactQuestTitle(slot) }}</span>
+              <span class="mmo-daily-desc">{{ getCompactQuestDescription(slot) }}</span>
+            </div>
+            <span class="mmo-daily-count">
+              {{ slot.claimed || slot.progress >= slot.target ? '✓ ' : ''
+              }}{{ Math.min(slot.progress, slot.target) }}/{{ slot.target }}
+            </span>
           </div>
           <button
-            v-for="buff in activeBuffs"
-            :key="buff.id"
+            id="btn-mmo-daily-open-missions"
             type="button"
-            class="mmo-buffs-dd-row"
-            :class="{ 'is-event': buff.kind === 'event' }"
-            @click.stop="handleStatusPillClick(buff)"
+            class="mmo-daily-open-btn"
+            @click.stop="openModal('EventMissions')"
           >
-            <span>{{ buff.icon }} {{ buff.label }}</span>
-            <span class="mmo-buffs-dd-time">{{ buff.timeLabel }}</span>
+            Ver / Reclamar
+          </button>
+        </section>
+      </div>
+
+      <!-- Top-Right: Route Chip + Weather + Spawns + Unified Events/Buffs Dropdown -->
+      <div
+        v-show="hudLayout.isEditMode || hudLayout.widgets.route_chip.visible"
+        class="mmo-top-right-wrap"
+        :class="{
+          'is-editable-widget': hudLayout.isEditMode,
+          'is-dropdown-open': isEnvOpen || isBuffsOpen
+        }"
+        :style="hudLayout.getWidgetStyle('route_chip')"
+        @pointerdown.capture="handleWidgetPointerDown('route_chip', $event)"
+      >
+        <div class="mmo-route-row">
+          <button
+            id="btn-mmo-route-chip"
+            type="button"
+            class="mmo-route-chip"
+            aria-label="Ubicación y estado ambiental actual"
+            :aria-expanded="isEnvOpen"
+            @click.stop="toggleEnvDetails"
+          >
+            <PVIcon name="location" :size="16" />
+            <span class="mmo-route-name">{{ currentLocationLabel }}</span>
+            <span class="mmo-chip-sep">·</span>
+            <span class="emoji" :title="currentSeason.label">{{ currentSeason.icon }}</span>
+            <span class="mmo-chip-sep">·</span>
+            <span class="emoji" :title="weatherMeta.label">{{ weatherMeta.icon }}</span>
+            <span class="mmo-chip-sep">·</span>
+            <span class="emoji" :title="dayPhaseLabel">{{ dayPhaseEmoji }}</span>
+            <template v-if="factionLabel">
+              <span class="mmo-chip-sep">·</span>
+              <span class="mmo-faction-text">{{ factionLabel }}</span>
+            </template>
+            <span class="mmo-chip-arrow">{{ isEnvOpen ? '▴' : '▾' }}</span>
+          </button>
+
+          <button
+            id="btn-mmo-route-spawns"
+            type="button"
+            class="mmo-spawns-chip"
+            title="Ver spawns de la ruta"
+            aria-label="Ver spawns de la ruta actual"
+            @click.stop="openRouteSpawns"
+          >
+            <PVIcon name="search" :size="20" />
           </button>
         </div>
+
+        <div
+          v-if="isRocketClass"
+          id="mmo-rocket-criminality-bar"
+          class="mmo-criminality-wrap"
+          :class="{ 'is-wanted': isRocketWanted }"
+          :title="`Criminalidad Team Rocket: ${rocketCriminality}/100`"
+        >
+          <span class="mmo-criminality-label">
+            {{ isRocketWanted ? 'Policía' : 'Crim.' }} {{ rocketCriminality }}
+          </span>
+          <div class="mmo-criminality-track">
+            <div class="mmo-criminality-fill" :style="{ width: `${rocketCriminality}%` }" />
+          </div>
+        </div>
+
+        <section
+          v-if="isEnvOpen"
+          id="kanto-env-details-panel"
+          class="mmo-env-dropdown"
+          aria-label="Estado ambiental de la ruta"
+        >
+          <div class="mmo-buffs-dd-title"><span class="emoji">🌤️</span> ESTADO AMBIENTAL</div>
+          <div class="mmo-env-grid">
+            <span class="mmo-env-row">
+              <span class="mmo-env-label">Estación:</span>
+              <span class="mmo-env-value">
+                <span class="emoji">{{ currentSeason.icon }}</span> {{ currentSeason.label }}
+              </span>
+            </span>
+            <span class="mmo-env-row">
+              <span class="mmo-env-label">Ciclo:</span>
+              <span class="mmo-env-value">
+                <span class="emoji">{{ dayPhaseEmoji }}</span> {{ dayPhaseLabel }}
+              </span>
+            </span>
+            <span class="mmo-env-row">
+              <span class="mmo-env-label">Clima:</span>
+              <span class="mmo-env-value">
+                <span class="emoji">{{ weatherMeta.icon }}</span> {{ weatherMeta.label }}
+              </span>
+            </span>
+          </div>
+          <p class="mmo-env-modifiers" :class="{ 'is-empty': !weatherMeta.modifiersText }">
+            {{
+              weatherMeta.modifiersText
+                ? weatherMeta.modifiersText
+                : 'Sin modificadores de clima activos.'
+            }}
+          </p>
+        </section>
+
+        <!-- Unified Events & Buffs: always compact icon/count chip; expands into full list on click -->
+        <div v-if="activeBuffs.length > 0" class="mmo-buffs-collapsible">
+          <button
+            id="btn-mmo-buffs-toggle"
+            type="button"
+            class="mmo-buffs-toggle"
+            :aria-expanded="isBuffsOpen"
+            aria-label="Eventos y buffs activos"
+            @click.stop="toggleBuffs"
+          >
+            <PVIcon name="bolt" :size="14" />
+            <span v-for="buff in activeBuffs.slice(0, 4)" :key="buff.id" class="mmo-buff-mini">
+              {{ buff.icon }}
+            </span>
+            <span v-if="activeBuffs.length > 4" class="mmo-buff-more">
+              +{{ activeBuffs.length - 4 }}
+            </span>
+            <span>{{ isBuffsOpen ? '▴' : '▾' }}</span>
+          </button>
+
+          <div v-if="isBuffsOpen" class="mmo-buffs-dropdown">
+            <div class="mmo-buffs-dd-title">
+              <PVIcon name="bolt" :size="16" /> Eventos y Buffs ({{ activeBuffs.length }})
+            </div>
+            <button
+              v-for="buff in activeBuffs"
+              :key="buff.id"
+              type="button"
+              class="mmo-buffs-dd-row"
+              :class="{ 'is-event': buff.kind === 'event' }"
+              @click.stop="handleStatusPillClick(buff)"
+            >
+              <span>{{ buff.icon }} {{ buff.label }}</span>
+              <span class="mmo-buffs-dd-time">{{ buff.timeLabel }}</span>
+            </button>
+          </div>
+        </div>
       </div>
-    </div>
 
-    <!-- Map & Radar Tools (Editable HUD widget matching MMO aesthetics) -->
-    <aside
-      v-show="hudLayout.isEditMode || hudLayout.widgets.map_tools.visible"
-      id="kanto-map-tools"
-      class="mmo-map-tools"
-      :class="{ 'is-editable-widget': hudLayout.isEditMode }"
-      :style="hudLayout.getWidgetStyle('map_tools')"
-      aria-label="Herramientas de mapa y radar"
-      @pointerdown.capture="handleWidgetPointerDown('map_tools', $event)"
-    >
-      <button
-        id="btn-free-map"
-        type="button"
-        class="mmo-tool-circle"
-        :title="props.isMapOverviewParked ? 'Ver Mapa Completo' : 'Volver a Ubicación'"
-        :aria-label="props.isMapOverviewParked ? 'Ver Mapa Completo' : 'Volver a Ubicación'"
-        @click.stop="emit('toggle-overview-map')"
-      >
-        <PVIcon :name="props.isMapOverviewParked ? 'map' : 'location'" :size="16" />
-      </button>
-      <button
-        id="btn-radar"
-        type="button"
-        class="mmo-tool-circle"
-        title="Radar Rápido"
-        aria-label="Abrir Radar Rápido"
-        @click.stop="emit('open-radar')"
-      >
-        <PVIcon name="compass" :size="16" />
-      </button>
-    </aside>
-
-    <!-- Quick Gear Slots: Land Mount, Surf Mount, Fishing Rod -->
-    <aside
-      v-show="hudLayout.isEditMode || hudLayout.widgets.quick_gear.visible"
-      id="kanto-quick-gear"
-      class="mmo-quick-gear"
-      :class="{ 'is-editable-widget': hudLayout.isEditMode }"
-      :style="hudLayout.getWidgetStyle('quick_gear')"
-      aria-label="Accesos rápidos de montura y caña"
-      @pointerdown.capture="handleWidgetPointerDown('quick_gear', $event)"
-    >
-      <button
-        id="btn-quick-land-mount"
-        type="button"
-        class="mmo-gear-slot"
-        :class="{
-          'is-active': effectiveLandMount === 'bike',
-          'is-locked': !hasOwnedBicycle
-        }"
-        :aria-pressed="effectiveLandMount === 'bike'"
-        :title="
-          !hasOwnedBicycle
-            ? 'Montura terrestre: A pie (Bici en Ciudad Celeste)'
-            : effectiveLandMount === 'bike'
-              ? 'Montura terrestre: Bicicleta (clic para caminar)'
-              : 'Montura terrestre: A pie (clic para usar Bici)'
-        "
-        :aria-label="
-          effectiveLandMount === 'bike'
-            ? 'Cambiar montura terrestre a pie'
-            : 'Cambiar montura terrestre a bicicleta'
-        "
-        @click.stop="toggleLandMount"
-      >
-        <img
-          v-if="effectiveLandMount === 'bike'"
-          :src="getAssetUrl(ASSET_TYPES.ITEM, 'bicycle')"
-          alt="Bicicleta"
-          width="24"
-          height="24"
-          class="mmo-gear-sprite"
-        />
-        <PVIcon v-else name="walk" :size="18" />
-      </button>
-
-      <button
-        id="btn-quick-surf-mount"
-        type="button"
-        class="mmo-gear-slot is-surf-slot"
-        :class="{
-          'is-active': hasOwnedSurf,
-          'is-locked': !hasOwnedSurf,
-          'is-hidden-mobile': !hasOwnedSurf
-        }"
-        :title="
-          hasOwnedSurf
-            ? 'Montura acuática: Surf (se activa al cruzar agua)'
-            : 'Montura acuática bloqueada (MO03 Surf en Zona Safari)'
-        "
-        :aria-label="hasOwnedSurf ? 'Montura acuática Surf activa' : 'Montura acuática bloqueada'"
-        @click.stop="handleSurfSlotClick"
-      >
-        <PVIcon :name="hasOwnedSurf ? 'type_water' : 'lock'" :size="18" />
-      </button>
-
-      <div
-        v-if="activeFishingRod || hudLayout.isEditMode"
-        class="mmo-gear-rod-wrap"
-        :class="{ 'is-hidden-mobile': !activeFishingRod }"
+      <!-- Map & Radar Tools (Editable HUD widget matching MMO aesthetics) -->
+      <aside
+        v-show="hudLayout.isEditMode || hudLayout.widgets.map_tools.visible"
+        id="kanto-map-tools"
+        class="mmo-map-tools"
+        :class="{ 'is-editable-widget': hudLayout.isEditMode }"
+        :style="hudLayout.getWidgetStyle('map_tools')"
+        aria-label="Herramientas de mapa y radar"
+        @pointerdown.capture="handleWidgetPointerDown('map_tools', $event)"
       >
         <button
-          id="btn-quick-fishing-rod"
+          id="btn-free-map"
           type="button"
-          class="mmo-gear-slot is-active"
-          :aria-expanded="isRodPickerOpen"
-          aria-controls="kanto-rod-picker"
+          class="mmo-tool-circle"
+          :title="props.isMapOverviewParked ? 'Ver Mapa Completo' : 'Volver a Ubicación'"
+          :aria-label="props.isMapOverviewParked ? 'Ver Mapa Completo' : 'Volver a Ubicación'"
+          @click.stop="emit('toggle-overview-map')"
+        >
+          <PVIcon :name="props.isMapOverviewParked ? 'map' : 'location'" :size="16" />
+        </button>
+        <button
+          id="btn-radar"
+          type="button"
+          class="mmo-tool-circle"
+          title="Radar Rápido"
+          aria-label="Abrir Radar Rápido"
+          @click.stop="emit('open-radar')"
+        >
+          <PVIcon name="compass" :size="16" />
+        </button>
+      </aside>
+
+      <!-- Quick Gear Slots: Land Mount, Surf Mount, Fishing Rod -->
+      <aside
+        v-show="hudLayout.isEditMode || hudLayout.widgets.quick_gear.visible"
+        id="kanto-quick-gear"
+        class="mmo-quick-gear"
+        :class="{ 'is-editable-widget': hudLayout.isEditMode }"
+        :style="hudLayout.getWidgetStyle('quick_gear')"
+        aria-label="Accesos rápidos de montura y caña"
+        @pointerdown.capture="handleWidgetPointerDown('quick_gear', $event)"
+      >
+        <button
+          id="btn-quick-land-mount"
+          type="button"
+          class="mmo-gear-slot"
+          :class="{
+            'is-active': effectiveLandMount === 'bike',
+            'is-locked': !hasOwnedBicycle
+          }"
+          :aria-pressed="effectiveLandMount === 'bike'"
           :title="
-            activeFishingRod
-              ? `${FISHING_ROD_META[activeFishingRod].label}: ${FISHING_ROD_META[activeFishingRod].bonusSummary}`
-              : 'Caña de pescar'
+            !hasOwnedBicycle
+              ? 'Montura terrestre: A pie (Bici en Ciudad Celeste)'
+              : effectiveLandMount === 'bike'
+                ? 'Montura terrestre: Bicicleta (clic para caminar)'
+                : 'Montura terrestre: A pie (clic para usar Bici)'
           "
           :aria-label="
-            activeFishingRod
-              ? `Caña equipada: ${FISHING_ROD_META[activeFishingRod].label}`
-              : 'Caña de pescar'
+            effectiveLandMount === 'bike'
+              ? 'Cambiar montura terrestre a pie'
+              : 'Cambiar montura terrestre a bicicleta'
           "
-          @click.stop="toggleRodPicker"
+          @click.stop="toggleLandMount"
         >
           <img
-            :src="getAssetUrl(ASSET_TYPES.ITEM, FISHING_ROD_META[activeFishingRod ?? 'old'].itemId)"
-            :alt="FISHING_ROD_META[activeFishingRod ?? 'old'].label"
+            v-if="effectiveLandMount === 'bike'"
+            :src="getAssetUrl(ASSET_TYPES.ITEM, 'bicycle')"
+            alt="Bicicleta"
             width="24"
             height="24"
             class="mmo-gear-sprite"
           />
+          <PVIcon v-else name="walk" :size="18" />
+        </button>
+
+        <button
+          id="btn-quick-surf-mount"
+          type="button"
+          class="mmo-gear-slot is-surf-slot"
+          :class="{
+            'is-active': hasOwnedSurf,
+            'is-locked': !hasOwnedSurf,
+            'is-hidden-mobile': !hasOwnedSurf
+          }"
+          :title="
+            hasOwnedSurf
+              ? 'Montura acuática: Surf (se activa al cruzar agua)'
+              : 'Montura acuática bloqueada (MO03 Surf en Zona Safari)'
+          "
+          :aria-label="hasOwnedSurf ? 'Montura acuática Surf activa' : 'Montura acuática bloqueada'"
+          @click.stop="handleSurfSlotClick"
+        >
+          <PVIcon :name="hasOwnedSurf ? 'type_water' : 'lock'" :size="18" />
         </button>
 
         <div
-          v-if="isRodPickerOpen && ownedFishingRods.length > 1"
-          id="kanto-rod-picker"
-          class="mmo-rod-picker"
-          role="menu"
-          aria-label="Elegir caña de pescar"
+          v-if="activeFishingRod || hudLayout.isEditMode"
+          class="mmo-gear-rod-wrap"
+          :class="{ 'is-hidden-mobile': !activeFishingRod }"
         >
           <button
-            v-for="tier in ownedFishingRods"
-            :id="`btn-pick-rod-${tier}`"
-            :key="tier"
+            id="btn-quick-fishing-rod"
             type="button"
-            role="menuitemradio"
-            :aria-checked="activeFishingRod === tier"
-            class="mmo-rod-picker-row"
-            :class="{ 'is-active': activeFishingRod === tier }"
-            @click.stop="selectFishingRod(tier)"
+            class="mmo-gear-slot is-active"
+            :aria-expanded="isRodPickerOpen"
+            aria-controls="kanto-rod-picker"
+            :title="
+              activeFishingRod
+                ? `${FISHING_ROD_META[activeFishingRod].label}: ${FISHING_ROD_META[activeFishingRod].bonusSummary}`
+                : 'Caña de pescar'
+            "
+            :aria-label="
+              activeFishingRod
+                ? `Caña equipada: ${FISHING_ROD_META[activeFishingRod].label}`
+                : 'Caña de pescar'
+            "
+            @click.stop="toggleRodPicker"
           >
             <img
-              :src="getAssetUrl(ASSET_TYPES.ITEM, FISHING_ROD_META[tier].itemId)"
-              :alt="FISHING_ROD_META[tier].label"
-              width="20"
-              height="20"
+              :src="
+                getAssetUrl(ASSET_TYPES.ITEM, FISHING_ROD_META[activeFishingRod ?? 'old'].itemId)
+              "
+              :alt="FISHING_ROD_META[activeFishingRod ?? 'old'].label"
+              width="24"
+              height="24"
               class="mmo-gear-sprite"
             />
-            <span>{{ FISHING_ROD_META[tier].label }}</span>
           </button>
-        </div>
-      </div>
-    </aside>
 
-    <button
-      v-if="showExitFreeMapPill"
-      id="btn-exit-free-map"
-      type="button"
-      class="mmo-free-map-exit-pill"
-      aria-label="Salir de Mapa libre y volver a tu ubicación"
-      @click.stop="emit('toggle-overview-map')"
-    >
-      Mapa libre · Volver
-    </button>
-
-    <!-- Left Edge: Vertical 6-Slot Team Rail -->
-    <aside
-      v-show="hudLayout.isEditMode || hudLayout.widgets.team_rail.visible"
-      id="kanto-team-rail"
-      class="mmo-team-rail"
-      :class="{ 'is-editable-widget': hudLayout.isEditMode }"
-      :style="hudLayout.getWidgetStyle('team_rail')"
-      aria-label="Equipo Pokémon"
-      @pointerdown.capture="handleWidgetPointerDown('team_rail', $event)"
-    >
-      <button
-        v-for="slot in teamSlots"
-        :key="slot.index"
-        :id="`btn-team-rail-${slot.index}`"
-        type="button"
-        class="mmo-team-slot"
-        :class="{
-          'is-empty': !slot.occupied,
-          'is-fainted': slot.fainted,
-          'is-dragging': draggedTeamIndex === slot.index,
-          'is-drag-over': dragOverTeamIndex === slot.index
-        }"
-        :draggable="!hudLayout.isEditMode && slot.occupied"
-        :title="
-          slot.occupied
-            ? `${slot.name} Nv.${slot.level} (${slot.hpPct}% HP) · Arrastrá para reordenar`
-            : 'Ranura vacía'
-        "
-        @dragstart="onTeamDragStart(slot.index, $event)"
-        @dragover.prevent="onTeamDragOver(slot.index)"
-        @dragleave="onTeamDragLeave(slot.index)"
-        @drop.prevent="onTeamDrop(slot.index)"
-        @dragend="onTeamDragEnd"
-        @click.stop="openTeamSlot(slot.index)"
-      >
-        <span class="mmo-slot-num">{{ slot.index + 1 }}</span>
-        <img
-          v-if="slot.occupied"
-          :src="slot.spriteUrl"
-          :alt="slot.name"
-          width="40"
-          height="40"
-          decoding="async"
-          class="mmo-slot-sprite"
-        />
-        <span v-else class="mmo-slot-empty-dot">—</span>
-        <span v-if="slot.occupied" class="mmo-slot-lv">Nv.{{ slot.level }}</span>
-        <span v-if="slot.occupied" class="mmo-slot-hp-track">
-          <span
-            class="mmo-slot-hp-fill"
-            :class="{
-              'is-high': slot.hpTone === 'high',
-              'is-mid': slot.hpTone === 'mid',
-              'is-low': slot.hpTone === 'low'
-            }"
-            :style="{ width: `${slot.hpPct}%` }"
-          />
-        </span>
-      </button>
-    </aside>
-
-    <!-- Bottom-Left: Chat + Circular Menu Button + Drawer + Eggs Pill -->
-    <div
-      v-show="hudLayout.isEditMode || hudLayout.widgets.menu_cluster.visible"
-      class="mmo-bottom-left-cluster"
-      :class="{ 'is-editable-widget': hudLayout.isEditMode }"
-      :style="hudLayout.getWidgetStyle('menu_cluster')"
-      @pointerdown.capture="handleWidgetPointerDown('menu_cluster', $event)"
-    >
-      <div class="mmo-left-stack">
-        <button
-          id="btn-mmo-chat"
-          type="button"
-          class="mmo-chat-circle"
-          aria-label="Abrir chat global"
-          @click.stop="openGlobalChat"
-        >
-          <PVIcon name="chat" :size="16" />
-        </button>
-
-        <div class="mmo-menu-anchor">
-          <nav
-            v-if="isMenuOpen"
-            id="kanto-mmo-menu-drawer"
-            class="mmo-menu-drawer"
-            :class="{
-              'is-cols-2': hudLayout.menuColumns === 2,
-              'is-cols-3': hudLayout.menuColumns === 3
-            }"
-            aria-label="Menú principal"
+          <div
+            v-if="isRodPickerOpen && ownedFishingRods.length > 1"
+            id="kanto-rod-picker"
+            class="mmo-rod-picker"
+            role="menu"
+            aria-label="Elegir caña de pescar"
           >
-            <div class="mmo-menu-profile">
+            <button
+              v-for="tier in ownedFishingRods"
+              :id="`btn-pick-rod-${tier}`"
+              :key="tier"
+              type="button"
+              role="menuitemradio"
+              :aria-checked="activeFishingRod === tier"
+              class="mmo-rod-picker-row"
+              :class="{ 'is-active': activeFishingRod === tier }"
+              @click.stop="selectFishingRod(tier)"
+            >
               <img
-                :src="menuAvatarUrl"
-                alt="Avatar del entrenador"
-                class="mmo-menu-avatar"
-                width="36"
-                height="36"
-                draggable="false"
+                :src="getAssetUrl(ASSET_TYPES.ITEM, FISHING_ROD_META[tier].itemId)"
+                :alt="FISHING_ROD_META[tier].label"
+                width="20"
+                height="20"
+                class="mmo-gear-sprite"
               />
-              <div class="mmo-menu-profile-info">
-                <span class="mmo-menu-trainer">{{ gameStore.state.trainer || 'Entrenador' }}</span>
-                <div class="mmo-menu-currencies-row">
-                  <span class="mmo-menu-currencies">₽{{ moneyFormatted }}</span>
-                  <span class="mmo-menu-bc">{{ battleCoinsFormatted }} BC</span>
-                </div>
-              </div>
-            </div>
+              <span>{{ FISHING_ROD_META[tier].label }}</span>
+            </button>
+          </div>
+        </div>
+      </aside>
 
-            <div class="mmo-menu-search-wrap">
-              <input
-                id="mmo-menu-search-input"
-                v-model="menuSearchQuery"
-                type="text"
-                class="mmo-menu-search"
-                placeholder="Buscar en el menú..."
-                aria-label="Buscar en el menú principal"
-                @click.stop
-              />
-            </div>
+      <button
+        v-if="showExitFreeMapPill"
+        id="btn-exit-free-map"
+        type="button"
+        class="mmo-free-map-exit-pill"
+        aria-label="Salir de Mapa libre y volver a tu ubicación"
+        @click.stop="emit('toggle-overview-map')"
+      >
+        Mapa libre · Volver
+      </button>
 
-            <div v-if="!normalizedMenuQuery && favoriteMenuItems.length > 0" class="mmo-menu-favs">
-              <div class="mmo-menu-favs-label">FAVORITOS</div>
-              <div class="mmo-menu-favs-grid">
-                <button
-                  v-for="fav in favoriteMenuItems"
-                  :key="`fav-${fav.id}`"
-                  :id="`btn-mmo-menu-fav-quick-${fav.id}`"
-                  type="button"
-                  class="mmo-fav-chip"
-                  :title="fav.label"
-                  @click.stop="fav.run()"
-                >
-                  <span class="emoji">{{ fav.icon }}</span>
-                  <span class="mmo-fav-chip-text">{{ fav.label }}</span>
-                </button>
-              </div>
-            </div>
+      <!-- Left Edge: Vertical 6-Slot Team Rail -->
+      <aside
+        v-show="hudLayout.isEditMode || hudLayout.widgets.team_rail.visible"
+        id="kanto-team-rail"
+        class="mmo-team-rail"
+        :class="{ 'is-editable-widget': hudLayout.isEditMode }"
+        :style="hudLayout.getWidgetStyle('team_rail')"
+        aria-label="Equipo Pokémon"
+        @pointerdown.capture="handleWidgetPointerDown('team_rail', $event)"
+      >
+        <button
+          v-for="slot in teamSlots"
+          :key="slot.index"
+          :id="`btn-team-rail-${slot.index}`"
+          type="button"
+          class="mmo-team-slot"
+          :class="{
+            'is-empty': !slot.occupied,
+            'is-fainted': slot.fainted,
+            'is-dragging': draggedTeamIndex === slot.index,
+            'is-drag-over': dragOverTeamIndex === slot.index
+          }"
+          :draggable="!hudLayout.isEditMode && slot.occupied"
+          :title="
+            slot.occupied
+              ? `${slot.name} Nv.${slot.level} (${slot.hpPct}% HP) · Arrastrá para reordenar`
+              : 'Ranura vacía'
+          "
+          @dragstart="onTeamDragStart(slot.index, $event)"
+          @dragover.prevent="onTeamDragOver(slot.index)"
+          @dragleave="onTeamDragLeave(slot.index)"
+          @drop.prevent="onTeamDrop(slot.index)"
+          @dragend="onTeamDragEnd"
+          @click.stop="openTeamSlot(slot.index)"
+        >
+          <span class="mmo-slot-num">{{ slot.index + 1 }}</span>
+          <img
+            v-if="slot.occupied"
+            :src="slot.spriteUrl"
+            :alt="slot.name"
+            width="40"
+            height="40"
+            decoding="async"
+            class="mmo-slot-sprite"
+          />
+          <span v-else class="mmo-slot-empty-dot">—</span>
+          <span v-if="slot.occupied" class="mmo-slot-lv">Nv.{{ slot.level }}</span>
+          <span v-if="slot.occupied" class="mmo-slot-hp-track">
+            <span
+              class="mmo-slot-hp-fill"
+              :class="{
+                'is-high': slot.hpTone === 'high',
+                'is-mid': slot.hpTone === 'mid',
+                'is-low': slot.hpTone === 'low'
+              }"
+              :style="{ width: `${slot.hpPct}%` }"
+            />
+          </span>
+        </button>
+      </aside>
 
-            <template v-for="section in drawerSections" :key="section.key">
-              <div v-if="section.dividerBefore" class="mmo-menu-divider" />
-              <div :class="section.submenu ? 'mmo-submenu-block' : undefined">
-                <button
-                  v-if="section.submenu"
-                  :id="`btn-mmo-submenu-${section.submenu.id}`"
-                  type="button"
-                  class="mmo-submenu-trigger"
-                  :class="{ 'is-open': openSubmenus[section.submenu.id] }"
-                  @click.stop="toggleSubmenu(section.submenu.id)"
-                >
-                  <span>
-                    <span class="emoji">{{ section.submenu.icon }}</span>
-                    {{ section.submenu.label }}
-                  </span>
-                  <span class="mmo-submenu-arrow">{{
-                    openSubmenus[section.submenu.id] ? '▾' : '▸'
+      <!-- Bottom-Left: Chat + Circular Menu Button + Drawer + Eggs Pill -->
+      <div
+        v-show="hudLayout.isEditMode || hudLayout.widgets.menu_cluster.visible"
+        class="mmo-bottom-left-cluster"
+        :class="{ 'is-editable-widget': hudLayout.isEditMode }"
+        :style="hudLayout.getWidgetStyle('menu_cluster')"
+        @pointerdown.capture="handleWidgetPointerDown('menu_cluster', $event)"
+      >
+        <div class="mmo-left-stack">
+          <button
+            id="btn-mmo-chat"
+            type="button"
+            class="mmo-chat-circle"
+            aria-label="Abrir chat global"
+            @click.stop="openGlobalChat"
+          >
+            <PVIcon name="chat" :size="16" />
+          </button>
+
+          <div class="mmo-menu-anchor">
+            <nav
+              v-if="isMenuOpen"
+              id="kanto-mmo-menu-drawer"
+              class="mmo-menu-drawer"
+              :class="{
+                'is-cols-2': hudLayout.menuColumns === 2,
+                'is-cols-3': hudLayout.menuColumns === 3
+              }"
+              aria-label="Menú principal"
+            >
+              <div class="mmo-menu-profile">
+                <img
+                  :src="menuAvatarUrl"
+                  alt="Avatar del entrenador"
+                  class="mmo-menu-avatar"
+                  width="36"
+                  height="36"
+                  draggable="false"
+                />
+                <div class="mmo-menu-profile-info">
+                  <span class="mmo-menu-trainer">{{
+                    gameStore.state.trainer || 'Entrenador'
                   }}</span>
-                </button>
-                <div
-                  v-if="!section.submenu || openSubmenus[section.submenu.id]"
-                  class="mmo-menu-items-grid"
-                  :class="{ 'mmo-submenu-content': Boolean(section.submenu) }"
-                >
-                  <div v-for="item in section.items" :key="item.id" class="mmo-menu-row">
-                    <button
-                      :id="`btn-mmo-menu-${item.id}`"
-                      type="button"
-                      class="mmo-menu-item"
-                      @click.stop="item.run()"
-                    >
-                      <span> <span class="emoji">{{ item.icon }}</span> {{ item.label }} </span>
-                      <span v-if="item.badge && item.badge > 0" class="mmo-menu-badge">{{
-                        item.badge
-                      }}</span>
-                      <span v-else-if="item.hint" class="mmo-menu-hint">{{ item.hint }}</span>
-                    </button>
-                    <button
-                      :id="`btn-mmo-fav-toggle-${item.id}`"
-                      type="button"
-                      class="mmo-fav-star"
-                      :class="{ 'is-pinned': hudLayout.isFavoriteMenuItem(item.id) }"
-                      :aria-label="
-                        hudLayout.isFavoriteMenuItem(item.id)
-                          ? `Quitar ${item.label} de favoritos`
-                          : `Fijar ${item.label} en favoritos`
-                      "
-                      @click.stop="hudLayout.toggleFavoriteMenuItem(item.id)"
-                    >
-                      {{ hudLayout.isFavoriteMenuItem(item.id) ? '★' : '☆' }}
-                    </button>
+                  <div class="mmo-menu-currencies-row">
+                    <span class="mmo-menu-currencies">₽{{ moneyFormatted }}</span>
+                    <span class="mmo-menu-bc">{{ battleCoinsFormatted }} BC</span>
                   </div>
                 </div>
               </div>
-            </template>
 
-            <div
-              v-if="filteredMainMenuItems.length === 0 && filteredSecondaryMenuItems.length === 0"
-              class="mmo-menu-empty"
+              <div class="mmo-menu-search-wrap">
+                <input
+                  id="mmo-menu-search-input"
+                  v-model="menuSearchQuery"
+                  type="text"
+                  class="mmo-menu-search"
+                  placeholder="Buscar en el menú..."
+                  aria-label="Buscar en el menú principal"
+                  @click.stop
+                />
+              </div>
+
+              <div
+                v-if="!normalizedMenuQuery && favoriteMenuItems.length > 0"
+                class="mmo-menu-favs"
+              >
+                <div class="mmo-menu-favs-label">FAVORITOS</div>
+                <div class="mmo-menu-favs-grid">
+                  <button
+                    v-for="fav in favoriteMenuItems"
+                    :key="`fav-${fav.id}`"
+                    :id="`btn-mmo-menu-fav-quick-${fav.id}`"
+                    type="button"
+                    class="mmo-fav-chip"
+                    :title="fav.label"
+                    @click.stop="fav.run()"
+                  >
+                    <span class="emoji">{{ fav.icon }}</span>
+                    <span class="mmo-fav-chip-text">{{ fav.label }}</span>
+                  </button>
+                </div>
+              </div>
+
+              <template v-for="section in drawerSections" :key="section.key">
+                <div v-if="section.dividerBefore" class="mmo-menu-divider" />
+                <div :class="section.submenu ? 'mmo-submenu-block' : undefined">
+                  <button
+                    v-if="section.submenu"
+                    :id="`btn-mmo-submenu-${section.submenu.id}`"
+                    type="button"
+                    class="mmo-submenu-trigger"
+                    :class="{ 'is-open': openSubmenus[section.submenu.id] }"
+                    @click.stop="toggleSubmenu(section.submenu.id)"
+                  >
+                    <span>
+                      <span class="emoji">{{ section.submenu.icon }}</span>
+                      {{ section.submenu.label }}
+                    </span>
+                    <span class="mmo-submenu-arrow">{{
+                      openSubmenus[section.submenu.id] ? '▾' : '▸'
+                    }}</span>
+                  </button>
+                  <div
+                    v-if="!section.submenu || openSubmenus[section.submenu.id]"
+                    class="mmo-menu-items-grid"
+                    :class="{ 'mmo-submenu-content': Boolean(section.submenu) }"
+                  >
+                    <div v-for="item in section.items" :key="item.id" class="mmo-menu-row">
+                      <button
+                        :id="`btn-mmo-menu-${item.id}`"
+                        type="button"
+                        class="mmo-menu-item"
+                        @click.stop="item.run()"
+                      >
+                        <span> <span class="emoji">{{ item.icon }}</span> {{ item.label }} </span>
+                        <span v-if="item.badge && item.badge > 0" class="mmo-menu-badge">{{
+                          item.badge
+                        }}</span>
+                        <span v-else-if="item.hint" class="mmo-menu-hint">{{ item.hint }}</span>
+                      </button>
+                      <button
+                        :id="`btn-mmo-fav-toggle-${item.id}`"
+                        type="button"
+                        class="mmo-fav-star"
+                        :class="{ 'is-pinned': hudLayout.isFavoriteMenuItem(item.id) }"
+                        :aria-label="
+                          hudLayout.isFavoriteMenuItem(item.id)
+                            ? `Quitar ${item.label} de favoritos`
+                            : `Fijar ${item.label} en favoritos`
+                        "
+                        @click.stop="hudLayout.toggleFavoriteMenuItem(item.id)"
+                      >
+                        {{ hudLayout.isFavoriteMenuItem(item.id) ? '★' : '☆' }}
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </template>
+
+              <div
+                v-if="filteredMainMenuItems.length === 0 && filteredSecondaryMenuItems.length === 0"
+                class="mmo-menu-empty"
+              >
+                Sin resultados para "{{ menuSearchQuery }}"
+              </div>
+            </nav>
+
+            <button
+              id="btn-kanto-mmo-menu"
+              type="button"
+              class="mmo-menu-circle"
+              aria-label="Abrir menú principal"
+              @click.stop="isMenuOpen = !isMenuOpen"
             >
-              Sin resultados para "{{ menuSearchQuery }}"
-            </div>
-          </nav>
-
-          <button
-            id="btn-kanto-mmo-menu"
-            type="button"
-            class="mmo-menu-circle"
-            aria-label="Abrir menú principal"
-            @click.stop="isMenuOpen = !isMenuOpen"
-          >
-            <span class="mmo-menu-icon">{{ isMenuOpen ? '✕' : '☰' }}</span>
-            <span class="mmo-menu-label">Menú</span>
-            <span v-if="!isMenuOpen && totalMenuBadge > 0" class="mmo-menu-circle-badge">
-              {{ totalMenuBadge > 99 ? '99+' : totalMenuBadge }}
-            </span>
-          </button>
+              <span class="mmo-menu-icon">{{ isMenuOpen ? '✕' : '☰' }}</span>
+              <span class="mmo-menu-label">Menú</span>
+              <span v-if="!isMenuOpen && totalMenuBadge > 0" class="mmo-menu-circle-badge">
+                {{ totalMenuBadge > 99 ? '99+' : totalMenuBadge }}
+              </span>
+            </button>
+          </div>
         </div>
       </div>
-    </div>
 
-    <!-- Independent Draggable Eggs Incubation Pill -->
-    <button
-      v-if="eggSummary.count > 0 || hudLayout.isEditMode"
-      v-show="hudLayout.isEditMode || hudLayout.widgets.eggs_pill.visible"
-      id="btn-mmo-eggs-pill"
-      type="button"
-      class="mmo-eggs-pill"
-      :class="{ 'is-ready': eggSummary.ready, 'is-editable-widget': hudLayout.isEditMode }"
-      :style="hudLayout.getWidgetStyle('eggs_pill')"
-      aria-label="Abrir incubadora de huevos"
-      @pointerdown.capture="handleWidgetPointerDown('eggs_pill', $event)"
-      @click.stop="!hudLayout.isEditMode && openModal('Daycare')"
-    >
-      <PVIcon name="egg" :size="16" />
-      <span class="mmo-eggs-count">{{ eggSummary.count }}</span>
-      <span v-if="!eggSummary.ready" class="mmo-eggs-bar">
-        <span class="mmo-eggs-fill" :style="{ width: `${eggSummary.pct}%` }" />
-      </span>
-      <span class="mmo-eggs-pct">{{ eggSummary.ready ? '¡LISTO!' : `${eggSummary.pct}%` }}</span>
-    </button>
-
-    <!-- Reward / Mission Completed Popup -->
-    <section
-      v-if="toast"
-      id="kanto-quest-toast"
-      class="mmo-quest-toast"
-      aria-label="Notificación de misión"
-    >
-      <span v-if="toast.kind === 'quest_completed'" class="emoji mmo-toast-icon">🎉</span>
-      <PVIcon v-else name="gift" :size="16" class="mmo-toast-icon" />
-      <div class="mmo-toast-body">
-        <strong class="mmo-toast-title">{{ toast.title }}</strong>
-        <span class="mmo-toast-sub">{{ toast.subtitle }}</span>
-      </div>
+      <!-- Independent Draggable Eggs Incubation Pill -->
       <button
+        v-if="eggSummary.count > 0 || hudLayout.isEditMode"
+        v-show="hudLayout.isEditMode || hudLayout.widgets.eggs_pill.visible"
+        id="btn-mmo-eggs-pill"
         type="button"
-        class="mmo-toast-close"
-        aria-label="Cerrar aviso"
-        @click.stop="clearKantoQuestToast(toast.id)"
+        class="mmo-eggs-pill"
+        :class="{ 'is-ready': eggSummary.ready, 'is-editable-widget': hudLayout.isEditMode }"
+        :style="hudLayout.getWidgetStyle('eggs_pill')"
+        aria-label="Abrir incubadora de huevos"
+        @pointerdown.capture="handleWidgetPointerDown('eggs_pill', $event)"
+        @click.stop="!hudLayout.isEditMode && openModal('Daycare')"
       >
-        ✕
+        <PVIcon name="egg" :size="16" />
+        <span class="mmo-eggs-count">{{ eggSummary.count }}</span>
+        <span v-if="!eggSummary.ready" class="mmo-eggs-bar">
+          <span class="mmo-eggs-fill" :style="{ width: `${eggSummary.pct}%` }" />
+        </span>
+        <span class="mmo-eggs-pct">{{ eggSummary.ready ? '¡LISTO!' : `${eggSummary.pct}%` }}</span>
       </button>
-    </section>
+
+      <!-- Reward / Mission Completed Popup -->
+      <section
+        v-if="toast"
+        id="kanto-quest-toast"
+        class="mmo-quest-toast"
+        aria-label="Notificación de misión"
+      >
+        <span v-if="toast.kind === 'quest_completed'" class="emoji mmo-toast-icon">🎉</span>
+        <PVIcon v-else name="gift" :size="16" class="mmo-toast-icon" />
+        <div class="mmo-toast-body">
+          <strong class="mmo-toast-title">{{ toast.title }}</strong>
+          <span class="mmo-toast-sub">{{ toast.subtitle }}</span>
+        </div>
+        <button
+          type="button"
+          class="mmo-toast-close"
+          aria-label="Cerrar aviso"
+          @click.stop="clearKantoQuestToast(toast.id)"
+        >
+          ✕
+        </button>
+      </section>
+    </div>
 
     <!-- Hosted Modal Wrapper for Home / Box / Pokédex / Gyms (provided by parent view) -->
     <slot name="view-modal" :view-id="activeViewModal" :close="() => (activeViewModal = null)" />
@@ -1837,6 +1856,29 @@ onUnmounted(() => {
     z-index: var(--z-critical);
     pointer-events: auto;
   }
+
+  &[data-low-power='true'] {
+    .mmo-edit-banner,
+    .mmo-mission-trigger,
+    .mmo-mission-body,
+    .mmo-tool-circle,
+    .mmo-gear-slot,
+    .mmo-rod-picker,
+    .mmo-route-chip,
+    .mmo-quest-toast,
+    .mmo-menu-drawer,
+    .mmo-eggs-pill {
+      box-shadow: none;
+      backdrop-filter: none;
+      filter: none;
+    }
+  }
+}
+
+.kanto-mmo-hud-chrome {
+  position: absolute;
+  pointer-events: none;
+  inset: 0;
 }
 
 .mmo-edit-backdrop {

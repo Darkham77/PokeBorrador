@@ -56,6 +56,18 @@ const DEFAULT_MAX_CACHED_CHUNKS = 180 as const;
 const OCEAN_VOID_FILL_HEX = '#0a1428';
 const CHUNK_FRAME_BUDGET_MS = 5;
 const EXTRA_VISIBLE_CACHE_HEADROOM = 24;
+const LOW_POWER_EXTRA_VISIBLE_CACHE_HEADROOM = 4;
+const LOW_POWER_MAX_CACHED_CHUNKS: Readonly<Record<ViewportLodTier, number>> = {
+  detail: 36,
+  regional: 24,
+  continent: 16
+};
+
+export interface ViewportRenderOptions {
+  readonly forcedLodTier?: ViewportLodTier | null;
+  readonly lowPower?: boolean;
+  readonly maxDpr?: number;
+}
 const NPC_RASTER_OVERSCAN_TILES = 2;
 const TREE_RASTER_OVERSCAN_TILES = 4;
 const SPATIAL_BUCKET_SHIFT = 4;
@@ -795,6 +807,7 @@ export class ChunkedMapViewportEngine {
     continent: new Map<string, CachedChunkEntry>()
   };
   private readonly maxBaseCachedChunks: number;
+  private lowPowerMode = false;
   private generationToken = 0;
   private imageCacheRevision = 0;
   private regionalRealArtVersion = 0;
@@ -906,6 +919,7 @@ export class ChunkedMapViewportEngine {
     };
 
     this.backdropEngine ??= new ChunkedMapViewportEngine({ onImagesReady: this.onImagesReady });
+    this.backdropEngine.setLowPowerMode(this.lowPowerMode);
     if (this.backdropSource !== backdrop) {
       this.backdropSource = backdrop;
       this.backdropEngine.setMapData(backdrop.continent, backdropLayers, backdrop.previewBuffer);
@@ -1007,10 +1021,42 @@ export class ChunkedMapViewportEngine {
     );
   }
 
+  public setLowPowerMode(enabled: boolean): void {
+    if (this.lowPowerMode === enabled) return;
+    this.lowPowerMode = enabled;
+    this.backdropEngine?.setLowPowerMode(enabled);
+    if (enabled) {
+      for (const tier of VIEWPORT_LOD_TIERS) {
+        this.evictLruIfNeeded(tier, 0);
+      }
+    }
+  }
+
+  public isLowPowerMode(): boolean {
+    return this.lowPowerMode;
+  }
+
+  public hasCachedChunksForTier(tier: ViewportLodTier, camera: ViewportCameraState): boolean {
+    const continent = this.continent;
+    if (!continent) return false;
+    const spec = LOD_TIER_SPECS[tier];
+    const range = computeLodVisibleChunkRange(
+      camera,
+      continent.width,
+      continent.height,
+      spec.chunkTiles
+    );
+    if (range.minCx > range.maxCx || range.minCy > range.maxCy) return false;
+    return !this.hasUncachedChunksInRange(tier, this.lodChunkCaches[tier], range);
+  }
+
   private evictLruIfNeeded(tier: ViewportLodTier, minCapacity: number): void {
     const cache = this.lodChunkCaches[tier];
-    const baseCap =
-      tier === 'detail' ? this.maxBaseCachedChunks : LOD_TIER_SPECS[tier].maxCachedChunks;
+    const baseCap = this.lowPowerMode
+      ? LOW_POWER_MAX_CACHED_CHUNKS[tier]
+      : tier === 'detail'
+        ? this.maxBaseCachedChunks
+        : LOD_TIER_SPECS[tier].maxCachedChunks;
     const cap = Math.max(baseCap, minCapacity);
     while (cache.size > cap) {
       const oldestKey = cache.keys().next().value;
@@ -1640,8 +1686,10 @@ export class ChunkedMapViewportEngine {
   public prewarmVisibleOverscan(
     camera: ViewportCameraState,
     overscanChunks = 1,
-    budgetMs = 4
+    budgetMs = 4,
+    forcedLodTier?: ViewportLodTier | null
   ): number {
+    if (forcedLodTier) return 0;
     const continent = this.continent;
     const layers = this.layers;
     if (!continent || !layers) return 0;
@@ -1870,13 +1918,14 @@ export class ChunkedMapViewportEngine {
     canvas: HTMLCanvasElement,
     camera: ViewportCameraState,
     dpr = 1,
-    sharedDeadlineMs?: number
+    sharedDeadlineMs?: number,
+    options?: ViewportRenderOptions
   ): ViewportRenderStats {
     const frameDeadlineMs = sharedDeadlineMs ?? performance.now() + CHUNK_FRAME_BUDGET_MS;
     const backdropEngine = this.backdropEngine;
     const backdropSource = this.backdropSource;
     if (!backdropEngine || !backdropSource) {
-      return this.renderOwnLayer(canvas, camera, dpr, true, frameDeadlineMs);
+      return this.renderOwnLayer(canvas, camera, dpr, true, frameDeadlineMs, false, options);
     }
 
     const offsetPx = backdropSource.originOffsetTiles * CANVAS_TILE_SIZE * camera.zoom;
@@ -1884,7 +1933,8 @@ export class ChunkedMapViewportEngine {
       canvas,
       { ...camera, panX: camera.panX - offsetPx, panY: camera.panY - offsetPx },
       dpr,
-      frameDeadlineMs
+      frameDeadlineMs,
+      options
     );
     const ownStats = this.renderOwnLayer(
       canvas,
@@ -1892,7 +1942,8 @@ export class ChunkedMapViewportEngine {
       dpr,
       false,
       frameDeadlineMs,
-      backdropStats.rasterizedNow > 0
+      backdropStats.rasterizedNow > 0,
+      options
     );
     return {
       activeLod: ownStats.activeLod,
@@ -1914,9 +1965,11 @@ export class ChunkedMapViewportEngine {
     dpr: number,
     clearBackground: boolean,
     frameDeadlineMs: number,
-    backdropAlreadyRasterized = false
+    backdropAlreadyRasterized = false,
+    options?: ViewportRenderOptions
   ): ViewportRenderStats {
-    const safeDpr = Math.max(1, dpr);
+    const cappedDpr = options?.maxDpr !== undefined ? Math.min(dpr, options.maxDpr) : dpr;
+    const safeDpr = Math.max(1, cappedDpr);
     const backingW = Math.max(1, Math.round(camera.viewportWidth * safeDpr));
     const backingH = Math.max(1, Math.round(camera.viewportHeight * safeDpr));
 
@@ -1925,7 +1978,7 @@ export class ChunkedMapViewportEngine {
       canvas.height = backingH;
     }
 
-    const activeLod = selectViewportLodTier(camera.zoom);
+    const activeLod = options?.forcedLodTier ?? selectViewportLodTier(camera.zoom);
     const spec = LOD_TIER_SPECS[activeLod];
     const cache = this.lodChunkCaches[activeLod];
 
@@ -1945,9 +1998,10 @@ export class ChunkedMapViewportEngine {
 
     ctx.setTransform(safeDpr, 0, 0, safeDpr, 0, 0);
     const enableSmoothing = activeLod !== 'detail';
+    const useLowPower = options?.lowPower ?? this.lowPowerMode;
     ctx.imageSmoothingEnabled = enableSmoothing;
     if (enableSmoothing) {
-      ctx.imageSmoothingQuality = 'medium';
+      ctx.imageSmoothingQuality = useLowPower ? 'low' : 'medium';
     }
     if (clearBackground) {
       ctx.fillStyle = OCEAN_VOID_FILL_HEX;
@@ -2019,7 +2073,10 @@ export class ChunkedMapViewportEngine {
       }
     }
 
-    this.evictLruIfNeeded(activeLod, visibleChunks + EXTRA_VISIBLE_CACHE_HEADROOM);
+    const headroom = useLowPower
+      ? LOW_POWER_EXTRA_VISIBLE_CACHE_HEADROOM
+      : EXTRA_VISIBLE_CACHE_HEADROOM;
+    this.evictLruIfNeeded(activeLod, visibleChunks + headroom);
     if (missingImages.size > 0) {
       this.triggerAsyncImagePreload(missingImages);
     }

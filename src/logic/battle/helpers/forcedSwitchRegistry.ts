@@ -91,14 +91,89 @@ export function getForcedExitConfig(
   return FORCED_SWITCH_REGISTRY[cleanId] || DEFAULT_FORCED_EXIT_CONFIG;
 }
 
-const FORCED_SWITCH_MOVE_VALUES = ['whirlwind', 'roar', 'dragontail', 'circlethrow'] as const;
-type ForcedSwitchMoveValue = (typeof FORCED_SWITCH_MOVE_VALUES)[number];
-const FORCED_SWITCH_MOVES_SET: ReadonlySet<ForcedSwitchMoveValue> = new Set<ForcedSwitchMoveValue>(
-  FORCED_SWITCH_MOVE_VALUES
+const WILD_ESCAPE_MODES = ['self', 'target'] as const;
+export type WildEscapeMode = (typeof WILD_ESCAPE_MODES)[number];
+
+const WILD_ESCAPE_MOVE_VALUES = [
+  'teleport',
+  'roar',
+  'whirlwind',
+  'dragontail',
+  'circlethrow'
+] as const;
+export type WildEscapeMoveId = (typeof WILD_ESCAPE_MOVE_VALUES)[number];
+
+const WILD_ESCAPE_MOVES_SET: ReadonlySet<WildEscapeMoveId> = new Set<WildEscapeMoveId>(
+  WILD_ESCAPE_MOVE_VALUES
+);
+
+const FORCED_SWITCH_MOVES_SET: ReadonlySet<WildEscapeMoveId> = new Set<WildEscapeMoveId>(
+  WILD_ESCAPE_MOVE_VALUES.filter((id) => id !== 'teleport')
 );
 
 export function isForcedSwitchMove(moveId?: PokemonMoveId | null): boolean {
   if (!moveId) return false;
   const cleanId = toID(moveId);
-  return FORCED_SWITCH_MOVES_SET.has(cleanId as ForcedSwitchMoveValue);
+  return FORCED_SWITCH_MOVES_SET.has(cleanId as WildEscapeMoveId);
+}
+
+export interface WildEscapeRule {
+  readonly mode: WildEscapeMode;
+  readonly requiresLevelCheck: boolean;
+  readonly ignoresTrap: boolean;
+  readonly isDamaging: boolean;
+  readonly escapeType: BattleEscapeType;
+  readonly getLog: (pokemonName: string) => string;
+}
+
+const WILD_ESCAPE_BEHAVIOR: Record<WildEscapeMoveId, WildEscapeRule> = Object.freeze({
+  teleport: {
+    mode: 'self',
+    requiresLevelCheck: false,
+    ignoresTrap: true,
+    isDamaging: false,
+    escapeType: 'teleport',
+    getLog: (name: string) => `¡${name} se teletransportó fuera del combate!`
+  },
+  roar: {
+    mode: 'target',
+    requiresLevelCheck: true,
+    ignoresTrap: false,
+    isDamaging: false,
+    escapeType: 'flee',
+    getLog: (name: string) => `¡${name} huyó asustado por el rugido!`
+  },
+  whirlwind: {
+    mode: 'target',
+    requiresLevelCheck: true,
+    ignoresTrap: false,
+    isDamaging: false,
+    escapeType: 'whirlwind',
+    getLog: (name: string) => `¡${name} fue expulsado por el remolino!`
+  },
+  dragontail: {
+    mode: 'target',
+    requiresLevelCheck: true,
+    ignoresTrap: false,
+    isDamaging: true,
+    escapeType: 'knockback',
+    getLog: (name: string) => `¡${name} fue arrojado fuera por la cola dragón!`
+  },
+  circlethrow: {
+    mode: 'target',
+    requiresLevelCheck: true,
+    ignoresTrap: false,
+    isDamaging: true,
+    escapeType: 'knockback',
+    getLog: (name: string) => `¡${name} fue lanzado fuera del combate!`
+  }
+});
+
+export function isWildEscapeMove(moveId?: PokemonMoveId | null): moveId is WildEscapeMoveId {
+  if (!moveId) return false;
+  return WILD_ESCAPE_MOVES_SET.has(toID(moveId) as WildEscapeMoveId);
+}
+
+export function getWildEscapeRule(moveId: WildEscapeMoveId): WildEscapeRule {
+  return WILD_ESCAPE_BEHAVIOR[moveId];
 }

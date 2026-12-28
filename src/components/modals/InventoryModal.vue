@@ -8,6 +8,7 @@ import PVIcon from '@/components/common/PVIcon.vue';
 import UnifiedSidebar from '@/components/common/UnifiedSidebar.vue';
 import { useGridTransitions } from '@/composables/ui/useGridTransitions';
 import { getItemById } from '@/data/inventory/items';
+import type { HmItemId } from '@/logic/items/helpers/hmItems';
 import { isEquippableHeldItem } from '@/logic/items/helpers/itemTargetValidator';
 import { isGlobalItem } from '@/logic/providers/itemProvider';
 import { useBattleStore } from '@/stores/battle/battle';
@@ -345,6 +346,12 @@ function executeItemUse(item: InventoryListItem): void {
   openTargetSelectionModal(dbItem, validTargets);
 }
 
+const handleUseHmFromKeyTab = (hmItemId: HmItemId): void => {
+  const dbItem = getItemById(hmItemId);
+  if (!dbItem) return;
+  executeItemUse({ ...dbItem, qty: 1 });
+};
+
 const handleActionSelect = (type: string): void => {
   const item = itemActionMenu.value;
   if (!item) return;
@@ -528,7 +535,10 @@ const { onBeforeEnter, onEnter, onLeave } = useGridTransitions(isCategorySwitchi
 
         <!-- GRID AREA -->
         <div class="inventory-grid-wrapper custom-scrollbar">
-          <InventoryKeyItemsGrid v-if="!battleMode && showKeyItemsTab" />
+          <InventoryKeyItemsGrid
+            v-if="!battleMode && showKeyItemsTab"
+            @use-hm="handleUseHmFromKeyTab"
+          />
           <TransitionGroup
             v-else-if="displayedItems.length"
             :css="false"

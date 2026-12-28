@@ -1604,7 +1604,13 @@ function applyCuratedOfficialKantoNpcEdits(
   for (const extra of CURATED_ADDED_NPCS) {
     result.push(extra);
   }
-  return result;
+  const manualNpcs = result.filter((npc) => npc.isManual);
+  return result.filter((npc) => {
+    if (npc.isManual) return true;
+    return manualNpcs.every(
+      (manual) => Math.max(Math.abs(npc.x - manual.x), Math.abs(npc.y - manual.y)) >= 3
+    );
+  });
 }
 
 function composeOfficialKantoNpcs(

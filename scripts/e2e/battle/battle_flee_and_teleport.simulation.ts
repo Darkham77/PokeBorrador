@@ -152,4 +152,51 @@ test.describe('Battle Flee and Teleport Simulations', () => {
       'should handle Abra Teleport move with bench as a pivot switch without defeat slide'
     );
   });
+
+  test('should end wild battle when wild Abra uses Teleport without bench teammates', async ({
+    page
+  }) => {
+    const sim = new FleeTeleportSimWrapper(page, 'TestWildAbraTeleport');
+    await sim.setup();
+    await page.evaluate(async () => {
+      const { useBattleStore } = await import('../../../src/stores/battle/battle.ts');
+      const { useGameStore } = await import('../../../src/stores/game.ts');
+      const { pokemonDebugService } =
+        await import('../../../src/logic/debug/pokemonDebugService.ts');
+      const gameStore = useGameStore();
+      const battleStore = useBattleStore();
+
+      const p1 = pokemonDebugService.generate({ id: 'bulbasaur', level: 21, moves: ['growl'] });
+      gameStore.state.team = [p1];
+      gameStore.state.starterChosen = true;
+
+      const wildAbra = pokemonDebugService.generate({
+        id: 'abra',
+        level: 14,
+        moves: ['teleport']
+      });
+
+      battleStore.startBattle(wildAbra, {
+        isTrainer: false,
+        isGym: false,
+        enemyTeam: [wildAbra],
+        locationId: 'route1'
+      });
+    });
+    await awaitBattleReadyForInput(page);
+
+    await armBattleFlowCompletion(page);
+    const moveBtn = page.locator('#move-btn-0').first();
+    await clickResilient(moveBtn);
+    await awaitBattleFlowCompletion(page);
+
+    const isBattleActive = await page.evaluate(() => {
+      const debug = (window as WindowWithResolver).__VITE_DEBUG__;
+      const store = debug?.useBattleStore?.();
+      return Boolean(store?.isBattleActive);
+    });
+    expect(isBattleActive).toBe(false);
+
+    sim.finish('should end wild battle when wild Abra uses Teleport without bench teammates');
+  });
 });

@@ -2792,16 +2792,16 @@ const RAW_FIRE_RED_MAPS: MapLocation[] = [
     isCave: true,
     isCoastal: true,
     wild: {
-      morning: ['kadabra', 'rhydon', 'golduck', 'magneton', 'parasect', 'venomoth', 'dragonair'],
-      day: ['kadabra', 'rhydon', 'golduck', 'magneton', 'parasect', 'venomoth', 'dragonair'],
-      dusk: ['kadabra', 'magneton'],
-      night: ['kadabra', 'magneton', 'dragonite']
+      morning: ['golbat', 'kadabra', 'rhydon', 'golduck', 'magneton', 'parasect', 'venomoth'],
+      day: ['golbat', 'kadabra', 'rhydon', 'golduck', 'magneton', 'parasect', 'venomoth'],
+      dusk: ['golbat', 'kadabra', 'magneton'],
+      night: ['golbat', 'kadabra', 'magneton', 'venomoth']
     },
     rates: {
-      morning: [15, 15, 15, 15, 15, 15, 10],
-      day: [15, 15, 15, 15, 15, 15, 10],
-      dusk: [50, 50],
-      night: [40, 40, 20]
+      morning: [20, 15, 15, 15, 15, 10, 10],
+      day: [20, 15, 15, 15, 15, 10, 10],
+      dusk: [34, 33, 33],
+      night: [35, 25, 25, 15]
     },
     lv: [50, 65],
     surf: {

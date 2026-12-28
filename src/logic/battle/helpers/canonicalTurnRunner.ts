@@ -65,9 +65,12 @@ export async function executeCanonicalTurn(
 
   if (store.activeBattle.value?.over) {
     if (store.activeBattle.value.fled) {
+      const escapeSide = store.activeBattle.value.escapeSide ?? 'enemy';
       await fsm.transition(BATTLE_STATES.ACTIVE_BATTLE, BATTLE_SUBSTATES.PLAY_ESCAPE_ANIM);
       if (store.animations?.awaitTween) {
-        await store.animations.awaitTween('escape-enemy');
+        await store.animations.awaitTween(
+          escapeSide === 'player' ? 'escape-player' : 'escape-enemy'
+        );
       }
       await store.endBattle(false, true);
     }

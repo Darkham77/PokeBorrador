@@ -18,12 +18,19 @@ import { setActivePinia, createPinia } from 'pinia';
 import { describe, it, expect, beforeEach, vi } from 'vite-plus/test';
 
 import AbilityPillModal from '@/components/modals/AbilityPillModal.vue';
+import InventoryActionMenu from '@/components/modals/inventory/InventoryActionMenu.vue';
+import InventoryKeyItemsGrid from '@/components/modals/inventory/InventoryKeyItemsGrid.vue';
 import NaturePatchModal from '@/components/modals/NaturePatchModal.vue';
 import PPUpModal from '@/components/modals/PPUpModal.vue';
+import { CATEGORY_LABELS, getItemById } from '@/data/inventory/items';
+import { isProtectedKeyItem } from '@/logic/adventure/kantoQuestEngine';
+import { HM_ITEM_IDS } from '@/logic/items/helpers/hmItems';
 import { useGameStore } from '@/stores/game';
 import { useInventoryStore } from '@/stores/inventory/inventory';
+import { isItemUsableOutsideCombat } from '@/stores/inventory/inventoryHelpers';
 import { useUIStore } from '@/stores/ui';
 import type { Pokemon } from '@/types/pokemon/pokemon';
+import { EMPTY_KANTO_PROGRESS } from '@/types/world/adventure';
 
 // ── Mock provider ─────────────────────────────────────────────────────────────
 // Control basePP so assertions use exact deterministic values.
@@ -392,5 +399,72 @@ describe('AbilityPillModal — integración', () => {
 
     expect((gameStore.state.inventory as Record<string, number>)['abilitypill']).toBe(1);
     expect(gameStore.state.team[0]!.ability).toBe(original);
+  });
+});
+
+// ── InventoryActionMenu (HM / MO) ─────────────────────────────────────────────
+
+describe('InventoryActionMenu (hm01–hm05) — integración', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia());
+  });
+
+  it('marca cada MO como utilizable fuera de combate y protegida contra venta/descarte', () => {
+    for (const hmId of HM_ITEM_IDS) {
+      const hmItem = getItemById(hmId);
+      expect(isProtectedKeyItem(hmId)).toBe(true);
+      expect(isItemUsableOutsideCombat(hmItem)).toBe(true);
+    }
+  });
+
+  it('renderiza solo el botón USAR (nunca vacío, ni vender/tirar) para hm01–hm05', () => {
+    for (const hmId of HM_ITEM_IDS) {
+      const hmItem = { ...getItemById(hmId), qty: 1 };
+      const wrapper = mount(InventoryActionMenu, {
+        props: {
+          show: true,
+          item: hmItem,
+          battleMode: false
+        },
+        global: {
+          stubs: {
+            BaseModal: {
+              template: '<div class="base-modal"><slot name="header" /><slot /></div>'
+            },
+            PVIcon: true
+          }
+        }
+      });
+
+      const bodyButtons = wrapper.findAll('.action-menu-body button');
+      expect(bodyButtons).toHaveLength(1);
+      expect(wrapper.find('#inventory-action-menu-btn-use').exists()).toBe(true);
+      expect(wrapper.find('#inventory-action-menu-btn-sell').exists()).toBe(false);
+      expect(wrapper.find('#inventory-action-menu-btn-release').exists()).toBe(false);
+      wrapper.unmount();
+    }
+  });
+
+  it('etiqueta la categoría tms como MT/MO y permite usar MOs desde la pestaña Clave', async () => {
+    expect(CATEGORY_LABELS.tms).toBe('MT/MO');
+
+    const gameStore = useGameStore();
+    gameStore.state.kantoProgress = {
+      ...EMPTY_KANTO_PROGRESS,
+      keyItems: ['fishing_rod'],
+      hms: ['cut', 'fly', 'bicycle']
+    };
+
+    const wrapper = mount(InventoryKeyItemsGrid, {
+      global: { stubs: { PVIcon: true } }
+    });
+
+    expect(wrapper.find('#key-item-use-hm01').exists()).toBe(true);
+    expect(wrapper.find('#key-item-use-hm02').exists()).toBe(true);
+    expect(wrapper.findAll('.key-item-use-btn')).toHaveLength(2);
+
+    await wrapper.find('#key-item-use-hm01').trigger('click');
+    expect(wrapper.emitted('use-hm')).toEqual([['hm01']]);
+    wrapper.unmount();
   });
 });

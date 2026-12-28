@@ -13,6 +13,7 @@ import {
   type PokemonStatus
 } from '../../types/pokemon/pokemon.ts';
 import { pokemonDataProvider } from '../providers/pokemonDataProvider.ts';
+import { tryResolveWildEscape } from './helpers/wildEscapeHelper.ts';
 import type { SBCtx } from './showdownBridgeCtx.ts';
 import { isMatchingUid } from './showdownUidMapper.ts';
 
@@ -114,6 +115,13 @@ async function handleDamageToken(ctx: SBCtx): Promise<boolean> {
       await store.animations.handleShakeRequest({ side });
     }
     syncCombatantToTeam(store, victim);
+
+    if (!fromClause && victim.hp > 0 && !victim.fainted) {
+      const attacker = victim === p ? ctx.e : ctx.p;
+      if (attacker?.lastMove?.id) {
+        tryResolveWildEscape(store, attacker, attacker.lastMove.id, { damagingOnly: true });
+      }
+    }
   }
   return true;
 }

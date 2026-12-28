@@ -2,6 +2,7 @@
 import { computed } from 'vue';
 
 import PVIcon from '@/components/common/PVIcon.vue';
+import { ADVENTURE_HM_TO_ITEM_ID, type HmItemId } from '@/logic/items/helpers/hmItems';
 import { useGameStore } from '@/stores/game';
 import {
   EMPTY_KANTO_PROGRESS,
@@ -15,7 +16,10 @@ interface KeyItemDisplayMeta {
   readonly name: string;
   readonly description: string;
   readonly badge: string;
+  readonly hmItemId?: HmItemId;
 }
+
+const emit = defineEmits<(e: 'use-hm', itemId: HmItemId) => void>();
 
 const KEY_ITEM_META: Readonly<Record<KantoKeyItemId, Omit<KeyItemDisplayMeta, 'id' | 'badge'>>> = {
   fishing_rod: {
@@ -110,7 +114,8 @@ const keyEntries = computed<KeyItemDisplayMeta[]>(() => {
     if (!meta) {
       throw new Error(`[InventoryKeyItemsGrid] Unknown HM id: ${hmId}`);
     }
-    items.push({ id: `hm-${hmId}`, ...meta, badge: 'MO' });
+    const hmItemId = ADVENTURE_HM_TO_ITEM_ID[hmId];
+    items.push({ id: `hm-${hmId}`, ...meta, badge: 'MO', hmItemId });
   }
 
   return items;
@@ -126,7 +131,18 @@ const keyEntries = computed<KeyItemDisplayMeta[]>(() => {
       </div>
       <strong class="key-item-name">{{ entry.name }}</strong>
       <p class="key-item-desc">{{ entry.description }}</p>
-      <span class="key-item-lock"><PVIcon name="lock" :size="16" /> No vendible</span>
+      <div class="key-item-footer">
+        <span class="key-item-lock"><PVIcon name="lock" :size="16" /> No vendible</span>
+        <button
+          v-if="entry.hmItemId"
+          :id="`key-item-use-${entry.hmItemId}`"
+          type="button"
+          class="key-item-use-btn"
+          @click.stop="emit('use-hm', entry.hmItemId)"
+        >
+          <PVIcon name="shiny" :size="14" /> USAR
+        </button>
+      </div>
     </article>
   </div>
   <div v-else class="key-items-empty">
@@ -186,10 +202,35 @@ const keyEntries = computed<KeyItemDisplayMeta[]>(() => {
   flex: 1;
 }
 
+.key-item-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: $spacing-xs;
+}
+
 .key-item-lock {
   color: var(--gray, #94a3b8);
   font-size: $font-size-9;
   font-weight: $font-weight-extrabold;
+}
+
+.key-item-use-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: $spacing-xs;
+  padding: 4px 10px;
+  border: 1px solid Rgb(250 204 21 / 55%);
+  border-radius: $radius-md;
+  background: Rgb(250 204 21 / 18%);
+  color: $amber-300;
+  font-size: $font-size-10;
+  font-weight: $font-weight-black;
+  cursor: pointer;
+
+  &:hover {
+    background: Rgb(250 204 21 / 30%);
+  }
 }
 
 .key-items-empty {

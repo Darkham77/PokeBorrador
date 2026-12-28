@@ -50,6 +50,7 @@ Systems Engineers / Backend Developers.
 - `showdownTeamMapper.ts`: Module implementation.
 - `turnActionResolver.ts`: Module implementation.
 - `turnMoveValidator.ts`: Module implementation.
+- `wildEscapeHelper.ts`: Official Gen 8-9 wild-battle escape evaluator for Showdown phazing/pivot moves (`teleport`, `roar`, `whirlwind`, `dragontail`, `circlethrow`).
 - [`battleResolutionHelpers.ts`](./battleResolutionHelpers.ts): Module implementation.
 - [`showdownExecutor.ts`](./showdownExecutor.ts): Module implementation.
 

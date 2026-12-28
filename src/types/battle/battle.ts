@@ -284,6 +284,7 @@ export interface BattleState {
     p2Hps?: Partial<Record<BattleParticipantUid, number>> | number[];
   }>;
   playerFled?: boolean;
+  escapeSide?: BattleSide;
   quote?: DisplayText;
   wasSearching?: boolean;
   cannotEscape?: boolean;

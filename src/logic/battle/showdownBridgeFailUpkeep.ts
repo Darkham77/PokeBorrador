@@ -2,6 +2,7 @@ import { isPokemonMoveId } from '@/data/battle/moves';
 import type { VolatileStatusKey } from '@/types/pokemon/pokemon';
 
 import { isForcedSwitchMove } from './helpers/forcedSwitchRegistry.ts';
+import { tryResolveWildEscape } from './helpers/wildEscapeHelper.ts';
 import type { SBCtx } from './showdownBridgeCtx.ts';
 
 export function handleFailEvent(ctx: SBCtx): boolean {
@@ -12,6 +13,14 @@ export function handleFailEvent(ctx: SBCtx): boolean {
 
   const style = target === p ? 'log-player' : 'log-enemy';
   const lastMoveId = target.lastMove?.id || store.activeMove?.value?.id || '';
+
+  if (
+    isPokemonMoveId(lastMoveId) &&
+    tryResolveWildEscape(store, target, lastMoveId, { damagingOnly: false })
+  ) {
+    return true;
+  }
+
   const isPlayerAttacking = target === p;
   const opponentTeam = isPlayerAttacking
     ? store.activeBattle.value?.enemyTeam ||

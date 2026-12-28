@@ -36,6 +36,7 @@ import {
 } from '@/logic/adventure/kantoQuestEngine';
 import { emitKantoQuestToast } from '@/logic/adventure/kantoQuestEvents';
 import { shouldTriggerTransitEncounter } from '@/logic/adventure/transitEncounterEngine';
+import { MOBILE_SCREEN_BREAKPOINT_PX } from '@/logic/constants/gameplay';
 import { isMapVisibleInWorld } from '@/logic/encounters/encounterHelpers';
 import { devolveForLevel } from '@/logic/evolution/evolutionLogic';
 import { getTerritoryEligibleMapIds } from '@/logic/map/territoryEligibility';
@@ -89,10 +90,63 @@ const DEFAULT_HUNT_GRASS_PCT = 20;
 const DEFAULT_HUNT_SURF_PCT = 20;
 const DEFAULT_FISHING_PCT = 10;
 
+const OCCLUDE_ENTER_DELAY_SEC = 0.24;
+const isHostedViewModalOpen = ref<boolean>(false);
+const isMapOccluded = ref<boolean>(false);
+let occludeEnterTween: gsap.core.Tween | null = null;
+
+const rawMapOccluded = computed<boolean>(
+  () => uiStore.isFastMode || battleStore.isBattleActive || isHostedViewModalOpen.value
+);
+
+watch(
+  rawMapOccluded,
+  (shouldOcclude) => {
+    occludeEnterTween?.kill();
+    occludeEnterTween = null;
+    if (!shouldOcclude) {
+      isMapOccluded.value = false;
+      return;
+    }
+    if (isMapOccluded.value) return;
+    occludeEnterTween = gsap.delayedCall(OCCLUDE_ENTER_DELAY_SEC, () => {
+      occludeEnterTween = null;
+      if (rawMapOccluded.value) {
+        isMapOccluded.value = true;
+        if (!isPrewarmReady.value) {
+          loadingStore.finish('world-canvas-prewarm');
+        }
+      }
+    });
+  },
+  { immediate: true }
+);
+
+const isHardwareLowPower = computed<boolean>(() => {
+  if (uiStore.lowPowerMode === 'enabled') return true;
+  if (uiStore.lowPowerMode === 'disabled') return false;
+  return uiStore.windowWidth < MOBILE_SCREEN_BREAKPOINT_PX;
+});
+
 function tickGuardianCountdown(): void {
+  guardianCountdownTween?.kill();
+  if (isMapOccluded.value) {
+    guardianCountdownTween = null;
+    return;
+  }
   guardianNowMs.value = getServerInstant().epochMilliseconds;
   guardianCountdownTween = gsap.delayedCall(GUARDIAN_COUNTDOWN_TICK_SEC, tickGuardianCountdown);
 }
+
+watch(isMapOccluded, (occluded) => {
+  if (occluded) {
+    guardianCountdownTween?.kill();
+    guardianCountdownTween = null;
+    activeQuestPopoverBeacon.value = null;
+    return;
+  }
+  tickGuardianCountdown();
+});
 
 const isGauntletBattleInFlight = ref(false);
 const lastGauntletWinner = ref<'player' | 'enemy' | 'tie' | null>(null);
@@ -517,6 +571,8 @@ onMounted(() => {
 });
 
 onUnmounted(() => {
+  occludeEnterTween?.kill();
+  occludeEnterTween = null;
   loadingStore.finish('world-continent');
   loadingStore.finish('world-canvas-prewarm');
   clearCroquisDebugBridge();
@@ -528,12 +584,19 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div class="croquis-kanto-embed" :class="{ 'is-fullscreen-hud': !uiStore.useLegacyHud }">
+  <div
+    class="croquis-kanto-embed"
+    :class="{ 'is-fullscreen-hud': !uiStore.useLegacyHud }"
+    :data-low-power="isHardwareLowPower ? 'true' : undefined"
+  >
     <KantoAdventureView
       ref="kantoViewRef"
       :adapter="adapter"
       :production-mode="true"
       :paused="battleStore.isBattleActive || modalStore.isOpen('Fishing')"
+      :occluded="isMapOccluded"
+      :low-power="isHardwareLowPower"
+      :day-phase="mapStore.currentCycle"
       :quest-beacons="activeQuestBeacons"
       :resolve-node-marker="resolveKantoMarker"
       @transit-node-entered="handleTransitNodeEntered"
@@ -543,6 +606,7 @@ onUnmounted(() => {
       @prewarm-ready="handlePrewarmReady"
     />
     <QuestBeaconPopover
+      v-show="!isMapOccluded"
       :beacon="activeQuestPopoverBeacon"
       @close="activeQuestPopoverBeacon = null"
       @navigate="handleQuestBeaconNavigate"
@@ -550,15 +614,18 @@ onUnmounted(() => {
     <KantoMmoHudOverlay
       v-if="!uiStore.useLegacyHud"
       :is-map-overview-parked="Boolean(kantoViewRef?.isParked)"
+      :occluded="isMapOccluded"
+      :low-power="isHardwareLowPower"
       @toggle-overview-map="kantoViewRef?.toggleOverviewMap()"
       @open-radar="kantoViewRef?.openRadarModal()"
       @prefetch-views="handlePrefetchHostedViews"
+      @view-modal-change="(open) => (isHostedViewModalOpen = open)"
     >
       <template #view-modal="{ viewId, close }">
         <KantoMmoViewModal :view-id="viewId" @close="close" />
       </template>
     </KantoMmoHudOverlay>
-    <KantoQuestLogHud v-else />
+    <KantoQuestLogHud v-else v-show="!isMapOccluded" />
     <DungeonGauntletModal @start-floor="handleStartGauntletFloor" />
   </div>
 </template>

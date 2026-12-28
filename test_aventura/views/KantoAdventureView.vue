@@ -50,6 +50,10 @@ import {
   type LiveNodeWildHuntState
 } from '../logic/adventure/continentAdventureGraph.ts';
 import {
+  resolveCanonicalDayPhaseFromEpochMs,
+  resolveDayNightOverlayColor
+} from '../logic/adventure/dayNightCycle.ts';
+import {
   projectPlayerVisualCenterToScreen,
   type HudCameraState,
   type HudViewportBounds,
@@ -71,6 +75,12 @@ import {
   resolveActiveRouteGateObstacles,
   type DynamicGateObstacle
 } from '../logic/adventure/routeGateObstacleResolver.ts';
+import {
+  buildOfficialKantoZoneGrid,
+  getZoneCodeAtPixel,
+  ZONE_CODE_SAFE,
+  ZONE_CODE_UNASSIGNED
+} from '../logic/adventure/zoneGrid.ts';
 import { computePlayerBeaconScale } from '../logic/map/canvasLodTileRasterizer.ts';
 import { useRegionalContinentStudioStore } from '../stores/continentStudioStore.ts';
 import {
@@ -117,9 +127,6 @@ const PARKED_CAMERA_ZOOM_MOBILE = 0.92;
 const MOBILE_VIEWPORT_WIDTH_PX = 768;
 const OVERVIEW_CAMERA_ZOOM = 0.25;
 const DAY_NIGHT_CYCLE_INTERVAL_SEC = 60;
-const NIGHT_HOUR_THRESHOLD = 20;
-const DUSK_HOUR_THRESHOLD = 18;
-const DAWN_HOUR_THRESHOLD = 6;
 const CAVE_ENTER_DURATION_SEC = 0.24;
 const CAVE_UNDERGROUND_GLIDE_SEC = 0.48;
 const CAVE_EXIT_DURATION_SEC = 0.26;
@@ -168,6 +175,9 @@ const props = defineProps<{
   readonly paused?: boolean;
   readonly questBeacons?: readonly AdventureQuestBeacon[];
   readonly resolveNodeMarker?: (nodeId: string) => AdventurePoiMarkerInfo | null;
+  readonly occluded?: boolean;
+  readonly lowPower?: boolean;
+  readonly dayPhase?: RouteGateDayPhase;
 }>();
 
 export interface TransitNodeStepEvent {
@@ -248,7 +258,12 @@ const effectiveUseBike = computed<boolean>(
     playerInventory.value.Bicicleta &&
     (playerAdapter.value.preferredLandMount?.value ?? 'bike') === 'bike'
 );
-const currentDayPhase = ref<RouteGateDayPhase>('day');
+const standaloneDayPhase = ref<RouteGateDayPhase>(
+  resolveCanonicalDayPhaseFromEpochMs(Temporal.Now.instant().epochMilliseconds)
+);
+const currentDayPhase = computed<RouteGateDayPhase>(
+  () => props.dayPhase ?? standaloneDayPhase.value
+);
 
 const activeGateContext = computed<AdventureGateContext>(() => ({
   inventory: playerInventory.value,
@@ -346,7 +361,9 @@ const travelProgressPct = ref<number>(0);
 
 const statusText = ref<string>('Estacionado');
 const statusDotClass = ref<'is-idle' | 'is-moving'>('is-idle');
-const dayNightOverlayColor = ref<string>('transparent');
+const dayNightOverlayColor = computed<string>(() =>
+  resolveDayNightOverlayColor(currentDayPhase.value)
+);
 
 let activeTravelTimeline: gsap.core.Timeline | null = null;
 let activeHuntTween: gsap.core.Tween | null = null;
@@ -528,23 +545,36 @@ function updatePlayerIdleFrame(): void {
 }
 
 function updateDayNightCycle(): void {
-  const hour = Temporal.Now.plainTimeISO().hour;
-  if (hour >= NIGHT_HOUR_THRESHOLD || hour < DAWN_HOUR_THRESHOLD) {
-    dayNightOverlayColor.value = 'rgba(0, 0, 30, 0.42)';
-  } else if (hour >= DUSK_HOUR_THRESHOLD && hour < NIGHT_HOUR_THRESHOLD) {
-    dayNightOverlayColor.value = 'rgba(255, 100, 0, 0.14)';
-  } else {
-    dayNightOverlayColor.value = 'transparent';
-  }
+  if (props.dayPhase !== undefined) return;
+  standaloneDayPhase.value = resolveCanonicalDayPhaseFromEpochMs(
+    Temporal.Now.instant().epochMilliseconds
+  );
 }
 
 function scheduleDayNightTick(): void {
   dayNightTimer?.kill();
+  if (props.occluded || props.dayPhase !== undefined) {
+    dayNightTimer = null;
+    return;
+  }
   dayNightTimer = gsap.delayedCall(DAY_NIGHT_CYCLE_INTERVAL_SEC, () => {
     updateDayNightCycle();
     scheduleDayNightTick();
   });
 }
+
+watch(
+  () => Boolean(props.occluded),
+  (occluded) => {
+    if (occluded) {
+      dayNightTimer?.kill();
+      dayNightTimer = null;
+      return;
+    }
+    updateDayNightCycle();
+    scheduleDayNightTick();
+  }
+);
 
 function persistCurrentMapProgress(): void {
   const graph = worldGraph.value;
@@ -1356,6 +1386,8 @@ function executeTravelRoute(route: AdventurePlannedRoute): void {
 
   if (!route.isFly && compiled.legs.length > 0) {
     const cityBoxes = buildCitySafeBoxes(graph);
+    const officialZoneGrid =
+      store.activeCanonicalPresetId === 'kanto_official' ? buildOfficialKantoZoneGrid() : null;
 
     let accumDistPx = 0;
     let nextRollAtDistPx = TRANSIT_ROLL_SPACING_PX * 0.5;
@@ -1372,15 +1404,47 @@ function executeTravelRoute(route: AdventurePlannedRoute): void {
             : 0;
         const rollX = leg.startX + (leg.endX - leg.startX) * frac;
         const rollY = leg.startY + (leg.endY - leg.startY) * frac;
-        const insideAnyCity = isPointInsideAnyCity(rollX, rollY, cityBoxes);
+        const zoneCode = officialZoneGrid
+          ? getZoneCodeAtPixel(officialZoneGrid, rollX, rollY, CANVAS_TILE_SIZE)
+          : ZONE_CODE_UNASSIGNED;
+        const insideAnyCity =
+          zoneCode === ZONE_CODE_SAFE || isPointInsideAnyCity(rollX, rollY, cityBoxes);
 
         const triggerAt = leg.startTimeSec + leg.durationSec * frac;
+        const resolveNodeForZoneCode = (code: number): AdventureWorldNode | null => {
+          if (code <= 0 || code === ZONE_CODE_SAFE) return null;
+          const prefix = `kanto_r${code}`;
+          if (
+            targetNode &&
+            !targetNode.isPrimary &&
+            (targetNode.id === prefix || targetNode.id.startsWith(`${prefix}_`))
+          ) {
+            return targetNode;
+          }
+          if (
+            startNode &&
+            !startNode.isPrimary &&
+            (startNode.id === prefix || startNode.id.startsWith(`${prefix}_`))
+          ) {
+            return startNode;
+          }
+          return (
+            graph.nodes.find(
+              (n) => !n.isPrimary && (n.id === prefix || n.id.startsWith(`${prefix}_`))
+            ) ?? null
+          );
+        };
+        const zoneMatchedNode =
+          zoneCode !== ZONE_CODE_UNASSIGNED && zoneCode !== ZONE_CODE_SAFE
+            ? resolveNodeForZoneCode(zoneCode)
+            : null;
         const checkNode =
-          targetNode && !targetNode.isPrimary
+          zoneMatchedNode ??
+          (targetNode && !targetNode.isPrimary
             ? targetNode
             : startNode && !startNode.isPrimary
               ? startNode
-              : null;
+              : null);
 
         if (!insideAnyCity && checkNode) {
           const isSingleLeg = route.nodeIds.length === 2;
@@ -2361,6 +2425,7 @@ defineExpose({
     <!-- Swarm Alert Pill -->
     <div
       v-if="currentSwarmNodeId && !isPlanning && worldGraph"
+      v-show="!props.occluded"
       id="adv-swarm-alert"
       class="kanto-swarm-pill"
     >
@@ -2403,6 +2468,8 @@ defineExpose({
       :gate-obstacles="activeGateObstacles"
       :quest-beacons="props.questBeacons"
       :resolve-node-marker="props.resolveNodeMarker"
+      :occluded="props.occluded"
+      :low-power="props.lowPower"
       @select-poi="planTravel"
       @building-interact="handleBuildingInteraction"
       @gate-obstacle-click="handleGateObstacleClick"
@@ -2456,6 +2523,7 @@ defineExpose({
 
     <!-- Compact Parked Location HUD & Tactile Pokédex Orbit Plates -->
     <AdventureLocationHud
+      v-show="!props.occluded"
       :current-node="currentNodeObj"
       :adjacent-buttons="adjacentButtons"
       :building-hotspots="activeBuildingHotspots"
@@ -2483,7 +2551,11 @@ defineExpose({
     />
 
     <!-- GPS Route Planning Panel -->
-    <div id="planning-ui-panel" :class="{ 'planning-hidden': !isPlanning }">
+    <div
+      v-show="!props.occluded"
+      id="planning-ui-panel"
+      :class="{ 'planning-hidden': !isPlanning }"
+    >
       <div class="planning-card">
         <div class="planning-header">
           <h3 class="planning-title">
@@ -2562,6 +2634,7 @@ defineExpose({
     <!-- Active Traveling Floating Progress -->
     <div
       v-if="isMoving"
+      v-show="!props.occluded"
       id="travel-floating-progress"
       class="adv-floating-progress travel-floating-progress"
     >

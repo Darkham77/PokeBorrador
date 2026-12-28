@@ -158,6 +158,8 @@ const props = defineProps<{
   readonly gateObstacles?: readonly DynamicGateObstacle[];
   readonly questBeacons?: readonly AdventureQuestBeacon[];
   readonly resolveNodeMarker?: (nodeId: string) => AdventurePoiMarkerInfo | null;
+  readonly occluded?: boolean;
+  readonly lowPower?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -281,10 +283,16 @@ const renderedQuestBeacons = computed(() => {
 });
 
 watch(
-  () => [renderedQuestBeacons.value.length, props.graph?.mapKey] as const,
-  ([count]) => {
+  () =>
+    [
+      renderedQuestBeacons.value.length,
+      props.graph?.mapKey,
+      Boolean(props.occluded),
+      Boolean(props.lowPower)
+    ] as const,
+  ([count, , occluded, lowPower]) => {
     disposeQuestBeaconAnim();
-    if (count === 0 || !questBeaconsLayerRef.value) return;
+    if (count === 0 || occluded || lowPower || !questBeaconsLayerRef.value) return;
     if (
       typeof globalThis.window !== 'undefined' &&
       globalThis.window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
@@ -583,7 +591,7 @@ function finishBootPrewarm(): void {
 
 function startBootPrewarmOnce(): void {
   if (hasEmittedPrewarmReady || bootPrewarmActive) return;
-  if (!isViewActive || !store.continentMap) return;
+  if (!isViewActive || props.occluded || !store.continentMap) return;
   if (viewportWidth.value <= 0 || viewportHeight.value <= 0) {
     finishBootPrewarm();
     return;
@@ -693,6 +701,7 @@ function scheduleBackgroundPrewarm(): void {
   if (
     bootPrewarmActive ||
     !isViewActive ||
+    props.occluded ||
     props.isMoving ||
     props.isHunting ||
     backgroundPrewarmTimer !== null ||
@@ -702,10 +711,18 @@ function scheduleBackgroundPrewarm(): void {
   }
   backgroundPrewarmTimer = gsap.delayedCall(BACKGROUND_PREWARM_DELAY_SEC, () => {
     backgroundPrewarmTimer = null;
-    if (!isViewActive || props.isMoving || props.isHunting || !store.continentMap) return;
+    if (
+      !isViewActive ||
+      props.occluded ||
+      props.isMoving ||
+      props.isHunting ||
+      !store.continentMap
+    ) {
+      return;
+    }
 
     let remainingCold = 0;
-    if (activeRoutePrewarmPoints.length > 0) {
+    if (!props.lowPower && activeRoutePrewarmPoints.length > 0) {
       remainingCold += chunkEngine.prewarmWorldPoints(
         activeRoutePrewarmPoints,
         BACKGROUND_PREWARM_BUDGET_MS
@@ -823,6 +840,13 @@ function compositeViewportNow(overridePanX?: number, overridePanY?: number): voi
   }
   if (viewportWidth.value <= 0 || viewportHeight.value <= 0) return;
 
+  const sizeChangedWhileOccluded =
+    Boolean(props.occluded) &&
+    (viewportWidth.value !== lastCompositedW || viewportHeight.value !== lastCompositedH);
+  if (props.occluded && !sizeChangedWhileOccluded) {
+    return;
+  }
+
   const activePanX = overridePanX ?? (hasUncommittedFollowCamera ? liveFollowPanX : panX.value);
   const activePanY = overridePanY ?? (hasUncommittedFollowCamera ? liveFollowPanY : panY.value);
   lastCompositedPanX = activePanX;
@@ -840,9 +864,16 @@ function compositeViewportNow(overridePanX?: number, overridePanY?: number): voi
       viewportWidth: viewportWidth.value,
       viewportHeight: viewportHeight.value
     },
-    PIXEL_ART_CANVAS_DPR
+    PIXEL_ART_CANVAS_DPR,
+    undefined,
+    {
+      forcedLodTier: props.occluded ? 'continent' : null,
+      lowPower: Boolean(props.lowPower),
+      maxDpr: props.occluded || props.lowPower ? PIXEL_ART_CANVAS_DPR : undefined
+    }
   );
 
+  if (props.occluded) return;
   if (stats.pendingChunks > 0 && !stats.loadingImages) {
     scheduleViewportComposite();
   } else if (stats.pendingChunks === 0 && !stats.loadingImages) {
@@ -852,6 +883,13 @@ function compositeViewportNow(overridePanX?: number, overridePanY?: number): voi
 
 function scheduleViewportComposite(): void {
   if (!isViewActive || pendingCompositeRafId !== null) return;
+  if (
+    props.occluded &&
+    viewportWidth.value === lastCompositedW &&
+    viewportHeight.value === lastCompositedH
+  ) {
+    return;
+  }
   if (typeof globalThis.requestAnimationFrame === 'function') {
     pendingCompositeRafId = globalThis.requestAnimationFrame(() => {
       pendingCompositeRafId = null;
@@ -983,7 +1021,7 @@ function followWorldPoint(
     }
   }
 
-  if (cameraMoved) {
+  if (cameraMoved && !props.occluded) {
     cancelScheduledComposite();
     compositeViewportNow(dest.panX, dest.panY);
   }
@@ -993,6 +1031,8 @@ function prewarmRoute(points: readonly { readonly x: number; readonly y: number 
   activeRoutePrewarmPoints = points;
   if (
     !isViewActive ||
+    props.occluded ||
+    props.lowPower ||
     props.isMoving ||
     props.isHunting ||
     !store.continentMap ||
@@ -1381,31 +1421,31 @@ const FLAG_WORLD_OFFSET_DEFAULT = { dx: -76, dy: 18 } as const;
 const FLAG_WORLD_OFFSET_BY_ROUTE: Partial<
   Record<DisplayText, { readonly dx: number; readonly dy: number }>
 > = {
-  route1: { dx: -92, dy: 24 },
-  route2: { dx: -80, dy: 16 },
-  route3: { dx: 0, dy: -64 },
+  route1: { dx: -308, dy: 81 },
+  route2: { dx: 252, dy: 131 },
+  route3: { dx: -27, dy: 82 },
   route4: { dx: 0, dy: -64 },
-  route5: { dx: 84, dy: 12 },
-  route6: { dx: 84, dy: 12 },
-  route7: { dx: -84, dy: -24 },
+  route5: { dx: -199, dy: 707 },
+  route6: { dx: -67, dy: 973 },
+  route7: { dx: 279, dy: 319 },
   route8: { dx: 0, dy: -68 },
-  route9: { dx: 0, dy: -68 },
-  route10: { dx: 84, dy: 12 },
+  route9: { dx: 43, dy: 365 },
+  route10: { dx: -454, dy: -1624 },
   route11: { dx: 0, dy: -64 },
   route12: { dx: 88, dy: 0 },
   route13: { dx: 0, dy: -68 },
-  route14: { dx: -84, dy: 0 },
+  route14: { dx: 130, dy: 127 },
   route15: { dx: 0, dy: -68 },
-  route16: { dx: 0, dy: -68 },
-  route17: { dx: 84, dy: 0 },
-  route18: { dx: 0, dy: -68 },
-  route19: { dx: 80, dy: 0 },
-  route20: { dx: 0, dy: -64 },
+  route16: { dx: -491, dy: -8 },
+  route17: { dx: 146, dy: -730 },
+  route18: { dx: 40, dy: 22 },
+  route19: { dx: 119, dy: -404 },
+  route20: { dx: -641, dy: -59 },
   route21: { dx: 80, dy: 0 },
-  route22: { dx: 0, dy: -64 },
-  route23: { dx: -80, dy: 0 },
-  route24: { dx: -80, dy: 0 },
-  route25: { dx: 0, dy: -64 }
+  route22: { dx: -206, dy: -173 },
+  route23: { dx: -124, dy: -1290 },
+  route24: { dx: -186, dy: -528 },
+  route25: { dx: -40, dy: -37 }
 };
 
 const renderedTerritoryFlags = computed<readonly RenderedTerritoryFlag[]>(() => {
@@ -1607,6 +1647,44 @@ watch(
   }
 );
 
+watch(
+  () => Boolean(props.lowPower),
+  (lowPower) => {
+    chunkEngine.setLowPowerMode(lowPower);
+    if (lowPower) {
+      disposeQuestBeaconAnim();
+    }
+  },
+  { immediate: true }
+);
+
+watch(
+  () => Boolean(props.occluded),
+  (occluded) => {
+    if (occluded) {
+      cancelBootPrewarm();
+      cancelScheduledPrewarm();
+      cancelScheduledComposite();
+      cancelPendingPointerCamera();
+      activeCameraTween?.kill();
+      activeCameraTween = null;
+      disposeQuestBeaconAnim();
+      fishingAnimTimeline?.pause();
+      return;
+    }
+    invalidateLastCompositeCamera();
+    if (props.isFishing) {
+      fishingAnimTimeline?.resume();
+    }
+    if (isViewActive && store.continentMap) {
+      scheduleViewportComposite();
+      if (!props.lowPower) {
+        scheduleBackgroundPrewarm();
+      }
+    }
+  }
+);
+
 function handleDocumentVisibilityChange(): void {
   if (typeof document === 'undefined') return;
   if (document.hidden) {
@@ -1614,9 +1692,11 @@ function handleDocumentVisibilityChange(): void {
     cancelScheduledComposite();
     return;
   }
-  if (isViewActive && store.continentMap) {
+  if (isViewActive && !props.occluded && store.continentMap) {
     scheduleViewportComposite();
-    scheduleBackgroundPrewarm();
+    if (!props.lowPower) {
+      scheduleBackgroundPrewarm();
+    }
   }
 }
 
@@ -1719,7 +1799,8 @@ defineExpose({
     id="map-viewport"
     ref="viewportRef"
     class="adventure-world-viewport"
-    :class="{ 'is-panning': isPanning }"
+    :class="{ 'is-panning': isPanning, 'is-occluded': Boolean(props.occluded) }"
+    :data-low-power="props.lowPower ? 'true' : undefined"
     @wheel.prevent="handleWheel"
     @pointerdown="handlePointerDown"
     @pointermove="handlePointerMove"
@@ -1731,6 +1812,7 @@ defineExpose({
 
     <!-- Synchronized World-Space Interactive Overlay (Shielded from global GSAP hover transforms) -->
     <div
+      v-show="!props.occluded"
       id="world-container"
       ref="worldOverlayRef"
       data-gsap-custom-hover="true"
@@ -2112,6 +2194,7 @@ defineExpose({
     <!-- Off-Screen Red Pointer Indicator -->
     <div
       v-if="offscreenPointer.visible"
+      v-show="!props.occluded"
       class="adventure-offscreen-pointer-anchor"
       :style="offscreenPointerAnchorStyle"
     >
@@ -2139,18 +2222,20 @@ defineExpose({
 
     <!-- Atmospheric Overlays -->
     <div
+      v-show="!props.occluded"
       id="day-night-overlay"
       class="adventure-day-night-layer"
       :style="{ backgroundColor: props.dayNightOverlayColor }"
     />
     <div
+      v-show="!props.occluded"
       id="weather-overlay"
       class="adventure-weather-layer"
       :class="{ 'is-fog-active': props.isFogActive }"
     />
 
     <!-- Zoom Controls -->
-    <div class="adventure-viewport-zoom-controls">
+    <div v-show="!props.occluded" class="adventure-viewport-zoom-controls">
       <button
         id="btn-adventure-zoom-in"
         v-gsap-hover="'button'"
@@ -2984,5 +3069,32 @@ $continent-beacon-shadow:
   font-weight: $font-weight-black;
   line-height: 1;
   pointer-events: none;
+}
+
+.adventure-world-viewport.is-occluded {
+  pointer-events: none;
+  contain: layout paint;
+}
+
+.adventure-world-viewport[data-low-power='true'] {
+  .adventure-viewport-loading {
+    backdrop-filter: none;
+  }
+
+  .adventure-poi-guardian-sprite,
+  .adventure-world-flag-btn,
+  .adventure-gate-obstacle-img,
+  .adventure-gate-trainer-box,
+  .adventure-quest-beacon-badge,
+  .adventure-offscreen-pointer-svg {
+    filter: none;
+  }
+
+  .adventure-world-overlay,
+  .adventure-player-token,
+  .adventure-rider-layer,
+  .adventure-spritesheet-img {
+    will-change: auto;
+  }
 }
 </style>

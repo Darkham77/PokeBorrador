@@ -37,8 +37,17 @@ const canShowBell = computed(
   () =>
     !isLoginPage.value &&
     !isStandaloneDevPage.value &&
+    !uiStore.isFastMode &&
+    !modalStore.obscuresBackground &&
+    !modalStore.isOpen('kanto-mmo-view-modal') &&
     (hudLayout.isEditMode || loadingStore.isBootComplete)
 );
+
+watch(canShowBell, (visible) => {
+  if (!visible && isNotificationsOpen.value) {
+    isNotificationsOpen.value = false;
+  }
+});
 
 const notifAlignX = computed<'left' | 'right'>(() => {
   const xPct = hudLayout.widgets.notifications.xPct;

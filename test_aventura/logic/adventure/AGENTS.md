@@ -23,6 +23,7 @@ Game Prototyping / Adventure Suite.
 - [`adventureGraphConsolidation.ts`](./adventureGraphConsolidation.ts): Pure Layer 1 & Layer 2 macro graph consolidation passes merging dual-portal caves into single massif POIs (`isUnifiedCaveMassif`, `portalAnchorsByNeighbor`) and absorbing roadside `water_landmark` buildings & Saffron Underground Path portals into host route `routeHotspots`.
 - [`adventurePathfinding.ts`](./adventurePathfinding.ts): Dijkstra algorithm implementation for multi-node navigation.
 - [`continentAdventureGraph.ts`](./continentAdventureGraph.ts): Pure domain engine compiling Continent Studio worlds into O(1) adventure graphs, K-shortest + Fly routes, bidirectional orthogonal GSAP travel legs, building hotspots, and per-map progress snapshots.
+- [`dayNightCycle.ts`](./dayNightCycle.ts): Pure canonical 8-hour server day/night phase resolver and overlay tint palette mirroring `src/logic/utils/timeUtils.ts#getDayCycle`.
 - [`hudOrbitPosition.ts`](./hudOrbitPosition.ts): Pure world-to-screen projection and viewport-clamped close-orbit positioning math for the 4 directional Pokédex tactile plates around Red.
 - [`kantoGraph.ts`](./kantoGraph.ts): Static graph topology, connections, and geographical node positions of Kanto.
 - [`mapData.ts`](./mapData.ts): Route metadata, encounters hints, and checkpoint definitions.
@@ -33,10 +34,14 @@ Game Prototyping / Adventure Suite.
 - [`routeGateObstacleResolver.ts`](./routeGateObstacleResolver.ts): Pure dynamic visual obstacle resolver (`resolveActiveRouteGateObstacles`) mapping locked `AdventureWorldEdge.gate` rules to world-positioned canonical sprites that disappear live when unlocked.
 - [`wildHuntReachability.ts`](./wildHuntReachability.ts): Bounded per-box BFS reachability engine detecting Red-accessible tall grass (including resting islets on sea routes) and navigable Surf water patches across any generated map.
 - [`worldNavigationGrid.ts`](./worldNavigationGrid.ts): Unified O(1) `Uint16Array` collision & navigability bitmask SSoT compiling every rendered Continent Studio layer (buildings, gate walls/portals, maritime rocks, cliffs, stairs, trees, solid props, `microVignettes`, `progressionObstacles`, painted streets, bridges, shallow `water` vs blocked `water_deep`, `transitableGrid` box boundaries with tall-grass coastal shore preservation, NPCs, and one-way ledges).
+- [`zoneGrid.ts`](./zoneGrid.ts): O(1) GBA-style 410x400 per-tile zone ownership grid (`Uint8Array`) compiled from `OFFICIAL_KANTO_METADATA` parcel boxes with safe-zone precedence and cross-route overlap auditing.
 
 ## Work Guidance
 
 - Ensure graph nodes use strongly-typed identifiers and avoid loose string lookups.
+- Keep `KantoAdventureView.vue` performance axes orthogonal (`occluded` hides visual chrome and freezes background compositing/prewarms after a brief enter delay without pausing online travel/wild-hunt loops; `lowPower` limits DPR, LRU budget, and CSS filters).
+- Resolve day/night phase via the canonical 8-hour server cycle (`dayNightCycle.ts` mirroring `mapStore.currentCycle`), never local `Temporal.Now.plainTimeISO()`.
+- Resolve official Kanto transit encounter ownership via the O(1) `zoneGrid` (`410x400` `Uint8Array`) with zero cross-route overlaps verified by `tests/unit/world/kantoFireRedParityAudit.spec.ts`.
 
 ## Verification
 

@@ -641,7 +641,7 @@ const SETTLEMENTS: readonly OfficialKantoSettlementSpec[] = [
     id: 'viridian',
     name: 'Ciudad Verde',
     poiType: 'city',
-    parcelBox: { x: 56, y: 181, w: 34, h: 34 },
+    parcelBox: { x: 57, y: 181, w: 33, h: 34 },
     anchor: { x: 70, y: 201 },
     elevation: 0,
     tier: 1,
@@ -743,7 +743,7 @@ const SETTLEMENTS: readonly OfficialKantoSettlementSpec[] = [
     id: 'vermilion',
     name: 'Ciudad Carmín',
     poiType: 'city',
-    parcelBox: { x: 271, y: 201, w: 35, h: 33 },
+    parcelBox: { x: 271, y: 199, w: 35, h: 35 },
     anchor: { x: 288, y: 215 },
     elevation: 0,
     tier: 2,
@@ -798,7 +798,7 @@ const SETTLEMENTS: readonly OfficialKantoSettlementSpec[] = [
     id: 'celadon',
     name: 'Ciudad Azulona',
     poiType: 'city',
-    parcelBox: { x: 183, y: 123, w: 54, h: 33 },
+    parcelBox: { x: 182, y: 123, w: 55, h: 33 },
     anchor: { x: 200, y: 138 },
     elevation: 0,
     tier: 3,
@@ -899,7 +899,7 @@ const SETTLEMENTS: readonly OfficialKantoSettlementSpec[] = [
     id: 'indigo_plateau',
     name: 'Meseta Añil (Liga Pokémon)',
     poiType: 'pokemon_league',
-    parcelBox: { x: 2, y: 0, w: 23, h: 49 },
+    parcelBox: { x: 2, y: 0, w: 20, h: 48 },
     anchor: { x: 11, y: 18 },
     elevation: 1,
     tier: 5,
@@ -1562,7 +1562,7 @@ const ROUTES: readonly OfficialKantoRouteSpec[] = [
     fromId: 'junction_r2_north',
     toId: 'pewter',
     routeType: 'road',
-    parcelBoxes: [{ x: 61, y: 95, w: 12, h: 17 }],
+    parcelBoxes: [{ x: 62, y: 98, w: 10, h: 11 }],
     anchor: { x: 70, y: 102 },
     waypoints: [
       { x: 70, y: 111 },
@@ -1580,7 +1580,7 @@ const ROUTES: readonly OfficialKantoRouteSpec[] = [
     fromId: 'junction_r2_north',
     toId: 'digletts_cave_entry',
     routeType: 'trail',
-    parcelBoxes: [{ x: 71, y: 103, w: 11, h: 24 }],
+    parcelBoxes: [{ x: 72, y: 103, w: 10, h: 24 }],
     anchor: { x: 76, y: 114 },
     waypoints: [
       { x: 70, y: 111 },
@@ -1601,8 +1601,8 @@ const ROUTES: readonly OfficialKantoRouteSpec[] = [
     toId: 'mt_moon_entry',
     routeType: 'mountain_pass',
     parcelBoxes: [
-      { x: 89, y: 72, w: 88, h: 16 },
-      { x: 158, y: 51, w: 20, h: 25 }
+      { x: 96, y: 71, w: 79, h: 16 },
+      { x: 158, y: 51, w: 20, h: 20 }
     ],
     anchor: { x: 140, y: 76 },
     waypoints: [
@@ -1627,8 +1627,8 @@ const ROUTES: readonly OfficialKantoRouteSpec[] = [
     fromId: 'mt_moon_exit',
     toId: 'cerulean',
     routeType: 'mountain_pass',
-    parcelBoxes: [{ x: 185, y: 51, w: 85, h: 18 }],
-    anchor: { x: 253, y: 61 },
+    parcelBoxes: [{ x: 185, y: 51, w: 68, h: 18 }],
+    anchor: { x: 252, y: 61 },
     waypoints: [
       { x: 188, y: 56 },
       { x: 196, y: 58 },
@@ -1701,7 +1701,7 @@ const ROUTES: readonly OfficialKantoRouteSpec[] = [
     fromId: 'cerulean',
     toId: 'cerulean_cave',
     routeType: 'water_crossing',
-    parcelBoxes: [{ x: 253, y: 14, w: 36, h: 47 }],
+    parcelBoxes: [{ x: 253, y: 32, w: 32, h: 29 }],
     anchor: { x: 269, y: 43 },
     waypoints: [
       { x: 284, y: 61 },
@@ -1725,7 +1725,7 @@ const ROUTES: readonly OfficialKantoRouteSpec[] = [
     fromId: 'junction_r24_r25',
     toId: 'bills_house',
     routeType: 'road',
-    parcelBoxes: [{ x: 295, y: 2, w: 46, h: 11 }],
+    parcelBoxes: [{ x: 297, y: 2, w: 44, h: 11 }],
     anchor: { x: 312, y: 7 },
     waypoints: [
       { x: 288, y: 7 },
@@ -1834,7 +1834,7 @@ const ROUTES: readonly OfficialKantoRouteSpec[] = [
     fromId: 'junction_r6_underground',
     toId: 'vermilion',
     routeType: 'road',
-    parcelBoxes: [{ x: 277, y: 173, w: 22, h: 28 }],
+    parcelBoxes: [{ x: 277, y: 174, w: 22, h: 25 }],
     anchor: { x: 294, y: 183 },
     waypoints: [
       { x: 288, y: 173 },
@@ -2104,7 +2104,7 @@ const ROUTES: readonly OfficialKantoRouteSpec[] = [
     fromId: 'gate_r11_r12',
     toId: 'junction_r11_r12',
     routeType: 'road',
-    parcelBoxes: [{ x: 377, y: 217, w: 22, h: 6 }],
+    parcelBoxes: [{ x: 377, y: 217, w: 14, h: 6 }],
     anchor: { x: 386, y: 219 },
     waypoints: [
       { x: 373, y: 219 },
@@ -2201,7 +2201,7 @@ const ROUTES: readonly OfficialKantoRouteSpec[] = [
     routeType: 'road',
     parcelBoxes: [
       { x: 394, y: 267, w: 9, h: 17 },
-      { x: 320, y: 274, w: 77, h: 12 }
+      { x: 320, y: 274, w: 77, h: 10 }
     ],
     anchor: { x: 356, y: 281 },
     waypoints: [
@@ -2240,7 +2240,7 @@ const ROUTES: readonly OfficialKantoRouteSpec[] = [
     fromId: 'junction_r14_r15',
     toId: 'gate_r15_fuchsia',
     routeType: 'road',
-    parcelBoxes: [{ x: 256, y: 315, w: 74, h: 12 }],
+    parcelBoxes: [{ x: 256, y: 315, w: 63, h: 11 }],
     anchor: { x: 290, y: 323 },
     waypoints: [
       { x: 327, y: 323 },
@@ -2275,7 +2275,7 @@ const ROUTES: readonly OfficialKantoRouteSpec[] = [
     fromId: 'celadon',
     toId: 'junction_r16_east',
     routeType: 'road',
-    parcelBoxes: [{ x: 133, y: 134, w: 50, h: 17 }],
+    parcelBoxes: [{ x: 133, y: 134, w: 49, h: 16 }],
     anchor: { x: 178, y: 143 },
     waypoints: [
       { x: 200, y: 138 },
@@ -2357,7 +2357,7 @@ const ROUTES: readonly OfficialKantoRouteSpec[] = [
     fromId: 'fuchsia',
     toId: 'junction_r19_r20',
     routeType: 'water_crossing',
-    parcelBoxes: [{ x: 196, y: 350, w: 32, h: 46 }],
+    parcelBoxes: [{ x: 205, y: 350, w: 23, h: 47 }],
     anchor: { x: 216, y: 368 },
     waypoints: [
       { x: 220, y: 321 },
@@ -2387,7 +2387,7 @@ const ROUTES: readonly OfficialKantoRouteSpec[] = [
     fromId: 'junction_r19_r20',
     toId: 'seafoam_islands_exit',
     routeType: 'water_crossing',
-    parcelBoxes: [{ x: 144, y: 382, w: 60, h: 16 }],
+    parcelBoxes: [{ x: 158, y: 381, w: 47, h: 16 }],
     anchor: { x: 180, y: 389 },
     waypoints: [
       { x: 204, y: 389 },
@@ -2458,7 +2458,7 @@ const ROUTES: readonly OfficialKantoRouteSpec[] = [
     fromId: 'viridian',
     toId: 'gate_league_reception',
     routeType: 'mountain_pass',
-    parcelBoxes: [{ x: 2, y: 193, w: 56, h: 17 }],
+    parcelBoxes: [{ x: 2, y: 193, w: 55, h: 17 }],
     anchor: { x: 23, y: 203 },
     waypoints: [
       { x: 70, y: 201 },
@@ -2487,7 +2487,7 @@ const ROUTES: readonly OfficialKantoRouteSpec[] = [
     fromId: 'gate_league_reception',
     toId: 'junction_r23_water',
     routeType: 'mountain_pass',
-    parcelBoxes: [{ x: 1, y: 147, w: 22, h: 36 }],
+    parcelBoxes: [{ x: 1, y: 154, w: 22, h: 29 }],
     anchor: { x: 13, y: 154 },
     waypoints: [
       { x: 8, y: 189 },
@@ -2509,7 +2509,7 @@ const ROUTES: readonly OfficialKantoRouteSpec[] = [
     fromId: 'junction_r23_water',
     toId: 'junction_r23_north',
     routeType: 'water_crossing',
-    parcelBoxes: [{ x: 1, y: 88, w: 22, h: 66 }],
+    parcelBoxes: [{ x: 1, y: 90, w: 22, h: 64 }],
     anchor: { x: 13, y: 100 },
     waypoints: [
       { x: 13, y: 154 },
@@ -2551,7 +2551,7 @@ const ROUTES: readonly OfficialKantoRouteSpec[] = [
     fromId: 'victory_road_exit',
     toId: 'indigo_plateau',
     routeType: 'mountain_pass',
-    parcelBoxes: [{ x: 2, y: 48, w: 22, h: 14 }],
+    parcelBoxes: [{ x: 2, y: 48, w: 21, h: 14 }],
     anchor: { x: 11, y: 47 },
     waypoints: [
       { x: 18, y: 59 },
