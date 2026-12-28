@@ -59,6 +59,7 @@ QA / Automation Engineers.
 - [`e2e_helpers.ts`](./e2e_helpers.ts): Shared utility functions, transient network error predicates, and logging helpers.
 - [`global_postgres_setup.ts`](./global_postgres_setup.ts): Global test setup hook ensuring PostgreSQL container availability.
 - [`global_postgres_teardown.ts`](./global_postgres_teardown.ts): Global teardown hook managing container persistence and clean exit.
+- [`qa_campaign_runner.ts`](./qa_campaign_runner.ts): Zero-credit multiplayer Playwright QA bot (`npm run qa:bot [--headed]`) running 2 isolated contexts (`Team Unión` vs `Team Poder`) strictly against `localhost:8020` and emitting `scratch/qa_run/<timestamp>/qa_report.md`.
 - [`run_sequential_simulations.ts`](./run_sequential_simulations.ts): Master simulation orchestrator built with native `citty` (`npm run sim:e2e [filter=<pattern>] [driver=<sqlite|postgres|dual>] [clean] [from=<index|name>]`).
 - [`simulation_config.ts`](./simulation_config.ts): Configuration options and runner defaults for E2E test suites.
 

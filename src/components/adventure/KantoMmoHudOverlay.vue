@@ -799,6 +799,8 @@ function openTab(tab: MmoMenuTabId): void {
 
 function openModal(name: MmoMenuModalName): void {
   isMenuOpen.value = false;
+  isMissionOpen.value = false;
+  isDailyQuestsOpen.value = false;
   modalStore.open(name);
 }
 
@@ -2226,7 +2228,7 @@ onUnmounted(() => {
 .mmo-daily-body {
   display: flex;
   flex-direction: column;
-  gap: $spacing-xs;
+  gap: $spacing-sm;
 }
 
 .mmo-daily-row {
@@ -2275,7 +2277,7 @@ onUnmounted(() => {
 .mmo-daily-desc {
   color: $gray;
   font-size: var(--font-8);
-  line-height: 1.25;
+  line-height: 1.45;
 }
 
 .mmo-daily-count {
@@ -2285,13 +2287,15 @@ onUnmounted(() => {
 }
 
 .mmo-daily-open-btn {
-  padding: 4px 8px;
+  padding: 6px 10px;
   border: 1px solid Rgb(250 204 21 / 45%);
   border-radius: $radius-sm;
   background: Rgb(250 204 21 / 14%);
   color: var(--yellow);
   font-size: var(--font-8);
   font-weight: $font-weight-bold;
+  line-height: 1.3;
+  margin-top: $spacing-xs;
   cursor: pointer;
 }
 

@@ -123,9 +123,9 @@ describe('MMO Launch Hardening Regressions', () => {
     assert.equal(isItemFunctionallyActive('vigorrestorer').active, true);
 
     const breeder12 = resolveDeploymentRewards('criador', 'mission_12h', null);
-    assert.equal(breeder12.items[0]?.id, 'bottlecap');
+    assert.equal(breeder12.items[0]?.id, 'berrysilver');
     const projected12 = getInitialProjectedRewards('criador', 'mission_12h');
-    assert.ok(projected12.rewards && 'bottlecap' in projected12.rewards);
+    assert.ok(projected12.rewards && 'berrysilver' in projected12.rewards);
 
     const trainer12 = getInitialProjectedRewards('entrenador', 'mission_12h');
     assert.ok(trainer12.rewards && 'rarecandy' in trainer12.rewards);

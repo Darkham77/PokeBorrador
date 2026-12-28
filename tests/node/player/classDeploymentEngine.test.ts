@@ -175,29 +175,44 @@ describe('Class Deployment Engine — Tier 1 Unit Tests', () => {
   });
 
   describe('Cazabichos Capture Streak & Kit de Campo', () => {
-    it('increments streak up to cap of 4 on success, resets to 0 on failure/flee', () => {
+    it('increments streak up to cap of 10 on success, resets to 0 on failure/flee', () => {
       let result = calculateCazabichosStreak(0, true, 0, 1);
       assert.strictEqual(result.streak, 1);
 
       result = calculateCazabichosStreak(1, true, 0, 1);
       assert.strictEqual(result.streak, 2);
 
-      result = calculateCazabichosStreak(3, true, 0, 1);
-      assert.strictEqual(result.streak, 4);
+      result = calculateCazabichosStreak(9, true, 0, 1);
+      assert.strictEqual(result.streak, 10);
 
-      result = calculateCazabichosStreak(4, true, 0, 1);
-      assert.strictEqual(result.streak, 4, 'Streak must cap at 4');
+      result = calculateCazabichosStreak(10, true, 0, 1);
+      assert.strictEqual(result.streak, 10, 'Streak must cap at 10');
 
-      result = calculateCazabichosStreak(4, false, 0, 1);
+      result = calculateCazabichosStreak(10, false, 0, 1);
       assert.strictEqual(result.streak, 0, 'Streak must reset to 0 on fail or flee');
     });
 
-    it('computes correct IV floor and shiny multipliers for streak levels', () => {
-      assert.deepStrictEqual(getCazabichosStreakMultipliers(0), { ivFloor: 0, shinyMult: 1.0 });
-      assert.deepStrictEqual(getCazabichosStreakMultipliers(1), { ivFloor: 5, shinyMult: 1.05 });
-      assert.deepStrictEqual(getCazabichosStreakMultipliers(2), { ivFloor: 10, shinyMult: 1.1 });
-      assert.deepStrictEqual(getCazabichosStreakMultipliers(3), { ivFloor: 15, shinyMult: 1.15 });
-      assert.deepStrictEqual(getCazabichosStreakMultipliers(4), { ivFloor: 20, shinyMult: 1.2 });
+    it('computes correct IV floor and Bug-only shiny multipliers for streak levels', () => {
+      assert.deepStrictEqual(getCazabichosStreakMultipliers(0, true), {
+        ivFloor: 0,
+        shinyMult: 1.0
+      });
+      assert.deepStrictEqual(getCazabichosStreakMultipliers(1, false), {
+        ivFloor: 1,
+        shinyMult: 1.0
+      });
+      assert.deepStrictEqual(getCazabichosStreakMultipliers(1, true), {
+        ivFloor: 1,
+        shinyMult: 1.02
+      });
+      assert.deepStrictEqual(getCazabichosStreakMultipliers(5, true), {
+        ivFloor: 5,
+        shinyMult: 1.1
+      });
+      assert.deepStrictEqual(getCazabichosStreakMultipliers(10, true), {
+        ivFloor: 10,
+        shinyMult: 1.2
+      });
     });
 
     it('awards 1 Pokéball every 10 captures at classLevel >= 10', () => {
@@ -279,7 +294,7 @@ describe('Class Deployment Engine — Tier 1 Unit Tests', () => {
       assert.strictEqual(res24h.classXP, 600);
     });
 
-    it('resolves Criador rewards correctly (items, IV boosts, vigor loss, 10% save chance)', () => {
+    it('resolves Criador rewards correctly (Option A berries + candy, vigor loss, 10% save chance)', () => {
       const poke: Pokemon = {
         uid: 'p-ditto',
         id: 'ditto',
@@ -289,15 +304,17 @@ describe('Class Deployment Engine — Tier 1 Unit Tests', () => {
       } as unknown as Pokemon;
 
       const res6h = resolveDeploymentRewards('criador', 'mission_6h', poke, {});
-      assert.strictEqual(res6h.items[0]?.id, 'everstone');
+      assert.strictEqual(res6h.items[0]?.id, 'berrybronze');
       assert.strictEqual(res6h.classXP, 50);
-      assert.strictEqual(res6h.ivIncrements.length, 1, '6h must boost 1 IV stat');
+      assert.strictEqual(res6h.ivIncrements.length, 0, 'Option A removes idle IV boosts');
       assert.strictEqual(res6h.vigorConsumed, 5);
 
       const res24h = resolveDeploymentRewards('criador', 'mission_24h', poke, {});
-      assert.strictEqual(res24h.items[0]?.id, 'goldbottlecap');
+      assert.strictEqual(res24h.items[0]?.id, 'berrygold');
+      assert.strictEqual(res24h.items[1]?.id, 'rarecandy');
+      assert.strictEqual(res24h.items[1]?.qty, 2);
       assert.strictEqual(res24h.classXP, 600);
-      assert.strictEqual(res24h.ivIncrements.length, 4, '24h must boost 4 IV stats');
+      assert.strictEqual(res24h.ivIncrements.length, 0, 'Option A removes idle IV boosts');
     });
 
     it('verifies Criador hatch step reduction constant is 25%', () => {

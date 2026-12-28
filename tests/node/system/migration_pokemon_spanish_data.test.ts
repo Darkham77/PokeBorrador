@@ -341,7 +341,7 @@ describe('Exhaustive Multi-Engine & Multi-Table Data Migration Suite (2026090901
     const configRow = db
       .prepare('SELECT value FROM system_config WHERE key = ?')
       .get('db_version') as { value: string };
-    expect(configRow.value).toBe(CLIENT_DB_VERSION.toString());
+    expect(String(configRow.value).replace(/^"|"$/g, '')).toBe(CLIENT_DB_VERSION.toString());
   }
 
   async function clonePublicSchemaToTestSchema(

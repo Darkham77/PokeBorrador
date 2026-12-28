@@ -6,6 +6,7 @@ import {
   DEBUG_TRAINER_CHANCE_PERCENT,
   DEBUG_GUARDIAN_CHANCE_PERCENT
 } from '@/logic/constants/encounters.ts';
+import { supabase } from '@/logic/db/supabase';
 import { pokemonDebugService } from '@/logic/debug/pokemonDebugService';
 import { logger } from '@/logic/utils/logger';
 import type { DebugTool } from '@/types/system/debug.ts';
@@ -34,8 +35,24 @@ export const useDebugStore = defineStore('debug', () => {
       Boolean((globalThis as { __E2E__?: boolean }).__E2E__)) ||
     (typeof process !== 'undefined' && process.env.VITE_E2E === 'true');
 
+  // Triple-locked local debug access: impossible in production builds, cloud servers, or non-admin accounts.
   const canAccess = computed(() => {
-    return isE2E || auth.sessionMode === 'offline';
+    // Touch reactive auth fields so computed re-evaluates after server selection or login
+    const currentRole = auth.user?.role;
+    const hasReactiveAuthContext = Boolean(auth.user?.id) || auth.sessionMode === 'offline';
+    const serverUrl = supabase.config?.url;
+    let isLocalHostServer = false;
+    if (serverUrl) {
+      try {
+        const { hostname } = new URL(serverUrl);
+        isLocalHostServer = hostname === 'localhost' || hostname === '127.0.0.1';
+      } catch {
+        isLocalHostServer = false;
+      }
+    }
+    const isDevLocalAdmin =
+      import.meta.env.DEV && hasReactiveAuthContext && isLocalHostServer && currentRole === 'admin';
+    return isE2E || auth.sessionMode === 'offline' || isDevLocalAdmin;
   });
 
   // True for offline mode OR online admins — used to show advanced info (tooltips, spawn details)

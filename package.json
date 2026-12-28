@@ -64,6 +64,8 @@
     "sim:e2e:pokemon": "playwright test scripts/e2e/pokemon/",
     "sim:e2e:system": "playwright test scripts/e2e/system/",
     "sim:aventura": "node --permission --allow-fs-read=* --allow-fs-write=* --allow-child-process --allow-net scripts/testing/test_aventura_e2e.ts",
+    "qa:bot": "tsx scripts/e2e/qa_campaign_runner.ts",
+    "qa:bot:headed": "tsx scripts/e2e/qa_campaign_runner.ts --headed",
     "studio:index-assets": "node --permission --allow-fs-read=. --allow-fs-write=. scripts/assets/generate_test_aventura_asset_index.ts",
     "test:populate-inventory": "node --permission --allow-fs-read=. --allow-fs-write=. scripts/maintenance/populate_inventory.ts",
     "test:combat:switch": "npm run test:unit tests/unit/battle/battle_switch_action_suite.spec.ts",

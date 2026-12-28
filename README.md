@@ -370,7 +370,18 @@ npm run sim:fuzzer:ai          # AI heuristics and decision making
 npm run sim:fuzzer:trace <caseId> # Deterministic replay of certified failure cases
 ```
 
-#### 3. Sequential E2E Simulations (Playwright)
+> **Note:** Running individual fuzzers (`sim:fuzzer:missions`, `sim:fuzzer:gyms`) overwrites `scripts/e2e/results/fuzzer_auxiliary_cases.json`; run full `npm run sim:fuzzer` when regenerating committed auxiliary cases.
+
+#### 3. Local Multiplayer QA Bot (`local_test` Docker Only)
+
+Runs 2 simultaneous Playwright contexts (`union` vs `poder`) against `http://localhost:8020` (`pokevicio-supabase-db`):
+
+```bash
+npm run qa:bot        # Headless campaign/menu QA sweep -> scripts/e2e/results/qa_report.md
+npm run qa:bot:headed # Visible browser windows
+```
+
+#### 4. Sequential E2E Simulations (Playwright)
 
 Full in-browser simulations featuring the official GUI, passive joystick, and event-driven synchronization:
 
