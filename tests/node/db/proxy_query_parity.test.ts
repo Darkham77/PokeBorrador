@@ -13,6 +13,7 @@ import { describe, it } from 'vite-plus/test';
 
 import type { DBRouter } from '@/logic/db/dbRouter';
 import { ProxyQuery } from '@/logic/db/proxyQuery';
+import { buildOrderAndLimit } from '@/logic/db/proxyQueryHelpers';
 import type { SQLiteDatabase } from '@/logic/db/sqliteEngine';
 
 function createMemorySqliteAdapter(): { adapter: SQLiteDatabase; raw: Database } {
@@ -144,5 +145,14 @@ describe('ProxyQuery SQLite/PostgreSQL Parity', () => {
       ]
     );
     raw.close();
+  });
+
+  it('merges multiple chained .order() calls into a single ORDER BY clause before LIMIT', () => {
+    const sql = buildOrderAndLimit([
+      { type: 'order', args: ['map_id', { ascending: true }] },
+      { type: 'order', args: ['slot_index', { ascending: true }] },
+      { type: 'limit', args: [20] }
+    ]);
+    assert.equal(sql, ' ORDER BY map_id ASC, slot_index ASC LIMIT 20');
   });
 });

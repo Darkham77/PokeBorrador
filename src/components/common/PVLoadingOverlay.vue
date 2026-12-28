@@ -225,9 +225,8 @@ watch(
   width: 100dvw;
   height: 100dvh;
   padding: 20px;
-  background: Rgb(7 8 14 / 85%);
+  background: var(--darker);
   inset: 0;
-  backdrop-filter: Blur(15px);
   box-sizing: border-box;
 
   &.is-critical {
@@ -245,9 +244,8 @@ watch(
   height: 100%;
   padding: 15px;
   border-radius: inherit;
-  background: Rgb(7 8 14 / 90%);
+  background: var(--darker);
   inset: 0;
-  backdrop-filter: Blur(8px);
   box-sizing: border-box;
 }
 

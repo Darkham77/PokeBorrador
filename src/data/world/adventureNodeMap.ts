@@ -94,8 +94,8 @@ export function resolveCroquisNodeToMapRouteId(rawNodeId: string): MapRouteId | 
     return ADVENTURE_NODE_TO_MAP_ROUTE[rawNodeId];
   }
 
-  // Strip Croquis regional route/city prefixes (extensible for future Johto maps)
-  const routeMatch = /^route_[a-z]+_r(\d+)(?:_|$)/.exec(rawNodeId);
+  // Strip Croquis regional route/city prefixes (e.g. `route_kanto_r3`, `kanto_r3`, `kanto_r2_south`)
+  const routeMatch = /^(?:route_)?[a-z]+_r(\d+)(?:_|$)/.exec(rawNodeId);
   if (routeMatch) {
     const candidate = `route${routeMatch[1]}`;
     if (isAdventureNodeId(candidate)) {

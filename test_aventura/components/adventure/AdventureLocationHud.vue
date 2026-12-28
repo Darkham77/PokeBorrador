@@ -314,7 +314,7 @@ const parkedSubtitleText = computed<string>(() => {
     return 'Estás dentro de la cueva · Toca Explorar o elige una salida';
   }
   if (canHuntGrass.value && canHuntWater.value) {
-    return 'Hierba alta y agua cerca · Elige Hierba, Surf o una ruta';
+    return 'Hierba alta y agua cerca · Elige Cazar, Surf o una ruta';
   }
   if (canHuntGrass.value) {
     return 'Hay hierba alta cerca · Toca Cazar o una ruta';
@@ -483,7 +483,7 @@ const parkedSubtitleText = computed<string>(() => {
               @click="emit('hunt-wild', 'tall_grass')"
             >
               <span class="emoji">{{ isCurrentNodeCave ? '🪨' : '🌿' }}</span>
-              <span>{{ canHuntWater && !isCurrentNodeCave ? 'Hierba' : 'Cazar' }}</span>
+              <span>Cazar</span>
               <span v-if="isGrassHuntBlocked" class="emoji" aria-hidden="true">🔒</span>
             </button>
 

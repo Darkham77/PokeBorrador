@@ -36,6 +36,10 @@ import {
   VIEWPORT_ZOOM_OUT_STEP
 } from '../../config/studioConstants.ts';
 import type { PlayerSkinId } from '../../data/adventure/playerSkins.ts';
+import {
+  FLAG_WORLD_OFFSET_DEFAULT,
+  TERRITORY_FLAG_WORLD_POS_BY_ROUTE
+} from '../../data/map/territoryFlagPositions.ts';
 import { resolveCenteredRoutePixelPoints } from '../../logic/adventure/continentAdventureGraph.ts';
 import type { HudCameraState } from '../../logic/adventure/hudOrbitPosition.ts';
 import {
@@ -46,6 +50,7 @@ import {
 } from '../../logic/adventure/offscreenPlayerPointer.ts';
 import {
   buildSpritesheetImgStyle,
+  listPlayerSkinSheetUrls,
   resolvePlayerSkinPreviewFrame,
   resolvePlayerMotionMode,
   resolvePlayerSpriteFrame,
@@ -201,7 +206,9 @@ const canvasRef = useTemplateRef<HTMLCanvasElement>('canvasRef');
 const worldOverlayRef = useTemplateRef<HTMLElement>('worldOverlayRef');
 const playerTokenRef = useTemplateRef<HTMLElement>('playerTokenRef');
 const playerRiderLayerRef = useTemplateRef<HTMLElement>('playerRiderLayerRef');
-const playerSpriteImgRef = useTemplateRef<HTMLImageElement>('playerSpriteImgRef');
+const playerWalkImgRef = useTemplateRef<HTMLImageElement>('playerWalkImgRef');
+const playerBikeImgRef = useTemplateRef<HTMLImageElement>('playerBikeImgRef');
+const playerSurfImgRef = useTemplateRef<HTMLImageElement>('playerSurfImgRef');
 const fishingBobberGroupRef = useTemplateRef<SVGGElement>('fishingBobberGroupRef');
 const QUEST_BEACON_MIN_ZOOM_FLOOR = 0.08;
 const QUEST_BEACON_MIN_INV_SCALE = 0.4;
@@ -341,6 +348,7 @@ let lastCompositedZoom = Number.NaN;
 let lastCompositedW = 0;
 let lastCompositedH = 0;
 let lastFollowSpriteKey = '';
+let activeFollowSpriteFrame: ResolvedPlayerSpriteFrame | null = null;
 let pendingPointerCameraRafId: number | null = null;
 let pendingPointerCamera: {
   readonly panX: number;
@@ -433,14 +441,93 @@ const playerSpriteFrame = computed<ResolvedPlayerSpriteFrame>(() =>
   )
 );
 
-const playerRiderLayerStyle = computed(() => ({
-  '--adventure-sprite-cell-w': `${playerSpriteFrame.value.viewportWidthPx}px`,
-  '--adventure-sprite-cell-h': `${playerSpriteFrame.value.viewportHeightPx}px`,
-  '--adventure-sprite-mode-scale': String(playerSpriteFrame.value.visualScale),
-  '--adventure-rider-offset-y': `${playerSpriteFrame.value.riderOffsetYPx}px`
-}));
+const playerRiderLayerStyle = computed(() => {
+  const frame =
+    hasUncommittedFollowCamera && activeFollowSpriteFrame
+      ? activeFollowSpriteFrame
+      : playerSpriteFrame.value;
+  return {
+    '--adventure-sprite-cell-w': `${frame.viewportWidthPx}px`,
+    '--adventure-sprite-cell-h': `${frame.viewportHeightPx}px`,
+    '--adventure-sprite-mode-scale': String(frame.visualScale),
+    '--adventure-rider-offset-y': `${frame.riderOffsetYPx}px`
+  };
+});
 
-const playerSpriteImgStyle = computed(() => buildSpritesheetImgStyle(playerSpriteFrame.value));
+const playerSkinSheetUrls = computed(() => {
+  const [walkUrl, bikeUrl, surfUrl] = listPlayerSkinSheetUrls(props.activeSkin);
+  return { walk: walkUrl ?? '', bike: bikeUrl ?? '', surf: surfUrl ?? '' };
+});
+
+function applyPlayerSpriteFrameDom(
+  spriteFrame: ResolvedPlayerSpriteFrame,
+  isFollowTick = false
+): void {
+  if (isFollowTick) {
+    activeFollowSpriteFrame = spriteFrame;
+  }
+  const frameKey = `${spriteFrame.sheetUrl}|${spriteFrame.col}|${spriteFrame.row}|${spriteFrame.viewportWidthPx}|${spriteFrame.viewportHeightPx}|${spriteFrame.visualScale}|${spriteFrame.riderOffsetYPx}`;
+  if (frameKey === lastFollowSpriteKey) return;
+  lastFollowSpriteKey = frameKey;
+
+  if (playerRiderLayerRef.value) {
+    playerRiderLayerRef.value.style.setProperty(
+      '--adventure-sprite-cell-w',
+      `${spriteFrame.viewportWidthPx}px`
+    );
+    playerRiderLayerRef.value.style.setProperty(
+      '--adventure-sprite-cell-h',
+      `${spriteFrame.viewportHeightPx}px`
+    );
+    playerRiderLayerRef.value.style.setProperty(
+      '--adventure-sprite-mode-scale',
+      String(spriteFrame.visualScale)
+    );
+    playerRiderLayerRef.value.style.setProperty(
+      '--adventure-rider-offset-y',
+      `${spriteFrame.riderOffsetYPx}px`
+    );
+  }
+
+  const offsetX = Math.round(-spriteFrame.col * spriteFrame.viewportWidthPx);
+  const offsetY = Math.round(-spriteFrame.row * spriteFrame.viewportHeightPx);
+  const activeTransform = `translate3d(${offsetX}px, ${offsetY}px, 0)`;
+
+  const sheets = [
+    { kind: 'walk', el: playerWalkImgRef.value },
+    { kind: 'bike', el: playerBikeImgRef.value },
+    { kind: 'surf', el: playerSurfImgRef.value }
+  ] as const;
+
+  for (const sheet of sheets) {
+    if (!sheet.el) continue;
+    const isActive = sheet.kind === spriteFrame.sheetKind;
+    sheet.el.style.visibility = isActive ? 'visible' : 'hidden';
+    if (isActive && sheet.el.style.transform !== activeTransform) {
+      sheet.el.style.transform = activeTransform;
+    }
+  }
+}
+
+function getSheetImgStyle(sheetKind: 'walk' | 'bike' | 'surf'): {
+  readonly visibility: 'visible' | 'hidden';
+  readonly transform: string;
+} {
+  const frame =
+    hasUncommittedFollowCamera && activeFollowSpriteFrame
+      ? activeFollowSpriteFrame
+      : playerSpriteFrame.value;
+  const isActive = frame.sheetKind === sheetKind;
+  if (!isActive) {
+    return { visibility: 'hidden', transform: 'translate3d(0px, 0px, 0)' };
+  }
+  const offsetX = Math.round(-frame.col * frame.viewportWidthPx);
+  const offsetY = Math.round(-frame.row * frame.viewportHeightPx);
+  return {
+    visibility: 'visible',
+    transform: `translate3d(${offsetX}px, ${offsetY}px, 0)`
+  };
+}
 
 const fishingOverlayGeometry = computed(() => {
   if (!props.isFishing || !props.fishingBobberWorldPos) return null;
@@ -819,6 +906,7 @@ function schedulePointerCameraUpdate(nextPanX: number, nextPanY: number, nextZoo
 function commitFollowCameraState(): void {
   if (!hasUncommittedFollowCamera) return;
   hasUncommittedFollowCamera = false;
+  activeFollowSpriteFrame = null;
   suppressNextCameraWatchComposite = true;
   panX.value = liveFollowPanX;
   panY.value = liveFollowPanY;
@@ -984,41 +1072,7 @@ function followWorldPoint(
   }
   applyPlayerTokenDom(worldX, worldY, playerOpacity ?? props.playerOpacity);
   if (spriteFrame) {
-    const frameKey = `${spriteFrame.sheetUrl}|${spriteFrame.col}|${spriteFrame.row}|${spriteFrame.viewportWidthPx}|${spriteFrame.viewportHeightPx}|${spriteFrame.visualScale}|${spriteFrame.riderOffsetYPx}`;
-    if (frameKey !== lastFollowSpriteKey) {
-      lastFollowSpriteKey = frameKey;
-      if (playerRiderLayerRef.value) {
-        playerRiderLayerRef.value.style.setProperty(
-          '--adventure-sprite-cell-w',
-          `${spriteFrame.viewportWidthPx}px`
-        );
-        playerRiderLayerRef.value.style.setProperty(
-          '--adventure-sprite-cell-h',
-          `${spriteFrame.viewportHeightPx}px`
-        );
-        playerRiderLayerRef.value.style.setProperty(
-          '--adventure-sprite-mode-scale',
-          String(spriteFrame.visualScale)
-        );
-        playerRiderLayerRef.value.style.setProperty(
-          '--adventure-rider-offset-y',
-          `${spriteFrame.riderOffsetYPx}px`
-        );
-      }
-      if (playerSpriteImgRef.value) {
-        const imgStyle = buildSpritesheetImgStyle(spriteFrame);
-        if (playerSpriteImgRef.value.getAttribute('src') !== spriteFrame.sheetUrl) {
-          playerSpriteImgRef.value.src = spriteFrame.sheetUrl;
-        }
-        if (playerSpriteImgRef.value.style.width !== imgStyle.width) {
-          playerSpriteImgRef.value.style.width = imgStyle.width;
-        }
-        if (playerSpriteImgRef.value.style.height !== imgStyle.height) {
-          playerSpriteImgRef.value.style.height = imgStyle.height;
-        }
-        playerSpriteImgRef.value.style.transform = imgStyle.transform;
-      }
-    }
+    applyPlayerSpriteFrameDom(spriteFrame, true);
   }
 
   if (cameraMoved && !props.occluded) {
@@ -1417,37 +1471,6 @@ interface RenderedTerritoryFlag {
   readonly topStyle: string;
 }
 
-const FLAG_WORLD_OFFSET_DEFAULT = { dx: -76, dy: 18 } as const;
-const FLAG_WORLD_OFFSET_BY_ROUTE: Partial<
-  Record<DisplayText, { readonly dx: number; readonly dy: number }>
-> = {
-  route1: { dx: -308, dy: 81 },
-  route2: { dx: 252, dy: 131 },
-  route3: { dx: -27, dy: 82 },
-  route4: { dx: 0, dy: -64 },
-  route5: { dx: -199, dy: 707 },
-  route6: { dx: -67, dy: 973 },
-  route7: { dx: 279, dy: 319 },
-  route8: { dx: 0, dy: -68 },
-  route9: { dx: 43, dy: 365 },
-  route10: { dx: -454, dy: -1624 },
-  route11: { dx: 0, dy: -64 },
-  route12: { dx: 88, dy: 0 },
-  route13: { dx: 0, dy: -68 },
-  route14: { dx: 130, dy: 127 },
-  route15: { dx: 0, dy: -68 },
-  route16: { dx: -491, dy: -8 },
-  route17: { dx: 146, dy: -730 },
-  route18: { dx: 40, dy: 22 },
-  route19: { dx: 119, dy: -404 },
-  route20: { dx: -641, dy: -59 },
-  route21: { dx: 80, dy: 0 },
-  route22: { dx: -206, dy: -173 },
-  route23: { dx: -124, dy: -1290 },
-  route24: { dx: -186, dy: -528 },
-  route25: { dx: -40, dy: -37 }
-};
-
 const renderedTerritoryFlags = computed<readonly RenderedTerritoryFlag[]>(() => {
   const nodes = props.graph?.nodes;
   const resolveMarker = props.resolveNodeMarker;
@@ -1462,15 +1485,21 @@ const renderedTerritoryFlags = computed<readonly RenderedTerritoryFlag[]>(() => 
     if (!dom?.routeId || seenRoutes.has(dom.routeId)) continue;
     seenRoutes.add(dom.routeId);
 
-    const offset = FLAG_WORLD_OFFSET_BY_ROUTE[dom.routeId] ?? FLAG_WORLD_OFFSET_DEFAULT;
+    const worldPos = TERRITORY_FLAG_WORLD_POS_BY_ROUTE[dom.routeId];
+    const leftPx = worldPos
+      ? worldPos.tileX * CANVAS_TILE_SIZE
+      : node.pixelX + FLAG_WORLD_OFFSET_DEFAULT.dx;
+    const topPx = worldPos
+      ? worldPos.tileY * CANVAS_TILE_SIZE
+      : node.pixelY + FLAG_WORLD_OFFSET_DEFAULT.dy;
     flags.push({
       id: `flag-${dom.routeId}`,
       routeId: dom.routeId,
       state: dom.state,
       isPlayerWinner: dom.isPlayerWinner,
       label: dom.label,
-      leftStyle: `${node.pixelX + offset.dx}px`,
-      topStyle: `${node.pixelY + offset.dy}px`
+      leftStyle: `${leftPx}px`,
+      topStyle: `${topPx}px`
     });
   }
 
@@ -1600,9 +1629,17 @@ watch(
     applyWorldOverlayTransformDom(panX.value, panY.value, zoom.value);
     applyPlayerTokenDom(props.playerPixelX, props.playerPixelY, props.playerOpacity);
     lastFollowSpriteKey = '';
+    applyPlayerSpriteFrameDom(playerSpriteFrame.value, false);
     emitCameraSnapshot();
   }
 );
+
+watch(playerSpriteFrame, (frame) => {
+  if (!hasUncommittedFollowCamera) {
+    lastFollowSpriteKey = '';
+    applyPlayerSpriteFrameDom(frame, false);
+  }
+});
 
 watch(
   () => store.officialRasterImageUrl,
@@ -2175,13 +2212,36 @@ defineExpose({
                 :style="playerRiderLayerStyle"
               >
                 <img
-                  ref="playerSpriteImgRef"
-                  :src="playerSpriteFrame.sheetUrl"
-                  :alt="playerSpriteAlt"
-                  :style="playerSpriteImgStyle"
-                  class="adventure-spritesheet-img"
+                  ref="playerWalkImgRef"
+                  :src="playerSkinSheetUrls.walk"
+                  :alt="playerSpriteFrame.sheetKind === 'walk' ? playerSpriteAlt : ''"
+                  :style="getSheetImgStyle('walk')"
+                  class="adventure-spritesheet-img is-sheet-walk"
                   width="144"
                   height="192"
+                  decoding="sync"
+                  draggable="false"
+                />
+                <img
+                  ref="playerBikeImgRef"
+                  :src="playerSkinSheetUrls.bike"
+                  :alt="playerSpriteFrame.sheetKind === 'bike' ? playerSpriteAlt : ''"
+                  :style="getSheetImgStyle('bike')"
+                  class="adventure-spritesheet-img is-sheet-bike"
+                  width="192"
+                  height="256"
+                  decoding="sync"
+                  draggable="false"
+                />
+                <img
+                  ref="playerSurfImgRef"
+                  :src="playerSkinSheetUrls.surf"
+                  :alt="playerSpriteFrame.sheetKind === 'surf' ? playerSpriteAlt : ''"
+                  :style="getSheetImgStyle('surf')"
+                  class="adventure-spritesheet-img is-sheet-surf"
+                  width="256"
+                  height="64"
+                  decoding="sync"
                   draggable="false"
                 />
               </span>
@@ -2744,13 +2804,31 @@ $continent-beacon-shadow:
 }
 
 .adventure-spritesheet-img {
+  position: absolute;
   display: block;
   max-inline-size: none;
   max-block-size: none;
+  inset-block-start: 0;
+  inset-inline-start: 0;
   image-rendering: pixelated;
   user-select: none;
   -webkit-user-drag: none;
   will-change: transform;
+
+  &.is-sheet-walk {
+    inline-size: 144px;
+    block-size: 192px;
+  }
+
+  &.is-sheet-bike {
+    inline-size: 192px;
+    block-size: 256px;
+  }
+
+  &.is-sheet-surf {
+    inline-size: 256px;
+    block-size: 64px;
+  }
 }
 
 .adventure-offscreen-pointer-anchor {

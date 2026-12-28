@@ -1,18 +1,20 @@
 <script setup lang="ts">
 import gsap from 'gsap';
-import { computed, onMounted, watch } from 'vue';
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 
 import BaseModal from '@/components/common/BaseModal.vue';
 import PVIcon from '@/components/common/PVIcon.vue';
 import WarDashboard from '@/components/war/WarDashboard.vue';
 import { getAssetUrl, ASSET_TYPES } from '@/logic/services/assetService';
+import { formatCurrency } from '@/logic/utils/formatters';
+import { getServerInstant } from '@/logic/utils/timeUtils';
+import { formatPhaseCountdown, getNextPhaseTransition } from '@/logic/war/warEngine';
 import { useGameStore } from '@/stores/game';
 import { useModalStore } from '@/stores/modals';
 import { useUIStore } from '@/stores/ui';
 import { useWarStore } from '@/stores/war';
 import { isFactionId } from '@/types/system/game';
 
-// Expose to template
 const getAssetUrlLocal = getAssetUrl;
 
 const handleImgError = (e: Event): void => {
@@ -34,15 +36,39 @@ const emit = defineEmits<{
 const warStore = useWarStore();
 const gameStore = useGameStore();
 const modalStore = useModalStore();
-
 const ui = useUIStore();
 const isSmallScreen = computed(() => ui.isSmallScreen);
 
+const COUNTDOWN_TICK_SECONDS = 1;
+const countdownText = ref('00:00:00');
+let countdownTween: gsap.core.Tween | null = null;
+
+function updateCountdown(): void {
+  const transition = getNextPhaseTransition(getServerInstant());
+  countdownText.value = formatPhaseCountdown(transition.remainingMs);
+}
+
+function scheduleCountdownTick(): void {
+  if (countdownTween) {
+    countdownTween.kill();
+    countdownTween = null;
+  }
+  updateCountdown();
+  countdownTween = gsap.delayedCall(COUNTDOWN_TICK_SECONDS, scheduleCountdownTick);
+}
+
 onMounted(async () => {
+  scheduleCountdownTick();
   await warStore.loadWarData();
 });
 
-// Watch global faction state changes to dynamically update war data
+onUnmounted(() => {
+  if (countdownTween) {
+    countdownTween.kill();
+    countdownTween = null;
+  }
+});
+
 watch(
   () => gameStore.state.faction,
   async (newFaction) => {
@@ -51,7 +77,8 @@ watch(
   }
 );
 
-// Dynamic accent color based on user's active faction
+const isDispute = computed(() => warStore.isDisputeActive);
+
 const accentColor = computed(() => {
   if (warStore.faction === 'union') return '#3b82f6';
   if (warStore.faction === 'poder') return '#ef4444';
@@ -60,6 +87,10 @@ const accentColor = computed(() => {
 
 const openFactionChoice = (): void => {
   modalStore.open('FactionChoice');
+};
+
+const openWarShop = (): void => {
+  modalStore.open('WarShop');
 };
 
 function onDashboardEnter(el: Element, done: () => void): void {
@@ -71,7 +102,7 @@ function onDashboardEnter(el: Element, done: () => void): void {
   <BaseModal
     :show="show"
     :type="isSmallScreen ? 'fullscreen' : 'center'"
-    :max-width="isSmallScreen ? '100dvw' : '650px'"
+    :max-width="isSmallScreen ? '100dvw' : '720px'"
     :height="isSmallScreen ? '100dvh' : 'auto'"
     variant="retro"
     padding="raw"
@@ -80,14 +111,50 @@ function onDashboardEnter(el: Element, done: () => void): void {
   >
     <template #header>
       <div class="faction-war-modal-header">
-        <div class="faction-war-title-group">
-          <PVIcon name="battle" :size="16" />
-          <div class="title-text-wrap">
-            <span class="main-title">DOMINANCIA DE KANTO</span>
-            <span class="sub-title"
-              >Guerra de Facciones - Temporada {{ warStore.currentWeekId }}</span
-            >
+        <div class="header-top-row">
+          <div class="faction-war-title-group">
+            <PVIcon name="battle" :size="18" />
+            <div class="title-text-wrap">
+              <div class="title-line">
+                <span class="main-title">DOMINANCIA DE KANTO</span>
+                <span class="phase-pill" :class="isDispute ? 'is-dispute' : 'is-dominance'">
+                  {{ isDispute ? 'FASE DE DISPUTA' : 'FASE DE DOMINANCIA' }}
+                </span>
+              </div>
+              <span class="sub-title">
+                Temporada {{ warStore.currentWeekId }} ·
+                {{
+                  isDispute ? 'Rutas abiertas a conquista' : 'Rutas conquistadas · Bonos activos'
+                }}
+              </span>
+            </div>
           </div>
+
+          <div v-if="warStore.faction" class="header-actions">
+            <button
+              id="faction-war-header-shop-btn"
+              type="button"
+              class="header-action-btn shop-btn"
+              @click.stop="openWarShop"
+            >
+              <PVIcon name="bolt" :size="14" />
+              <span>Tienda ({{ formatCurrency(warStore.warCoins) }})</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="phase-countdown-bar">
+          <div class="countdown-main">
+            <span class="countdown-label">
+              {{ isDispute ? 'Fin de disputa en:' : 'Vuelve la disputa en:' }}
+            </span>
+            <strong class="countdown-value" :class="isDispute ? 'is-dispute' : 'is-dominance'">
+              {{ countdownText }}
+            </strong>
+          </div>
+          <span class="countdown-sub">
+            {{ isDispute ? 'Sáb 00:00 GMT-3 → Dominancia' : 'Lun 00:00 GMT-3 → Nueva semana' }}
+          </span>
         </div>
       </div>
     </template>
@@ -133,15 +200,21 @@ function onDashboardEnter(el: Element, done: () => void): void {
               semanales y conseguir valiosas recompensas.
             </p>
 
-            <button class="select-faction-btn" @click.stop="openFactionChoice">ELEGIR BANDO</button>
+            <button
+              id="faction-war-choose-btn"
+              class="select-faction-btn"
+              @click.stop="openFactionChoice"
+            >
+              ELEGIR BANDO
+            </button>
           </div>
         </div>
       </div>
 
-      <!-- 2. Active Faction Dashboard -->
+      <!-- 2. Active Faction Dashboard (Option A: Command Center) -->
       <Transition :css="false" @enter="onDashboardEnter">
         <div v-if="warStore.faction" class="active-dashboard-wrapper">
-          <WarDashboard />
+          <WarDashboard @change-faction="openFactionChoice" />
         </div>
       </Transition>
     </div>
@@ -153,46 +226,147 @@ function onDashboardEnter(el: Element, done: () => void): void {
 
 .faction-war-modal-header {
   display: flex;
+  flex-direction: column;
+  gap: $spacing-sm;
+  width: 100%;
+  padding-right: 44px;
+  box-sizing: border-box;
+}
+
+.header-top-row {
+  display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
-  width: 100%;
-  padding-right: 48px; // Space for BaseModal close button
+  gap: $spacing-sm;
 }
 
 .faction-war-title-group {
   display: flex;
   align-items: center;
-  gap: $spacing-md;
-
-  .title-icon {
-    font-size: var(--font-24);
-    filter: Drop-Shadow(0 0 8px Rgb(250 204 21 / 40%));
-  }
+  gap: $spacing-sm;
+  min-width: 0;
 
   .title-text-wrap {
     display: flex;
     flex-direction: column;
+    gap: $spacing-2xs;
+    min-width: 0;
+  }
+
+  .title-line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: $spacing-sm;
   }
 
   .main-title {
     @include pixelated;
 
     color: var(--yellow);
-    font-size: var(--font-14);
+    font-size: var(--font-13);
     line-height: 1.2;
     text-shadow: 0 2px 0 var(--black);
+  }
+
+  .phase-pill {
+    @include pixelated;
+
+    padding: 2px 7px;
+    border: 1px solid transparent;
+    border-radius: $radius-full;
+    font-size: var(--font-7);
+
+    &.is-dispute {
+      background: Rgb(255 159 67 / 14%);
+      color: Rgb(255 184 108 / 100%);
+      border-color: Rgb(255 159 67 / 70%);
+    }
+
+    &.is-dominance {
+      background: Rgb(74 222 128 / 14%);
+      color: Rgb(74 222 128 / 100%);
+      border-color: Rgb(74 222 128 / 70%);
+    }
   }
 
   .sub-title {
     color: var(--gray);
     font-size: var(--font-10);
-    margin-top: 2px;
   }
+}
+
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: $spacing-xs;
+}
+
+.header-action-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: $spacing-xs;
+  padding: 6px 10px;
+  border: 1px solid Rgb(255 255 255 / 14%);
+  border-radius: $radius-lg;
+  background: Rgb(255 255 255 / 6%);
+  color: var(--yellow);
+  font-size: var(--font-10);
+  font-weight: $font-weight-semibold;
+  cursor: pointer;
+
+  &:hover {
+    background: Rgb(250 204 21 / 12%);
+    border-color: var(--yellow);
+  }
+}
+
+.phase-countdown-bar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: $spacing-xs;
+  padding: 6px 10px;
+  border: 1px solid Rgb(255 255 255 / 8%);
+  border-radius: $radius-lg;
+  background: Rgb(0 0 0 / 35%);
+  font-size: var(--font-10);
+}
+
+.countdown-main {
+  display: flex;
+  align-items: center;
+  gap: $spacing-xs;
+}
+
+.countdown-label {
+  color: var(--gray);
+}
+
+.countdown-value {
+  @include pixelated;
+
+  font-variant-numeric: tabular-nums;
+
+  &.is-dispute {
+    color: Rgb(255 184 108 / 100%);
+  }
+
+  &.is-dominance {
+    color: Rgb(74 222 128 / 100%);
+  }
+}
+
+.countdown-sub {
+  color: var(--gray);
+  font-size: var(--font-9);
 }
 
 .faction-war-content-inner {
   height: 100%;
-  padding: 20px;
+  padding: 16px;
   overflow-y: auto;
   box-sizing: border-box;
 }

@@ -103,4 +103,56 @@ describe('UI Text Truth Shield — Anti-Drift Guard', () => {
     expect(file).not.toContain(`@click="selectedLevelRule === 'flat50'"`);
     expect(file).toContain(`@click="selectedLevelRule = 'flat50'"`);
   });
+
+  it('keeps FactionWar modal, dashboard, map list, and FactionChoiceModal aligned with live SSoT rules', () => {
+    const factionChoice = fs.readFileSync(
+      path.resolve('src/components/modals/FactionChoiceModal.vue'),
+      'utf8'
+    );
+    const factionWar = fs.readFileSync(
+      path.resolve('src/components/modals/FactionWarModal.vue'),
+      'utf8'
+    );
+    const warDashboard =
+      fs.readFileSync(path.resolve('src/components/war/WarDashboard.vue'), 'utf8') +
+      fs.readFileSync(path.resolve('src/components/war/WarDefendersSummaryCard.vue'), 'utf8');
+    const mapControlList = fs.readFileSync(
+      path.resolve('src/components/war/MapControlList.vue'),
+      'utf8'
+    );
+
+    expect(factionChoice).toContain('FACTION_CHANGE_COST');
+    expect(factionChoice).toContain('resto del mes');
+
+    expect(factionWar).toContain('getNextPhaseTransition');
+    expect(factionWar).toContain('formatPhaseCountdown');
+    expect(factionWar).toContain("modalStore.open('WarShop')");
+    expect(factionWar).toContain("modalStore.open('FactionChoice')");
+
+    for (const token of [
+      'DOMINANCE_BONUS_EXP_MULT',
+      'DOMINANCE_BONUS_SHINY_MULT',
+      'DOMINANCE_BONUS_IV_BOOST',
+      'WEEKLY_REWARD_MILESTONES',
+      'MAX_WEEKLY_DEFENSE_WAR_COINS',
+      'WAR_COINS_PER_DEFENSE_WIN',
+      'FACTION_VICTORY_BONUS_COINS',
+      'DAILY_COIN_CAP',
+      'FACTION_CHANGE_COST',
+      'bandera',
+      '1 vez por mes'
+    ]) {
+      expect(warDashboard, `WarDashboard.vue missing live contract token: ${token}`).toContain(
+        token
+      );
+    }
+    expect(warDashboard).not.toContain('assignDefender');
+    expect(warDashboard).not.toContain('removeDefender');
+
+    expect(mapControlList).not.toContain('id="map-control-list-btn-currentregion"');
+    expect(mapControlList).toContain('Sin actividad (0 vs 0)');
+    expect(mapControlList).toContain('Libre · ir a bandera');
+    expect(mapControlList).not.toContain('assignDefender');
+    expect(mapControlList).not.toContain('removeDefender');
+  });
 });

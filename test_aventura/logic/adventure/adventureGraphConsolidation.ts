@@ -1089,6 +1089,20 @@ export function absorbRouteLandmarksAndUnderground(
       buildLandmarkHotspot(landmark, host, b)
     );
     appendHostHotspots(nextNodes, host.id, hotspots);
+
+    // Roadside PokéCenters physically sit next to cave entrances (e.g. Mt. Moon, Rock Tunnel).
+    // Attach the same hotspot to any directly connected cave node so standing at the cave entrance recognizes it too.
+    if (hotspots.some((h) => h.actionKind === 'heal')) {
+      for (const entry of neighborsById.get(landmark.id) ?? []) {
+        const adjacent = nextNodes.get(entry.neighborId);
+        if (!adjacent || adjacent.id === host.id || adjacent.role !== 'cave') continue;
+        const caveHotspots = (landmark.urbanLayout?.buildings ?? []).map((b) =>
+          buildLandmarkHotspot(landmark, adjacent, b)
+        );
+        appendHostHotspots(nextNodes, adjacent.id, caveHotspots);
+      }
+    }
+
     removedIds.add(landmark.id);
     nextNodes.delete(landmark.id);
 

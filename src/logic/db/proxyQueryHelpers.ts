@@ -207,16 +207,18 @@ export function buildSelectWhereAndParams(chain: ProxyQueryChainItem[]): {
 // ─── Order, Limit & Select Options ───────────────────────────────────────────
 
 export function buildOrderAndLimit(chain: ProxyQueryChainItem[]): string {
-  let sql = '';
+  const orderClauses: string[] = [];
+  let limitClause = '';
   for (const s of chain) {
     if (s.type === 'order') {
       const opts = s.args[1] as { ascending?: boolean } | undefined;
-      sql += ` ORDER BY ${String(s.args[0])} ${opts?.ascending ? 'ASC' : 'DESC'}`;
+      orderClauses.push(`${String(s.args[0])} ${opts?.ascending ? 'ASC' : 'DESC'}`);
     } else if (s.type === 'limit') {
-      sql += ` LIMIT ${String(s.args[0])}`;
+      limitClause = ` LIMIT ${String(s.args[0])}`;
     }
   }
-  return sql;
+  const orderSql = orderClauses.length > 0 ? ` ORDER BY ${orderClauses.join(', ')}` : '';
+  return `${orderSql}${limitClause}`;
 }
 
 export interface LocalSelectOptions {

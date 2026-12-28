@@ -28,9 +28,9 @@ export const MAP_ROUTE_MAPPING = {
   route16: 'ruta11',
   route17: 'ruta11',
   route18: 'ruta12',
-  route19: 'islasespuma',
-  route20: 'islasespuma',
-  route21: 'islasespuma',
+  route19: 'agua',
+  route20: 'agua',
+  route21: 'agua',
   safari_zone: 'zonasafari',
   seafoam_islands: 'islasespuma',
   fishing_island: 'islasespuma',
@@ -66,6 +66,7 @@ export function requireMapRouteId(value: string): MapRouteId {
 }
 
 const MAPS_WITH_CYCLES = [
+  'agua',
   'ruta1',
   'ruta2',
   'bosqueviridian',

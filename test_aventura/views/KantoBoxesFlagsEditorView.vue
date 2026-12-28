@@ -6,7 +6,7 @@
  *
  * Displays the real `kanto_full_official.png` (410x400 tiles) with zero game HUD/logic:
  *   - All real `parcelBox` / `parcelBoxes` / `corridorRect` from `OFFICIAL_KANTO_METADATA`.
- *   - All real war territory flags from `FLAG_WORLD_OFFSET_BY_ROUTE` (converted from 32px/tile).
+ *   - All real war territory flags from `TERRITORY_FLAG_WORLD_POS_BY_ROUTE` (world tile coords).
  * Supports drag-to-move, 4-corner resize on boxes, layer toggles, zoom/pan, and JSON diff export.
  */
 
@@ -15,20 +15,15 @@ import { computed, onMounted, onUnmounted, ref } from 'vue';
 
 import flagNeutralUrl from '../../src/assets/ui/flags/flag-neutral.svg';
 import kantoOfficialPng from '../assets/raw/kanto_full_official.png';
-import { CANVAS_TILE_SIZE } from '../config/studioConstants.ts';
 import {
   OFFICIAL_KANTO_HEIGHT,
   OFFICIAL_KANTO_METADATA,
   OFFICIAL_KANTO_WIDTH
 } from '../data/map/officialKantoMetadata.ts';
+import { TERRITORY_FLAG_WORLD_POS_BY_ROUTE } from '../data/map/territoryFlagPositions.ts';
 
 type EditableBoxKind = 'settlement' | 'route' | 'gatehouse';
 type ResizeCorner = 'nw' | 'ne' | 'sw' | 'se';
-
-interface FlagOffsetEntry {
-  readonly dx: number;
-  readonly dy: number;
-}
 
 interface EditableBox {
   readonly key: string;
@@ -49,51 +44,19 @@ interface EditableBox {
 interface EditableFlag {
   readonly routeId: string;
   readonly label: string;
-  readonly anchorTileX: number;
-  readonly anchorTileY: number;
-  dx: number;
-  dy: number;
-  readonly origDx: number;
-  readonly origDy: number;
+  tileX: number;
+  tileY: number;
+  readonly origTileX: number;
+  readonly origTileY: number;
 }
 
 const TILE_PX = 16;
 const WORLD_W = OFFICIAL_KANTO_WIDTH * TILE_PX;
 const WORLD_H = OFFICIAL_KANTO_HEIGHT * TILE_PX;
-const PX_SCALE_TO_GAME = CANVAS_TILE_SIZE / TILE_PX;
 const MIN_BOX_TILES = 2;
 const MIN_ZOOM = 0.12;
 const MAX_ZOOM = 2.5;
 const ZOOM_STEP = 1.18;
-
-const DEFAULT_FLAG_OFFSET: FlagOffsetEntry = { dx: -76, dy: 18 };
-const FLAG_OFFSET_MAP = new Map<string, FlagOffsetEntry>([
-  ['route1', { dx: -308, dy: 81 }],
-  ['route2', { dx: 252, dy: 131 }],
-  ['route3', { dx: -27, dy: 82 }],
-  ['route4', { dx: 0, dy: -64 }],
-  ['route5', { dx: -199, dy: 707 }],
-  ['route6', { dx: -67, dy: 973 }],
-  ['route7', { dx: 279, dy: 319 }],
-  ['route8', { dx: 0, dy: -68 }],
-  ['route9', { dx: 43, dy: 365 }],
-  ['route10', { dx: -454, dy: -1624 }],
-  ['route11', { dx: 0, dy: -64 }],
-  ['route12', { dx: 88, dy: 0 }],
-  ['route13', { dx: 0, dy: -68 }],
-  ['route14', { dx: 130, dy: 127 }],
-  ['route15', { dx: 0, dy: -68 }],
-  ['route16', { dx: -491, dy: -8 }],
-  ['route17', { dx: 146, dy: -730 }],
-  ['route18', { dx: 40, dy: 22 }],
-  ['route19', { dx: 119, dy: -404 }],
-  ['route20', { dx: -641, dy: -59 }],
-  ['route21', { dx: 80, dy: 0 }],
-  ['route22', { dx: -206, dy: -173 }],
-  ['route23', { dx: -124, dy: -1290 }],
-  ['route24', { dx: -186, dy: -528 }],
-  ['route25', { dx: -40, dy: -37 }]
-]);
 
 function buildInitialBoxes(): EditableBox[] {
   const out: EditableBox[] = [];
@@ -157,30 +120,37 @@ function buildInitialBoxes(): EditableBox[] {
   return out;
 }
 
-function buildInitialFlags(): EditableFlag[] {
-  const seen = new Set<string>();
-  const out: EditableFlag[] = [];
+const FLAG_DISPLAY_LABELS = new Map<string, string>([
+  ['forest', 'Bosque Verde'],
+  ['mt_moon', 'Monte Moon'],
+  ['diglett_cave', 'Cueva Diglett'],
+  ['rock_tunnel', 'Túnel Roca'],
+  ['power_plant', 'Central Eléctrica'],
+  ['pokemon_tower', 'Torre Pokémon'],
+  ['seafoam_islands', 'Islas Espuma'],
+  ['mansion', 'Mansión Pokémon'],
+  ['victory_road', 'Calle Victoria'],
+  ['cerulean_cave', 'Cueva Celeste']
+]);
 
-  for (const r of OFFICIAL_KANTO_METADATA.routes) {
-    const routeId = `route${r.routeNumber}`;
-    if (seen.has(routeId)) continue;
-    seen.add(routeId);
-    const offset = FLAG_OFFSET_MAP.get(routeId) ?? DEFAULT_FLAG_OFFSET;
+function buildInitialFlags(): EditableFlag[] {
+  const out: EditableFlag[] = [];
+  for (const [routeId, pos] of Object.entries(TERRITORY_FLAG_WORLD_POS_BY_ROUTE)) {
+    if (!pos) continue;
+    const routeMatch = /^route(\d+)$/.exec(routeId);
+    const label = routeMatch
+      ? `Ruta ${routeMatch[1]}`
+      : (FLAG_DISPLAY_LABELS.get(routeId) ?? routeId);
     out.push({
       routeId,
-      label: `Ruta ${r.routeNumber}`,
-      anchorTileX: r.anchor.x,
-      anchorTileY: r.anchor.y,
-      dx: offset.dx,
-      dy: offset.dy,
-      origDx: offset.dx,
-      origDy: offset.dy
+      label,
+      tileX: pos.tileX,
+      tileY: pos.tileY,
+      origTileX: pos.tileX,
+      origTileY: pos.tileY
     });
   }
-
-  return out.sort(
-    (a, b) => Number(a.routeId.replace('route', '')) - Number(b.routeId.replace('route', ''))
-  );
+  return out;
 }
 
 const boxes = ref<EditableBox[]>(buildInitialBoxes());
@@ -233,7 +203,7 @@ const modifiedBoxes = computed(() =>
 );
 
 const modifiedFlags = computed(() =>
-  flags.value.filter((f) => f.dx !== f.origDx || f.dy !== f.origDy)
+  flags.value.filter((f) => f.tileX !== f.origTileX || f.tileY !== f.origTileY)
 );
 
 const selectedInfo = computed(() => {
@@ -242,7 +212,7 @@ const selectedInfo = computed(() => {
     if (!f) return null;
     return {
       title: `🚩 ${f.label} (${f.routeId})`,
-      detail: `anchor=(${f.anchorTileX}, ${f.anchorTileY}) · offset dx=${f.dx}px, dy=${f.dy}px`
+      detail: `tileX=${f.tileX}, tileY=${f.tileY}`
     };
   }
   if (selectedKey.value) {
@@ -266,11 +236,9 @@ function boxStyle(b: EditableBox): CSSProperties {
 }
 
 function flagStyle(f: EditableFlag): CSSProperties {
-  const pxX = f.anchorTileX * TILE_PX + f.dx / PX_SCALE_TO_GAME;
-  const pxY = f.anchorTileY * TILE_PX + f.dy / PX_SCALE_TO_GAME;
   return {
-    left: `${pxX}px`,
-    top: `${pxY}px`
+    left: `${f.tileX * TILE_PX}px`,
+    top: `${f.tileY * TILE_PX}px`
   };
 }
 
@@ -279,7 +247,7 @@ function isBoxModified(b: EditableBox): boolean {
 }
 
 function isFlagModified(f: EditableFlag): boolean {
-  return f.dx !== f.origDx || f.dy !== f.origDy;
+  return f.tileX !== f.origTileX || f.tileY !== f.origTileY;
 }
 
 function startPan(e: PointerEvent): void {
@@ -343,8 +311,8 @@ function startMoveFlag(f: EditableFlag, e: PointerEvent): void {
     startPanX: panX.value,
     startPanY: panY.value,
     flagId: f.routeId,
-    origX: f.dx,
-    origY: f.dy
+    origX: f.tileX,
+    origY: f.tileY
   };
 }
 
@@ -397,8 +365,20 @@ function onPointerMove(e: PointerEvent): void {
   if (activeDrag.mode === 'move_flag' && activeDrag.flagId) {
     const f = flags.value.find((item) => item.routeId === activeDrag?.flagId);
     if (!f) return;
-    f.dx = Math.round((activeDrag.origX ?? 0) + dxWorldPx * PX_SCALE_TO_GAME);
-    f.dy = Math.round((activeDrag.origY ?? 0) + dyWorldPx * PX_SCALE_TO_GAME);
+    f.tileX = Math.max(
+      0,
+      Math.min(
+        OFFICIAL_KANTO_WIDTH,
+        Math.round(((activeDrag.origX ?? f.tileX) + dxWorldPx / TILE_PX) * 100) / 100
+      )
+    );
+    f.tileY = Math.max(
+      0,
+      Math.min(
+        OFFICIAL_KANTO_HEIGHT,
+        Math.round(((activeDrag.origY ?? f.tileY) + dyWorldPx / TILE_PX) * 100) / 100
+      )
+    );
     return;
   }
 
@@ -454,8 +434,8 @@ async function copyChangesJson(): Promise<void> {
     })),
     flags: modifiedFlags.value.map((f) => ({
       routeId: f.routeId,
-      dx: f.dx,
-      dy: f.dy
+      tileX: f.tileX,
+      tileY: f.tileY
     }))
   };
   const text = JSON.stringify(payload, null, 2);
@@ -597,8 +577,8 @@ onUnmounted(() => {
               :src="flagNeutralUrl"
               :alt="f.label"
               class="editor-flag-img"
-              width="44"
-              height="66"
+              width="32"
+              height="48"
               draggable="false"
             />
             <span v-if="showLabels" class="editor-flag-label">{{ f.routeId }}</span>
@@ -781,10 +761,8 @@ onUnmounted(() => {
 .editor-flag {
   position: absolute;
   z-index: var(--z-map-ui);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
   transform: translate3d(-50%, -100%, 0);
+  transform-origin: bottom center;
   cursor: move;
 
   &.is-modified .editor-flag-label {
@@ -797,18 +775,24 @@ onUnmounted(() => {
 }
 
 .editor-flag-img {
-  width: 44px;
-  height: 66px;
+  display: block;
+  width: 32px;
+  height: 48px;
+  image-rendering: pixelated;
   pointer-events: none;
 }
 
 .editor-flag-label {
+  position: absolute;
+  top: 100%;
+  left: 50%;
   padding: 2px $spacing-xs;
   border-radius: $radius-sm;
   background: var(--red);
   color: var(--white);
   font-size: var(--font-16);
   font-weight: $font-weight-extrabold;
+  transform: Translatex(-50%);
   white-space: nowrap;
   pointer-events: none;
 }

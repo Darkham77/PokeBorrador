@@ -111,7 +111,7 @@ export const GUARDIAN_POOL: Record<GuardianTier, readonly GuardianBase[]> = {
   ]
 };
 
-export const GUARDIAN_EXCLUDED_MAP_IDS: ReadonlySet<MapRouteId> = new Set<MapRouteId>([
+const GUARDIAN_EXCLUDED_MAP_IDS: ReadonlySet<MapRouteId> = new Set<MapRouteId>([
   'safari_zone',
   'indigo_plateau',
   'pokemon_tower',

@@ -26,6 +26,7 @@ Poké Vicio Development Team.
 - [`officialKantoMetadata.ts`](./officialKantoMetadata.ts): Visually verified 410x400 Official FireRed Kanto metadata SSoT (`OFFICIAL_KANTO_METADATA`) covering all 13 settlements, clickable building footprints, 7 caves/tunnels, 4 Saffron Underground gatehouses, 13 route gatehouses, 5 roadside landmarks, all 25 routes (R1–R25), and canonical `RouteGateRule` progression chokepoints.
 - [`officialKantoTileSemantics.ts`](./officialKantoTileSemantics.ts): Domain-Type-First tile semantic table (`OFFICIAL_TILE_SEMANTIC_KINDS`, `OFFICIAL_KANTO_TILE_SEMANTICS`) and binary grid decoding constants for the 410x400 FireRed Kanto map.
 - [`rawSheetsCatalog.ts`](./rawSheetsCatalog.ts): Auto-generated index of all untouched raw master sheets (`firered_leafgreen`, `emerald`, `ruby_sapphire`) for Atlas Inspector.
+- [`territoryFlagPositions.ts`](./territoryFlagPositions.ts): Single source of truth for Kanto territory flagpole absolute world tile coordinates (`TERRITORY_FLAG_WORLD_POS_BY_ROUTE`) shared by the game canvas and `KantoBoxesFlagsEditorView`.
 
 ## Work Guidance
 

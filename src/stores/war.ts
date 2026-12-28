@@ -68,7 +68,7 @@ function getTodayISODateKey(): ISODateKey {
   return requireISODateKey(getGMT3Date().toPlainDate().toString());
 }
 
-const DOMINANCE_CACHE_TTL_MS = 5 * 60 * 1000;
+const DOMINANCE_CACHE_TTL_MS = 60 * 1000;
 
 export const useWarStore = defineStore('war', () => {
   const gameStore = useGameStore();
@@ -81,6 +81,7 @@ export const useWarStore = defineStore('war', () => {
   const weeklyPointsByMap = ref<Partial<Record<MapRouteId, number>>>({});
   const mapDominance = ref<Partial<Record<MapRouteId, DominanceInfo>>>({});
   const dailyGuardianCaptures = ref<MapRouteId[]>([]);
+  const myWeeklyDefenders = ref<WarDefenderRow[]>([]);
   const activeGuardian = ref<GlobalGuardianSpawn | null>(null);
   const claimedGuardianSpawnIds = ref<string[]>([]);
   const lastBroadcastedGuardianSpawnId = ref<string | null>(null);
@@ -212,6 +213,7 @@ export const useWarStore = defineStore('war', () => {
     weeklyPointsByMap.value = {};
     mapDominance.value = {};
     dailyGuardianCaptures.value = [];
+    myWeeklyDefenders.value = [];
     activeGuardian.value = null;
     claimedGuardianSpawnIds.value = [];
     lastBroadcastedGuardianSpawnId.value = null;
@@ -612,6 +614,22 @@ export const useWarStore = defineStore('war', () => {
     }
   }
 
+  async function fetchAllMyDefenders(): Promise<WarDefenderRow[]> {
+    if (!authStore.user || !gameStore.db) return [];
+    const { data, error } = await gameStore.db
+      .from('war_defenders')
+      .select('id, user_id, map_id, faction, pokemon_uid, pokemon_data, wins_count, slot_index')
+      .eq('user_id', authStore.user.id)
+      .eq('week_id', currentWeekId.value)
+      .is('returned_at', null)
+      .order('map_id', { ascending: true })
+      .order('slot_index', { ascending: true });
+    if (error || !Array.isArray(data)) return [];
+    const rows = data as WarDefenderRow[];
+    myWeeklyDefenders.value = rows;
+    return rows;
+  }
+
   async function fetchMyRouteDefenders(mapId: MapRouteId): Promise<WarDefenderRow[]> {
     if (!authStore.user || !gameStore.db) return [];
     const { data, error } = await gameStore.db
@@ -750,6 +768,7 @@ export const useWarStore = defineStore('war', () => {
     isDisputeActive,
     currentWeekId,
     dailyGuardianCaptures,
+    myWeeklyDefenders,
     activeGuardian,
     claimedGuardianSpawnIds,
     isLoaded,
@@ -761,6 +780,7 @@ export const useWarStore = defineStore('war', () => {
     chooseFaction,
     claimGuardian,
     distributeWeeklyWarCoins,
+    fetchAllMyDefenders,
     fetchMyRouteDefenders,
     assignDefender,
     removeDefender,

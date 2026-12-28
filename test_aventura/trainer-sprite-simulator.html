@@ -1,0 +1,1671 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Poké Vicio — Simulador y Auditor de Sprites de Entrenador</title>
+    <style>
+      :root {
+        --bg: #0f172a;
+        --panel: #1e293b;
+        --panel-alt: #162032;
+        --border: #334155;
+        --text: #f1f5f9;
+        --muted: #94a3b8;
+        --accent: #38bdf8;
+        --accent-2: #facc15;
+        --ok: #22c55e;
+        --warn: #f59e0b;
+        --err: #ef4444;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+        background: var(--bg);
+        color: var(--text);
+        line-height: 1.4;
+      }
+
+      header {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 12px;
+        align-items: center;
+        justify-content: space-between;
+        padding: 14px 20px;
+        background: var(--panel);
+        border-bottom: 1px solid var(--border);
+      }
+
+      header h1 {
+        margin: 0;
+        font-size: 1.15rem;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+
+      header .sub {
+        color: var(--muted);
+        font-size: 0.85rem;
+      }
+
+      .container {
+        max-width: 1480px;
+        margin: 0 auto;
+        padding: 16px;
+        display: grid;
+        gap: 16px;
+      }
+
+      .card {
+        background: var(--panel);
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 14px;
+      }
+
+      .card h2 {
+        margin: 0 0 10px;
+        font-size: 0.98rem;
+        color: var(--accent);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+      }
+
+      .controls-bar {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        align-items: center;
+      }
+
+      .control-group {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 6px;
+        background: var(--panel-alt);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        padding: 6px 8px;
+      }
+
+      .control-group label {
+        font-size: 0.78rem;
+        color: var(--muted);
+        margin-right: 4px;
+        font-weight: 600;
+      }
+
+      button,
+      select {
+        background: #0f172a;
+        color: var(--text);
+        border: 1px solid var(--border);
+        border-radius: 6px;
+        padding: 5px 10px;
+        font-size: 0.82rem;
+        cursor: pointer;
+        transition:
+          border-color 0.15s,
+          background 0.15s;
+      }
+
+      button:hover,
+      select:hover {
+        border-color: var(--accent);
+      }
+
+      button.active {
+        background: var(--accent);
+        color: #082f49;
+        border-color: var(--accent);
+        font-weight: 700;
+      }
+
+      button.warn-active {
+        background: var(--accent-2);
+        color: #1e293b;
+        border-color: var(--accent-2);
+        font-weight: 700;
+      }
+
+      .toggle {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        font-size: 0.8rem;
+        cursor: pointer;
+        user-select: none;
+      }
+
+      .top-grid {
+        display: grid;
+        grid-template-columns: minmax(380px, 1.15fr) minmax(360px, 1fr);
+        gap: 16px;
+      }
+
+      @media (max-width: 1060px) {
+        .top-grid {
+          grid-template-columns: 1fr;
+        }
+      }
+
+      .stage-wrap {
+        position: relative;
+        width: 100%;
+        height: 410px;
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        overflow: hidden;
+        background: #1e293b;
+      }
+
+      canvas {
+        display: block;
+        image-rendering: pixelated;
+      }
+
+      .stage-hud {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 12px;
+        margin-top: 10px;
+        font-size: 0.8rem;
+        color: var(--muted);
+      }
+
+      .stage-hud strong {
+        color: var(--text);
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      }
+
+      .badge {
+        display: inline-block;
+        padding: 2px 7px;
+        border-radius: 999px;
+        font-size: 0.72rem;
+        font-weight: 700;
+        text-transform: uppercase;
+      }
+
+      .badge-ok {
+        background: rgba(34, 197, 94, 0.18);
+        color: #86efac;
+        border: 1px solid rgba(34, 197, 94, 0.4);
+      }
+
+      .badge-warn {
+        background: rgba(245, 158, 11, 0.18);
+        color: #fcd34d;
+        border: 1px solid rgba(245, 158, 11, 0.4);
+      }
+
+      .badge-err {
+        background: rgba(239, 68, 68, 0.18);
+        color: #fca5a5;
+        border: 1px solid rgba(239, 68, 68, 0.4);
+      }
+
+      .compare-grid {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 10px;
+      }
+
+      .compare-box {
+        background: var(--panel-alt);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        padding: 8px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 6px;
+      }
+
+      .compare-box canvas {
+        border: 1px solid var(--border);
+        border-radius: 4px;
+      }
+
+      .compare-box .label {
+        font-size: 0.78rem;
+        font-weight: 700;
+        color: var(--accent-2);
+      }
+
+      .compare-box .metrics {
+        font-size: 0.7rem;
+        color: var(--muted);
+        text-align: center;
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        line-height: 1.35;
+      }
+
+      .sheets-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+        gap: 12px;
+      }
+
+      .sheet-box {
+        background: var(--panel-alt);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        padding: 10px;
+      }
+
+      .sheet-box h3 {
+        margin: 0 0 8px;
+        font-size: 0.85rem;
+        color: var(--text);
+        display: flex;
+        justify-content: space-between;
+      }
+
+      .sheet-canvas-wrap {
+        overflow: auto;
+        border: 1px solid var(--border);
+        border-radius: 4px;
+        background: repeating-conic-gradient(#334155 0% 25%, #1e293b 0% 50%) 50% / 16px 16px;
+        display: inline-block;
+        max-width: 100%;
+      }
+
+      .audit-summary {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        margin-bottom: 10px;
+        align-items: center;
+      }
+
+      .audit-table-wrap {
+        max-height: 360px;
+        overflow: auto;
+        border: 1px solid var(--border);
+        border-radius: 8px;
+      }
+
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 0.8rem;
+      }
+
+      th,
+      td {
+        padding: 7px 10px;
+        border-bottom: 1px solid var(--border);
+        text-align: left;
+      }
+
+      th {
+        position: sticky;
+        top: 0;
+        background: var(--panel-alt);
+        color: var(--muted);
+        font-weight: 600;
+      }
+
+      tr.finding-row {
+        cursor: pointer;
+      }
+
+      tr.finding-row:hover {
+        background: rgba(56, 189, 248, 0.1);
+      }
+
+      .matrix-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+        gap: 10px;
+      }
+
+      .matrix-card {
+        background: var(--panel-alt);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        padding: 8px;
+        cursor: pointer;
+      }
+
+      .matrix-card.selected {
+        border-color: var(--accent);
+        box-shadow: 0 0 0 1px var(--accent);
+      }
+
+      .matrix-card .title {
+        font-size: 0.8rem;
+        font-weight: 700;
+        margin-bottom: 6px;
+        display: flex;
+        justify-content: space-between;
+      }
+
+      .matrix-canvases {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 4px;
+      }
+
+      .matrix-canvases canvas {
+        width: 100%;
+        height: auto;
+        border: 1px solid #263348;
+        border-radius: 3px;
+      }
+
+      .mono {
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      }
+
+      .note {
+        font-size: 0.78rem;
+        color: var(--muted);
+      }
+
+      .error-banner {
+        display: none;
+        padding: 10px 14px;
+        background: rgba(239, 68, 68, 0.2);
+        border: 1px solid var(--err);
+        border-radius: 8px;
+        color: #fecaca;
+        font-size: 0.85rem;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div>
+        <h1>Simulador y Auditor de Sprites de Entrenador</h1>
+        <div class="sub">
+          Replica exacta de <code>playerSpriteAnimator.ts</code> (walk, bike, surf, fly) + auditoría
+          automática pixel por pixel de las 8 skins
+        </div>
+      </div>
+      <div class="controls-bar">
+        <button id="btn-run-audit">Re-auditar todo</button>
+        <span id="header-status" class="badge badge-warn">Cargando sprites…</span>
+      </div>
+    </header>
+
+    <div class="container">
+      <div id="error-banner" class="error-banner"></div>
+
+      <!-- Global Controls -->
+      <div class="card">
+        <div class="controls-bar">
+          <div class="control-group">
+            <label for="skin-select">Skin</label>
+            <select id="skin-select"></select>
+          </div>
+
+          <div class="control-group" id="mode-buttons">
+            <label>Modo</label>
+            <button data-mode="walk" class="active">Walk</button>
+            <button data-mode="bike">Bike</button>
+            <button data-mode="surf">Surf</button>
+            <button data-mode="fly">Fly</button>
+          </div>
+
+          <div class="control-group" id="dir-buttons">
+            <label>Dirección</label>
+            <button data-dir="down" class="active">↓ Down</button>
+            <button data-dir="up">↑ Up</button>
+            <button data-dir="left">← Left</button>
+            <button data-dir="right">→ Right</button>
+          </div>
+
+          <div class="control-group" id="patrol-buttons">
+            <label>Auto-Prueba</label>
+            <button data-patrol="none" class="active">Manual (WASD/Flechas)</button>
+            <button data-patrol="square">Cuadrado</button>
+            <button data-patrol="lr">Izq ↔ Der</button>
+            <button data-patrol="ud">Arr ↕ Aba</button>
+            <button data-patrol="showcase">Todo (Walk→Bike→Surf→Fly)</button>
+          </div>
+
+          <div class="control-group">
+            <label for="zoom-select">Zoom</label>
+            <select id="zoom-select">
+              <option value="1">1x</option>
+              <option value="2">2x</option>
+              <option value="3" selected>3x</option>
+              <option value="4">4x</option>
+            </select>
+            <label for="bg-select" style="margin-left: 6px">Fondo</label>
+            <select id="bg-select">
+              <option value="checker">Ajedrez</option>
+              <option value="grass">Pasto</option>
+              <option value="road">Camino</option>
+              <option value="water">Agua</option>
+              <option value="sky">Cielo</option>
+              <option value="dark">Oscuro</option>
+            </select>
+          </div>
+
+          <div class="control-group">
+            <label class="toggle">
+              <input type="checkbox" id="chk-moving" checked /> En movimiento
+            </label>
+            <label class="toggle">
+              <input type="checkbox" id="chk-grid" checked /> Celdas / Centro
+            </label>
+            <label class="toggle">
+              <input type="checkbox" id="chk-bbox" checked /> Bounding Box
+            </label>
+            <label class="toggle">
+              <input type="checkbox" id="chk-kanto-fly" /> Fly legacy (<code>scale 1.18</code>)
+            </label>
+            <label class="toggle">
+              <input type="checkbox" id="chk-freeze-frame" /> Congelar frame
+            </label>
+            <select id="frame-select" title="Frame manual">
+              <option value="0">f0 (stepL)</option>
+              <option value="1">f1 (idle)</option>
+              <option value="2">f2 (stepR)</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <!-- Main Stage + Comparisons -->
+      <div class="top-grid">
+        <div class="card">
+          <h2>
+            <span>Escenario Interactivo (usá WASD / Flechas)</span>
+            <span id="stage-mode-pill" class="badge badge-ok">WALK · DOWN</span>
+          </h2>
+          <div class="stage-wrap" id="stage-wrap">
+            <canvas id="stage-canvas"></canvas>
+          </div>
+          <div class="stage-hud">
+            <span>Sheet: <strong id="hud-sheet">-</strong></span>
+            <span>Celda: <strong id="hud-cell">-</strong></span>
+            <span>Frame: <strong id="hud-frame">-</strong></span>
+            <span>BBox opaco: <strong id="hud-bbox">-</strong></span>
+            <span>Centro X: <strong id="hud-cx">-</strong></span>
+            <span>Base Y: <strong id="hud-bot">-</strong></span>
+            <span>Dist: <strong id="hud-dist">0px</strong></span>
+          </div>
+        </div>
+
+        <div class="card" style="display: grid; gap: 14px; align-content: start">
+          <div>
+            <h2>
+              <span>Comparador por Dirección (mismo modo, misma escala)</span>
+              <span class="note">Verificá que no cambie de tamaño ni salte</span>
+            </h2>
+            <div class="compare-grid" id="dir-compare-grid"></div>
+          </div>
+
+          <div>
+            <h2>
+              <span>Comparador por Modo (misma dirección, base alineada)</span>
+              <span class="note">Walk (48×48) vs Bike/Surf/Fly (64×64)</span>
+            </h2>
+            <div class="compare-grid" id="mode-compare-grid"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Automated Audit Results -->
+      <div class="card">
+        <h2>
+          <span>Auditoría Automática de Todas las Skins y Movimientos</span>
+          <span class="note">Clic en un hallazgo para inspeccionarlo arriba</span>
+        </h2>
+        <div class="audit-summary" id="audit-summary"></div>
+        <div class="audit-table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Severidad</th>
+                <th>Skin</th>
+                <th>Sheet</th>
+                <th>Dir / Frame</th>
+                <th>Problema detectado</th>
+                <th>Detalle</th>
+              </tr>
+            </thead>
+            <tbody id="audit-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Raw Spritesheet Inspector -->
+      <div class="card">
+        <h2>
+          <span>Inspector de Spritesheets Crudos (<span id="sheets-skin-label">-</span>)</span>
+          <span class="note">Rojo = toca borde | Verde = bbox opaco | Amarillo = centro celda</span>
+        </h2>
+        <div class="sheets-grid" id="sheets-grid"></div>
+      </div>
+
+      <!-- All 8 Skins Matrix -->
+      <div class="card">
+        <h2>
+          <span>Matriz de las 8 Skins (en vivo, modo actual)</span>
+          <span class="note">Clic en cualquier skin para seleccionarla</span>
+        </h2>
+        <div class="matrix-grid" id="matrix-grid"></div>
+      </div>
+    </div>
+
+    <script>
+      (() => {
+        const SKINS = [
+          'entrenador_h',
+          'entrenador_m',
+          'cazabichos_h',
+          'cazabichos_m',
+          'criador_h',
+          'criador_m',
+          'rocket_h',
+          'rocket_m'
+        ];
+
+        const SKIN_LABELS = {
+          entrenador_h: 'Entrenador',
+          entrenador_m: 'Entrenadora',
+          cazabichos_h: 'Cazabichos',
+          cazabichos_m: 'Cazabichos F',
+          criador_h: 'Criador',
+          criador_m: 'Criadora',
+          rocket_h: 'Rocket M',
+          rocket_m: 'Rocket F'
+        };
+
+        const DIRS = ['down', 'up', 'left', 'right'];
+        const DIR_INDEX = { down: 0, up: 1, left: 2, right: 3 };
+        const MODES = ['walk', 'bike', 'surf', 'fly'];
+
+        // Exact mirror of test_aventura/logic/adventure/playerSpriteAnimator.ts
+        const LAYOUTS = {
+          walk: { sheet: 'walk', cols: 3, rows: 4, cellW: 48, cellH: 48, axis: 'row' },
+          bike: { sheet: 'bike', cols: 3, rows: 4, cellW: 64, cellH: 64, axis: 'row' },
+          surf: { sheet: 'surf', cols: 4, rows: 1, cellW: 64, cellH: 64, axis: 'col' },
+          fly: { sheet: 'surf', cols: 4, rows: 1, cellW: 64, cellH: 64, axis: 'col' }
+        };
+
+        const CYCLES = {
+          walk: [1, 0, 1, 2],
+          bike: [1, 0, 1, 2],
+          surf: [0],
+          fly: [0]
+        };
+
+        const IDLE_FRAME = { walk: 1, bike: 1, surf: 0, fly: 0 };
+        const STRIDE_PX = { walk: 18, bike: 24, surf: 26, fly: 64 };
+        const SPEED_PX_SEC = { walk: 96, bike: 168, surf: 132, fly: 220 };
+
+        const BASE_URL = './assets/sprites/trainers';
+
+        const state = {
+          skin: 'entrenador_h',
+          mode: 'walk',
+          dir: 'down',
+          patrol: 'none',
+          zoom: 3,
+          bg: 'checker',
+          isMoving: true,
+          showGrid: true,
+          showBBox: true,
+          legacyFly: false,
+          freezeFrame: false,
+          manualFrame: 0,
+          playerX: 0,
+          playerY: 0,
+          distPx: 0,
+          patrolTime: 0,
+          keys: new Set()
+        };
+
+        // Loaded images and pixel analysis cache
+        const images = {}; // key: `${skin}/${sheet}` -> HTMLImageElement
+        const bboxes = {}; // key: `${skin}/${sheet}` -> Array<Array<CellStats>> [row][col]
+        const findings = [];
+
+        function loadImage(url) {
+          return new Promise((resolve, reject) => {
+            const img = new Image();
+            img.onload = () => resolve(img);
+            img.onerror = () => reject(new Error(`No se pudo cargar ${url}`));
+            img.src = url;
+          });
+        }
+
+        function analyzeSheet(img, layout) {
+          const c = document.createElement('canvas');
+          c.width = img.naturalWidth;
+          c.height = img.naturalHeight;
+          const ctx = c.getContext('2d', { willReadFrequently: true });
+          ctx.drawImage(img, 0, 0);
+          const data = ctx.getImageData(0, 0, c.width, c.height).data;
+
+          const cw = layout.cellW;
+          const ch = layout.cellH;
+          const grid = [];
+
+          for (let r = 0; r < layout.rows; r++) {
+            const rowStats = [];
+            for (let col = 0; col < layout.cols; col++) {
+              let minX = cw;
+              let minY = ch;
+              let maxX = -1;
+              let maxY = -1;
+              let count = 0;
+
+              for (let y = 0; y < ch; y++) {
+                const gy = r * ch + y;
+                for (let x = 0; x < cw; x++) {
+                  const gx = col * cw + x;
+                  const a = data[(gy * c.width + gx) * 4 + 3];
+                  if (a > 0) {
+                    count++;
+                    if (x < minX) minX = x;
+                    if (x > maxX) maxX = x;
+                    if (y < minY) minY = y;
+                    if (y > maxY) maxY = y;
+                  }
+                }
+              }
+
+              const w = count ? maxX - minX + 1 : 0;
+              const h = count ? maxY - minY + 1 : 0;
+              const centerX = count ? (minX + maxX) / 2 : cw / 2;
+              const touchesEdge =
+                count > 0 && (minX === 0 || minY === 0 || maxX === cw - 1 || maxY === ch - 1);
+
+              rowStats.push({
+                row: r,
+                col,
+                cw,
+                ch,
+                count,
+                minX: count ? minX : 0,
+                minY: count ? minY : 0,
+                maxX: count ? maxX : 0,
+                maxY: count ? maxY : 0,
+                w,
+                h,
+                centerX,
+                touchesEdge
+              });
+            }
+            grid.push(rowStats);
+          }
+
+          return {
+            naturalWidth: img.naturalWidth,
+            naturalHeight: img.naturalHeight,
+            grid
+          };
+        }
+
+        function runAudit() {
+          findings.length = 0;
+
+          for (const skin of SKINS) {
+            for (const sheet of ['walk', 'bike', 'surf']) {
+              const key = `${skin}/${sheet}`;
+              const layout = LAYOUTS[sheet];
+              const img = images[key];
+              const info = bboxes[key];
+              if (!img || !info) {
+                findings.push({
+                  sev: 'err',
+                  skin,
+                  sheet,
+                  dir: 'down',
+                  frame: 0,
+                  issue: 'Spritesheet faltante o roto',
+                  detail: `No se cargó ${key}.png`
+                });
+                continue;
+              }
+
+              const expectedW = layout.cols * layout.cellW;
+              const expectedH = layout.rows * layout.cellH;
+              if (info.naturalWidth !== expectedW || info.naturalHeight !== expectedH) {
+                findings.push({
+                  sev: 'err',
+                  skin,
+                  sheet,
+                  dir: 'down',
+                  frame: 0,
+                  issue: 'Dimensiones incorrectas',
+                  detail: `Esperado ${expectedW}×${expectedH}px, real ${info.naturalWidth}×${info.naturalHeight}px`
+                });
+              }
+
+              // Per-cell checks
+              for (let r = 0; r < layout.rows; r++) {
+                for (let col = 0; col < layout.cols; col++) {
+                  const st = info.grid[r][col];
+                  const dir = layout.axis === 'col' ? DIRS[col] : DIRS[r];
+                  const frame = layout.axis === 'col' ? 0 : col;
+
+                  if (st.count === 0) {
+                    findings.push({
+                      sev: 'err',
+                      skin,
+                      sheet,
+                      dir,
+                      frame,
+                      issue: 'Celda vacía',
+                      detail: `row=${r} col=${col} no tiene píxeles opacos`
+                    });
+                  } else if (st.touchesEdge) {
+                    findings.push({
+                      sev: 'err',
+                      skin,
+                      sheet,
+                      dir,
+                      frame,
+                      issue: 'Sprite cortado (toca el borde)',
+                      detail: `bbox=(${st.minX},${st.minY})..(${st.maxX},${st.maxY}) en celda ${st.cw}×${st.ch}`
+                    });
+                  }
+                }
+              }
+
+              // Frame-to-frame jump inside same direction (walk & bike)
+              if (layout.axis === 'row') {
+                for (let r = 0; r < layout.rows; r++) {
+                  const dir = DIRS[r];
+                  const frames = info.grid[r];
+                  const cxs = frames.map((f) => f.centerX);
+                  const bots = frames.map((f) => f.maxY);
+                  const hs = frames.map((f) => f.h);
+
+                  const cxDiff = Math.max(...cxs) - Math.min(...cxs);
+                  if (cxDiff >= 3.5) {
+                    findings.push({
+                      sev: cxDiff >= 4.5 ? 'err' : 'warn',
+                      skin,
+                      sheet,
+                      dir,
+                      frame: frames.findIndex((f) => Math.abs(f.centerX - frames[1].centerX) >= 3),
+                      issue: 'Salto horizontal entre frames',
+                      detail: `centerX: f0=${frames[0].centerX.toFixed(1)}, f1=${frames[1].centerX.toFixed(1)}, f2=${frames[2].centerX.toFixed(1)} (Δ=${cxDiff.toFixed(1)}px)`
+                    });
+                  }
+
+                  const botDiff = Math.max(...bots) - Math.min(...bots);
+                  if (botDiff > 2) {
+                    findings.push({
+                      sev: 'warn',
+                      skin,
+                      sheet,
+                      dir,
+                      frame: 0,
+                      issue: 'Cambio de base vertical (pies) entre frames',
+                      detail: `maxY: f0=${frames[0].maxY}, f1=${frames[1].maxY}, f2=${frames[2].maxY} (Δ=${botDiff}px)`
+                    });
+                  }
+
+                  const hDiff = Math.max(...hs) - Math.min(...hs);
+                  if (hDiff > 2) {
+                    findings.push({
+                      sev: 'warn',
+                      skin,
+                      sheet,
+                      dir,
+                      frame: 0,
+                      issue: 'Cambio de altura entre frames',
+                      detail: `h: f0=${frames[0].h}, f1=${frames[1].h}, f2=${frames[2].h} (Δ=${hDiff}px)`
+                    });
+                  }
+                }
+              }
+
+              // Direction-to-direction drift (idle frames)
+              const idleCells = DIRS.map((dir) => {
+                const idx = DIR_INDEX[dir];
+                return layout.axis === 'col' ? info.grid[0][idx] : info.grid[idx][1];
+              });
+
+              const hs = idleCells.map((c) => c.h);
+              const ws = idleCells.map((c) => c.w);
+              const bots = idleCells.map((c) => c.maxY);
+              const hDiff = Math.max(...hs) - Math.min(...hs);
+              const wDiff = Math.max(...ws) - Math.min(...ws);
+              const botDiff = Math.max(...bots) - Math.min(...bots);
+
+              if (hDiff > 2) {
+                findings.push({
+                  sev: 'err',
+                  skin,
+                  sheet,
+                  dir: 'down',
+                  frame: layout.axis === 'col' ? 0 : 1,
+                  issue: 'Altura inconsistente entre direcciones',
+                  detail: DIRS.map((d, i) => `${d}=${idleCells[i].h}px`).join(' · ')
+                });
+              }
+
+              if (wDiff >= 10) {
+                findings.push({
+                  sev: 'warn',
+                  skin,
+                  sheet,
+                  dir: 'down',
+                  frame: layout.axis === 'col' ? 0 : 1,
+                  issue: 'Ancho muy distinto entre direcciones',
+                  detail: DIRS.map((d, i) => `${d}=${idleCells[i].w}px`).join(' · ')
+                });
+              }
+
+              if (botDiff > 0) {
+                findings.push({
+                  sev: 'warn',
+                  skin,
+                  sheet,
+                  dir: 'down',
+                  frame: layout.axis === 'col' ? 0 : 1,
+                  issue: 'Línea de pies distinta entre direcciones',
+                  detail: DIRS.map((d, i) => `${d}=${idleCells[i].maxY}`).join(' · ')
+                });
+              }
+
+              // Left vs Right horizontal symmetry check
+              const leftCell = idleCells[2];
+              const rightCell = idleCells[3];
+              const lrShift = Math.abs(leftCell.centerX - rightCell.centerX);
+              if (lrShift >= 3.5) {
+                findings.push({
+                  sev: 'warn',
+                  skin,
+                  sheet,
+                  dir: 'right',
+                  frame: layout.axis === 'col' ? 0 : 1,
+                  issue: 'Desplazamiento lateral Izq ↔ Der',
+                  detail: `centerX left=${leftCell.centerX.toFixed(1)}, right=${rightCell.centerX.toFixed(1)} (Δ=${lrShift.toFixed(1)}px)`
+                });
+              }
+            }
+
+            // Cross-mode baseline comparison (bottom margin inside cell)
+            const walkBotMargin = LAYOUTS.walk.cellH - 1 - bboxes[`${skin}/walk`].grid[0][1].maxY;
+            const bikeBotMargin = LAYOUTS.bike.cellH - 1 - bboxes[`${skin}/bike`].grid[0][1].maxY;
+            const surfBotMargin = LAYOUTS.surf.cellH - 1 - bboxes[`${skin}/surf`].grid[0][0].maxY;
+
+            if (Math.abs(surfBotMargin - walkBotMargin) >= 6) {
+              findings.push({
+                sev: 'warn',
+                skin,
+                sheet: 'surf',
+                dir: 'down',
+                frame: 0,
+                issue: 'Margen inferior distinto vs Walk/Bike',
+                detail: `margen inf: walk=${walkBotMargin}px, bike=${bikeBotMargin}px, surf=${surfBotMargin}px`
+              });
+            }
+          }
+
+          renderAuditTable();
+        }
+
+        function renderAuditTable() {
+          const errs = findings.filter((f) => f.sev === 'err').length;
+          const warns = findings.filter((f) => f.sev === 'warn').length;
+
+          const headerStatus = document.getElementById('header-status');
+          if (errs > 0) {
+            headerStatus.className = 'badge badge-err';
+            headerStatus.textContent = `${errs} errores · ${warns} avisos`;
+          } else if (warns > 0) {
+            headerStatus.className = 'badge badge-warn';
+            headerStatus.textContent = `0 errores · ${warns} avisos`;
+          } else {
+            headerStatus.className = 'badge badge-ok';
+            headerStatus.textContent = 'Todo limpio';
+          }
+
+          const summary = document.getElementById('audit-summary');
+          summary.innerHTML = `
+            <span class="badge badge-err">${errs} errores</span>
+            <span class="badge badge-warn">${warns} avisos</span>
+            <span class="note">Total analizado: ${SKINS.length} skins × 3 sheets = ${SKINS.length * 3} archivos PNG</span>
+          `;
+
+          const tbody = document.getElementById('audit-tbody');
+          tbody.innerHTML = '';
+
+          if (findings.length === 0) {
+            const tr = document.createElement('tr');
+            tr.innerHTML = `<td colspan="6" style="color: #86efac;">Sin problemas detectados.</td>`;
+            tbody.appendChild(tr);
+            return;
+          }
+
+          // Errors first, then warnings
+          const sorted = [...findings].sort((a, b) => {
+            if (a.sev === b.sev) return 0;
+            return a.sev === 'err' ? -1 : 1;
+          });
+
+          for (const f of sorted) {
+            const tr = document.createElement('tr');
+            tr.className = 'finding-row';
+            const badgeClass = f.sev === 'err' ? 'badge-err' : 'badge-warn';
+            const badgeText = f.sev === 'err' ? 'ERROR' : 'AVISO';
+            tr.innerHTML = `
+              <td><span class="badge ${badgeClass}">${badgeText}</span></td>
+              <td class="mono">${f.skin}</td>
+              <td class="mono">${f.sheet}</td>
+              <td class="mono">${f.dir} · f${f.frame}</td>
+              <td>${f.issue}</td>
+              <td class="mono" style="color: var(--muted)">${f.detail}</td>
+            `;
+            tr.addEventListener('click', () => {
+              state.skin = f.skin;
+              state.mode = f.sheet === 'surf' ? 'surf' : f.sheet;
+              state.dir = f.dir;
+              state.patrol = 'none';
+              if (f.sheet !== 'surf') {
+                state.freezeFrame = true;
+                state.manualFrame = f.frame;
+              } else {
+                state.freezeFrame = false;
+              }
+              syncControlsToState();
+              renderRawSheets();
+              renderMatrix();
+              document
+                .getElementById('stage-wrap')
+                .scrollIntoView({ behavior: 'smooth', block: 'center' });
+            });
+            tbody.appendChild(tr);
+          }
+        }
+
+        function drawBackground(ctx, w, h, kind, ox = 0, oy = 0) {
+          if (kind === 'checker') {
+            const s = 16;
+            ctx.fillStyle = '#1e293b';
+            ctx.fillRect(0, 0, w, h);
+            ctx.fillStyle = '#2b3a4f';
+            const sx = ((ox % (s * 2)) + s * 2) % (s * 2);
+            const sy = ((oy % (s * 2)) + s * 2) % (s * 2);
+            for (let y = -s * 2; y < h + s * 2; y += s) {
+              for (let x = -s * 2; x < w + s * 2; x += s) {
+                const ix = Math.floor((x + s * 2) / s);
+                const iy = Math.floor((y + s * 2) / s);
+                if ((ix + iy) % 2 === 0) {
+                  ctx.fillRect(x + sx - s * 2, y + sy - s * 2, s, s);
+                }
+              }
+            }
+          } else if (kind === 'grass') {
+            ctx.fillStyle = '#4f9e4d';
+            ctx.fillRect(0, 0, w, h);
+            ctx.fillStyle = '#3f843d';
+            const s = 32;
+            const sx = ((ox % s) + s) % s;
+            const sy = ((oy % s) + s) % s;
+            for (let y = -s; y < h + s; y += s) {
+              for (let x = -s; x < w + s; x += s) {
+                ctx.fillRect(x + sx + 6, y + sy + 8, 4, 4);
+                ctx.fillRect(x + sx + 20, y + sy + 22, 4, 4);
+              }
+            }
+          } else if (kind === 'road') {
+            ctx.fillStyle = '#d6c193';
+            ctx.fillRect(0, 0, w, h);
+            ctx.strokeStyle = 'rgba(130, 105, 65, 0.25)';
+            const s = 32;
+            const sx = ((ox % s) + s) % s;
+            const sy = ((oy % s) + s) % s;
+            for (let x = -s; x < w + s; x += s) {
+              ctx.beginPath();
+              ctx.moveTo(x + sx, 0);
+              ctx.lineTo(x + sx, h);
+              ctx.stroke();
+            }
+            for (let y = -s; y < h + s; y += s) {
+              ctx.beginPath();
+              ctx.moveTo(0, y + sy);
+              ctx.lineTo(w, y + sy);
+              ctx.stroke();
+            }
+          } else if (kind === 'water') {
+            ctx.fillStyle = '#2563eb';
+            ctx.fillRect(0, 0, w, h);
+            ctx.fillStyle = '#3b82f6';
+            const s = 32;
+            const sx = ((ox % s) + s) % s;
+            const sy = ((oy % s) + s) % s;
+            for (let y = -s; y < h + s; y += s) {
+              for (let x = -s; x < w + s; x += s) {
+                ctx.fillRect(x + sx + 4, y + sy + 10, 12, 3);
+                ctx.fillRect(x + sx + 18, y + sy + 24, 10, 3);
+              }
+            }
+          } else if (kind === 'sky') {
+            const grad = ctx.createLinearGradient(0, 0, 0, h);
+            grad.addColorStop(0, '#0284c7');
+            grad.addColorStop(1, '#7dd3fc');
+            ctx.fillStyle = grad;
+            ctx.fillRect(0, 0, w, h);
+          } else {
+            ctx.fillStyle = '#0b1120';
+            ctx.fillRect(0, 0, w, h);
+          }
+        }
+
+        function getActiveFrameIndex(mode) {
+          if (state.freezeFrame && mode !== 'surf' && mode !== 'fly') {
+            return state.manualFrame;
+          }
+          if (!state.isMoving) {
+            return IDLE_FRAME[mode];
+          }
+          const cycle = CYCLES[mode];
+          const stride = STRIDE_PX[mode];
+          const idx = Math.floor(Math.max(0, state.distPx) / stride) % cycle.length;
+          return cycle[idx];
+        }
+
+        function getFrameCell(skin, mode, dir, frameIdx) {
+          const layout = LAYOUTS[mode];
+          const dirIdx = DIR_INDEX[dir];
+          const col = layout.axis === 'col' ? dirIdx : Math.min(frameIdx, layout.cols - 1);
+          const row = layout.axis === 'row' ? dirIdx : 0;
+          const img = images[`${skin}/${layout.sheet}`];
+          const stats = bboxes[`${skin}/${layout.sheet}`]?.grid[row]?.[col] ?? null;
+          return { layout, col, row, img, stats };
+        }
+
+        function drawSpriteWithOverlays(ctx, cx, bottomY, scale, skin, mode, dir, frameIdx) {
+          const { layout, col, row, img, stats } = getFrameCell(skin, mode, dir, frameIdx);
+          if (!img) return null;
+
+          const extraScale = mode === 'fly' && state.legacyFly ? 1.18 : 1;
+          const extraOffsetY = mode === 'fly' && state.legacyFly ? -10 * scale : 0;
+          const drawScale = scale * extraScale;
+          const drawW = layout.cellW * drawScale;
+          const drawH = layout.cellH * drawScale;
+          const drawX = Math.round(cx - drawW / 2);
+          const drawY = Math.round(bottomY - drawH + extraOffsetY);
+
+          ctx.imageSmoothingEnabled = false;
+          ctx.drawImage(
+            img,
+            col * layout.cellW,
+            row * layout.cellH,
+            layout.cellW,
+            layout.cellH,
+            drawX,
+            drawY,
+            drawW,
+            drawH
+          );
+
+          if (state.showGrid) {
+            ctx.strokeStyle = 'rgba(250, 204, 21, 0.7)';
+            ctx.lineWidth = 1;
+            ctx.strokeRect(drawX + 0.5, drawY + 0.5, drawW - 1, drawH - 1);
+
+            // Center vertical line
+            ctx.strokeStyle = 'rgba(250, 204, 21, 0.45)';
+            ctx.beginPath();
+            ctx.moveTo(Math.round(cx) + 0.5, drawY);
+            ctx.lineTo(Math.round(cx) + 0.5, bottomY + 6);
+            ctx.stroke();
+
+            // Foot baseline
+            ctx.strokeStyle = 'rgba(56, 189, 248, 0.7)';
+            ctx.beginPath();
+            ctx.moveTo(drawX - 8, Math.round(bottomY) + 0.5);
+            ctx.lineTo(drawX + drawW + 8, Math.round(bottomY) + 0.5);
+            ctx.stroke();
+          }
+
+          if (state.showBBox && stats && stats.count > 0) {
+            ctx.strokeStyle = stats.touchesEdge ? '#ef4444' : '#22c55e';
+            ctx.lineWidth = 1.5;
+            ctx.strokeRect(
+              drawX + stats.minX * drawScale + 0.5,
+              drawY + stats.minY * drawScale + 0.5,
+              stats.w * drawScale - 1,
+              stats.h * drawScale - 1
+            );
+          }
+
+          return { layout, col, row, stats };
+        }
+
+        // Build Direction & Mode comparison boxes once
+        const dirCanvases = {};
+        const dirMetrics = {};
+        const modeCanvases = {};
+        const modeMetrics = {};
+
+        function initCompareGrids() {
+          const dirGrid = document.getElementById('dir-compare-grid');
+          dirGrid.innerHTML = '';
+          for (const dir of DIRS) {
+            const box = document.createElement('div');
+            box.className = 'compare-box';
+            box.innerHTML = `<div class="label">${dir.toUpperCase()}</div>`;
+            const c = document.createElement('canvas');
+            c.width = 148;
+            c.height = 148;
+            box.appendChild(c);
+            const m = document.createElement('div');
+            m.className = 'metrics';
+            box.appendChild(m);
+            dirGrid.appendChild(box);
+            dirCanvases[dir] = c;
+            dirMetrics[dir] = m;
+          }
+
+          const modeGrid = document.getElementById('mode-compare-grid');
+          modeGrid.innerHTML = '';
+          for (const mode of MODES) {
+            const box = document.createElement('div');
+            box.className = 'compare-box';
+            box.innerHTML = `<div class="label">${mode.toUpperCase()}</div>`;
+            const c = document.createElement('canvas');
+            c.width = 148;
+            c.height = 148;
+            box.appendChild(c);
+            const m = document.createElement('div');
+            m.className = 'metrics';
+            box.appendChild(m);
+            modeGrid.appendChild(box);
+            modeCanvases[mode] = c;
+            modeMetrics[mode] = m;
+          }
+        }
+
+        function renderRawSheets() {
+          document.getElementById('sheets-skin-label').textContent = state.skin;
+          const grid = document.getElementById('sheets-grid');
+          grid.innerHTML = '';
+
+          for (const sheet of ['walk', 'bike', 'surf']) {
+            const layout = LAYOUTS[sheet];
+            const img = images[`${state.skin}/${sheet}`];
+            const info = bboxes[`${state.skin}/${sheet}`];
+            if (!img || !info) continue;
+
+            const box = document.createElement('div');
+            box.className = 'sheet-box';
+            box.innerHTML = `
+              <h3>
+                <span class="mono">${sheet}.png</span>
+                <span class="note">${info.naturalWidth}×${info.naturalHeight} (${layout.cols}×${layout.rows}, celda ${layout.cellW}×${layout.cellH})</span>
+              </h3>
+            `;
+
+            const wrap = document.createElement('div');
+            wrap.className = 'sheet-canvas-wrap';
+            const scale = sheet === 'surf' ? 2 : 2;
+            const c = document.createElement('canvas');
+            c.width = info.naturalWidth * scale;
+            c.height = info.naturalHeight * scale;
+            const ctx = c.getContext('2d');
+            ctx.imageSmoothingEnabled = false;
+            ctx.drawImage(img, 0, 0, c.width, c.height);
+
+            // Grid + per-cell bounding boxes
+            for (let r = 0; r < layout.rows; r++) {
+              for (let col = 0; col < layout.cols; col++) {
+                const st = info.grid[r][col];
+                const x = col * layout.cellW * scale;
+                const y = r * layout.cellH * scale;
+                const w = layout.cellW * scale;
+                const h = layout.cellH * scale;
+
+                ctx.strokeStyle = 'rgba(255,255,255,0.28)';
+                ctx.lineWidth = 1;
+                ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
+
+                // Cell vertical center
+                ctx.strokeStyle = 'rgba(250, 204, 21, 0.35)';
+                ctx.beginPath();
+                ctx.moveTo(x + w / 2 + 0.5, y);
+                ctx.lineTo(x + w / 2 + 0.5, y + h);
+                ctx.stroke();
+
+                if (st.count > 0) {
+                  ctx.strokeStyle = st.touchesEdge ? '#ef4444' : '#22c55e';
+                  ctx.lineWidth = 1.5;
+                  ctx.strokeRect(
+                    x + st.minX * scale + 0.5,
+                    y + st.minY * scale + 0.5,
+                    st.w * scale - 1,
+                    st.h * scale - 1
+                  );
+                }
+
+                // Highlight active cell
+                const curDirIdx = DIR_INDEX[state.dir];
+                const isActiveSheet = LAYOUTS[state.mode].sheet === sheet;
+                const activeRow = layout.axis === 'row' ? curDirIdx : 0;
+                const activeCol =
+                  layout.axis === 'col' ? curDirIdx : getActiveFrameIndex(state.mode);
+                if (isActiveSheet && r === activeRow && col === activeCol) {
+                  ctx.strokeStyle = '#38bdf8';
+                  ctx.lineWidth = 2;
+                  ctx.strokeRect(x + 1, y + 1, w - 2, h - 2);
+                }
+              }
+            }
+
+            wrap.appendChild(c);
+            box.appendChild(wrap);
+            grid.appendChild(box);
+          }
+        }
+
+        const matrixCanvases = {};
+        function renderMatrix() {
+          const grid = document.getElementById('matrix-grid');
+          grid.innerHTML = '';
+          for (const skin of SKINS) {
+            const card = document.createElement('div');
+            card.className = 'matrix-card' + (skin === state.skin ? ' selected' : '');
+            card.innerHTML = `<div class="title"><span>${SKIN_LABELS[skin]}</span><span class="mono note">${skin}</span></div>`;
+            const row = document.createElement('div');
+            row.className = 'matrix-canvases';
+            matrixCanvases[skin] = {};
+            for (const dir of DIRS) {
+              const c = document.createElement('canvas');
+              c.width = 68;
+              c.height = 68;
+              row.appendChild(c);
+              matrixCanvases[skin][dir] = c;
+            }
+            card.appendChild(row);
+            card.addEventListener('click', () => {
+              state.skin = skin;
+              syncControlsToState();
+              renderRawSheets();
+              renderMatrix();
+            });
+            grid.appendChild(card);
+          }
+        }
+
+        function syncControlsToState() {
+          document.getElementById('skin-select').value = state.skin;
+          document.getElementById('zoom-select').value = String(state.zoom);
+          document.getElementById('bg-select').value = state.bg;
+          document.getElementById('chk-moving').checked = state.isMoving;
+          document.getElementById('chk-grid').checked = state.showGrid;
+          document.getElementById('chk-bbox').checked = state.showBBox;
+          document.getElementById('chk-kanto-fly').checked = state.legacyFly;
+          document.getElementById('chk-freeze-frame').checked = state.freezeFrame;
+          document.getElementById('frame-select').value = String(state.manualFrame);
+
+          document.querySelectorAll('#mode-buttons button').forEach((b) => {
+            b.classList.toggle('active', b.dataset.mode === state.mode);
+          });
+          document.querySelectorAll('#dir-buttons button').forEach((b) => {
+            b.classList.toggle('active', b.dataset.dir === state.dir);
+          });
+          document.querySelectorAll('#patrol-buttons button').forEach((b) => {
+            b.classList.toggle('active', b.dataset.patrol === state.patrol);
+          });
+
+          const pill = document.getElementById('stage-mode-pill');
+          pill.textContent = `${state.mode.toUpperCase()} · ${state.dir.toUpperCase()}`;
+        }
+
+        function resizeStage() {
+          const wrap = document.getElementById('stage-wrap');
+          const c = document.getElementById('stage-canvas');
+          const rect = wrap.getBoundingClientRect();
+          c.width = Math.max(300, Math.floor(rect.width));
+          c.height = Math.max(300, Math.floor(rect.height));
+        }
+
+        function updateSimulation(dt) {
+          let vx = 0;
+          let vy = 0;
+          const speed = SPEED_PX_SEC[state.mode];
+
+          if (state.patrol !== 'none') {
+            state.patrolTime += dt;
+            state.isMoving = true;
+
+            if (state.patrol === 'square') {
+              const phase = Math.floor(state.patrolTime / 1.4) % 4;
+              const dirs = ['right', 'down', 'left', 'up'];
+              state.dir = dirs[phase];
+            } else if (state.patrol === 'lr') {
+              state.dir = Math.floor(state.patrolTime / 1.4) % 2 === 0 ? 'right' : 'left';
+            } else if (state.patrol === 'ud') {
+              state.dir = Math.floor(state.patrolTime / 1.4) % 2 === 0 ? 'down' : 'up';
+            } else if (state.patrol === 'showcase') {
+              const totalPhase = Math.floor(state.patrolTime / 0.9);
+              const modeIdx = Math.floor(totalPhase / 4) % MODES.length;
+              const dirIdx = totalPhase % 4;
+              const newMode = MODES[modeIdx];
+              const newDir = DIRS[dirIdx];
+              if (newMode !== state.mode || newDir !== state.dir) {
+                state.mode = newMode;
+                state.dir = newDir;
+                syncControlsToState();
+              }
+            }
+
+            if (state.dir === 'right') vx = speed;
+            if (state.dir === 'left') vx = -speed;
+            if (state.dir === 'down') vy = speed;
+            if (state.dir === 'up') vy = -speed;
+          } else {
+            if (state.keys.has('ArrowLeft') || state.keys.has('KeyA')) vx -= 1;
+            if (state.keys.has('ArrowRight') || state.keys.has('KeyD')) vx += 1;
+            if (state.keys.has('ArrowUp') || state.keys.has('KeyW')) vy -= 1;
+            if (state.keys.has('ArrowDown') || state.keys.has('KeyS')) vy += 1;
+
+            if (vx !== 0 || vy !== 0) {
+              const len = Math.hypot(vx, vy);
+              vx = (vx / len) * speed;
+              vy = (vy / len) * speed;
+              if (Math.abs(vx) >= Math.abs(vy)) {
+                state.dir = vx > 0 ? 'right' : 'left';
+              } else {
+                state.dir = vy > 0 ? 'down' : 'up';
+              }
+              state.isMoving = true;
+              syncControlsToState();
+            }
+          }
+
+          if (state.isMoving) {
+            const stepDist = (vx !== 0 || vy !== 0 ? Math.hypot(vx, vy) : speed) * dt;
+            state.distPx += stepDist;
+            state.playerX += vx * dt;
+            state.playerY += vy * dt;
+          }
+        }
+
+        function renderFrame() {
+          const frameIdx = getActiveFrameIndex(state.mode);
+
+          // 1. Main Stage
+          const stage = document.getElementById('stage-canvas');
+          const sctx = stage.getContext('2d');
+          drawBackground(
+            sctx,
+            stage.width,
+            stage.height,
+            state.bg,
+            -state.playerX * (state.zoom / 2),
+            -state.playerY * (state.zoom / 2)
+          );
+
+          const cx = stage.width / 2;
+          const bottomY = Math.round(stage.height / 2 + 24 * state.zoom);
+
+          // Reference 32x32 tile box under character
+          if (state.showGrid) {
+            const tw = 32 * state.zoom;
+            const th = 32 * state.zoom;
+            sctx.strokeStyle = 'rgba(255, 255, 255, 0.35)';
+            sctx.setLineDash([4, 4]);
+            sctx.strokeRect(cx - tw / 2, bottomY - th, tw, th);
+            sctx.setLineDash([]);
+          }
+
+          const res = drawSpriteWithOverlays(
+            sctx,
+            cx,
+            bottomY,
+            state.zoom,
+            state.skin,
+            state.mode,
+            state.dir,
+            frameIdx
+          );
+
+          if (res && res.stats) {
+            document.getElementById('hud-sheet').textContent = `${res.layout.sheet}.png`;
+            document.getElementById('hud-cell').textContent =
+              `c${res.col}, r${res.row} (${res.layout.cellW}×${res.layout.cellH})`;
+            document.getElementById('hud-frame').textContent = String(frameIdx);
+            document.getElementById('hud-bbox').textContent =
+              `${res.stats.w}×${res.stats.h} (${res.stats.minX},${res.stats.minY})..(${res.stats.maxX},${res.stats.maxY})`;
+            document.getElementById('hud-cx').textContent =
+              `${res.stats.centerX.toFixed(1)} / ${res.layout.cellW / 2}`;
+            document.getElementById('hud-bot').textContent =
+              `${res.stats.maxY} / ${res.layout.cellH - 1}`;
+            document.getElementById('hud-dist').textContent = `${Math.round(state.distPx)}px`;
+          }
+
+          // 2. Direction Comparator
+          const downRef = getFrameCell(state.skin, state.mode, 'down', frameIdx).stats;
+          for (const dir of DIRS) {
+            const c = dirCanvases[dir];
+            const ctx = c.getContext('2d');
+            drawBackground(ctx, c.width, c.height, state.bg);
+            const r = drawSpriteWithOverlays(
+              ctx,
+              c.width / 2,
+              c.height - 16,
+              2,
+              state.skin,
+              state.mode,
+              dir,
+              frameIdx
+            );
+            if (r?.stats && downRef) {
+              const dw = r.stats.w - downRef.w;
+              const dh = r.stats.h - downRef.h;
+              const db = r.stats.maxY - downRef.maxY;
+              dirMetrics[dir].innerHTML =
+                `${r.stats.w}×${r.stats.h} (Δ ${dw >= 0 ? '+' : ''}${dw}, ${dh >= 0 ? '+' : ''}${dh})<br>cx:${r.stats.centerX.toFixed(1)} bot:${r.stats.maxY} (Δ${db >= 0 ? '+' : ''}${db})`;
+            }
+          }
+
+          // 3. Mode Comparator
+          for (const mode of MODES) {
+            const c = modeCanvases[mode];
+            const ctx = c.getContext('2d');
+            drawBackground(ctx, c.width, c.height, state.bg);
+            const mf = getActiveFrameIndex(mode);
+            const r = drawSpriteWithOverlays(
+              ctx,
+              c.width / 2,
+              c.height - 16,
+              2,
+              state.skin,
+              mode,
+              state.dir,
+              mf
+            );
+            if (r?.stats) {
+              const marginBot = r.layout.cellH - 1 - r.stats.maxY;
+              modeMetrics[mode].innerHTML =
+                `${r.layout.cellW}×${r.layout.cellH} cell · ${r.stats.w}×${r.stats.h}<br>bot:${r.stats.maxY} (margen ${marginBot}px)`;
+            }
+          }
+
+          // 4. All 8 Skins Matrix
+          for (const skin of SKINS) {
+            for (const dir of DIRS) {
+              const c = matrixCanvases[skin]?.[dir];
+              if (!c) continue;
+              const ctx = c.getContext('2d');
+              ctx.clearRect(0, 0, c.width, c.height);
+              ctx.fillStyle = '#0f172a';
+              ctx.fillRect(0, 0, c.width, c.height);
+              drawSpriteWithOverlays(
+                ctx,
+                c.width / 2,
+                c.height - 2,
+                1,
+                skin,
+                state.mode,
+                dir,
+                frameIdx
+              );
+            }
+          }
+        }
+
+        let lastTime = performance.now();
+        function loop(now) {
+          const dt = Math.min(0.05, (now - lastTime) / 1000);
+          lastTime = now;
+          updateSimulation(dt);
+          renderFrame();
+          requestAnimationFrame(loop);
+        }
+
+        async function boot() {
+          const skinSel = document.getElementById('skin-select');
+          for (const skin of SKINS) {
+            const opt = document.createElement('option');
+            opt.value = skin;
+            opt.textContent = `${SKIN_LABELS[skin]} (${skin})`;
+            skinSel.appendChild(opt);
+          }
+
+          skinSel.addEventListener('change', (e) => {
+            state.skin = e.target.value;
+            renderRawSheets();
+            renderMatrix();
+          });
+
+          document.querySelectorAll('#mode-buttons button').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              state.mode = btn.dataset.mode;
+              syncControlsToState();
+              renderRawSheets();
+            });
+          });
+
+          document.querySelectorAll('#dir-buttons button').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              state.dir = btn.dataset.dir;
+              syncControlsToState();
+              renderRawSheets();
+            });
+          });
+
+          document.querySelectorAll('#patrol-buttons button').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              state.patrol = btn.dataset.patrol;
+              state.patrolTime = 0;
+              syncControlsToState();
+            });
+          });
+
+          document.getElementById('zoom-select').addEventListener('change', (e) => {
+            state.zoom = Number(e.target.value);
+          });
+          document.getElementById('bg-select').addEventListener('change', (e) => {
+            state.bg = e.target.value;
+          });
+          document.getElementById('chk-moving').addEventListener('change', (e) => {
+            state.isMoving = e.target.checked;
+          });
+          document.getElementById('chk-grid').addEventListener('change', (e) => {
+            state.showGrid = e.target.checked;
+          });
+          document.getElementById('chk-bbox').addEventListener('change', (e) => {
+            state.showBBox = e.target.checked;
+          });
+          document.getElementById('chk-kanto-fly').addEventListener('change', (e) => {
+            state.legacyFly = e.target.checked;
+          });
+          document.getElementById('chk-freeze-frame').addEventListener('change', (e) => {
+            state.freezeFrame = e.target.checked;
+            renderRawSheets();
+          });
+          document.getElementById('frame-select').addEventListener('change', (e) => {
+            state.manualFrame = Number(e.target.value);
+            state.freezeFrame = true;
+            syncControlsToState();
+            renderRawSheets();
+          });
+          document.getElementById('btn-run-audit').addEventListener('click', runAudit);
+
+          window.addEventListener('keydown', (e) => {
+            if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) {
+              if (document.activeElement?.tagName !== 'SELECT') {
+                e.preventDefault();
+              }
+            }
+            if (
+              [
+                'ArrowUp',
+                'ArrowDown',
+                'ArrowLeft',
+                'ArrowRight',
+                'KeyW',
+                'KeyA',
+                'KeyS',
+                'KeyD'
+              ].includes(e.code)
+            ) {
+              state.patrol = 'none';
+              state.keys.add(e.code);
+            }
+          });
+
+          window.addEventListener('keyup', (e) => {
+            state.keys.delete(e.code);
+          });
+
+          window.addEventListener('resize', resizeStage);
+          initCompareGrids();
+          resizeStage();
+          syncControlsToState();
+
+          const loadTasks = [];
+          const loadErrors = [];
+          for (const skin of SKINS) {
+            for (const sheet of ['walk', 'bike', 'surf']) {
+              const key = `${skin}/${sheet}`;
+              const url = `${BASE_URL}/${skin}/${sheet}.png`;
+              loadTasks.push(
+                loadImage(url)
+                  .then((img) => {
+                    images[key] = img;
+                    bboxes[key] = analyzeSheet(img, LAYOUTS[sheet]);
+                  })
+                  .catch((err) => {
+                    loadErrors.push(err.message);
+                  })
+              );
+            }
+          }
+
+          await Promise.all(loadTasks);
+
+          if (loadErrors.length > 0) {
+            const banner = document.getElementById('error-banner');
+            banner.style.display = 'block';
+            banner.textContent = `Errores al cargar sprites (${loadErrors.length}): ${loadErrors.slice(0, 4).join(' | ')}. Abrí este HTML desde Vite (http://localhost:5173/test_aventura/trainer-sprite-simulator.html) si tu navegador bloquea getImageData() en file://.`;
+          }
+
+          runAudit();
+          renderRawSheets();
+          renderMatrix();
+          requestAnimationFrame(loop);
+        }
+
+        boot();
+      })();
+    </script>
+  </body>
+</html>

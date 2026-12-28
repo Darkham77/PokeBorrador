@@ -125,6 +125,69 @@ export function isDisputePhase(
   return day >= ISO_DAY_MONDAY && day <= ISO_DAY_FRIDAY;
 }
 
+const WAR_PHASES = ['dispute', 'dominance'] as const;
+export type WarPhase = (typeof WAR_PHASES)[number];
+
+export interface WarPhaseTransition {
+  readonly currentPhase: WarPhase;
+  readonly nextPhase: WarPhase;
+  readonly targetEpochMs: number;
+  readonly remainingMs: number;
+}
+
+const ISO_DAY_SATURDAY = 6;
+const ISO_NEXT_MONDAY = 8;
+
+/**
+ * Computes the next GMT-3 phase transition (Saturday 00:00 -> dominance, Monday 00:00 -> dispute).
+ */
+export function getNextPhaseTransition(
+  date: Temporal.ZonedDateTime | Temporal.Instant = getServerInstant()
+): WarPhaseTransition {
+  const zdt = normalizeZonedDateTime(date);
+  const inDispute = zdt.dayOfWeek >= ISO_DAY_MONDAY && zdt.dayOfWeek <= ISO_DAY_FRIDAY;
+  const daysUntil = inDispute ? ISO_DAY_SATURDAY - zdt.dayOfWeek : ISO_NEXT_MONDAY - zdt.dayOfWeek;
+
+  const targetZdt = zdt
+    .toPlainDate()
+    .add({ days: daysUntil })
+    .toZonedDateTime({
+      timeZone: zdt.timeZoneId,
+      plainTime: Temporal.PlainTime.from('00:00:00')
+    });
+
+  const targetEpochMs = targetZdt.epochMilliseconds;
+  const remainingMs = Math.max(0, targetEpochMs - zdt.epochMilliseconds);
+
+  return {
+    currentPhase: inDispute ? 'dispute' : 'dominance',
+    nextPhase: inDispute ? 'dominance' : 'dispute',
+    targetEpochMs,
+    remainingMs
+  };
+}
+
+/**
+ * Formats a countdown duration in milliseconds as `Xd HH:MM:SS` (or `HH:MM:SS` when < 1 day).
+ */
+export function formatPhaseCountdown(remainingMs: number): string {
+  const totalSeconds = Math.max(0, Math.floor(remainingMs / 1000));
+  const secondsPerMinute = 60;
+  const secondsPerHour = 3600;
+  const secondsPerDay = 86400;
+
+  const days = Math.floor(totalSeconds / secondsPerDay);
+  const hours = Math.floor((totalSeconds % secondsPerDay) / secondsPerHour);
+  const minutes = Math.floor((totalSeconds % secondsPerHour) / secondsPerMinute);
+  const seconds = totalSeconds % secondsPerMinute;
+
+  const hh = String(hours).padStart(2, '0');
+  const mm = String(minutes).padStart(2, '0');
+  const ss = String(seconds).padStart(2, '0');
+
+  return days > 0 ? `${days}d ${hh}:${mm}:${ss}` : `${hh}:${mm}:${ss}`;
+}
+
 export interface WarEventClassificationInput {
   readonly isTrainer: boolean;
   readonly isCapture: boolean;

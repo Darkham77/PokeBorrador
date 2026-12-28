@@ -6,5 +6,5 @@
  * Decouples client version checks from the heavy migrations SQL data chunk.
  */
 
-export const CLIENT_DB_VERSION = 20261227140000;
-export const LATEST_MIGRATION_ID = '20261227140000_economy_balance_and_day7_choices';
+export const CLIENT_DB_VERSION = 20261228171000;
+export const LATEST_MIGRATION_ID = '20261228171000_faction_change_monthly_cooldown';

@@ -6,9 +6,14 @@
  */
 
 import type { MapRouteId } from '@/data/world/map-assets';
-import { GUARDIAN_EXCLUDED_MAP_IDS } from '@/logic/war/guardianEngine';
 import type { MapLocation } from '@/types/pokemon/encounters';
 import { FISHING_ROD_TIERS } from '@/types/world/adventure';
+
+const TERRITORY_EXCLUDED_MAP_IDS: ReadonlySet<MapRouteId> = new Set<MapRouteId>([
+  'safari_zone',
+  'indigo_plateau',
+  'stadium'
+]);
 
 function hasWildPoolEntries(pool: MapLocation['wild']): boolean {
   if (!pool) return false;
@@ -25,9 +30,9 @@ function hasAnyEncounterSpawns(loc: MapLocation): boolean {
 }
 
 export function isTerritoryEligibleMap(loc: MapLocation): boolean {
-  if (loc.visibleInWorldMap === false) return false;
   if (loc.isLeagueHub) return false;
-  if (GUARDIAN_EXCLUDED_MAP_IDS.has(loc.id)) return false;
+  if (loc.isUrban && loc.visibleInWorldMap === false) return false;
+  if (TERRITORY_EXCLUDED_MAP_IDS.has(loc.id)) return false;
   return hasAnyEncounterSpawns(loc);
 }
 

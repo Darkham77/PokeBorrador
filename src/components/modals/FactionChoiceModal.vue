@@ -8,6 +8,8 @@ import { ref } from 'vue';
 import BaseModal from '@/components/common/BaseModal.vue';
 import PVIcon from '@/components/common/PVIcon.vue';
 import { getAssetUrl, ASSET_TYPES } from '@/logic/services/assetService';
+import { formatCurrency } from '@/logic/utils/formatters';
+import { FACTION_CHANGE_COST } from '@/logic/war/warEngine';
 import { useWarStore } from '@/stores/war';
 import type { FactionId } from '@/types/system/game';
 
@@ -63,8 +65,13 @@ const getAssetUrlLocal = getAssetUrl;
       <div class="faction-intro">
         <p class="intro-text">Tu bando determina con quién disputas el control de Kanto.</p>
         <p class="cost-text">
-          Cambiar cuesta <span class="coin"><PVIcon name="money" :size="16" /> 25.000</span> y
-          resetea tus puntos actuales.
+          Cambiar cuesta
+          <span class="coin"
+            ><PVIcon name="money" :size="16" /> {{ formatCurrency(FACTION_CHANGE_COST) }}</span
+          >, resetea tus puntos actuales y devuelve tus defensores.
+        </p>
+        <p class="cooldown-text">
+          Una vez realizado el cambio, no podrás volver a cambiar de facción por el resto del mes.
         </p>
       </div>
 
@@ -144,6 +151,13 @@ const getAssetUrlLocal = getAssetUrl;
     .coin {
       color: var(--yellow, $coin-gold);
     }
+  }
+
+  .cooldown-text {
+    color: var(--gray);
+    font-size: var(--font-11);
+    line-height: 1.4;
+    margin-top: 8px;
   }
 }
 

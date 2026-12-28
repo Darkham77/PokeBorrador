@@ -6,7 +6,7 @@
  * Compiled once from `OFFICIAL_KANTO_METADATA` parcel boxes with strict precedence:
  *   1. Gatehouses & Settlements (`ZONE_CODE_SAFE = 255`) — never trigger wild encounters.
  *   2. Routes (`1..25`) — exact FireRed route number owning the tile.
- *   3. Unassigned (`ZONE_CODE_UNASSIGNED = 0`) — fallback to travel leg heuristic.
+ *   3. Unassigned (`ZONE_CODE_UNASSIGNED = 0`) — encounter-free gap (no wild battles).
  */
 
 import {

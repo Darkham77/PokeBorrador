@@ -140,14 +140,14 @@ export function resolveKantoNodeMarker(
   ctx: KantoNodeMarkerResolverContext
 ): KantoNodeMarkerInfo | null {
   const routeId = resolveCroquisNodeToMapRouteId(rawNodeId);
-  if (!routeId || !ctx.validMapIdSet.has(routeId)) return null;
+  if (!routeId) return null;
+  const isTerritoryEligible = ctx.territoryEligibleMapIdSet?.has(routeId) ?? false;
+  const isValidWorldMap = ctx.validMapIdSet.has(routeId);
+  if (!isValidWorldMap && !isTerritoryEligible) return null;
 
-  const guardianData = getGuardianData(
-    routeId,
-    ctx.allMapIds,
-    ctx.date,
-    ctx.activeGuardian ?? null
-  );
+  const guardianData = isValidWorldMap
+    ? getGuardianData(routeId, ctx.allMapIds, ctx.date, ctx.activeGuardian ?? null)
+    : null;
   const dominanceInfo = ctx.mapWinners[routeId];
   const winner = dominanceInfo?.winner ?? null;
   const classRoute = resolveActiveClassRoute(routeId, ctx.playerClass, ctx.classData, ctx.nowMs);

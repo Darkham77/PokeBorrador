@@ -1,3 +1,4 @@
+import { kantoBattleContext, requestStopKantoHunt } from '@/logic/adventure/croquisDebugBridge';
 import { gameBus } from '@/logic/events/gameBus';
 import { isPokemonLocked } from '@/logic/pokemon/pokemonUtils';
 const ESCAPE_ANIMATION_FALLBACK_DELAY_MS = 800;
@@ -174,53 +175,82 @@ export async function executeFlee(ctx: BattleContext): Promise<void> {
     return;
   }
 
+  const runFleeAttempt = async (stopHuntAfterFlee: boolean): Promise<void> => {
+    ctx.isProcessing.value = true;
+    const currentActive = ctx.activeBattle.value;
+    if (!currentActive) {
+      ctx.isProcessing.value = false;
+      return;
+    }
+
+    const isPreCombat = ctx.fsm.currentState.value !== ctx.BATTLE_STATES.ACTIVE_BATTLE;
+    if (isPreCombat) {
+      if (stopHuntAfterFlee) {
+        requestStopKantoHunt();
+      }
+      await handlePreCombatFlee(ctx, currentActive);
+      ctx.isProcessing.value = false;
+      return;
+    }
+
+    const p = currentActive.player;
+    const e = currentActive.enemy;
+    if (!p || !e) {
+      ctx.isProcessing.value = false;
+      return;
+    }
+
+    const { validateAndInterceptFaintedPlayer } = await import('./resolution.ts');
+    const intercepted = await validateAndInterceptFaintedPlayer(ctx);
+    if (intercepted) {
+      ctx.isProcessing.value = false;
+      return;
+    }
+
+    const { calculateEscapeChance } = await import('./battleEngine.ts');
+    const canEscape = calculateEscapeChance(p, e, currentActive.escapeAttempts || 0, {
+      playerStages: ctx.playerStages.value,
+      enemyStages: ctx.enemyStages.value,
+      weather: currentActive.weather
+    });
+
+    if (canEscape) {
+      if (stopHuntAfterFlee) {
+        requestStopKantoHunt();
+      }
+      await handleSuccessfulFlee(ctx, currentActive, p, e);
+    } else {
+      await handleFailedFlee(ctx, currentActive, p, e);
+    }
+    ctx.isProcessing.value = false;
+  };
+
+  const isWildKantoSearch =
+    active !== null &&
+    !active.isTrainer &&
+    !active.isGym &&
+    !active.isPvP &&
+    !active.isWarDefender &&
+    (kantoBattleContext.value === 'hunt' || kantoBattleContext.value === 'fishing');
+
+  if (isWildKantoSearch) {
+    ctx.uiStore.openConfirm({
+      title: 'HUIR DEL COMBATE',
+      message: '¿Quieres huir y...',
+      confirmText: 'SEGUIR BUSCANDO',
+      cancelText: 'DEJAR DE BUSCAR',
+      dismissOnlyOnClose: true,
+      onConfirm: () => runFleeAttempt(false),
+      onCancel: () => runFleeAttempt(true)
+    });
+    return;
+  }
+
   ctx.uiStore.openConfirm({
     title: 'HUIR DEL COMBATE',
     message: '¿Estás seguro que deseas huir de este encuentro?',
     confirmText: 'SÍ, HUIR',
     cancelText: 'VOLVER',
-    onConfirm: async () => {
-      ctx.isProcessing.value = true;
-      const currentActive = ctx.activeBattle.value;
-      if (!currentActive) {
-        ctx.isProcessing.value = false;
-        return;
-      }
-
-      const isPreCombat = ctx.fsm.currentState.value !== ctx.BATTLE_STATES.ACTIVE_BATTLE;
-      if (isPreCombat) {
-        await handlePreCombatFlee(ctx, currentActive);
-        ctx.isProcessing.value = false;
-        return;
-      }
-
-      const p = currentActive.player;
-      const e = currentActive.enemy;
-      if (!p || !e) {
-        ctx.isProcessing.value = false;
-        return;
-      }
-
-      const { validateAndInterceptFaintedPlayer } = await import('./resolution.ts');
-      const intercepted = await validateAndInterceptFaintedPlayer(ctx);
-      if (intercepted) {
-        ctx.isProcessing.value = false;
-        return;
-      }
-
-      const { calculateEscapeChance } = await import('./battleEngine.ts');
-      const canEscape = calculateEscapeChance(p, e, currentActive.escapeAttempts || 0, {
-        playerStages: ctx.playerStages.value,
-        enemyStages: ctx.enemyStages.value,
-        weather: currentActive.weather
-      });
-
-      if (canEscape) {
-        await handleSuccessfulFlee(ctx, currentActive, p, e);
-      } else {
-        await handleFailedFlee(ctx, currentActive, p, e);
-      }
-      ctx.isProcessing.value = false;
-    }
+    onConfirm: () => runFleeAttempt(false)
   });
 }

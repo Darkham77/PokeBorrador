@@ -1254,6 +1254,9 @@ function appendLegToTimeline(
       );
     },
     onComplete: () => {
+      if (followCamera) {
+        playerDirection.value = leg.direction;
+      }
       if (!followCamera) {
         playerPixelX.value = proxy.x;
         playerPixelY.value = proxy.y;
@@ -1337,6 +1340,11 @@ function executeTravelRoute(route: AdventurePlannedRoute): void {
 
   const tl = gsap.timeline({
     onComplete: () => {
+      const lastLeg = compiled.legs[compiled.legs.length - 1];
+      if (lastLeg && lastLeg.kind !== 'fly') {
+        playerDirection.value = lastLeg.direction;
+        walkFrame.value = resolvePlayerIdleFrame(resolveLegMotionMode(lastLeg));
+      }
       flushPendingWalkSteps();
       activeTravelTimeline = null;
       activeTravelContext = null;
@@ -1414,37 +1422,34 @@ function executeTravelRoute(route: AdventurePlannedRoute): void {
         const resolveNodeForZoneCode = (code: number): AdventureWorldNode | null => {
           if (code <= 0 || code === ZONE_CODE_SAFE) return null;
           const prefix = `kanto_r${code}`;
-          if (
-            targetNode &&
-            !targetNode.isPrimary &&
-            (targetNode.id === prefix || targetNode.id.startsWith(`${prefix}_`))
-          ) {
+          const prefixedRoute = `route_${prefix}`;
+          const canonicalId = `route${code}`;
+          const matchesRouteCode = (nodeId: string): boolean =>
+            nodeId === canonicalId ||
+            nodeId === prefix ||
+            nodeId.startsWith(`${prefix}_`) ||
+            nodeId === prefixedRoute ||
+            nodeId.startsWith(`${prefixedRoute}_`);
+          if (targetNode && !targetNode.isPrimary && matchesRouteCode(targetNode.id)) {
             return targetNode;
           }
-          if (
-            startNode &&
-            !startNode.isPrimary &&
-            (startNode.id === prefix || startNode.id.startsWith(`${prefix}_`))
-          ) {
+          if (startNode && !startNode.isPrimary && matchesRouteCode(startNode.id)) {
             return startNode;
           }
-          return (
-            graph.nodes.find(
-              (n) => !n.isPrimary && (n.id === prefix || n.id.startsWith(`${prefix}_`))
-            ) ?? null
-          );
+          return graph.nodes.find((n) => !n.isPrimary && matchesRouteCode(n.id)) ?? null;
         };
         const zoneMatchedNode =
           zoneCode !== ZONE_CODE_UNASSIGNED && zoneCode !== ZONE_CODE_SAFE
             ? resolveNodeForZoneCode(zoneCode)
             : null;
-        const checkNode =
-          zoneMatchedNode ??
-          (targetNode && !targetNode.isPrimary
+        // When officialZoneGrid is active, unassigned (0) and safe (255) tiles are intentionally encounter-free.
+        const checkNode = officialZoneGrid
+          ? zoneMatchedNode
+          : targetNode && !targetNode.isPrimary
             ? targetNode
             : startNode && !startNode.isPrimary
               ? startNode
-              : null);
+              : null;
 
         if (!insideAnyCity && checkNode) {
           const isSingleLeg = route.nodeIds.length === 2;
@@ -1585,6 +1590,11 @@ function finishHuntAndReturnToRoad(): void {
   isMoving.value = true;
   const tl = gsap.timeline({
     onComplete: () => {
+      const lastLeg = returnPlan.legs[returnPlan.legs.length - 1];
+      if (lastLeg && lastLeg.kind !== 'fly') {
+        playerDirection.value = lastLeg.direction;
+        walkFrame.value = resolvePlayerIdleFrame(resolveLegMotionMode(lastLeg));
+      }
       flushPendingWalkSteps();
       activeTravelTimeline = null;
       activeTravelContext = null;
@@ -2448,7 +2458,7 @@ defineExpose({
       :is-planning="isPlanning"
       :is-flying="isFlying"
       :is-surfing="isSurfing"
-      :has-bike="playerInventory.Bicicleta"
+      :has-bike="effectiveUseBike"
       :player-direction="playerDirection"
       :walk-frame="walkFrame"
       :player-pixel-x="playerPixelX"

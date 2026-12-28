@@ -114,7 +114,7 @@ watch(
       if (rawMapOccluded.value) {
         isMapOccluded.value = true;
         if (!isPrewarmReady.value) {
-          loadingStore.finish('world-canvas-prewarm');
+          handlePrewarmReady();
         }
       }
     });

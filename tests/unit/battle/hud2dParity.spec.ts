@@ -85,8 +85,8 @@ describe('useWarStore.fetchMapDominance caching', () => {
     await warStore.fetchMapDominance();
     expect(limitMock).toHaveBeenCalledTimes(1);
 
-    // Within 5 min TTL -> cached
-    vi.advanceTimersByTime(2 * 60 * 1000);
+    // Within 1 min TTL -> cached
+    vi.advanceTimersByTime(30 * 1000);
     await warStore.fetchMapDominance();
     expect(limitMock).toHaveBeenCalledTimes(1);
 
@@ -98,6 +98,11 @@ describe('useWarStore.fetchMapDominance caching', () => {
     warStore.invalidateDominanceCache();
     await warStore.fetchMapDominance();
     expect(limitMock).toHaveBeenCalledTimes(3);
+
+    // After 1 min TTL expires -> refetches automatically
+    vi.advanceTimersByTime(61 * 1000);
+    await warStore.fetchMapDominance();
+    expect(limitMock).toHaveBeenCalledTimes(4);
   });
 });
 

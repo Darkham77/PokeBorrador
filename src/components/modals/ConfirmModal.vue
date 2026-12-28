@@ -11,6 +11,7 @@ interface Props {
   cancelText?: string;
   type?: string;
   variant?: string;
+  dismissOnlyOnClose?: boolean;
   onConfirm?: () => void;
   onCancel?: () => void;
 }
@@ -23,6 +24,7 @@ withDefaults(defineProps<Props>(), {
   cancelText: 'CANCELAR',
   type: 'primary',
   variant: 'modern',
+  dismissOnlyOnClose: false,
   onConfirm: undefined,
   onCancel: undefined
 });
@@ -46,6 +48,14 @@ const handleCancel = (): void => {
   emit('cancel');
   emit('close');
 };
+
+const handleModalClose = (dismissOnly: boolean): void => {
+  if (dismissOnly) {
+    emit('close');
+    return;
+  }
+  handleCancel();
+};
 </script>
 
 <template>
@@ -55,7 +65,7 @@ const handleCancel = (): void => {
     max-width="400px"
     :variant="variant"
     padding="raw"
-    @close="handleCancel"
+    @close="handleModalClose(dismissOnlyOnClose)"
   >
     <div class="confirm-body">
       <p>{{ message }}</p>

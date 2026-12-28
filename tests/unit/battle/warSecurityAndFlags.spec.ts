@@ -5,22 +5,53 @@ import { isTerritoryEligibleMap } from '@/logic/map/territoryEligibility';
 import { pokemonDataProvider } from '@/logic/providers/pokemonDataProvider';
 import { getPointReward, resolveWarEventType } from '@/logic/war/warEngine';
 
+import { TERRITORY_FLAG_WORLD_POS_BY_ROUTE } from '../../../test_aventura/data/map/territoryFlagPositions.ts';
+
 describe('isTerritoryEligibleMap', () => {
-  it('excludes indigo_plateau, safari_zone, and stadium while including wild routes', () => {
+  it('excludes safari_zone, indigo_plateau, stadium, and urban cities while including all 35 encounter POIs', () => {
     const maps = pokemonDataProvider.getMaps();
     const byId = new Map(maps.map((m) => [m.id, m]));
+    const eligibleIds = maps.filter(isTerritoryEligibleMap).map((m) => m.id);
 
-    const indigo = byId.get('indigo_plateau');
-    const safari = byId.get('safari_zone');
-    const stadium = byId.get('stadium');
-    const route1 = byId.get('route1');
-    const victoryRoad = byId.get('victory_road');
+    expect(eligibleIds).toHaveLength(35);
+    expect(byId.get('indigo_plateau') && isTerritoryEligibleMap(byId.get('indigo_plateau')!)).toBe(
+      false
+    );
+    expect(byId.get('safari_zone') && isTerritoryEligibleMap(byId.get('safari_zone')!)).toBe(false);
+    expect(byId.get('stadium') && isTerritoryEligibleMap(byId.get('stadium')!)).toBe(false);
+    expect(byId.get('cerulean_city') && isTerritoryEligibleMap(byId.get('cerulean_city')!)).toBe(
+      false
+    );
+    expect(byId.get('pallet_town') && isTerritoryEligibleMap(byId.get('pallet_town')!)).toBe(false);
 
-    expect(indigo && isTerritoryEligibleMap(indigo)).toBe(false);
-    expect(safari && isTerritoryEligibleMap(safari)).toBe(false);
-    expect(stadium && isTerritoryEligibleMap(stadium)).toBe(false);
-    expect(route1 && isTerritoryEligibleMap(route1)).toBe(true);
-    expect(victoryRoad && isTerritoryEligibleMap(victoryRoad)).toBe(true);
+    for (const id of [
+      'route1',
+      'route7',
+      'route14',
+      'route21',
+      'forest',
+      'mt_moon',
+      'power_plant',
+      'pokemon_tower',
+      'mansion',
+      'victory_road',
+      'cerulean_cave'
+    ] as const) {
+      expect(
+        byId.get(id) && isTerritoryEligibleMap(byId.get(id)!),
+        `${id} should be eligible`
+      ).toBe(true);
+    }
+  });
+
+  it('has a 1:1 world flag coordinate entry for every eligible territory map', () => {
+    const eligibleIds = pokemonDataProvider
+      .getMaps()
+      .filter(isTerritoryEligibleMap)
+      .map((m) => m.id)
+      .sort();
+    const flagIds = Object.keys(TERRITORY_FLAG_WORLD_POS_BY_ROUTE).sort();
+    expect(flagIds).toEqual(eligibleIds);
   });
 
   it('omits flag marker on indigo_plateau when territoryEligibleMapIdSet excludes it', () => {

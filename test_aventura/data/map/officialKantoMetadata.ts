@@ -2317,7 +2317,7 @@ const ROUTES: readonly OfficialKantoRouteSpec[] = [
     routeType: 'road',
     parcelBoxes: [
       { x: 138, y: 288, w: 12, h: 33 },
-      { x: 138, y: 315, w: 36, h: 14 }
+      { x: 138, y: 315, w: 41, h: 14 }
     ],
     anchor: { x: 162, y: 319 },
     waypoints: [
@@ -2435,7 +2435,7 @@ const ROUTES: readonly OfficialKantoRouteSpec[] = [
     fromId: 'cinnabar',
     toId: 'pallet',
     routeType: 'water_crossing',
-    parcelBoxes: [{ x: 60, y: 280, w: 22, h: 94 }],
+    parcelBoxes: [{ x: 61, y: 280, w: 22, h: 94 }],
     anchor: { x: 72, y: 332 },
     waypoints: [
       { x: 76, y: 386 },
