@@ -47,11 +47,10 @@ export type ContinentAdventureHmId = (typeof CONTINENT_ADVENTURE_HM_IDS)[number]
 export const FISHING_OVERRIDE_MODES = ['allow', 'deny'] as const;
 export type FishingOverrideMode = (typeof FISHING_OVERRIDE_MODES)[number];
 
+import type { AdventureCardinalDirection } from '@/types/world/adventure';
+
 const ADVENTURE_LEG_KINDS = ['walk', 'bike', 'surf', 'fly', 'cave_warp', 'gate_pass'] as const;
 export type AdventureLegKind = (typeof ADVENTURE_LEG_KINDS)[number];
-
-const ADVENTURE_CARDINAL_DIRECTIONS = ['N', 'S', 'E', 'W'] as const;
-export type AdventureCardinalDirection = (typeof ADVENTURE_CARDINAL_DIRECTIONS)[number];
 
 export const ADVENTURE_COMPANION_IDS = ['none', 'pikachu', 'meowth', 'squirtle'] as const;
 export type AdventureCompanionId = (typeof ADVENTURE_COMPANION_IDS)[number];

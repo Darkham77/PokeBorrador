@@ -33,7 +33,7 @@ export const GLOBAL_SHADOW_CONFIG: GlobalShadowConfig = {
 const _FEET_SPRITE_GROUP_KEYS = ['p', 'n', 't'] as const;
 type FeetSpriteGroupKey = (typeof _FEET_SPRITE_GROUP_KEYS)[number];
 type FeetSpritePrefix = '/assets/sprites/pokemon/' | '/assets/sprites/npc/' | '/assets/sprites/trainers/';
-type FeetDatabasePath = `${FeetSpritePrefix}${string}.webp`;
+export type FeetDatabasePath = `${FeetSpritePrefix}${string}.webp`;
 
 const POKEMON_FEET_DATABASE: Partial<Record<FeetDatabasePath, FeetPoints>> = {};
 

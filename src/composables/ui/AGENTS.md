@@ -15,6 +15,7 @@ Frontend Developers / Systems Engineers.
 ## Key Files
 
 - `useBodyClass.ts`: Module implementation.
+- [`useElementResizeObserver.ts`](./useElementResizeObserver.ts): ResizeObserver plus window resize/scroll measurement hook with `onWatcherCleanup`.
 - `useElementVisibility.ts`: Module implementation.
 - `useGameAnnouncer.ts`: Module implementation.
 - `useGlobalModalHotkeys.ts`: Global desktop quick-switcher hotkeys `[1]`–`[6]`.

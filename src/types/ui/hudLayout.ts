@@ -6,7 +6,8 @@ export const HUD_WIDGET_IDS = [
   'team_rail',
   'menu_cluster',
   'eggs_pill',
-  'notifications'
+  'notifications',
+  'location_hud'
 ] as const;
 
 export type HudWidgetId = (typeof HUD_WIDGET_IDS)[number];
@@ -55,7 +56,8 @@ export const HUD_WIDGET_LABELS: Readonly<Record<HudWidgetId, string>> = {
   team_rail: 'Lista de equipo',
   menu_cluster: 'Botón Menú y Chat',
   eggs_pill: 'Píldora de huevos',
-  notifications: 'Notificaciones'
+  notifications: 'Notificaciones',
+  location_hud: 'Barra de ubicación'
 };
 
 export const KEYBIND_ACTION_LABELS: Readonly<Record<KeybindActionId, string>> = {
@@ -101,7 +103,8 @@ export function createDefaultHudWidgets(): Record<HudWidgetId, HudWidgetConfig> 
     team_rail: createDefaultWidgetConfig(),
     menu_cluster: createDefaultWidgetConfig(),
     eggs_pill: createDefaultWidgetConfig(),
-    notifications: createDefaultWidgetConfig()
+    notifications: createDefaultWidgetConfig(),
+    location_hud: createDefaultWidgetConfig()
   };
 }
 

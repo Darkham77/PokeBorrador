@@ -20,16 +20,25 @@ import {
   onMounted,
   onUnmounted,
   ref,
-  watch
+  watch,
+  type CSSProperties
 } from 'vue';
 
+import AdventureLocationHud from '@/components/adventure/AdventureLocationHud.vue';
+import AdventureOrbitNav from '@/components/adventure/AdventureOrbitNav.vue';
 import BaseModal from '@/components/common/BaseModal.vue';
+import {
+  projectPlayerVisualCenterToScreen,
+  type HudCameraState,
+  type HudViewportBounds,
+  type PlayerSpriteScreenMetrics,
+  type ScreenPoint
+} from '@/logic/adventure/hudOrbitPosition';
 import { TRANSIT_ROLL_SPACING_PX } from '@/logic/adventure/transitEncounterEngine';
 import { ASSET_TYPES, getAssetUrl } from '@/logic/services/assetService';
 
 import AdventureDebugModal from '../components/adventure/AdventureDebugModal.vue';
 import AdventureInventoryModal from '../components/adventure/AdventureInventoryModal.vue';
-import AdventureLocationHud from '../components/adventure/AdventureLocationHud.vue';
 import AdventureMapSelector from '../components/adventure/AdventureMapSelector.vue';
 import AdventureWorldCanvas from '../components/adventure/AdventureWorldCanvas.vue';
 import { CANVAS_TILE_SIZE } from '../config/studioConstants.ts';
@@ -53,13 +62,6 @@ import {
   resolveCanonicalDayPhaseFromEpochMs,
   resolveDayNightOverlayColor
 } from '../logic/adventure/dayNightCycle.ts';
-import {
-  projectPlayerVisualCenterToScreen,
-  type HudCameraState,
-  type HudViewportBounds,
-  type PlayerSpriteScreenMetrics,
-  type ScreenPoint
-} from '../logic/adventure/hudOrbitPosition.ts';
 import {
   preloadPlayerSkinSprites,
   resolvePlayerIdleFrame,
@@ -185,6 +187,10 @@ const props = defineProps<{
   readonly occluded?: boolean;
   readonly lowPower?: boolean;
   readonly dayPhase?: RouteGateDayPhase;
+  readonly dockStyle?: CSSProperties | null;
+  readonly dockIsEditMode?: boolean;
+  readonly dockIsPositioned?: boolean;
+  readonly dockIsHiddenByLayout?: boolean;
 }>();
 
 export interface TransitNodeStepEvent {
@@ -205,7 +211,10 @@ const emit = defineEmits<{
   (e: 'territory-flag-click', routeId: string): void;
   (e: 'quest-beacon-click', beacon: AdventureQuestBeacon): void;
   (e: 'prewarm-ready'): void;
+  (e: 'dock-pointer-down', event: PointerEvent): void;
 }>();
+
+const measuredLocationDockTopPx = ref<number | null>(null);
 
 const HM_ID_SET: ReadonlySet<string> = new Set(CONTINENT_ADVENTURE_HM_IDS);
 const COMPANION_ID_SET: ReadonlySet<string> = new Set(ADVENTURE_COMPANION_IDS);
@@ -2540,11 +2549,24 @@ defineExpose({
       </button>
     </aside>
 
-    <!-- Compact Parked Location HUD & Tactile Pokédex Orbit Plates -->
+    <!-- Fixed Tactile Pokédex Orbit Plates (non-editable in Settings -> HUD) -->
+    <AdventureOrbitNav
+      v-show="!props.occluded"
+      :adjacent-buttons="adjacentButtons"
+      :visible="isParked && !isMoving && !isPlanning && !isHunting"
+      :player-screen-pos="playerScreenPos"
+      :viewport-bounds="hudViewportBounds"
+      :camera-zoom="liveCameraState?.zoom ?? null"
+      :player-half-width-px="playerVisualMetrics?.halfWidthPx ?? null"
+      :player-half-height-px="playerVisualMetrics?.halfHeightPx ?? null"
+      :dock-top-px="measuredLocationDockTopPx"
+      @travel-adjacent="travelToAdjacent"
+    />
+
+    <!-- Editable Bottom Location & Hunt Action Dock -->
     <AdventureLocationHud
       v-show="!props.occluded"
       :current-node="currentNodeObj"
-      :adjacent-buttons="adjacentButtons"
       :building-hotspots="activeBuildingHotspots"
       :visible="isParked && !isMoving && !isPlanning && !isHunting"
       :has-surf="playerInventory.Surf"
@@ -2557,16 +2579,16 @@ defineExpose({
       :active-hunt-surface="activeHuntSurface"
       :is-stopping-hunt="isStoppingHunt"
       :hunt-steps-count="huntStepsCount"
-      :player-screen-pos="playerScreenPos"
-      :viewport-bounds="hudViewportBounds"
-      :camera-zoom="liveCameraState?.zoom ?? null"
-      :player-half-width-px="playerVisualMetrics?.halfWidthPx ?? null"
-      :player-half-height-px="playerVisualMetrics?.halfHeightPx ?? null"
+      :widget-style="props.dockStyle ?? null"
+      :is-edit-mode="props.dockIsEditMode ?? false"
+      :is-positioned="props.dockIsPositioned ?? false"
+      :is-hidden-by-layout="props.dockIsHiddenByLayout ?? false"
       @explore="exploreZone"
       @hunt-wild="startWildHunt"
       @stop-hunt="stopWildHunt"
-      @travel-adjacent="travelToAdjacent"
       @building-interact="handleBuildingInteraction"
+      @dock-pointer-down="emit('dock-pointer-down', $event)"
+      @dock-top-change="(top) => (measuredLocationDockTopPx = top)"
     />
 
     <!-- GPS Route Planning Panel -->

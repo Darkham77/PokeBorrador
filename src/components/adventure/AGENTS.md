@@ -30,7 +30,9 @@ Frontend Developers / Systems Engineers.
 - [`AdventureCheatTeamCard.vue`](./AdventureCheatTeamCard.vue): Module implementation.
 - [`AdventureDirectionButton.vue`](./AdventureDirectionButton.vue): Module implementation.
 - [`AdventureDirectionPad.vue`](./AdventureDirectionPad.vue): Module implementation.
+- [`AdventureLocationHud.vue`](./AdventureLocationHud.vue): Compact bottom location and active-hunt dock with optional `hudLayout` integration (`location_hud`) for Settings -> HUD repositioning, scaling, opacity, visibility, and edit-mode preview.
 - [`AdventureManualSidebar.vue`](./AdventureManualSidebar.vue): Module implementation.
+- [`AdventureOrbitNav.vue`](./AdventureOrbitNav.vue): Fixed directional travel plates orbiting tightly around Red's live screen coordinates with pure CSS chevrons (non-editable in Settings -> HUD).
 
 ## Work Guidance
 

@@ -10,7 +10,7 @@ import {
   shouldShowOrbitTravelButtons,
   type HudCameraState,
   type HudViewportBounds
-} from '../../logic/adventure/hudOrbitPosition.ts';
+} from '@/logic/adventure/hudOrbitPosition';
 
 describe('hudOrbitPosition (Option 3 Pokédex Tactile Plates)', () => {
   describe('projectWorldToScreen', () => {

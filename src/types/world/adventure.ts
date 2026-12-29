@@ -239,6 +239,9 @@ export interface BakedKantoWorld {
   readonly navGridBase64: string;
 }
 
+const ADVENTURE_CARDINAL_DIRECTIONS = ['N', 'S', 'E', 'W'] as const;
+export type AdventureCardinalDirection = (typeof ADVENTURE_CARDINAL_DIRECTIONS)[number];
+
 const ADVENTURE_HUNT_SURFACES = ['grass', 'water'] as const;
 export type AdventureHuntSurface = (typeof ADVENTURE_HUNT_SURFACES)[number];
 

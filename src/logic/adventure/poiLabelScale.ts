@@ -1,5 +1,5 @@
 /**
- * test_aventura/logic/adventure/poiLabelScale.ts
+ * src/logic/adventure/poiLabelScale.ts
  *
  * PURE ZOOM COUNTER-SCALING & CAVE-BEACON PREDICATES FOR ADVENTURE OVERLAYS
  *
@@ -8,8 +8,6 @@
  * Red's circular beacon badge must always remain visible.
  */
 
-import type { AdventureWorldNode } from '../../types/adventure/continentAdventureTypes.ts';
-
 const MIN_POI_LABEL_ZOOM_SCALE = 1;
 const MAX_POI_LABEL_ZOOM_SCALE = 60;
 const CONTINENT_TARGET_SCREEN_SCALE = 0.9;
@@ -17,7 +15,11 @@ const DETAIL_TARGET_SCREEN_SCALE = 1.0;
 const SCREEN_SCALE_RAMP_START_ZOOM = 0.25;
 const SCREEN_SCALE_RAMP_END_ZOOM = 1.0;
 
-export type CaveNodeSubject = Pick<AdventureWorldNode, 'isUnifiedCaveMassif' | 'role' | 'type'>;
+export interface CaveNodeSubject {
+  readonly isUnifiedCaveMassif?: boolean;
+  readonly role?: string;
+  readonly type?: string;
+}
 
 /**
  * Computes the CSS counter-scale multiplier (`--poi-label-zoom-scale`) applied to

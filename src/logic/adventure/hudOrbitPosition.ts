@@ -1,7 +1,7 @@
 /**
- * test_aventura/logic/adventure/hudOrbitPosition.ts
+ * src/logic/adventure/hudOrbitPosition.ts
  *
- * PURE ORBIT POSITIONING & SAFE VIEWPORT CLAMPING FOR POKÉDEX TACTILE PLATES
+ * PURE ORBIT POSITIONING & SAFE VIEWPORT CLAMPING FOR POKEDEX TACTILE PLATES
  *
  * Computes tight cardinal orbit positions (N, S, W, E) around Red's live screen
  * coordinates, keeping all 4 directional button groups close to Red while safely
@@ -10,7 +10,7 @@
  * into `'compact'` or `'xs'` tiers on very small or vertically cramped screens.
  */
 
-import type { AdventureCardinalDirection } from '../../types/adventure/continentAdventureTypes.ts';
+import type { AdventureCardinalDirection } from '@/types/world/adventure';
 
 export interface ScreenPoint {
   readonly x: number;

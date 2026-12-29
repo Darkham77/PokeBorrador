@@ -16,14 +16,15 @@
 
 import type { DisplayText } from '@francogp/auditor';
 
+import { isCaveOrMountainNode } from '@/logic/adventure/poiLabelScale';
 import { safeStorage } from '@/logic/utils/storage';
+import type { AdventureCardinalDirection } from '@/types/world/adventure';
 
 import { CANVAS_TILE_SIZE } from '../../config/studioConstants.ts';
 import type {
   AdventureAdjacentButtonInfo,
   AdventureAdjacencyEntry,
   ContinentAdventureBuildingHotspot,
-  AdventureCardinalDirection,
   AdventureCompiledTravelPlan,
   ContinentAdventureHmId,
   ContinentAdventureHuntSurface,
@@ -69,7 +70,6 @@ import {
   collapseDualPortalCaves,
   stripLandmarkRouteParenSuffix
 } from './adventureGraphConsolidation.ts';
-import { isCaveOrMountainNode } from './poiLabelScale.ts';
 import { buildDefaultGateContext, evaluateRouteGate } from './routeGateEvaluator.ts';
 import {
   buildActiveObstacleBlockedTileKeys,

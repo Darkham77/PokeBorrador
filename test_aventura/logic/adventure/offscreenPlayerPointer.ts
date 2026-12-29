@@ -9,7 +9,7 @@
  * in degrees (`Math.atan2(dy, dx) * (180 / Math.PI)`).
  */
 
-import type { HudViewportBounds } from './hudOrbitPosition.ts';
+import type { HudViewportBounds } from '@/logic/adventure/hudOrbitPosition';
 
 export interface OffscreenPointerState {
   readonly visible: boolean;

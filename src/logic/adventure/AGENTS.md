@@ -22,11 +22,13 @@ World Exploration & Map Integration Team.
 - [`croquisDebugBridge.ts`](./croquisDebugBridge.ts): Module implementation.
 - [`fishingRodHelpers.ts`](./fishingRodHelpers.ts): Permanent fishing rod catalog metadata, `getOwnedFishingRods` (SSoT over `kantoProgress.keyItems`), `resolveActiveFishingRod`, and `resolveRodAfterUnlock`.
 - [`gauntletEngine.ts`](./gauntletEngine.ts): Module implementation.
+- [`hudOrbitPosition.ts`](./hudOrbitPosition.ts): Pure world-to-screen projection and viewport-clamped close-orbit positioning math for the 4 directional tactile plates around Red.
 - [`kantoMapMarkers.ts`](./kantoMapMarkers.ts): Pure O(1) resolver for daily guardians, faction dominance, and active class route markers on the Kanto 2D map.
 - [`kantoNavPathfinder.ts`](./kantoNavPathfinder.ts): Module implementation.
 - [`kantoQuestEvents.ts`](./kantoQuestEvents.ts): Module implementation.
 - [`kantoSpriteAnimator.ts`](./kantoSpriteAnimator.ts): Module implementation.
 - [`offscreenPlayerPointer.ts`](./offscreenPlayerPointer.ts): Module implementation.
+- [`poiLabelScale.ts`](./poiLabelScale.ts): Pure zoom counter-scaling (`computePoiLabelZoomScale`) keeping POI/route labels legible across zoom levels and cave/mountain node predicate (`isCaveOrMountainNode`).
 - [`transitEncounterEngine.ts`](./transitEncounterEngine.ts): Module implementation.
 - [`routeGateEvaluator.ts`](./routeGateEvaluator.ts): Canonical Kanto route gate evaluator with explicit deferred-gate override.
 - [`kantoQuestEngine.ts`](./kantoQuestEngine.ts): Pure quest eligibility, completion, trigger resolution, automatic milestone evaluator, and O(1) gauntlet/static-encounter lookups.

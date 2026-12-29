@@ -24,12 +24,12 @@ Game Prototyping / Adventure Suite.
 - [`adventurePathfinding.ts`](./adventurePathfinding.ts): Dijkstra algorithm implementation for multi-node navigation.
 - [`continentAdventureGraph.ts`](./continentAdventureGraph.ts): Pure domain engine compiling Continent Studio worlds into O(1) adventure graphs, K-shortest + Fly routes, bidirectional orthogonal GSAP travel legs, building hotspots, and per-map progress snapshots.
 - [`dayNightCycle.ts`](./dayNightCycle.ts): Pure canonical 8-hour server day/night phase resolver and overlay tint palette mirroring `src/logic/utils/timeUtils.ts#getDayCycle`.
-- [`hudOrbitPosition.ts`](./hudOrbitPosition.ts): Pure world-to-screen projection and viewport-clamped close-orbit positioning math for the 4 directional Pokédex tactile plates around Red.
+- [`hudOrbitPosition.ts`](../../../src/logic/adventure/hudOrbitPosition.ts): Promoted pure world-to-screen projection and viewport-clamped close-orbit positioning math now owned by `src/logic/adventure/`.
 - [`kantoGraph.ts`](./kantoGraph.ts): Static graph topology, connections, and geographical node positions of Kanto.
 - [`mapData.ts`](./mapData.ts): Route metadata, encounters hints, and checkpoint definitions.
 - [`offscreenPlayerPointer.ts`](./offscreenPlayerPointer.ts): Pure viewport-edge projection math computing the clamped edge coordinate and rotation angle for the off-screen Red compass indicator when Red pans outside the camera viewport.
 - [`playerSpriteAnimator.ts`](./playerSpriteAnimator.ts): Pure player spritesheet animator, percentage GPU UV crop engine, unified 1:1 overworld texel scale, and lazy per-skin preloader for walk/bike/surf/fly.
-- [`poiLabelScale.ts`](./poiLabelScale.ts): Pure zoom counter-scaling (`computePoiLabelZoomScale`) keeping POI/route labels legible across regional/continent zoom levels and cave/mountain node predicate (`isCaveOrMountainNode`) for Red's circular beacon badge.
+- [`poiLabelScale.ts`](../../../src/logic/adventure/poiLabelScale.ts): Promoted pure zoom counter-scaling and cave/mountain node predicate now owned by `src/logic/adventure/`.
 - [`routeGateEvaluator.ts`](./routeGateEvaluator.ts): Pure composable route gate evaluator (`evaluateRouteGate`) checking HMs, gym badge thresholds, key items, story flags, and day phases against `AdventureGateContext`.
 - [`routeGateObstacleResolver.ts`](./routeGateObstacleResolver.ts): Pure dynamic visual obstacle resolver (`resolveActiveRouteGateObstacles`) mapping locked `AdventureWorldEdge.gate` rules to world-positioned canonical sprites that disappear live when unlocked.
 - [`wildHuntReachability.ts`](./wildHuntReachability.ts): Bounded per-box BFS reachability engine detecting Red-accessible tall grass (including resting islets on sea routes) and navigable Surf water patches across any generated map.

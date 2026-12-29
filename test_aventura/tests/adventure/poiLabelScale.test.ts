@@ -2,10 +2,7 @@ import assert from 'node:assert/strict';
 
 import { describe, it } from 'vite-plus/test';
 
-import {
-  computePoiLabelZoomScale,
-  isCaveOrMountainNode
-} from '../../logic/adventure/poiLabelScale.ts';
+import { computePoiLabelZoomScale, isCaveOrMountainNode } from '@/logic/adventure/poiLabelScale';
 
 describe('computePoiLabelZoomScale', () => {
   it('returns 1 for detail zoom >= 1 and invalid zoom values', () => {

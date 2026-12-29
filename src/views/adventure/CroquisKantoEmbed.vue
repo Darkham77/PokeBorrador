@@ -57,6 +57,7 @@ import { useBattleStore } from '@/stores/battle/battle';
 import { useBreedingStore } from '@/stores/breeding';
 import { useGameStore } from '@/stores/game';
 import { useGauntletStore } from '@/stores/gauntlet';
+import { useHudLayoutStore } from '@/stores/hudLayout';
 import { useLoadingStore } from '@/stores/loading';
 import { useMapStore } from '@/stores/map';
 import { useModalStore } from '@/stores/modals';
@@ -83,6 +84,7 @@ const battleStore = useBattleStore();
 const breedingStore = useBreedingStore();
 const gameStore = useGameStore();
 const gauntletStore = useGauntletStore();
+const hudLayout = useHudLayoutStore();
 const mapStore = useMapStore();
 const modalStore = useModalStore();
 const uiStore = useUIStore();
@@ -92,6 +94,84 @@ const questsStore = useQuestsStore();
 const adapter = useCroquisProductionAdapter();
 
 const embedRootRef = useTemplateRef<HTMLElement>('embedRootRef');
+const isLocationHudPositioned = computed<boolean>(
+  () =>
+    !uiStore.useLegacyHud &&
+    hudLayout.widgets.location_hud.xPct !== null &&
+    hudLayout.widgets.location_hud.yPct !== null
+);
+const locationHudWidgetStyle = computed(() =>
+  uiStore.useLegacyHud ? null : hudLayout.getWidgetStyle('location_hud')
+);
+const isLocationHudHiddenByLayout = computed<boolean>(
+  () => !uiStore.useLegacyHud && !hudLayout.widgets.location_hud.visible
+);
+
+let activeLocationHudDrag: {
+  offsetX: number;
+  offsetY: number;
+  width: number;
+  height: number;
+} | null = null;
+
+function handleLocationHudPointerDown(e: PointerEvent): void {
+  if (uiStore.useLegacyHud || !hudLayout.isEditMode) return;
+  const rootEl = embedRootRef.value;
+  const rawTarget = e.currentTarget ?? e.target;
+  const target =
+    rawTarget instanceof Element
+      ? (rawTarget.closest<HTMLElement>('.adventure-location-hud') ??
+        (rawTarget instanceof HTMLElement ? rawTarget : null))
+      : null;
+  if (!rootEl || !target) return;
+  e.preventDefault();
+  e.stopPropagation();
+
+  const targetRect = target.getBoundingClientRect();
+  activeLocationHudDrag = {
+    offsetX: e.clientX - targetRect.left,
+    offsetY: e.clientY - targetRect.top,
+    width: targetRect.width,
+    height: targetRect.height
+  };
+  try {
+    target.setPointerCapture(e.pointerId);
+  } catch {
+    // Synthetic test events may lack active pointer capture state
+  }
+  globalThis.addEventListener('pointermove', handleLocationHudPointerMove, { passive: false });
+  globalThis.addEventListener('pointerup', handleLocationHudPointerUp);
+  globalThis.addEventListener('pointercancel', handleLocationHudPointerUp);
+}
+
+function handleLocationHudPointerMove(e: PointerEvent): void {
+  if (!activeLocationHudDrag || !embedRootRef.value) return;
+  const rootRect = embedRootRef.value.getBoundingClientRect();
+  if (rootRect.width <= 0 || rootRect.height <= 0) return;
+  e.preventDefault();
+
+  const xLeft = e.clientX - rootRect.left - activeLocationHudDrag.offsetX;
+  const yTop = e.clientY - rootRect.top - activeLocationHudDrag.offsetY;
+  const centerX = xLeft + activeLocationHudDrag.width / 2;
+  const centerY = yTop + activeLocationHudDrag.height / 2;
+  const xPct =
+    centerX >= rootRect.width / 2
+      ? ((xLeft + activeLocationHudDrag.width) / rootRect.width) * 100
+      : (xLeft / rootRect.width) * 100;
+  const yPct =
+    centerY >= rootRect.height / 2
+      ? ((yTop + activeLocationHudDrag.height) / rootRect.height) * 100
+      : (yTop / rootRect.height) * 100;
+  hudLayout.setWidgetPosition('location_hud', xPct, yPct);
+}
+
+function handleLocationHudPointerUp(): void {
+  activeLocationHudDrag = null;
+  globalThis.removeEventListener('pointermove', handleLocationHudPointerMove);
+  globalThis.removeEventListener('pointerup', handleLocationHudPointerUp);
+  globalThis.removeEventListener('pointercancel', handleLocationHudPointerUp);
+}
+
 const guardianNowMs = ref<number>(getServerInstant().epochMilliseconds);
 let guardianCountdownTween: gsap.core.Tween | null = null;
 
@@ -697,6 +777,7 @@ onMounted(() => {
 });
 
 onUnmounted(() => {
+  handleLocationHudPointerUp();
   occludeEnterTween?.kill();
   occludeEnterTween = null;
   loadingStore.finish('world-continent');
@@ -730,6 +811,11 @@ onUnmounted(() => {
       :resolve-node-marker="resolveKantoMarker"
       :vision-radius-world-px="visionRadiusWorldPx"
       :on-vision-mask-update="handleVisionMaskUpdate"
+      :dock-style="locationHudWidgetStyle"
+      :dock-is-edit-mode="!uiStore.useLegacyHud && hudLayout.isEditMode"
+      :dock-is-positioned="isLocationHudPositioned"
+      :dock-is-hidden-by-layout="isLocationHudHiddenByLayout"
+      @dock-pointer-down="handleLocationHudPointerDown"
       @transit-node-entered="handleTransitNodeEntered"
       @territory-flag-click="handleTerritoryFlagClick"
       @quest-beacon-click="(beacon) => (activeQuestPopoverBeacon = beacon)"
@@ -804,22 +890,20 @@ onUnmounted(() => {
         gap: $spacing-sm-alt;
       }
 
-      :deep(.adventure-location-hud) {
-        right: 8px;
-        bottom: 66px;
-        left: 8px;
+      :deep(.adventure-location-hud:not(.is-hud-positioned)) {
         gap: $spacing-sm-alt;
-        width: auto;
+        width: calc(100% - 16px);
         max-width: calc(100% - 16px);
         padding: 8px 10px;
         transform: none;
+        margin-inline: auto;
       }
 
-      :deep(.adventure-hud-identity) {
+      :deep(.adventure-location-hud:not(.is-hud-positioned) .adventure-hud-identity) {
         width: 100%;
       }
 
-      :deep(.adventure-hud-actions) {
+      :deep(.adventure-location-hud:not(.is-hud-positioned) .adventure-hud-actions) {
         display: flex;
         flex-wrap: nowrap;
         gap: $spacing-sm-alt;
@@ -829,7 +913,7 @@ onUnmounted(() => {
         scrollbar-width: none;
       }
 
-      :deep(.adventure-hud-actions > button) {
+      :deep(.adventure-location-hud:not(.is-hud-positioned) .adventure-hud-actions > button) {
         flex: 0 0 auto;
         white-space: nowrap;
       }

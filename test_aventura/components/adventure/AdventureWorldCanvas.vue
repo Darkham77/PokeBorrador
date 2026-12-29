@@ -27,6 +27,9 @@ import {
   watch
 } from 'vue';
 
+import type { HudCameraState } from '@/logic/adventure/hudOrbitPosition';
+import { computePoiLabelZoomScale, isCaveOrMountainNode } from '@/logic/adventure/poiLabelScale';
+
 import flagNeutralUrl from '../../../src/assets/ui/flags/flag-neutral.svg';
 import flagPoderUrl from '../../../src/assets/ui/flags/flag-poder.svg';
 import flagUnionUrl from '../../../src/assets/ui/flags/flag-union.svg';
@@ -41,7 +44,6 @@ import {
   TERRITORY_FLAG_WORLD_POS_BY_ROUTE
 } from '../../data/map/territoryFlagPositions.ts';
 import { resolveCenteredRoutePixelPoints } from '../../logic/adventure/continentAdventureGraph.ts';
-import type { HudCameraState } from '../../logic/adventure/hudOrbitPosition.ts';
 import {
   computeOffscreenPlayerPointer,
   computeOffscreenPointerMarginPx,
@@ -58,10 +60,6 @@ import {
   type ResolvedPlayerSpriteFrame,
   type SpriteFrameIndex
 } from '../../logic/adventure/playerSpriteAnimator.ts';
-import {
-  computePoiLabelZoomScale,
-  isCaveOrMountainNode
-} from '../../logic/adventure/poiLabelScale.ts';
 import type { DynamicGateObstacle } from '../../logic/adventure/routeGateObstacleResolver.ts';
 import { resolveCanonicalAssetUrl } from '../../logic/map/canonicalAssetsRegistry.ts';
 import { ChunkedMapViewportEngine } from '../../logic/map/canvasChunkedViewport.ts';

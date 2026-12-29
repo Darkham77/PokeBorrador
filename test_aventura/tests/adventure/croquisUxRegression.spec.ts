@@ -15,10 +15,12 @@ import { createPinia, setActivePinia } from 'pinia';
 import { beforeEach, describe, expect, it } from 'vite-plus/test';
 import { defineComponent, h, nextTick, ref } from 'vue';
 
-import AdventureLocationHud from '../../components/adventure/AdventureLocationHud.vue';
+import AdventureLocationHud from '@/components/adventure/AdventureLocationHud.vue';
+import AdventureOrbitNav from '@/components/adventure/AdventureOrbitNav.vue';
+import { ORBIT_BUTTONS_MIN_ZOOM } from '@/logic/adventure/hudOrbitPosition';
+
 import AdventureWorldCanvas from '../../components/adventure/AdventureWorldCanvas.vue';
 import { DEFAULT_PLAYER_SKIN_ID } from '../../data/adventure/playerSkins.ts';
-import { ORBIT_BUTTONS_MIN_ZOOM } from '../../logic/adventure/hudOrbitPosition.ts';
 import { buildWorldNavigationGrid } from '../../logic/adventure/worldNavigationGrid.ts';
 import { generateContinentMap } from '../../logic/map/continentGenerator.ts';
 import { useRegionalContinentStudioStore } from '../../stores/continentStudioStore.ts';
@@ -199,21 +201,26 @@ describe('Croquis Kanto UX Regression Suite', () => {
     const Host = defineComponent({
       setup() {
         return () =>
-          h(AdventureLocationHud, {
-            currentNode: node,
-            adjacentButtons,
-            buildingHotspots: [],
-            visible: true,
-            hasSurf: false,
-            hasFishingRod: false,
-            isHunting: false,
-            activeHuntSurface: null,
-            isStoppingHunt: false,
-            huntStepsCount: 0,
-            playerScreenPos: { x: 640, y: 400 },
-            viewportBounds: { left: 0, top: 70, width: 1280, height: 720 },
-            cameraZoom: cameraZoom.value
-          });
+          h('div', [
+            h(AdventureOrbitNav, {
+              adjacentButtons,
+              visible: true,
+              playerScreenPos: { x: 640, y: 400 },
+              viewportBounds: { left: 0, top: 70, width: 1280, height: 720 },
+              cameraZoom: cameraZoom.value
+            }),
+            h(AdventureLocationHud, {
+              currentNode: node,
+              buildingHotspots: [],
+              visible: true,
+              hasSurf: false,
+              hasFishingRod: false,
+              isHunting: false,
+              activeHuntSurface: null,
+              isStoppingHunt: false,
+              huntStepsCount: 0
+            })
+          ]);
       }
     });
 

@@ -39,7 +39,8 @@ const WIDGET_SAFE_FOOTPRINT: Readonly<
   team_rail: { minWidthPx: 56, minHeightPx: 340 },
   menu_cluster: { minWidthPx: 64, minHeightPx: 112 },
   eggs_pill: { minWidthPx: 120, minHeightPx: 40 },
-  notifications: { minWidthPx: 46, minHeightPx: 46 }
+  notifications: { minWidthPx: 46, minHeightPx: 46 },
+  location_hud: { minWidthPx: 280, minHeightPx: 68 }
 };
 
 function clamp(val: number, min: number, max: number): number {
