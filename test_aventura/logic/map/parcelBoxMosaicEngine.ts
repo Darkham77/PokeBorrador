@@ -69,7 +69,7 @@ function axisOverlap(a0: number, a1: number, b0: number, b1: number): number {
   return Math.max(0, Math.min(a1, b1) - Math.max(a0, b0));
 }
 
-export interface GateSeamSpec {
+interface GateSeamSpec {
   readonly x: number;
   readonly y: number;
   readonly width: number;
@@ -744,7 +744,7 @@ function buildLBendFlushSeaArms(opts: {
   return { leg1, leg2 };
 }
 
-export interface FlushMaritimeBoxesResult {
+interface FlushMaritimeBoxesResult {
   readonly leg1Boxes: readonly ParcelBoxRect[];
   readonly leg2Boxes?: readonly ParcelBoxRect[];
   readonly splitPoint?: RouteWaypoint;

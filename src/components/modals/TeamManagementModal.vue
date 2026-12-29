@@ -79,7 +79,6 @@ const modalMaxWidth = computed(() => (isSmallScreen.value ? '100dvw' : '940px'))
 <template>
   <BaseModal
     show
-    header-background="transparent"
     :type="modalType"
     :max-width="modalMaxWidth"
     padding="standard"

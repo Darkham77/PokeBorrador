@@ -7,7 +7,7 @@ import type { ItemId } from '@/data/inventory/items';
 import type { PokemonSpeciesId } from '@/data/pokemon/pokedex';
 import type { Pokemon, Move } from '@/types/pokemon/pokemon';
 
-export interface DemoPokemonConfig {
+interface DemoPokemonConfig {
   uid: DisplayText;
   id: PokemonSpeciesId;
   name: DisplayText;

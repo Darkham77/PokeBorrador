@@ -102,7 +102,7 @@ export interface ViewportCameraBounds {
   readonly edgeMarginPx?: number;
 }
 
-export interface ViewportCameraState {
+export interface SvgViewportCameraState {
   readonly zoom: number;
   readonly panX: number;
   readonly panY: number;
@@ -163,7 +163,7 @@ export function clampViewportPan(
  */
 export function computeAnchoredViewportZoom(
   params: AnchoredViewportZoomParams
-): ViewportCameraState {
+): SvgViewportCameraState {
   const nextZoom = Math.max(params.minZoom, Math.min(params.maxZoom, params.targetZoom));
   const safeCurrentZoom = params.currentZoom > 0 ? params.currentZoom : nextZoom;
   const scaleRatio = nextZoom / safeCurrentZoom;

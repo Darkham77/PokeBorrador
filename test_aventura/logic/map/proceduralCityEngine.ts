@@ -8,16 +8,9 @@
  * contracts, urban archetypes, and roof palette constants.
  */
 
-import type {
-  POINode,
-  SettlementLayoutResult,
-  SettlementCurbPlacement
-} from '../../types/map/poiTypes.ts';
-import type { BuildingPrefabMeta } from './canonicalAssetsRegistry.ts';
+import type { POINode, SettlementLayoutResult } from '../../types/map/poiTypes.ts';
 import type { SettlementTerrainContext } from './cityLayoutEngine.ts';
 import { generateOrganicCityLayout } from './organicCityEngine.ts';
-
-export type { BuildingPrefabMeta, SettlementCurbPlacement };
 
 /**
  * Generates a fully procedural urban layout for any settlement node (Metropolis, City, Town).

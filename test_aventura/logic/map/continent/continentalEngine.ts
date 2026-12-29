@@ -102,7 +102,7 @@ interface WildernessAndFramingLayerResult {
   readonly microVignettes: readonly MicroVignette[];
 }
 
-export interface GridCoordPoint {
+interface GridCoordPoint {
   readonly x: number;
   readonly y: number;
 }
@@ -112,7 +112,7 @@ interface CorridorPathRef {
   readonly pathCells?: readonly GridCoordPoint[];
 }
 
-export interface WildernessLayerOptions {
+interface WildernessLayerOptions {
   readonly continent: ContinentMapResult;
   readonly pois: readonly POINode[];
   readonly pathGrid: boolean[][];

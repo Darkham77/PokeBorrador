@@ -48,8 +48,7 @@ import {
 export type {
   ResolvedMountainMapResult,
   MountainPalette,
-  MountainStairLocation,
-  MountainRole
+  MountainStairLocation
 } from './mountainAutotileEngine.ts';
 export { computeTransitableGrid } from './transitableGridEngine.ts';
 import {
@@ -99,10 +98,7 @@ export interface ContinentGeneratorOptions {
 
 import type { RegionMacroArchetype } from '../../types/map/pokemonGraphTypes.ts';
 import type { ContinentCellDetails } from './geologicalAutotilingEngine.ts';
-export type {
-  ContinentCellDetails,
-  GeologicalAutotilingPassOptions
-} from './geologicalAutotilingEngine.ts';
+export type { ContinentCellDetails } from './geologicalAutotilingEngine.ts';
 import {
   distributePerimeterBeach,
   removeOrphanTiles,

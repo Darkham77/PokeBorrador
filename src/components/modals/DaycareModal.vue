@@ -79,7 +79,6 @@ onMounted(() => {
     :height="isSmallScreen ? '100dvh' : 'auto'"
     title="GUARDERÍA POKÉMON"
     title-color="var(--pokecenter-pink)"
-    header-background="linear-gradient(90deg, #1f0b18 0%, #0d030a 100%)"
     variant="retro"
     padding="raw"
     accent-color="var(--pokecenter-pink)"

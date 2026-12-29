@@ -1,3 +1,4 @@
+import { logger } from './logger.ts';
 import { renderSpriteOutline } from './spriteOutlinerRenderer.ts';
 
 export type SpriteOutlineType = 'outline' | 'silhouette';
@@ -45,7 +46,7 @@ function obtainWorkerInstance(): Worker | null {
           blob: Blob | null;
           error?: string;
         };
-        const { jobId, success, blob, error } = payload;
+        const { jobId, success, blob } = payload;
         const job = pendingJobs.get(jobId);
         if (!job) return;
 
@@ -59,7 +60,7 @@ function obtainWorkerInstance(): Worker | null {
             job.resolve(job.originalUrl);
           }
         } else {
-          console.warn('[SpriteOutliner] Worker job failed, using fallback:', error);
+          logger.warn('SpriteOutliner', 'Worker job failed, using fallback');
           job.resolve(job.originalUrl);
         }
       };
@@ -175,8 +176,8 @@ export function getProcessedSprite(originalUrl: string, type: SpriteOutlineType)
 
       outlineCache.set(cacheKey, resultUrl);
       return resultUrl;
-    } catch (error) {
-      console.warn('[SpriteOutliner] Failed to generate outline for:', originalUrl, error);
+    } catch {
+      logger.warn('SpriteOutliner', 'Failed to generate outline, using fallback');
       return originalUrl;
     } finally {
       processingCache.delete(cacheKey);
@@ -268,8 +269,8 @@ export function getProcessedAura(
 
       auraCache.set(cacheKey, resultUrl);
       return resultUrl;
-    } catch (error) {
-      console.warn('[SpriteOutliner] Failed to generate processed aura:', maskUrl, error);
+    } catch {
+      logger.warn('SpriteOutliner', 'Failed to generate processed aura, using fallback');
       return maskUrl;
     } finally {
       auraProcessingCache.delete(cacheKey);

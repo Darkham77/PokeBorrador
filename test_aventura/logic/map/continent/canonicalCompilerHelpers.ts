@@ -304,7 +304,7 @@ function expandOrthogonalGuideWaypoints(guide: readonly RouteWaypoint[]): readon
   return out;
 }
 
-export interface BuildCanonicalSeaEdgesParams {
+interface BuildCanonicalSeaEdgesParams {
   readonly seaRoutes: readonly CanonicalSeaRouteSpec[];
   readonly terrainMatrix: readonly (readonly WaterTerrainKind[])[];
   readonly bridgeGrid: readonly (readonly boolean[])[];

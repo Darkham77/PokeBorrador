@@ -20,8 +20,7 @@ import type {
   UrbanBuildingPlacement,
   UrbanPropType,
   UrbanPropPlacement,
-  SettlementLayoutResult,
-  SettlementCurbPlacement
+  SettlementLayoutResult
 } from '../../types/map/poiTypes.ts';
 import {
   getBuildingPrefabMeta,
@@ -30,8 +29,6 @@ import {
 } from './canonicalAssetsRegistry.ts';
 import { generateProceduralCityLayout } from './proceduralCityEngine.ts';
 import { computeUrbanCurbs, filterIsolatedUrbanFences } from './urbanPavingEngine.ts';
-
-export type { BuildingPrefabMeta, SettlementCurbPlacement };
 
 export interface SettlementTerrainContext {
   readonly heightmap?: readonly (readonly number[])[];

@@ -13,7 +13,6 @@ Frontend Developers.
 ## Key Files
 
 - `_base.scss`: Module implementation.
-- `_mobile.scss`: Module implementation.
 - `_nav.scss`: Module implementation.
 - `_pills.scss`: Module implementation.
 - `_trainer.scss`: Module implementation.

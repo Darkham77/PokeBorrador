@@ -316,7 +316,7 @@
       cursor: pointer;
 
       &:disabled {
-        opacity: 0.35;
+        opacity: 0.62;
         cursor: not-allowed;
         pointer-events: none;
       }
@@ -343,9 +343,9 @@
       }
 
       &.unequip-btn {
-        background: Rgb(239 68 68 / 10%);
-        color: var(--red, #ef4444);
-        border-color: Rgb(239 68 68 / 45%);
+        background: Rgb(239 68 68 / 12%);
+        color: var(--rose, #f87171);
+        border-color: Rgb(248 113 113 / 50%);
 
         &:hover:not(:disabled) {
           background: Rgb(239 68 68 / 22%);

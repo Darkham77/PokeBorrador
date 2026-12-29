@@ -114,7 +114,7 @@ function pavePortTerminalFootprint(
   }
 }
 
-export interface IslandBounds {
+interface IslandBounds {
   minY: number;
   maxY: number;
   minX: number;

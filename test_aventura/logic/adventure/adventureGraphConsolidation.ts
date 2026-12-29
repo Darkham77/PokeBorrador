@@ -18,8 +18,8 @@ import type { DisplayText } from '@francogp/auditor';
 import { CANVAS_TILE_SIZE } from '../../config/studioConstants.ts';
 import type {
   AdventureBuildingActionKind,
-  AdventureBuildingHotspot,
-  AdventureHmId,
+  ContinentAdventureBuildingHotspot,
+  ContinentAdventureHmId,
   AdventureWorldEdge,
   AdventureWorldNode,
   CavePortalAnchor
@@ -676,7 +676,7 @@ function buildUndergroundHotspot(
   portalNode: AdventureWorldNode,
   hostNode: AdventureWorldNode,
   targetHostNode: AdventureWorldNode
-): AdventureBuildingHotspot {
+): ContinentAdventureBuildingHotspot {
   const building = portalNode.urbanLayout?.buildings[0];
   const pixelX = building
     ? building.x * CANVAS_TILE_SIZE + (building.pixelOffsetX ?? 0)
@@ -771,13 +771,14 @@ function buildLandmarkHotspot(
   landmark: AdventureWorldNode,
   hostNode: AdventureWorldNode,
   building: UrbanBuildingPlacement
-): AdventureBuildingHotspot {
+): ContinentAdventureBuildingHotspot {
   const meta = BUILDING_HOTSPOT_META[building.type];
   const cleanLandmarkLabel = landmark.name.replace(ROUTE_PAREN_SUFFIX_RE, '').trim();
   const actionKind: AdventureBuildingActionKind = meta?.actionKind ?? 'landmark_info';
   const label: DisplayText = meta ? meta.label : cleanLandmarkLabel || landmark.name;
   const icon: DisplayText = meta ? meta.icon : resolveAbsorbedHouseIcon(landmark);
-  const requiresHm: AdventureHmId | null = landmark.id === R16_FLY_HOUSE_ID ? 'Corte' : null;
+  const requiresHm: ContinentAdventureHmId | null =
+    landmark.id === R16_FLY_HOUSE_ID ? 'Corte' : null;
   const gate: RouteGateRule | undefined =
     building.gate ?? (landmark.id === R16_FLY_HOUSE_ID ? R16_FLY_HOUSE_GATE : undefined);
 
@@ -802,7 +803,7 @@ function buildLandmarkHotspot(
 function buildStandaloneLandmarkHotspot(
   landmark: AdventureWorldNode,
   building: UrbanBuildingPlacement
-): AdventureBuildingHotspot {
+): ContinentAdventureBuildingHotspot {
   const cleanLandmarkLabel = landmark.name.replace(ROUTE_PAREN_SUFFIX_RE, '').trim();
   return {
     id: building.id,
@@ -824,7 +825,7 @@ function buildStandaloneLandmarkHotspot(
 function appendHostHotspots(
   nodesById: Map<DisplayText, AdventureWorldNode>,
   hostId: DisplayText,
-  newHotspots: readonly AdventureBuildingHotspot[]
+  newHotspots: readonly ContinentAdventureBuildingHotspot[]
 ): void {
   const host = nodesById.get(hostId);
   if (!host || newHotspots.length === 0) return;

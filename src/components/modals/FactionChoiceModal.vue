@@ -54,7 +54,6 @@ const getAssetUrlLocal = getAssetUrl;
     :show="show"
     title="¡ELIGE TU BANDO!"
     title-color="var(--yellow)"
-    header-background="#161a2e"
     max-width="420px"
     variant="modern"
     :prevent-close="isProcessing"

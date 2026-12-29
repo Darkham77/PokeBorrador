@@ -124,7 +124,7 @@ onMounted(() => {
           />
         </div>
         <span class="log-text">
-          <!-- fallow-ignore-next-line security-sink -->
+          <!-- fallow-ignore-next-line security-sinks -- Sanitized battle log message -->
           <!-- html-injection-ok: Sanitized battle log message -->
           <!-- eslint-disable-next-line vue/no-v-html -->
           <span v-html="sanitizeHtml(log.msg)" />

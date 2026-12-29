@@ -18,7 +18,7 @@ import type { AssetUri, DisplayText } from '@francogp/auditor';
 import { CANVAS_TILE_SIZE } from '../../config/studioConstants.ts';
 import type { PlayerSkinId } from '../../data/adventure/playerSkins.ts';
 import type {
-  AdventureHmId,
+  ContinentAdventureHmId,
   AdventureWorldEdge,
   AdventureWorldGraph,
   AdventureWorldNode
@@ -101,7 +101,7 @@ const SCIENTIST_NPC_PREFAB = 'npc_scientist_south.png' as AssetUri;
 const ROCKET_FALLBACK_PREFAB = 'npc_biker_south.png' as AssetUri;
 const ROCKET_TRAINER_SKIN: PlayerSkinId = 'rocket_h';
 
-const HM_OBSTACLE_PREFAB: Readonly<Record<AdventureHmId, AssetUri | null>> = {
+const HM_OBSTACLE_PREFAB: Readonly<Record<ContinentAdventureHmId, AssetUri | null>> = {
   Corte: 'poke_tree_cuttable.png',
   Surf: null,
   Fuerza: 'poke_rock_boulder_brown_large.png',

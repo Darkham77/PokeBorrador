@@ -26,7 +26,7 @@ import {
   ADVENTURE_COMPANION_IDS,
   type AdventureBuildingActionKind,
   type AdventureCompanionId,
-  type AdventureHmId,
+  type ContinentAdventureHmId,
   type AdventureInventoryState,
   type AdventureMapProgressSnapshot,
   type AdventureWorldGraph,
@@ -62,7 +62,7 @@ export interface AdventurePlayerAdapter {
     | Readonly<Ref<AdventureFishingRodTier | null>>
     | ComputedRef<AdventureFishingRodTier | null>;
 
-  setInventoryFlag(hm: AdventureHmId, enabled: boolean): void;
+  setInventoryFlag(hm: ContinentAdventureHmId, enabled: boolean): void;
   setAllInventoryFlags(next: AdventureInventoryState): void;
   setCompanion(companion: AdventureCompanionId): void;
   setSkin(skin: PlayerSkinId): void;
@@ -248,7 +248,7 @@ export function createSandboxAdventurePlayerAdapter(
   const keyItems = ref<ReadonlySet<RouteGateKeyItemId>>(loadStoredKeyItems());
   const storyFlags = ref<ReadonlySet<RouteGateStoryFlagId>>(loadStoredStoryFlags());
 
-  function setInventoryFlag(hm: AdventureHmId, enabled: boolean): void {
+  function setInventoryFlag(hm: ContinentAdventureHmId, enabled: boolean): void {
     inventory.value = {
       ...inventory.value,
       [hm]: enabled

@@ -29,7 +29,7 @@ const TRAVEL_INCENSE_ITEM_IDS = [
   'incensepsychic'
 ] as const satisfies readonly ItemId[];
 
-export type TravelIncenseItemId = (typeof TRAVEL_INCENSE_ITEM_IDS)[number];
+type TravelIncenseItemId = (typeof TRAVEL_INCENSE_ITEM_IDS)[number];
 
 import { LUCKY_EGG_EXP_MULTIPLIER } from '@/logic/constants/gameplay.ts';
 

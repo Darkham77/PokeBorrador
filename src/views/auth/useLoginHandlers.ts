@@ -144,7 +144,7 @@ export function useLoginHandlers(params: UseLoginHandlersParams): {
     try {
       await authStore.localLogin(validName.output, gender.value);
       const targetUrl = new URL(import.meta.env.BASE_URL, globalThis.location.origin);
-      // fallow-ignore-next-line security-sink
+      // fallow-ignore-next-line security-sinks -- Same-origin redirect to app BASE_URL after local login
       globalThis.location.replace(targetUrl.href);
     } catch (err) {
       logger.error('Auth', 'Error técnico al crear partida local (handleLocalSignup):', err);
@@ -171,7 +171,7 @@ export function useLoginHandlers(params: UseLoginHandlersParams): {
 
     serverStatus.value = 'checking';
     try {
-      // fallow-ignore-next-line security-sink
+      // fallow-ignore-next-line security-sinks -- Server URL loaded from static OFFICIAL_SERVERS_BY_ID catalog
       const response = await fetch(`${server.url}/rest/v1/`, {
         signal: AbortSignal.timeout(SERVER_HEALTH_TIMEOUT_MS),
         headers: { apikey: server.anonKey }

@@ -31,7 +31,7 @@ const ADVENTURE_MAP_SOURCE_KINDS = [
 ] as const;
 export type AdventureMapSourceKind = (typeof ADVENTURE_MAP_SOURCE_KINDS)[number];
 
-export const ADVENTURE_HM_IDS = [
+export const CONTINENT_ADVENTURE_HM_IDS = [
   'Corte',
   'Surf',
   'Fuerza',
@@ -42,7 +42,7 @@ export const ADVENTURE_HM_IDS = [
   'Vuelo',
   'Bicicleta'
 ] as const;
-export type AdventureHmId = (typeof ADVENTURE_HM_IDS)[number];
+export type ContinentAdventureHmId = (typeof CONTINENT_ADVENTURE_HM_IDS)[number];
 
 export const FISHING_OVERRIDE_MODES = ['allow', 'deny'] as const;
 export type FishingOverrideMode = (typeof FISHING_OVERRIDE_MODES)[number];
@@ -74,9 +74,9 @@ const ADVENTURE_NODE_ROLES = ['settlement', 'route_stop', 'landmark', 'cave'] as
 export type AdventureNodeRole = (typeof ADVENTURE_NODE_ROLES)[number];
 
 const ADVENTURE_HUNT_SURFACES = ['tall_grass', 'water', 'fishing'] as const;
-export type AdventureHuntSurface = (typeof ADVENTURE_HUNT_SURFACES)[number];
+export type ContinentAdventureHuntSurface = (typeof ADVENTURE_HUNT_SURFACES)[number];
 
-export type AdventureInventoryState = Record<AdventureHmId, boolean>;
+export type AdventureInventoryState = Record<ContinentAdventureHmId, boolean>;
 
 export interface CavePortalAnchor {
   readonly mouthX: number;
@@ -116,7 +116,7 @@ export interface AdventureWorldNode {
   readonly huntAllowSurfForGrass?: boolean;
   readonly huntAllowCoastalWaterMargin?: boolean;
   readonly urbanLayout?: SettlementLayoutResult;
-  readonly routeHotspots?: readonly AdventureBuildingHotspot[];
+  readonly routeHotspots?: readonly ContinentAdventureBuildingHotspot[];
   readonly portalAnchorsByNeighbor?: Readonly<Record<DisplayText, CavePortalAnchor>>;
   readonly isUnifiedCaveMassif?: boolean;
 }
@@ -134,7 +134,7 @@ export interface AdventureWorldEdge {
   readonly isWaterCrossing: boolean;
   readonly isTransitCaveWarp: boolean;
   readonly isOneWayForward?: boolean;
-  readonly requiresHm: AdventureHmId | null;
+  readonly requiresHm: ContinentAdventureHmId | null;
   readonly blockMsg: DisplayText | null;
   readonly gate?: RouteGateRule | null;
   readonly isCompositeStitchedGate?: boolean;
@@ -178,7 +178,7 @@ export interface AdventurePlannedRoute {
 
 export interface AdventureRouteSearchResult {
   readonly routes: readonly AdventurePlannedRoute[];
-  readonly blockedByHm: AdventureHmId | null;
+  readonly blockedByHm: ContinentAdventureHmId | null;
   readonly blockReason: DisplayText | null;
 }
 
@@ -206,7 +206,7 @@ export interface AdventureCompiledTravelPlan {
   readonly initialTerrain: TravelTerrainMode;
 }
 
-export interface AdventureBuildingHotspot {
+export interface ContinentAdventureBuildingHotspot {
   readonly id: DisplayText;
   readonly poiId: DisplayText;
   readonly buildingType: UrbanBuildingType;
@@ -220,7 +220,7 @@ export interface AdventureBuildingHotspot {
   readonly doorPixelX: number;
   readonly doorPixelY: number;
   readonly warpTargetNodeId?: DisplayText;
-  readonly requiresHm?: AdventureHmId | null;
+  readonly requiresHm?: ContinentAdventureHmId | null;
   readonly gate?: RouteGateRule;
 }
 
@@ -240,7 +240,7 @@ export interface AdventureAdjacentButtonInfo {
   readonly discovered: boolean;
   readonly isSeaRoute: boolean;
   readonly isLocked: boolean;
-  readonly requiresHm: AdventureHmId | null;
+  readonly requiresHm: ContinentAdventureHmId | null;
 }
 
 export interface AdventureMapProgressSnapshot {
@@ -251,7 +251,7 @@ export interface AdventureMapProgressSnapshot {
 export interface WildHuntEncounterEvent {
   readonly routeNodeId: DisplayText;
   readonly routeName: DisplayText;
-  readonly surface: AdventureHuntSurface;
+  readonly surface: ContinentAdventureHuntSurface;
   readonly tileX: number;
   readonly tileY: number;
   readonly stepsTaken: number;

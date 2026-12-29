@@ -31,7 +31,7 @@ function resetBattleStages(stages: BattleStages): void {
 }
 
 export const ROAR_ESCAPE_LOG_TYPES = ['log-player', 'log-enemy'] as const;
-export type RoarEscapeLogType = (typeof ROAR_ESCAPE_LOG_TYPES)[number];
+type RoarEscapeLogType = (typeof ROAR_ESCAPE_LOG_TYPES)[number];
 
 function handleWildRoarEscape(
   b: NonNullable<BattleContext['activeBattle']['value']>,

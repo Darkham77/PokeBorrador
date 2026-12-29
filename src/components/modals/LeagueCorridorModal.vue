@@ -89,7 +89,6 @@ const handleStartRoom = async (): Promise<void> => {
     :show="show"
     :title="`PASILLO INTER-SALA - ${roomLabel}`"
     title-color="var(--yellow)"
-    header-background="#161a2e"
     max-width="640px"
     variant="retro"
     @close="emit('close')"

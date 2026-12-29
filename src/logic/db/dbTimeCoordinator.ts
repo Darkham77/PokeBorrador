@@ -18,10 +18,6 @@ export class DBTimeCoordinator {
     }
   }
 
-  public get timeOffset(): number {
-    return this._timeOffset;
-  }
-
   public setTimeOffset(ms: number): void {
     this._timeOffset = ms;
     if (typeof globalThis.window !== 'undefined') {

@@ -66,11 +66,3 @@ export interface AdventureQuestBeacon {
   readonly travelNodeIds?: readonly string[];
   readonly quests: readonly AdventureQuestBeaconItem[];
 }
-
-export interface AdventureVisionSnapshot {
-  readonly screenX: number;
-  readonly screenY: number;
-  readonly screenRadiusPx: number;
-  readonly cameraZoom: number;
-  readonly isInsideCaveOrMountain: boolean;
-}

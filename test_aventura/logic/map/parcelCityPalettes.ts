@@ -265,7 +265,6 @@ export class HouseRosterTracker {
   private readonly fallbackPool: readonly DistinctHouseMetaId[];
   private readonly rng: () => number;
   private readonly counts = new Map<VisualHouseGroupId, number>();
-  private totalPlaced = 0;
 
   public constructor(palette: UrbanPaletteId, rng: () => number) {
     this.rng = rng;
@@ -275,10 +274,6 @@ export class HouseRosterTracker {
     this.fallbackPool = shuffleDeterministic(remaining, rng);
   }
 
-  public getPlacedCount(): number {
-    return this.totalPlaced;
-  }
-
   public getGroupCount(metaId: string): number {
     return this.counts.get(resolveVisualHouseGroup(metaId)) ?? 0;
   }
@@ -286,7 +281,6 @@ export class HouseRosterTracker {
   public recordPlaced(metaId: string): void {
     const group = resolveVisualHouseGroup(metaId);
     this.counts.set(group, (this.counts.get(group) ?? 0) + 1);
-    this.totalPlaced++;
   }
 
   public pickHouse(opts: PickHouseOptions = {}): DistinctHouseMetaId {

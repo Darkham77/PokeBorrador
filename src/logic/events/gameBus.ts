@@ -1,7 +1,5 @@
 import type { PokemonType } from '@/data/battle/types';
-import type { ItemId } from '@/data/inventory/itemIds';
 import type { PokemonSpeciesId } from '@/data/pokemon/pokedex';
-import type { SoundDispatchType } from '@/logic/audio/soundDispatchMap';
 
 const BATTLE_OPPONENT_KINDS = ['wild', 'trainer', 'gym', 'pvp', 'war_defender', 'league'] as const;
 export type BattleOpponentKind = (typeof BATTLE_OPPONENT_KINDS)[number];
@@ -24,41 +22,10 @@ export interface PokemonCaughtPayload {
   readonly isShiny: boolean;
 }
 
-export interface EggHatchedPayload {
-  readonly speciesId: PokemonSpeciesId;
-  readonly isShiny: boolean;
-}
-
-export interface ItemBoughtPayload {
-  readonly itemId: ItemId;
-  readonly qty: number;
-  readonly totalCost: number;
-  readonly currency: 'money' | 'bc' | 'war';
-}
-
 export interface MinigameCompletedPayload {
   readonly minigameId: MinigameId;
   readonly success: boolean;
   readonly score?: number;
-}
-
-export interface MinigameActionPayload {
-  readonly minigameId: MinigameId;
-  readonly action: string;
-}
-
-export interface GameBusEventMap {
-  readonly PLAY_SOUND: SoundDispatchType;
-  readonly CATCH_SUCCESS: { readonly side: 'enemy' };
-  readonly CATCH_BREAK: { readonly side: 'enemy' };
-  readonly PLAY_RELEASE_ENERGY: { readonly side: 'enemy' };
-  readonly BATTLE_ENDED: BattleEndedPayload;
-  readonly POKEMON_CAUGHT: PokemonCaughtPayload;
-  readonly EGG_HATCHED: EggHatchedPayload;
-  readonly ITEM_BOUGHT: ItemBoughtPayload;
-  readonly MINIGAME_COMPLETED: MinigameCompletedPayload;
-  readonly MINIGAME_ACTION: MinigameActionPayload;
-  readonly AUTH_LOGOUT: undefined;
 }
 
 /**

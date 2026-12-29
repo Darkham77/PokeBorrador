@@ -394,12 +394,12 @@ function isLeagueMassifCandidateValid(
   return true;
 }
 
-export interface MountainCoordPoint {
+interface MountainCoordPoint {
   readonly x: number;
   readonly y: number;
 }
 
-export interface MountainRegionBox {
+interface MountainRegionBox {
   readonly x: number;
   readonly y: number;
   readonly width: number;

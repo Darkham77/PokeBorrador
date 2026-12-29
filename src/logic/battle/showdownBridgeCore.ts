@@ -392,7 +392,7 @@ function handlePlayerToken(ctx: SBCtx): boolean {
 }
 
 export const WINNER_LOG_SOURCES = ['player', 'enemy_trainer'] as const;
-export type WinnerLogSource = (typeof WINNER_LOG_SOURCES)[number];
+type WinnerLogSource = (typeof WINNER_LOG_SOURCES)[number];
 
 function handleWinTieToken(ctx: SBCtx): boolean {
   const { store, type, parts } = ctx;

@@ -23,7 +23,7 @@ interface GuardianCaptureEntry {
   spawn_id?: string | null;
 }
 
-export interface GlobalGuardianSpawnRow {
+interface GlobalGuardianSpawnRow {
   id: string;
   spawn_date: string;
   slot_index: number;

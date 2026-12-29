@@ -303,7 +303,6 @@ const handleCloseModal = (): void => {
     :show="show"
     title="EXCAVACIÓN ARQUEOLÓGICA"
     title-color="#eab308"
-    header-background="rgba(43, 29, 14, 0.95)"
     variant="retro"
     overlay="dark"
     max-width="420px"

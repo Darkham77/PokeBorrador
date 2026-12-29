@@ -1,6 +1,6 @@
 {
   "name": "pokemon-online",
-  "version": "0.7.5-build.20261228-234402",
+  "version": "0.7.5-build.20261229-112113",
   "private": true,
   "type": "module",
   "scripts": {
@@ -282,10 +282,10 @@
     "pinia": "^4.1.1",
     "valibot": "^1.6.0",
     "vue": "^3.5.48",
-    "vue-router": "^5.7.6"
+    "vue-router": "^5.7.7"
   },
   "devDependencies": {
-    "@francogp/auditor": "github:francogp/auditor#v10.25.1",
+    "@francogp/auditor": "github:francogp/auditor#v10.27.10",
     "@pkmn/sim": "0.11.0",
     "@pkmn/types": "5.0.0",
     "@playwright/test": "^1.66.1",
@@ -296,8 +296,9 @@
     "@vitest/coverage-v8": "^5.1.2",
     "@vue/test-utils": "^2.5.1",
     "citty": "^0.2.2",
-    "fallow": "~3.59.1",
-    "fallow-similar-code": "^3.59.1",
+    "fallow": "^4.1.0",
+    "fallow-similar-code": "^4.1.0",
+    "fallow-type-aware": "4.1.0",
     "html-validate": "^11.30.0",
     "html-validate-vue": "^9.3.1",
     "jsdom": "31.0.1",
@@ -309,7 +310,7 @@
     "tsx": "^4.23.13",
     "typescript": "^6.0.3",
     "vite-plugin-pwa": "2.0.0",
-    "vite-plus": "^1.11.1",
+    "vite-plus": "^1.12.0",
     "ws": "^8.18.1"
   },
   "overrides": {

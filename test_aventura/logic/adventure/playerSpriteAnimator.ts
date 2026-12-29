@@ -33,7 +33,7 @@ export interface PlayerMotionModeInput {
   readonly hasBike: boolean;
 }
 
-export interface SpritesheetLayout {
+interface SpritesheetLayout {
   readonly sheetKind: PlayerSheetKind;
   readonly cols: number;
   readonly rows: number;

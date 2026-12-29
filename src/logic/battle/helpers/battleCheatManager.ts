@@ -90,7 +90,7 @@ function shouldApplyPreHeal(
 }
 
 export const CHEAT_EXECUTION_PHASES = ['PRE', 'POST'] as const;
-export type CheatExecutionPhase = (typeof CHEAT_EXECUTION_PHASES)[number];
+type CheatExecutionPhase = (typeof CHEAT_EXECUTION_PHASES)[number];
 
 export class BattleCheatManager {
   /** Certified post-turn heals are keyed by the atomic submission ordinal. */

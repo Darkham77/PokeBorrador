@@ -196,17 +196,17 @@ const PHASE_STATUS_LABELS: Readonly<Record<ContinentGenerationPhase, string>> = 
   rendering: 'Pintando'
 };
 
-export interface DragVisualPosition {
+interface DragVisualPosition {
   readonly x: number;
   readonly y: number;
 }
 
-export interface DirtyRectRenderSignal {
+interface DirtyRectRenderSignal {
   readonly revision: number;
   readonly bounds: DirtyTileBounds;
 }
 
-export type ContinentMapDimension = ParcelBoxWorldSize;
+type ContinentMapDimension = ParcelBoxWorldSize;
 
 function getInitialMapDimension(): ContinentMapDimension {
   if (

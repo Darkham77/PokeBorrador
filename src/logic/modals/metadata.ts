@@ -35,8 +35,6 @@ export const QUICK_SWITCHER_MODALS = [
   { key: '6', modal: 'Pokedex', title: 'Pokédex', icon: '📖' }
 ] as const;
 
-export type QuickSwitcherEntry = (typeof QUICK_SWITCHER_MODALS)[number];
-
 export function resolveQuickSwitcherModal(key: string): ModalRegistryKey | null {
   const entry = QUICK_SWITCHER_MODALS.find((e) => e.key === key);
   return entry ? (entry.modal as ModalRegistryKey) : null;

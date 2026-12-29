@@ -492,6 +492,3 @@ export const libraryCategories = [
   { id: 'arqueologia', icon: '⛏️', label: 'Arqueología' },
   { id: 'interfaz', icon: '🖥️', label: 'Interfaz' }
 ] as const;
-
-export type LibraryCategoryId = (typeof libraryCategories)[number]['id'];
-export type LibraryCategory = (typeof libraryCategories)[number];

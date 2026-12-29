@@ -161,7 +161,6 @@ const submitRename = async (): Promise<void> => {
     :show="show"
     title="CAMBIAR NOMBRE"
     title-color="var(--yellow)"
-    header-background="rgba(26, 28, 46, 1)"
     max-width="400px"
     variant="retro"
     @close="emit('close')"

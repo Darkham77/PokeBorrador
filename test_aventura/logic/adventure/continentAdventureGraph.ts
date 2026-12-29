@@ -22,11 +22,11 @@ import { CANVAS_TILE_SIZE } from '../../config/studioConstants.ts';
 import type {
   AdventureAdjacentButtonInfo,
   AdventureAdjacencyEntry,
-  AdventureBuildingHotspot,
+  ContinentAdventureBuildingHotspot,
   AdventureCardinalDirection,
   AdventureCompiledTravelPlan,
-  AdventureHmId,
-  AdventureHuntSurface,
+  ContinentAdventureHmId,
+  ContinentAdventureHuntSurface,
   AdventureInventoryState,
   AdventureLegKind,
   AdventureMapProgressSnapshot,
@@ -198,7 +198,7 @@ export interface BuildAdventureWorldGraphInput {
 }
 
 export interface WildHuntEntryPlanResult {
-  readonly surface: AdventureHuntSurface;
+  readonly surface: ContinentAdventureHuntSurface;
   readonly targetTile: RouteWaypoint;
   readonly waterTile?: RouteWaypoint;
   readonly facing?: SpriteFacingDirection;
@@ -272,7 +272,7 @@ interface MutableWorkingEdge {
   readonly isWaterCrossing: boolean;
   readonly isTransitCaveWarp: boolean;
   readonly isOneWayForward?: boolean;
-  readonly requiresHm: AdventureHmId | null;
+  readonly requiresHm: ContinentAdventureHmId | null;
   readonly blockMsg: DisplayText | null;
   readonly gate?: RouteGateRule;
   readonly isCompositeStitchedGate?: boolean;
@@ -935,11 +935,11 @@ function isTileBlockedByNavigation(
 function resolveHmRequirementFromEdgeWaypoints(
   working: MutableWorkingEdge,
   navGrid: WorldNavigationGrid
-): { readonly requiresHm: AdventureHmId | null; readonly blockMsg: DisplayText | null } {
+): { readonly requiresHm: ContinentAdventureHmId | null; readonly blockMsg: DisplayText | null } {
   if (working.requiresHm !== null) {
     return { requiresHm: working.requiresHm, blockMsg: working.blockMsg };
   }
-  let detectedHm: AdventureHmId | null = null;
+  let detectedHm: ContinentAdventureHmId | null = null;
   for (const wp of working.waypoints) {
     const gateKind = navGrid.getHmGateKind(wp.x, wp.y);
     if (gateKind === 'strength') {
@@ -2475,7 +2475,10 @@ function diagnoseBlockingHm(
   fromId: DisplayText,
   toId: DisplayText,
   gateCtx: AdventureGateContext
-): { readonly blockedByHm: AdventureHmId | null; readonly blockReason: DisplayText | null } {
+): {
+  readonly blockedByHm: ContinentAdventureHmId | null;
+  readonly blockReason: DisplayText | null;
+} {
   const emptySet: ReadonlySet<DisplayText> = new Set();
   const unconstrained = runShortestPathDijkstra(
     graph,
@@ -3444,7 +3447,7 @@ function compileCenteredEdgeRawSegments(
 function findUndergroundHotspot(
   node: AdventureWorldNode,
   targetNodeId: DisplayText
-): AdventureBuildingHotspot | undefined {
+): ContinentAdventureBuildingHotspot | undefined {
   const exact = node.routeHotspots?.find(
     (h) => h.actionKind === 'underground_warp' && h.warpTargetNodeId === targetNodeId
   );
@@ -4221,7 +4224,7 @@ export function resolveLiveNodeWildHuntState(
 export function compileWildHuntEntryPlan(
   graph: AdventureWorldGraph,
   node: AdventureWorldNode,
-  surface: AdventureHuntSurface,
+  surface: ContinentAdventureHuntSurface,
   options: WildHuntPlanOptions
 ): WildHuntEntryPlanResult | null {
   const {
@@ -4309,7 +4312,7 @@ export function compileWildHuntEntryPlan(
  */
 export function pickNextWildHuntStep(
   node: AdventureWorldNode,
-  surface: AdventureHuntSurface,
+  surface: ContinentAdventureHuntSurface,
   currentTile: RouteWaypoint,
   previousTile: RouteWaypoint | null,
   stepIndex: number,
@@ -4382,8 +4385,10 @@ export function compileWildHuntReturnPlan(
  * Extracts clickable urban building hotspots for a city/town POI node
  * as well as absorbed roadside/underground hotspots (`node.routeHotspots`).
  */
-export function extractCityBuildingHotspots(node: AdventureWorldNode): AdventureBuildingHotspot[] {
-  const hotspots: AdventureBuildingHotspot[] = [];
+export function extractCityBuildingHotspots(
+  node: AdventureWorldNode
+): ContinentAdventureBuildingHotspot[] {
+  const hotspots: ContinentAdventureBuildingHotspot[] = [];
   const layout = node.urbanLayout;
   if (layout && layout.buildings.length > 0) {
     for (const b of layout.buildings) {

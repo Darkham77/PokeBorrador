@@ -98,7 +98,7 @@ interface StaticEffectConfig {
   targetOpacity?: number;
 }
 
-export type FxStatusEffect =
+type FxStatusEffect =
   | 'brn'
   | 'frz'
   | 'slp'

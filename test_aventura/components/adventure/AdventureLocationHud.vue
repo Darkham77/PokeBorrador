@@ -15,6 +15,9 @@
 import type { DisplayText } from '@francogp/auditor';
 import { computed, onWatcherCleanup, ref, useTemplateRef, watch } from 'vue';
 
+import PVIcon from '@/components/common/PVIcon.vue';
+import type { UiIconId } from '@/data/ui/uiIcons';
+
 import {
   computeDirectionalOrbitPositions,
   shouldShowOrbitTravelButtons,
@@ -26,17 +29,35 @@ import {
 import { isCaveOrMountainNode } from '../../logic/adventure/poiLabelScale.ts';
 import type {
   AdventureAdjacentButtonInfo,
-  AdventureBuildingHotspot,
+  AdventureBuildingActionKind,
+  ContinentAdventureBuildingHotspot,
   AdventureCardinalDirection,
-  AdventureHuntSurface,
+  ContinentAdventureHuntSurface,
   AdventureWorldNode,
   BuildingInteractionEvent
 } from '../../types/adventure/continentAdventureTypes.ts';
 
+const BUILDING_ACTION_ICON_MAP: Readonly<Record<AdventureBuildingActionKind, UiIconId>> = {
+  heal: 'potion',
+  shop: 'shop',
+  gym_battle: 'battle',
+  league_challenge: 'crown',
+  lab_visit: 'genetics',
+  daycare: 'egg',
+  bike_shop: 'walk',
+  safari_gate: 'type_grass',
+  landmark_info: 'hall',
+  underground_warp: 'map'
+};
+
+function resolveBuildingIcon(actionKind: AdventureBuildingActionKind): UiIconId {
+  return BUILDING_ACTION_ICON_MAP[actionKind];
+}
+
 const props = defineProps<{
   readonly currentNode: AdventureWorldNode | null;
   readonly adjacentButtons: readonly AdventureAdjacentButtonInfo[];
-  readonly buildingHotspots: readonly AdventureBuildingHotspot[];
+  readonly buildingHotspots: readonly ContinentAdventureBuildingHotspot[];
   readonly visible: boolean;
   readonly hasSurf: boolean;
   readonly hasFishingRod: boolean;
@@ -45,7 +66,7 @@ const props = defineProps<{
   readonly tallGrassBlockedReason?: DisplayText | null;
   readonly waterBlockedReason?: DisplayText | null;
   readonly isHunting: boolean;
-  readonly activeHuntSurface: AdventureHuntSurface | null;
+  readonly activeHuntSurface: ContinentAdventureHuntSurface | null;
   readonly isStoppingHunt: boolean;
   readonly huntStepsCount: number;
   readonly playerScreenPos?: ScreenPoint | null;
@@ -57,7 +78,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   (e: 'explore'): void;
-  (e: 'hunt-wild', surface: AdventureHuntSurface): void;
+  (e: 'hunt-wild', surface: ContinentAdventureHuntSurface): void;
   (e: 'stop-hunt'): void;
   (e: 'travel-adjacent', targetNodeId: DisplayText): void;
   (e: 'building-interact', payload: BuildingInteractionEvent): void;
@@ -237,7 +258,7 @@ const directionalOrbitGroups = computed<readonly DirectionalOrbitGroup[]>(() => 
   return groups;
 });
 
-function emitBuildingClick(hotspot: AdventureBuildingHotspot): void {
+function emitBuildingClick(hotspot: ContinentAdventureBuildingHotspot): void {
   if (!props.currentNode) return;
   emit('building-interact', {
     poiId: props.currentNode.id,
@@ -343,13 +364,16 @@ const parkedSubtitleText = computed<string>(() => {
     >
       <div class="adventure-hud-identity">
         <h2 class="adventure-hud-title">
-          <span class="emoji">{{
-            props.activeHuntSurface === 'fishing'
-              ? '🎣'
-              : props.activeHuntSurface === 'water'
-                ? '🌊'
-                : '🌿'
-          }}</span>
+          <PVIcon
+            :name="
+              props.activeHuntSurface === 'fishing'
+                ? 'fishing'
+                : props.activeHuntSurface === 'water'
+                  ? 'type_water'
+                  : 'type_grass'
+            "
+            :size="16"
+          />
           <span>
             {{
               props.activeHuntSurface === 'fishing'
@@ -381,7 +405,7 @@ const parkedSubtitleText = computed<string>(() => {
         :disabled="props.isStoppingHunt"
         @click="emit('stop-hunt')"
       >
-        <span class="emoji">🛑</span>
+        <PVIcon name="blocked" :size="16" />
         <span>{{ props.activeHuntSurface === 'fishing' ? 'Detener Pesca' : 'Detener Caza' }}</span>
       </button>
     </section>
@@ -429,15 +453,13 @@ const parkedSubtitleText = computed<string>(() => {
           <span class="pokedex-plate-label">{{
             btn.discovered ? formatCompactDestinationName(btn.name) : '???'
           }}</span>
-          <span v-if="btn.isLocked" class="emoji pokedex-plate-status-icon" aria-hidden="true"
-            >🔒</span
-          >
-          <span
+          <PVIcon v-if="btn.isLocked" name="lock" :size="16" class="pokedex-plate-status-icon" />
+          <PVIcon
             v-else-if="btn.isSeaRoute"
-            class="emoji pokedex-plate-status-icon"
-            aria-hidden="true"
-            >🌊</span
-          >
+            name="type_water"
+            :size="16"
+            class="pokedex-plate-status-icon"
+          />
           <span v-if="group.iconAfterLabel" class="pokedex-plate-badge-circle" aria-hidden="true">
             <svg
               class="pokedex-plate-chevron"
@@ -463,7 +485,7 @@ const parkedSubtitleText = computed<string>(() => {
         <div class="adventure-hud-top-row">
           <div class="adventure-hud-identity">
             <h2 class="adventure-hud-title">
-              <span class="emoji">📍</span>
+              <PVIcon name="location" :size="16" />
               <span>{{ props.currentNode.name }}</span>
             </h2>
             <p class="adventure-hud-subtitle">
@@ -482,9 +504,9 @@ const parkedSubtitleText = computed<string>(() => {
               :title="isGrassHuntBlocked ? (props.tallGrassBlockedReason ?? undefined) : undefined"
               @click="emit('hunt-wild', 'tall_grass')"
             >
-              <span class="emoji">{{ isCurrentNodeCave ? '🪨' : '🌿' }}</span>
+              <PVIcon :name="isCurrentNodeCave ? 'fossil' : 'type_grass'" :size="16" />
               <span>Cazar</span>
-              <span v-if="isGrassHuntBlocked" class="emoji" aria-hidden="true">🔒</span>
+              <PVIcon v-if="isGrassHuntBlocked" name="lock" :size="16" />
             </button>
 
             <button
@@ -497,9 +519,9 @@ const parkedSubtitleText = computed<string>(() => {
               :title="isWaterHuntBlocked ? (props.waterBlockedReason ?? undefined) : undefined"
               @click="emit('hunt-wild', 'water')"
             >
-              <span class="emoji">🌊</span>
+              <PVIcon name="type_water" :size="16" />
               <span>Surf</span>
-              <span v-if="isWaterHuntBlocked" class="emoji" aria-hidden="true">🔒</span>
+              <PVIcon v-if="isWaterHuntBlocked" name="lock" :size="16" />
             </button>
 
             <button
@@ -512,9 +534,9 @@ const parkedSubtitleText = computed<string>(() => {
               :title="isFishBlocked ? (props.waterBlockedReason ?? undefined) : undefined"
               @click="emit('hunt-wild', 'fishing')"
             >
-              <span class="emoji">🎣</span>
+              <PVIcon name="fishing" :size="16" />
               <span>Pescar</span>
-              <span v-if="isFishBlocked" class="emoji" aria-hidden="true">🔒</span>
+              <PVIcon v-if="isFishBlocked" name="lock" :size="16" />
             </button>
 
             <button
@@ -533,7 +555,7 @@ const parkedSubtitleText = computed<string>(() => {
               class="adventure-hud-action-btn is-explore"
               @click="emit('explore')"
             >
-              <span class="emoji">🔍</span>
+              <PVIcon name="search" :size="16" />
               <span>Explorar</span>
             </button>
 
@@ -548,7 +570,7 @@ const parkedSubtitleText = computed<string>(() => {
               :title="`Interactuar con ${hotspot.label}`"
               @click="emitBuildingClick(hotspot)"
             >
-              <span class="emoji">{{ hotspot.icon }}</span>
+              <PVIcon :name="resolveBuildingIcon(hotspot.actionKind)" :size="16" />
               <span>{{ hotspot.label }}</span>
             </button>
           </div>
@@ -784,25 +806,25 @@ $plate-badge-inset-shadow: inset 0 1px 0 color-mix(in sRGB, var(--white) 28%, tr
   justify-content: space-between;
   align-items: center;
   gap: clamp(0.5rem, 1.2dvw, 1rem);
-  padding: clamp(0.55rem, 1.25dvh, 0.95rem) clamp(0.85rem, 2dvw, 1.5rem);
-  border: 2px solid color-mix(in sRGB, var(--slate-400) 40%, transparent);
-  border-radius: $radius-2xl;
-  background-color: color-mix(in sRGB, var(--slate-900) 96%, transparent);
+  padding: clamp(0.45rem, 1dvh, 0.7rem) clamp(0.75rem, 1.6dvw, 1.15rem);
+  border: 1px solid Rgb(148 163 184 / 38%);
+  border-radius: $radius-lg-alt;
+  background-color: Rgb(15 23 42 / 92%);
   inline-size: fit-content;
-  min-inline-size: min(94dvw, 28rem);
-  max-inline-size: min(94dvw, 76rem);
+  min-inline-size: min(94dvw, 24rem);
+  max-inline-size: min(94dvw, 72rem);
   pointer-events: auto;
-  box-shadow: var(--shadow-2xl);
+  box-shadow: $shadow-card-dark;
 
   @media (width >= 641px) {
-    max-inline-size: min(calc(100dvw - 22rem), 60rem);
+    max-inline-size: min(calc(100dvw - 22rem), 56rem);
   }
 
   &.is-hunt-bar {
-    border-color: var(--emerald-400);
+    border-color: Rgb(52 211 153 / 60%);
 
     &.is-water-hunt {
-      border-color: var(--sky);
+      border-color: Rgb(56 189 248 / 60%);
     }
   }
 }
@@ -827,43 +849,45 @@ $plate-badge-inset-shadow: inset 0 1px 0 color-mix(in sRGB, var(--white) 28%, tr
 .adventure-hud-title {
   display: inline-flex;
   align-items: center;
-  gap: $spacing-2xs;
+  gap: $spacing-sm-alt;
   margin: 0;
   color: var(--white);
-  font-size: clamp(0.92rem, 0.82rem + 0.42dvw, 1.25rem);
-  font-weight: $font-weight-black;
-  line-height: 1.2;
+  font-size: clamp(0.84rem, 0.78rem + 0.3dvw, 1rem);
+  font-weight: $font-weight-extrabold;
+  line-height: 1.25;
   letter-spacing: 0.02em;
 }
 
 .adventure-hud-subtitle {
   margin: 0;
-  color: var(--gray);
-  font-size: clamp(0.72rem, 0.66rem + 0.25dvw, 0.92rem);
+  color: $gray;
+  font-size: clamp(0.68rem, 0.64rem + 0.18dvw, 0.78rem);
   font-weight: $font-weight-semibold;
-  line-height: 1.25;
+  line-height: 1.3;
 }
 
 .adventure-hud-actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: clamp(0.4rem, 1dvw, 0.7rem);
+  gap: $spacing-sm-alt;
 }
 
 .adventure-hud-action-btn {
   display: inline-flex;
   justify-content: center;
   align-items: center;
-  gap: clamp(0.3rem, 0.7dvw, 0.5rem);
-  padding: clamp(0.42rem, 0.85dvh, 0.65rem) clamp(0.8rem, 1.6dvw, 1.25rem);
-  border: 1.5px solid color-mix(in sRGB, var(--slate-400) 45%, transparent);
-  border-radius: $radius-xl;
-  background-color: var(--slate-800);
+  gap: $spacing-sm-alt;
+  border: 1px solid Rgb(148 163 184 / 40%);
+  border-radius: $radius-lg;
+  background-color: Rgb(30 41 59 / 90%);
   color: var(--white);
-  font-size: clamp(0.82rem, 0.74rem + 0.34dvw, 1rem);
+  font-size: $font-size-12;
   font-weight: $font-weight-extrabold;
-  min-block-size: clamp(2.75rem, 5dvh, 3.05rem);
+  line-height: 1.25;
+  padding-block: 6px;
+  padding-inline: 12px;
+  min-block-size: 36px;
   cursor: pointer;
 
   &:disabled {
@@ -872,47 +896,57 @@ $plate-badge-inset-shadow: inset 0 1px 0 color-mix(in sRGB, var(--white) 28%, tr
   }
 
   &.is-explore {
-    background-color: var(--red-600);
-    border-color: var(--red-light);
+    background-color: Rgb(239 68 68 / 18%);
+    color: var(--rose);
+    border-color: Rgb(248 113 113 / 55%);
   }
 
   &.is-hunt {
-    background-color: var(--emerald-500);
-    color: var(--darker);
-    border-color: var(--emerald-400);
+    background-color: Rgb(16 185 129 / 18%);
+    color: var(--emerald-300, #6ee7b7);
+    border-color: Rgb(52 211 153 / 55%);
   }
 
   &.is-hunt-water {
-    background-color: var(--sky);
-    color: var(--darker);
-    border-color: var(--blue-300);
+    background-color: Rgb(56 189 248 / 18%);
+    color: var(--sky-300, #7dd3fc);
+    border-color: Rgb(56 189 248 / 55%);
   }
 
   &.is-fish {
-    background-color: var(--cyan-500, #06b6d4);
-    color: var(--darker);
-    border-color: var(--cyan-300, #67e8f9);
+    background-color: Rgb(6 182 212 / 18%);
+    color: var(--cyan-300, #67e8f9);
+    border-color: Rgb(103 232 249 / 55%);
   }
 
   &.is-locked {
-    background-color: var(--slate-800);
-    color: var(--slate-200);
-    opacity: 0.88;
-    border-color: var(--amber-500, #f59e0b);
+    background-color: Rgb(15 23 42 / 80%);
+    color: $gray;
+    opacity: 0.82;
+    border-color: Rgb(245 158 11 / 45%);
   }
 
   &.is-stop-hunt {
-    background-color: var(--red-600);
-    border-color: var(--red-light);
+    background-color: Rgb(239 68 68 / 18%);
+    color: var(--rose);
+    border-color: Rgb(248 113 113 / 55%);
   }
 
   &.is-building {
-    background-color: var(--sky-dark);
-    border-color: var(--sky);
+    background-color: Rgb(56 189 248 / 16%);
+    color: var(--sky-300, #7dd3fc);
+    border-color: Rgb(56 189 248 / 50%);
 
     &.is-underground {
-      background-color: var(--purple-600);
-      border-color: var(--purple-400);
+      background-color: Rgb(168 85 247 / 16%);
+      color: var(--purple-400, #c084fc);
+      border-color: Rgb(192 132 252 / 50%);
+    }
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    &:hover:not(:disabled) {
+      filter: Brightness(1.12);
     }
   }
 }

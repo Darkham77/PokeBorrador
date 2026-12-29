@@ -192,8 +192,8 @@ onBeforeUnmount(() => {
   align-items: stretch;
   max-width: 1260px;
   height: 64px;
-  border: 3px solid var(--radio-accent);
-  border-radius: $radius-md;
+  border: 1px solid color-mix(in sRGB, var(--radio-accent) 65%, transparent);
+  border-radius: $radius-2xl;
   background: color-mix(in sRGB, $slate-900 94%, transparent);
   margin-inline: auto;
   inset: 14px 404px auto 256px;
@@ -231,7 +231,6 @@ onBeforeUnmount(() => {
   flex-direction: column;
   justify-content: center;
   min-width: 144px;
-  padding: 6px 28px 6px 12px;
   background: linear-gradient(
     135deg,
     var(--radio-accent) 0%,
@@ -241,6 +240,8 @@ onBeforeUnmount(() => {
   flex: 0 0 auto;
   clip-path: polygon(0 0, 100% 0, 90% 100%, 0 100%);
   box-shadow: $shadow-card-dark;
+  padding-block: 6px;
+  padding-inline: 16px 28px;
 }
 
 .radio-dock-top {

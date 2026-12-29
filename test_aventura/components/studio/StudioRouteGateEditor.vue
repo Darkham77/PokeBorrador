@@ -13,8 +13,8 @@ import { computed, ref, watch } from 'vue';
 
 import { formatRouteGateConditionLabel } from '../../logic/adventure/routeGateEvaluator.ts';
 import {
-  ADVENTURE_HM_IDS,
-  type AdventureHmId
+  CONTINENT_ADVENTURE_HM_IDS,
+  type ContinentAdventureHmId
 } from '../../types/adventure/continentAdventureTypes.ts';
 import {
   ROUTE_GATE_CONDITION_KINDS,
@@ -56,7 +56,7 @@ const props = defineProps<{
 const emit = defineEmits<(e: 'update', gate: RouteGateRule | undefined) => void>();
 
 const selectedKind = ref<RouteGateConditionKind>('min_badges');
-const selectedHm = ref<AdventureHmId>('Corte');
+const selectedHm = ref<ContinentAdventureHmId>('Corte');
 const selectedBadgeCount = ref<number>(1);
 const selectedKeyItem = ref<RouteGateKeyItemId>('pokeflauta');
 const selectedStoryFlag = ref<RouteGateStoryFlagId>('snorlax_despierto');
@@ -285,7 +285,7 @@ function clearAllConditions(): void {
         class="gate-select"
         aria-label="MO requerida"
       >
-        <option v-for="hm in ADVENTURE_HM_IDS" :key="hm" :value="hm">{{ hm }}</option>
+        <option v-for="hm in CONTINENT_ADVENTURE_HM_IDS" :key="hm" :value="hm">{{ hm }}</option>
       </select>
 
       <input

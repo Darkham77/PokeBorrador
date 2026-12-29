@@ -140,14 +140,14 @@ function computeMinDistToPath(
   return distToPath;
 }
 
-export interface TallGrassPatchBounds {
+interface TallGrassPatchBounds {
   readonly cx0: number;
   readonly cy0: number;
   readonly pw: number;
   readonly ph: number;
 }
 
-export interface TallGrassGridBuffers {
+interface TallGrassGridBuffers {
   readonly tallGrassGrid: boolean[][];
   readonly treeBlocked: boolean[][];
 }

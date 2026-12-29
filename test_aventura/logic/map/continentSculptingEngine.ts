@@ -674,7 +674,7 @@ export function carveInlandLakes(
   }
 }
 
-export interface GridCoord {
+interface GridCoord {
   x: number;
   y: number;
 }

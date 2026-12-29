@@ -39,7 +39,6 @@ export const DAILY_CHEST_BREEDING_POOL = [
   'powerband',
   'poweranklet'
 ] as const satisfies readonly ItemId[];
-export type DailyChestBreedingItemId = (typeof DAILY_CHEST_BREEDING_POOL)[number];
 
 export interface DailyLoginReward {
   readonly day: DailyStampDay;
@@ -98,13 +97,6 @@ export interface DailyQuestEligibility {
   readonly badges: number;
   readonly hasArchaeologyAccess: boolean;
   readonly hasFishingRodAccess?: boolean;
-}
-
-export interface DailyRewardPayload {
-  readonly money: number;
-  readonly battleCoins: number;
-  readonly itemId?: ItemId;
-  readonly itemQty?: number;
 }
 
 const DailyQuestSlotSchema = v.object({

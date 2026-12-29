@@ -24,18 +24,12 @@ const emit = defineEmits<(e: 'editNickname') => void>();
       <span class="p-id"
         >#{{ (species.nationalId || '').padStart(NATIONAL_ID_PADDING_LENGTH, '0') }}</span
       >
-      <div class="name-with-edit" style="display: flex; align-items: center; gap: $spacing-sm">
+      <div class="name-with-edit">
         <button
           v-if="isInstance"
           id="pokemon-detail-header-btn-1"
           class="edit-nick-btn"
-          style="
-            padding: 0;
-            font-size: var(--font-10);
-            opacity: 0.5;
-            cursor: pointer;
-            flex-shrink: 0;
-          "
+          aria-label="Editar apodo"
           @click.stop="emit('editNickname')"
         >
           <span class="emoji">✏️</span>
@@ -45,7 +39,7 @@ const emit = defineEmits<(e: 'editNickname') => void>();
           <span v-if="targetPokemon?.nickname" class="p-nickname-prefix">
             {{ targetPokemon.nickname }}
           </span>
-          <h2 class="p-name" style="margin: 0">
+          <h2 class="p-name">
             {{ species.name.toUpperCase() }}
           </h2>
         </div>
@@ -68,4 +62,35 @@ const emit = defineEmits<(e: 'editNickname') => void>();
 <style scoped lang="scss">
 @use '../../styles/components/pokedex-detail' as *;
 @use '../../styles/components/unified-pokemon-detail' as *;
+
+.name-with-edit {
+  display: flex;
+  align-items: center;
+  gap: $spacing-sm;
+  min-width: 0;
+}
+
+.edit-nick-btn {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  border: none;
+  background: transparent;
+  font-size: var(--font-11);
+  opacity: 0.85;
+  flex-shrink: 0;
+  cursor: pointer;
+  padding-block: 2px;
+  padding-inline: 4px;
+
+  @media (hover: hover) and (pointer: fine) {
+    &:hover {
+      opacity: 1;
+    }
+  }
+}
+
+.p-name {
+  margin: 0;
+}
 </style>

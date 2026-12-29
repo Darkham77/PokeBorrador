@@ -89,12 +89,12 @@ import {
 } from '../types/adventure/adventurePlayerAdapter.ts';
 import {
   ADVENTURE_COMPANION_IDS,
-  ADVENTURE_HM_IDS,
+  CONTINENT_ADVENTURE_HM_IDS,
   type AdventureAdjacentButtonInfo,
-  type AdventureBuildingHotspot,
+  type ContinentAdventureBuildingHotspot,
   type AdventureCompanionId,
-  type AdventureHmId,
-  type AdventureHuntSurface,
+  type ContinentAdventureHmId,
+  type ContinentAdventureHuntSurface,
   type AdventureInventoryState,
   type AdventureMapSelectionPayload,
   type AdventurePlannedRoute,
@@ -207,10 +207,10 @@ const emit = defineEmits<{
   (e: 'prewarm-ready'): void;
 }>();
 
-const HM_ID_SET: ReadonlySet<string> = new Set(ADVENTURE_HM_IDS);
+const HM_ID_SET: ReadonlySet<string> = new Set(CONTINENT_ADVENTURE_HM_IDS);
 const COMPANION_ID_SET: ReadonlySet<string> = new Set(ADVENTURE_COMPANION_IDS);
 
-function isAdventureHmId(value: string): value is AdventureHmId {
+function isAdventureHmId(value: string): value is ContinentAdventureHmId {
   return HM_ID_SET.has(value);
 }
 
@@ -315,7 +315,7 @@ const currentSwarmNodeId = ref<DisplayText | null>(null);
 // Navigation & Animation State
 const isMoving = ref<boolean>(false);
 const isHunting = ref<boolean>(false);
-const activeHuntSurface = ref<AdventureHuntSurface | null>(null);
+const activeHuntSurface = ref<ContinentAdventureHuntSurface | null>(null);
 const isStoppingHunt = ref<boolean>(false);
 const huntStepsCount = ref<number>(0);
 const fishingBobberWorldPos = ref<{ readonly x: number; readonly y: number } | null>(null);
@@ -436,14 +436,14 @@ const selectedPlanRoute = computed<AdventurePlannedRoute | null>(() => {
   return plannedRoutes.value[selectedPlanIndex.value] ?? null;
 });
 
-const activeBuildingHotspots = computed<readonly AdventureBuildingHotspot[]>(() => {
+const activeBuildingHotspots = computed<readonly ContinentAdventureBuildingHotspot[]>(() => {
   if (!currentNodeObj.value) return [];
   return extractCityBuildingHotspots(currentNodeObj.value);
 });
 
-const activeBuildingHotspotsById = computed<ReadonlyMap<DisplayText, AdventureBuildingHotspot>>(
-  () => new Map(activeBuildingHotspots.value.map((hotspot) => [hotspot.id, hotspot]))
-);
+const activeBuildingHotspotsById = computed<
+  ReadonlyMap<DisplayText, ContinentAdventureBuildingHotspot>
+>(() => new Map(activeBuildingHotspots.value.map((hotspot) => [hotspot.id, hotspot])));
 
 const adjacentButtons = computed<readonly AdventureAdjacentButtonInfo[]>(() => {
   if (!worldGraph.value || !currentNodeId.value) return [];
@@ -1831,7 +1831,7 @@ function runNextFishingCastCycle(): void {
   });
 }
 
-function startWildHunt(surface: AdventureHuntSurface): void {
+function startWildHunt(surface: ContinentAdventureHuntSurface): void {
   if (!ensureHealthyTeamToAct()) return;
   const graph = worldGraph.value;
   const node = currentNodeObj.value;
@@ -1994,7 +1994,7 @@ function exploreZone(): void {
   void playerAdapter.value.onExploreZone(node);
 }
 
-function executeUndergroundWarp(hotspot: AdventureBuildingHotspot): void {
+function executeUndergroundWarp(hotspot: ContinentAdventureBuildingHotspot): void {
   const graph = worldGraph.value;
   const targetId = hotspot.warpTargetNodeId;
   if (!graph || !targetId || isMoving.value || isHunting.value) return;

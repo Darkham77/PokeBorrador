@@ -58,7 +58,6 @@ const selectTab = (tabId: string): void => {
     max-width="1200px"
     title="BIBLIOTECA"
     title-color="var(--yellow)"
-    header-background="#161a2e"
     :show-close-button="true"
     padding="raw"
     no-scroll
@@ -88,7 +87,7 @@ const selectTab = (tabId: string): void => {
       <main class="library-content custom-scrollbar-vicio">
         <Transition :css="false" @before-enter="beforeEnter" @enter="enter" @leave="leave">
           <div v-if="contentFade" id="library-article-content" class="library-article">
-            <!-- fallow-ignore-next-line security-sink -->
+            <!-- fallow-ignore-next-line security-sinks -- Sanitized library article content -->
             <!-- html-injection-ok: Sanitized library article content -->
             <!-- eslint-disable-next-line vue/no-v-html -->
             <div v-html="sanitizeHtml(currentContent)" />

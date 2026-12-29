@@ -30,7 +30,7 @@ export const CONTINENT_RENDER_MODES = ['tiles_only', 'hybrid', 'boxes_only', 'po
 export type ContinentRenderMode = (typeof CONTINENT_RENDER_MODES)[number];
 
 export const CANONICAL_PRESET_IDS = ['kanto', 'johto', 'archipelago', 'glacial'] as const;
-export type CanonicalPresetId = (typeof CANONICAL_PRESET_IDS)[number];
+export type ContinentPresetId = (typeof CANONICAL_PRESET_IDS)[number];
 
 export interface ContinentDimensions {
   readonly width: number;
@@ -55,7 +55,7 @@ export interface ContinentGenConfig {
   readonly cityCount: number;
   readonly biomes: BiomeDistributionConfig;
   readonly roadWidth: number;
-  readonly presetId?: CanonicalPresetId;
+  readonly presetId?: ContinentPresetId;
   readonly generationMode?: ContinentGenerationMode;
 }
 

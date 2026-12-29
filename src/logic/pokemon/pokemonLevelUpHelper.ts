@@ -4,7 +4,10 @@ import type { Pokemon, Move } from '@/types/pokemon/pokemon';
 
 import { getExpNeededPure } from './statsMath.ts';
 
-export function levelUpPokemon(p: Pokemon, recalcStatsFn: (p: Pokemon) => void): Move[] | null {
+export function executeLevelUpPokemon(
+  p: Pokemon,
+  recalcStatsFn: (p: Pokemon) => void
+): Move[] | null {
   if (p.level >= MAX_POKEMON_LEVEL) return [];
   // Everstone block
   if (p.heldItem === 'everstone') return null;

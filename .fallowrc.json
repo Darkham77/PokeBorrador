@@ -140,12 +140,11 @@
     "ignorePattern": "^_"
   },
   "rules": {
-    "unused-dependencies": "warn",
-    "unresolved-imports": "off",
+    "unused-dependency": "warn",
     "boundary-violation": "error",
-    "unused-component-props": "warn",
-    "unrendered-components": "warn",
-    "unprovided-injects": "warn",
+    "unused-component-prop": "warn",
+    "unrendered-component": "warn",
+    "unprovided-inject": "warn",
     "css-token-drift": "warn"
   },
   "ignoreExports": [

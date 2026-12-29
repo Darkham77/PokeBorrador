@@ -93,7 +93,7 @@ function measureEdgeDistToShore(
   return edgeDistToShore;
 }
 
-export interface WaterLandmarkCandidateParams {
+interface WaterLandmarkCandidateParams {
   readonly edgeDistToShore: number;
   readonly idealDist: number;
   readonly d: number;

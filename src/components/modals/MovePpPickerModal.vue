@@ -74,7 +74,6 @@ const handleSelectMove = (moveIndex: number): void => {
     :show="show"
     title="RESTAURAR PP"
     title-color="rgba(96, 165, 250, 1)"
-    header-background="rgba(26, 26, 46, 1)"
     max-width="560px"
     variant="retro"
     @close="emit('close')"

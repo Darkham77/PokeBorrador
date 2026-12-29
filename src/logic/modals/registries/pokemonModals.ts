@@ -30,5 +30,3 @@ export const POKEMON_MODAL_REGISTRY = {
   BoxPokemonMenu: defineAsyncComponent(() => import('@/components/box/BoxPokemonMenu.vue')),
   BoxMove: defineAsyncComponent(() => import('@/components/box/BoxMoveModal.vue'))
 };
-
-export type PokemonModalKey = keyof typeof POKEMON_MODAL_REGISTRY;

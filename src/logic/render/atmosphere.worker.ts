@@ -425,7 +425,7 @@ interface AtmosphereWorkerMessage {
 }
 
 export const ATMOSPHERE_NOISE_SLOTS = ['noise1', 'noise2'] as const;
-export type AtmosphereNoiseSlot = (typeof ATMOSPHERE_NOISE_SLOTS)[number];
+type AtmosphereNoiseSlot = (typeof ATMOSPHERE_NOISE_SLOTS)[number];
 
 function initNoisePattern(
   localCtx: OffscreenCanvasRenderingContext2D,

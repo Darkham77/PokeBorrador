@@ -71,8 +71,8 @@ const DEFAULT_FLOAT_DURATION_SEC = 3 as const;
 const DEFAULT_BLINK_DIM_COLOR = '#888888' as const;
 const DEFAULT_FALLBACK_TEXT_COLOR = '#ffffff' as const;
 
-export type GsapLoopEffect = 'spin' | 'pulse' | 'blink' | 'blink-red' | 'bounce' | 'float';
-export type GsapLoopValue = GsapLoopEffect | GsapLoopOptions;
+type GsapLoopEffect = 'spin' | 'pulse' | 'blink' | 'blink-red' | 'bounce' | 'float';
+type GsapLoopValue = GsapLoopEffect | GsapLoopOptions;
 
 interface GsapLoopOptions {
   effect: GsapLoopEffect | DisplayText;

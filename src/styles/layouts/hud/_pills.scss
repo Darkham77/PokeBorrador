@@ -204,7 +204,7 @@
 
     margin: 0 !important;
     padding: 0 !important;
-    color: Rgb(255 255 255 / 70%);
+    color: var(--slate-200, #e2e8f0);
     font-size: var(--font-7) !important;
     font-weight: $font-weight-normal;
     text-transform: uppercase;

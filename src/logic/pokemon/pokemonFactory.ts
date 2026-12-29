@@ -21,7 +21,7 @@ import {
   type PokemonCreationOptions
 } from './pokemonCreationHelper.ts';
 import { assignGender } from './pokemonGender.ts';
-import { levelUpPokemon as executeLevelUpPokemon } from './pokemonLevelUpHelper.ts';
+import { executeLevelUpPokemon } from './pokemonLevelUpHelper.ts';
 import { validatePokemon } from './pokemonValidator.ts';
 import { getWildHeldItem } from './pokemonWildHeldItems.ts';
 import { getExpNeededPure, calcStatsPure } from './statsMath.ts';

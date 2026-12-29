@@ -8,5 +8,3 @@ export const SHOP_MODAL_REGISTRY = {
   BlackMarket: defineAsyncComponent(() => import('@/components/modals/BlackMarketModal.vue')),
   WarShop: defineAsyncComponent(() => import('@/components/modals/war-shop/WarShopModal.vue'))
 };
-
-export type ShopModalKey = keyof typeof SHOP_MODAL_REGISTRY;

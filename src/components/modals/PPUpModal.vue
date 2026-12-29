@@ -99,7 +99,6 @@ const close = (): void => {
     :show="show"
     :title="isPPMax ? 'MÁXIMO PP' : 'SUBIDA DE PP'"
     title-color="rgba(96, 165, 250, 1)"
-    header-background="rgba(26, 26, 46, 1)"
     max-width="520px"
     variant="retro"
     @close="close"

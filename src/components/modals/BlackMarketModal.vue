@@ -105,7 +105,6 @@ const close = (): void => {
     variant="retro"
     padding="raw"
     accent-color="#ef4444"
-    header-background="rgba(20, 10, 10, 0.9)"
     @close="close"
   >
     <!-- Header -->

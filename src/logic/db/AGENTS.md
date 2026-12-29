@@ -19,6 +19,7 @@ Frontend Developers / Systems Engineers.
 - **Fail-Fast & Atomic Transaction Migration Standard (`sqliteEngine.ts`)**: Every migration executed by `sqliteEngine.ts` in browser WebAssembly SQLite runs inside an isolated transaction (`BEGIN TRANSACTION` / `COMMIT`). If any statement or constraint fails, the engine immediately performs a `ROLLBACK`, rejects adding the migration to `_migrations`, freezes `system_config.db_version` to the last successful migration, and throws a fatal descriptive exception halting boot instead of silently corrupting player state.
 - **JSON Column Local Row Hydration (`proxyQueryHelpers.ts`)**: `JSON_COLUMNS` automatically unpacks serialized JSON string payloads for `defeated_gyms` alongside `save_data`, `team_data`, `data`, `config`, `schedule`, and `asset_data` during local SQLite queries, providing fully parsed arrays and objects to consuming composables.
 - **Chained `.order()` Parity**: `buildOrderAndLimit` merges multiple `.order()` calls into a single `ORDER BY col1 DIR, col2 DIR` clause placed before `LIMIT`.
+- **Lean `DBRouter` Facade**: After extracting `DBSessionCoordinator` and `DBTimeCoordinator`, 12 unused forwarding getters/setters and dead wrappers were removed from `dbRouter.ts` (and `timeOffset` getter from `dbTimeCoordinator.ts`); callers use the active public methods directly (`initSession`, `setTimeOffset`, `getTimeOffset`, `getServerTime`, etc.).
 
 ## Key Files
 

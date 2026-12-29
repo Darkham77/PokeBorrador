@@ -12,7 +12,7 @@ async function fetchCryBuffer(name: string, ctx: AudioContext): Promise<AudioBuf
     : `${import.meta.env.BASE_URL}/`;
   const cryUrl = new URL(globalThis.location.origin);
   cryUrl.pathname = `${safeBase}cries/${safeName}.mp3`;
-  // fallow-ignore-next-line security-sink
+  // fallow-ignore-next-line security-sinks -- Same-origin cry asset URL constructed from validated name
   const response = await fetch(cryUrl.href);
   if (!response.ok) {
     throw new Error(`Cry file not found: ${cryUrl.pathname}`);

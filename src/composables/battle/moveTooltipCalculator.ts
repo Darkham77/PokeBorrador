@@ -84,7 +84,7 @@ export function applyChoiceItemModifier(
     : { type: 'boosted', text: `Objeto: ${itemName}${desc}.` };
 }
 
-export interface ResolvedTooltipMoveData {
+interface ResolvedTooltipMoveData {
   md: TooltipMoveData;
   basePower: number;
   isStatus: boolean;
@@ -210,7 +210,7 @@ const DEFAULT_TOOLTIP_STAGES = {
   spikes: 0
 };
 
-export interface ResolvedTooltipStages {
+interface ResolvedTooltipStages {
   playerStageFull: Partial<BattleStages>;
   enemyStageFull: Partial<BattleStages>;
   playerStagesEff: { atk: number | undefined } | null;

@@ -13,7 +13,6 @@
  *   - Collision Matrix: 0: transitable, 1: solid obstacle, 2: water
  */
 
-import type { StructureTemplate } from '../../config/mapStructures.ts';
 import {
   DEFAULT_CITY_PROPS_DENSITY,
   STANDARD_GBA_TILE_SIZE,
@@ -37,11 +36,8 @@ export type {
   MapType,
   MapWarp,
   MapSpawn,
-  MapEntities,
-  PlacedProceduralStructure,
   ProceduralMapOptions,
   MapCell,
-  ProceduralMapLayers,
   GeneratedMap
 } from '../../types/map/proceduralMapTypes.ts';
 import type {
@@ -55,8 +51,6 @@ import { resolvePathAutotiling } from './proceduralAutotileEngine.ts';
 import {
   CANONICAL_PALETTES,
   getBiomePalette,
-  type Autotile9Slice,
-  type MultitileTemplate,
   type ThemeBiomePalette
 } from './proceduralBiomePalettes.ts';
 import { stampFloraLedgesAndProps } from './proceduralFloraEngine.ts';
@@ -76,8 +70,7 @@ import {
   stampOrganicWaterBodies,
   stampElevationCliffsAndCones
 } from './proceduralTopographyEngine.ts';
-import { stampStructure } from './structureStamper.ts';
-export { getBiomePalette, type Autotile9Slice, type MultitileTemplate, type ThemeBiomePalette };
+export { getBiomePalette, type ThemeBiomePalette };
 
 /**
  * Canonical Procedural Map Generator Engine
@@ -335,15 +328,6 @@ export class ProceduralMapGenerator {
       collisionGrid,
       totalTilesPlaced: totalPlaced
     };
-  }
-
-  public stampStructure(
-    targetMap: GeneratedMap,
-    structureTemplate: StructureTemplate,
-    gridX: number,
-    gridY: number
-  ): boolean {
-    return stampStructure(targetMap, structureTemplate, gridX, gridY, this.registry);
   }
 }
 

@@ -128,4 +128,48 @@ describe('Modal responsive architecture contract', () => {
     walk(path.resolve(process.cwd(), 'src/components'));
     expect(violations).toEqual([]);
   });
+
+  it('forbids static header-background overrides on registered modals so BaseModal shell stays unified', () => {
+    const violations: string[] = [];
+
+    for (const relPath of modalPaths) {
+      const absPath = path.resolve(process.cwd(), relPath);
+      const source = fs.readFileSync(absPath, 'utf8');
+      if (/(?<!:)\bheader-background="[^"]*"/.test(source)) {
+        violations.push(relPath);
+      }
+    }
+
+    expect(violations).toEqual([]);
+  });
+
+  it('forbids raw SCSS variables inside inline style attributes across src/components', () => {
+    const parkedAllowlist = new Set([
+      'src/components/admin/debug/DebugTrainerBattleLauncher.vue',
+      'src/components/admin/debug/DebugTrainerMetaCard.vue',
+      'src/components/adventure/AdventureCheatPanel.vue',
+      'src/components/adventure/AdventureEventModal.vue',
+      'src/components/adventure/AdventureManualSidebar.vue',
+      'src/components/battle/BattleInfoCardLevelRow.vue'
+    ]);
+    const violations: string[] = [];
+    const walk = (dir: string): void => {
+      for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+        const full = path.join(dir, entry.name);
+        if (entry.isDirectory()) {
+          walk(full);
+          continue;
+        }
+        if (!entry.name.endsWith('.vue')) continue;
+        const rel = path.relative(process.cwd(), full).replace(/\\/g, '/');
+        if (parkedAllowlist.has(rel)) continue;
+        const content = fs.readFileSync(full, 'utf8');
+        if (/style="[^"]*\$[a-zA-Z0-9_-]+/.test(content)) {
+          violations.push(rel);
+        }
+      }
+    };
+    walk(path.resolve(process.cwd(), 'src/components'));
+    expect(violations).toEqual([]);
+  });
 });

@@ -101,7 +101,6 @@ import {
   REGION_CLIMATE_ARCHETYPES,
   resolveRegionalClimateProfile,
   type ParcelSliderOverrides,
-  type RegionClimateArchetype,
   type RegionalClimateProfile
 } from './parcelClimateProfiles.ts';
 import { buildFreeParcelRegion } from './parcelFreeLayout256.ts';
@@ -165,7 +164,7 @@ import type {
 } from './wildernessVegetationEngine.ts';
 
 export { PARCEL_LEAGUE_STYLES, REGION_CLIMATE_ARCHETYPES, REGION_MACRO_ARCHETYPES };
-export type { ParcelLeagueStyle, RegionClimateArchetype, RegionMacroArchetype };
+export type { ParcelLeagueStyle, RegionMacroArchetype };
 
 export interface ParcelBoxWorldOptions extends ParcelSliderOverrides {
   readonly seed?: number;

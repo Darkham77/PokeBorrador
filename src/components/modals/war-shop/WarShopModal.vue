@@ -143,7 +143,6 @@ if (typeof globalThis.window !== 'undefined') {
     variant="retro"
     padding="raw"
     accent-color="#ef4444"
-    header-background="rgba(20, 10, 10, 0.9)"
     @close="closeWarShop"
   >
     <!-- Premium Header -->

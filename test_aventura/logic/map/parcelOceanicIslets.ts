@@ -1173,7 +1173,7 @@ function stampIsletTallGrass(opts: {
   }
 }
 
-export interface DressOceanicIsletsOptions {
+interface DressOceanicIsletsOptions {
   readonly islets: readonly OceanicIsletSpec[];
   readonly board: WorldOccupancyBoard;
   readonly terrainMatrix: readonly (readonly WaterTerrainKind[])[];

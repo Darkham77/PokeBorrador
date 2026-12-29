@@ -185,7 +185,7 @@ export async function checkClientPwaVersion(
   try {
     const verUrl = new URL(`${import.meta.env.BASE_URL}version.json`, globalThis.location.origin);
     verUrl.searchParams.set('t', Temporal.Now.instant().epochMilliseconds.toString());
-    // fallow-ignore-next-line security-sink
+    // fallow-ignore-next-line security-sinks -- Same-origin version.json URL constructed from BASE_URL
     const response = await fetch(verUrl, {
       cache: 'no-store'
     });

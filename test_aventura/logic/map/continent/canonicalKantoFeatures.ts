@@ -46,7 +46,7 @@ import {
   tryAddHorizontalSouthLedge
 } from './canonicalKantoLandmarks.ts';
 
-export interface KantoNpcFeatureContext {
+interface KantoNpcFeatureContext {
   readonly bp: ParcelRegionBlueprint;
   readonly continent: ContinentMapResult;
   readonly pois: readonly POINode[];

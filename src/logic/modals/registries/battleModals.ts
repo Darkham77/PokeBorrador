@@ -15,5 +15,3 @@ export const BATTLE_MODAL_REGISTRY = {
     () => import('@/components/modals/RankedTournamentDetailModal.vue')
   )
 };
-
-export type BattleModalKey = keyof typeof BATTLE_MODAL_REGISTRY;

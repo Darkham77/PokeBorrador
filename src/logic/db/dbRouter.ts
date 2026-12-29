@@ -29,7 +29,6 @@ export class DBRouter {
   public _realClient: SupabaseClient | null = null;
   public mode: SessionMode;
   public options: DBRouterOptions;
-  public _initialized = false;
   private _timeCoord = new DBTimeCoordinator();
   private _sessionCoord = new DBSessionCoordinator();
 
@@ -43,38 +42,6 @@ export class DBRouter {
     this.config = initial.config;
     this.mode = initial.mode;
     this.getTimeOffset = this.getTimeOffset.bind(this);
-  }
-
-  public get currentSessionId(): string | null {
-    return this._sessionCoord.currentSessionId;
-  }
-
-  public set currentSessionId(v: string | null) {
-    this._sessionCoord.currentSessionId = v;
-  }
-
-  public get userSubscription(): RealtimeChannel | null {
-    return this._sessionCoord.userSubscription;
-  }
-
-  public set userSubscription(v: RealtimeChannel | null) {
-    this._sessionCoord.userSubscription = v;
-  }
-
-  public get systemConfigSubscription(): RealtimeChannel | null {
-    return this._sessionCoord.systemConfigSubscription;
-  }
-
-  public set systemConfigSubscription(v: RealtimeChannel | null) {
-    this._sessionCoord.systemConfigSubscription = v;
-  }
-
-  public get _timeOffset(): number {
-    return this._timeCoord.timeOffset;
-  }
-
-  public set _timeOffset(v: number) {
-    this._timeCoord.setTimeOffset(v);
   }
 
   public updateConfig(config: DBConfig): void {
@@ -118,14 +85,6 @@ export class DBRouter {
     await this._sessionCoord.initSession(userId, sessionId, this.mode, this.realClient);
   }
 
-  public initSystemConfigSubscription(): void {
-    this._sessionCoord.initSystemConfigSubscription(this.mode, this.realClient);
-  }
-
-  public handleSessionConflict(): void {
-    this._sessionCoord.handleSessionConflict();
-  }
-
   public setMode(mode: SessionMode): void {
     if (this.mode === mode) return;
     logger.info('DBRouter', `Switching mode from ${this.mode} to ${mode.toUpperCase()}`); // text-ok: UI text display localization string
@@ -144,10 +103,6 @@ export class DBRouter {
 
   public async getServerTime(): Promise<number> {
     return this._timeCoord.getServerTime(this.mode, this.realClient);
-  }
-
-  public async _getRawServerTime(): Promise<number> {
-    return this._timeCoord._getRawServerTime(this.mode, this.realClient);
   }
 
   public async rpc(name: string, params: Record<string, unknown> = {}): Promise<DBResponse> {

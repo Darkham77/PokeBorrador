@@ -33,7 +33,7 @@ import type { OccupancyOwner, RectBox, WorldOccupancyBoard } from './parcelOccup
 import type { CityParcelBlueprint } from './parcelRegionLayouts.ts';
 import type { TreePlacement } from './wildernessVegetationEngine.ts';
 
-export interface MutableUrbanLayoutTarget {
+interface MutableUrbanLayoutTarget {
   readonly buildings: UrbanBuildingPlacement[];
   readonly props: UrbanPropPlacement[];
   readonly streets: { readonly x: number; readonly y: number }[];
@@ -50,7 +50,7 @@ export interface CompactBuildingSpec {
   readonly metaId: string;
 }
 
-export interface CompactRowPackOptions {
+interface CompactRowPackOptions {
   readonly board: WorldOccupancyBoard;
   readonly layout: MutableUrbanLayoutTarget;
   readonly pathGrid: boolean[][];

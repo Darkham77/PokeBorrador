@@ -21,7 +21,6 @@ export interface SeatState {
   exit: AnimSlotState;
 }
 
-export type { BattleSeatId as BattleSeatKey };
 export type BattleSeatsMap = Record<BattleSeatId, SeatState>;
 
 export interface UseBattleSeatsReturn {

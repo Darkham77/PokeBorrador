@@ -11,7 +11,7 @@
 
 import type { DisplayText } from '@francogp/auditor';
 
-import type { AdventureHmId, AdventureInventoryState } from './continentAdventureTypes.ts';
+import type { ContinentAdventureHmId, AdventureInventoryState } from './continentAdventureTypes.ts';
 
 export const ROUTE_GATE_CONDITION_KINDS = [
   'hm',
@@ -130,7 +130,7 @@ export const ROUTE_GATE_DAY_PHASE_LABELS: Readonly<Record<RouteGateDayPhase, str
 } as const;
 
 export type RouteGateCondition =
-  | { readonly kind: 'hm'; readonly hmId: AdventureHmId }
+  | { readonly kind: 'hm'; readonly hmId: ContinentAdventureHmId }
   | { readonly kind: 'min_badges'; readonly count: number }
   | { readonly kind: 'item'; readonly itemId: RouteGateKeyItemId }
   | { readonly kind: 'story_flag'; readonly flagId: RouteGateStoryFlagId }

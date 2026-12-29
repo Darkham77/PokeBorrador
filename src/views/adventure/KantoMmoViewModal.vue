@@ -39,7 +39,7 @@ const GymsView = defineResilientAsyncComponent(
   MODAL_LOADING_OPTIONS
 );
 
-export type MmoHostedViewId = 'home' | 'box' | 'pokedex' | 'gyms';
+type MmoHostedViewId = 'home' | 'box' | 'pokedex' | 'gyms';
 
 interface HostedViewMeta {
   readonly title: string;

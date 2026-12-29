@@ -115,7 +115,7 @@ export const useUpdateStore = defineStore('update', () => {
 
       await Promise.allSettled(
         mainUrls.map((url) =>
-          // fallow-ignore-next-line security-sink
+          // fallow-ignore-next-line security-sinks -- Same-origin cache reload request for app assets
           fetch(url, {
             headers: {
               Pragma: 'no-cache',
@@ -131,7 +131,7 @@ export const useUpdateStore = defineStore('update', () => {
     }
 
     try {
-      // fallow-ignore-next-line security-sink
+      // fallow-ignore-next-line security-sinks -- Same-origin reload target after cache busting
       globalThis.location.replace(target);
     } catch {
       globalThis.location.reload();

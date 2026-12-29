@@ -66,7 +66,6 @@ export const SETTLEMENT_SCALES = [
   'city',
   'town'
 ] as const satisfies readonly PrimaryPOIType[];
-export type SettlementScale = (typeof SETTLEMENT_SCALES)[number];
 
 const PRIMARY_POI_TYPE_SET: ReadonlySet<string> = new Set(PRIMARY_POI_TYPES); // runtime-set: Estructura o identificador procedural de aventura
 
@@ -339,9 +338,4 @@ export interface RouteEdge {
   readonly isOneWayForward?: boolean;
   readonly gate?: RouteGateRule;
   readonly fishingOverride?: FishingOverrideMode;
-}
-
-export interface RegionalSettlementNetwork {
-  readonly nodes: readonly POINode[];
-  readonly edges: readonly RouteEdge[];
 }

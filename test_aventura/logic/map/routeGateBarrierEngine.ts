@@ -61,7 +61,7 @@ function hasBlockingPropAt(
   return false;
 }
 
-export interface GateBarrierTheme {
+interface GateBarrierTheme {
   readonly vFencePrefab: string;
   readonly hFencePrefab: string;
   readonly vFenceType: WildernessPropPlacement['type'];
@@ -722,7 +722,7 @@ interface BfsBounds {
   readonly maxY: number;
 }
 
-export interface BfsCoord {
+interface BfsCoord {
   x: number;
   y: number;
 }

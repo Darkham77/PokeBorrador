@@ -81,7 +81,7 @@ import {
 } from '../../logic/utils/svgCoordinateUtils.ts';
 import { useRegionalContinentStudioStore } from '../../stores/continentStudioStore.ts';
 import type {
-  AdventureBuildingHotspot,
+  ContinentAdventureBuildingHotspot,
   AdventurePlannedRoute,
   AdventureWorldGraph,
   AdventureWorldNode,
@@ -154,7 +154,7 @@ const props = defineProps<{
   readonly companionSpriteUrl: string;
   readonly plannedRoutes: readonly AdventurePlannedRoute[];
   readonly selectedPlanIndex: number;
-  readonly buildingHotspots: readonly AdventureBuildingHotspot[];
+  readonly buildingHotspots: readonly ContinentAdventureBuildingHotspot[];
   readonly dayNightOverlayColor: string;
   readonly isFogActive: boolean;
   readonly isFishing?: boolean;
@@ -604,7 +604,7 @@ const playerSpriteAlt = computed<string>(() => {
   return 'Caminando';
 });
 
-const visibleBuildingHotspots = computed<readonly AdventureBuildingHotspot[]>(() => {
+const visibleBuildingHotspots = computed<readonly ContinentAdventureBuildingHotspot[]>(() => {
   if (props.isMoving || props.isHunting || props.isPlanning) return [];
   return props.buildingHotspots;
 });
@@ -1401,7 +1401,7 @@ function handleFocusPlayerClick(): void {
   emit('focus-player');
 }
 
-function handleBuildingHotspotClick(hotspot: AdventureBuildingHotspot): void {
+function handleBuildingHotspotClick(hotspot: ContinentAdventureBuildingHotspot): void {
   if (didDragMove || props.isMoving || props.isHunting) return;
   const poi = props.graph?.nodesById.get(hotspot.poiId);
   if (!poi) return;
@@ -1443,7 +1443,7 @@ interface AdventureHotspotClassMap {
   readonly 'is-underground_warp': boolean;
 }
 
-function getHotspotClass(hotspot: AdventureBuildingHotspot): AdventureHotspotClassMap {
+function getHotspotClass(hotspot: ContinentAdventureBuildingHotspot): AdventureHotspotClassMap {
   return {
     'is-heal': hotspot.actionKind === 'heal',
     'is-gym_battle': hotspot.actionKind === 'gym_battle',

@@ -12,23 +12,11 @@ import type { DisplayText } from '@francogp/auditor';
 import { CANONICAL_ASSETS_MANIFEST } from '../../data/map/canonicalAssetsManifest.ts';
 import type {
   AssetFlipFlags,
-  CanonicalAssetCategory,
   CanonicalAssetEntry,
-  CanonicalDoorOffset,
-  CanonicalPixelDimensions,
-  CanonicalSourceRect,
-  CanonicalTileDimensions
+  CanonicalDoorOffset
 } from '../../types/map/canonicalAssetTypes.ts';
 
-export type {
-  AssetFlipFlags,
-  CanonicalAssetCategory,
-  CanonicalAssetEntry,
-  CanonicalDoorOffset,
-  CanonicalPixelDimensions,
-  CanonicalSourceRect,
-  CanonicalTileDimensions
-};
+export type { AssetFlipFlags, CanonicalAssetEntry, CanonicalDoorOffset };
 
 export interface BuildingPrefabMeta {
   readonly id: string;

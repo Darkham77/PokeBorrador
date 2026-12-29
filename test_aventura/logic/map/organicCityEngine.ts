@@ -152,19 +152,12 @@ import type {
   UrbanPropType,
   UrbanPropPlacement,
   SettlementLayoutResult,
-  SettlementCurbPlacement,
   UrbanRoadMaterial
 } from '../../types/map/poiTypes.ts';
-import {
-  getBuildingPrefabMeta,
-  getAssetFilename,
-  type BuildingPrefabMeta
-} from './canonicalAssetsRegistry.ts';
+import { getBuildingPrefabMeta, getAssetFilename } from './canonicalAssetsRegistry.ts';
 import { synthesizeCityGenes } from './cityGeneSynthesizer.ts';
 import type { SettlementTerrainContext } from './cityLayoutEngine.ts';
 import { computeUrbanCurbs, filterIsolatedUrbanFences } from './urbanPavingEngine.ts';
-
-export type { BuildingPrefabMeta, SettlementCurbPlacement };
 
 /**
  * 12+ Distinct Canonical GBA Residential Prefabs with diverse roof palettes
@@ -184,7 +177,7 @@ const RESIDENTIAL_ROOF_PALETTES = [
   'house_cerulean_orange'
 ] as const;
 
-export interface UrbanTargetCoord {
+interface UrbanTargetCoord {
   x: number;
   y: number;
 }

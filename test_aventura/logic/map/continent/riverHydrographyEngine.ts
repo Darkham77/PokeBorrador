@@ -253,7 +253,7 @@ interface RiverbedCarveContext {
   readonly currentRiverElev: number;
 }
 
-export interface RiverPoint {
+interface RiverPoint {
   readonly x: number;
   readonly y: number;
 }

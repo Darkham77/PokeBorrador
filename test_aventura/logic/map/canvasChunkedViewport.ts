@@ -1010,17 +1010,6 @@ export class ChunkedMapViewportEngine {
     this.rawPreviewBuffer = null;
   }
 
-  public getCachedChunkCount(tier?: ViewportLodTier): number {
-    if (tier) {
-      return this.lodChunkCaches[tier].size;
-    }
-    return (
-      this.lodChunkCaches.detail.size +
-      this.lodChunkCaches.regional.size +
-      this.lodChunkCaches.continent.size
-    );
-  }
-
   public setLowPowerMode(enabled: boolean): void {
     if (this.lowPowerMode === enabled) return;
     this.lowPowerMode = enabled;
@@ -1034,20 +1023,6 @@ export class ChunkedMapViewportEngine {
 
   public isLowPowerMode(): boolean {
     return this.lowPowerMode;
-  }
-
-  public hasCachedChunksForTier(tier: ViewportLodTier, camera: ViewportCameraState): boolean {
-    const continent = this.continent;
-    if (!continent) return false;
-    const spec = LOD_TIER_SPECS[tier];
-    const range = computeLodVisibleChunkRange(
-      camera,
-      continent.width,
-      continent.height,
-      spec.chunkTiles
-    );
-    if (range.minCx > range.maxCx || range.minCy > range.maxCy) return false;
-    return !this.hasUncachedChunksInRange(tier, this.lodChunkCaches[tier], range);
   }
 
   private evictLruIfNeeded(tier: ViewportLodTier, minCapacity: number): void {

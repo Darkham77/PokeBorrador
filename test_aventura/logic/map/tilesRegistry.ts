@@ -44,20 +44,6 @@ export interface TileFilterOptions {
   readonly source?: string;
 }
 
-export interface CategoryManifestEntry {
-  readonly count: number;
-  readonly file_path: string;
-  readonly subcategories: readonly string[];
-}
-
-export interface TilesManifest {
-  readonly version: string;
-  readonly generatedAt: string;
-  readonly totalTiles: number;
-  readonly categories: Readonly<Record<TileCategory, CategoryManifestEntry>>;
-  readonly availableTags: readonly string[];
-}
-
 export interface TilesRegistryJson {
   readonly version: string;
   readonly generatedAt: string;
@@ -71,93 +57,13 @@ export class TilesRegistryService {
   private readonly byCategory = new Map<TileCategory, TileMetadata[]>();
   private readonly byTag = new Map<string, TileMetadata[]>();
   private readonly bySubcategory = new Map<string, TileMetadata[]>();
-  private readonly loadedCategories = new Set<TileCategory>();
   private allTiles: readonly TileMetadata[] = [];
-  private manifest: TilesManifest | null = null;
   private version = '2.0';
 
   public constructor(initialData?: TilesRegistryJson) {
     if (initialData) {
       this.loadRegistry(initialData);
     }
-  }
-
-  /**
-   * Loads the lightweight manifest index (~10 KB) without downloading large tile datasets
-   */
-  public async loadManifest(
-    manifestUrl = '/test_aventura/assets/tiles/manifest.json'
-  ): Promise<TilesManifest> {
-    if (!manifestUrl.startsWith('/') || manifestUrl.includes('..')) {
-      throw new Error(`[TilesRegistry] Disallowed manifest URL: ${manifestUrl}`);
-    }
-    const targetManifestUrl = new URL(manifestUrl, globalThis.location.origin);
-    // fallow-ignore-next-line security-sink
-    const res = await fetch(targetManifestUrl);
-    if (!res.ok) {
-      throw new Error(
-        `[TilesRegistry] Failed to fetch tiles manifest: ${res.status} ${res.statusText}`
-      );
-    }
-    const manifest = (await res.json()) as TilesManifest;
-    this.manifest = manifest;
-    this.version = manifest.version;
-    return manifest;
-  }
-
-  /**
-   * Lazily downloads and indexes a single category on-demand
-   */
-  public async loadCategory(
-    category: TileCategory,
-    baseUrl = '/test_aventura/assets/tiles/'
-  ): Promise<void> {
-    if (this.loadedCategories.has(category)) return;
-
-    const relPath = this.manifest?.categories[category]?.file_path || `${category}/registry.json`;
-    const fullUrl = relPath.startsWith('/') ? relPath : `${baseUrl}${relPath}`;
-
-    if (!fullUrl.startsWith('/') || fullUrl.includes('..')) {
-      throw new Error(`[TilesRegistry] Disallowed category URL: ${fullUrl}`);
-    }
-    const targetCategoryUrl = new URL(fullUrl, globalThis.location.origin);
-    // fallow-ignore-next-line security-sink
-    const res = await fetch(targetCategoryUrl);
-    if (!res.ok) {
-      throw new Error(
-        `[TilesRegistry] Failed to fetch category ${category} from ${fullUrl}: ${res.status}`
-      );
-    }
-
-    const data = (await res.json()) as TilesRegistryJson;
-    this.indexTiles(data.tiles);
-    this.loadedCategories.add(category);
-  }
-
-  /**
-   * Ensures a list of categories are loaded in parallel before rendering
-   */
-  public async ensureCategoriesLoaded(
-    categories: readonly TileCategory[],
-    baseUrl = '/test_aventura/assets/tiles/'
-  ): Promise<void> {
-    const pending = categories.filter((c) => !this.loadedCategories.has(c));
-    if (pending.length === 0) return;
-    await Promise.all(pending.map((c) => this.loadCategory(c, baseUrl)));
-  }
-
-  /**
-   * Checks whether a category is currently active in memory
-   */
-  public isCategoryLoaded(category: TileCategory): boolean {
-    return this.loadedCategories.has(category);
-  }
-
-  /**
-   * Active manifest data if loaded
-   */
-  public get manifestData(): TilesManifest | null {
-    return this.manifest;
   }
 
   /**
@@ -169,14 +75,9 @@ export class TilesRegistryService {
     this.byCategory.clear();
     this.byTag.clear();
     this.bySubcategory.clear();
-    this.loadedCategories.clear();
 
     const tiles = [...data.tiles];
     this.indexTiles(tiles, true);
-
-    for (const t of tiles) {
-      this.loadedCategories.add(t.category);
-    }
   }
 
   /**
@@ -219,20 +120,6 @@ export class TilesRegistryService {
         tagList.push(tile);
       }
     }
-  }
-
-  /**
-   * Registers a dynamically imported tile into the active registry.
-   */
-  public registerTile(tile: TileMetadata): void {
-    this.indexTiles([tile], false);
-  }
-
-  /**
-   * Registers a batch of dynamically imported tiles into the active registry.
-   */
-  public registerTiles(tiles: readonly TileMetadata[]): void {
-    this.indexTiles(tiles, false);
   }
 
   /**
@@ -303,13 +190,6 @@ export class TilesRegistryService {
    */
   public get count(): number {
     return this.allTiles.length;
-  }
-
-  /**
-   * Whether the registry has tiles loaded in memory
-   */
-  public get isLoaded(): boolean {
-    return this.allTiles.length > 0;
   }
 
   /**

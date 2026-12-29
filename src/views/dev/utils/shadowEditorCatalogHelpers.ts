@@ -28,7 +28,7 @@ function getCanonicalSpeciesMap(): Map<number, string> {
 }
 
 export const SHADOW_EDITOR_VIEWS = ['Front', 'Back'] as const;
-export type ShadowEditorView = (typeof SHADOW_EDITOR_VIEWS)[number];
+type ShadowEditorView = (typeof SHADOW_EDITOR_VIEWS)[number];
 
 function resolveAnimPath(
   pGroup: Record<DisplayText, readonly number[]>, // open-record: Asset sprite file paths catalog

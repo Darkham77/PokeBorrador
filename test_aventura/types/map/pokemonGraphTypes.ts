@@ -35,7 +35,6 @@ export const PRIMARY_GRAPH_ROLES = [
   'league',
   'port_city'
 ] as const satisfies readonly GraphNodeRole[];
-export type PrimaryGraphRole = (typeof PRIMARY_GRAPH_ROLES)[number];
 
 // ---------------------------------------------------------------------------
 // 2. Edge Classification

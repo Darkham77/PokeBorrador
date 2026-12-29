@@ -99,12 +99,12 @@ function markCliffSafetyBuffer(
   }
 }
 
-export interface StairCorridorCoord {
+interface StairCorridorCoord {
   x: number;
   y: number;
 }
 
-export interface StairBlockedGrids {
+interface StairBlockedGrids {
   readonly treeBlocked: boolean[][];
   readonly urbanBlocked: boolean[][];
   readonly stairBlocked: boolean[][];

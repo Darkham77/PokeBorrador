@@ -14,7 +14,7 @@ import { logger } from '@/logic/utils/logger';
 import { useUpdateStore, type UpdateExecutionOptions } from '@/stores/update';
 
 export const PWA_INSTALL_OUTCOMES = ['accepted', 'dismissed'] as const;
-export type PwaInstallOutcome = (typeof PWA_INSTALL_OUTCOMES)[number];
+type PwaInstallOutcome = (typeof PWA_INSTALL_OUTCOMES)[number];
 
 interface BeforeInstallPromptEvent extends Event {
   readonly platforms: string[];

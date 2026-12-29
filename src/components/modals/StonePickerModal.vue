@@ -107,7 +107,6 @@ const getPokemonName = (id: string): string => {
     :show="show && options.length > 0"
     title="EVOLUCIÓN POR PIEDRA"
     title-color="var(--yellow)"
-    header-background="Rgba(26, 28, 46, 1)"
     max-width="380px"
     variant="retro"
     @close="close"

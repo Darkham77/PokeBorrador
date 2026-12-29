@@ -88,7 +88,6 @@ const handleApply = (stat: HyperTrainingStatKey): void => {
     :show="show"
     :title="titleText"
     title-color="var(--yellow)"
-    header-background="#161a2e"
     max-width="520px"
     variant="retro"
     @close="emit('close')"

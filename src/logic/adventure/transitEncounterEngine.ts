@@ -8,7 +8,7 @@
 const TRAVEL_TRANSPORT_MODES = ['walk', 'bike', 'surf', 'fly'] as const;
 export type TravelTransportMode = (typeof TRAVEL_TRANSPORT_MODES)[number];
 
-export interface TravelTransportOption {
+interface TravelTransportOption {
   readonly mode: TravelTransportMode;
   readonly label: string;
   readonly emoji: string;
@@ -61,12 +61,6 @@ const RAIN_OR_SNOW_WEATHER_IDS: ReadonlySet<string> = new Set([
 const INCENSE_ENCOUNTER_BONUS = 1.25;
 const WEATHER_CALM_MULTIPLIER = 0.82;
 const REPEL_ENCOUNTER_MULTIPLIER = 0;
-
-export interface TransitCapabilities {
-  readonly hasBike: boolean;
-  readonly hasSurf: boolean;
-  readonly hasFly: boolean;
-}
 
 export interface FlyAccessInput {
   readonly teamHasFlyMove: boolean;

@@ -65,7 +65,6 @@ const openShop = (): void => {
     :show="show"
     title="MESETA AÑIL - LIGA POKÉMON"
     title-color="var(--yellow)"
-    header-background="#161a2e"
     max-width="760px"
     variant="retro"
     @close="emit('close')"

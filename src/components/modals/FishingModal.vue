@@ -287,7 +287,6 @@ const handleCloseModal = (): void => {
     :show="show"
     title="RITMO DE PESCA"
     title-color="var(--yellow)"
-    header-background="rgba(18, 19, 26, 0.95)"
     variant="retro"
     overlay="dark"
     max-width="440px"

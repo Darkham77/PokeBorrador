@@ -117,7 +117,6 @@ const formatKeyLabel = (key: string): string => {
     :show="show"
     title="CONFIGURACIÓN"
     title-color="var(--yellow)"
-    header-background="Rgba(26, 28, 46, 1)"
     max-width="500px"
     variant="retro"
     @close="
@@ -606,7 +605,7 @@ const formatKeyLabel = (key: string): string => {
 
   display: flex;
   justify-content: space-between;
-  color: Rgb(255 255 255 / 35%);
+  color: $gray;
   font-size: var(--font-8);
   margin-top: 6px;
 }
@@ -635,7 +634,7 @@ const formatKeyLabel = (key: string): string => {
 
 .power-desc {
   margin: 8px 0 0;
-  color: Rgb(255 255 255 / 60%);
+  color: $gray;
   font-size: var(--font-9);
   line-height: 1.35;
 }

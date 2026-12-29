@@ -59,7 +59,7 @@ export interface ComposeTacticalTrainersOptions {
   readonly tryPlaceTrainer: (spec: TacticalRouteTrainerSpec) => boolean;
 }
 
-export interface PlaceGroundItemsOptions {
+interface PlaceGroundItemsOptions {
   readonly board: WorldOccupancyBoard;
   readonly continent: ContinentMapResult;
   readonly blueprint: ParcelRegionBlueprint;

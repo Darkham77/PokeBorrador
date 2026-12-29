@@ -99,7 +99,7 @@ import {
   resolveAdventureCombatEvent
 } from './adventureEventHelpers.ts';
 
-export interface TrainerEncounterResult {
+interface TrainerEncounterResult {
   readonly trainerName: string;
   readonly trainerSprite: NpcSpriteId;
   readonly enemyTeam: Pokemon[];

@@ -134,7 +134,7 @@ function countForestMaskNeighbors(
   return count;
 }
 
-export interface ForestCASurvivalContext {
+interface ForestCASurvivalContext {
   readonly isForest: boolean;
   readonly neighbors: number;
   readonly isBlocked: boolean;

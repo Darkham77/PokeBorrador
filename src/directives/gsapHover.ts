@@ -16,8 +16,8 @@ const DEFAULT_HOVER_DEFAULT_Y_OFFSET_PX = -2;
 // Map to track active tweens/timelines for cleanup
 const activeTweens = new Map<HTMLElement, gsap.core.Tween>();
 
-export type GsapHoverPreset = 'card' | 'widget' | 'button' | 'pill';
-export type GsapHoverValue = GsapHoverPreset | GsapHoverOptions;
+type GsapHoverPreset = 'card' | 'widget' | 'button' | 'pill';
+type GsapHoverValue = GsapHoverPreset | GsapHoverOptions;
 
 interface GsapHoverOptions {
   scale?: number;

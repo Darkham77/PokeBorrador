@@ -45,7 +45,7 @@ const POKEMON_SORT_BY_KEYS = [
   'height',
   'friendship'
 ] as const;
-export type PokemonSortByKey = (typeof POKEMON_SORT_BY_KEYS)[number];
+type PokemonSortByKey = (typeof POKEMON_SORT_BY_KEYS)[number];
 
 const SORT_METRIC_STRATEGIES: Record<PokemonSortByKey, MetricExtractor> = {
   level: (p) => p.level || 0,

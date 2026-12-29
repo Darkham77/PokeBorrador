@@ -87,13 +87,13 @@ const COASTAL_COTTAGE_PREFABS = [
   'house_lavender_purple.png'
 ] as const;
 
-export interface MarineDepartureTerrainContext {
+interface MarineDepartureTerrainContext {
   readonly terrainMatrix: readonly (readonly WaterTerrainKind[])[];
   readonly heightmap: readonly (readonly number[])[];
   readonly bridgeGrid: readonly (readonly boolean[])[];
 }
 
-export interface LocalSurfDepartureAnchor {
+interface LocalSurfDepartureAnchor {
   readonly fromNodeId: DisplayText;
   readonly departureCityId: DisplayText;
   readonly coast: CardinalDirection;
@@ -1108,7 +1108,7 @@ function isCellClearOfWaypoints(
   return true;
 }
 
-export interface ComposeSeaRouteInteriorOptions {
+interface ComposeSeaRouteInteriorOptions {
   readonly seaRouteBoxes: readonly ParcelBoxRect[];
   readonly waypoints: readonly RouteWaypoint[];
   readonly terrainMatrix: readonly (readonly WaterTerrainKind[])[];

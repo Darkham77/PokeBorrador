@@ -57,7 +57,6 @@ const handleSelect = async (id: PlayerClassId): Promise<void> => {
     title="ELEGÍ TU CLASE"
     :type="isSmallScreen ? 'fullscreen' : 'center'"
     title-color="var(--yellow)"
-    header-background="Rgba(26, 28, 46, 1)"
     :max-width="isSmallScreen ? '100dvw' : '1230px'"
     variant="retro"
     @close="close"

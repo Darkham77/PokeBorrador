@@ -8,7 +8,6 @@ import type { PokemonSpeciesId } from '@/data/pokemon/pokedex';
 import type { Pokemon, PokemonIVs, PokemonMoveId } from '@/types/pokemon/pokemon';
 
 export const BREEDING_ACTIVITY_SOURCES = ['battle', 'capture', 'gym', 'minigame'] as const;
-export type BreedingActivitySource = (typeof BREEDING_ACTIVITY_SOURCES)[number];
 
 export const DAYCARE_MISSION_REQUIREMENT_TYPES = ['level', 'nature', 'iv_total', 'iv_31'] as const;
 export type DaycareMissionRequirementType = (typeof DAYCARE_MISSION_REQUIREMENT_TYPES)[number];

@@ -93,7 +93,6 @@ const close = (): void => {
     :show="show"
     title="PARCHE DE NATURALEZA"
     title-color="rgba(74, 222, 128, 1)"
-    header-background="rgba(26, 26, 46, 1)"
     variant="retro"
     padding="raw"
     accent-color="var(--green)"

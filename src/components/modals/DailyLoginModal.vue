@@ -84,7 +84,6 @@ onMounted(() => {
     :show="show"
     title="LOGIN DIARIO"
     title-color="var(--yellow)"
-    header-background="#161a2e"
     max-width="760px"
     variant="retro"
     @close="emit('close')"

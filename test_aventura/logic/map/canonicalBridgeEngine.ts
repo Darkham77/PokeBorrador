@@ -26,7 +26,7 @@ export interface TerrainCell {
   readonly terrain: string;
 }
 
-export interface PierNeighborAdjacencies {
+interface PierNeighborAdjacencies {
   hasN: boolean;
   hasS: boolean;
   hasW: boolean;

@@ -1970,7 +1970,7 @@ onUnmounted(() => {
   top: 10px;
   left: 10px;
   z-index: calc(var(--z-low) - 1);
-  max-width: min(230px, 56dvw);
+  max-width: min(320px, 72dvw);
   border: 1px solid Rgb(250 204 21 / 55%);
   border-radius: $radius-lg-alt;
   background: Rgb(15 23 42 / 92%);
@@ -2525,7 +2525,8 @@ onUnmounted(() => {
   }
 
   &.is-empty {
-    opacity: 0.45;
+    opacity: 0.78;
+    border-color: Rgb(148 163 184 / 45%);
   }
 
   &.is-fainted {
@@ -2561,7 +2562,7 @@ onUnmounted(() => {
 }
 
 .mmo-slot-empty-dot {
-  color: var(--gray, #94a3b8);
+  color: var(--slate-300, #cbd5e1);
   font-size: $font-size-13;
 }
 
@@ -2691,7 +2692,7 @@ onUnmounted(() => {
 
 .mmo-menu-drawer {
   position: absolute;
-  bottom: 60px;
+  bottom: calc(100% + 10px);
   left: 0;
   z-index: calc(var(--z-low) + 10);
   display: flex;
@@ -2956,9 +2957,20 @@ onUnmounted(() => {
 }
 
 .mmo-menu-hint {
-  color: var(--gray, #94a3b8);
-  font-size: $font-size-11;
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  min-width: 18px;
+  height: 18px;
+  border: 1px solid Rgb(148 163 184 / 35%);
+  border-radius: $radius-md;
+  background: Rgb(15 23 42 / 75%);
+  color: var(--slate-200, #e2e8f0);
+  font-size: $font-size-10;
   font-weight: $font-weight-bold;
+  line-height: 1.35;
+  padding-block: 0;
+  padding-inline: 5px;
 }
 
 .mmo-menu-badge {

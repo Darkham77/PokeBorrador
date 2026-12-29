@@ -101,7 +101,6 @@ const close = (): void => {
     :show="show"
     title="PÍLDORA DE HABILIDAD"
     title-color="rgba(244, 114, 174, 1)"
-    header-background="rgba(26, 28, 46, 1)"
     max-width="400px"
     variant="retro"
     @close="close"

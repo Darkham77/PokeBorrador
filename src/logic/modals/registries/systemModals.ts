@@ -47,5 +47,3 @@ export const SYSTEM_MODAL_REGISTRY = {
   ),
   Trade: defineAsyncComponent(() => import('@/components/market/TradeView.vue'))
 };
-
-export type SystemModalKey = keyof typeof SYSTEM_MODAL_REGISTRY;

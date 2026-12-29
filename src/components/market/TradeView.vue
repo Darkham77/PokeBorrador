@@ -234,7 +234,6 @@ const requestSummary = computed(() => {
     :show="show"
     :title="`INTERCAMBIO CON ${target?.username || 'JUGADOR'}`"
     title-color="var(--yellow)"
-    header-background="#161a2e"
     max-width="900px"
     variant="modern"
     :prevent-close="isSending"

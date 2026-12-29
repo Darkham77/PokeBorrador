@@ -34,7 +34,6 @@ onMounted(() => {
     :show="show"
     title="SALÓN DE LA FAMA"
     title-color="var(--yellow)"
-    header-background="#161a2e"
     max-width="720px"
     variant="retro"
     @close="emit('close')"

@@ -61,7 +61,7 @@ const CUMULATIVE_BUFF_NAMES = [
   'mewtwo'
 ] as const;
 
-export type CumulativeBuffName = (typeof CUMULATIVE_BUFF_NAMES)[number];
+type CumulativeBuffName = (typeof CUMULATIVE_BUFF_NAMES)[number];
 
 type StateCumulativeBuffField =
   | 'repelSecs'

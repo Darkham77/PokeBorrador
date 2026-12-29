@@ -46,7 +46,7 @@ function applyRouteGateTransitable(
   }
 }
 
-export interface StairPoint {
+interface StairPoint {
   readonly x: number;
   readonly y: number;
 }
