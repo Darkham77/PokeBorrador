@@ -65,7 +65,7 @@ async function handleClaimSale(claim: ClaimItem, saleName: string): Promise<void
       if (isMoney) {
         audioStore.play('money');
         uiStore.notify(
-          `¡Has cobrado ₽${formatCurrency(amount)} por la venta de ${saleName}!`,
+          `¡Has cobrado ₱${formatCurrency(amount)} por la venta de ${saleName}!`,
           '💰'
         );
       } else {
@@ -102,9 +102,9 @@ async function handleClaimAll(): Promise<void> {
       audioStore.play('money');
       let msg = '¡Reclamos procesados con éxito!';
       if (totalCollected > 0 && assetsCount > 0) {
-        msg = `¡Has cobrado ₽${formatCurrency(totalCollected)} y retirado ${assetsCount} compra(s) de GTS!`;
+        msg = `¡Has cobrado ₱${formatCurrency(totalCollected)} y retirado ${assetsCount} compra(s) de GTS!`;
       } else if (totalCollected > 0) {
-        msg = `¡Has cobrado un total de ₽${formatCurrency(totalCollected)} de tus ventas!`;
+        msg = `¡Has cobrado un total de ₱${formatCurrency(totalCollected)} de tus ventas!`;
       } else {
         msg = `¡Has retirado ${assetsCount} compra(s) de GTS!`;
       }

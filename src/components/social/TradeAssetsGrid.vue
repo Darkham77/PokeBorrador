@@ -47,7 +47,7 @@ const requestItems = computed(() =>
           <span class="badge-level">Nv.{{ trade.offer_pokemon.level }}</span>
         </div>
         <div v-if="trade.offer_money > 0" class="asset-badge money">
-          <span class="icon">₽</span>
+          <span class="icon">₱</span>
           <span class="badge-val">{{ trade.offer_money.toLocaleString() }}</span>
         </div>
         <div v-for="[name, qty] in offerItems" :key="name" class="asset-badge item">
@@ -69,7 +69,7 @@ const requestItems = computed(() =>
           <span class="badge-level">Nv.{{ trade.request_pokemon.level }}</span>
         </div>
         <div v-if="trade.request_money > 0" class="asset-badge money requested">
-          <span class="icon">₽</span>
+          <span class="icon">₱</span>
           <span class="badge-val">{{ trade.request_money.toLocaleString() }}</span>
         </div>
         <div v-for="[name, qty] in requestItems" :key="name" class="asset-badge item requested">

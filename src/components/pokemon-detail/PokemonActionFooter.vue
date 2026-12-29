@@ -48,7 +48,7 @@ const hasActions = computed(() => {
 
     <!-- Market Purchase Action -->
     <div v-if="context === 'market' && extra" class="purchase-zone">
-      <div class="price">₽{{ extra.price }}</div>
+      <div class="price">₱{{ extra.price }}</div>
       <button
         id="pokemon-action-footer-btn-1"
         class="buy-btn"

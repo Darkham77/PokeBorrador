@@ -40,11 +40,11 @@ const MARKET_FILTER_PRICE_MAX_LIMIT = 1000000;
 const MARKET_FILTER_IV_TOTAL_MAX_LIMIT = 186;
 
 const formattedPriceRange = computed(() => {
-  const minText = `₽${filters.value.priceMin.toLocaleString()}`;
+  const minText = `₱${filters.value.priceMin.toLocaleString()}`;
   const maxText =
     filters.value.priceMax === MARKET_FILTER_PRICE_MAX_LIMIT
       ? 'Máx'
-      : `₽${filters.value.priceMax.toLocaleString()}`;
+      : `₱${filters.value.priceMax.toLocaleString()}`;
   return `${minText} - ${maxText}`;
 });
 

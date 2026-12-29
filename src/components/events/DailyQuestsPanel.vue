@@ -42,7 +42,7 @@ const nextRerollLabel = computed(() => {
   const cost = getRerollCost(rerollsUsed.value);
   if (cost === null) return `Sin re-sorteos (${rerollsUsed.value}/${MAX_DAILY_REROLLS})`;
   if (cost === 0) return '🎲 Gratis';
-  return `🎲 ₽${cost.toLocaleString()} (${rerollsUsed.value}/${MAX_DAILY_REROLLS})`;
+  return `🎲 ₱${cost.toLocaleString()} (${rerollsUsed.value}/${MAX_DAILY_REROLLS})`;
 });
 
 const getProgressPct = (slot: DailyQuestSlot): number => {
@@ -59,7 +59,7 @@ const getQuestDesc = (slot: DailyQuestSlot): string => {
 
 const getQuestRewardText = (slot: DailyQuestSlot): string => {
   const tpl = getQuestTemplate(slot);
-  return `₽${tpl.money.toLocaleString()} + ${tpl.battleCoins} BC`;
+  return `₱${tpl.money.toLocaleString()} + ${tpl.battleCoins} BC`;
 };
 
 const openDailyLogin = (): void => {
@@ -144,7 +144,7 @@ onMounted(() => {
         <div>
           <div class="chest-title">COFRE DIARIO ({{ claimedCount }} / 3)</div>
           <div class="chest-sub">
-            ₽{{ DAILY_CHEST_REWARD_MONEY.toLocaleString() }} + {{ DAILY_CHEST_REWARD_BC }} BC + 1x
+            ₱{{ DAILY_CHEST_REWARD_MONEY.toLocaleString() }} + {{ DAILY_CHEST_REWARD_BC }} BC + 1x
             Piedra Eterna/Objeto Recio ({{ Math.round(DAILY_CHEST_RARE_VIGORCANDY_CHANCE * 100) }}%
             Caramelo de Vigor)
           </div>

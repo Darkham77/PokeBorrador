@@ -97,7 +97,7 @@ const tmRewardText = computed(() => {
             <span class="reward-pill exp"
               ><PVIcon name="shiny" :size="16" /> {{ estimatedRewards.exp }} XP (Bono 1ª vez)</span
             >
-            <span class="reward-pill money">₽ {{ estimatedRewards.money }} (Bono 1ª vez)</span>
+            <span class="reward-pill money">₱ {{ estimatedRewards.money }} (Bono 1ª vez)</span>
           </template>
           <template v-else>
             <span
@@ -110,7 +110,7 @@ const tmRewardText = computed(() => {
               class="reward-pill money claimed"
               title="Bono ya reclamado. Solo recompensa estándar de combate."
             >
-              <s>₽ {{ estimatedRewards.money }}</s> (Reclamado)
+              <s>₱ {{ estimatedRewards.money }}</s> (Reclamado)
             </span>
           </template>
         </div>

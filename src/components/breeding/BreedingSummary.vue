@@ -319,7 +319,7 @@ const formattedEstimatedCost = computed(() => formatCurrency(estimatedCost.value
       <div class="forecast-cost-row">
         <span class="cost-label">Costo al recoger:</span>
         <span class="cost-val">
-          ₽{{ formattedEstimatedCost }}
+          ₱{{ formattedEstimatedCost }}
           <span v-if="isCriadorDiscount" class="cost-discount">(-25% Criador)</span>
         </span>
       </div>

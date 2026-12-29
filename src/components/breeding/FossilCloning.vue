@@ -260,7 +260,7 @@ watch(extraSacrifices, () => {
                 <th>Intentos IVs</th>
                 <th>Prob. Shiny</th>
                 <th>Éxito</th>
-                <th>Costo (₽)</th>
+                <th>Costo (₱)</th>
               </tr>
             </thead>
             <tbody>
@@ -287,7 +287,7 @@ watch(extraSacrifices, () => {
                   {{ tier.shinyPercent }}% <span class="mult-label">{{ tier.multiplier }}</span>
                 </td>
                 <td class="font-pixel text-center">{{ tier.successPercent }}%</td>
-                <td class="font-pixel cost-cell">₽{{ tier.cost.toLocaleString() }}</td>
+                <td class="font-pixel cost-cell">₱{{ tier.cost.toLocaleString() }}</td>
               </tr>
             </tbody>
           </table>
@@ -304,7 +304,7 @@ watch(extraSacrifices, () => {
           <div class="status-item">
             <span class="lbl">Costo total:</span>
             <span class="val font-pixel" :class="{ 'error-text': !hasEnoughMoney }">
-              ₽{{ cost.toLocaleString() }} / ₽{{ gameStore.state.money.toLocaleString() }}
+              ₱{{ cost.toLocaleString() }} / ₱{{ gameStore.state.money.toLocaleString() }}
             </span>
           </div>
         </div>

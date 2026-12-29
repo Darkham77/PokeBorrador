@@ -34,7 +34,7 @@ function onListingItemImgError(e: Event): void {
         class="listing-card-override"
       />
       <div class="listing-actions">
-        <span class="price-tag">₽{{ formatCurrency(item.price) }}</span>
+        <span class="price-tag">₱{{ formatCurrency(item.price) }}</span>
         <button
           :id="`market-my-items-cancel-pokemon-btn-${item.id}`"
           class="btn-vicio-danger btn-vicio-sm"
@@ -59,7 +59,7 @@ function onListingItemImgError(e: Event): void {
         <span class="name">{{ getItemById(item.data.name || '')?.name || item.data.name }}</span>
         <div class="i-meta">
           <span class="qty">CANTIDAD: x{{ item.data.qty || 1 }}</span>
-          <span class="price">₽{{ formatCurrency(item.price) }}</span>
+          <span class="price">₱{{ formatCurrency(item.price) }}</span>
         </div>
       </div>
       <button

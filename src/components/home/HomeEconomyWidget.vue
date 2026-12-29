@@ -124,7 +124,7 @@ const getListingTitle = (listing: MarketListing): string => {
           </div>
 
           <div class="item-price-tag">
-            <span class="price-val">₽{{ item.price.toLocaleString() }}</span>
+            <span class="price-val">₱{{ item.price.toLocaleString() }}</span>
           </div>
         </div>
       </div>

@@ -456,7 +456,7 @@ onUnmounted(() => {
         <div v-else class="info-text">
           <div v-if="cost > 0" class="cost-notice">
             <p class="cost-label">COSTO DE SERVICIO</p>
-            <div class="price-tag">₽ {{ cost.toLocaleString() }}</div>
+            <div class="price-tag">₱ {{ cost.toLocaleString() }}</div>
             <small v-if="classSurcharge" class="rocket-surcharge">{{ classSurcharge }}</small>
           </div>
         </div>

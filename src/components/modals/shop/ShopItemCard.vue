@@ -136,12 +136,12 @@ const handleImageError = (e: Event): void => {
           {{ item.name }}
         </h4>
         <div class="item-price-wrapper">
-          <span class="currency-symbol">₽</span>
+          <span class="currency-symbol">₱</span>
           <span class="price-val">{{ formatCurrency(finalPrice) }}</span>
 
           <!-- Original price crossed out if modified -->
           <span v-if="isModifiedPrice" class="original-price">
-            ₽{{ formatCurrency(item.price) }}
+            ₱{{ formatCurrency(item.price) }}
           </span>
         </div>
       </div>
@@ -182,9 +182,9 @@ const handleImageError = (e: Event): void => {
     </div>
 
     <div v-if="isUnlocked" class="item-cost-summary-row">
-      <span class="item-total-inline">Total: ₽{{ formatCurrency(totalCost) }}</span>
+      <span class="item-total-inline">Total: ₱{{ formatCurrency(totalCost) }}</span>
       <span class="balance-preview" :class="{ insufficient: !canAfford }">
-        Queda: ₽{{ formatCurrency(remainingMoney) }}
+        Queda: ₱{{ formatCurrency(remainingMoney) }}
       </span>
     </div>
 
@@ -226,7 +226,7 @@ const handleImageError = (e: Event): void => {
         :disabled="!canAfford"
         @click.stop="buy"
       >
-        {{ canAfford ? 'COMPRAR' : 'SIN ₽' }}
+        {{ canAfford ? 'COMPRAR' : 'SIN ₱' }}
       </button>
       <button
         v-else

@@ -212,7 +212,7 @@ const offerSummary = computed(() => {
     const dbItem = getItemById(name);
     lines.push(`${dbItem?.name || name} x${qty}`);
   });
-  if (offerMoney.value > 0) lines.push(`₽${offerMoney.value.toLocaleString()}`);
+  if (offerMoney.value > 0) lines.push(`₱${offerMoney.value.toLocaleString()}`);
   return lines.length ? lines.join(', ') : 'Vacío';
 });
 
@@ -224,7 +224,7 @@ const requestSummary = computed(() => {
     const dbItem = getItemById(name);
     lines.push(`${dbItem?.name || name} x${qty}`);
   });
-  if (requestMoney.value > 0) lines.push(`₽${requestMoney.value.toLocaleString()}`);
+  if (requestMoney.value > 0) lines.push(`₱${requestMoney.value.toLocaleString()}`);
   return lines.length ? lines.join(', ') : 'Nada (¿Es un regalo?)';
 });
 </script>

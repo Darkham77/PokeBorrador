@@ -219,7 +219,7 @@ const handleTrashMouseLeave = (e: MouseEvent): void => {
         <div class="iv-stat"><span>SPD</span>{{ egg.ivs.spd }}</div>
         <div class="iv-stat"><span>SPE</span>{{ egg.ivs.spe }}</div>
       </div>
-      <div v-if="eggCost > 0" class="cost">Costo: <span>₽{{ formatCurrency(eggCost) }}</span></div>
+      <div v-if="eggCost > 0" class="cost">Costo: <span>₱{{ formatCurrency(eggCost) }}</span></div>
     </div>
 
     <div

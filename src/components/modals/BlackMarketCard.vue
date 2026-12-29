@@ -81,9 +81,9 @@ function handleImageError(e: Event): void {
       </p>
 
       <div class="bm-price-row">
-        <span class="bm-original-price"> ₽ {{ formatCurrency(prices.original) }} </span>
+        <span class="bm-original-price"> ₱ {{ formatCurrency(prices.original) }} </span>
         <span class="bm-discount-tag">{{ discountPercentageText }}</span>
-        <span class="bm-final-price"> ₽ {{ formatCurrency(prices.discounted) }} </span>
+        <span class="bm-final-price"> ₱ {{ formatCurrency(prices.discounted) }} </span>
       </div>
 
       <button
@@ -95,7 +95,7 @@ function handleImageError(e: Event): void {
       >
         <span v-if="isPurchased">VENDIDO</span>
         <span v-else-if="!canAfford">SIN FONDOS</span>
-        <span v-else>COMPRAR (₽)</span>
+        <span v-else>COMPRAR (₱)</span>
       </button>
     </div>
   </div>

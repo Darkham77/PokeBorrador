@@ -115,7 +115,7 @@ onMounted(() => {
             height="32"
             decoding="async"
           />
-          <span class="stamp-money">₽{{ reward.money.toLocaleString() }}</span>
+          <span class="stamp-money">₱{{ reward.money.toLocaleString() }}</span>
           <span v-if="reward.battleCoins > 0" class="stamp-bc">+{{ reward.battleCoins }} BC</span>
           <span class="stamp-item-label">
             {{ reward.itemQty }}x {{ getItemLabel(reward.itemId) }}
@@ -134,7 +134,7 @@ onMounted(() => {
           <div class="day7-info">
             <span class="stamp-day">DÍA 7 - GRAN PREMIO</span>
             <span class="stamp-money"
-              >₽{{ day7Reward.money.toLocaleString() }} + {{ day7Reward.battleCoins }} BC</span
+              >₱{{ day7Reward.money.toLocaleString() }} + {{ day7Reward.battleCoins }} BC</span
             >
             <span class="stamp-note">Elegí tu recompensa especial:</span>
           </div>

@@ -72,7 +72,7 @@ const badgeText = computed(() => {
       </div>
     </div>
     <div class="sale-value">
-      <span v-if="!isPurchase" class="net-gain">+ ₽{{ formatCurrency(saleAmount) }}</span>
+      <span v-if="!isPurchase" class="net-gain">+ ₱{{ formatCurrency(saleAmount) }}</span>
       <span v-else class="net-gain asset-gain">ACTIVO</span>
       <button
         v-if="claim"

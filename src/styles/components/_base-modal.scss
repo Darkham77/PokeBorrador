@@ -155,10 +155,10 @@
   max-width: 100%;
   min-height: 0;
   max-height: 100%;
-  border: 1px solid Rgb(255 255 255 / 10%);
+  border: 1px solid Rgb(255 255 255 / 12%);
   background: linear-gradient(
     180deg,
-    var(--bg-modal-top, #161a2e) 0%,
+    var(--bg-modal-top, #121626) 0%,
     var(--bg-modal-bottom, #0a0c14) 100%
   );
   opacity: 1;
@@ -226,33 +226,33 @@
   }
 
   &.corners-all {
-    border-radius: $radius-4xl !important;
+    border-radius: $radius-2xl !important;
   }
   &.corners-none {
     border-radius: 0 !important;
   }
   &.corners-top {
-    border-radius: $radius-4xl $radius-4xl 0 0 !important;
+    border-radius: $radius-2xl $radius-2xl 0 0 !important;
   }
   &.corners-bottom {
-    border-radius: 0 0 $radius-4xl $radius-4xl !important;
+    border-radius: 0 0 $radius-2xl $radius-2xl !important;
   }
   &.corners-left {
-    border-radius: $radius-4xl 0 0 $radius-4xl !important;
+    border-radius: $radius-2xl 0 0 $radius-2xl !important;
   }
   &.corners-right {
-    border-radius: 0 $radius-4xl $radius-4xl 0 !important;
+    border-radius: 0 $radius-2xl $radius-2xl 0 !important;
   }
 
+  // Unified Modern Shell, Retro Heart: keep subtle themed accent on header divider instead of loud 2px outer box
   &.variant-retro {
-    border: 2px solid var(--modal-accent) !important;
-    border-radius: $radius-sm !important;
-    background: Rgb(26 28 46 / 100%) !important;
-    box-shadow: var(--shadow-card);
-
-    .type-center & {
-      border-radius: $radius-30 !important;
-    }
+    border: 1px solid Rgb(255 255 255 / 12%);
+    background: linear-gradient(
+      180deg,
+      var(--bg-modal-top, #121626) 0%,
+      var(--bg-modal-bottom, #0a0c14) 100%
+    );
+    box-shadow: var(--shadow-2xl);
   }
 
   &.is-fast-mode,
@@ -290,9 +290,10 @@
   justify-content: space-between;
   align-items: center;
   gap: $spacing-sm;
-  min-height: 64px;
-  padding: 16px 24px;
-  border-bottom: 1px solid Rgb(255 255 255 / 5%);
+  min-height: 60px;
+  padding: 14px 20px;
+  border-bottom: 1px solid
+    color-mix(in sRGB, var(--modal-accent, var(--yellow)) 32%, Rgb(255 255 255 / 8%));
 
   @media (width <= 600px) {
     min-height: 50px;
@@ -409,9 +410,10 @@
 
   &.padding-standard {
     padding: 16px;
-    &.variant-retro {
-      padding: 20px;
-    }
+  }
+
+  &.padding-compact {
+    padding: 12px;
   }
 
   &.padding-raw {

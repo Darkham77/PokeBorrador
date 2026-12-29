@@ -21,7 +21,7 @@ function isMenuColumnCount(val: unknown): val is MenuColumnCount {
   return typeof val === 'number' && (MENU_COLUMN_OPTIONS as readonly number[]).includes(val);
 }
 
-const STORAGE_KEY = 'poke_vicio_hud_layout_v1';
+const STORAGE_KEY = 'poke_vicio_hud_layout_v2';
 const MIN_SCALE = 0.7;
 const MAX_SCALE = 1.5;
 const MIN_OPACITY = 0.4;
@@ -250,10 +250,26 @@ export const useHudLayoutStore = defineStore('hudLayout', () => {
 
     if (cfg.xPct !== null && cfg.yPct !== null) {
       const footprint = WIDGET_SAFE_FOOTPRINT[id];
-      style.left = `clamp(${WIDGET_EDGE_PADDING_PX}px, ${cfg.xPct}%, max(${WIDGET_EDGE_PADDING_PX}px, calc(100% - ${footprint.minWidthPx + WIDGET_EDGE_PADDING_PX}px)))`;
-      style.top = `clamp(${WIDGET_EDGE_PADDING_PX}px, ${cfg.yPct}%, max(${WIDGET_EDGE_PADDING_PX}px, calc(100% - ${footprint.minHeightPx + WIDGET_EDGE_PADDING_PX}px)))`;
-      style.right = 'auto';
-      style.bottom = 'auto';
+      const maxXOffset = footprint.minWidthPx + WIDGET_EDGE_PADDING_PX;
+      const maxYOffset = footprint.minHeightPx + WIDGET_EDGE_PADDING_PX;
+
+      if (cfg.xPct >= 50) {
+        const rightPct = Math.max(0, Math.round((MAX_POS_PCT - cfg.xPct) * 10) / 10);
+        style.right = `clamp(${WIDGET_EDGE_PADDING_PX}px, ${rightPct}%, max(${WIDGET_EDGE_PADDING_PX}px, calc(100% - ${maxXOffset}px)))`;
+        style.left = 'auto';
+      } else {
+        style.left = `clamp(${WIDGET_EDGE_PADDING_PX}px, ${cfg.xPct}%, max(${WIDGET_EDGE_PADDING_PX}px, calc(100% - ${maxXOffset}px)))`;
+        style.right = 'auto';
+      }
+
+      if (cfg.yPct >= 50) {
+        const bottomPct = Math.max(0, Math.round((MAX_POS_PCT - cfg.yPct) * 10) / 10);
+        style.bottom = `clamp(${WIDGET_EDGE_PADDING_PX}px, ${bottomPct}%, max(${WIDGET_EDGE_PADDING_PX}px, calc(100% - ${maxYOffset}px)))`;
+        style.top = 'auto';
+      } else {
+        style.top = `clamp(${WIDGET_EDGE_PADDING_PX}px, ${cfg.yPct}%, max(${WIDGET_EDGE_PADDING_PX}px, calc(100% - ${maxYOffset}px)))`;
+        style.bottom = 'auto';
+      }
     }
 
     return style;

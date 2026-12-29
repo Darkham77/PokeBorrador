@@ -26,7 +26,7 @@ defineProps<Props>();
     <div class="header-stats">
       <div class="stat-node money">
         <span class="shop-stat-label">MIS FONDOS</span>
-        <span class="value"> ₽{{ formatCurrency(money) }} </span>
+        <span class="value"> ₱{{ formatCurrency(money) }} </span>
       </div>
 
       <div class="stat-node level">

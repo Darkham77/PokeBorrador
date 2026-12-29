@@ -103,7 +103,7 @@ const buyNewBox = (): void => {
 
   uiStore.openConfirm({
     title: 'COMPRAR CAJA',
-    message: `¿Querés gastar ₽${cost.toLocaleString()} para comprar la Caja ${(gs.value.boxCount || 4) + 1}?`,
+    message: `¿Querés gastar ₱${cost.toLocaleString()} para comprar la Caja ${(gs.value.boxCount || 4) + 1}?`,
     onConfirm: () => {
       const res = boxStore.buyNewBox();
       if (res.success) {
@@ -122,10 +122,10 @@ const handleConfirmRocketSell = (): void => {
 
   uiStore.openConfirm({
     title: 'VENDER AL TEAM ROCKET',
-    message: `¿Vender ${count} Pokémon por ₽${value.toLocaleString()} al Team Rocket?`,
+    message: `¿Vender ${count} Pokémon por ₱${value.toLocaleString()} al Team Rocket?`,
     onConfirm: () => {
       const res = boxStore.doBoxRocketSell();
-      uiStore.notify(`¡${res.count} Pokémon vendidos por ₽${res.value.toLocaleString()}! 🚀`, '🚀');
+      uiStore.notify(`¡${res.count} Pokémon vendidos por ₱${res.value.toLocaleString()}! 🚀`, '🚀');
     }
   });
 };

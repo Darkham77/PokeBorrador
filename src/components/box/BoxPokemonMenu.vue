@@ -194,11 +194,11 @@ const handleSellRocket = (): void => {
 
   uiStore.openConfirm({
     title: 'VENTA MERCADO NEGRO',
-    message: `¿Estás seguro de que querés vender a ${pokemon.value.name} al Mercado Negro por ₽${price.toLocaleString()}? Esta acción es permanente.`,
+    message: `¿Estás seguro de que querés vender a ${pokemon.value.name} al Mercado Negro por ₱${price.toLocaleString()}? Esta acción es permanente.`,
     onConfirm: () => {
       boxStore.boxRocketSelected = [props.boxIndex];
       const { value } = boxStore.doBoxRocketSell();
-      uiStore.notify(`¡Vendido por ₽${value.toLocaleString()}! 💀`, '🚀');
+      uiStore.notify(`¡Vendido por ₱${value.toLocaleString()}! 💀`, '🚀');
       emit('close');
     }
   });

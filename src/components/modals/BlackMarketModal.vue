@@ -136,7 +136,7 @@ const close = (): void => {
             <div class="syndicate-text">
               <span class="syndicate-title">OFERTA DIARIA DEL SINDICATO</span>
               <span class="syndicate-desc"
-                >Stock exclusivo renovado diariamente a las 00:00 (GMT-3) · 20% de descuento en ₽ ·
+                >Stock exclusivo renovado diariamente a las 00:00 (GMT-3) · 20% de descuento en ₱ ·
                 Límite de 1 por objeto al día</span
               >
             </div>

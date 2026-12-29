@@ -30,8 +30,9 @@ describe('ToastNotification visibility over modals and open boot gate', () => {
 
     hudLayout.setWidgetPosition('notifications', 85, 17);
     hudLayout.setWidgetPosition('menu_cluster', 2, 95);
-    expect(hudLayout.getWidgetStyle('menu_cluster').top).toBe(
-      'clamp(8px, 95%, max(8px, calc(100% - 120px)))'
+    expect(hudLayout.getWidgetStyle('menu_cluster').top).toBe('auto');
+    expect(hudLayout.getWidgetStyle('menu_cluster').bottom).toBe(
+      'clamp(8px, 5%, max(8px, calc(100% - 120px)))'
     );
 
     loadingStore.clearAll();

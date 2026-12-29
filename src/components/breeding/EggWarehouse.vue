@@ -126,7 +126,7 @@ const handleClaim = (egg: DaycareEgg): void => {
       onCancel: () => {
         uiStore.openConfirm({
           title: 'RECOGER HUEVO',
-          message: `¿Quieres recoger este Huevo Pokémon por ₽${formatCurrency(cost)}?`,
+          message: `¿Quieres recoger este Huevo Pokémon por ₱${formatCurrency(cost)}?`,
           onConfirm: () => {
             breedingStore.claimEgg(egg.id);
           }
@@ -138,7 +138,7 @@ const handleClaim = (egg: DaycareEgg): void => {
 
   uiStore.openConfirm({
     title: 'RECOGER HUEVO',
-    message: `¿Quieres recoger este ${displayName} por ₽${formatCurrency(cost)}?`,
+    message: `¿Quieres recoger este ${displayName} por ₱${formatCurrency(cost)}?`,
     onConfirm: () => {
       breedingStore.claimEgg(egg.id);
     }

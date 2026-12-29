@@ -42,10 +42,10 @@ const challengeSubtitle = computed(() => {
     return `Requiere ${LEAGUE_REQUIRED_BADGES} medallas (tenés ${gameStore.state.badges ?? 0}/8)`;
   }
   if (!hasChampionTitle.value) {
-    return `1ª Coronación: ₽${LEAGUE_FIRST_CLEAR_MONEY.toLocaleString()} + ${LEAGUE_FIRST_CLEAR_BC} BC + Parche + Píldora`;
+    return `1ª Coronación: ₱${LEAGUE_FIRST_CLEAR_MONEY.toLocaleString()} + ${LEAGUE_FIRST_CLEAR_BC} BC + Parche + Píldora`;
   }
   if (isWeeklyRematchRewardAvailable.value) {
-    return `Revancha Semanal disponible: ₽${LEAGUE_REMATCH_MONEY.toLocaleString()} + ${LEAGUE_REMATCH_BC} BC`;
+    return `Revancha Semanal disponible: ₱${LEAGUE_REMATCH_MONEY.toLocaleString()} + ${LEAGUE_REMATCH_BC} BC`;
   }
   return 'Modo práctica libre (premio semanal ya cobrado)';
 });

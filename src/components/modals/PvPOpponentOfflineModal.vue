@@ -24,7 +24,9 @@ function handleClose(): void {
   <BaseModal
     :show="show"
     title="OPONENTE DESCONECTADO"
-    variant="danger"
+    variant="modern"
+    accent-color="var(--red)"
+    title-color="var(--red)"
     max-width="400px"
     padding="compact"
     @close="handleClose"

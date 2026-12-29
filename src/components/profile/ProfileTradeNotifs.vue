@@ -19,7 +19,7 @@ const getOfferSummary = (t: TradeOffer): string => {
       if (qty !== undefined && qty > 0) parts.push(`${name} x${qty}`);
     });
   }
-  if (t.offer_money > 0) parts.push(`₽${t.offer_money.toLocaleString()}`);
+  if (t.offer_money > 0) parts.push(`₱${t.offer_money.toLocaleString()}`);
   return parts.length > 0 ? parts.join(', ') : 'Nada';
 };
 
@@ -31,7 +31,7 @@ const getRequestSummary = (t: TradeOffer): string => {
       if (qty !== undefined && qty > 0) parts.push(`${name} x${qty}`);
     });
   }
-  if (t.request_money > 0) parts.push(`₽${t.request_money.toLocaleString()}`);
+  if (t.request_money > 0) parts.push(`₱${t.request_money.toLocaleString()}`);
   return parts.length > 0 ? parts.join(', ') : 'Nada (Regalo)';
 };
 

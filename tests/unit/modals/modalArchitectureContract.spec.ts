@@ -80,4 +80,52 @@ describe('Modal responsive architecture contract', () => {
 
     expect(violations).toEqual([]);
   });
+
+  it('forbids invalid BaseModal variants and unsupported padding values in registered modals', () => {
+    const variantViolations: string[] = [];
+    const paddingViolations: string[] = [];
+    const allowedVariants = new Set(['modern', 'retro']);
+    const allowedPaddings = new Set(['raw', 'standard', 'compact']);
+
+    for (const relPath of modalPaths) {
+      const absPath = path.resolve(process.cwd(), relPath);
+      const source = fs.readFileSync(absPath, 'utf8');
+      const match = source.match(/<BaseModal\b[\s\S]*?>/);
+      if (!match) continue;
+      const tag = match[0];
+
+      const variantMatch = tag.match(/(?<!:)\bvariant="([^"]+)"/);
+      if (variantMatch && variantMatch[1] && !allowedVariants.has(variantMatch[1])) {
+        variantViolations.push(`${relPath}: variant="${variantMatch[1]}"`);
+      }
+
+      const paddingMatch = tag.match(/(?<!:)\bpadding="([^"]+)"/);
+      if (paddingMatch && paddingMatch[1] && !allowedPaddings.has(paddingMatch[1])) {
+        paddingViolations.push(`${relPath}: padding="${paddingMatch[1]}"`);
+      }
+    }
+
+    expect(variantViolations).toEqual([]);
+    expect(paddingViolations).toEqual([]);
+  });
+
+  it('enforces unified ₱ currency symbol across src/components (no ₽ Russian Ruble)', () => {
+    const violations: string[] = [];
+    const walk = (dir: string): void => {
+      for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+        const full = path.join(dir, entry.name);
+        if (entry.isDirectory()) {
+          walk(full);
+          continue;
+        }
+        if (!entry.name.endsWith('.vue')) continue;
+        const content = fs.readFileSync(full, 'utf8');
+        if (content.includes('\u20BD')) {
+          violations.push(path.relative(process.cwd(), full).replace(/\\/g, '/'));
+        }
+      }
+    };
+    walk(path.resolve(process.cwd(), 'src/components'));
+    expect(violations).toEqual([]);
+  });
 });

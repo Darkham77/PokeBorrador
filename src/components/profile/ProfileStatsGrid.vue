@@ -55,7 +55,7 @@ const { handleStatEnter, handleStatLeave } = useStatHover({
       @mouseleave="handleStatLeave"
     >
       <span class="legacy-stat-val">
-        <span class="currency-icon-money">₽</span>
+        <span class="currency-icon-money">₱</span>
         {{ formatNum(money ?? 0) }}
       </span>
       <span class="legacy-stat-lbl">Dinero</span>

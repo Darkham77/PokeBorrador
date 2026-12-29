@@ -164,6 +164,8 @@ let activeDrag: {
   id: HudWidgetId;
   offsetX: number;
   offsetY: number;
+  width: number;
+  height: number;
   moved: boolean;
 } | null = null;
 
@@ -180,6 +182,8 @@ function handleWidgetPointerDown(id: HudWidgetId, e: PointerEvent): void {
     id,
     offsetX: e.clientX - targetRect.left,
     offsetY: e.clientY - targetRect.top,
+    width: targetRect.width,
+    height: targetRect.height,
     moved: false
   };
   try {
@@ -198,10 +202,18 @@ function handleWidgetPointerMove(e: PointerEvent): void {
   if (rootRect.width <= 0 || rootRect.height <= 0) return;
   e.preventDefault();
 
-  const xPx = e.clientX - rootRect.left - activeDrag.offsetX;
-  const yPx = e.clientY - rootRect.top - activeDrag.offsetY;
-  const xPct = (xPx / rootRect.width) * 100;
-  const yPct = (yPx / rootRect.height) * 100;
+  const xLeft = e.clientX - rootRect.left - activeDrag.offsetX;
+  const yTop = e.clientY - rootRect.top - activeDrag.offsetY;
+  const centerX = xLeft + activeDrag.width / 2;
+  const centerY = yTop + activeDrag.height / 2;
+  const xPct =
+    centerX >= rootRect.width / 2
+      ? ((xLeft + activeDrag.width) / rootRect.width) * 100
+      : (xLeft / rootRect.width) * 100;
+  const yPct =
+    centerY >= rootRect.height / 2
+      ? ((yTop + activeDrag.height) / rootRect.height) * 100
+      : (yTop / rootRect.height) * 100;
   activeDrag.moved = true;
   hudLayout.setWidgetPosition(activeDrag.id, xPct, yPct);
 }
@@ -482,7 +494,7 @@ const activeBuffs = computed<readonly BuffPill[]>(() => {
       id: 'money',
       kind: 'buff',
       icon: '💰',
-      label: '₽ ×2',
+      label: '₱ ×2',
       timeLabel: formatShortDuration(s.amuletCoinSecs),
       tone: 'emerald'
     });
@@ -1670,7 +1682,7 @@ onUnmounted(() => {
                     gameStore.state.trainer || 'Entrenador'
                   }}</span>
                   <div class="mmo-menu-currencies-row">
-                    <span class="mmo-menu-currencies">₽{{ moneyFormatted }}</span>
+                    <span class="mmo-menu-currencies">₱{{ moneyFormatted }}</span>
                     <span class="mmo-menu-bc">{{ battleCoinsFormatted }} BC</span>
                   </div>
                 </div>

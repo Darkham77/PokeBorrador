@@ -99,10 +99,11 @@ const handleModalClose = (dismissOnly: boolean): void => {
   padding: 24px;
 
   p {
+    @include pixelated;
+
     margin: 0;
-    color: Rgb(255 255 255 / 80%);
-    font-family: $font-family-ui;
-    font-size: var(--font-14);
+    color: Rgb(255 255 255 / 88%);
+    font-size: var(--font-11);
     line-height: 1.6;
     text-align: center;
   }
@@ -150,7 +151,6 @@ const handleModalClose = (dismissOnly: boolean): void => {
     border: none;
     border-radius: $radius-xl;
     font-size: var(--font-10);
-    font-weight: $font-weight-bold;
     flex: 1;
     cursor: pointer;
 
@@ -160,10 +160,10 @@ const handleModalClose = (dismissOnly: boolean): void => {
   }
 
   .btn-cancel {
-    background: Rgb(255 255 255 / 5%);
-    color: Rgb(255 255 255 / 50%);
+    background: Rgb(255 255 255 / 6%);
+    color: $gray;
     &:hover {
-      background: Rgb(255 255 255 / 10%);
+      background: Rgb(255 255 255 / 12%);
       color: var(--white);
     }
   }

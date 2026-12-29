@@ -92,7 +92,7 @@ const onClaim = async (): Promise<void> => {
             <span class="lvl-label">Nvl {{ pokemonAsset.level }}</span>
           </template>
           <template v-else-if="claim.asset_data.type === 'money'">
-            ₽{{ moneyAsset.toLocaleString() }}
+            ₱{{ moneyAsset.toLocaleString() }}
             <span v-if="soldDetails" class="lvl-label">{{ soldDetails }}</span>
           </template>
           <template v-else-if="claim.asset_data.type === 'item' && itemAsset">

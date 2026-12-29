@@ -444,7 +444,7 @@ onMounted(async () => {
             {{ currentFactionLabel }}
           </span>
           <span class="faction-rule">
-            Cambiar cuesta ₽{{ formatCurrency(FACTION_CHANGE_COST) }} · 1 vez por mes
+            Cambiar cuesta ₱{{ formatCurrency(FACTION_CHANGE_COST) }} · 1 vez por mes
           </span>
         </div>
         <button

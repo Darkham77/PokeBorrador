@@ -150,10 +150,10 @@ const getClassMissionRewards = (mId: MissionId): readonly DetailedMissionReward[
   if (!details.rewards) return [];
 
   if (activeMission.value?.id === mId && activeMission.value?.projectedReward) {
-    const fixedMoney = `₽${Number(activeMission.value.projectedReward).toLocaleString()}`;
+    const fixedMoney = `₱${Number(activeMission.value.projectedReward).toLocaleString()}`;
     return details.rewards.map((r) => {
       const isMoneyReward =
-        r.icon === '₽' ||
+        r.icon === '₱' ||
         r.label.toLowerCase().includes('dinero') ||
         r.label.toLowerCase().includes('dividendo') ||
         r.label.toLowerCase().includes('fortuna');

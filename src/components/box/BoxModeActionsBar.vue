@@ -38,7 +38,7 @@ const formattedSellValue = computed(() => {
       <span class="label">{{ modeLabel }}</span>
 
       <div v-if="isRocketMode" class="earnings">
-        <span class="currency">₽</span>
+        <span class="currency">₱</span>
         <span class="value">{{ formattedSellValue }}</span>
       </div>
     </div>

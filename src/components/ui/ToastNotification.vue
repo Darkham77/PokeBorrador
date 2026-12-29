@@ -100,40 +100,7 @@ const canShowToasts = computed(
     isStandaloneDevPage.value
 );
 
-const NOTIF_EDGE_PAD_PX = 8;
-const NOTIF_MIN_ANCHOR_PX = 46;
-
-const toastWidgetStyle = computed<CSSProperties>(() => {
-  const base = hudLayout.getWidgetStyle('notifications');
-  const cfg = hudLayout.widgets.notifications;
-  const style: CSSProperties = {
-    opacity: base.opacity,
-    zoom: base.zoom
-  };
-  if (cfg.xPct === null || cfg.yPct === null) {
-    return style;
-  }
-
-  if (cfg.xPct >= 50) {
-    const rightPct = Math.max(0, 100 - cfg.xPct);
-    style.right = `clamp(${NOTIF_EDGE_PAD_PX}px, ${rightPct}%, max(${NOTIF_EDGE_PAD_PX}px, calc(100% - ${NOTIF_MIN_ANCHOR_PX}px)))`;
-    style.left = 'auto';
-  } else {
-    style.left = `clamp(${NOTIF_EDGE_PAD_PX}px, ${cfg.xPct}%, max(${NOTIF_EDGE_PAD_PX}px, calc(100% - ${NOTIF_MIN_ANCHOR_PX}px)))`;
-    style.right = 'auto';
-  }
-
-  if (cfg.yPct >= 50) {
-    const bottomPct = Math.max(0, 100 - cfg.yPct);
-    style.bottom = `clamp(${NOTIF_EDGE_PAD_PX}px, ${bottomPct}%, max(${NOTIF_EDGE_PAD_PX}px, calc(100% - ${NOTIF_MIN_ANCHOR_PX}px)))`;
-    style.top = 'auto';
-  } else {
-    style.top = `clamp(${NOTIF_EDGE_PAD_PX}px, ${cfg.yPct}%, max(${NOTIF_EDGE_PAD_PX}px, calc(100% - ${NOTIF_MIN_ANCHOR_PX}px)))`;
-    style.bottom = 'auto';
-  }
-
-  return style;
-});
+const toastWidgetStyle = computed<CSSProperties>(() => hudLayout.getWidgetStyle('notifications'));
 
 const TOAST_ENTER_X_OFFSET = 50;
 const TOAST_LEAVE_X_OFFSET = 30;
@@ -316,8 +283,8 @@ function onLeave(el: Element, done: () => void): void {
   @include gpu-layer;
 
   position: fixed;
-  top: 100px;
-  right: 64px;
+  top: 182px;
+  right: 12px;
   z-index: var(--z-toast);
   display: flex;
   flex-direction: column;
@@ -454,7 +421,7 @@ function onLeave(el: Element, done: () => void): void {
     z-index: var(--z-critical); // Ensure it's above EVERYTHING
     align-items: flex-end;
     max-width: calc(100dvw - 40px);
-    inset: 90px 20px auto auto;
+    inset: 182px 12px auto auto;
   }
 }
 
@@ -462,7 +429,7 @@ function onLeave(el: Element, done: () => void): void {
   .toast-stack {
     align-items: flex-end;
     max-width: calc(100dvw - 72px);
-    inset: 90px 10px auto auto;
+    inset: auto 8px 144px auto;
 
     &.is-align-left {
       align-items: flex-start;
@@ -470,8 +437,8 @@ function onLeave(el: Element, done: () => void): void {
   }
 
   .notif-bell-btn {
-    width: 36px;
-    height: 36px;
+    width: 34px;
+    height: 34px;
   }
 }
 </style>

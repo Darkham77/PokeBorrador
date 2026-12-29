@@ -152,9 +152,11 @@ const isOverlayNoBlur = computed(() => !props.blurOverlay || isSimplified.value)
 const isOverlayNoPointerEvents = computed(
   () => props.overlay === 'none' && !props.closeOnClickOutside
 );
-const contentPaddingClass = computed(() =>
-  props.padding === 'raw' ? 'padding-raw' : 'padding-standard'
-);
+const contentPaddingClass = computed(() => {
+  if (props.padding === 'raw') return 'padding-raw';
+  if (props.padding === 'compact') return 'padding-compact';
+  return 'padding-standard';
+});
 
 const overlayClasses = computed(() => ({
   transparent: isOverlayTransparent.value,

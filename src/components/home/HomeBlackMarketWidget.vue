@@ -103,7 +103,7 @@ function handleImageError(e: Event): void {
                 Vendido
               </span>
               <span v-else class="bm-mini-price">
-                ₽{{ formatCurrency(getItemPrice(item.bcPrice)) }}
+                ₱{{ formatCurrency(getItemPrice(item.bcPrice)) }}
               </span>
             </div>
           </div>

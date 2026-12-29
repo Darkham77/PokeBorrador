@@ -107,7 +107,7 @@ function onImageError(e: Event): void {
     <div class="listing-footer">
       <div class="price-info">
         <span class="price-label">PRECIO</span>
-        <span class="price-val">₽{{ formatCurrency(listing.price) }}</span>
+        <span class="price-val">₱{{ formatCurrency(listing.price) }}</span>
       </div>
       <button
         :id="'gts-buy-btn-' + listing.id"

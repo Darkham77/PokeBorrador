@@ -1,3 +1,6 @@
+import fs from 'node:fs';
+import path from 'node:path';
+
 // @vitest-environment jsdom
 import { mount } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
@@ -32,19 +35,34 @@ describe('HUD notifications anchoring & edit mode unit contracts', () => {
     document.body.innerHTML = '';
   });
 
-  it('allows notifications widget coordinates up to 100% with compact 46px edge clamping', () => {
+  it('anchors widgets to nearest horizontal and vertical edge (>= 50% uses right/bottom)', () => {
     const hudLayout = useHudLayoutStore();
     hudLayout.setWidgetPosition('notifications', 99.4, 98.2);
     expect(hudLayout.widgets.notifications.xPct).toBe(99.4);
     expect(hudLayout.widgets.notifications.yPct).toBe(98.2);
 
     const notifStyle = hudLayout.getWidgetStyle('notifications');
-    expect(String(notifStyle.left)).toContain('calc(100% - 54px)');
-    expect(String(notifStyle.top)).toContain('calc(100% - 54px)');
+    expect(notifStyle.left).toBe('auto');
+    expect(String(notifStyle.right)).toContain('0.6%');
+    expect(String(notifStyle.right)).toContain('calc(100% - 54px)');
+    expect(notifStyle.top).toBe('auto');
+    expect(String(notifStyle.bottom)).toContain('1.8%');
+    expect(String(notifStyle.bottom)).toContain('calc(100% - 54px)');
 
-    const menuStyle = hudLayout.getWidgetStyle('menu_cluster');
+    hudLayout.setWidgetPosition('route_chip', 99, 2);
+    const routeStyle = hudLayout.getWidgetStyle('route_chip');
+    expect(routeStyle.left).toBe('auto');
+    expect(String(routeStyle.right)).toContain('1%');
+    expect(routeStyle.bottom).toBe('auto');
+    expect(String(routeStyle.top)).toContain('2%');
+
     hudLayout.setWidgetPosition('menu_cluster', 10, 80);
-    expect(String(hudLayout.getWidgetStyle('menu_cluster').left)).toContain('calc(100% - 72px)');
+    const menuStyle = hudLayout.getWidgetStyle('menu_cluster');
+    expect(menuStyle.right).toBe('auto');
+    expect(String(menuStyle.left)).toContain('10%');
+    expect(String(menuStyle.left)).toContain('calc(100% - 72px)');
+    expect(menuStyle.top).toBe('auto');
+    expect(String(menuStyle.bottom)).toContain('20%');
     expect(menuStyle.zoom).toBe(1);
   });
 
@@ -134,5 +152,38 @@ describe('HUD notifications anchoring & edit mode unit contracts', () => {
     );
 
     wrapper.unmount();
+  });
+
+  it('keeps notification bell aligned directly below map and radar buttons on desktop and mobile', () => {
+    const hudSrc = fs.readFileSync(
+      path.resolve(process.cwd(), 'src/components/adventure/KantoMmoHudOverlay.vue'),
+      'utf8'
+    );
+    const toastSrc = fs.readFileSync(
+      path.resolve(process.cwd(), 'src/components/ui/ToastNotification.vue'),
+      'utf8'
+    );
+
+    // Desktop right-edge column: map (90px, 38px) + gap (8px) + radar (136px, 38px) + gap (8px) = 182px
+    expect(hudSrc).toMatch(/\.mmo-map-tools\s*\{[^}]*top:\s*90px;[^}]*right:\s*12px;/s);
+    expect(hudSrc).toMatch(/\.mmo-tool-circle\s*\{[^}]*width:\s*38px;[^}]*height:\s*38px;/s);
+    expect(toastSrc).toMatch(/\.toast-stack\s*\{[^}]*top:\s*182px;[^}]*right:\s*12px;/s);
+    expect(toastSrc).toMatch(/\.notif-bell-btn\s*\{[^}]*width:\s*38px;[^}]*height:\s*38px;/s);
+
+    // Mobile <= 640px: map_tools bottom 186px - gap 8px - 34px = 144px, same right: 8px
+    expect(hudSrc).toMatch(
+      /@media \(width <= 640px\)[\s\S]*\.mmo-map-tools\s*\{[^}]*right:\s*8px;[^}]*bottom:\s*186px;/
+    );
+    expect(toastSrc).toMatch(
+      /@media \(width <= 640px\)[\s\S]*\.toast-stack\s*\{[\s\S]*inset:\s*auto 8px 144px auto;/
+    );
+    expect(toastSrc).toMatch(
+      /@media \(width <= 640px\)[\s\S]*\.notif-bell-btn\s*\{[^}]*width:\s*34px;[^}]*height:\s*34px;/
+    );
+
+    // Both KantoMmoHudOverlay and ToastNotification share hudLayout.getWidgetStyle edge-aware anchoring
+    expect(toastSrc).toContain("hudLayout.getWidgetStyle('notifications')");
+    expect(hudSrc).toContain('centerX >= rootRect.width / 2');
+    expect(hudSrc).toContain('centerY >= rootRect.height / 2');
   });
 });

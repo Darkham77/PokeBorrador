@@ -76,7 +76,7 @@ const close = (): void => {
           <!-- Mis Créditos -->
           <div class="stat-node money">
             <span class="shop-stat-label">MIS CRÉDITOS</span>
-            <span class="value">₽{{ formatCurrency(gameStore.state.money) }}</span>
+            <span class="value">₱{{ formatCurrency(gameStore.state.money) }}</span>
           </div>
 
           <!-- Nivel Entrenador -->
