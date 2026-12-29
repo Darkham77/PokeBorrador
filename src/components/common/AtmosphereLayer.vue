@@ -135,6 +135,8 @@ const applyParallaxLayer = (
   }
 };
 
+let isDisposed = false;
+
 const initWorker = async (): Promise<void> => {
   if (!canvasRef.value) return;
 
@@ -163,7 +165,7 @@ const initWorker = async (): Promise<void> => {
     return;
   }
 
-  if (!canvasRef.value) return;
+  if (!canvasRef.value || isDisposed) return;
 
   let offscreen: OffscreenCanvas;
   try {
@@ -180,6 +182,12 @@ const initWorker = async (): Promise<void> => {
 
   const bitmap1 = await createImageBitmap(img1);
   const bitmap2 = await createImageBitmap(img2);
+
+  if (isDisposed || !worker) {
+    bitmap1.close();
+    bitmap2.close();
+    return;
+  }
 
   worker.postMessage(
     {
@@ -416,6 +424,7 @@ onMounted(async () => {
 });
 
 onUnmounted(() => {
+  isDisposed = true;
   cleanUpAtmosphere();
   destroyWorker();
 });

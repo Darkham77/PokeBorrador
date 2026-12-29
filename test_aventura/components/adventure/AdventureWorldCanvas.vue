@@ -163,9 +163,55 @@ const props = defineProps<{
   readonly gateObstacles?: readonly DynamicGateObstacle[];
   readonly questBeacons?: readonly AdventureQuestBeacon[];
   readonly resolveNodeMarker?: (nodeId: string) => AdventurePoiMarkerInfo | null;
+  readonly visionRadiusWorldPx?: number | null;
+  readonly onVisionMaskUpdate?: (
+    screenX: number,
+    screenY: number,
+    screenRadiusPx: number,
+    isCave: boolean
+  ) => void;
   readonly occluded?: boolean;
   readonly lowPower?: boolean;
 }>();
+
+const MIN_VISION_RADIUS_SCREEN_PX = 110;
+
+function isWorldPointInsideVision(
+  px: number,
+  py: number,
+  playerX: number,
+  playerY: number,
+  radiusPx: number | null | undefined
+): boolean {
+  if (radiusPx === null || radiusPx === undefined || radiusPx <= 0) return true;
+  const dx = px - playerX;
+  const dy = py - playerY;
+  return dx * dx + dy * dy <= radiusPx * radiusPx;
+}
+
+function updateVisionMaskCss(
+  worldX: number,
+  worldY: number,
+  currentPanX: number,
+  currentPanY: number,
+  currentZoom: number
+): void {
+  const radiusWorld = props.visionRadiusWorldPx;
+  if (radiusWorld === null || radiusWorld === undefined || radiusWorld <= 0) return;
+  const screenX = Math.round(worldX * currentZoom + currentPanX);
+  const screenY = Math.round(worldY * currentZoom + currentPanY);
+  const screenRadiusPx = Math.max(
+    MIN_VISION_RADIUS_SCREEN_PX,
+    Math.round(radiusWorld * currentZoom)
+  );
+  if (viewportRef.value) {
+    // [PureVue-Ignore]: High-frequency CSS custom properties synced with the camera loop.
+    viewportRef.value.style.setProperty('--vision-x', `${screenX}px`);
+    viewportRef.value.style.setProperty('--vision-y', `${screenY}px`);
+    viewportRef.value.style.setProperty('--vision-radius-px', `${screenRadiusPx}px`);
+  }
+  props.onVisionMaskUpdate?.(screenX, screenY, screenRadiusPx, isInsideCaveOrMountain.value);
+}
 
 const emit = defineEmits<{
   (e: 'select-poi', poiId: DisplayText): void;
@@ -348,7 +394,6 @@ let lastCompositedZoom = Number.NaN;
 let lastCompositedW = 0;
 let lastCompositedH = 0;
 let lastFollowSpriteKey = '';
-let activeFollowSpriteFrame: ResolvedPlayerSpriteFrame | null = null;
 let pendingPointerCameraRafId: number | null = null;
 let pendingPointerCamera: {
   readonly panX: number;
@@ -441,31 +486,12 @@ const playerSpriteFrame = computed<ResolvedPlayerSpriteFrame>(() =>
   )
 );
 
-const playerRiderLayerStyle = computed(() => {
-  const frame =
-    hasUncommittedFollowCamera && activeFollowSpriteFrame
-      ? activeFollowSpriteFrame
-      : playerSpriteFrame.value;
-  return {
-    '--adventure-sprite-cell-w': `${frame.viewportWidthPx}px`,
-    '--adventure-sprite-cell-h': `${frame.viewportHeightPx}px`,
-    '--adventure-sprite-mode-scale': String(frame.visualScale),
-    '--adventure-rider-offset-y': `${frame.riderOffsetYPx}px`
-  };
-});
-
 const playerSkinSheetUrls = computed(() => {
   const [walkUrl, bikeUrl, surfUrl] = listPlayerSkinSheetUrls(props.activeSkin);
   return { walk: walkUrl ?? '', bike: bikeUrl ?? '', surf: surfUrl ?? '' };
 });
 
-function applyPlayerSpriteFrameDom(
-  spriteFrame: ResolvedPlayerSpriteFrame,
-  isFollowTick = false
-): void {
-  if (isFollowTick) {
-    activeFollowSpriteFrame = spriteFrame;
-  }
+function applyPlayerSpriteFrameDom(spriteFrame: ResolvedPlayerSpriteFrame): void {
   const frameKey = `${spriteFrame.sheetUrl}|${spriteFrame.col}|${spriteFrame.row}|${spriteFrame.viewportWidthPx}|${spriteFrame.viewportHeightPx}|${spriteFrame.visualScale}|${spriteFrame.riderOffsetYPx}`;
   if (frameKey === lastFollowSpriteKey) return;
   lastFollowSpriteKey = frameKey;
@@ -507,26 +533,6 @@ function applyPlayerSpriteFrameDom(
       sheet.el.style.transform = activeTransform;
     }
   }
-}
-
-function getSheetImgStyle(sheetKind: 'walk' | 'bike' | 'surf'): {
-  readonly visibility: 'visible' | 'hidden';
-  readonly transform: string;
-} {
-  const frame =
-    hasUncommittedFollowCamera && activeFollowSpriteFrame
-      ? activeFollowSpriteFrame
-      : playerSpriteFrame.value;
-  const isActive = frame.sheetKind === sheetKind;
-  if (!isActive) {
-    return { visibility: 'hidden', transform: 'translate3d(0px, 0px, 0)' };
-  }
-  const offsetX = Math.round(-frame.col * frame.viewportWidthPx);
-  const offsetY = Math.round(-frame.row * frame.viewportHeightPx);
-  return {
-    visibility: 'visible',
-    transform: `translate3d(${offsetX}px, ${offsetY}px, 0)`
-  };
 }
 
 const fishingOverlayGeometry = computed(() => {
@@ -906,7 +912,6 @@ function schedulePointerCameraUpdate(nextPanX: number, nextPanY: number, nextZoo
 function commitFollowCameraState(): void {
   if (!hasUncommittedFollowCamera) return;
   hasUncommittedFollowCamera = false;
-  activeFollowSpriteFrame = null;
   suppressNextCameraWatchComposite = true;
   panX.value = liveFollowPanX;
   panY.value = liveFollowPanY;
@@ -1071,8 +1076,9 @@ function followWorldPoint(
     applyWorldOverlayTransformDom(dest.panX, dest.panY, zoom.value);
   }
   applyPlayerTokenDom(worldX, worldY, playerOpacity ?? props.playerOpacity);
+  updateVisionMaskCss(worldX, worldY, dest.panX, dest.panY, zoom.value);
   if (spriteFrame) {
-    applyPlayerSpriteFrameDom(spriteFrame, true);
+    applyPlayerSpriteFrameDom(spriteFrame);
   }
 
   if (cameraMoved && !props.occluded) {
@@ -1103,6 +1109,7 @@ function prewarmRoute(points: readonly { readonly x: number; readonly y: number 
 function centerCameraOn(worldX: number, worldY: number, animate = true, targetZoom?: number): void {
   commitFollowCameraState();
   lastFollowSpriteKey = '';
+  applyPlayerSpriteFrameDom(playerSpriteFrame.value);
   activeCameraTween?.kill();
   activeCameraTween = null;
 
@@ -1517,19 +1524,34 @@ const renderedPoiPins = computed<readonly RenderedPoiPinItem[]>(() => {
   const resolveMarker = props.resolveNodeMarker;
   const seenGuardianRoutes = new Set<string>();
   const seenTerritoryRoutes = new Set<string>();
+  const visionRadiusWorld = props.visionRadiusWorldPx;
+  const playerX = props.playerPixelX;
+  const playerY = props.playerPixelY;
 
   return nodes.map((node) => {
     const isDiscovered = discovered.has(node.id);
     const isCurrent = currentId === node.id;
     const isSwarm = swarmId === node.id;
     const rawMarker = resolveMarker ? resolveMarker(node.id) : null;
+    const isInsideVision = isWorldPointInsideVision(
+      node.pixelX,
+      node.pixelY,
+      playerX,
+      playerY,
+      visionRadiusWorld
+    );
     let marker = rawMarker;
-    if (rawMarker?.guardian?.routeId) {
-      if (seenGuardianRoutes.has(rawMarker.guardian.routeId)) {
-        const { guardian: _ignoredGuardian, ...rest } = rawMarker;
+    if (rawMarker?.guardian) {
+      if (!isInsideVision) {
+        const { guardian: _hiddenGuardian, ...rest } = rawMarker;
         marker = rest.dominance || rest.classRoute ? rest : null;
-      } else {
-        seenGuardianRoutes.add(rawMarker.guardian.routeId);
+      } else if (rawMarker.guardian.routeId) {
+        if (seenGuardianRoutes.has(rawMarker.guardian.routeId)) {
+          const { guardian: _ignoredGuardian, ...rest } = rawMarker;
+          marker = rest.dominance || rest.classRoute ? rest : null;
+        } else {
+          seenGuardianRoutes.add(rawMarker.guardian.routeId);
+        }
       }
     }
     if (marker?.dominance?.routeId) {
@@ -1576,7 +1598,7 @@ const renderedPoiPins = computed<readonly RenderedPoiPinItem[]>(() => {
       isEnlarged,
       pinClass,
       marker,
-      memoKey: `${isHidden ? 1 : 0}|${isEnlarged ? 1 : 0}|${isDiscovered ? 1 : 0}|${isCurrent ? 1 : 0}|${isSwarm ? 1 : 0}|${displayName}|${markerKey}`
+      memoKey: `${isHidden ? 1 : 0}|${isEnlarged ? 1 : 0}|${isDiscovered ? 1 : 0}|${isCurrent ? 1 : 0}|${isSwarm ? 1 : 0}|${isInsideVision ? 1 : 0}|${displayName}|${markerKey}`
     };
   });
 });
@@ -1598,6 +1620,7 @@ function emitCameraSnapshot(): void {
 watch([panX, panY, zoom, viewportWidth, viewportHeight], () => {
   if (!hasUncommittedFollowCamera) {
     applyWorldOverlayTransformDom(panX.value, panY.value, zoom.value);
+    updateVisionMaskCss(props.playerPixelX, props.playerPixelY, panX.value, panY.value, zoom.value);
   }
   if (!props.isMoving && !props.isHunting) {
     emitCameraSnapshot();
@@ -1610,10 +1633,16 @@ watch([panX, panY, zoom, viewportWidth, viewportHeight], () => {
 });
 
 watch(
-  [() => props.playerPixelX, () => props.playerPixelY, () => props.playerOpacity],
+  [
+    () => props.playerPixelX,
+    () => props.playerPixelY,
+    () => props.playerOpacity,
+    () => props.visionRadiusWorldPx
+  ],
   ([px, py, op]) => {
     if (!hasUncommittedFollowCamera) {
       applyPlayerTokenDom(px, py, op);
+      updateVisionMaskCss(px, py, panX.value, panY.value, zoom.value);
     }
   }
 );
@@ -1629,7 +1658,7 @@ watch(
     applyWorldOverlayTransformDom(panX.value, panY.value, zoom.value);
     applyPlayerTokenDom(props.playerPixelX, props.playerPixelY, props.playerOpacity);
     lastFollowSpriteKey = '';
-    applyPlayerSpriteFrameDom(playerSpriteFrame.value, false);
+    applyPlayerSpriteFrameDom(playerSpriteFrame.value);
     emitCameraSnapshot();
   }
 );
@@ -1637,7 +1666,7 @@ watch(
 watch(playerSpriteFrame, (frame) => {
   if (!hasUncommittedFollowCamera) {
     lastFollowSpriteKey = '';
-    applyPlayerSpriteFrameDom(frame, false);
+    applyPlayerSpriteFrameDom(frame);
   }
 });
 
@@ -1745,6 +1774,8 @@ onMounted(() => {
   measureViewportSize();
   applyWorldOverlayTransformDom(panX.value, panY.value, zoom.value);
   applyPlayerTokenDom(props.playerPixelX, props.playerPixelY, props.playerOpacity);
+  lastFollowSpriteKey = '';
+  applyPlayerSpriteFrameDom(playerSpriteFrame.value);
   emitCameraSnapshot();
   if (typeof globalThis.ResizeObserver === 'function' && viewportRef.value) {
     viewportResizeObserver = new globalThis.ResizeObserver((entries) => {
@@ -2206,16 +2237,11 @@ defineExpose({
           >
             <span id="player-sprite" class="adventure-player-sprite-wrap">
               <span class="adventure-mount-layer" aria-hidden="true" />
-              <span
-                ref="playerRiderLayerRef"
-                class="adventure-rider-layer"
-                :style="playerRiderLayerStyle"
-              >
+              <span ref="playerRiderLayerRef" class="adventure-rider-layer">
                 <img
                   ref="playerWalkImgRef"
                   :src="playerSkinSheetUrls.walk"
                   :alt="playerSpriteFrame.sheetKind === 'walk' ? playerSpriteAlt : ''"
-                  :style="getSheetImgStyle('walk')"
                   class="adventure-spritesheet-img is-sheet-walk"
                   width="144"
                   height="192"
@@ -2226,7 +2252,6 @@ defineExpose({
                   ref="playerBikeImgRef"
                   :src="playerSkinSheetUrls.bike"
                   :alt="playerSpriteFrame.sheetKind === 'bike' ? playerSpriteAlt : ''"
-                  :style="getSheetImgStyle('bike')"
                   class="adventure-spritesheet-img is-sheet-bike"
                   width="192"
                   height="256"
@@ -2237,7 +2262,6 @@ defineExpose({
                   ref="playerSurfImgRef"
                   :src="playerSkinSheetUrls.surf"
                   :alt="playerSpriteFrame.sheetKind === 'surf' ? playerSpriteAlt : ''"
-                  :style="getSheetImgStyle('surf')"
                   class="adventure-spritesheet-img is-sheet-surf"
                   width="256"
                   height="64"
@@ -2291,7 +2315,16 @@ defineExpose({
       v-show="!props.occluded"
       id="weather-overlay"
       class="adventure-weather-layer"
-      :class="{ 'is-fog-active': props.isFogActive }"
+      :class="{
+        'is-fog-active': props.isFogActive && !props.visionRadiusWorldPx
+      }"
+    />
+    <div
+      v-if="props.visionRadiusWorldPx && props.visionRadiusWorldPx > 0"
+      v-show="!props.occluded"
+      id="vision-mask-overlay"
+      class="adventure-vision-mask"
+      aria-hidden="true"
     />
 
     <!-- Zoom Controls -->
@@ -2806,6 +2839,7 @@ $continent-beacon-shadow:
 .adventure-spritesheet-img {
   position: absolute;
   display: block;
+  visibility: hidden;
   max-inline-size: none;
   max-block-size: none;
   inset-block-start: 0;
@@ -2945,6 +2979,22 @@ $continent-beacon-shadow:
     background-color: color-mix(in sRGB, var(--purple-600) 24%, transparent);
     opacity: 1;
   }
+}
+
+.adventure-vision-mask {
+  position: absolute;
+  z-index: var(--z-map-weather);
+  background: radial-gradient(
+    circle var(--vision-radius-px, 448px) at var(--vision-x, 50%) var(--vision-y, 50%),
+    transparent 0%,
+    transparent calc(100% - 22px),
+    var(--vision-rim-glow, Rgb(255 255 255 / 22%)) calc(100% - 4px),
+    var(--vision-rim-color, Rgb(255 255 255 / 34%)) 100%,
+    Rgb(8 12 24 / 68%) calc(100% + 14px),
+    Rgb(8 12 24 / 72%) 100%
+  );
+  inset: 0;
+  pointer-events: none;
 }
 
 .adventure-fishing-svg {

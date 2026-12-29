@@ -618,3 +618,12 @@ export const POKEMON_SPRITE_VARIATION_FPS = 13;
 
 /** 50% probability threshold for randomized animation direction (+/-). */
 export const RANDOM_DIRECTION_PROBABILITY_HALF = 0.5;
+
+/** Kanto vision circle radius tween duration in seconds. */
+export const VISION_RADIUS_TWEEN_DURATION_SEC = 0.6;
+
+/** Kanto weather crossfade debounce delay before switching overlays in seconds. */
+export const WEATHER_TRANSITION_DEBOUNCE_SEC = 0.35;
+
+/** Kanto dual-slot weather overlay crossfade duration in seconds. */
+export const WEATHER_CROSSFADE_DURATION_SEC = 1.0;

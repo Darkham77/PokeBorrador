@@ -9,16 +9,19 @@
  */
 
 import { gsap } from 'gsap';
-import { computed, onBeforeMount, onMounted, onUnmounted, ref, watch } from 'vue';
+import { computed, onBeforeMount, onMounted, onUnmounted, ref, useTemplateRef, watch } from 'vue';
 
 import DungeonGauntletModal from '@/components/adventure/DungeonGauntletModal.vue';
 import KantoMmoHudOverlay from '@/components/adventure/KantoMmoHudOverlay.vue';
 import KantoQuestLogHud from '@/components/adventure/KantoQuestLogHud.vue';
+import KantoVisionWeatherOverlay from '@/components/adventure/KantoVisionWeatherOverlay.vue';
 import QuestBeaconPopover from '@/components/adventure/QuestBeaconPopover.vue';
 import { useCroquisProductionAdapter } from '@/composables/adventure/useCroquisProductionAdapter';
 import { resolveCroquisNodeToMapRouteId } from '@/data/world/adventureNodeMap';
 import { KANTO_QUESTS } from '@/data/world/kantoQuests';
+import type { MapRouteId } from '@/data/world/map-assets';
 import { STATIC_OVERWORLD_ENCOUNTERS } from '@/data/world/staticEncounters';
+import { requireWeatherSeasonId } from '@/data/world/weather-tables';
 import {
   activeStaticEncounterId,
   clearCroquisDebugBridge,
@@ -36,6 +39,8 @@ import {
 } from '@/logic/adventure/kantoQuestEngine';
 import { emitKantoQuestToast } from '@/logic/adventure/kantoQuestEvents';
 import { shouldTriggerTransitEncounter } from '@/logic/adventure/transitEncounterEngine';
+import { computeVisionRadius } from '@/logic/adventure/visionRadiusEngine';
+import { VISION_RADIUS_TWEEN_DURATION_SEC } from '@/logic/constants/animations';
 import { MOBILE_SCREEN_BREAKPOINT_PX } from '@/logic/constants/gameplay';
 import { isMapVisibleInWorld } from '@/logic/encounters/encounterHelpers';
 import { devolveForLevel } from '@/logic/evolution/evolutionLogic';
@@ -44,6 +49,9 @@ import { makePokemon } from '@/logic/pokemon/pokemonFactory';
 import { pokemonDataProvider } from '@/logic/providers/pokemonDataProvider';
 import { maybeAutoOpenDailyLoginModal } from '@/logic/quests/dailyLoginAutoPrompt';
 import { getServerInstant } from '@/logic/utils/timeUtils';
+import { getWeatherAnimSeed } from '@/logic/weather/weatherMath';
+import { toRegisteredWeatherId } from '@/logic/weather/weatherRegistry';
+import { getRouteWeather } from '@/logic/weather/weatherUtils';
 import { useAuthStore } from '@/stores/auth';
 import { useBattleStore } from '@/stores/battle/battle';
 import { useBreedingStore } from '@/stores/breeding';
@@ -56,6 +64,7 @@ import { useQuestsStore } from '@/stores/quests';
 import { useUIStore } from '@/stores/ui';
 import { useWarStore } from '@/stores/war';
 import type { Pokemon } from '@/types/pokemon/pokemon';
+import type { DayPhase } from '@/types/system/time';
 import { EMPTY_KANTO_PROGRESS } from '@/types/world/adventure';
 import KantoMmoViewModal from '@/views/adventure/KantoMmoViewModal.vue';
 
@@ -82,8 +91,112 @@ const authStore = useAuthStore();
 const questsStore = useQuestsStore();
 const adapter = useCroquisProductionAdapter();
 
+const embedRootRef = useTemplateRef<HTMLElement>('embedRootRef');
 const guardianNowMs = ref<number>(getServerInstant().epochMilliseconds);
 let guardianCountdownTween: gsap.core.Tween | null = null;
+
+const VISION_RIM_BY_DAY_PHASE = {
+  morning: { glow: 'rgb(255 210 120 / 22%)', color: 'rgb(255 210 120 / 38%)' },
+  day: { glow: 'rgb(255 255 255 / 20%)', color: 'rgb(255 255 255 / 32%)' },
+  dusk: { glow: 'rgb(255 165 95 / 24%)', color: 'rgb(255 165 95 / 40%)' },
+  night: { glow: 'rgb(130 185 255 / 22%)', color: 'rgb(130 185 255 / 38%)' }
+} as const;
+
+const activeTransitRouteId = ref<MapRouteId | null>(null);
+const isCurrentMapCave = ref<boolean>(false);
+
+const currentWeatherSeason = computed(() => requireWeatherSeasonId(mapStore.currentSeason.id));
+const effectiveWeatherRouteId = computed(() => activeTransitRouteId.value ?? mapStore.currentMap);
+const currentRegisteredWeather = computed(() => {
+  if (mapStore.globalWeather) {
+    return toRegisteredWeatherId(mapStore.currentWeather) ?? 'clear';
+  }
+  const routeId = effectiveWeatherRouteId.value;
+  if (!routeId) {
+    return toRegisteredWeatherId(mapStore.currentWeather) ?? 'clear';
+  }
+  return (
+    toRegisteredWeatherId(
+      getRouteWeather(
+        routeId,
+        currentWeatherSeason.value,
+        mapStore.currentEpochHour,
+        mapStore.currentCycle
+      )
+    ) ?? 'clear'
+  );
+});
+const currentWeatherAnimSeed = computed(() =>
+  getWeatherAnimSeed(effectiveWeatherRouteId.value ?? mapStore.currentMap)
+);
+
+const targetVisionRadiusWorldPx = computed<number>(
+  () =>
+    computeVisionRadius({
+      dayPhase: mapStore.currentCycle,
+      season: currentWeatherSeason.value,
+      weather: currentRegisteredWeather.value,
+      isCave: isCurrentMapCave.value
+    }).worldRadiusPx
+);
+
+const visionRadiusWorldPx = ref<number>(targetVisionRadiusWorldPx.value);
+const visionRadiusProxy = { value: targetVisionRadiusWorldPx.value };
+let visionRadiusTween: gsap.core.Tween | null = null;
+
+watch(targetVisionRadiusWorldPx, (nextRadius) => {
+  visionRadiusTween?.kill();
+  visionRadiusTween = gsap.to(visionRadiusProxy, {
+    value: nextRadius,
+    duration: VISION_RADIUS_TWEEN_DURATION_SEC,
+    ease: 'power2.out',
+    onUpdate: () => {
+      visionRadiusWorldPx.value = Math.round(visionRadiusProxy.value);
+    }
+  });
+});
+
+function applyVisionRimCss(phase: DayPhase): void {
+  const rootEl = embedRootRef.value;
+  if (!rootEl) return;
+  const rim = VISION_RIM_BY_DAY_PHASE[phase];
+  // [PureVue-Ignore]: High-frequency CSS custom properties synced with the camera loop.
+  rootEl.style.setProperty('--vision-rim-glow', rim.glow);
+  rootEl.style.setProperty('--vision-rim-color', rim.color);
+}
+
+watch(
+  () => mapStore.currentCycle,
+  (phase) => {
+    applyVisionRimCss(phase);
+  },
+  { immediate: true }
+);
+
+watch(
+  () => mapStore.currentMap,
+  () => {
+    activeTransitRouteId.value = null;
+  }
+);
+
+function handleVisionMaskUpdate(
+  screenX: number,
+  screenY: number,
+  screenRadiusPx: number,
+  isCave: boolean
+): void {
+  if (isCurrentMapCave.value !== isCave) {
+    isCurrentMapCave.value = isCave;
+  }
+  const rootEl = embedRootRef.value;
+  if (!rootEl) return;
+  // [PureVue-Ignore]: High-frequency CSS custom properties synced with the camera loop.
+  rootEl.style.setProperty('--vision-x', `${screenX}px`);
+  rootEl.style.setProperty('--vision-y', `${screenY}px`);
+  rootEl.style.setProperty('--vision-radius-px', `${screenRadiusPx}px`);
+  applyVisionRimCss(mapStore.currentCycle);
+}
 
 const GUARDIAN_COUNTDOWN_TICK_SEC = 1;
 const DEFAULT_HUNT_GRASS_PCT = 20;
@@ -257,6 +370,10 @@ async function handleStartGauntletFloor(): Promise<void> {
 let transitEncounterCooldownRolls = 0;
 
 function handleTransitNodeEntered(event: TransitNodeStepEvent): void {
+  const enteredRouteId = resolveCroquisNodeToMapRouteId(event.nodeId);
+  if (enteredRouteId) {
+    activeTransitRouteId.value = enteredRouteId;
+  }
   if (battleStore.isBattleActive || !adapter.hasHealthyTeam.value) return;
   if (transitEncounterCooldownRolls > 0) {
     transitEncounterCooldownRolls -= 1;
@@ -349,6 +466,15 @@ watch(
     }
     if (activeStaticEncounterId.value && winner) {
       lastStaticEncounterWinner.value = winner;
+    }
+  }
+);
+
+watch(
+  () => Boolean(kantoViewRef.value?.isParked),
+  (parked) => {
+    if (parked) {
+      activeTransitRouteId.value = null;
     }
   }
 );
@@ -580,11 +706,14 @@ onUnmounted(() => {
     guardianCountdownTween.kill();
     guardianCountdownTween = null;
   }
+  visionRadiusTween?.kill();
+  visionRadiusTween = null;
 });
 </script>
 
 <template>
   <div
+    ref="embedRootRef"
     class="croquis-kanto-embed"
     :class="{ 'is-fullscreen-hud': !uiStore.useLegacyHud }"
     :data-low-power="isHardwareLowPower ? 'true' : undefined"
@@ -599,11 +728,22 @@ onUnmounted(() => {
       :day-phase="mapStore.currentCycle"
       :quest-beacons="activeQuestBeacons"
       :resolve-node-marker="resolveKantoMarker"
+      :vision-radius-world-px="visionRadiusWorldPx"
+      :on-vision-mask-update="handleVisionMaskUpdate"
       @transit-node-entered="handleTransitNodeEntered"
       @territory-flag-click="handleTerritoryFlagClick"
       @quest-beacon-click="(beacon) => (activeQuestPopoverBeacon = beacon)"
       @steps-walked="breedingStore.addWalkingSteps"
       @prewarm-ready="handlePrewarmReady"
+    />
+    <KantoVisionWeatherOverlay
+      :weather="currentRegisteredWeather"
+      :cycle="mapStore.currentCycle"
+      :season="currentWeatherSeason"
+      :is-low-power="isHardwareLowPower"
+      :is-occluded="isMapOccluded"
+      :is-cave="isCurrentMapCave"
+      :anim-seed="currentWeatherAnimSeed"
     />
     <QuestBeaconPopover
       v-show="!isMapOccluded"

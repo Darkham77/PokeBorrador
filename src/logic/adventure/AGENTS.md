@@ -30,6 +30,7 @@ World Exploration & Map Integration Team.
 - [`transitEncounterEngine.ts`](./transitEncounterEngine.ts): Module implementation.
 - [`routeGateEvaluator.ts`](./routeGateEvaluator.ts): Canonical Kanto route gate evaluator with explicit deferred-gate override.
 - [`kantoQuestEngine.ts`](./kantoQuestEngine.ts): Pure quest eligibility, completion, trigger resolution, automatic milestone evaluator, and O(1) gauntlet/static-encounter lookups.
+- [`visionRadiusEngine.ts`](./visionRadiusEngine.ts): Pure world-space vision radius calculator (day phase, season, weather, cave) and screen-pixel floor clamp for the Kanto 2D fog-of-war circle.
 
 ## Work Guidance
 

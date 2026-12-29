@@ -175,6 +175,13 @@ const props = defineProps<{
   readonly paused?: boolean;
   readonly questBeacons?: readonly AdventureQuestBeacon[];
   readonly resolveNodeMarker?: (nodeId: string) => AdventurePoiMarkerInfo | null;
+  readonly visionRadiusWorldPx?: number | null;
+  readonly onVisionMaskUpdate?: (
+    screenX: number,
+    screenY: number,
+    screenRadiusPx: number,
+    isCave: boolean
+  ) => void;
   readonly occluded?: boolean;
   readonly lowPower?: boolean;
   readonly dayPhase?: RouteGateDayPhase;
@@ -2478,6 +2485,8 @@ defineExpose({
       :gate-obstacles="activeGateObstacles"
       :quest-beacons="props.questBeacons"
       :resolve-node-marker="props.resolveNodeMarker"
+      :vision-radius-world-px="props.visionRadiusWorldPx"
+      :on-vision-mask-update="props.onVisionMaskUpdate"
       :occluded="props.occluded"
       :low-power="props.lowPower"
       @select-poi="planTravel"

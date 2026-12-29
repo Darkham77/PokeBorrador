@@ -22,6 +22,7 @@ Frontend Developers / Systems Engineers.
 - [`KantoMmoHudOverlay.vue`](./KantoMmoHudOverlay.vue): Module implementation.
 - [`KantoNotificationsPopover.vue`](./KantoNotificationsPopover.vue): Scrollable notification history popover rendered inside `ToastNotification.vue` (`#notification-stack`) with directional `alignX`/`alignY` anchoring.
 - [`KantoQuestLogHud.vue`](./KantoQuestLogHud.vue): Module implementation.
+- [`KantoVisionWeatherOverlay.vue`](./KantoVisionWeatherOverlay.vue): Persistent dual-slot A/B `AtmosphereLayer.vue` crossfade overlay clipped strictly to the Kanto 2D vision circle.
 - [`QuestBeaconPopover.vue`](./QuestBeaconPopover.vue): Screen-space quest detail popover opened from map `!` beacons with route navigation action.
 - `AdventureEventModal.vue`: Module implementation.
 - `adventureDirectionTypes.ts`: Module implementation.
