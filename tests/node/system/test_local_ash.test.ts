@@ -108,6 +108,7 @@ describe('Local Ash DB Diagnostics', () => {
 
     try {
       using db = new Database(tempDbPath);
+      db.exec('PRAGMA journal_mode = MEMORY; PRAGMA synchronous = OFF;');
 
       const { DATABASE_MIGRATIONS } = await import('../../../src/logic/db/migrations_data.ts');
 

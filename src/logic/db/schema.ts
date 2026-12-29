@@ -37,7 +37,7 @@ export const TABLES_SCHEMA = [
   "awards (id TEXT PRIMARY KEY, event_id TEXT, winner_id TEXT, winner_email TEXT, winner_name TEXT, rank TEXT, category_id TEXT, category_name TEXT, prize TEXT, awarded_at TEXT DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now')), claimed BOOLEAN DEFAULT 0, claimed_at TEXT, received_at TEXT)",
   "competition_entries (id TEXT PRIMARY KEY, event_id TEXT, category_id TEXT DEFAULT 'ivs', player_id TEXT, player_name TEXT, player_email TEXT, pokemon_uid TEXT, data TEXT, submitted_at TEXT DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now')))",
   "competition_results (id TEXT PRIMARY KEY, event_id TEXT, winners TEXT, ended_at TEXT DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now')))",
-  "war_factions (user_id TEXT PRIMARY KEY, email TEXT, faction TEXT, created_at TEXT DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now')))",
+  "war_factions (user_id TEXT PRIMARY KEY, email TEXT, faction TEXT, created_at TEXT DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now')), last_changed_at TEXT)",
   "war_defenders (id TEXT PRIMARY KEY, user_id TEXT, map_id TEXT, faction TEXT NOT NULL DEFAULT 'union' CHECK (faction IN ('union', 'poder')), pokemon_uid TEXT, pokemon_data TEXT, wins_count INTEGER DEFAULT 0 CHECK (wins_count >= 0), week_id TEXT, slot_index INTEGER NOT NULL DEFAULT 0 CHECK (slot_index >= 0 AND slot_index <= 2), created_at TEXT DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now')), returned_at TEXT, UNIQUE (user_id, week_id, pokemon_uid), UNIQUE (user_id, week_id, map_id, slot_index))",
   "claim_queue (id TEXT PRIMARY KEY, user_id TEXT, source_type TEXT, source_id TEXT, asset_data TEXT, created_at TEXT DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now')))",
   'system_config (key TEXT PRIMARY KEY, value TEXT, updated_at TEXT)',

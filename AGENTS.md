@@ -28,7 +28,7 @@ Poké Vicio Core Architecture & Development Team.
   - Secondary bugs or new ideas spotted mid-task: **do NOT mix them in**; append them to [BACKLOG.md](./BACKLOG.md) under `Parked Ideas & Bugs` (with context of what was being worked on) and stay on the active task.
   - On starting a new task or when asked "what's next?", read [BACKLOG.md](./BACKLOG.md) so parked items are never lost across conversations.
   - After completing a non-trivial change: **STOP before commit** and recommend an independent review (clean session or `/code-review`) plus separate test generation if invariants lack executable coverage.
-  - After a green milestone: explicitly recommend committing and starting a fresh session (or `/compact`).
+  - After a green milestone: **BEFORE** recommending a fresh session (or `/compact`), verify that every pending bug, follow-up, or deferred item mentioned in chat is persisted in [BACKLOG.md](./BACKLOG.md) (never hand off pending work only in chat text), then recommend committing and starting a fresh session (or `/compact`).
 - **Core Engineering & Visual Identity**: Enforce zero error suppression, SQLite/PostgreSQL parity, immutable migrations, 1:1 `saveSerializer.ts` + 2-tier `SaveCoordinator`, 3-tier bug fixing, O(1) lookups, `structuredClone`/`cloneReactive`, Temporal API, Web Worker `@pkmn/sim` decoupling, centralized `getAssetUrl`, `useUpdateStore`, scoped styles, GSAP-only animations, `$gray: #94a3b8` contrast, and no `#` in GBA pixel text.
 
 ### Environment & Core Commands
