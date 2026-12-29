@@ -28,19 +28,19 @@ describe('gauntletEngine', () => {
   });
 
   it('grants zero rewards on intermediate floors and full reward exclusively on the final boss', () => {
-    const run = startGauntletRun('ss_anne');
+    let run = startGauntletRun('ss_anne');
+    const totalFloors = KANTO_GAUNTLETS.ss_anne.floors.length;
     expect(getCurrentGauntletFloor(run)?.floorNumber).toBe(1);
 
-    const afterFloor1 = resolveGauntletFloorVictory(run);
-    expect(afterFloor1.rewardGranted).toBeNull();
-    expect(afterFloor1.completedGauntletId).toBeNull();
-    expect(afterFloor1.nextState.currentFloorIndex).toBe(1);
+    for (let i = 1; i < totalFloors; i++) {
+      const step = resolveGauntletFloorVictory(run);
+      expect(step.rewardGranted).toBeNull();
+      expect(step.completedGauntletId).toBeNull();
+      expect(step.nextState.currentFloorIndex).toBe(i);
+      run = step.nextState;
+    }
 
-    const afterFloor2 = resolveGauntletFloorVictory(afterFloor1.nextState);
-    expect(afterFloor2.rewardGranted).toBeNull();
-    expect(afterFloor2.nextState.currentFloorIndex).toBe(2);
-
-    const afterBoss = resolveGauntletFloorVictory(afterFloor2.nextState);
+    const afterBoss = resolveGauntletFloorVictory(run);
     expect(afterBoss.nextState.status).toBe('victory');
     expect(afterBoss.completedGauntletId).toBe('ss_anne');
     expect(afterBoss.rewardGranted).toEqual(KANTO_GAUNTLETS.ss_anne.reward);
@@ -59,11 +59,12 @@ describe('gauntletEngine', () => {
     expect(abandoned.status).toBe('abandoned');
   });
 
-  it('marks Pokemon Tower floor 2 Marowak as an uncatchable wild boss', () => {
-    const marowakFloor = KANTO_GAUNTLETS.pokemon_tower.floors[1]!;
-    expect(marowakFloor.kind).toBe('wild_boss');
-    expect(marowakFloor.uncatchable).toBe(true);
-    expect(marowakFloor.team[0]?.speciesId).toBe('marowak');
+  it('marks Pokemon Tower Marowak floor as an uncatchable wild boss', () => {
+    const marowakFloor = KANTO_GAUNTLETS.pokemon_tower.floors.find(
+      (f) => f.kind === 'wild_boss' && f.team[0]?.speciesId === 'marowak'
+    );
+    expect(marowakFloor).toBeDefined();
+    expect(marowakFloor?.uncatchable).toBe(true);
   });
 
   it('resolves gauntlet entry nodes, routes, buildings, and safe fallback nodes declaratively', () => {
