@@ -15,7 +15,7 @@ Game Prototyping / Adventure Suite.
 
 ## Key Files
 
-- [`continentStudioStore.ts`](./continentStudioStore.ts): Modular store orchestrating Continent Map generation, heal/creative brush strokes, compact `DirtyRectHistoryDelta` undo/redo stacks, defect inspector camera requests, and sparse manual edit serialization.
+- [`continentStudioStore.ts`](./continentStudioStore.ts): Modular store orchestrating Continent Map generation, blank region creation (`createBlankProject`), POI/route/box/territory-flag/inter-region-link authoring with Undo/Redo, memoized `activeZoneGrid`, `RegionPackage` compilation/export (`compileCurrentRegionPackage`, `exportRegionPackageJson`), heal/creative brush strokes, compact `DirtyRectHistoryDelta` undo/redo stacks, defect inspector camera requests, and sparse manual edit serialization.
 - [`mapLens.ts`](./mapLens.ts): Camera viewport zoom, pan, and transform state.
 
 ## Work Guidance

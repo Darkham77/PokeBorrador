@@ -84,6 +84,24 @@ describe('kantoOfficialWorldLoader', () => {
     expect(actualFiles).not.toContain('poke_waterfall_stream.webp');
   });
 
+  it('hydrates node territoryFlagTile into AdventureWorldNode', () => {
+    const kantoDir = resolve(process.cwd(), 'public/assets/world/kanto');
+    const rawPkg = JSON.parse(
+      readFileSync(resolve(kantoDir, 'kanto_official_package.json'), 'utf8')
+    ) as { nodes: { id: string; territoryFlagTile?: { x: number; y: number } }[] };
+    const rawVisual = JSON.parse(
+      readFileSync(resolve(kantoDir, 'kanto_official_visual.json'), 'utf8')
+    );
+
+    const route1Node = rawPkg.nodes.find((n) => n.id.includes('r1'));
+    expect(route1Node).toBeDefined();
+    route1Node!.territoryFlagTile = { x: 63.33, y: 242.18 };
+
+    const world = hydrateOfficialKantoRuntime(rawPkg, rawVisual);
+    const hydratedNode = world.graph.nodesById.get(route1Node!.id);
+    expect(hydratedNode?.territoryFlagTile).toEqual({ x: 63.33, y: 242.18 });
+  });
+
   it('enforces zero src/ -> test_aventura/ imports and zero AdventureTestView references', () => {
     const srcRoot = resolve(process.cwd(), 'src');
     const sourceExtensions = new Set(['.ts', '.vue', '.scss', '.css']);

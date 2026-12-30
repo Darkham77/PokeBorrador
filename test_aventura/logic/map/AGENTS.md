@@ -127,9 +127,9 @@ Frontend Developers / Systems Engineers.
 - [`cityLayoutEngine.ts`](./cityLayoutEngine.ts): Module implementation.
 - [`cityVignetteRegistry.ts`](./cityVignetteRegistry.ts): Module implementation.
 - [`coastalHarborPlacementEngine.ts`](./coastalHarborPlacementEngine.ts): Module implementation.
-- [`continentEntityEditorEngine.ts`](./continentEntityEditorEngine.ts): Pure universal map entity hit-testing, move, duplicate, rotate, delete, POI rename, and canonical asset stamping engine respecting layer visibility and locks.
-- [`continentGenerator.ts`](./continentGenerator.ts): Module implementation.
-- [`continentGenerator.worker.ts`](./continentGenerator.worker.ts): Module implementation.
+- [`continentEntityEditorEngine.ts`](./continentEntityEditorEngine.ts): Pure universal map entity hit-testing, move, duplicate, rotate, delete (including decimal-precision `territory_flag`), POI CRUD/rename (`createPoiNode`, `deletePoiNode`, `updatePoiMetadata`), `resolvePoiTerritoryFlagTargetId`, and canonical asset stamping engine respecting layer visibility and locks.
+- [`continentGenerator.ts`](./continentGenerator.ts): Continental world generator plus `createBlankContinentMap(width, height, seed)` flat-grass canvas builder for blank Studio regions.
+- [`continentGenerator.worker.ts`](./continentGenerator.worker.ts): Web Worker pipeline executing procedural/preset generation and propagating `worldPlacement` and `interRegionLinks`.
 - [`continentMountainEngine.ts`](./continentMountainEngine.ts): Module implementation.
 - [`continentPaintEngine.ts`](./continentPaintEngine.ts): Creative Continent Map brush engine supporting terrain, biome, elevation, stairs, manual open-field paths, bridges, wilderness overlays, Bresenham lines, bounded flood fill, and eyedropper sampling.
 - [`continentSculptingEngine.ts`](./continentSculptingEngine.ts): Module implementation.

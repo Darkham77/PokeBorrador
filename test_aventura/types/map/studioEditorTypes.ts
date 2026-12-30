@@ -13,6 +13,7 @@
 
 import type { DisplayText } from '@francogp/auditor';
 
+import type { RegionId, RegionWorldPlacement } from '@/types/world/regionPackage';
 import {
   MAP_LAYER_IDS,
   type MapLayerId,
@@ -32,8 +33,9 @@ import type { FishingOverrideMode } from '../adventure/continentAdventureTypes.t
 import type { RouteGateRule } from '../adventure/routeGateTypes.ts';
 import type { DirtyTileBounds } from './autotileHealingTypes.ts';
 import type { AssetRotationDeg, CanonicalAssetCategory } from './canonicalAssetTypes.ts';
+import type { StudioInterRegionLinkDraft } from './canonicalPresetTypes.ts';
 import type { DirtyRectHistoryDelta } from './continentBrushTypes.ts';
-import type { CardinalDirection, POINode, RouteEdge } from './poiTypes.ts';
+import type { CardinalDirection, POINode, RouteEdge, RouteWaypoint } from './poiTypes.ts';
 
 export { MAP_LAYER_IDS, type MapLayerId, type MapLayerVisibilityRecord };
 
@@ -50,7 +52,7 @@ const STUDIO_TOOL_IDS = [
 ] as const;
 export type StudioToolId = (typeof STUDIO_TOOL_IDS)[number];
 
-const RIGHT_PANEL_TABS = ['layers', 'assets', 'inspector', 'generator'] as const;
+const RIGHT_PANEL_TABS = ['layers', 'assets', 'inspector', 'region', 'generator'] as const;
 export type RightPanelTabId = (typeof RIGHT_PANEL_TABS)[number];
 
 const EDITABLE_ENTITY_KINDS = [
@@ -62,9 +64,28 @@ const EDITABLE_ENTITY_KINDS = [
   'ledge',
   'maritime_rock',
   'micro_vignette',
-  'poi'
+  'poi',
+  'territory_flag'
 ] as const;
 export type EditableEntityKind = (typeof EDITABLE_ENTITY_KINDS)[number];
+
+export const TERRITORY_FLAG_TARGET_KINDS = ['poi', 'route'] as const;
+export type TerritoryFlagTargetKind = (typeof TERRITORY_FLAG_TARGET_KINDS)[number];
+
+export interface TerritoryFlagEntry {
+  readonly targetKind: TerritoryFlagTargetKind;
+  readonly targetId: DisplayText;
+  readonly tile: RouteWaypoint;
+}
+
+export interface StudioRegionMetadata {
+  readonly regionId: RegionId;
+  readonly displayName: DisplayText;
+  readonly startNodeId: DisplayText;
+  readonly worldPlacement: RegionWorldPlacement;
+  readonly interRegionLinks: readonly StudioInterRegionLinkDraft[];
+  readonly territoryFlags: readonly TerritoryFlagEntry[];
+}
 
 export interface MapLayerState {
   readonly visible: boolean;
@@ -133,6 +154,12 @@ export interface SelectedPoiEntity extends SelectedEntityBase {
   readonly poiId: string;
 }
 
+export interface SelectedTerritoryFlagEntity extends SelectedEntityBase {
+  readonly kind: 'territory_flag';
+  readonly targetKind: TerritoryFlagTargetKind;
+  readonly targetId: DisplayText;
+}
+
 export type SelectedMapEntity =
   | SelectedBuildingEntity
   | SelectedUrbanPropEntity
@@ -142,7 +169,8 @@ export type SelectedMapEntity =
   | SelectedLedgeEntity
   | SelectedMaritimeRockEntity
   | SelectedMicroVignetteEntity
-  | SelectedPoiEntity;
+  | SelectedPoiEntity
+  | SelectedTerritoryFlagEntity;
 
 const STAMP_TARGET_KINDS = ['building', 'tree', 'wilderness_prop', 'npc'] as const;
 export type StampTargetKind = (typeof STAMP_TARGET_KINDS)[number];
@@ -169,6 +197,7 @@ export interface EditableEntityWorld {
   readonly ledges: readonly LedgeRun[];
   readonly maritimeRockObstacles: readonly MaritimeRockObstacle[];
   readonly microVignettes: readonly MicroVignette[];
+  readonly regionMetadata?: StudioRegionMetadata;
 }
 
 export interface EntityWorldSliceSnapshot {
@@ -182,6 +211,7 @@ export interface EntityWorldSliceSnapshot {
   readonly routeGates?: Readonly<Record<DisplayText, RouteGateRule>>;
   readonly buildingGates?: Readonly<Record<DisplayText, RouteGateRule>>;
   readonly poiFishingOverrides?: Readonly<Record<DisplayText, FishingOverrideMode>>;
+  readonly regionMetadata?: StudioRegionMetadata;
 }
 
 export interface EntityHistoryDelta {

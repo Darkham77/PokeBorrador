@@ -1643,6 +1643,60 @@ export function buildJohtoCanonicalSpec(): CanonicalRegionSpec {
     routeDisplayNames: names,
     seaRoutes: buildJohtoSeaRoutes(),
     portDisplayName: 'Puerto Olivo (S.S. Aqua)',
+    worldPlacement: { offsetX: -400, offsetY: 0 },
+    interRegionLinks: [
+      {
+        id: 'johto_to_kanto_league_border',
+        label: 'Frontera Liga Añil (Ruta 27/28)',
+        kind: 'route_border',
+        fromNodeId: 'indigo_plateau',
+        toRegionId: 'kanto',
+        toNodeId: 'indigo_plateau',
+        bidirectional: true,
+        distance: 1,
+        arrivalFacing: 'right',
+        gate: {
+          mode: 'all',
+          conditions: [{ kind: 'story_flag', flagId: 'liga_desbloqueada' }]
+        }
+      },
+      {
+        id: 'johto_to_kanto_ss_aqua',
+        label: 'Ferry S.S. Aqua (Olivo ↔ Carmín)',
+        kind: 'ferry',
+        fromNodeId: 'port_harbor_dock',
+        toRegionId: 'kanto',
+        toNodeId: 'vermilion',
+        bidirectional: true,
+        distance: 1,
+        arrivalFacing: 'down',
+        gate: {
+          mode: 'any',
+          conditions: [
+            { kind: 'item', itemId: 'ticket_ss_aqua' },
+            { kind: 'story_flag', flagId: 'campeon_johto' }
+          ]
+        }
+      },
+      {
+        id: 'johto_to_kanto_magnet_train',
+        label: 'Tren Magneto (Trigal ↔ Azafrán)',
+        kind: 'magnet_train',
+        fromNodeId: 'goldenrod',
+        toRegionId: 'kanto',
+        toNodeId: 'saffron',
+        bidirectional: true,
+        distance: 1,
+        arrivalFacing: 'down',
+        gate: {
+          mode: 'any',
+          conditions: [
+            { kind: 'story_flag', flagId: 'torre_radio_liberada' },
+            { kind: 'story_flag', flagId: 'campeon_johto' }
+          ]
+        }
+      }
+    ],
     routeGates: {
       johto_olivine_port_link: {
         mode: 'any',

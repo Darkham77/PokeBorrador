@@ -4,7 +4,7 @@
  *
  * COLLAPSIBLE PHOTOSHOP-STYLE RIGHT WORKSPACE DOCK
  *
- * Consolidates 4 focused tabs (`Capas`, `Assets`, `Inspector`, `Generador`) into a
+ * Consolidates 5 focused tabs (`Capas`, `Assets`, `Propiedades`, `Región`, `Generador`) into a
  * single 296px right column that collapses to a slim 36px tab rail to maximize canvas space.
  */
 
@@ -14,6 +14,7 @@ import ContinentStudioControls from './ContinentStudioControls.vue';
 import StudioAssetCatalogTab from './StudioAssetCatalogTab.vue';
 import StudioInspectorTab from './StudioInspectorTab.vue';
 import StudioLayersTab from './StudioLayersTab.vue';
+import StudioRegionTab from './StudioRegionTab.vue';
 
 const PANEL_TABS: readonly {
   readonly id: RightPanelTabId;
@@ -23,6 +24,7 @@ const PANEL_TABS: readonly {
   { id: 'layers', icon: '📚', label: 'Capas' },
   { id: 'assets', icon: '📦', label: 'Assets' },
   { id: 'inspector', icon: '🔎', label: 'Propiedades' },
+  { id: 'region', icon: '🌐', label: 'Región' },
   { id: 'generator', icon: '⚙️', label: 'Generador' }
 ] as const;
 
@@ -91,6 +93,7 @@ const store = useRegionalContinentStudioStore();
         <StudioLayersTab v-if="store.activeRightTab === 'layers'" />
         <StudioAssetCatalogTab v-else-if="store.activeRightTab === 'assets'" />
         <StudioInspectorTab v-else-if="store.activeRightTab === 'inspector'" />
+        <StudioRegionTab v-else-if="store.activeRightTab === 'region'" />
         <div v-else class="generator-tab-wrap">
           <ContinentStudioControls />
         </div>

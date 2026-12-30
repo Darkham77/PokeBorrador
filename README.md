@@ -518,6 +518,7 @@ npm run dev               # Start development environment (Vite)
 npm run auditor:type-check    # Strict TypeScript type check
 npm run test              # UI and component unit tests (Vite+)
 npm run build             # Production compilation
+npm run bake:region-runtime   # Bake a Continent Studio RegionPackage JSON into static WebP runtime assets
 npm run assets:download   # Download external sprites and assets (Gen 1-9, Items, Trainers)
 npm run sync:test         # Sync source code to sibling QA repo pokevicio-test
 ```
@@ -701,4 +702,4 @@ The official Kanto 2D production runtime lives under `src/` consuming Kanto-only
 
 - **Continental World Generation**: Web Worker-driven procedural synthesis of full continental regions (up to 400x400 cells) with multi-tier mountain massifs, inland lakes, sandy coastlines, organic settlements, and Hamiltonian route topologies.
 - **Autotile Healing Brush**: A model-first, Lyapunov-convergent autotile healing engine and pattern defect scanner that detects and repairs boundary defects across terrain, elevation, and road networks.
-- **Regional Studio**: Interactive canvas viewport with pan, zoom, layer inspection, and defect diagnostics tools.
+- **Regional Studio & RegionPackage Authoring**: Unified canvas viewport with pan, zoom, layer inspection, `Region` metadata/inter-region links, `Inspector` POI/route CRUD, integrated `Boxes & Flags` mode, and `RegionPackage` JSON export ready to bake into `public/assets/world/<regionId>/` via `npm run bake:region-runtime` (`scripts/assets/bake_region_runtime.ts`).

@@ -14,6 +14,9 @@
 
 import type { DisplayText } from '@francogp/auditor';
 
+import type { MapRouteId } from '@/data/world/map-assets';
+import type { AdventureNodeRole, FishingOverrideMode } from '@/types/world/regionPackage';
+
 import type { DirtyTileBounds } from '../../types/map/autotileHealingTypes.ts';
 import type {
   AssetRotationDeg,
@@ -22,7 +25,12 @@ import type {
 } from '../../types/map/canonicalAssetTypes.ts';
 import type {
   CardinalDirection,
+  ParcelBoxRect,
+  POIFootprint,
   POINode,
+  POITerrainPreference,
+  POIType,
+  RouteEdge,
   UrbanBuildingPlacement,
   UrbanPropPlacement,
   UrbanPropType
@@ -36,11 +44,14 @@ import {
   type MapLayerId,
   type MapLayerVisibilityRecord,
   type SelectedMapEntity,
+  type SerializedEntityOverrides,
   type StampAssetSpec,
-  type StampTargetKind
+  type StampTargetKind,
+  type StudioRegionMetadata
 } from '../../types/map/studioEditorTypes.ts';
 import { mergeDirtyBounds } from '../utils/gridGeometryUtils.ts';
 import { resolveCanonicalAssetUrl } from './canonicalAssetsRegistry.ts';
+import type { MicroVignette } from './microVignetteEngine.ts';
 import type { WorldNpcPlacement } from './parcelNpcComposer.ts';
 import type { LedgeFacing, LedgeRun } from './routeLedgeEngine.ts';
 import type { MaritimeRockObstacle } from './routeNetworkEngine.ts';
@@ -52,6 +63,9 @@ import type {
 } from './wildernessVegetationEngine.ts';
 
 const DIRTY_PAD_TILES = 2 as const;
+const TERRITORY_FLAG_HIT_RADIUS_TILES = 1.5 as const;
+const FLOAT_COORD_SCALE = 100 as const;
+const DEFAULT_POI_FOOTPRINT: POIFootprint = { width: 12, height: 10 };
 const CUSTOM_BUILDINGS_POI_ID = 'studio_custom_buildings';
 const NEXT_CARDINAL_FACING: Readonly<Record<CardinalDirection, CardinalDirection>> = {
   south: 'west',
@@ -74,7 +88,8 @@ const ENTITY_KIND_TO_LAYER: Readonly<Record<EditableEntityKind, MapLayerId>> = {
   ledge: 'paths',
   maritime_rock: 'props',
   micro_vignette: 'props',
-  poi: 'network'
+  poi: 'network',
+  territory_flag: 'network'
 };
 
 export function createDefaultLayerConfig(): MapLayerConfigRecord {
@@ -114,6 +129,29 @@ function isEntityLayerInteractive(kind: EditableEntityKind, layers: MapLayerConf
 
 function clampCoord(val: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, Math.round(val)));
+}
+
+export function clampFloatCoord(val: number, min: number, max: number): number {
+  const clamped = Math.max(min, Math.min(max, val));
+  return Math.round(clamped * FLOAT_COORD_SCALE) / FLOAT_COORD_SCALE;
+}
+
+/**
+ * Resolves the canonical `parcelBoxes` array for a POI node, falling back to single `parcelBox`.
+ */
+export function resolvePoiParcelBoxes(
+  poi: Pick<POINode, 'parcelBox' | 'parcelBoxes'>
+): readonly ParcelBoxRect[] {
+  if (poi.parcelBoxes && poi.parcelBoxes.length > 0) return poi.parcelBoxes;
+  return poi.parcelBox ? [poi.parcelBox] : [];
+}
+
+export function resolvePoiTerritoryFlagTargetId(
+  poi: Pick<POINode, 'id' | 'transitPairId'>
+): DisplayText {
+  return poi.transitPairId && !poi.transitPairId.startsWith('underground_')
+    ? poi.transitPairId
+    : poi.id;
 }
 
 function paddedBounds(
@@ -188,6 +226,30 @@ export function hitTestMapEntityAt(
 ): SelectedMapEntity | null {
   if (gridX < 0 || gridY < 0 || gridX >= world.width || gridY >= world.height) {
     return null;
+  }
+
+  // 0. Territory Flags (high-priority top overlay)
+  const flags = world.regionMetadata?.territoryFlags;
+  if (flags && flags.length > 0 && isEntityLayerInteractive('territory_flag', layers)) {
+    for (let i = flags.length - 1; i >= 0; i--) {
+      const flag = flags[i]!;
+      if (
+        Math.abs(gridX - flag.tile.x) <= TERRITORY_FLAG_HIT_RADIUS_TILES &&
+        Math.abs(gridY - flag.tile.y) <= TERRITORY_FLAG_HIT_RADIUS_TILES
+      ) {
+        return {
+          kind: 'territory_flag',
+          targetKind: flag.targetKind,
+          targetId: flag.targetId,
+          x: flag.tile.x,
+          y: flag.tile.y,
+          width: 2,
+          height: 2,
+          label: `Bandera · ${flag.targetId}`,
+          prefabFile: 'flag-neutral.svg'
+        };
+      }
+    }
   }
 
   // 1. NPCs & Companion Pokémon (foot tile or 1-tile head overhang)
@@ -423,6 +485,47 @@ export function moveMapEntity(
   rawTargetX: number,
   rawTargetY: number
 ): EntityMutationOutcome | null {
+  if (entity.kind === 'territory_flag') {
+    const nextX = clampFloatCoord(rawTargetX, 0, world.width);
+    const nextY = clampFloatCoord(rawTargetY, 0, world.height);
+    if (nextX === entity.x && nextY === entity.y) return null;
+    const baseMeta = world.regionMetadata;
+    if (!baseMeta) return null;
+    const nextFlags = baseMeta.territoryFlags.map((flag) =>
+      flag.targetKind === entity.targetKind && flag.targetId === entity.targetId
+        ? { ...flag, tile: { x: nextX, y: nextY } }
+        : flag
+    );
+    const nextRegionMetadata: StudioRegionMetadata = {
+      ...baseMeta,
+      territoryFlags: nextFlags
+    };
+    const oldBounds = paddedBounds(
+      Math.floor(entity.x),
+      Math.floor(entity.y),
+      2,
+      2,
+      world.width,
+      world.height
+    );
+    const newBounds = paddedBounds(
+      Math.floor(nextX),
+      Math.floor(nextY),
+      2,
+      2,
+      world.width,
+      world.height
+    );
+    return {
+      nextWorld: { ...world, regionMetadata: nextRegionMetadata },
+      nextEntity: { ...entity, x: nextX, y: nextY },
+      dirtyBounds: mergeDirtyBounds(oldBounds, newBounds) ?? newBounds,
+      description: `Mover Bandera ${entity.targetId} a (${nextX}, ${nextY})`,
+      beforeSlice: { regionMetadata: baseMeta },
+      afterSlice: { regionMetadata: nextRegionMetadata }
+    };
+  }
+
   const targetX = clampCoord(rawTargetX, 0, Math.max(0, world.width - entity.width));
   const targetY = clampCoord(rawTargetY, 0, Math.max(0, world.height - entity.height));
   const dx = targetX - entity.x;
@@ -779,6 +882,34 @@ export function deleteMapEntity(
         description: `Eliminar POI ${entity.label}`,
         beforeSlice: { pois: world.pois },
         afterSlice: { pois: nextPois }
+      };
+    }
+
+    case 'territory_flag': {
+      const baseMeta = world.regionMetadata;
+      if (!baseMeta) return null;
+      const nextFlags = baseMeta.territoryFlags.filter(
+        (flag) => !(flag.targetKind === entity.targetKind && flag.targetId === entity.targetId)
+      );
+      if (nextFlags.length === baseMeta.territoryFlags.length) return null;
+      const nextRegionMetadata: StudioRegionMetadata = {
+        ...baseMeta,
+        territoryFlags: nextFlags
+      };
+      return {
+        nextWorld: { ...world, regionMetadata: nextRegionMetadata },
+        nextEntity: null,
+        dirtyBounds: paddedBounds(
+          Math.floor(entity.x),
+          Math.floor(entity.y),
+          2,
+          2,
+          world.width,
+          world.height
+        ),
+        description: `Eliminar Bandera ${entity.targetId}`,
+        beforeSlice: { regionMetadata: baseMeta },
+        afterSlice: { regionMetadata: nextRegionMetadata }
       };
     }
   }
@@ -1689,5 +1820,269 @@ export function renamePoiNode(
     description: `Renombrar POI a "${trimmed}"`,
     beforeSlice: { pois: world.pois },
     afterSlice: { pois: nextPois }
+  };
+}
+
+export interface CreatePoiNodeOptions {
+  readonly id?: DisplayText;
+  readonly name?: DisplayText;
+  readonly type?: POIType;
+  readonly footprint?: POIFootprint;
+  readonly terrainPreference?: POITerrainPreference;
+  readonly elevation?: number;
+  readonly parcelBox?: ParcelBoxRect;
+}
+
+export function createPoiNode(
+  pois: readonly POINode[],
+  rawX: number,
+  rawY: number,
+  worldWidth: number,
+  worldHeight: number,
+  options?: CreatePoiNodeOptions
+): POINode {
+  const footprint = options?.footprint ?? DEFAULT_POI_FOOTPRINT;
+  const gridX = clampCoord(rawX, 0, Math.max(0, worldWidth - footprint.width));
+  const gridY = clampCoord(rawY, 0, Math.max(0, worldHeight - footprint.height));
+  const baseId = options?.id?.trim() || `poi_${Temporal.Now.instant().epochMilliseconds}`;
+  const existingIds = new Set(pois.map((p) => p.id));
+  let candidateId = baseId;
+  let suffix = 2;
+  while (existingIds.has(candidateId)) {
+    candidateId = `${baseId}_${suffix}`;
+    suffix += 1;
+  }
+
+  return {
+    id: candidateId,
+    name: options?.name?.trim() || 'Nuevo Lugar',
+    type: options?.type ?? 'town',
+    gridX,
+    gridY,
+    elevation: options?.elevation ?? 0,
+    terrainPreference: options?.terrainPreference ?? 'flat_grass',
+    footprint,
+    parcelBox: options?.parcelBox ?? {
+      x: gridX,
+      y: gridY,
+      w: footprint.width,
+      h: footprint.height
+    }
+  };
+}
+
+export interface DeletePoiNodeResult {
+  readonly nextPois: readonly POINode[];
+  readonly nextRoutes: readonly RouteEdge[];
+  readonly removedRouteIds: ReadonlySet<DisplayText>;
+  readonly removedPoi: POINode;
+}
+
+export function deletePoiNode(
+  pois: readonly POINode[],
+  routes: readonly RouteEdge[],
+  poiId: string
+): DeletePoiNodeResult | null {
+  if (pois.length <= 1) return null;
+  const target = pois.find((p) => p.id === poiId);
+  if (!target) return null;
+  const nextPois = pois.filter((p) => p.id !== poiId);
+  const removedRouteIds = new Set<DisplayText>();
+  const nextRoutes: RouteEdge[] = [];
+  for (const edge of routes) {
+    if (edge.fromNodeId === poiId || edge.toNodeId === poiId) {
+      removedRouteIds.add(edge.id);
+    } else {
+      nextRoutes.push(edge);
+    }
+  }
+  return { nextPois, nextRoutes, removedRouteIds, removedPoi: target };
+}
+
+export interface UpdatePoiMetadataPatch {
+  readonly id?: DisplayText;
+  readonly name?: DisplayText;
+  readonly type?: POIType;
+  readonly roleOverride?: AdventureNodeRole | undefined;
+  readonly clearRoleOverride?: boolean;
+  readonly mapRouteIdOverride?: MapRouteId | null | undefined;
+  readonly clearMapRouteIdOverride?: boolean;
+  readonly hasGym?: boolean;
+  readonly hasPort?: boolean;
+  readonly fishingOverride?: FishingOverrideMode | undefined;
+  readonly clearFishingOverride?: boolean;
+}
+
+export type UpdatePoiMetadataResult =
+  | {
+      readonly status: 'ok';
+      readonly nextPois: readonly POINode[];
+      readonly nextRoutes: readonly RouteEdge[];
+      readonly renamedFrom?: DisplayText;
+      readonly renamedTo?: DisplayText;
+    }
+  | { readonly status: 'error'; readonly errorMessage: string };
+
+export function updatePoiMetadata(
+  pois: readonly POINode[],
+  routes: readonly RouteEdge[],
+  poiId: string,
+  patch: UpdatePoiMetadataPatch
+): UpdatePoiMetadataResult {
+  const existing = pois.find((p) => p.id === poiId);
+  if (!existing) {
+    return { status: 'error', errorMessage: `No se encontró el POI "${poiId}".` };
+  }
+
+  let nextId = existing.id;
+  if (patch.id !== undefined) {
+    const trimmedId = patch.id.trim();
+    if (trimmedId.length === 0) {
+      return { status: 'error', errorMessage: 'El ID del POI no puede quedar vacío.' };
+    }
+    if (trimmedId !== existing.id && pois.some((p) => p.id === trimmedId)) {
+      return { status: 'error', errorMessage: `Ya existe un POI con el ID "${trimmedId}".` };
+    }
+    nextId = trimmedId;
+  }
+
+  const nextName =
+    patch.name !== undefined && patch.name.trim().length > 0 ? patch.name.trim() : existing.name;
+  const didRename = nextId !== existing.id;
+
+  const nextPois = pois.map((poi) => {
+    if (poi.id === poiId) {
+      const nextRoleOverride = patch.clearRoleOverride
+        ? undefined
+        : (patch.roleOverride ?? poi.roleOverride);
+      const nextMapRouteIdOverride = patch.clearMapRouteIdOverride
+        ? undefined
+        : patch.mapRouteIdOverride !== undefined
+          ? patch.mapRouteIdOverride
+          : poi.mapRouteIdOverride;
+      const nextFishingOverride = patch.clearFishingOverride
+        ? undefined
+        : (patch.fishingOverride ?? poi.fishingOverride);
+
+      const {
+        roleOverride: _omitRole,
+        mapRouteIdOverride: _omitRoute,
+        fishingOverride: _omitFish,
+        ...basePoi
+      } = poi;
+
+      const updated: POINode = {
+        ...basePoi,
+        id: nextId,
+        name: nextName,
+        ...(patch.type !== undefined ? { type: patch.type } : {}),
+        ...(patch.hasGym !== undefined ? { hasGym: patch.hasGym } : {}),
+        ...(patch.hasPort !== undefined ? { hasPort: patch.hasPort } : {}),
+        ...(poi.urbanLayout ? { urbanLayout: { ...poi.urbanLayout, nodeId: nextId } } : {}),
+        ...(nextRoleOverride !== undefined ? { roleOverride: nextRoleOverride } : {}),
+        ...(nextMapRouteIdOverride !== undefined
+          ? { mapRouteIdOverride: nextMapRouteIdOverride }
+          : {}),
+        ...(nextFishingOverride !== undefined ? { fishingOverride: nextFishingOverride } : {})
+      };
+      return updated;
+    }
+
+    if (!didRename) return poi;
+    return {
+      ...poi,
+      ...(poi.transitTargetId === existing.id ? { transitTargetId: nextId } : {}),
+      ...(poi.transitPairId === existing.id ? { transitPairId: nextId } : {})
+    };
+  });
+
+  const nextRoutes = didRename
+    ? routes.map((edge) => ({
+        ...edge,
+        ...(edge.fromNodeId === existing.id ? { fromNodeId: nextId } : {}),
+        ...(edge.toNodeId === existing.id ? { toNodeId: nextId } : {})
+      }))
+    : [...routes];
+
+  return {
+    status: 'ok',
+    nextPois,
+    nextRoutes,
+    ...(didRename ? { renamedFrom: existing.id, renamedTo: nextId } : {})
+  };
+}
+
+export interface EntityOverridesTargetState {
+  readonly pois: readonly POINode[];
+  readonly routes: readonly RouteEdge[];
+  readonly wilderness: WildernessLayerResult | null;
+  readonly npcs: readonly WorldNpcPlacement[];
+  readonly ledges: readonly LedgeRun[];
+  readonly maritimeRockObstacles: readonly MaritimeRockObstacle[];
+  readonly microVignettes: readonly MicroVignette[];
+}
+
+export function applySerializedEntityOverrides(
+  base: EntityOverridesTargetState,
+  overrides: SerializedEntityOverrides
+): EntityOverridesTargetState {
+  let nextPois = overrides.pois ? [...overrides.pois] : [...base.pois];
+  let nextRoutes = overrides.routes ? [...overrides.routes] : [...base.routes];
+  let nextWilderness = base.wilderness;
+  if (nextWilderness && (overrides.trees || overrides.wildernessProps)) {
+    nextWilderness = {
+      ...nextWilderness,
+      ...(overrides.trees ? { trees: [...overrides.trees] } : {}),
+      ...(overrides.wildernessProps ? { props: [...overrides.wildernessProps] } : {})
+    };
+  }
+  const nextNpcs = overrides.npcs ? [...overrides.npcs] : [...base.npcs];
+  const nextLedges = overrides.ledges ? [...overrides.ledges] : [...base.ledges];
+  const nextMaritimeRocks = overrides.maritimeRockObstacles
+    ? [...overrides.maritimeRockObstacles]
+    : [...base.maritimeRockObstacles];
+  const nextMicroVignettes = overrides.microVignettes
+    ? [...overrides.microVignettes]
+    : [...base.microVignettes];
+
+  if (overrides.routeGates) {
+    const gatesById = overrides.routeGates;
+    nextRoutes = nextRoutes.map((edge) => {
+      const savedGate = gatesById[edge.id];
+      return savedGate ? { ...edge, gate: savedGate } : edge;
+    });
+  }
+  if (overrides.poiFishingOverrides) {
+    const fishingById = overrides.poiFishingOverrides;
+    nextPois = nextPois.map((poi) => {
+      const savedMode = fishingById[poi.id];
+      return savedMode ? { ...poi, fishingOverride: savedMode } : poi;
+    });
+  }
+  if (overrides.buildingGates) {
+    const buildingGatesByKey = overrides.buildingGates;
+    nextPois = nextPois.map((poi) => {
+      if (!poi.urbanLayout) return poi;
+      let changed = false;
+      const nextBuildings = poi.urbanLayout.buildings.map((b) => {
+        const savedGate = buildingGatesByKey[`${poi.id}::${b.id}`] ?? buildingGatesByKey[b.id];
+        if (!savedGate) return b;
+        changed = true;
+        return { ...b, gate: savedGate };
+      });
+      return changed
+        ? { ...poi, urbanLayout: { ...poi.urbanLayout, buildings: nextBuildings } }
+        : poi;
+    });
+  }
+
+  return {
+    pois: nextPois,
+    routes: nextRoutes,
+    wilderness: nextWilderness,
+    npcs: nextNpcs,
+    ledges: nextLedges,
+    maritimeRockObstacles: nextMaritimeRocks,
+    microVignettes: nextMicroVignettes
   };
 }

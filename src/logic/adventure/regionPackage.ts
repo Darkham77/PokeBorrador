@@ -134,6 +134,7 @@ const regionNodeSchema = v.object({
   role: v.picklist(ADVENTURE_NODE_ROLES),
   mapRouteId: mapRouteIdNullableSchema,
   tile: tileCoordSchema,
+  territoryFlagTile: v.optional(tileCoordSchema),
   isFlyable: v.boolean(),
   isOnWater: v.boolean(),
   hasPokecenter: v.boolean(),
@@ -306,12 +307,31 @@ function assertRectInBounds(
   }
 }
 
+function assertCoordInBounds(
+  coord: RegionTileCoord,
+  dimensions: RegionMapDimensions,
+  context: string
+): void {
+  const { widthTiles, heightTiles } = dimensions;
+  if (
+    !Number.isFinite(coord.x) ||
+    !Number.isFinite(coord.y) ||
+    coord.x < 0 ||
+    coord.y < 0 ||
+    coord.x > widthTiles ||
+    coord.y > heightTiles
+  ) {
+    throw new Error(
+      `[regionPackage] ${context} (${coord.x}, ${coord.y}) is out of bounds [0..${widthTiles}, 0..${heightTiles}].`
+    );
+  }
+}
+
 function assertWaypointList(
   points: readonly RegionTileCoord[],
   options: WaypointValidationOptions
 ): void {
   const { dimensions, allowEmpty, context } = options;
-  const { widthTiles, heightTiles } = dimensions;
   const validLen = allowEmpty ? points.length === 0 || points.length >= 2 : points.length >= 2;
   if (!validLen) {
     throw new Error(
@@ -319,18 +339,7 @@ function assertWaypointList(
     );
   }
   for (const pt of points) {
-    if (
-      !Number.isFinite(pt.x) ||
-      !Number.isFinite(pt.y) ||
-      pt.x < 0 ||
-      pt.y < 0 ||
-      pt.x > widthTiles ||
-      pt.y > heightTiles
-    ) {
-      throw new Error(
-        `[regionPackage] ${context} waypoint (${pt.x}, ${pt.y}) is out of bounds [0..${widthTiles}, 0..${heightTiles}].`
-      );
-    }
+    assertCoordInBounds(pt, dimensions, `${context} waypoint`);
   }
 }
 
@@ -478,6 +487,13 @@ function validateNodesAndCavePortals(
   const { dimensions } = pkg;
   for (const node of pkg.nodes) {
     assertIntTileInBounds(node.tile, dimensions, `node "${node.id}"`);
+    if (node.territoryFlagTile) {
+      assertCoordInBounds(
+        node.territoryFlagTile,
+        dimensions,
+        `node "${node.id}".territoryFlagTile`
+      );
+    }
     for (const box of node.wildZones.boxes) {
       assertRectInBounds(box, dimensions, `node "${node.id}" wildZones.boxes`);
     }

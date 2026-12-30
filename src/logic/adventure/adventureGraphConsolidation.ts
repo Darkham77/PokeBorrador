@@ -519,6 +519,12 @@ export function collapseDualPortalCaves(input: GraphConsolidationInput): GraphCo
       input.rawPoisById
     );
 
+    const mergedFlagTile = entryNode.territoryFlagTile ?? exitNode.territoryFlagTile;
+    const mergedMapRouteIdOverride =
+      entryNode.mapRouteIdOverride !== undefined
+        ? entryNode.mapRouteIdOverride
+        : exitNode.mapRouteIdOverride;
+
     const unifiedNode: AdventureWorldNode = {
       id: pairId,
       name: stripCavePortalSuffix(entryNode.name),
@@ -543,7 +549,11 @@ export function collapseDualPortalCaves(input: GraphConsolidationInput): GraphCo
       hasWaterHunt: entryNode.hasWaterHunt || exitNode.hasWaterHunt,
       waterHuntTiles: [...entryNode.waterHuntTiles, ...exitNode.waterHuntTiles],
       portalAnchorsByNeighbor: anchorsByUnifiedId.get(pairId) ?? {},
-      isUnifiedCaveMassif: true
+      isUnifiedCaveMassif: true,
+      ...(mergedFlagTile ? { territoryFlagTile: mergedFlagTile } : {}),
+      ...(mergedMapRouteIdOverride !== undefined
+        ? { mapRouteIdOverride: mergedMapRouteIdOverride }
+        : {})
     };
     nextNodes.set(pairId, unifiedNode);
   }

@@ -150,7 +150,7 @@ describe('Croquis POI pin hover stability & Continent Studio Auto-Sanar visibili
     expect(wrapper.emitted('focus-player')).toHaveLength(1);
   });
 
-  it('always renders #btn-regional-heal-all ("Auto-Sanar") in StudioTopBar even with 0 defects and in StudioToolOptionsBar for Heal tool', () => {
+  it('always renders #btn-regional-heal-all ("Auto-Sanar") in StudioTopBar even with 0 defects and omits duplicate #btn-opt-heal-all-map in StudioToolOptionsBar', () => {
     const store = useRegionalContinentStudioStore();
     expect(store.detectedDefectCount).toBe(0);
 
@@ -164,7 +164,6 @@ describe('Croquis POI pin hover stability & Continent Studio Auto-Sanar visibili
     store.setActiveTool('heal');
     const optionsBar = mount(StudioToolOptionsBar);
     const optHealAllBtn = optionsBar.find('#btn-opt-heal-all-map');
-    expect(optHealAllBtn.exists()).toBe(true);
-    expect(optHealAllBtn.text()).toContain('Auto-Sanar');
+    expect(optHealAllBtn.exists()).toBe(false);
   });
 });

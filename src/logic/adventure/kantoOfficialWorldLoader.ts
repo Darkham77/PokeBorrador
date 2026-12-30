@@ -281,7 +281,8 @@ function hydrateAdventureNode(
     ...(extras?.urbanLayout ? { urbanLayout: extras.urbanLayout } : {}),
     ...(routeHotspots && routeHotspots.length > 0 ? { routeHotspots } : {}),
     ...(portalAnchorsByNeighbor ? { portalAnchorsByNeighbor } : {}),
-    ...(extras?.isUnifiedCaveMassif ? { isUnifiedCaveMassif: true } : {})
+    ...(extras?.isUnifiedCaveMassif ? { isUnifiedCaveMassif: true } : {}),
+    ...(node.territoryFlagTile ? { territoryFlagTile: node.territoryFlagTile } : {})
   };
 }
 

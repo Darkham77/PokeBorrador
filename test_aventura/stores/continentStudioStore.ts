@@ -13,7 +13,15 @@
 
 import type { DisplayText } from '@francogp/auditor';
 import { defineStore } from 'pinia';
-import { computed, ref, shallowRef, triggerRef } from 'vue';
+import { computed, ref, shallowRef, triggerRef, watch } from 'vue';
+
+import { resolveCroquisNodeToMapRouteId } from '@/data/world/adventureNodeMap';
+import { isMapRouteId, type MapRouteId } from '@/data/world/map-assets';
+import { TERRITORY_FLAG_WORLD_POS_BY_ROUTE } from '@/data/world/territoryFlagPositions';
+import { parseRegionPackage } from '@/logic/adventure/regionPackage';
+import type { OfficialZoneGrid } from '@/logic/adventure/zoneGrid';
+import { cloneReactive } from '@/logic/utils/cloneUtils';
+import type { RegionId, RegionPackage, RegionWorldPlacement } from '@/types/world/regionPackage';
 
 import {
   DEFAULT_BRUSH_SIZE,
@@ -29,14 +37,28 @@ import {
   STUDIO_MOBILE_BREAKPOINT_PX
 } from '../config/studioConstants.ts';
 import type { OfficialKantoRasterLayers } from '../data/map/officialKantoTileSemantics.ts';
+import { buildAdventureWorldGraph } from '../logic/adventure/continentAdventureGraph.ts';
+import {
+  buildRegionPackageFromAdventureGraph,
+  resolveTerritoryFlagsMapForGraph
+} from '../logic/adventure/regionPackageCompiler.ts';
+import {
+  buildOfficialKantoZoneBindings,
+  buildOfficialKantoZoneGrid,
+  buildRegionZoneGridFromGraph
+} from '../logic/adventure/zoneGrid.ts';
 import { scanContinentAutotileDefects } from '../logic/map/autotileDefectScanner.ts';
 import {
   healContinentAt,
   type ContinentHealingMutationResult
 } from '../logic/map/autotileHealingEngine.ts';
-import { updatePreviewBufferInBounds } from '../logic/map/canvasTileRenderer.ts';
+import {
+  buildZeroCopyPreviewBuffer,
+  updatePreviewBufferInBounds
+} from '../logic/map/canvasTileRenderer.ts';
 import {
   CANONICAL_PRESET_METADATA,
+  getCanonicalRegionSpec,
   type CanonicalPresetId
 } from '../logic/map/continent/canonicalRegionPresets.ts';
 import {
@@ -67,19 +89,30 @@ import {
   type StorageMutationResult
 } from '../logic/map/continent/regionalPersistenceHelper.ts';
 import {
+  applySerializedEntityOverrides,
+  clampFloatCoord,
   createDefaultLayerConfig,
+  createPoiNode,
   deleteMapEntity,
+  deletePoiNode,
   duplicateMapEntity,
   extractLayerVisibility,
   flipMapEntity,
   hitTestMapEntityAt,
   moveMapEntity,
   renamePoiNode,
+  resolvePoiTerritoryFlagTargetId,
   rotateMapEntity,
   stampAssetOnWorld,
-  type EntityMutationOutcome
+  updatePoiMetadata,
+  type CreatePoiNodeOptions,
+  type EntityMutationOutcome,
+  type UpdatePoiMetadataPatch
 } from '../logic/map/continentEntityEditorEngine.ts';
-import type { ContinentMapResult } from '../logic/map/continentGenerator.ts';
+import {
+  createBlankContinentMap,
+  type ContinentMapResult
+} from '../logic/map/continentGenerator.ts';
 import {
   executeHealAllWorkerJob,
   executeParcelBoxWorkerJob,
@@ -143,7 +176,10 @@ import type {
   HealingDomain
 } from '../types/map/autotileHealingTypes.ts';
 import type { AssetRotationDeg, FlipAxis } from '../types/map/canonicalAssetTypes.ts';
-import type { OfficialKantoFillerMode } from '../types/map/canonicalPresetTypes.ts';
+import type {
+  OfficialKantoFillerMode,
+  StudioInterRegionLinkDraft
+} from '../types/map/canonicalPresetTypes.ts';
 import {
   BRUSH_SIZE_OPTIONS,
   type BrushConfigState,
@@ -163,7 +199,14 @@ import type {
   ContinentRenderMode,
   PackedMapBlitPayload
 } from '../types/map/continentTypes.ts';
-import type { POINode, RouteEdge, RouteType, UrbanElementType } from '../types/map/poiTypes.ts';
+import type {
+  ParcelBoxRect,
+  POINode,
+  RouteEdge,
+  RouteType,
+  RouteWaypoint,
+  UrbanElementType
+} from '../types/map/poiTypes.ts';
 import {
   isEntityHistoryDelta,
   type EditableEntityWorld,
@@ -176,7 +219,10 @@ import {
   type SelectedMapEntity,
   type SerializedEntityOverrides,
   type StampAssetSpec,
+  type StudioRegionMetadata,
   type StudioToolId,
+  type TerritoryFlagEntry,
+  type TerritoryFlagTargetKind,
   type UnifiedStudioHistoryEntry
 } from '../types/map/studioEditorTypes.ts';
 
@@ -407,6 +453,20 @@ export const useRegionalContinentStudioStore = defineStore('regionalContinentStu
   const hasEntityOverrides = ref<boolean>(false);
   let pendingEntityOverrides: SerializedEntityOverrides | null = null;
 
+  const isBlankProject = ref<boolean>(false);
+  const isEditingBoxesAndFlags = ref<boolean>(false);
+  const isPlacingPoiMode = ref<boolean>(false);
+  const regionMetadata = shallowRef<StudioRegionMetadata>({
+    regionId: 'kanto',
+    displayName: 'Kanto Regional Map',
+    startNodeId: 'start_town',
+    worldPlacement: { offsetX: 0, offsetY: 0 },
+    interRegionLinks: [],
+    territoryFlags: []
+  });
+  let pendingRegionMetadata: StudioRegionMetadata | null = null;
+  const activeZoneGrid = shallowRef<OfficialZoneGrid | null>(null);
+
   const isHealingBrushActive = ref<boolean>(false);
   const healingBrushDomain = ref<HealingDomain>('auto');
   const brushMode = ref<BrushMode>('heal');
@@ -477,6 +537,10 @@ export const useRegionalContinentStudioStore = defineStore('regionalContinentStu
     if (!selectedPOIId.value) return null;
     return pois.value.find((p) => p.id === selectedPOIId.value) ?? null;
   });
+  const selectedRoute = computed<RouteEdge | null>(() => {
+    if (!selectedRouteId.value) return null;
+    return routes.value.find((r) => r.id === selectedRouteId.value) ?? null;
+  });
 
   function getCurrentEditableState(): ContinentEditableState | null {
     if (!continentMap.value) return null;
@@ -530,12 +594,18 @@ export const useRegionalContinentStudioStore = defineStore('regionalContinentStu
       npcs: npcs.value,
       ledges: ledges.value,
       maritimeRockObstacles: maritimeRockObstacles.value,
-      microVignettes: microVignettes.value
+      microVignettes: microVignettes.value,
+      regionMetadata: regionMetadata.value
     };
   }
 
   function applyEntitySliceSnapshot(snapshot: EntityWorldSliceSnapshot): void {
-    if (snapshot.pois !== undefined) pois.value = [...snapshot.pois];
+    if (snapshot.pois !== undefined) {
+      pois.value = [...snapshot.pois];
+      if (selectedPOIId.value && !snapshot.pois.some((poi) => poi.id === selectedPOIId.value)) {
+        selectedPOIId.value = null;
+      }
+    }
     if (snapshot.wilderness !== undefined) wilderness.value = snapshot.wilderness;
     if (snapshot.npcs !== undefined) npcs.value = [...snapshot.npcs];
     if (snapshot.ledges !== undefined) ledges.value = [...snapshot.ledges];
@@ -551,6 +621,9 @@ export const useRegionalContinentStudioStore = defineStore('regionalContinentStu
       ) {
         selectedRouteId.value = null;
       }
+    }
+    if (snapshot.regionMetadata !== undefined) {
+      regionMetadata.value = cloneReactive(snapshot.regionMetadata);
     }
     packedBlit.value = null;
   }
@@ -697,6 +770,121 @@ export const useRegionalContinentStudioStore = defineStore('regionalContinentStu
     return defectRecords.value.length;
   }
 
+  function hydrateOfficialKantoTerritoryFlags(
+    rawPois: readonly POINode[],
+    rawRoutes: readonly RouteEdge[]
+  ): readonly TerritoryFlagEntry[] {
+    const flags: TerritoryFlagEntry[] = [];
+    const seenMapRoutes = new Set<MapRouteId>();
+
+    for (const poi of rawPois) {
+      if (
+        poi.type === 'water_landmark' ||
+        poi.type === 'route_gate' ||
+        poi.type === 'route_junction' ||
+        /^kanto_r\d+_/.test(poi.id)
+      ) {
+        continue;
+      }
+      const targetId = resolvePoiTerritoryFlagTargetId(poi);
+      const mapRouteId =
+        poi.mapRouteIdOverride !== undefined
+          ? poi.mapRouteIdOverride
+          : resolveCroquisNodeToMapRouteId(targetId);
+      if (!mapRouteId || seenMapRoutes.has(mapRouteId)) continue;
+      const pos = TERRITORY_FLAG_WORLD_POS_BY_ROUTE[mapRouteId];
+      if (!pos) continue;
+      seenMapRoutes.add(mapRouteId);
+      flags.push({ targetKind: 'poi', targetId, tile: { x: pos.tileX, y: pos.tileY } });
+    }
+
+    const routeRank = (id: DisplayText): number => {
+      if (/^kanto_r\d+$/.test(id)) return 0;
+      if (/^kanto_r\d+_/.test(id)) return 1;
+      return 2;
+    };
+
+    const routeCandidates = rawRoutes
+      .filter(
+        (edge) =>
+          edge.routeNumber !== undefined &&
+          !edge.isTransitCaveWarp &&
+          !edge.id.endsWith('_gate_link') &&
+          !edge.id.endsWith('_gate_approach')
+      )
+      .slice()
+      .sort((a, b) => routeRank(a.id) - routeRank(b.id) || a.id.localeCompare(b.id));
+
+    for (const edge of routeCandidates) {
+      if (edge.routeNumber === undefined) continue;
+      const candidateRouteId = `route${edge.routeNumber}`;
+      if (!isMapRouteId(candidateRouteId) || seenMapRoutes.has(candidateRouteId)) continue;
+      const pos = TERRITORY_FLAG_WORLD_POS_BY_ROUTE[candidateRouteId];
+      if (!pos) continue;
+      seenMapRoutes.add(candidateRouteId);
+      flags.push({
+        targetKind: 'route',
+        targetId: edge.id,
+        tile: { x: pos.tileX, y: pos.tileY }
+      });
+    }
+
+    return flags;
+  }
+
+  function applyEntityOverridesToState(overridesToApply: SerializedEntityOverrides): void {
+    const updated = applySerializedEntityOverrides(
+      {
+        pois: pois.value,
+        routes: routes.value,
+        wilderness: wilderness.value,
+        npcs: npcs.value,
+        ledges: ledges.value,
+        maritimeRockObstacles: maritimeRockObstacles.value,
+        microVignettes: microVignettes.value
+      },
+      overridesToApply
+    );
+    pois.value = [...updated.pois];
+    routes.value = [...updated.routes];
+    wilderness.value = updated.wilderness;
+    npcs.value = [...updated.npcs];
+    ledges.value = [...updated.ledges];
+    maritimeRockObstacles.value = [...updated.maritimeRockObstacles];
+    microVignettes.value = [...updated.microVignettes];
+    hasEntityOverrides.value = true;
+  }
+
+  function buildDefaultRegionMetadataFromOutput(
+    genOut: FullWorkerGenerationOutput
+  ): StudioRegionMetadata {
+    const presetId = activeCanonicalPresetId.value;
+    if (presetId) {
+      const meta = CANONICAL_PRESET_METADATA[presetId];
+      const spec = presetId === 'kanto_official' ? null : getCanonicalRegionSpec(presetId);
+      return {
+        regionId: presetId === 'johto' ? 'johto' : 'kanto',
+        displayName: meta.displayName,
+        startNodeId: presetId === 'johto' ? 'newbark' : 'pallet',
+        worldPlacement: genOut.worldPlacement ?? spec?.worldPlacement ?? { offsetX: 0, offsetY: 0 },
+        interRegionLinks: cloneReactive(genOut.interRegionLinks ?? spec?.interRegionLinks ?? []),
+        territoryFlags:
+          presetId === 'kanto_official'
+            ? hydrateOfficialKantoTerritoryFlags(pois.value, routes.value)
+            : []
+      };
+    }
+
+    return {
+      regionId: 'kanto',
+      displayName: projectName.value,
+      startNodeId: pois.value[0]?.id ?? 'start_town',
+      worldPlacement: { offsetX: 0, offsetY: 0 },
+      interRegionLinks: [],
+      territoryFlags: []
+    };
+  }
+
   function applyGenerationOutput(
     genOut: FullWorkerGenerationOutput,
     startTileRender: boolean
@@ -731,59 +919,14 @@ export const useRegionalContinentStudioStore = defineStore('regionalContinentStu
     const overridesToApply = pendingEntityOverrides;
     pendingEntityOverrides = null;
     if (overridesToApply) {
-      if (overridesToApply.pois) pois.value = [...overridesToApply.pois];
-      if (wilderness.value && (overridesToApply.trees || overridesToApply.wildernessProps)) {
-        wilderness.value = {
-          ...wilderness.value,
-          ...(overridesToApply.trees ? { trees: [...overridesToApply.trees] } : {}),
-          ...(overridesToApply.wildernessProps
-            ? { props: [...overridesToApply.wildernessProps] }
-            : {})
-        };
-      }
-      if (overridesToApply.npcs) npcs.value = [...overridesToApply.npcs];
-      if (overridesToApply.ledges) ledges.value = [...overridesToApply.ledges];
-      if (overridesToApply.maritimeRockObstacles) {
-        maritimeRockObstacles.value = [...overridesToApply.maritimeRockObstacles];
-      }
-      if (overridesToApply.microVignettes) {
-        microVignettes.value = [...overridesToApply.microVignettes];
-      }
-      if (overridesToApply.routes) {
-        routes.value = [...overridesToApply.routes];
-      }
-      if (overridesToApply.routeGates) {
-        const gatesById = overridesToApply.routeGates;
-        routes.value = routes.value.map((edge) => {
-          const savedGate = gatesById[edge.id];
-          return savedGate ? { ...edge, gate: savedGate } : edge;
-        });
-      }
-      if (overridesToApply.poiFishingOverrides) {
-        const fishingById = overridesToApply.poiFishingOverrides;
-        pois.value = pois.value.map((poi) => {
-          const savedMode = fishingById[poi.id];
-          return savedMode ? { ...poi, fishingOverride: savedMode } : poi;
-        });
-      }
-      if (overridesToApply.buildingGates) {
-        const buildingGatesByKey = overridesToApply.buildingGates;
-        pois.value = pois.value.map((poi) => {
-          if (!poi.urbanLayout) return poi;
-          let changed = false;
-          const nextBuildings = poi.urbanLayout.buildings.map((b) => {
-            const savedGate = buildingGatesByKey[`${poi.id}::${b.id}`] ?? buildingGatesByKey[b.id];
-            if (!savedGate) return b;
-            changed = true;
-            return { ...b, gate: savedGate };
-          });
-          return changed
-            ? { ...poi, urbanLayout: { ...poi.urbanLayout, buildings: nextBuildings } }
-            : poi;
-        });
-      }
-      hasEntityOverrides.value = true;
+      applyEntityOverridesToState(overridesToApply);
     }
+
+    const regionMetaToApply = pendingRegionMetadata;
+    pendingRegionMetadata = null;
+    regionMetadata.value = regionMetaToApply
+      ? cloneReactive(regionMetaToApply)
+      : buildDefaultRegionMetadataFromOutput(genOut);
 
     const editsToApply = pendingManualMapEdits;
     pendingManualMapEdits = null;
@@ -889,7 +1032,9 @@ export const useRegionalContinentStudioStore = defineStore('regionalContinentStu
           result: resp.result,
           detectedDefectCount: resp.detectedDefectCount,
           defectRecords: resp.defectRecords,
-          packedBlit: resp.packedBlit
+          packedBlit: resp.packedBlit,
+          worldPlacement: resp.worldPlacement,
+          interRegionLinks: resp.interRegionLinks
         },
         true
       );
@@ -1313,6 +1458,7 @@ export const useRegionalContinentStudioStore = defineStore('regionalContinentStu
   }
 
   function executeGenerationNow(options?: ExecuteGenerationOptions): void {
+    isBlankProject.value = false;
     activeCanonicalPresetId.value = null;
     officialRasterImageUrl.value = null;
     clearOfficialOrganicFillerState();
@@ -1456,6 +1602,12 @@ export const useRegionalContinentStudioStore = defineStore('regionalContinentStu
 
   function selectRoute(id: string | null): void {
     selectedRouteId.value = id;
+    if (id) {
+      activeRightTab.value = 'inspector';
+      if (!isMobileViewport()) {
+        isRightPanelCollapsed.value = false;
+      }
+    }
   }
 
   function selectUrbanElement(
@@ -1524,6 +1676,9 @@ export const useRegionalContinentStudioStore = defineStore('regionalContinentStu
 
   function setActiveTool(tool: StudioToolId): void {
     activeTool.value = tool;
+    if (tool !== 'select') {
+      isPlacingPoiMode.value = false;
+    }
     if (tool === 'brush') {
       brushMode.value = 'paint';
       isHealingBrushActive.value = true;
@@ -1840,7 +1995,17 @@ export const useRegionalContinentStudioStore = defineStore('regionalContinentStu
 
     const beforeRoutes = [...routes.value];
     const afterRoutes = beforeRoutes.filter((r) => r.id !== routeId);
+    const beforeMeta = cloneReactive(regionMetadata.value);
+    const nextFlags = beforeMeta.territoryFlags.filter(
+      (f) => !(f.targetKind === 'route' && f.targetId === routeId)
+    );
+    const flagsChanged = nextFlags.length !== beforeMeta.territoryFlags.length;
+    const nextMeta = flagsChanged ? { ...beforeMeta, territoryFlags: nextFlags } : beforeMeta;
+
     routes.value = afterRoutes;
+    if (flagsChanged) {
+      regionMetadata.value = nextMeta;
+    }
     if (selectedRouteId.value === routeId) {
       selectedRouteId.value = null;
     }
@@ -1853,8 +2018,8 @@ export const useRegionalContinentStudioStore = defineStore('regionalContinentStu
       kind: 'entity_delta',
       bounds,
       description,
-      before: { routes: beforeRoutes },
-      after: { routes: afterRoutes },
+      before: { routes: beforeRoutes, ...(flagsChanged ? { regionMetadata: beforeMeta } : {}) },
+      after: { routes: afterRoutes, ...(flagsChanged ? { regionMetadata: nextMeta } : {}) },
       beforeSelection: selectedEntity.value,
       afterSelection: selectedEntity.value
     });
@@ -1984,8 +2149,104 @@ export const useRegionalContinentStudioStore = defineStore('regionalContinentStu
     hasCustomProjectName.value = trimmed.length > 0;
   }
 
-  function createBlankProject(name: string): void {
-    setProjectName(name);
+  function toggleBoxesAndFlags(force?: boolean): void {
+    isEditingBoxesAndFlags.value = force !== undefined ? force : !isEditingBoxesAndFlags.value;
+  }
+
+  function setPlacingPoiMode(val: boolean): void {
+    isPlacingPoiMode.value = val;
+    if (val) {
+      activeTool.value = 'select';
+      isHealingBrushActive.value = false;
+    }
+  }
+
+  interface CreateBlankProjectOptions {
+    readonly name?: string;
+    readonly width?: ParcelBoxWorldSize;
+    readonly regionId?: RegionId;
+  }
+
+  function createBlankProject(options?: CreateBlankProjectOptions | string): void {
+    const opts: CreateBlankProjectOptions =
+      typeof options === 'string' ? { name: options } : (options ?? {});
+    const resolvedWidth = opts.width ?? mapDimension.value;
+    const resolvedName = opts.name?.trim() || 'Nueva Región';
+    const resolvedRegionId: RegionId = opts.regionId ?? 'johto';
+
+    clearPendingDebounce();
+    resetBusyWorkerIfNeeded();
+    currentJobId.value += 1;
+    isGenerating.value = false;
+    statusLabel.value = 'Listo';
+    pendingManualMapEdits = null;
+    pendingEntityOverrides = null;
+    pendingRegionMetadata = null;
+    hasEntityOverrides.value = false;
+
+    mapDimension.value = resolvedWidth;
+    projectName.value = resolvedName;
+    hasCustomProjectName.value = true;
+    isBlankProject.value = true;
+    activeCanonicalPresetId.value = null;
+    activeProjectId.value = null;
+    officialRasterImageUrl.value = null;
+    clearOfficialOrganicFillerState();
+
+    const blankContinent = createBlankContinentMap(resolvedWidth, resolvedWidth, 1);
+    const emptyPathGrid = createEmptyBooleanGrid(resolvedWidth, resolvedWidth);
+    const emptyManualPathGrid = createEmptyBooleanGrid(resolvedWidth, resolvedWidth);
+    const emptyBridgeGrid = createEmptyBooleanGrid(resolvedWidth, resolvedWidth);
+    const gridX = Math.max(0, Math.floor(resolvedWidth / 2) - 6);
+    const gridY = Math.max(0, Math.floor(resolvedWidth / 2) - 5);
+    const startTown: POINode = {
+      id: 'start_town',
+      name: 'Pueblo Inicial',
+      type: 'town',
+      gridX,
+      gridY,
+      elevation: 0,
+      terrainPreference: 'flat_grass',
+      footprint: { width: 12, height: 10 },
+      parcelBox: { x: gridX, y: gridY, w: 12, h: 10 }
+    };
+
+    continentMap.value = blankContinent;
+    wilderness.value = {
+      tallGrassGrid: createEmptyBooleanGrid(resolvedWidth, resolvedWidth),
+      tallGrassPatches: [],
+      trees: [],
+      props: []
+    };
+    pathGrid.value = emptyPathGrid;
+    manualPathGrid.value = emptyManualPathGrid;
+    bridgeGrid.value = emptyBridgeGrid;
+    silenceBridgeKeys.value = undefined;
+    portDockBridgeKeys.value = undefined;
+    pois.value = [startTown];
+    routes.value = [];
+    npcs.value = [];
+    ledges.value = [];
+    progressionObstacles.value = [];
+    maritimeRockObstacles.value = [];
+    microVignettes.value = [];
+    rawPreviewBuffer.value = buildZeroCopyPreviewBuffer(blankContinent, emptyPathGrid);
+    packedBlit.value = null;
+    resetManualEditTracker(manualEditTracker);
+    clearHistoryStacks();
+    selectedEntity.value = null;
+    selectedPOIId.value = 'start_town';
+    selectedRouteId.value = null;
+    regionMetadata.value = {
+      regionId: resolvedRegionId,
+      displayName: resolvedName,
+      startNodeId: 'start_town',
+      worldPlacement: { offsetX: 0, offsetY: 0 },
+      interRegionLinks: [],
+      territoryFlags: []
+    };
+    refreshDetectedDefects();
+    fullRenderVersion.value += 1;
   }
 
   interface SaveCurrentProjectOptions {
@@ -2045,6 +2306,7 @@ export const useRegionalContinentStudioStore = defineStore('regionalContinentStu
         overrideId ?? (activeProjectId.value || `proj_${Temporal.Now.instant().epochMilliseconds}`),
       name: resolvedName,
       updatedAt: Temporal.Now.instant().epochMilliseconds,
+      ...(isBlankProject.value ? { isBlankProject: true } : {}),
       ...(activeCanonicalPresetId.value
         ? { canonicalPresetId: activeCanonicalPresetId.value }
         : {}),
@@ -2065,7 +2327,8 @@ export const useRegionalContinentStudioStore = defineStore('regionalContinentStu
       pois: pois.value,
       routes: routes.value,
       ...(manualMapEdits ? { manualMapEdits } : {}),
-      ...(entityOverrides ? { entityOverrides } : {})
+      ...(entityOverrides ? { entityOverrides } : {}),
+      regionMetadata: cloneReactive(regionMetadata.value)
     };
   }
 
@@ -2107,7 +2370,47 @@ export const useRegionalContinentStudioStore = defineStore('regionalContinentStu
   }
 
   function applyImportedProjectSettings(project: ContinentProjectExportPayload): void {
+    if (project.isBlankProject) {
+      createBlankProject({
+        name: project.name,
+        width: normalizeParcelWorldSize(project.mapDimension),
+        regionId: project.regionMetadata?.regionId ?? 'johto'
+      });
+      activeProjectId.value = project.id;
+      pois.value = [...project.pois];
+      routes.value = [...project.routes];
+      if (project.entityOverrides) {
+        applyEntityOverridesToState(project.entityOverrides);
+      }
+      if (project.manualMapEdits) {
+        const baseState = getCurrentEditableState();
+        if (baseState) {
+          const applied = applySerializedManualEditsToState(
+            { ...baseState, pois: pois.value },
+            project.manualMapEdits
+          );
+          applyStateToStore(applied, applied.dirtyBounds);
+          const rehydratedState = getCurrentEditableState();
+          if (rehydratedState) {
+            recordManualEditDiff(
+              manualEditTracker,
+              baseState,
+              rehydratedState,
+              applied.dirtyBounds
+            );
+          }
+        }
+      }
+      if (project.regionMetadata) {
+        regionMetadata.value = cloneReactive(project.regionMetadata);
+      }
+      fullRenderVersion.value += 1;
+      refreshDetectedDefects();
+      return;
+    }
+
     if (project.canonicalPresetId) {
+      pendingRegionMetadata = project.regionMetadata ?? null;
       if (project.canonicalPresetId === 'kanto_official') {
         officialFillerMode.value = project.officialFillerMode ?? DEFAULT_OFFICIAL_KANTO_FILLER_MODE;
         officialFillerSeed.value = project.officialFillerSeed ?? DEFAULT_OFFICIAL_KANTO_FILLER_SEED;
@@ -2134,6 +2437,7 @@ export const useRegionalContinentStudioStore = defineStore('regionalContinentStu
     routes.value = [...project.routes];
     pendingManualMapEdits = project.manualMapEdits ?? null;
     pendingEntityOverrides = project.entityOverrides ?? null;
+    pendingRegionMetadata = project.regionMetadata ?? null;
     executeGenerationNow({ preserveProjectIdentity: true });
   }
 
@@ -2142,14 +2446,6 @@ export const useRegionalContinentStudioStore = defineStore('regionalContinentStu
     if (!project) return false;
     activeProjectId.value = project.id;
     applyImportedProjectSettings(project);
-    return true;
-  }
-
-  function exportSvg(): string {
-    return `<svg xmlns="http://www.w3.org/2000/svg" width="${widthPx.value}" height="${heightPx.value}"></svg>`;
-  }
-
-  function importSvg(_content: string): boolean {
     return true;
   }
 
@@ -2178,6 +2474,7 @@ export const useRegionalContinentStudioStore = defineStore('regionalContinentStu
     options?: LoadPresetOptions
   ): void {
     const meta = CANONICAL_PRESET_METADATA[presetId];
+    isBlankProject.value = false;
     activeCanonicalPresetId.value = presetId;
     officialRasterImageUrl.value =
       presetId === 'kanto_official' ? OFFICIAL_KANTO_RASTER_IMAGE_URL : null;
@@ -2270,6 +2567,595 @@ export const useRegionalContinentStudioStore = defineStore('regionalContinentStu
     }
   }
 
+  function recomputeActiveZoneGrid(): void {
+    const cont = continentMap.value;
+    if (!cont || pois.value.length === 0) {
+      activeZoneGrid.value = null;
+      return;
+    }
+    if (activeCanonicalPresetId.value === 'kanto_official') {
+      activeZoneGrid.value = buildOfficialKantoZoneGrid();
+      return;
+    }
+    try {
+      const graph = buildAdventureWorldGraph({
+        mapKey: activeCanonicalPresetId.value ?? regionMetadata.value.regionId,
+        continent: cont,
+        pois: pois.value,
+        routes: routes.value,
+        bridgeGrid: bridgeGrid.value,
+        pathGrid: pathGrid.value,
+        manualPathGrid: manualPathGrid.value,
+        maritimeRockObstacles: maritimeRockObstacles.value,
+        wilderness: wilderness.value,
+        ledges: ledges.value,
+        progressionObstacles: progressionObstacles.value,
+        microVignettes: microVignettes.value,
+        npcs: npcs.value
+      });
+      activeZoneGrid.value = buildRegionZoneGridFromGraph({
+        width: cont.width,
+        height: cont.height,
+        pois: pois.value,
+        routes: routes.value,
+        nodes: graph.nodes
+      }).zoneGrid;
+    } catch (err: unknown) {
+      console.warn('[ContinentStudio] Failed to compute zone grid:', err);
+      activeZoneGrid.value = null;
+    }
+  }
+
+  watch([fullRenderVersion, pois, routes], () => {
+    recomputeActiveZoneGrid();
+  });
+
+  function pushRegionSnapshotDelta(
+    before: EntityWorldSliceSnapshot,
+    after: EntityWorldSliceSnapshot,
+    bounds: DirtyTileBounds,
+    description: string,
+    beforeSelection: SelectedMapEntity | null = selectedEntity.value
+  ): void {
+    hasEntityOverrides.value = true;
+    lastHealedReport.value = description;
+    pushDeltaToUndoStack({
+      kind: 'entity_delta',
+      bounds,
+      description,
+      before,
+      after,
+      beforeSelection,
+      afterSelection: selectedEntity.value
+    });
+    emitDirtyRectSignal(bounds);
+  }
+
+  function createPoiAt(x: number, y: number, options?: CreatePoiNodeOptions): POINode | null {
+    const cont = continentMap.value;
+    if (!cont) return null;
+    const newPoi = createPoiNode(pois.value, x, y, cont.width, cont.height, options);
+    const beforePois = [...pois.value];
+    const afterPois = [...beforePois, newPoi];
+    pois.value = afterPois;
+    selectedPOIId.value = newPoi.id;
+    selectedRouteId.value = null;
+    isPlacingPoiMode.value = false;
+    activeRightTab.value = 'inspector';
+    if (!isMobileViewport()) {
+      isRightPanelCollapsed.value = false;
+    }
+    const bounds: DirtyTileBounds = {
+      minX: newPoi.gridX,
+      minY: newPoi.gridY,
+      maxX: Math.min(cont.width - 1, newPoi.gridX + newPoi.footprint.width),
+      maxY: Math.min(cont.height - 1, newPoi.gridY + newPoi.footprint.height)
+    };
+    pushRegionSnapshotDelta(
+      { pois: beforePois },
+      { pois: afterPois },
+      bounds,
+      `Crear POI "${newPoi.name}"`
+    );
+    return newPoi;
+  }
+
+  function deletePoiById(poiId: string): boolean {
+    if (pois.value.length <= 1) {
+      lastHealedReport.value = 'Error: debe permanecer al menos 1 POI en la región.';
+      return false;
+    }
+    const outcome = deletePoiNode(pois.value, routes.value, poiId);
+    if (!outcome) return false;
+    const cont = continentMap.value;
+    const worldW = cont?.width ?? mapDimension.value;
+    const worldH = cont?.height ?? mapDimension.value;
+    const beforePois = [...pois.value];
+    const beforeRoutes = [...routes.value];
+    const beforeMeta = cloneReactive(regionMetadata.value);
+
+    const targetFlagId = resolvePoiTerritoryFlagTargetId(outcome.removedPoi);
+    const stillHasFlagOwner = outcome.nextPois.some(
+      (p) => resolvePoiTerritoryFlagTargetId(p) === targetFlagId
+    );
+    const nextFlags = beforeMeta.territoryFlags.filter((flag) => {
+      if (flag.targetKind === 'route' && outcome.removedRouteIds.has(flag.targetId)) {
+        return false;
+      }
+      if (flag.targetKind === 'poi' && !stillHasFlagOwner && flag.targetId === targetFlagId) {
+        return false;
+      }
+      return true;
+    });
+    const nextLinks = beforeMeta.interRegionLinks.filter((l) => l.fromNodeId !== poiId);
+    const nextStartNodeId =
+      beforeMeta.startNodeId === poiId
+        ? (outcome.nextPois[0]?.id ?? 'start_town')
+        : beforeMeta.startNodeId;
+    const nextMeta: StudioRegionMetadata = {
+      ...beforeMeta,
+      startNodeId: nextStartNodeId,
+      interRegionLinks: nextLinks,
+      territoryFlags: nextFlags
+    };
+
+    const beforeSelection = selectedEntity.value;
+    pois.value = [...outcome.nextPois];
+    routes.value = [...outcome.nextRoutes];
+    regionMetadata.value = nextMeta;
+    if (selectedPOIId.value === poiId) {
+      selectedPOIId.value = outcome.nextPois[0]?.id ?? null;
+    }
+    if (selectedRouteId.value && outcome.removedRouteIds.has(selectedRouteId.value)) {
+      selectedRouteId.value = null;
+    }
+    if (
+      beforeSelection &&
+      ((beforeSelection.kind === 'poi' && beforeSelection.poiId === poiId) ||
+        ((beforeSelection.kind === 'building' || beforeSelection.kind === 'urban_prop') &&
+          beforeSelection.poiId === poiId) ||
+        (beforeSelection.kind === 'territory_flag' &&
+          ((beforeSelection.targetKind === 'poi' &&
+            !stillHasFlagOwner &&
+            beforeSelection.targetId === targetFlagId) ||
+            (beforeSelection.targetKind === 'route' &&
+              outcome.removedRouteIds.has(beforeSelection.targetId)))))
+    ) {
+      selectedEntity.value = null;
+    }
+
+    const bounds: DirtyTileBounds = {
+      minX: Math.max(0, outcome.removedPoi.gridX - 2),
+      minY: Math.max(0, outcome.removedPoi.gridY - 2),
+      maxX: Math.min(worldW - 1, outcome.removedPoi.gridX + outcome.removedPoi.footprint.width + 2),
+      maxY: Math.min(worldH - 1, outcome.removedPoi.gridY + outcome.removedPoi.footprint.height + 2)
+    };
+    pushRegionSnapshotDelta(
+      { pois: beforePois, routes: beforeRoutes, regionMetadata: beforeMeta },
+      { pois: outcome.nextPois, routes: outcome.nextRoutes, regionMetadata: nextMeta },
+      bounds,
+      `Eliminar POI "${outcome.removedPoi.name}"`,
+      beforeSelection
+    );
+    return true;
+  }
+
+  function updatePoiMetadataAction(
+    poiId: string,
+    patch: UpdatePoiMetadataPatch
+  ): { readonly status: 'ok' | 'error'; readonly errorMessage?: string } {
+    const res = updatePoiMetadata(pois.value, routes.value, poiId, patch);
+    if (res.status !== 'ok') {
+      lastHealedReport.value = res.errorMessage;
+      return res;
+    }
+    const beforeSelection = selectedEntity.value;
+    const beforePois = [...pois.value];
+    const beforeRoutes = [...routes.value];
+    const beforeMeta = cloneReactive(regionMetadata.value);
+    let nextMeta = beforeMeta;
+    if (res.renamedFrom && res.renamedTo) {
+      const oldId = res.renamedFrom;
+      const newId = res.renamedTo;
+      nextMeta = {
+        ...beforeMeta,
+        startNodeId: beforeMeta.startNodeId === oldId ? newId : beforeMeta.startNodeId,
+        interRegionLinks: beforeMeta.interRegionLinks.map((link) =>
+          link.fromNodeId === oldId ? { ...link, fromNodeId: newId } : link
+        ),
+        territoryFlags: beforeMeta.territoryFlags.map((flag) =>
+          flag.targetKind === 'poi' && flag.targetId === oldId ? { ...flag, targetId: newId } : flag
+        )
+      };
+      if (selectedPOIId.value === oldId) {
+        selectedPOIId.value = newId;
+      }
+      if (beforeSelection) {
+        if (
+          (beforeSelection.kind === 'poi' ||
+            beforeSelection.kind === 'building' ||
+            beforeSelection.kind === 'urban_prop') &&
+          beforeSelection.poiId === oldId
+        ) {
+          selectedEntity.value = { ...beforeSelection, poiId: newId };
+        } else if (
+          beforeSelection.kind === 'territory_flag' &&
+          beforeSelection.targetKind === 'poi' &&
+          beforeSelection.targetId === oldId
+        ) {
+          selectedEntity.value = { ...beforeSelection, targetId: newId };
+        }
+      }
+    }
+
+    pois.value = [...res.nextPois];
+    routes.value = [...res.nextRoutes];
+    regionMetadata.value = nextMeta;
+    const edited = res.nextPois.find((p) => p.id === (res.renamedTo ?? poiId));
+    const bounds: DirtyTileBounds = edited
+      ? {
+          minX: edited.gridX,
+          minY: edited.gridY,
+          maxX: edited.gridX + edited.footprint.width,
+          maxY: edited.gridY + edited.footprint.height
+        }
+      : { minX: 0, minY: 0, maxX: 0, maxY: 0 };
+    pushRegionSnapshotDelta(
+      { pois: beforePois, routes: beforeRoutes, regionMetadata: beforeMeta },
+      { pois: res.nextPois, routes: res.nextRoutes, regionMetadata: nextMeta },
+      bounds,
+      `Actualizar POI "${edited?.name ?? poiId}"`,
+      beforeSelection
+    );
+    return { status: 'ok' };
+  }
+
+  function updatePoiParcelBoxes(
+    poiId: string,
+    boxes: readonly ParcelBoxRect[],
+    primaryBox?: ParcelBoxRect
+  ): boolean {
+    const existing = pois.value.find((p) => p.id === poiId);
+    if (!existing) return false;
+    const beforePois = [...pois.value];
+    const resolvedPrimary = primaryBox ?? boxes[0];
+    const afterPois = beforePois.map((poi) => {
+      if (poi.id !== poiId) return poi;
+      const { parcelBox: _prevBox, parcelBoxes: _prevBoxes, ...rest } = poi;
+      return {
+        ...rest,
+        ...(resolvedPrimary ? { parcelBox: resolvedPrimary } : {}),
+        ...(boxes.length > 0 ? { parcelBoxes: [...boxes] } : {})
+      };
+    });
+    pois.value = afterPois;
+    pushRegionSnapshotDelta(
+      { pois: beforePois },
+      { pois: afterPois },
+      {
+        minX: existing.gridX,
+        minY: existing.gridY,
+        maxX: existing.gridX + existing.footprint.width,
+        maxY: existing.gridY + existing.footprint.height
+      },
+      `Actualizar cajas de ${existing.name}`
+    );
+    return true;
+  }
+
+  interface UpdateRouteMetadataPatch {
+    readonly name?: DisplayText;
+    readonly routeType?: RouteType;
+    readonly routeNumber?: number | undefined;
+    readonly isSeaRoute?: boolean;
+    readonly isWaterCrossing?: boolean;
+    readonly isOneWayForward?: boolean;
+    readonly fishingOverride?: FishingOverrideMode | undefined;
+  }
+
+  function updateRouteMetadata(routeId: string, patch: UpdateRouteMetadataPatch): boolean {
+    const existing = routes.value.find((r) => r.id === routeId);
+    if (!existing) return false;
+    const beforeRoutes = [...routes.value];
+    const afterRoutes = beforeRoutes.map((edge) => {
+      if (edge.id !== routeId) return edge;
+      const {
+        name: _prevName,
+        routeNumber: _prevRouteNumber,
+        fishingOverride: _prevFishing,
+        ...restEdge
+      } = edge;
+      const trimmedName = 'name' in patch ? patch.name?.trim() : edge.name;
+      const nextRouteNumber =
+        'routeNumber' in patch
+          ? patch.routeNumber !== undefined && Number.isFinite(patch.routeNumber)
+            ? Math.max(1, Math.round(patch.routeNumber))
+            : undefined
+          : edge.routeNumber;
+      const nextFishingOverride =
+        'fishingOverride' in patch ? patch.fishingOverride : edge.fishingOverride;
+
+      const updated: RouteEdge = {
+        ...restEdge,
+        ...(trimmedName ? { name: trimmedName } : {}),
+        ...(nextRouteNumber !== undefined ? { routeNumber: nextRouteNumber } : {}),
+        ...(nextFishingOverride ? { fishingOverride: nextFishingOverride } : {}),
+        ...(patch.isSeaRoute !== undefined ? { isSeaRoute: patch.isSeaRoute } : {}),
+        ...(patch.isWaterCrossing !== undefined ? { isWaterCrossing: patch.isWaterCrossing } : {}),
+        ...(patch.isOneWayForward !== undefined ? { isOneWayForward: patch.isOneWayForward } : {}),
+        ...(patch.routeType !== undefined ? { routeType: patch.routeType } : {})
+      };
+      return updated;
+    });
+    routes.value = afterRoutes;
+    pushRegionSnapshotDelta(
+      { routes: beforeRoutes },
+      { routes: afterRoutes },
+      resolveRouteDirtyBounds(existing),
+      `Actualizar ruta ${existing.name ?? routeId}`
+    );
+    return true;
+  }
+
+  function updateRouteWaypoints(routeId: string, waypoints: readonly RouteWaypoint[]): boolean {
+    const existing = routes.value.find((r) => r.id === routeId);
+    if (!existing || waypoints.length < 2) return false;
+    const cont = continentMap.value;
+    const maxW = cont?.width ?? mapDimension.value;
+    const maxH = cont?.height ?? mapDimension.value;
+    const cleaned = waypoints.map((pt) => ({
+      x: Math.max(0, Math.min(maxW - 1, Math.round(pt.x))),
+      y: Math.max(0, Math.min(maxH - 1, Math.round(pt.y)))
+    }));
+    let totalDist = 0;
+    for (let i = 1; i < cleaned.length; i += 1) {
+      const prev = cleaned[i - 1]!;
+      const cur = cleaned[i]!;
+      totalDist += Math.hypot(cur.x - prev.x, cur.y - prev.y);
+    }
+    const distance = Math.max(1, Math.round(totalDist));
+    const beforeRoutes = [...routes.value];
+    const afterRoutes = beforeRoutes.map((edge) =>
+      edge.id === routeId ? { ...edge, waypoints: cleaned, distance } : edge
+    );
+    routes.value = afterRoutes;
+    pushRegionSnapshotDelta(
+      { routes: beforeRoutes },
+      { routes: afterRoutes },
+      resolveRouteDirtyBounds(existing),
+      `Editar waypoints de ${existing.name ?? routeId}`
+    );
+    return true;
+  }
+
+  function updateRouteParcelBoxes(routeId: string, boxes: readonly ParcelBoxRect[]): boolean {
+    const existing = routes.value.find((r) => r.id === routeId);
+    if (!existing) return false;
+    const beforeRoutes = [...routes.value];
+    const afterRoutes = beforeRoutes.map((edge) => {
+      if (edge.id !== routeId) return edge;
+      const { parcelBoxes: _prevBoxes, ...rest } = edge;
+      return boxes.length > 0 ? { ...rest, parcelBoxes: [...boxes] } : rest;
+    });
+    routes.value = afterRoutes;
+    pushRegionSnapshotDelta(
+      { routes: beforeRoutes },
+      { routes: afterRoutes },
+      resolveRouteDirtyBounds(existing),
+      `Actualizar cajas de ruta ${existing.name ?? routeId}`
+    );
+    return true;
+  }
+
+  function upsertTerritoryFlag(
+    targetKind: TerritoryFlagTargetKind,
+    targetId: DisplayText,
+    tile: RouteWaypoint
+  ): boolean {
+    const cont = continentMap.value;
+    const maxW = cont?.width ?? mapDimension.value;
+    const maxH = cont?.height ?? mapDimension.value;
+    const clampedTile: RouteWaypoint = {
+      x: clampFloatCoord(tile.x, 0, maxW),
+      y: clampFloatCoord(tile.y, 0, maxH)
+    };
+    const beforeMeta = cloneReactive(regionMetadata.value);
+    const exists = beforeMeta.territoryFlags.some(
+      (f) => f.targetKind === targetKind && f.targetId === targetId
+    );
+    const nextFlags: readonly TerritoryFlagEntry[] = exists
+      ? beforeMeta.territoryFlags.map((f) =>
+          f.targetKind === targetKind && f.targetId === targetId ? { ...f, tile: clampedTile } : f
+        )
+      : [...beforeMeta.territoryFlags, { targetKind, targetId, tile: clampedTile }];
+    const nextMeta: StudioRegionMetadata = { ...beforeMeta, territoryFlags: nextFlags };
+    regionMetadata.value = nextMeta;
+    const bx = Math.max(0, Math.min(maxW - 1, Math.floor(clampedTile.x)));
+    const by = Math.max(0, Math.min(maxH - 1, Math.floor(clampedTile.y)));
+    pushRegionSnapshotDelta(
+      { regionMetadata: beforeMeta },
+      { regionMetadata: nextMeta },
+      { minX: bx, minY: by, maxX: bx, maxY: by },
+      `Bandera ${targetId} en (${clampedTile.x}, ${clampedTile.y})`
+    );
+    return true;
+  }
+
+  function removeTerritoryFlag(
+    targetKind: TerritoryFlagTargetKind,
+    targetId: DisplayText
+  ): boolean {
+    const beforeMeta = cloneReactive(regionMetadata.value);
+    const nextFlags = beforeMeta.territoryFlags.filter(
+      (f) => !(f.targetKind === targetKind && f.targetId === targetId)
+    );
+    if (nextFlags.length === beforeMeta.territoryFlags.length) return false;
+    const beforeSelection = selectedEntity.value;
+    const nextMeta: StudioRegionMetadata = { ...beforeMeta, territoryFlags: nextFlags };
+    regionMetadata.value = nextMeta;
+    if (
+      beforeSelection?.kind === 'territory_flag' &&
+      beforeSelection.targetKind === targetKind &&
+      beforeSelection.targetId === targetId
+    ) {
+      selectedEntity.value = null;
+    }
+    pushRegionSnapshotDelta(
+      { regionMetadata: beforeMeta },
+      { regionMetadata: nextMeta },
+      { minX: 0, minY: 0, maxX: 0, maxY: 0 },
+      `Quitar bandera ${targetId}`,
+      beforeSelection
+    );
+    return true;
+  }
+
+  interface UpdateRegionSettingsPatch {
+    readonly regionId?: RegionId;
+    readonly displayName?: DisplayText;
+    readonly startNodeId?: DisplayText;
+    readonly worldPlacement?: RegionWorldPlacement;
+  }
+
+  function updateRegionSettings(patch: UpdateRegionSettingsPatch): void {
+    const beforeMeta = cloneReactive(regionMetadata.value);
+    const nextLinks =
+      patch.regionId && patch.regionId !== beforeMeta.regionId
+        ? beforeMeta.interRegionLinks.filter((l) => l.toRegionId !== patch.regionId)
+        : beforeMeta.interRegionLinks;
+    const nextMeta: StudioRegionMetadata = {
+      ...beforeMeta,
+      ...(patch.regionId !== undefined ? { regionId: patch.regionId } : {}),
+      ...(patch.displayName !== undefined ? { displayName: patch.displayName } : {}),
+      ...(patch.startNodeId !== undefined ? { startNodeId: patch.startNodeId } : {}),
+      ...(patch.worldPlacement !== undefined ? { worldPlacement: patch.worldPlacement } : {}),
+      interRegionLinks: nextLinks
+    };
+    regionMetadata.value = nextMeta;
+    pushRegionSnapshotDelta(
+      { regionMetadata: beforeMeta },
+      { regionMetadata: nextMeta },
+      { minX: 0, minY: 0, maxX: 0, maxY: 0 },
+      'Actualizar configuración regional'
+    );
+  }
+
+  function upsertInterRegionLink(link: StudioInterRegionLinkDraft): boolean {
+    const beforeMeta = cloneReactive(regionMetadata.value);
+    const exists = beforeMeta.interRegionLinks.some((l) => l.id === link.id);
+    const nextLinks = exists
+      ? beforeMeta.interRegionLinks.map((l) => (l.id === link.id ? link : l))
+      : [...beforeMeta.interRegionLinks, link];
+    const nextMeta: StudioRegionMetadata = { ...beforeMeta, interRegionLinks: nextLinks };
+    regionMetadata.value = nextMeta;
+    pushRegionSnapshotDelta(
+      { regionMetadata: beforeMeta },
+      { regionMetadata: nextMeta },
+      { minX: 0, minY: 0, maxX: 0, maxY: 0 },
+      `Guardar enlace interregional "${link.label}"`
+    );
+    return true;
+  }
+
+  function deleteInterRegionLink(linkId: DisplayText): boolean {
+    const beforeMeta = cloneReactive(regionMetadata.value);
+    const nextLinks = beforeMeta.interRegionLinks.filter((l) => l.id !== linkId);
+    if (nextLinks.length === beforeMeta.interRegionLinks.length) return false;
+    const nextMeta: StudioRegionMetadata = { ...beforeMeta, interRegionLinks: nextLinks };
+    regionMetadata.value = nextMeta;
+    pushRegionSnapshotDelta(
+      { regionMetadata: beforeMeta },
+      { regionMetadata: nextMeta },
+      { minX: 0, minY: 0, maxX: 0, maxY: 0 },
+      `Eliminar enlace interregional "${linkId}"`
+    );
+    return true;
+  }
+
+  function compileCurrentRegionPackage(): RegionPackage {
+    const cont = continentMap.value;
+    if (!cont) {
+      throw new Error('[ContinentStudio] No hay mapa cargado para compilar RegionPackage.');
+    }
+    const meta = regionMetadata.value;
+    const graph = buildAdventureWorldGraph({
+      mapKey: activeCanonicalPresetId.value ?? meta.regionId,
+      continent: cont,
+      pois: pois.value,
+      routes: routes.value,
+      bridgeGrid: bridgeGrid.value,
+      pathGrid: pathGrid.value,
+      manualPathGrid: manualPathGrid.value,
+      maritimeRockObstacles: maritimeRockObstacles.value,
+      wilderness: wilderness.value,
+      ledges: ledges.value,
+      progressionObstacles: progressionObstacles.value,
+      microVignettes: microVignettes.value,
+      npcs: npcs.value
+    });
+
+    const isOfficialKanto = activeCanonicalPresetId.value === 'kanto_official';
+    const compiledZones = isOfficialKanto
+      ? (() => {
+          const zg = buildOfficialKantoZoneGrid();
+          return {
+            zoneGrid: zg,
+            zoneBindings: buildOfficialKantoZoneBindings(graph.nodes, zg.cells)
+          };
+        })()
+      : buildRegionZoneGridFromGraph({
+          width: cont.width,
+          height: cont.height,
+          pois: pois.value,
+          routes: routes.value,
+          nodes: graph.nodes
+        });
+    activeZoneGrid.value = compiledZones.zoneGrid;
+
+    const territoryFlagsByNodeId = resolveTerritoryFlagsMapForGraph(
+      graph.nodes,
+      meta.territoryFlags
+    );
+
+    const pkg = buildRegionPackageFromAdventureGraph({
+      graph,
+      regionId: meta.regionId,
+      displayName: meta.displayName,
+      startNodeId: meta.startNodeId,
+      mapAssetId: isOfficialKanto ? 'kanto_official_ground' : `${meta.regionId}_ground`,
+      widthTiles: cont.width,
+      heightTiles: cont.height,
+      worldPlacement: meta.worldPlacement,
+      interRegionLinks: meta.interRegionLinks,
+      territoryFlagsByNodeId,
+      zoneGrid: compiledZones.zoneGrid,
+      zoneBindings: compiledZones.zoneBindings,
+      resolveMapRouteId: (node) =>
+        node.mapRouteIdOverride !== undefined
+          ? node.mapRouteIdOverride
+          : resolveCroquisNodeToMapRouteId(node.id)
+    });
+    return parseRegionPackage(pkg);
+  }
+
+  function exportRegionPackageJson():
+    | { readonly status: 'ok'; readonly json: string; readonly filename: string }
+    | { readonly status: 'error'; readonly errorMessage: string } {
+    try {
+      const pkg = compileCurrentRegionPackage();
+      return {
+        status: 'ok',
+        json: `${JSON.stringify(pkg, null, 2)}\n`,
+        filename: `${pkg.regionId}_package.json`
+      };
+    } catch (err) {
+      return {
+        status: 'error',
+        errorMessage: err instanceof Error ? err.message : String(err)
+      };
+    }
+  }
+
   return {
     // Sliders & State
     seed,
@@ -2305,6 +3191,11 @@ export const useRegionalContinentStudioStore = defineStore('regionalContinentStu
     officialBackdrop,
     officialFillerTrees,
     officialFillerProps,
+    isBlankProject,
+    isEditingBoxesAndFlags,
+    isPlacingPoiMode,
+    regionMetadata,
+    activeZoneGrid,
     savedProfiles,
     undoStack,
     redoStack,
@@ -2365,6 +3256,7 @@ export const useRegionalContinentStudioStore = defineStore('regionalContinentStu
     widthPx,
     heightPx,
     selectedPOI,
+    selectedRoute,
 
     // Actions
     triggerRegenerationDebounced,
@@ -2411,8 +3303,6 @@ export const useRegionalContinentStudioStore = defineStore('regionalContinentStu
     deleteSavedProject,
     hydrateSavedProfiles,
     loadProject,
-    exportSvg,
-    importSvg,
     exportProjectJson,
     importProjectJson,
     loadCanonicalPreset,
@@ -2445,6 +3335,22 @@ export const useRegionalContinentStudioStore = defineStore('regionalContinentStu
     healEntireMapDefects,
     beginTileRender,
     updateRenderProgress,
-    finishTileRender
+    finishTileRender,
+    toggleBoxesAndFlags,
+    setPlacingPoiMode,
+    createPoiAt,
+    deletePoiById,
+    updatePoiMetadata: updatePoiMetadataAction,
+    updatePoiParcelBoxes,
+    updateRouteMetadata,
+    updateRouteWaypoints,
+    updateRouteParcelBoxes,
+    upsertTerritoryFlag,
+    removeTerritoryFlag,
+    updateRegionSettings,
+    upsertInterRegionLink,
+    deleteInterRegionLink,
+    compileCurrentRegionPackage,
+    exportRegionPackageJson
   };
 });

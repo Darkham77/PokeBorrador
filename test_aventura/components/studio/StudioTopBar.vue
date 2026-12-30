@@ -130,12 +130,37 @@ function handleJsonImport(e: Event): void {
   reader.readAsText(file);
   target.value = '';
 }
+
+function handleExportRegionPackage(): void {
+  const res = store.exportRegionPackageJson();
+  if (res.status !== 'ok') {
+    store.lastHealedReport = `Error RegionPackage: ${res.errorMessage}`;
+    return;
+  }
+  const blob = new Blob([res.json], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = res.filename;
+  a.click();
+  URL.revokeObjectURL(url);
+  store.lastHealedReport = `RegionPackage exportado: ${res.filename}`;
+}
 </script>
 
 <template>
   <header class="studio-top-bar">
     <!-- Left: Region identity & quick presets -->
     <div class="bar-group">
+      <button
+        id="btn-regional-new-blank"
+        type="button"
+        class="bar-btn"
+        title="Crear mapa en blanco para dibujar una nueva región desde cero"
+        @click="store.createBlankProject()"
+      >
+        <span class="emoji" aria-hidden="true">📄</span> Nuevo
+      </button>
       <label for="input-studio-project-name" class="sr-only-label">Nombre del proyecto</label>
       <div class="project-name-box">
         <span class="emoji" aria-hidden="true">🗺️</span>
@@ -278,6 +303,30 @@ function handleJsonImport(e: Event): void {
         </button>
       </div>
 
+      <label
+        v-if="store.displayMode === 'boxes_only'"
+        class="boxes-overlay-chk"
+        title="Mostrar líneas y pines de red sobre cajas"
+      >
+        <input
+          id="chk-boxes-network-overlay"
+          v-model="store.showBoxModeNetworkOverlay"
+          type="checkbox"
+        />
+        <span>Red</span>
+      </label>
+
+      <button
+        id="btn-regional-toggle-boxes-flags"
+        type="button"
+        class="bar-btn"
+        :class="{ active: store.isEditingBoxesAndFlags }"
+        title="Editar cajas (parcelBoxes) y pines de banderas territoriales"
+        @click="store.toggleBoxesAndFlags()"
+      >
+        <span class="emoji" aria-hidden="true">📦</span> Cajas/Banderas
+      </button>
+
       <button
         id="btn-regional-heal-all"
         type="button"
@@ -365,10 +414,19 @@ function handleJsonImport(e: Event): void {
         id="btn-regional-export-json"
         type="button"
         class="bar-btn"
-        title="Exportar JSON"
+        title="Exportar proyecto JSON"
         @click="handleExportJson"
       >
         <span class="emoji">📤</span> JSON
+      </button>
+      <button
+        id="btn-regional-export-package"
+        type="button"
+        class="bar-btn primary"
+        title="Compilar y descargar RegionPackage validado para producción"
+        @click="handleExportRegionPackage"
+      >
+        <span class="emoji" aria-hidden="true">📦</span> RegionPackage
       </button>
       <button
         id="btn-regional-export-png"
@@ -406,11 +464,12 @@ function handleJsonImport(e: Event): void {
 .studio-top-bar {
   z-index: calc(var(--z-map-floor) + 14);
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
-  gap: $spacing-sm;
+  gap: $spacing-2xs $spacing-sm;
   min-height: 40px;
-  padding: $spacing-xs $spacing-md;
+  padding: $spacing-xs $spacing-sm;
   background: var(--slate-900);
   border-block-end: 1px solid var(--slate-800);
   overflow-x: auto;
@@ -538,6 +597,9 @@ function handleJsonImport(e: Event): void {
   }
 
   &.compact {
+    justify-content: center;
+    min-width: 24px;
+    min-height: 24px;
     padding: $spacing-2xs $spacing-xs;
     background: transparent;
     border-color: transparent;
@@ -559,7 +621,7 @@ function handleJsonImport(e: Event): void {
   }
 
   &.primary {
-    background: var(--sky-dark);
+    background: color-mix(in oklch, var(--sky-dark) 78%, var(--dark));
     border-color: var(--sky);
   }
 
@@ -574,6 +636,16 @@ function handleJsonImport(e: Event): void {
     color: var(--amber-300);
     border-color: var(--amber);
   }
+}
+
+.boxes-overlay-chk {
+  display: inline-flex;
+  align-items: center;
+  gap: $spacing-2xs;
+  color: var(--slate-300);
+  font-size: var(--font-11);
+  cursor: pointer;
+  white-space: nowrap;
 }
 
 .hidden-file-input {

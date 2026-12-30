@@ -24,6 +24,7 @@ DevOps / QA Engineers.
   - `npm run test:unit [path]` (executes unit/JSDOM tests, e.g. `npm run test:unit tests/unit/maintenance/cli_args.spec.ts`)
   - Accepts flags `--watch`, `--coverage`, `--run`, and `key=value` pairs seamlessly.
 - **Adventure Suite E2E Simulation & Viewport Canvas Integrity Mandate**: Playwright end-to-end simulations for `test_aventura` (`test_aventura_e2e.ts` / `npm run sim:aventura`) MUST wait for asynchronous generation jobs (such as Web Worker continental world generation at default 400x400 scale) to settle via `#status-continent-generator:not(.is-loading)` and assert real non-empty pixel data on raster canvas viewports (`ctx.getImageData`) before advancing to tab switches or controls, preventing false-positive test passes on blank or crashing views.
+- **Baseline-Only PostgREST Table Grants on Container Reuse (`postgres_test_container.ts`)**: Blanket table, sequence, routine, and default-privilege `GRANT ALL ... TO anon, authenticated, service_role` statements inside `applyMigrationsToPostgres()` MUST run strictly on a fresh empty schema (`isFreshBaseline` / `existingTables.length === 0`) prior to applying patch migrations. When reusing an already-migrated PostgreSQL container (`ensurePostgresTestContainerReady(false)`), only idempotent role and schema-usage statements may execute so explicit migration `REVOKE` hardenings (such as `20261226150100`) are never clobbered during parallel Vitest execution.
 
 ## Key Files
 

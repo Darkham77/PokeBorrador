@@ -383,7 +383,8 @@ export async function applyMigrationsToPostgres(dbUrl: string): Promise<void> {
     `;
 
     const existingTables = tables.map((t) => t.table_name as string);
-    if (existingTables.length === 0) {
+    const isFreshBaseline = existingTables.length === 0;
+    if (isFreshBaseline) {
       const baselineContent = await fsPromises.readFile(BASELINE_FILE, 'utf-8');
       await sql.unsafe(baselineContent);
       await sql`CREATE TABLE IF NOT EXISTS public._migrations (id TEXT PRIMARY KEY, applied_at TIMESTAMPTZ DEFAULT NOW())`;
@@ -392,7 +393,7 @@ export async function applyMigrationsToPostgres(dbUrl: string): Promise<void> {
       await sql`CREATE TABLE IF NOT EXISTS public._migrations (id TEXT PRIMARY KEY, applied_at TIMESTAMPTZ DEFAULT NOW())`;
     }
 
-    // 2.5 Setup baseline PostgREST grants BEFORE patch migrations so explicit REVOKEs are preserved
+    // 2.5 Setup PostgREST roles and schema usage; only apply blanket baseline table grants on a fresh DB so subsequent migration REVOKEs are never clobbered on container reuse
     await sql.unsafe(`
       DO $$
       BEGIN
@@ -402,14 +403,22 @@ export async function applyMigrationsToPostgres(dbUrl: string): Promise<void> {
         CREATE SCHEMA IF NOT EXISTS storage;
         GRANT anon, authenticated, service_role TO authenticator;
         GRANT USAGE ON SCHEMA public, auth, storage TO anon, authenticated, service_role;
-        GRANT ALL ON ALL TABLES IN SCHEMA public TO anon, authenticated, service_role;
-        GRANT ALL ON ALL SEQUENCES IN SCHEMA public TO anon, authenticated, service_role;
-        GRANT ALL ON ALL ROUTINES IN SCHEMA public TO anon, authenticated, service_role;
-        ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON TABLES TO anon, authenticated, service_role;
-        ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON SEQUENCES TO anon, authenticated, service_role;
-        ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON ROUTINES TO anon, authenticated, service_role;
       END $$;
     `);
+
+    if (isFreshBaseline) {
+      await sql.unsafe(`
+        DO $$
+        BEGIN
+          GRANT ALL ON ALL TABLES IN SCHEMA public TO anon, authenticated, service_role;
+          GRANT ALL ON ALL SEQUENCES IN SCHEMA public TO anon, authenticated, service_role;
+          GRANT ALL ON ALL ROUTINES IN SCHEMA public TO anon, authenticated, service_role;
+          ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON TABLES TO anon, authenticated, service_role;
+          ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON SEQUENCES TO anon, authenticated, service_role;
+          ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON ROUTINES TO anon, authenticated, service_role;
+        END $$;
+      `);
+    }
 
     // 3. Apply patch migrations
     const appliedRows = await sql`SELECT id FROM public._migrations`;

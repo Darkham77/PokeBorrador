@@ -11,7 +11,10 @@
  *   4. Transfers raw RGBA preview buffers and Int32Array tile blit buffers via zero-copy Transferable.
  */
 
+import type { RegionWorldPlacement } from '@/types/world/regionPackage';
+
 import type { AutotileDefectRecord, HealingDomain } from '../../types/map/autotileHealingTypes.ts';
+import type { StudioInterRegionLinkDraft } from '../../types/map/canonicalPresetTypes.ts';
 import type { MountainHealPolicy } from '../../types/map/continentBrushTypes.ts';
 import type {
   ContinentGenerationPhase,
@@ -27,6 +30,7 @@ import {
 } from './canvasTileRenderer.ts';
 import {
   buildCanonicalRegionMap,
+  getCanonicalRegionSpec,
   type CanonicalPresetId
 } from './continent/canonicalRegionPresets.ts';
 import { generatePokemonContinentalWorld } from './continent/continentalEngine.ts';
@@ -70,6 +74,8 @@ export interface FullWorkerGenerationOutput {
   readonly detectedDefectCount: number;
   readonly defectRecords?: readonly AutotileDefectRecord[];
   readonly packedBlit: PackedMapBlitPayload;
+  readonly worldPlacement?: RegionWorldPlacement;
+  readonly interRegionLinks?: readonly StudioInterRegionLinkDraft[];
 }
 
 export interface HealAllWorkerJobInput {
@@ -167,6 +173,8 @@ export interface GenerationSuccessResponse {
   readonly detectedDefectCount: number;
   readonly defectRecords?: readonly AutotileDefectRecord[];
   readonly packedBlit: PackedMapBlitPayload;
+  readonly worldPlacement?: RegionWorldPlacement;
+  readonly interRegionLinks?: readonly StudioInterRegionLinkDraft[];
 }
 
 export interface HealAllSuccessResponse {
@@ -474,8 +482,14 @@ export function executePresetWorkerJob(
   skipPackedBlit = false
 ): FullWorkerGenerationOutput {
   onProgress?.('sculpting', PROGRESS_PERCENT_SCULPTING);
+  const spec = getCanonicalRegionSpec(presetId);
   const result = buildCanonicalRegionMap(presetId);
-  return finalizeWorkerPipelineOutput(result, onProgress, skipPackedBlit);
+  const finalized = finalizeWorkerPipelineOutput(result, onProgress, skipPackedBlit);
+  return {
+    ...finalized,
+    ...(spec.worldPlacement ? { worldPlacement: spec.worldPlacement } : {}),
+    ...(spec.interRegionLinks ? { interRegionLinks: spec.interRegionLinks } : {})
+  };
 }
 
 /**
@@ -602,7 +616,9 @@ function postGenerationOutput(
     rawBuffer,
     detectedDefectCount: genOut.detectedDefectCount,
     defectRecords: genOut.defectRecords,
-    packedBlit: genOut.packedBlit
+    packedBlit: genOut.packedBlit,
+    ...(genOut.worldPlacement ? { worldPlacement: genOut.worldPlacement } : {}),
+    ...(genOut.interRegionLinks ? { interRegionLinks: genOut.interRegionLinks } : {})
   };
   const transfers: Transferable[] = [genOut.packedBlit.coordsBuffer];
   if (rawBuffer) {

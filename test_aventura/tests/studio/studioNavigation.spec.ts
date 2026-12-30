@@ -2,7 +2,7 @@
  * test_aventura/tests/studio/studioNavigation.spec.ts
  *
  * Component tests verifying tab shell and internal cross-studio navigation emits
- * across RegionalStudioToolbar, AutotileStudioView, AssetAtlasInspectorView, and App.
+ * across StudioTopBar, AutotileStudioView, AssetAtlasInspectorView, and App.
  *
  * @vitest-environment jsdom
  */
@@ -42,6 +42,7 @@ describe('Adventure Studio Suite — Tab Shell & Internal Navigation', () => {
     expect(wrapper.find('#tab-map-studio').exists()).toBe(false);
     expect(wrapper.find('#tab-graph-studio').exists()).toBe(false);
     expect(wrapper.find('#tab-cell-studio').exists()).toBe(false);
+    expect(wrapper.find('#tab-boxes').exists()).toBe(false);
 
     wrapper.unmount();
   });

@@ -38,7 +38,7 @@ World Exploration & Map Integration Team.
 - [`offscreenPlayerPointer.ts`](./offscreenPlayerPointer.ts): Screen-edge indicator math keeping off-screen player markers clamped within safe HUD margins.
 - [`playerSpriteAnimator.ts`](./playerSpriteAnimator.ts): Spritesheet walk/bike/surf frame selector and preloader resolving WebP trainer sheets via `getAssetUrl`.
 - [`poiLabelScale.ts`](./poiLabelScale.ts): Pure zoom counter-scaling (`computePoiLabelZoomScale`) keeping POI/route labels legible across zoom levels and cave/mountain node predicate (`isCaveOrMountainNode`).
-- [`regionPackage.ts`](./regionPackage.ts): Valibot parser, strict referential integrity & base64 LE/zone grid decoder (`parseRegionPackage`), $O(1)$ `hydrateRegionPackage`, `projectRegionPointToWorld`, and `composeMultiRegionLinks`.
+- [`regionPackage.ts`](./regionPackage.ts): Valibot parser (`assertCoordInBounds` validating waypoints and optional decimal `territoryFlagTile`), strict referential integrity & base64 LE/zone grid decoder (`parseRegionPackage`), $O(1)$ `hydrateRegionPackage`, `projectRegionPointToWorld`, and `composeMultiRegionLinks`.
 - [`routeGateGeometry.ts`](./routeGateGeometry.ts): Route gatehouse footprint and interior door portal geometry helpers.
 - [`routeGateObstacleResolver.ts`](./routeGateObstacleResolver.ts): Active overworld gate obstacle placement and blocked tile set builder.
 - [`transitEncounterEngine.ts`](./transitEncounterEngine.ts): Module implementation.

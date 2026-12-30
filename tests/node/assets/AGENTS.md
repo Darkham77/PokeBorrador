@@ -25,4 +25,4 @@ Asset Pipeline Engineers / Quality Assurance.
 
 ## Child DOX Index
 
-- _This directory contains specialized domain logic and files with no subdirectories._
+- [`bakeRegionRuntime.test.ts`](./bakeRegionRuntime.test.ts): Pure-Node verification suite for `bake_region_runtime.ts` (`region=johto` and `project=<temp.json>`).

@@ -71,6 +71,7 @@ interface TestNode {
   role: AdventureNodeRole;
   mapRouteId: MapRouteId | null;
   tile: RegionTileCoord;
+  territoryFlagTile?: RegionTileCoord;
   isFlyable: boolean;
   isOnWater: boolean;
   hasPokecenter: boolean;
@@ -839,5 +840,20 @@ describe('RegionPackage domain contract, validator, hydrator, and multi-region l
         johto: hydrateRegionPackage(parseRegionPackage(mismatchWpJohto))
       })
     ).toThrow(/mismatched waypoints/);
+  });
+
+  it('accepts decimal territoryFlagTile inside dimensions and rejects out-of-bounds values loudly', () => {
+    const valid = buildValidKantoFixture();
+    atIndex(valid.nodes, 1, 'nodes').territoryFlagTile = { x: 2.75, y: 1.25 };
+    const parsed = parseRegionPackage(valid);
+    expect(parsed.nodes[1]?.territoryFlagTile).toEqual({ x: 2.75, y: 1.25 });
+
+    const outOfBoundsX = buildValidKantoFixture();
+    atIndex(outOfBoundsX.nodes, 1, 'nodes').territoryFlagTile = { x: 4.5, y: 1 };
+    expect(() => parseRegionPackage(outOfBoundsX)).toThrow(/Integrity validation failed/);
+
+    const negativeY = buildValidKantoFixture();
+    atIndex(negativeY.nodes, 1, 'nodes').territoryFlagTile = { x: 1, y: -0.1 };
+    expect(() => parseRegionPackage(negativeY)).toThrow(/Integrity validation failed/);
   });
 });

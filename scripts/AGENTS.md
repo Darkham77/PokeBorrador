@@ -63,7 +63,7 @@ DevOps / Tooling Engineers.
 
 ## Verification
 
-- Execute scripts natively to verify they pass sandboxed permission audits.
+- Execute scripts natively (or via registered `package.json` entrypoints such as `npm run bake:region-runtime`) to verify they pass sandboxed permission audits.
 
 ## Child DOX Index
 

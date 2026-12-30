@@ -168,7 +168,7 @@ async function runTestAventuraSuite(): Promise<void> {
     }
 
     await clickIdSafely(page, 'btn-display-hybrid', 'Modo de visualización Híbrido');
-    await clickIdSafely(page, 'btn-display-tiles', 'Modo de visualización Tiles GBA');
+    await clickIdSafely(page, 'btn-display-tiles_only', 'Modo de visualización Tiles GBA');
     await clickIdSafely(page, 'btn-random-seed', 'Generar semilla aleatoria');
     await clickIdSafely(page, 'btn-dim-128', 'Escala 128x128');
 
@@ -180,9 +180,9 @@ async function runTestAventuraSuite(): Promise<void> {
       },
       { timeout: CONTINENT_GENERATION_TIMEOUT_MS }
     );
-    await page.locator('#btn-preset-kanto').waitFor({ state: 'visible' });
+    await page.locator('#btn-topbar-preset-kanto').waitFor({ state: 'visible' });
 
-    await clickIdSafely(page, 'btn-preset-kanto', 'Cargar Preset Canónico Kanto');
+    await clickIdSafely(page, 'btn-topbar-preset-kanto', 'Cargar Preset Canónico Kanto');
     await page.locator('#btn-regional-center-view').waitFor({ state: 'visible' });
     await clickIdSafely(page, 'btn-regional-center-view', 'Centrar viewport regional');
 

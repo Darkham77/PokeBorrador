@@ -10,6 +10,11 @@
 
 import { computed } from 'vue';
 
+import {
+  getZoneCodeAtTile,
+  ZONE_CODE_SAFE,
+  ZONE_CODE_UNASSIGNED
+} from '@/logic/adventure/zoneGrid';
 import { PERCENT_BASE_MULTIPLIER } from '@/logic/constants/gameplay';
 
 import { useRegionalContinentStudioStore } from '../../stores/continentStudioStore.ts';
@@ -37,6 +42,16 @@ const cursorTerrainLabel = computed<string>(() => {
   return 'Pasto';
 });
 
+const cursorZoneLabel = computed<string | null>(() => {
+  const tile = props.hoverTile;
+  const zg = store.activeZoneGrid;
+  if (!tile || !zg) return null;
+  const code = getZoneCodeAtTile(zg, tile.x, tile.y);
+  if (code === ZONE_CODE_SAFE) return 'Segura';
+  if (code === ZONE_CODE_UNASSIGNED) return 'Sin zona';
+  return `Zona #${code}`;
+});
+
 const zoomPercent = computed<number>(() => Math.round(props.zoom * PERCENT_BASE_MULTIPLIER));
 </script>
 
@@ -48,6 +63,9 @@ const zoomPercent = computed<number>(() => Math.round(props.zoom * PERCENT_BASE_
         <strong>{{ hoverTile ? `${hoverTile.x}, ${hoverTile.y}` : '—, —' }}</strong>
       </span>
       <span class="terrain-chip">{{ cursorTerrainLabel }}</span>
+      <span v-if="cursorZoneLabel" id="status-bar-zone-chip" class="zone-chip">
+        {{ cursorZoneLabel }}
+      </span>
       <span v-if="store.lastHealedReport" class="action-chip" :title="store.lastHealedReport">
         {{ store.lastHealedReport }}
       </span>
@@ -119,6 +137,15 @@ const zoomPercent = computed<number>(() => Math.round(props.zoom * PERCENT_BASE_
   border-radius: $radius-sm;
   background: var(--slate-800);
   color: var(--sky);
+  font-weight: $font-weight-semibold;
+  white-space: nowrap;
+}
+
+.zone-chip {
+  padding: $spacing-2xs $spacing-xs;
+  border-radius: $radius-sm;
+  background: var(--slate-800);
+  color: var(--amber);
   font-weight: $font-weight-semibold;
   white-space: nowrap;
 }

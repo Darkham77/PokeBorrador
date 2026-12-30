@@ -1145,7 +1145,7 @@ export function buildAdventureWorldGraph(
     if ((navGrid.flags[anchorIdx]! & NAV_FLAG_BLOCKED_SOLID) === 0) {
       navGrid.flags[anchorIdx] = navGrid.flags[anchorIdx]! | NAV_FLAG_STREET;
     }
-    const role = classifyPoiNodeRole(poi);
+    const role = poi.roleOverride ?? classifyPoiNodeRole(poi);
     const isPlayablePoi = poi.type !== 'route_gate' && poi.type !== 'route_junction';
     const anchorOnWater = navGrid.isOpenWater(anchor.gridX, anchor.gridY);
     const huntPatches = isPlayablePoi
@@ -1203,7 +1203,11 @@ export function buildAdventureWorldGraph(
       ...(isPlayablePoi ? { huntParcelBoxes: getPoiMosaicRects(poi) } : {}),
       huntAllowSurfForGrass: anchorOnWater,
       huntAllowCoastalWaterMargin: true,
-      urbanLayout: poi.urbanLayout
+      urbanLayout: poi.urbanLayout,
+      ...(poi.territoryFlagTile ? { territoryFlagTile: poi.territoryFlagTile } : {}),
+      ...(poi.mapRouteIdOverride !== undefined
+        ? { mapRouteIdOverride: poi.mapRouteIdOverride }
+        : {})
     };
     nodesById.set(node.id, node);
   }

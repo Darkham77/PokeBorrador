@@ -1,10 +1,10 @@
 /**
  * src/data/world/territoryFlagPositions.ts
  *
- * Single source of truth for Kanto territory flagpole world positions.
+ * Single source of truth for canonical Kanto territory flagpole world positions.
  * Coordinates are in official 410x400 Kanto map tiles (pole bottom-center pivot),
  * scaled uniformly by tile pixel size in both the game canvas (32px/tile) and
- * the `KantoBoxesFlagsEditorView` sandbox editor (16px/tile).
+ * Continent Studio (16px/tile).
  */
 
 import type { DisplayText } from '@francogp/auditor';

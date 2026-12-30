@@ -1,18 +1,19 @@
 <script setup lang="ts">
 /**
- * src/components/map/RegionalNetworkSvgOverlay.vue
+ * test_aventura/components/studio/RegionalNetworkSvgOverlay.vue
  *
  * INTERACTIVE BIDIRECTIONAL SVG ROUTE & POI OVERLAY
  *
  * Enforces User Directives:
  *   1. Unified Coordinate Space: Shares exact viewBox with canvas pixel resolution (viewBox="0 0 widthPx heightPx").
  *      POIs anchor at (gridX * 32 + footprintWidth * 16, gridY * 32 + footprintHeight * 16) for geometric centering.
+ *   2. Route Waypoint Editing: Drag selected route waypoints cleanly at 60 FPS with a single store commit on pointerup.
  *   3. Optimized Drag & Drop: 60 FPS transient visual repositioning on pointermove,
  *      dispatches targeted incident A* recomputation only on pointerup.
  */
 
 import type { DisplayText } from '@francogp/auditor';
-import { ref, computed, useTemplateRef } from 'vue';
+import { ref, computed, onUnmounted, useTemplateRef } from 'vue';
 
 import { CANVAS_TILE_SIZE, STUDIO_TILE_SIZE } from '../../config/studioConstants.ts';
 import {
@@ -27,7 +28,8 @@ import {
   MOSAIC_ROUTE_COLOR_SLOTS,
   type MosaicRouteColorSlot,
   type POINode,
-  type RouteEdge
+  type RouteEdge,
+  type RouteWaypoint
 } from '../../types/map/poiTypes.ts';
 
 const SCHEMATIC_CURVE_BOW_FACTOR = 0.08;
@@ -114,6 +116,147 @@ const isDragging = ref<boolean>(false);
 const activeDragNodeId = ref<string | null>(null);
 const dragPointerOffset = ref<{ x: number; y: number }>({ x: 0, y: 0 });
 
+interface WaypointDragState {
+  readonly pointerId: number;
+  readonly routeId: DisplayText;
+  readonly waypointIndex: number;
+  readonly originalWaypoints: readonly RouteWaypoint[];
+}
+
+const activeWaypointDrag = ref<WaypointDragState | null>(null);
+const previewWaypoints = ref<readonly RouteWaypoint[] | null>(null);
+
+function resolveEffectiveWaypoints(edge: RouteEdge): readonly RouteWaypoint[] {
+  if (
+    activeWaypointDrag.value &&
+    activeWaypointDrag.value.routeId === edge.id &&
+    previewWaypoints.value
+  ) {
+    return previewWaypoints.value;
+  }
+  return edge.waypoints;
+}
+
+function detachWaypointDragListeners(): void {
+  globalThis.removeEventListener('pointermove', onWaypointDragMove);
+  globalThis.removeEventListener('pointerup', onWaypointDragEnd);
+  globalThis.removeEventListener('pointercancel', onWaypointDragCancel);
+}
+
+function onWaypointDragMove(e: PointerEvent): void {
+  const drag = activeWaypointDrag.value;
+  if (!drag || e.pointerId !== drag.pointerId) return;
+  const svgPt = screenToSvgCoords(e);
+  const cont = store.continentMap;
+  const maxW = cont?.width ?? store.mapDimension;
+  const maxH = cont?.height ?? store.mapDimension;
+  const tileX = Math.max(
+    0,
+    Math.min(maxW - 1, Math.round((svgPt.x - STUDIO_TILE_SIZE) / CANVAS_TILE_SIZE))
+  );
+  const tileY = Math.max(
+    0,
+    Math.min(maxH - 1, Math.round((svgPt.y - STUDIO_TILE_SIZE) / CANVAS_TILE_SIZE))
+  );
+  previewWaypoints.value = drag.originalWaypoints.map((wp, i) =>
+    i === drag.waypointIndex ? { x: tileX, y: tileY } : wp
+  );
+}
+
+function onWaypointDragEnd(e: PointerEvent): void {
+  const drag = activeWaypointDrag.value;
+  const nextWps = previewWaypoints.value;
+  if (!drag || e.pointerId !== drag.pointerId) return;
+  activeWaypointDrag.value = null;
+  previewWaypoints.value = null;
+  detachWaypointDragListeners();
+  if (!nextWps) return;
+  const unchanged =
+    nextWps.length === drag.originalWaypoints.length &&
+    nextWps.every(
+      (wp, i) => wp.x === drag.originalWaypoints[i]?.x && wp.y === drag.originalWaypoints[i]?.y
+    );
+  if (!unchanged) {
+    store.updateRouteWaypoints(drag.routeId, nextWps);
+  }
+}
+
+function onWaypointDragCancel(): void {
+  activeWaypointDrag.value = null;
+  previewWaypoints.value = null;
+  detachWaypointDragListeners();
+}
+
+function handleWaypointPointerDown(edge: RouteEdge, idx: number, e: PointerEvent): void {
+  if (e.button !== 0 || store.isHealingBrushActive) return;
+  e.stopPropagation();
+  activeWaypointDrag.value = {
+    pointerId: e.pointerId,
+    routeId: edge.id,
+    waypointIndex: idx,
+    originalWaypoints: edge.waypoints
+  };
+  previewWaypoints.value = [...edge.waypoints];
+  globalThis.addEventListener('pointermove', onWaypointDragMove);
+  globalThis.addEventListener('pointerup', onWaypointDragEnd);
+  globalThis.addEventListener('pointercancel', onWaypointDragCancel);
+}
+
+function handleInsertWaypointMidpoint(edge: RouteEdge, segmentIdx: number, e: MouseEvent): void {
+  if (store.isHealingBrushActive) return;
+  e.stopPropagation();
+  const a = edge.waypoints[segmentIdx];
+  const b = edge.waypoints[segmentIdx + 1];
+  if (!a || !b) return;
+  const mid: RouteWaypoint = {
+    x: Math.round((a.x + b.x) / 2),
+    y: Math.round((a.y + b.y) / 2)
+  };
+  const nextWps = [
+    ...edge.waypoints.slice(0, segmentIdx + 1),
+    mid,
+    ...edge.waypoints.slice(segmentIdx + 1)
+  ];
+  store.updateRouteWaypoints(edge.id, nextWps);
+}
+
+interface MidpointInsertMarker {
+  readonly index: number;
+  readonly x: number;
+  readonly y: number;
+}
+
+const selectedRouteEdge = computed<RouteEdge | null>(() => {
+  if (!store.selectedRouteId || store.isHealingBrushActive) return null;
+  return store.routes.find((r) => r.id === store.selectedRouteId) ?? null;
+});
+
+const selectedRouteWaypoints = computed<readonly RouteWaypoint[]>(() => {
+  const edge = selectedRouteEdge.value;
+  if (!edge) return [];
+  return resolveEffectiveWaypoints(edge);
+});
+
+const selectedRouteMidpoints = computed<readonly MidpointInsertMarker[]>(() => {
+  const wps = selectedRouteWaypoints.value;
+  if (wps.length < 2) return [];
+  const items: MidpointInsertMarker[] = [];
+  for (let i = 0; i < wps.length - 1; i += 1) {
+    const a = wps[i]!;
+    const b = wps[i + 1]!;
+    items.push({
+      index: i,
+      x: ((a.x + b.x) / 2) * CANVAS_TILE_SIZE + STUDIO_TILE_SIZE,
+      y: ((a.y + b.y) / 2) * CANVAS_TILE_SIZE + STUDIO_TILE_SIZE
+    });
+  }
+  return items;
+});
+
+onUnmounted(() => {
+  detachWaypointDragListeners();
+});
+
 /**
  * Computes exact center coordinates in SVG pixel space for a POI node.
  * Directiva 1: (gridX * 32 + footprintWidth * 16, gridY * 32 + footprintHeight * 16)
@@ -162,9 +305,10 @@ function getRoutePathD(edge: RouteEdge): string {
   }
 
   // Hybrid / Boxes mode: follow ONLY the real walked waypoints (zero fake diagonals to city centers)
+  const wps = resolveEffectiveWaypoints(edge);
   const pts: DisplayText[] = [];
-  for (let i = 0; i < edge.waypoints.length; i++) {
-    const wp = edge.waypoints[i]!;
+  for (let i = 0; i < wps.length; i++) {
+    const wp = wps[i]!;
     const cmd = i === 0 ? 'M' : 'L';
     pts.push(
       `${cmd} ${(wp.x * CANVAS_TILE_SIZE + STUDIO_TILE_SIZE).toFixed(1)} ${(wp.y * CANVAS_TILE_SIZE + STUDIO_TILE_SIZE).toFixed(1)}` as DisplayText
@@ -554,7 +698,11 @@ function handleDefectMarkerClick(filterIndex: number, e: Event): void {
     </g>
 
     <!-- Route Edges Group -->
-    <g v-if="showNetworkEdgesAndPins" class="route-edges-layer">
+    <g
+      v-if="showNetworkEdgesAndPins"
+      class="route-edges-layer"
+      :class="{ 'is-interactive': !store.isHealingBrushActive }"
+    >
       <g
         v-for="edge in store.routes"
         :id="`route-edge-${edge.id}`"
@@ -788,6 +936,31 @@ function handleDefectMarkerClick(filterIndex: number, e: Event): void {
         <text class="defect-marker-glyph" text-anchor="middle" dominant-baseline="central">!</text>
       </g>
     </g>
+
+    <!-- Selected Route Editable Waypoint Handles & Midpoint Inserters -->
+    <g v-if="selectedRouteEdge && showNetworkEdgesAndPins" class="route-waypoints-edit-layer">
+      <circle
+        v-for="mid in selectedRouteMidpoints"
+        :id="`route-wp-insert-${mid.index}`"
+        :key="`wp_insert_${mid.index}`"
+        class="route-waypoint-insert-btn"
+        :cx="mid.x"
+        :cy="mid.y"
+        r="7"
+        @pointerdown.stop
+        @click="handleInsertWaypointMidpoint(selectedRouteEdge, mid.index, $event)"
+      />
+      <circle
+        v-for="(wp, idx) in selectedRouteWaypoints"
+        :id="`route-wp-handle-${idx}`"
+        :key="`wp_handle_${idx}`"
+        class="route-waypoint-handle"
+        :cx="wp.x * CANVAS_TILE_SIZE + STUDIO_TILE_SIZE"
+        :cy="wp.y * CANVAS_TILE_SIZE + STUDIO_TILE_SIZE"
+        r="10"
+        @pointerdown="handleWaypointPointerDown(selectedRouteEdge, idx, $event)"
+      />
+    </g>
   </svg>
 </template>
 
@@ -997,6 +1170,36 @@ function handleDefectMarkerClick(filterIndex: number, e: Event): void {
     fill: $slate-50;
     letter-spacing: 0.4px;
   }
+}
+
+.route-edges-layer.is-interactive {
+  .route-halo,
+  .route-stroke,
+  .route-label-group {
+    pointer-events: auto;
+    cursor: pointer;
+  }
+}
+
+.route-waypoint-handle {
+  fill: var(--gold);
+  stroke: var(--slate-950);
+  stroke-width: 2.5;
+  pointer-events: auto;
+  cursor: grab;
+
+  &:active {
+    cursor: grabbing;
+  }
+}
+
+.route-waypoint-insert-btn {
+  fill: var(--sky);
+  fill-opacity: 0.75;
+  stroke: var(--slate-950);
+  stroke-width: 2;
+  pointer-events: auto;
+  cursor: copy;
 }
 
 .route-edge-item {

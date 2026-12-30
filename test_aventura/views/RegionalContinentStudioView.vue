@@ -15,6 +15,7 @@ import gsap from 'gsap';
 import { computed, onActivated, onDeactivated, onMounted, onUnmounted, ref, watch } from 'vue';
 
 import RegionalNetworkSvgOverlay from '../components/studio/RegionalNetworkSvgOverlay.vue';
+import StudioBoxesAndFlagsOverlay from '../components/studio/StudioBoxesAndFlagsOverlay.vue';
 import StudioEntitySelectionOverlay from '../components/studio/StudioEntitySelectionOverlay.vue';
 import StudioRightPanel from '../components/studio/StudioRightPanel.vue';
 import StudioRouteGateObstaclesOverlay from '../components/studio/StudioRouteGateObstaclesOverlay.vue';
@@ -36,6 +37,7 @@ import {
   buildAdventureRenderLayers,
   createOfficialRasterImageLoader
 } from '../logic/map/canvasViewportBlitter.ts';
+import { clampFloatCoord } from '../logic/map/continentEntityEditorEngine.ts';
 import { bresenhamLinePoints, brushSizeToRadius } from '../logic/utils/gridGeometryUtils.ts';
 import {
   clampViewportPan,
@@ -44,7 +46,8 @@ import {
 } from '../logic/utils/svgCoordinateUtils.ts';
 import { useRegionalContinentStudioStore } from '../stores/continentStudioStore.ts';
 import type { GridPoint2D } from '../types/map/continentBrushTypes.ts';
-import type { StudioToolId } from '../types/map/studioEditorTypes.ts';
+import type { RouteWaypoint } from '../types/map/poiTypes.ts';
+import type { EditableEntityKind, StudioToolId } from '../types/map/studioEditorTypes.ts';
 import type { AdventureSuiteToolId } from '../types/map/studioNavigationTypes.ts';
 
 const emit = defineEmits<(e: 'navigate', tool: AdventureSuiteToolId) => void>();
@@ -432,6 +435,7 @@ let lastDraggedTile: GridPoint2D | null = null;
 let activeBrushPointer: { readonly pointerId: number; x: number; y: number } | null = null;
 let activeEntityDrag: {
   readonly pointerId: number;
+  readonly entityKind: EditableEntityKind;
   readonly offsetTilesX: number;
   readonly offsetTilesY: number;
   readonly startX: number;
@@ -441,6 +445,23 @@ let lastViewportPointer: { x: number; y: number; pointerType?: string } | null =
 
 const activePanAxes = new Set<KeyboardPanAxis>();
 let isKeyboardPanTickerAttached = false;
+
+function resolveViewportFloatTileCoords(clientX: number, clientY: number): RouteWaypoint | null {
+  if (!viewportContainerRef.value || !store.continentMap) return null;
+  const rect = viewportRectCache.get();
+  if (!rect) return null;
+  const worldX = (clientX - rect.left - panX.value) / zoom.value;
+  const worldY = (clientY - rect.top - panY.value) / zoom.value;
+  const x = worldX / CANVAS_TILE_SIZE;
+  const y = worldY / CANVAS_TILE_SIZE;
+  if (x < 0 || x > store.continentMap.width || y < 0 || y > store.continentMap.height) {
+    return null;
+  }
+  return {
+    x: clampFloatCoord(x, 0, store.continentMap.width),
+    y: clampFloatCoord(y, 0, store.continentMap.height)
+  };
+}
 
 function resolveViewportTileCoords(clientX: number, clientY: number): GridPoint2D | null {
   if (!viewportContainerRef.value || !store.continentMap) return null;
@@ -831,6 +852,17 @@ function detachEntityDragListeners(): void {
 
 function onEntityDragMove(e: PointerEvent): void {
   if (!activeEntityDrag || e.pointerId !== activeEntityDrag.pointerId) return;
+  if (activeEntityDrag.entityKind === 'territory_flag') {
+    const floatPt = resolveViewportFloatTileCoords(e.clientX, e.clientY);
+    if (!floatPt) return;
+    setHoverViewportTileIfChanged({ x: Math.floor(floatPt.x), y: Math.floor(floatPt.y) });
+    const maxW = store.continentMap?.width ?? floatPt.x;
+    const maxH = store.continentMap?.height ?? floatPt.y;
+    const nextX = clampFloatCoord(floatPt.x - activeEntityDrag.offsetTilesX, 0, maxW);
+    const nextY = clampFloatCoord(floatPt.y - activeEntityDrag.offsetTilesY, 0, maxH);
+    entityDragPreviewPos.value = { x: nextX, y: nextY };
+    return;
+  }
   const coords = resolveViewportTileCoords(e.clientX, e.clientY);
   if (!coords) return;
   setHoverViewportTileIfChanged(coords);
@@ -1055,6 +1087,11 @@ function shouldIgnoreViewportPointerDown(target: HTMLElement | null): boolean {
     target?.closest('.viewport-fab-controls') ||
     target?.closest('.poi-node-item') ||
     target?.closest('.studio-gate-obstacle-btn') ||
+    target?.closest('.studio-box-rect') ||
+    target?.closest('.studio-box-handle') ||
+    target?.closest('.studio-territory-flag-pin') ||
+    target?.closest('.route-waypoint-handle') ||
+    target?.closest('.route-waypoint-insert-btn') ||
     (!store.isHealingBrushActive && target?.closest('.defect-marker-item')) ||
     target?.closest('.line-mode-hud-banner')
   );
@@ -1105,12 +1142,21 @@ function handlePointerDown(e: PointerEvent): void {
 
   // Universal Select / Drag Tool (`V`)
   if (store.activeTool === 'select') {
+    if (store.isPlacingPoiMode) {
+      store.createPoiAt(coords.x, coords.y);
+      return;
+    }
     const hit = store.selectEntityAt(coords.x, coords.y);
     if (hit) {
+      const dragAnchor =
+        hit.kind === 'territory_flag'
+          ? (resolveViewportFloatTileCoords(e.clientX, e.clientY) ?? coords)
+          : coords;
       activeEntityDrag = {
         pointerId: e.pointerId,
-        offsetTilesX: coords.x - hit.x,
-        offsetTilesY: coords.y - hit.y,
+        entityKind: hit.kind,
+        offsetTilesX: dragAnchor.x - hit.x,
+        offsetTilesY: dragAnchor.y - hit.y,
         startX: hit.x,
         startY: hit.y
       };
@@ -1191,12 +1237,18 @@ onMounted(() => {
   if (typeof document !== 'undefined') {
     document.addEventListener('visibilitychange', handleStudioVisibilityChange);
   }
-  measureViewportSize();
   if (typeof ResizeObserver !== 'undefined' && viewportContainerRef.value) {
-    viewportResizeObserver = new ResizeObserver(() => {
+    viewportResizeObserver = new ResizeObserver((entries) => {
+      const entry = entries[0];
+      if (entry && entry.contentRect.width > 0 && entry.contentRect.height > 0) {
+        viewportRectCache.setObservedSize(entry.contentRect.width, entry.contentRect.height);
+        return;
+      }
       measureViewportSize();
     });
     viewportResizeObserver.observe(viewportContainerRef.value);
+  } else {
+    measureViewportSize();
   }
   officialRasterLoader.loadUrl(store.officialRasterImageUrl);
   if (!store.continentMap) {
@@ -1212,11 +1264,11 @@ onActivated(() => {
   if (typeof document !== 'undefined') {
     document.addEventListener('visibilitychange', handleStudioVisibilityChange);
   }
-  measureViewportSize();
   if (skipNextActivatedSync) {
     skipNextActivatedSync = false;
     return;
   }
+  measureViewportSize();
   officialRasterLoader.loadUrl(store.officialRasterImageUrl);
   if (store.continentMap) {
     syncFullMapIntoChunkEngine();
@@ -1324,6 +1376,12 @@ onUnmounted(() => {
             <StudioRouteGateObstaclesOverlay
               v-if="store.layerVisibility.network"
               :resolve-tile-from-client="resolveViewportTileCoords"
+            />
+
+            <!-- Layer 3c: Interactive Parcel Boxes & Territory Flag Pins -->
+            <StudioBoxesAndFlagsOverlay
+              v-if="store.isEditingBoxesAndFlags && store.layerVisibility.network"
+              :resolve-float-tile="resolveViewportFloatTileCoords"
             />
 
             <!-- Layer 4: Brush Line Preview & Visual Reticle -->
@@ -1513,6 +1571,7 @@ onUnmounted(() => {
   position: absolute;
   overflow: clip;
   inset: 0;
+  contain: strict;
   pointer-events: none;
 }
 
@@ -1530,6 +1589,7 @@ onUnmounted(() => {
   position: absolute;
   top: 0;
   left: 0;
+  contain: layout style;
   pointer-events: none;
 
   .world-svg-overlay {

@@ -97,7 +97,10 @@ export interface ContinentGeneratorOptions {
 }
 
 import type { RegionMacroArchetype } from '../../types/map/pokemonGraphTypes.ts';
-import type { ContinentCellDetails } from './geologicalAutotilingEngine.ts';
+import {
+  compileGeologicalAutotiling,
+  type ContinentCellDetails
+} from './geologicalAutotilingEngine.ts';
 export type { ContinentCellDetails } from './geologicalAutotilingEngine.ts';
 import {
   distributePerimeterBeach,
@@ -692,5 +695,63 @@ export function generateContinentMap(options?: ContinentGeneratorOptions): Conti
     geologicalClusters,
     archipelagoIslands,
     riverDrainage
+  };
+}
+
+/**
+ * Generates an initialized blank continent map (flat temperate meadow grass at elevation 0)
+ * passing through `compileGeologicalAutotiling` so brush, eraser, and history deltas operate immediately.
+ */
+export function createBlankContinentMap(
+  width: number,
+  height: number,
+  seed: number = 1
+): ContinentMapResult {
+  const terrainMatrix: WaterTerrainKind[][] = Array.from({ length: height }, () =>
+    Array.from({ length: width }, (): WaterTerrainKind => 'grass')
+  );
+  const heightmap: number[][] = Array.from({ length: height }, () => Array<number>(width).fill(0));
+  const biomeGrid: MacroBiome[][] = Array.from({ length: height }, () =>
+    Array.from({ length: width }, (): MacroBiome => 'temperate_meadow')
+  );
+  const transitionBufferGrid: boolean[][] = Array.from({ length: height }, () =>
+    Array<boolean>(width).fill(false)
+  );
+  const totalCells = width * height;
+  const temperatureMap = new Float32Array(totalCells).fill(0.5);
+  const moistureMap = new Float32Array(totalCells).fill(0.5);
+
+  const macroBiomes: MacroBiomeResult = {
+    biomeGrid,
+    transitionBufferGrid,
+    temperatureMap,
+    moistureMap,
+    stats: {
+      temperate_meadow: totalCells,
+      mint_highland: 0,
+      viridian_forest: 0,
+      arid_desert: 0,
+      volcanic_plateau: 0
+    }
+  };
+
+  const autotiled = compileGeologicalAutotiling(terrainMatrix, heightmap, macroBiomes, {
+    seed,
+    mountainPalette: DEFAULT_MOUNTAIN_PALETTE
+  });
+
+  return {
+    width,
+    height,
+    seed,
+    terrainMatrix: autotiled.sanitizedWaterMatrix,
+    heightmap,
+    resolvedWater: autotiled.resolvedWater,
+    resolvedMountain: autotiled.resolvedMountain,
+    placedStairs: [],
+    cells: autotiled.cells,
+    mountainPalette: DEFAULT_MOUNTAIN_PALETTE,
+    macroBiomes,
+    resolvedMacroBiomes: autotiled.resolvedMacroBiomes
   };
 }

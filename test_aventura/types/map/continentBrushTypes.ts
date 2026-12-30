@@ -31,7 +31,7 @@ export type BrushShape = (typeof BRUSH_SHAPES)[number];
 export const BRUSH_SIZE_OPTIONS = [1, 3, 5, 9, 15] as const;
 export type BrushSizeOption = (typeof BRUSH_SIZE_OPTIONS)[number];
 
-const MOUNTAIN_HEAL_POLICIES = ['erode', 'fill'] as const;
+export const MOUNTAIN_HEAL_POLICIES = ['erode', 'fill'] as const;
 export type MountainHealPolicy = (typeof MOUNTAIN_HEAL_POLICIES)[number];
 
 const BRUSH_TARGET_CATEGORIES = ['terrain', 'mountain', 'biome', 'route', 'wilderness'] as const;

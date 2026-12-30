@@ -11,9 +11,6 @@ const AssetAtlasInspectorView = defineAsyncComponent(
 );
 const AutotileStudioView = defineAsyncComponent(() => import('./views/AutotileStudioView.vue'));
 const KantoAdventureView = defineAsyncComponent(() => import('./views/KantoAdventureView.vue'));
-const KantoBoxesFlagsEditorView = defineAsyncComponent(
-  () => import('./views/KantoBoxesFlagsEditorView.vue')
-);
 const RegionalContinentStudioView = defineAsyncComponent(
   () => import('./views/RegionalContinentStudioView.vue')
 );
@@ -42,8 +39,7 @@ const tabs: readonly {
   { id: 'kanto', icon: '🗺️', label: 'Croquis Kanto' },
   { id: 'continent', icon: '🌍', label: 'Continent Studio' },
   { id: 'autotile', icon: '🧩', label: 'Autotile Studio' },
-  { id: 'atlas', icon: '🖼️', label: 'Atlas Inspector' },
-  { id: 'boxes', icon: '📦', label: 'Cajas & Banderas' }
+  { id: 'atlas', icon: '🖼️', label: 'Atlas Inspector' }
 ];
 </script>
 
@@ -82,7 +78,6 @@ const tabs: readonly {
         />
         <AutotileStudioView v-else-if="currentTool === 'autotile'" @navigate="navigateToTool" />
         <AssetAtlasInspectorView v-else-if="currentTool === 'atlas'" @navigate="navigateToTool" />
-        <KantoBoxesFlagsEditorView v-else-if="currentTool === 'boxes'" />
       </KeepAlive>
     </main>
   </div>

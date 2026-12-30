@@ -1,5 +1,6 @@
 import type { DisplayText } from '@francogp/auditor';
 
+import type { MapRouteId } from '@/data/world/map-assets';
 import type { WorldNavigationGrid } from '@/logic/adventure/worldNavigationGrid';
 import type { AdventureCardinalDirection } from '@/types/world/adventure';
 import type {
@@ -106,6 +107,8 @@ export interface AdventureWorldNode {
   readonly routeHotspots?: readonly ContinentAdventureBuildingHotspot[];
   readonly portalAnchorsByNeighbor?: Readonly<Record<DisplayText, CavePortalAnchor>>;
   readonly isUnifiedCaveMassif?: boolean;
+  readonly territoryFlagTile?: RouteWaypoint;
+  readonly mapRouteIdOverride?: MapRouteId | null;
 }
 
 export interface AdventureWorldEdge {

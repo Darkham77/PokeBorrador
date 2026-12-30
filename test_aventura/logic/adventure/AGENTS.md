@@ -29,6 +29,7 @@ Game Prototyping / Adventure Suite.
 - [`offscreenPlayerPointer.ts`](./offscreenPlayerPointer.ts): One-way re-export of `@/logic/adventure/offscreenPlayerPointer` (viewport-edge projection math for the off-screen Red compass indicator).
 - [`playerSpriteAnimator.ts`](./playerSpriteAnimator.ts): One-way re-export of `@/logic/adventure/playerSpriteAnimator` (spritesheet animator, GPU UV crop math, and lazy per-skin sheet helpers).
 - [`poiLabelScale.ts`](../../../src/logic/adventure/poiLabelScale.ts): Promoted pure zoom counter-scaling and cave/mountain node predicate now owned by `src/logic/adventure/`.
+- [`regionPackageCompiler.ts`](./regionPackageCompiler.ts): Cross-runtime pure compiler transforming `AdventureWorldGraph` + zone grid into validated `RegionPackage` JSON without Node `Buffer` dependencies.
 - [`routeGateEvaluator.ts`](./routeGateEvaluator.ts): One-way re-export of `@/logic/adventure/routeGateEvaluator` (composable route gate evaluator).
 - [`routeGateObstacleResolver.ts`](./routeGateObstacleResolver.ts): One-way re-export of `@/logic/adventure/routeGateObstacleResolver` (dynamic visual obstacle resolver for locked route gates).
 - [`wildHuntReachability.ts`](./wildHuntReachability.ts): One-way re-export of `@/logic/adventure/wildHuntReachability` (bounded per-box BFS reachability engine).

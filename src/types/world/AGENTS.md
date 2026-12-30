@@ -17,10 +17,10 @@ World Exploration & Map Integration Team.
 
 - [`adventure.ts`](./adventure.ts): Kanto-only node, gate, building hotspot, and read-only `AdventurePlayerPort` contracts.
 - [`adventurePlayerAdapter.ts`](./adventurePlayerAdapter.ts): `AdventurePlayerAdapter`, `AdventureLandMountId`, and `AdventureFishingRodTier` runtime adapter contracts.
-- [`continentAdventureTypes.ts`](./continentAdventureTypes.ts): World navigation graph, planned routes, compiled travel legs, building hotspots, and wild-hunt contracts.
+- [`continentAdventureTypes.ts`](./continentAdventureTypes.ts): World navigation graph, planned routes, compiled travel legs, building hotspots, wild-hunt contracts, and per-node `territoryFlagTile` / `mapRouteIdOverride` authoring overrides.
 - [`poiMarkerTypes.ts`](./poiMarkerTypes.ts): POI marker badge and quest beacon (`!`) display contracts.
-- [`poiTypes.ts`](./poiTypes.ts): Canonical POI node, route edge, settlement building, and travel terrain contracts.
-- [`regionPackage.ts`](./regionPackage.ts): Pluggable JSON-serializable `RegionPackage` contract, hydrated $O(1)$ runtime types, world-placement coordinates, and inter-region link contracts.
+- [`poiTypes.ts`](./poiTypes.ts): Canonical POI node, route edge, settlement building, travel terrain contracts, and studio overrides (`territoryFlagTile`, `roleOverride`, `mapRouteIdOverride`).
+- [`regionPackage.ts`](./regionPackage.ts): Pluggable JSON-serializable `RegionPackage` contract (including optional `RegionNode.territoryFlagTile`), hydrated $O(1)$ runtime types, world-placement coordinates, and inter-region link contracts.
 - [`routeGateTypes.ts`](./routeGateTypes.ts): HM/badge/key-item/story-flag/time-of-day route gate catalog and evaluation contracts.
 - [`worldRuntimeTypes.ts`](./worldRuntimeTypes.ts): Pure `AdventureCanvasWorldSource`, `KantoViewWorldRuntime`, `ViewportCameraState`, and `OfficialZoneGrid` runtime interfaces.
 

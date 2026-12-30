@@ -197,6 +197,7 @@ export interface RegionNode {
   readonly role: AdventureNodeRole;
   readonly mapRouteId: MapRouteId | null;
   readonly tile: RegionTileCoord;
+  readonly territoryFlagTile?: RegionTileCoord;
   readonly isFlyable: boolean;
   readonly isOnWater: boolean;
   readonly hasPokecenter: boolean;

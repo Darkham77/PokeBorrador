@@ -1,6 +1,8 @@
 import type { AssetUri, DisplayText } from '@francogp/auditor';
 
+import type { MapRouteId } from '@/data/world/map-assets';
 import {
+  type AdventureNodeRole,
   type FishingOverrideMode,
   type POIType,
   type SpriteFacingDirection,
@@ -260,6 +262,9 @@ export interface POINode {
   readonly parcelBox?: ParcelBoxRect;
   readonly parcelBoxes?: readonly ParcelBoxRect[];
   readonly fishingOverride?: FishingOverrideMode;
+  readonly territoryFlagTile?: RouteWaypoint;
+  readonly roleOverride?: AdventureNodeRole;
+  readonly mapRouteIdOverride?: MapRouteId | null;
 }
 
 export interface RouteWaypoint {

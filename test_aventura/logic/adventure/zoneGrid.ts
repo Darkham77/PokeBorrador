@@ -16,21 +16,22 @@ import {
   ZONE_CODE_SAFE,
   ZONE_CODE_UNASSIGNED
 } from '@/logic/adventure/zoneGrid';
+import type { RegionNodeId, RegionZoneBinding } from '@/types/world/regionPackage';
 
 import {
   OFFICIAL_KANTO_HEIGHT,
   OFFICIAL_KANTO_METADATA,
   OFFICIAL_KANTO_WIDTH
 } from '../../data/map/officialKantoMetadata.ts';
-import type { ParcelBoxRect } from '../../types/map/poiTypes.ts';
+import type { AdventureWorldNode } from '../../types/adventure/continentAdventureTypes.ts';
+import {
+  isPrimaryNode,
+  type ParcelBoxRect,
+  type POINode,
+  type RouteEdge
+} from '../../types/map/poiTypes.ts';
 
-export {
-  getZoneCodeAtPixel,
-  getZoneCodeAtTile,
-  type OfficialZoneGrid,
-  ZONE_CODE_SAFE,
-  ZONE_CODE_UNASSIGNED
-};
+export { getZoneCodeAtPixel, getZoneCodeAtTile, type OfficialZoneGrid, ZONE_CODE_SAFE };
 
 export interface CrossRouteOverlap {
   readonly routeA: number;
@@ -84,6 +85,147 @@ export function buildOfficialKantoZoneGrid(): OfficialZoneGrid {
   }
 
   return { width, height, cells };
+}
+
+const MAX_REGION_ZONE_CODE = ZONE_CODE_SAFE - 1;
+
+/**
+ * Extracts deterministic canonical zone bindings matching the 1..254 zone codes
+ * painted by `buildOfficialKantoZoneGrid()`.
+ */
+export function buildOfficialKantoZoneBindings(
+  nodes: readonly AdventureWorldNode[],
+  zoneCells: Uint8Array
+): readonly RegionZoneBinding[] {
+  const usedZoneCodes = new Set<number>();
+  for (let i = 0; i < zoneCells.length; i++) {
+    const code = zoneCells[i]!;
+    if (code !== ZONE_CODE_UNASSIGNED && code !== ZONE_CODE_SAFE) {
+      usedZoneCodes.add(code);
+    }
+  }
+
+  return [...usedZoneCodes]
+    .sort((a, b) => a - b)
+    .map((zoneCode) => {
+      const prefix = `kanto_r${zoneCode}`;
+      const prefixedRoute = `route_${prefix}`;
+      const canonicalId = `route${zoneCode}`;
+      const match = nodes.find(
+        (n) =>
+          !n.isPrimary &&
+          (n.id === canonicalId ||
+            n.id === prefix ||
+            n.id.startsWith(`${prefix}_`) ||
+            n.id === prefixedRoute ||
+            n.id.startsWith(`${prefixedRoute}_`))
+      );
+      if (!match) {
+        throw new Error(`[zoneGrid] No graph node found for Kanto zoneCode ${zoneCode}`);
+      }
+      return { zoneCode, nodeId: match.id as RegionNodeId };
+    });
+}
+
+export interface BuildRegionZoneGridInput {
+  readonly width: number;
+  readonly height: number;
+  readonly pois: readonly POINode[];
+  readonly routes: readonly RouteEdge[];
+  readonly nodes: readonly AdventureWorldNode[];
+}
+
+export interface BuiltRegionZoneGridResult {
+  readonly zoneGrid: OfficialZoneGrid;
+  readonly zoneBindings: readonly RegionZoneBinding[];
+}
+
+/**
+ * Generic 2-pass region zone compiler for non-Kanto-Official regions:
+ *   Pass 1 reserves canonical `routeNumber` values (1..254) for route stops.
+ *   Pass 2 deterministically allocates remaining slots for caves/landmarks/extra routes,
+ *   failing loudly if >254 encounter zones are defined, then stamps safe POI corridors (255).
+ */
+export function buildRegionZoneGridFromGraph(
+  input: BuildRegionZoneGridInput
+): BuiltRegionZoneGridResult {
+  const { width, height, pois, routes, nodes } = input;
+  const cells = new Uint8Array(width * height);
+
+  const routeNumberByNodeId = new Map<string, number>();
+  for (const edge of routes) {
+    if (edge.routeNumber !== undefined) {
+      routeNumberByNodeId.set(edge.id, edge.routeNumber);
+      routeNumberByNodeId.set(`route_${edge.id}`, edge.routeNumber);
+    }
+  }
+
+  const candidateNodes = nodes
+    .filter(
+      (node) =>
+        node.role !== 'settlement' &&
+        node.type !== 'route_gate' &&
+        (node.huntParcelBoxes?.length ?? 0) > 0
+    )
+    .toSorted((a, b) => a.id.localeCompare(b.id));
+
+  const usedCodes = new Set<number>();
+  const assignedCodeByNodeId = new Map<string, number>();
+
+  for (const node of candidateNodes) {
+    const suggested = routeNumberByNodeId.get(node.id);
+    if (
+      suggested !== undefined &&
+      Number.isInteger(suggested) &&
+      suggested >= 1 &&
+      suggested <= MAX_REGION_ZONE_CODE &&
+      !usedCodes.has(suggested)
+    ) {
+      usedCodes.add(suggested);
+      assignedCodeByNodeId.set(node.id, suggested);
+    }
+  }
+
+  let nextFreeCode = 1;
+  for (const node of candidateNodes) {
+    if (assignedCodeByNodeId.has(node.id)) continue;
+    while (nextFreeCode <= MAX_REGION_ZONE_CODE && usedCodes.has(nextFreeCode)) {
+      nextFreeCode += 1;
+    }
+    if (nextFreeCode > MAX_REGION_ZONE_CODE) {
+      throw new Error(
+        `[zoneGrid] Region exceeds maximum ${MAX_REGION_ZONE_CODE} encounter zone codes.`
+      );
+    }
+    usedCodes.add(nextFreeCode);
+    assignedCodeByNodeId.set(node.id, nextFreeCode);
+  }
+
+  const zoneBindings: RegionZoneBinding[] = [];
+  for (const node of candidateNodes) {
+    const zoneCode = assignedCodeByNodeId.get(node.id)!;
+    for (const box of node.huntParcelBoxes ?? []) {
+      fillBox(cells, width, height, box, zoneCode);
+    }
+    zoneBindings.push({ zoneCode, nodeId: node.id as RegionNodeId });
+  }
+  zoneBindings.sort((a, b) => a.zoneCode - b.zoneCode);
+
+  for (const poi of pois) {
+    if (!isPrimaryNode(poi) && poi.type !== 'route_gate') continue;
+    const safeBox: ParcelBoxRect = poi.parcelBox ?? {
+      x: poi.gridX,
+      y: poi.gridY,
+      w: poi.footprint.width,
+      h: poi.footprint.height
+    };
+    fillBox(cells, width, height, safeBox, ZONE_CODE_SAFE);
+  }
+
+  return {
+    zoneGrid: { width, height, cells },
+    zoneBindings
+  };
 }
 
 /**

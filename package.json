@@ -1,6 +1,6 @@
 {
   "name": "pokemon-online",
-  "version": "0.7.5-build.20261230-113326",
+  "version": "0.7.5-build.20261230-160149",
   "private": true,
   "type": "module",
   "scripts": {
@@ -100,6 +100,7 @@
     "assets:organize-tiers": "node --permission --allow-addons --allow-fs-read=. --allow-fs-write=. scripts/assets/organize_item_sprites_by_tier.ts",
     "assets:optimize": "node --permission --allow-worker --allow-addons --allow-fs-read=* --allow-fs-write=* scripts/assets/optimize_sprites.ts",
     "assets:audit:items": "node --permission --allow-fs-read=* --allow-fs-write=* scripts/assets/audit_item_assets.ts",
+    "bake:region-runtime": "node --permission --import tsx --allow-addons --allow-fs-read=* --allow-fs-write=* scripts/assets/bake_region_runtime.ts",
     "sync:test": "node scripts/maintenance/sync_to_test.ts",
     "dox:migrate": "node --permission --allow-fs-read=* --allow-fs-write=* scripts/maintenance/migrate_dox_sections.ts",
     "auditor:update": "auditor-update",

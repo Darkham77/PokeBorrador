@@ -1,13 +1,12 @@
 <script setup lang="ts">
 /**
- * src/components/map/ContinentStudioControls.vue
+ * test_aventura/components/studio/ContinentStudioControls.vue
  *
- * REACTIVE CONTROL PANEL FOR REGIONAL PROCEDURAL CONTINENT STUDIO
+ * REACTIVE PROCEDURAL TERRAIN PARAMETER PANEL FOR CONTINENT STUDIO
  *
  * Enforces:
- *   - 250ms debounce on sliders via Pinia store.
- *   - 3-Way display mode toggle via RegionalDisplayMode.
- *   - Dimension presets (256x256, 400x400).
+ *   - 250ms debounce on terrain/climate sliders via Pinia store.
+ *   - Dimension presets (256x256, 400x400) without duplicating top-bar modes or presets.
  */
 
 import { computed } from 'vue';
@@ -67,57 +66,6 @@ function handleSliderChange(): void {
       </div>
     </header>
 
-    <!-- Visual Display Modes (Directive: Tiles GBA / Híbrido / Solo Cajas / Pokégear) -->
-    <section class="control-section">
-      <label class="section-label">Modo de Visualización</label>
-      <div class="mode-toggle-group">
-        <button
-          id="btn-controls-display-tiles"
-          type="button"
-          class="mode-btn"
-          :class="{ active: store.displayMode === 'tiles_only' }"
-          @click="store.setDisplayMode('tiles_only')"
-        >
-          Tiles GBA
-        </button>
-        <button
-          id="btn-controls-display-hybrid"
-          type="button"
-          class="mode-btn"
-          :class="{ active: store.displayMode === 'hybrid' }"
-          @click="store.setDisplayMode('hybrid')"
-        >
-          Híbrido
-        </button>
-        <button
-          id="btn-controls-display-boxes"
-          type="button"
-          class="mode-btn"
-          :class="{ active: store.displayMode === 'boxes_only' }"
-          @click="store.setDisplayMode('boxes_only')"
-        >
-          Solo Cajas
-        </button>
-        <button
-          id="btn-display-pokegear"
-          type="button"
-          class="mode-btn"
-          :class="{ active: store.displayMode === 'pokégear' }"
-          @click="store.setDisplayMode('pokégear')"
-        >
-          Pokégear
-        </button>
-      </div>
-      <div v-if="store.displayMode === 'boxes_only'" class="boxes-overlay-toggle">
-        <input
-          id="chk-boxes-network-overlay"
-          v-model="store.showBoxModeNetworkOverlay"
-          type="checkbox"
-        />
-        <label for="chk-boxes-network-overlay">Mostrar líneas y pines de red</label>
-      </div>
-    </section>
-
     <!-- Map Dimensions & Seed -->
     <section class="control-section">
       <div class="field-row">
@@ -174,42 +122,6 @@ function handleSliderChange(): void {
             {{ opt.label }}
           </option>
         </select>
-      </div>
-
-      <div class="field-row">
-        <label>Presets Canónicos</label>
-        <div class="dimension-preset-group is-two-col">
-          <button
-            id="btn-preset-kanto-official"
-            type="button"
-            class="dim-btn is-full-span"
-            :class="{ active: store.activeCanonicalPresetId === 'kanto_official' }"
-            title="Cargar Kanto Oficial FireRed (410×400)"
-            @click="store.loadCanonicalPreset('kanto_official')"
-          >
-            Kanto Oficial FireRed (410×400)
-          </button>
-          <button
-            id="btn-preset-kanto"
-            type="button"
-            class="dim-btn"
-            :class="{ active: store.activeCanonicalPresetId === 'kanto' }"
-            title="Cargar mapa canónico de Kanto"
-            @click="store.loadCanonicalPreset('kanto')"
-          >
-            Kanto
-          </button>
-          <button
-            id="btn-preset-johto"
-            type="button"
-            class="dim-btn"
-            :class="{ active: store.activeCanonicalPresetId === 'johto' }"
-            title="Cargar mapa canónico de Johto"
-            @click="store.loadCanonicalPreset('johto')"
-          >
-            Johto
-          </button>
-        </div>
       </div>
     </section>
 
@@ -414,45 +326,6 @@ function handleSliderChange(): void {
   }
 }
 
-.mode-toggle-group {
-  display: grid;
-  gap: $spacing-xs;
-  grid-template-columns: repeat(2, 1fr);
-  padding: 3px;
-  border-radius: $radius-lg;
-  background: Rgb(0 0 0 / 30%);
-
-  .mode-btn {
-    padding: 6px 4px;
-    border: none;
-    border-radius: $radius-md;
-    background: transparent;
-    color: var(--slate-400);
-    font-size: var(--font-12);
-    font-weight: $font-weight-semibold;
-    cursor: pointer;
-
-    &:hover {
-      color: var(--white);
-    }
-
-    &.active {
-      background: var(--sky-dark);
-      color: var(--white);
-      box-shadow: var(--shadow-sm);
-    }
-  }
-}
-
-.boxes-overlay-toggle {
-  display: flex;
-  align-items: center;
-  gap: $spacing-sm;
-  color: var(--slate-300);
-  font-size: var(--font-12);
-  cursor: pointer;
-}
-
 .field-row {
   display: flex;
   flex-direction: column;
@@ -518,10 +391,6 @@ function handleSliderChange(): void {
     gap: $spacing-xs;
     grid-template-columns: repeat(3, 1fr);
 
-    &.is-two-col {
-      grid-template-columns: repeat(2, 1fr);
-    }
-
     .dim-btn {
       padding: 5px 0;
       border: 1px solid Rgb(255 255 255 / 10%);
@@ -539,10 +408,6 @@ function handleSliderChange(): void {
         background: var(--sky-dark);
         color: var(--white);
         border-color: var(--sky);
-      }
-
-      &.is-full-span {
-        grid-column: 1 / -1;
       }
     }
   }
@@ -622,7 +487,6 @@ function handleSliderChange(): void {
 }
 
 @media (width <= 768px) {
-  .mode-toggle-group .mode-btn,
   .field-row .dimension-preset-group .dim-btn,
   .field-row .seed-input-wrapper .seed-input,
   .field-row .climate-select {

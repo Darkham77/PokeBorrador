@@ -16,7 +16,10 @@ import type {
 } from '../../../types/map/canonicalPresetTypes.ts';
 import type { SerializedContinentManualEdits } from '../../../types/map/continentBrushTypes.ts';
 import type { POINode, RouteEdge } from '../../../types/map/poiTypes.ts';
-import type { SerializedEntityOverrides } from '../../../types/map/studioEditorTypes.ts';
+import type {
+  SerializedEntityOverrides,
+  StudioRegionMetadata
+} from '../../../types/map/studioEditorTypes.ts';
 import type { ClimateArchetypeSelection } from '../parcelClimateProfiles.ts';
 import { parseContinentProjectPayload } from './continentProjectSchema.ts';
 
@@ -43,6 +46,7 @@ export interface ContinentProjectExportPayload {
   readonly id: string;
   readonly name: string;
   readonly updatedAt: number;
+  readonly isBlankProject?: boolean;
   readonly canonicalPresetId?: CanonicalPresetId;
   readonly officialFillerMode?: OfficialKantoFillerMode;
   readonly officialFillerSeed?: number;
@@ -58,6 +62,7 @@ export interface ContinentProjectExportPayload {
   readonly routes: readonly RouteEdge[];
   readonly manualMapEdits?: SerializedContinentManualEdits;
   readonly entityOverrides?: SerializedEntityOverrides;
+  readonly regionMetadata?: StudioRegionMetadata;
 }
 
 export interface StorageMutationResult {

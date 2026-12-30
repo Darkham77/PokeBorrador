@@ -17,13 +17,29 @@ import {
 } from '../../logic/map/canonicalAssetsRegistry.ts';
 import type { MountainPalette } from '../../logic/map/mountainAutotileEngine.ts';
 import { useRegionalContinentStudioStore } from '../../stores/continentStudioStore.ts';
-import type { HealingDomain } from '../../types/map/autotileHealingTypes.ts';
+import {
+  HEALING_DOMAINS as ALL_HEALING_DOMAINS,
+  type HealingDomain
+} from '../../types/map/autotileHealingTypes.ts';
 import {
   BRUSH_SIZE_OPTIONS,
+  MOUNTAIN_HEAL_POLICIES,
   type BrushTargetCategory,
+  type MountainHealPolicy,
   type TerrainPaintTarget
 } from '../../types/map/continentBrushTypes.ts';
 import type { StudioToolId } from '../../types/map/studioEditorTypes.ts';
+
+const MOUNTAIN_POLICY_SET: ReadonlySet<string> = new Set(MOUNTAIN_HEAL_POLICIES);
+const HEALING_DOMAIN_SET: ReadonlySet<string> = new Set(ALL_HEALING_DOMAINS);
+
+function isMountainHealPolicy(value: string): value is MountainHealPolicy {
+  return MOUNTAIN_POLICY_SET.has(value);
+}
+
+function isHealingDomain(value: string): value is HealingDomain {
+  return HEALING_DOMAIN_SET.has(value);
+}
 
 interface TargetOption {
   readonly id: TerrainPaintTarget;
@@ -146,6 +162,18 @@ function selectCategory(cat: BrushTargetCategory): void {
 function handleAutoHealToggle(e: Event): void {
   store.setAutoHealOnPaint((e.target as HTMLInputElement).checked);
 }
+
+function handleMountainPolicyChange(e: Event): void {
+  const val = (e.target as HTMLSelectElement).value;
+  if (!isMountainHealPolicy(val)) return;
+  store.setMountainPolicy(val);
+}
+
+function handleDefectFilterDomainChange(e: Event): void {
+  const val = (e.target as HTMLSelectElement).value;
+  if (!isHealingDomain(val)) return;
+  store.setDefectFilterDomain(val);
+}
 </script>
 
 <template>
@@ -159,6 +187,16 @@ function handleAutoHealToggle(e: Event): void {
 
     <!-- SELECT TOOL OPTIONS -->
     <template v-if="store.activeTool === 'select'">
+      <button
+        id="btn-opt-add-poi"
+        type="button"
+        class="opt-btn"
+        :class="{ active: store.isPlacingPoiMode }"
+        title="Haz clic en el mapa para crear un nuevo POI / asentamiento"
+        @click="store.setPlacingPoiMode(!store.isPlacingPoiMode)"
+      >
+        <span class="emoji" aria-hidden="true">📍</span> + POI
+      </button>
       <template v-if="store.selectedEntity">
         <span class="selection-chip">
           <strong>{{ store.selectedEntity.label }}</strong>
@@ -226,6 +264,9 @@ function handleAutoHealToggle(e: Event): void {
           ✕
         </button>
       </template>
+      <span v-else-if="store.isPlacingPoiMode" class="opt-hint">
+        Haz clic en cualquier punto del mapa para colocar el nuevo POI.
+      </span>
       <span v-else class="opt-hint">
         Haz clic en cualquier árbol, edificio, NPC, prop, cerca o desnivel para seleccionarlo y
         arrastrarlo instantáneamente.
@@ -479,16 +520,43 @@ function handleAutoHealToggle(e: Event): void {
           {{ sz }}
         </button>
       </div>
+      <div class="opt-divider" aria-hidden="true" />
+      <label class="opt-select-wrap" title="Política de sanación para montañas">
+        <span>Montaña:</span>
+        <select
+          id="select-studio-mountain-policy"
+          class="opt-select"
+          aria-label="Política de sanación para montañas"
+          :value="store.mountainPolicy"
+          @change="handleMountainPolicyChange"
+        >
+          <option value="erode">Erodir</option>
+          <option value="fill">Rellenar</option>
+        </select>
+      </label>
+      <label class="opt-select-wrap" title="Filtrar inspección de defectos por dominio">
+        <span>Filtro:</span>
+        <select
+          id="select-defect-filter-domain"
+          class="opt-select"
+          aria-label="Filtro de defectos por dominio"
+          :value="store.defectFilterDomain"
+          @change="handleDefectFilterDomainChange"
+        >
+          <option v-for="dom in HEAL_DOMAINS" :key="dom.id" :value="dom.id">
+            {{ dom.label }}
+          </option>
+        </select>
+      </label>
       <button
-        id="btn-opt-heal-all-map"
+        v-if="store.detectedDefectCount > 0"
+        id="btn-studio-defect-prev"
         type="button"
         class="opt-btn"
-        :class="store.detectedDefectCount > 0 ? 'warn' : 'primary'"
-        :disabled="store.isBusy"
-        title="Auto-sanar todos los defectos de autotile del mapa completo"
-        @click="store.healEntireMapDefects()"
+        title="Defecto anterior"
+        @click="store.stepToDefect(-1)"
       >
-        <span class="emoji">✨</span> Auto-Sanar Mapa ({{ store.detectedDefectCount }})
+        ◀ Ant.
       </button>
       <button
         v-if="store.detectedDefectCount > 0"
@@ -497,7 +565,7 @@ function handleAutoHealToggle(e: Event): void {
         class="opt-btn warn"
         @click="store.stepToDefect(1)"
       >
-        <span class="emoji">🔍</span> Sig. Defecto ({{ store.detectedDefectCount }})
+        <span class="emoji">🔍</span> Sig. ({{ store.detectedDefectCount }})
       </button>
     </template>
   </div>
@@ -558,6 +626,32 @@ function handleAutoHealToggle(e: Event): void {
   color: var(--slate-400);
   font-size: var(--font-11);
   font-weight: $font-weight-semibold;
+}
+
+.opt-select-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: $spacing-2xs;
+  color: var(--slate-300);
+  font-size: var(--font-11);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.opt-select {
+  padding: $spacing-2xs $spacing-xs;
+  border: 1px solid var(--slate-700);
+  border-radius: $radius-sm;
+  background: var(--slate-800);
+  color: var(--slate-50);
+  font-size: var(--font-11);
+  cursor: pointer;
+
+  &:focus-visible {
+    border-color: var(--sky);
+    outline: 2px solid var(--sky);
+    outline-offset: 1px;
+  }
 }
 
 .opt-tab {

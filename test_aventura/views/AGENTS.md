@@ -23,8 +23,7 @@ Poké Vicio Development Team.
 - [`AssetAtlasInspectorView.vue`](./AssetAtlasInspectorView.vue): Side-by-side GBA master spritesheet inspector, canonical asset gallery, and JSON snippet generator.
 - [`AutotileStudioView.vue`](./AutotileStudioView.vue): Real continent autotile patch inspector (3x3, 5x5, 7x7) and defect report bench synchronized with `useRegionalContinentStudioStore`.
 - [`KantoAdventureView.vue`](./KantoAdventureView.vue): One-way Continent Studio wrapper around `src/views/adventure/KantoAdventureView.vue` binding live Continent Studio worlds (canonical presets, saved profiles, procedural maps, and JSON imports) and sandbox modals/adapter.
-- [`KantoBoxesFlagsEditorView.vue`](./KantoBoxesFlagsEditorView.vue): Temporary visual parcel-box and war-territory-flag editor for `kanto_full_official.png` supporting drag/resize and JSON diff export.
-- [`RegionalContinentStudioView.vue`](./RegionalContinentStudioView.vue): Top-level Continent Studio workspace orchestrating controls sidebar, viewport-centered anchored pan/zoom/pinch (`computeAnchoredViewportZoom` + `clampViewportPan`) rAF dirty-rect viewport, creative/heal pointer interactions, brush reticle, and `RegionalBrushDock`.
+- [`RegionalContinentStudioView.vue`](./RegionalContinentStudioView.vue): Top-level Continent Studio workspace orchestrating controls sidebar, viewport-centered anchored pan/zoom/pinch (`computeAnchoredViewportZoom` + `clampViewportPan`) rAF dirty-rect viewport, creative/heal pointer interactions, POI placement mode, SVG route/waypoint overlay, and `StudioBoxesAndFlagsOverlay` for parcel boxes and territory flags.
 
 ## Work Guidance
 

@@ -11,6 +11,12 @@
 
 import type { DisplayText } from '@francogp/auditor';
 
+import {
+  type InterRegionLinkKind,
+  type RegionId,
+  type RegionWorldPlacement,
+  type SpriteFacingDirection
+} from '@/types/world/regionPackage';
 import { CANONICAL_PRESET_IDS, type CanonicalPresetId } from '@/types/world/worldRuntimeTypes';
 
 import type { UrbanPondPlan } from '../../logic/map/parcelCityGreenSpaces.ts';
@@ -126,6 +132,19 @@ export interface CanonicalTerrainOverrides {
   readonly explicitLandFillRects?: readonly RectBox[];
 }
 
+export interface StudioInterRegionLinkDraft {
+  readonly id: DisplayText;
+  readonly label: DisplayText;
+  readonly kind: InterRegionLinkKind;
+  readonly fromNodeId: DisplayText;
+  readonly toRegionId: RegionId;
+  readonly toNodeId: DisplayText;
+  readonly bidirectional: boolean;
+  readonly distance: number;
+  readonly arrivalFacing?: SpriteFacingDirection;
+  readonly gate?: RouteGateRule;
+}
+
 export interface CanonicalRegionSpec {
   readonly meta: CanonicalPresetMetadata;
   readonly profile: RegionalClimateProfile;
@@ -136,4 +155,6 @@ export interface CanonicalRegionSpec {
   readonly terrainOverrides: CanonicalTerrainOverrides;
   readonly portDisplayName?: DisplayText;
   readonly routeGates?: Readonly<Record<DisplayText, RouteGateRule>>;
+  readonly worldPlacement?: RegionWorldPlacement;
+  readonly interRegionLinks?: readonly StudioInterRegionLinkDraft[];
 }

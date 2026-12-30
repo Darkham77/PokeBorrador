@@ -1512,13 +1512,18 @@ const renderedTerritoryFlags = computed<readonly RenderedTerritoryFlag[]>(() => 
     if (!dom?.routeId || seenRoutes.has(dom.routeId)) continue;
     seenRoutes.add(dom.routeId);
 
+    const flagTile = node.territoryFlagTile;
     const worldPos = TERRITORY_FLAG_WORLD_POS_BY_ROUTE[dom.routeId];
-    const leftPx = worldPos
-      ? worldPos.tileX * CANVAS_TILE_SIZE
-      : node.pixelX + FLAG_WORLD_OFFSET_DEFAULT.dx;
-    const topPx = worldPos
-      ? worldPos.tileY * CANVAS_TILE_SIZE
-      : node.pixelY + FLAG_WORLD_OFFSET_DEFAULT.dy;
+    const leftPx = flagTile
+      ? flagTile.x * CANVAS_TILE_SIZE
+      : worldPos
+        ? worldPos.tileX * CANVAS_TILE_SIZE
+        : node.pixelX + FLAG_WORLD_OFFSET_DEFAULT.dx;
+    const topPx = flagTile
+      ? flagTile.y * CANVAS_TILE_SIZE
+      : worldPos
+        ? worldPos.tileY * CANVAS_TILE_SIZE
+        : node.pixelY + FLAG_WORLD_OFFSET_DEFAULT.dy;
     flags.push({
       id: `flag-${dom.routeId}`,
       routeId: dom.routeId,

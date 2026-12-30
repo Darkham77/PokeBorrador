@@ -105,6 +105,9 @@ export function validateCanonicalRegionSpec(spec: CanonicalRegionSpec): void {
   for (const junction of blueprint.routeJunctions ?? []) {
     validNodeIds.add(junction.id);
   }
+  if (blueprint.portEsplanadeBox) {
+    validNodeIds.add('port_harbor_dock');
+  }
   for (const massif of blueprint.massifs) {
     assertBoxInBounds(presetId, 'massif', massif.box, size, false);
     if (massif.caveId) {
@@ -159,6 +162,45 @@ export function validateCanonicalRegionSpec(spec: CanonicalRegionSpec): void {
       throw new Error(
         `[canonicalSpecValidator] Preset "${presetId}" sea route "${sea.id}" must declare at least one corridor box.`
       );
+    }
+  }
+
+  if (spec.worldPlacement) {
+    if (
+      !Number.isFinite(spec.worldPlacement.offsetX) ||
+      !Number.isFinite(spec.worldPlacement.offsetY)
+    ) {
+      throw new Error(
+        `[canonicalSpecValidator] Preset "${presetId}" worldPlacement must have finite offsets.`
+      );
+    }
+  }
+
+  if (spec.interRegionLinks) {
+    const metaRegionId = presetId === 'kanto_official' ? 'kanto' : presetId;
+    const seenLinkIds = new Set<DisplayText>();
+    for (const link of spec.interRegionLinks) {
+      if (seenLinkIds.has(link.id)) {
+        throw new Error(
+          `[canonicalSpecValidator] Preset "${presetId}" declares duplicate interRegionLink id "${link.id}".`
+        );
+      }
+      seenLinkIds.add(link.id);
+      if (!validNodeIds.has(link.fromNodeId)) {
+        throw new Error(
+          `[canonicalSpecValidator] Preset "${presetId}" interRegionLink "${link.id}" references unknown fromNodeId "${link.fromNodeId}".`
+        );
+      }
+      if (link.toRegionId === metaRegionId) {
+        throw new Error(
+          `[canonicalSpecValidator] Preset "${presetId}" interRegionLink "${link.id}" cannot target its own region "${metaRegionId}".`
+        );
+      }
+      if (!Number.isFinite(link.distance) || link.distance <= 0) {
+        throw new Error(
+          `[canonicalSpecValidator] Preset "${presetId}" interRegionLink "${link.id}" must have positive distance.`
+        );
+      }
     }
   }
 }
