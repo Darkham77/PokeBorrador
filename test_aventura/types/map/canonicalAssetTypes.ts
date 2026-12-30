@@ -63,14 +63,9 @@ export interface CanonicalDoorOffset {
 
 export type FlipAxis = 'x' | 'y';
 
-const _ASSET_ROTATION_DEGREES = [0, 90, 180, 270] as const;
-export type AssetRotationDeg = (typeof _ASSET_ROTATION_DEGREES)[number];
+import type { AssetFlipFlags, AssetRotationDeg } from '@/types/world/worldRuntimeTypes';
 
-export interface AssetFlipFlags {
-  readonly flipX: boolean;
-  readonly flipY: boolean;
-  readonly rotationDeg?: AssetRotationDeg;
-}
+export type { AssetFlipFlags, AssetRotationDeg };
 
 export interface CanonicalAssetOverride {
   readonly name?: string;

@@ -12,7 +12,6 @@ Game Prototyping / Adventure Suite.
 
 ## Key Files
 
-- [`animations.scss`](./animations.scss): Encapsulated SCSS keyframe animations for prototype elements.
 - [`studio_panels.scss`](./studio_panels.scss): Reusable dock panel and tabs mixins for studio interface.
 
 ## Work Guidance

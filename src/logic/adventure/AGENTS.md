@@ -20,21 +20,35 @@ World Exploration & Map Integration Team.
   3. Sync gauntlet completions and static encounters to `completedQuests` via O(1) lookup dictionaries (`QUEST_IDS_BY_GAUNTLET_ID`, `QUEST_IDS_BY_STATIC_ENCOUNTER_ID`).
   4. Ship both a **Contract Validator** (matching triggers & zero circular gates) and a **Fixed-Point BFS Reachability Simulator** evaluating edge gates AND `buildingGates` from the starting node through all 8 badges and the Pokémon League.
 
+## Key Files
+
+- [`adventureGraphConsolidation.ts`](./adventureGraphConsolidation.ts): Route landmark absorption, dual-portal cave consolidation, and building hotspot metadata.
+- [`adventurePathfindingCore.ts`](./adventurePathfindingCore.ts): Pure $O(1)$-grid corridor Dijkstra, connector stitching, and ledge/water pathfinding primitives.
+- [`continentAdventureGraph.ts`](./continentAdventureGraph.ts): K-shortest route search, GSAP travel leg compiler, continuous wild-hunt patrol planner, and adjacent navigation helpers.
 - [`croquisDebugBridge.ts`](./croquisDebugBridge.ts): Module implementation.
+- [`dayNightCycle.ts`](./dayNightCycle.ts): Canonical 8-hour day/night overlay color resolver synced to server cycle phases.
 - [`fishingRodHelpers.ts`](./fishingRodHelpers.ts): Permanent fishing rod catalog metadata, `getOwnedFishingRods` (SSoT over `kantoProgress.keyItems`), `resolveActiveFishingRod`, and `resolveRodAfterUnlock`.
 - [`gauntletEngine.ts`](./gauntletEngine.ts): Module implementation.
 - [`hudOrbitPosition.ts`](./hudOrbitPosition.ts): Pure world-to-screen projection and viewport-clamped close-orbit positioning math for the 4 directional tactile plates around Red.
 - [`kantoMapMarkers.ts`](./kantoMapMarkers.ts): Pure O(1) resolver for daily guardians, faction dominance, and active class route markers on the Kanto 2D map.
 - [`kantoNavPathfinder.ts`](./kantoNavPathfinder.ts): Module implementation.
+- [`kantoOfficialWorldLoader.ts`](./kantoOfficialWorldLoader.ts): Hydrates pre-baked Official Kanto `RegionPackage` and visual manifest into runtime graph, zone grid, and WebP layer state.
 - [`kantoQuestEvents.ts`](./kantoQuestEvents.ts): Module implementation.
 - [`kantoSpriteAnimator.ts`](./kantoSpriteAnimator.ts): Module implementation.
-- [`offscreenPlayerPointer.ts`](./offscreenPlayerPointer.ts): Module implementation.
+- [`offscreenPlayerPointer.ts`](./offscreenPlayerPointer.ts): Screen-edge indicator math keeping off-screen player markers clamped within safe HUD margins.
+- [`playerSpriteAnimator.ts`](./playerSpriteAnimator.ts): Spritesheet walk/bike/surf frame selector and preloader resolving WebP trainer sheets via `getAssetUrl`.
 - [`poiLabelScale.ts`](./poiLabelScale.ts): Pure zoom counter-scaling (`computePoiLabelZoomScale`) keeping POI/route labels legible across zoom levels and cave/mountain node predicate (`isCaveOrMountainNode`).
 - [`regionPackage.ts`](./regionPackage.ts): Valibot parser, strict referential integrity & base64 LE/zone grid decoder (`parseRegionPackage`), $O(1)$ `hydrateRegionPackage`, `projectRegionPointToWorld`, and `composeMultiRegionLinks`.
+- [`routeGateGeometry.ts`](./routeGateGeometry.ts): Route gatehouse footprint and interior door portal geometry helpers.
+- [`routeGateObstacleResolver.ts`](./routeGateObstacleResolver.ts): Active overworld gate obstacle placement and blocked tile set builder.
 - [`transitEncounterEngine.ts`](./transitEncounterEngine.ts): Module implementation.
 - [`routeGateEvaluator.ts`](./routeGateEvaluator.ts): Canonical Kanto route gate evaluator with explicit deferred-gate override.
 - [`kantoQuestEngine.ts`](./kantoQuestEngine.ts): Pure quest eligibility, completion, trigger resolution, automatic milestone evaluator, and O(1) gauntlet/static-encounter lookups.
+- [`viewportCameraUtils.ts`](./viewportCameraUtils.ts): World viewport pan clamping, anchored zoom math, and rect cache utilities.
 - [`visionRadiusEngine.ts`](./visionRadiusEngine.ts): Pure world-space vision radius calculator (day phase, season, weather, cave) and screen-pixel floor clamp for the Kanto 2D fog-of-war circle.
+- [`wildHuntReachability.ts`](./wildHuntReachability.ts): BFS reachability detector for exterior tall grass and coastal water hunt patches.
+- [`worldNavigationGrid.ts`](./worldNavigationGrid.ts): 12-bit $O(1)$ world collision, road, bridge, portal, water, and ledge bitmask grid constructor.
+- [`zoneGrid.ts`](./zoneGrid.ts): $O(1)$ per-tile zone ownership lookup helpers (`getZoneCodeAtTile`, `getZoneCodeAtPixel`, `ZONE_CODE_SAFE`, `ZONE_CODE_UNASSIGNED`).
 
 ## Work Guidance
 
@@ -45,3 +59,7 @@ World Exploration & Map Integration Team.
 
 - `npm run auditor`
 - `npm run test`
+
+## Child DOX Index
+
+- _This directory contains specialized domain logic and files with no subdirectories._

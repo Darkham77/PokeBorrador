@@ -114,14 +114,14 @@ Frontend Developers / Systems Engineers.
 - [`biomeDistributionEngine.ts`](./biomeDistributionEngine.ts): Module implementation.
 - [`canonicalAssetsRegistry.ts`](./canonicalAssetsRegistry.ts): Module implementation.
 - [`canonicalBridgeEngine.ts`](./canonicalBridgeEngine.ts): Module implementation.
-- [`canvasChunkedViewport.ts`](./canvasChunkedViewport.ts): 60 FPS 3-tier real-art mipmap LOD chunked viewport renderer (`detail` 16×16 @ 32px, `regional` 64×64 @ 8px, `continent` 128×128 @ 4px) with isolated per-tier LRU offscreen caches, official raster map 2× chunk slicing + Hybrid 3-Pass Organic Filler compositing (Pass 1 procedural terrain/beaches/2.5D brown cliffs, Pass 2 row-run official PNG preservation spans, Pass 3 Y-sorted trees/props/static Cut bushes/NPCs/Pokémon) + LOD downsampling, placeholder fallback/upgrade with async preload across all tiers, cascaded `regional -> continent` downsampling, selective zoom smoothing, cross-tier dirty invalidation, and on-demand full PNG export.
-- [`canvasLodTileRasterizer.ts`](./canvasLodTileRasterizer.ts): Multi-tier spatial LOD selector, continent fit-zoom solver, Red orbit beacon scaler, real-art mipmap chunk rasterizer with LOD culling (`rasterizeMipmapLodChunk`), cascaded 2×2 `regional -> continent` downsampler (`downsampleRegionalToContinentChunk`), and instant zero-PNG simplified placeholder fallback (`rasterizeSimplifiedLodChunk`).
+- [`canvasChunkedViewport.ts`](./canvasChunkedViewport.ts): Sandbox wrapper extending `@/logic/map/canvasChunkedViewport` with procedural Continent Studio 3-tier LOD rasterization and on-demand full PNG export.
+- [`canvasLodTileRasterizer.ts`](./canvasLodTileRasterizer.ts): Sandbox wrapper re-exporting core LOD utilities from `@/logic/map/canvasLodTileRasterizer` alongside procedural tile rasterizers (`rasterizeMipmapLodChunk`, `downsampleRegionalToContinentChunk`, `rasterizeSimplifiedLodChunk`).
 - [`canvasDepthEntityCollector.ts`](./canvasDepthEntityCollector.ts): Module implementation.
-- [`canvasImageLoader.ts`](./canvasImageLoader.ts): Module implementation.
+- [`canvasImageLoader.ts`](./canvasImageLoader.ts): Sandbox wrapper registering `test_aventura/assets/` sprite resolvers onto `@/logic/map/canvasImageLoader`.
 - [`canvasLandmarkRenderer.ts`](./canvasLandmarkRenderer.ts): Module implementation.
 - [`canvasTerrainPathBlitter.ts`](./canvasTerrainPathBlitter.ts): Module implementation.
 - [`canvasTileRenderer.ts`](./canvasTileRenderer.ts): Module implementation.
-- [`canvasViewportBlitter.ts`](./canvasViewportBlitter.ts): Module implementation.
+- [`canvasViewportBlitter.ts`](./canvasViewportBlitter.ts): One-way re-export of `@/logic/map/canvasViewportBlitter` (`buildAdventureRenderLayers`, `createOfficialRasterImageLoader`) plus progressive packed tilemap rendering.
 - [`cavePlacementEngine.ts`](./cavePlacementEngine.ts): Module implementation.
 - [`cityGeneSynthesizer.ts`](./cityGeneSynthesizer.ts): Module implementation.
 - [`cityLayoutEngine.ts`](./cityLayoutEngine.ts): Module implementation.

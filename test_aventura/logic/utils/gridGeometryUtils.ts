@@ -5,6 +5,8 @@
  * interpolation, and clamped/merged dirty tile bounds.
  */
 
+import { clampDirtyBounds, expandDirtyBounds } from '@/logic/map/canvasLodTileRasterizer';
+
 import type { DirtyTileBounds } from '../../types/map/autotileHealingTypes.ts';
 import type {
   BrushShape,
@@ -89,45 +91,7 @@ export function collectBrushKernelOffsets(
   return offsets;
 }
 
-/**
- * Clamps a `DirtyTileBounds` rect into valid `[0..width-1, 0..height-1]` grid coordinates.
- */
-export function clampDirtyBounds(
-  bounds: DirtyTileBounds,
-  width: number,
-  height: number
-): DirtyTileBounds {
-  const maxValidX = Math.max(0, width - 1);
-  const maxValidY = Math.max(0, height - 1);
-  return {
-    minX: Math.max(0, Math.min(maxValidX, bounds.minX)),
-    minY: Math.max(0, Math.min(maxValidY, bounds.minY)),
-    maxX: Math.max(0, Math.min(maxValidX, bounds.maxX)),
-    maxY: Math.max(0, Math.min(maxValidY, bounds.maxY))
-  };
-}
-
-/**
- * Expands a `DirtyTileBounds` rect uniformly by `margin` tiles and clamps to grid bounds.
- */
-export function expandDirtyBounds(
-  bounds: DirtyTileBounds,
-  margin: number,
-  width: number,
-  height: number
-): DirtyTileBounds {
-  const pad = Math.max(0, Math.floor(margin));
-  return clampDirtyBounds(
-    {
-      minX: bounds.minX - pad,
-      minY: bounds.minY - pad,
-      maxX: bounds.maxX + pad,
-      maxY: bounds.maxY + pad
-    },
-    width,
-    height
-  );
-}
+export { clampDirtyBounds, expandDirtyBounds };
 
 /**
  * Returns the minimal bounding rectangle enclosing two nullable `DirtyTileBounds`.

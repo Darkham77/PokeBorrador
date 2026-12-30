@@ -16,14 +16,13 @@ import PVIcon from '@/components/common/PVIcon.vue';
 import { useElementResizeObserver } from '@/composables/ui/useElementResizeObserver';
 import type { UiIconId } from '@/data/ui/uiIcons';
 import { isCaveOrMountainNode } from '@/logic/adventure/poiLabelScale';
-
 import type {
   AdventureBuildingActionKind,
   AdventureWorldNode,
   BuildingInteractionEvent,
   ContinentAdventureBuildingHotspot,
   ContinentAdventureHuntSurface
-} from '../../../test_aventura/types/adventure/continentAdventureTypes.ts';
+} from '@/types/world/continentAdventureTypes';
 
 const BUILDING_ACTION_ICON_MAP: Readonly<Record<AdventureBuildingActionKind, UiIconId>> = {
   heal: 'potion',

@@ -5,15 +5,6 @@
 
 import type { ShowdownWeatherId } from '@/logic/weather/weatherRegistry';
 
-/** Encounter rate modifier applied when a standard Repel item is active (-50%). */
-export const REPEL_ENCOUNTER_RATE_MODIFIER = -50;
-
-/** Encounter rate modifier applied when a Super Repel item is active (-80%). */
-export const SUPER_REPEL_ENCOUNTER_RATE_MODIFIER = -80;
-
-/** Encounter rate modifier applied when a Max Repel item is active (-100%). */
-export const MAX_REPEL_ENCOUNTER_RATE_MODIFIER = -100;
-
 /** Standard map biome keys array for environmental lookups. */
 export const MAP_BIOME_KEYS = [
   'isArctic',

@@ -1,11 +1,10 @@
 import { describe, expect, it } from 'vite-plus/test';
 
+import { TERRITORY_FLAG_WORLD_POS_BY_ROUTE } from '@/data/world/territoryFlagPositions';
 import { resolveKantoNodeMarker } from '@/logic/adventure/kantoMapMarkers';
 import { isTerritoryEligibleMap } from '@/logic/map/territoryEligibility';
 import { pokemonDataProvider } from '@/logic/providers/pokemonDataProvider';
 import { getPointReward, resolveWarEventType } from '@/logic/war/warEngine';
-
-import { TERRITORY_FLAG_WORLD_POS_BY_ROUTE } from '../../../test_aventura/data/map/territoryFlagPositions.ts';
 
 describe('isTerritoryEligibleMap', () => {
   it('excludes safari_zone, indigo_plateau, stadium, and urban cities while including all 35 encounter POIs', () => {

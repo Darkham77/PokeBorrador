@@ -1,8 +1,10 @@
+import type { PlayerSkinId } from '@/data/world/playerSkins';
+import {
+  SPRITE_DIRECTION_INDEX,
+  type PlayerMotionMode
+} from '@/logic/adventure/playerSpriteAnimator';
 import { ASSET_TYPES, getAssetUrl } from '@/logic/services/assetService';
 import type { SpriteFacingDirection } from '@/types/world/regionPackage';
-
-const PLAYER_MOTION_MODES = ['walk', 'bike', 'surf', 'fly'] as const;
-export type PlayerMotionMode = (typeof PLAYER_MOTION_MODES)[number];
 
 export interface ResolvedTrainerSpriteStyle {
   readonly width: string;
@@ -12,13 +14,6 @@ export interface ResolvedTrainerSpriteStyle {
   readonly backgroundPosition: string;
   readonly transform: string;
 }
-
-const DIRECTION_INDEX: Readonly<Record<SpriteFacingDirection, number>> = {
-  down: 0,
-  up: 1,
-  left: 2,
-  right: 3
-};
 
 export function resolveFacingFromDelta(dx: number, dy: number): SpriteFacingDirection {
   if (Math.abs(dy) >= Math.abs(dx)) {
@@ -30,7 +25,7 @@ export function resolveFacingFromDelta(dx: number, dy: number): SpriteFacingDire
 export function resolveTrainerSkinKey(
   playerClass: string | null | undefined,
   gender: string | null | undefined
-): string {
+): `trainers/${PlayerSkinId}` {
   const validClass =
     playerClass === 'rocket' || playerClass === 'criador' || playerClass === 'cazabichos'
       ? playerClass
@@ -40,7 +35,7 @@ export function resolveTrainerSkinKey(
 }
 
 export function resolveTrainerSpriteStyle(
-  skinKey: string,
+  skinKey: `trainers/${PlayerSkinId}`,
   mode: PlayerMotionMode,
   facing: SpriteFacingDirection,
   stepCol: 0 | 1 | 2,
@@ -48,7 +43,7 @@ export function resolveTrainerSpriteStyle(
 ): ResolvedTrainerSpriteStyle {
   const sheetKind = mode === 'fly' ? 'surf' : mode;
   const url = getAssetUrl(ASSET_TYPES.WORLD_KANTO, `${skinKey}/${sheetKind}`);
-  const dirIdx = DIRECTION_INDEX[facing];
+  const dirIdx = SPRITE_DIRECTION_INDEX[facing];
 
   const MOUNT_FRAME_SIZE_PX = 64;
   const WALK_FRAME_SIZE_PX = 48;

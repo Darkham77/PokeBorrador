@@ -15,6 +15,7 @@ Poké Vicio Development Team.
 - [`world_spawns_and_maps_suite.spec.ts`](./world_spawns_and_maps_suite.spec.ts): Map wild spawns, spawn integrity, route spawn tables, and encounters.
 - [`world_weather_and_atmosphere_suite.spec.ts`](./world_weather_and_atmosphere_suite.spec.ts): Weather tables, weather utilities, reactive climate system, and AtmosphereLayer animations.
 - [`kantoNavPathfinder.test.ts`](./kantoNavPathfinder.test.ts): A* obstacle pathfinding, sprite facing/style resolution, and offscreen player pointer tests.
+- [`kantoOfficialWorldLoader.spec.ts`](./kantoOfficialWorldLoader.spec.ts): Baked Official Kanto runtime hydration, canon WebP sprite parity, and `src/` -> `test_aventura/` decoupling guard tests.
 - [`kantoReachability.test.ts`](./kantoReachability.test.ts): Kanto edge gate evaluation and full Kanto progression BFS reachability verification.
 - [`regionPackage.test.ts`](./regionPackage.test.ts): Pluggable `RegionPackage` schema validation, LE/zone grid decoding, $O(1)$ hydration, world-map projection, and cross-region link composition tests.
 

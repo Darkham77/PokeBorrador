@@ -29,9 +29,10 @@ const url = getAssetUrl(ASSET_TYPES.POKEMON, 'pikachu', { isShiny: false });
 | `RANK`        | Local (WebP) | Ranked tier medals in `/assets/sprites/ranked_medals/` (`bronce`, `plata`, `oro`, `platino`, `diamante`, `maestro`).   |
 | `ICON`        | Local (WebP) | UI icons in `/assets/ui/icons/`.                                                                                       |
 | `ENVIRONMENT` | Local (WebP) | Environment props in `/assets/environment/`.                                                                           |
-| `FX`          | Local (WebP) | Battle FX textures in `/assets/fx/`.                                                                                   |
-| `DATA`        | Local (JSON) | Asset data files in `/assets/data/`.                                                                                   |
-| `BADGE`       | Local (WebP) | Kanto gym badges in `/assets/sprites/badges/`.                                                                         |
+| `FX`          | Local (WebP)        | Battle FX textures in `/assets/fx/`.                                                                                   |
+| `DATA`        | Local (JSON)        | Asset data files in `/assets/data/`.                                                                                   |
+| `BADGE`       | Local (WebP)        | Kanto gym badges in `/assets/sprites/badges/`.                                                                         |
+| `WORLD_KANTO` | Local (WebP / JSON) | Official Kanto 2D baked packages, ground layer, trainer sheets, and canon sprites in `/assets/world/kanto/`.           |
 
 ## Implementation Guidelines
 

@@ -20,21 +20,20 @@ Game Prototyping / Adventure Suite.
 
 ## Key Files
 
-- [`adventureGraphConsolidation.ts`](./adventureGraphConsolidation.ts): Pure Layer 1 & Layer 2 macro graph consolidation passes merging dual-portal caves into single massif POIs (`isUnifiedCaveMassif`, `portalAnchorsByNeighbor`) and absorbing roadside `water_landmark` buildings & Saffron Underground Path portals into host route `routeHotspots`.
+- [`adventureGraphConsolidation.ts`](./adventureGraphConsolidation.ts): One-way re-export of `@/logic/adventure/adventureGraphConsolidation` (Layer 1 & Layer 2 macro graph consolidation passes).
 - [`adventurePathfinding.ts`](./adventurePathfinding.ts): Dijkstra algorithm implementation for multi-node navigation.
-- [`continentAdventureGraph.ts`](./continentAdventureGraph.ts): Pure domain engine compiling Continent Studio worlds into O(1) adventure graphs, K-shortest + Fly routes, bidirectional orthogonal GSAP travel legs, building hotspots, and per-map progress snapshots.
-- [`dayNightCycle.ts`](./dayNightCycle.ts): Pure canonical 8-hour server day/night phase resolver and overlay tint palette mirroring `src/logic/utils/timeUtils.ts#getDayCycle`.
+- [`continentAdventureGraph.ts`](./continentAdventureGraph.ts): Sandbox progress storage helper wrapping the promoted pure domain engine `@/logic/adventure/continentAdventureGraph`.
+- [`dayNightCycle.ts`](../../../src/logic/adventure/dayNightCycle.ts): Promoted pure canonical 8-hour server day/night phase resolver and overlay tint palette now owned by `src/logic/adventure/`.
 - [`hudOrbitPosition.ts`](../../../src/logic/adventure/hudOrbitPosition.ts): Promoted pure world-to-screen projection and viewport-clamped close-orbit positioning math now owned by `src/logic/adventure/`.
-- [`kantoGraph.ts`](./kantoGraph.ts): Static graph topology, connections, and geographical node positions of Kanto.
 - [`mapData.ts`](./mapData.ts): Route metadata, encounters hints, and checkpoint definitions.
-- [`offscreenPlayerPointer.ts`](./offscreenPlayerPointer.ts): Pure viewport-edge projection math computing the clamped edge coordinate and rotation angle for the off-screen Red compass indicator when Red pans outside the camera viewport.
-- [`playerSpriteAnimator.ts`](./playerSpriteAnimator.ts): Pure player spritesheet animator, percentage GPU UV crop engine, unified 1:1 overworld texel scale, and lazy per-skin preloader for walk/bike/surf/fly.
+- [`offscreenPlayerPointer.ts`](./offscreenPlayerPointer.ts): One-way re-export of `@/logic/adventure/offscreenPlayerPointer` (viewport-edge projection math for the off-screen Red compass indicator).
+- [`playerSpriteAnimator.ts`](./playerSpriteAnimator.ts): One-way re-export of `@/logic/adventure/playerSpriteAnimator` (spritesheet animator, GPU UV crop math, and lazy per-skin sheet helpers).
 - [`poiLabelScale.ts`](../../../src/logic/adventure/poiLabelScale.ts): Promoted pure zoom counter-scaling and cave/mountain node predicate now owned by `src/logic/adventure/`.
-- [`routeGateEvaluator.ts`](./routeGateEvaluator.ts): Pure composable route gate evaluator (`evaluateRouteGate`) checking HMs, gym badge thresholds, key items, story flags, and day phases against `AdventureGateContext`.
-- [`routeGateObstacleResolver.ts`](./routeGateObstacleResolver.ts): Pure dynamic visual obstacle resolver (`resolveActiveRouteGateObstacles`) mapping locked `AdventureWorldEdge.gate` rules to world-positioned canonical sprites that disappear live when unlocked.
-- [`wildHuntReachability.ts`](./wildHuntReachability.ts): Bounded per-box BFS reachability engine detecting Red-accessible tall grass (including resting islets on sea routes) and navigable Surf water patches across any generated map.
-- [`worldNavigationGrid.ts`](./worldNavigationGrid.ts): Unified O(1) `Uint16Array` collision & navigability bitmask SSoT compiling every rendered Continent Studio layer (buildings, gate walls/portals, maritime rocks, cliffs, stairs, trees, solid props, `microVignettes`, `progressionObstacles`, painted streets, bridges, shallow `water` vs blocked `water_deep`, `transitableGrid` box boundaries with tall-grass coastal shore preservation, NPCs, and one-way ledges).
-- [`zoneGrid.ts`](./zoneGrid.ts): O(1) GBA-style 410x400 per-tile zone ownership grid (`Uint8Array`) compiled from `OFFICIAL_KANTO_METADATA` parcel boxes with safe-zone precedence and cross-route overlap auditing.
+- [`routeGateEvaluator.ts`](./routeGateEvaluator.ts): One-way re-export of `@/logic/adventure/routeGateEvaluator` (composable route gate evaluator).
+- [`routeGateObstacleResolver.ts`](./routeGateObstacleResolver.ts): One-way re-export of `@/logic/adventure/routeGateObstacleResolver` (dynamic visual obstacle resolver for locked route gates).
+- [`wildHuntReachability.ts`](./wildHuntReachability.ts): One-way re-export of `@/logic/adventure/wildHuntReachability` (bounded per-box BFS reachability engine).
+- [`worldNavigationGrid.ts`](./worldNavigationGrid.ts): Sandbox navGrid compiler wrapper around `@/logic/adventure/worldNavigationGrid`.
+- [`zoneGrid.ts`](./zoneGrid.ts): Sandbox Official Kanto `zoneGrid` builder wrapping `@/logic/adventure/zoneGrid`.
 
 ## Work Guidance
 

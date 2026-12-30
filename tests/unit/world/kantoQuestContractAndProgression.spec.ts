@@ -11,6 +11,7 @@ import {
   resolveBuildingQuestCandidates,
   resolveGateObstacleQuestMatch
 } from '@/logic/adventure/kantoQuestEngine';
+import { evaluateRouteGate } from '@/logic/adventure/routeGateEvaluator';
 import {
   EMPTY_KANTO_PROGRESS,
   KANTO_QUEST_IDS,
@@ -21,15 +22,14 @@ import {
   type KantoStoryFlagId,
   type StaticEncounterId
 } from '@/types/world/adventure';
-
-import { OFFICIAL_KANTO_METADATA } from '../../../test_aventura/data/map/officialKantoMetadata.ts';
-import { evaluateRouteGate } from '../../../test_aventura/logic/adventure/routeGateEvaluator.ts';
 import type {
   AdventureGateContext,
   RouteGateKeyItemId,
   RouteGateRule,
   RouteGateStoryFlagId
-} from '../../../test_aventura/types/adventure/routeGateTypes.ts';
+} from '@/types/world/routeGateTypes';
+
+import { OFFICIAL_KANTO_METADATA } from '../../../test_aventura/data/map/officialKantoMetadata.ts';
 
 function collectAllKantoBuildings() {
   const result: Array<{

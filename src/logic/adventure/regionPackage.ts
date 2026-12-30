@@ -62,7 +62,7 @@ function isSafeMapAssetId(value: unknown): value is RegionMapAssetId {
   );
 }
 
-function isDisplayText(value: unknown): value is DisplayText {
+export function isDisplayText(value: unknown): value is DisplayText {
   return typeof value === 'string' && value.trim().length > 0;
 }
 
@@ -381,7 +381,7 @@ function collectUniqueIds<TId extends string>(
   return seen;
 }
 
-function decodeStrictBase64(encoded: string, label: string): Uint8Array {
+export function decodeStrictBase64(encoded: string, label: string): Uint8Array {
   if (!BASE64_PATTERN.test(encoded)) {
     throw new Error(`[regionPackage] Invalid base64 encoding for ${label}.`);
   }

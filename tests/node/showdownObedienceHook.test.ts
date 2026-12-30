@@ -65,7 +65,8 @@ function runTurn(battle: ReturnType<typeof createShowdownBattle>, p1Choice = 'mo
   const start = battle.log.length;
   battle.choose('p1', p1Choice);
   battle.choose('p2', 'move 1');
-  return battle.log.slice(start);
+  // Strip Showdown wall-clock `|t:|<epoch>` lines so deterministic seed comparisons never flake across second boundaries
+  return battle.log.slice(start).filter((line) => !line.startsWith('|t:|'));
 }
 
 describe('showdownObedienceHook (@pkmn/sim integration)', () => {

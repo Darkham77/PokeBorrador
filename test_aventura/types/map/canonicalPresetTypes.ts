@@ -11,6 +11,8 @@
 
 import type { DisplayText } from '@francogp/auditor';
 
+import { CANONICAL_PRESET_IDS, type CanonicalPresetId } from '@/types/world/worldRuntimeTypes';
+
 import type { UrbanPondPlan } from '../../logic/map/parcelCityGreenSpaces.ts';
 import type { CityDesignAssignment } from '../../logic/map/parcelCityPalettes.ts';
 import type { RegionalClimateProfile } from '../../logic/map/parcelClimateProfiles.ts';
@@ -22,8 +24,7 @@ import type { RouteGateRule } from '../adventure/routeGateTypes.ts';
 import type { PortLayoutVariant, UrbanBuildingType } from './poiTypes.ts';
 import type { SurfIsletFeature, SurfRouteArchetype } from './routeDesignTypes.ts';
 
-export const CANONICAL_PRESET_IDS = ['kanto', 'johto', 'kanto_official'] as const;
-export type CanonicalPresetId = (typeof CANONICAL_PRESET_IDS)[number];
+export { CANONICAL_PRESET_IDS, type CanonicalPresetId };
 
 export const OFFICIAL_KANTO_FILLER_MODES = ['original', 'organic'] as const;
 export type OfficialKantoFillerMode = (typeof OFFICIAL_KANTO_FILLER_MODES)[number];

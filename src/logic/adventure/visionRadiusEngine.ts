@@ -1,14 +1,10 @@
 import type { WeatherSeasonId } from '@/data/world/weather-tables';
+import { CANVAS_TILE_SIZE } from '@/logic/constants/worldMap';
 import type { WeatherId } from '@/logic/weather/weatherRegistry';
 import type { DayPhase } from '@/types/system/time';
 
-/**
- * Intentional mirror of `CANVAS_TILE_SIZE = 32` in `test_aventura/config/studioConstants.ts`
- * to keep `src/` decoupled from `test_aventura/`.
- */
-const VISION_TILE_SIZE_PX = 32;
 const BASE_VISION_RADIUS_TILES = 14;
-export const BASE_VISION_RADIUS_WORLD_PX = BASE_VISION_RADIUS_TILES * VISION_TILE_SIZE_PX;
+export const BASE_VISION_RADIUS_WORLD_PX = BASE_VISION_RADIUS_TILES * CANVAS_TILE_SIZE;
 export const MIN_VISION_RADIUS_WORLD_PX = 192;
 export const MAX_VISION_RADIUS_WORLD_PX = 768;
 export const MIN_VISION_RADIUS_SCREEN_PX = 110;

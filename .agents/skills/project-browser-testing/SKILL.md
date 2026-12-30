@@ -18,7 +18,7 @@ description: >-
 
 ## 1. Interactive Execution Flow
 
-1. **Local Dev Server (`5173`)**: Ensure `https://localhost:5173` is active for manual browser inspection (port `5174` is reserved exclusively for automated Playwright E2E suites).
+1. **Local Dev Server (`5173`)**: Ensure `https://localhost:5173` is active for manual browser inspection (port `5174` is reserved exclusively for automated Playwright E2E suites). Resolve port/process conflicts autonomously without asking the user to terminate processes manually, and explicitly inform the user whenever starting and shutting down a temporary `npm run dev` server so open user browser tabs do not misattribute subsequent `[ProxyQuery] LAN Dev Query failure: Failed to fetch` errors.
 2. **Mandatory UI Login (`ASH`)**: Navigate to `/login`, enter `ASH`, and click Login through the official UI (never bypass login via `evaluate`, as UI login initializes `window.__VITE_DEBUG__`).
 3. **Read-Only Diagnostics (`window.__VITE_DEBUG__`)**: Inspect store state and diagnostics without mutating gameplay flows; drive all navigation and interactions through visible official `#<id>` controls.
 

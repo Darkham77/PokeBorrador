@@ -24,7 +24,7 @@ Game Prototyping / Adventure Suite.
 - [`AdventureLocationHud.vue`](../../../src/components/adventure/AdventureLocationHud.vue): Promoted bottom location/hunt dock now owned by `src/components/adventure/`.
 - [`AdventureOrbitNav.vue`](../../../src/components/adventure/AdventureOrbitNav.vue): Promoted fixed orbital directional plates now owned by `src/components/adventure/`.
 - [`AdventureMapSelector.vue`](./AdventureMapSelector.vue): Header map switcher for active Continent Studio maps, saved profiles, canonical Kanto/Johto presets, and JSON imports.
-- [`AdventureWorldCanvas.vue`](./AdventureWorldCanvas.vue): Full-viewport 32px/tile GBA world renderer backed by `ChunkedMapViewportEngine` with SVG GPS previews, compact POI pins, clickable building hotspots, Red + companion token, and `onDeactivated` VRAM disposal.
+- [`AdventureWorldCanvas.vue`](./AdventureWorldCanvas.vue): One-way Continent Studio wrapper delegating to `src/components/adventure/AdventureWorldCanvas.vue` (32px/tile GBA world renderer backed by `ChunkedMapViewportEngine` with SVG GPS previews, compact POI pins, clickable building hotspots, Red + companion token, and `onDeactivated` VRAM disposal).
 
 ## Work Guidance
 

@@ -776,14 +776,6 @@
       "exports": ["useMarketPublishActions"]
     },
     {
-      "file": "src/composables/adventure/useAdventurePassives.ts",
-      "exports": ["useAdventurePassives"]
-    },
-    {
-      "file": "src/composables/adventure/useAdventureModalAnims.ts",
-      "exports": ["useAdventureModalAnims"]
-    },
-    {
       "file": "src/logic/items/itemEffects.ts",
       "exports": [
         "clearStatus",
@@ -1062,10 +1054,6 @@
       "exports": ["FISHING_DIFFICULTY_KEYS", "requireFishingDifficultyKey"]
     },
     {
-      "file": "src/composables/adventure/useAdventureEvents.ts",
-      "exports": ["ADVENTURE_TRIGGER_TYPES"]
-    },
-    {
       "file": "src/composables/pokemon/useBoxFilters.ts",
       "exports": ["FRIENDSHIP_SEAL_TIER_FILTERS"]
     },
@@ -1216,20 +1204,6 @@
         "CONTINENT_RENDER_MODES",
         "CANONICAL_PRESET_IDS",
         "CONTINENT_GENERATION_MODES"
-      ]
-    },
-    {
-      "file": "test_aventura/types/map/poiTypes.ts",
-      "exports": [
-        "POI_TYPES",
-        "POI_TERRAIN_PREFERENCES",
-        "ROUTE_TYPES",
-        "TRAVEL_TERRAIN_MODES",
-        "URBAN_BUILDING_TYPES",
-        "URBAN_PROP_TYPES",
-        "URBAN_ELEMENT_TYPES",
-        "COMPACT_CARDINAL_DIRECTIONS",
-        "URBAN_ROAD_MATERIALS"
       ]
     },
     {

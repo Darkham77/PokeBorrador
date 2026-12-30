@@ -11,14 +11,13 @@ import { resolve } from 'node:path';
 
 import { describe, expect, it } from 'vite-plus/test';
 
-import { ONE_HOUR_MS } from '@/logic/constants/items';
-import { getDayCycle } from '@/logic/utils/timeUtils';
-
 import {
   DAY_NIGHT_OVERLAY_BY_PHASE,
   resolveCanonicalDayPhaseFromEpochMs,
   resolveDayNightOverlayColor
-} from '../../../test_aventura/logic/adventure/dayNightCycle.ts';
+} from '@/logic/adventure/dayNightCycle';
+import { ONE_HOUR_MS } from '@/logic/constants/items';
+import { getDayCycle } from '@/logic/utils/timeUtils';
 
 describe('Canonical 8-hour day/night cycle parity', () => {
   it('matches src/logic/utils/timeUtils#getDayCycle across all 24 hours', () => {
@@ -38,7 +37,7 @@ describe('Canonical 8-hour day/night cycle parity', () => {
 
   it('guards KantoAdventureView from reading local plainTimeISO() clock', () => {
     const source = readFileSync(
-      resolve(process.cwd(), 'test_aventura/views/KantoAdventureView.vue'),
+      resolve(process.cwd(), 'src/views/adventure/KantoAdventureView.vue'),
       'utf-8'
     );
     expect(source).not.toContain('plainTimeISO');

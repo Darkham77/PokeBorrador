@@ -9,12 +9,11 @@ import AdventureOrbitNav from '@/components/adventure/AdventureOrbitNav.vue';
 import { ORBIT_BUTTONS_MIN_ZOOM } from '@/logic/adventure/hudOrbitPosition';
 import { useHudLayoutStore } from '@/stores/hudLayout';
 import { HUD_WIDGET_IDS, HUD_WIDGET_LABELS } from '@/types/ui/hudLayout';
-
 import type {
   AdventureAdjacentButtonInfo,
   AdventureWorldNode,
   ContinentAdventureHuntSurface
-} from '../../../test_aventura/types/adventure/continentAdventureTypes.ts';
+} from '@/types/world/continentAdventureTypes';
 
 function createNode(overrides: Partial<AdventureWorldNode> = {}): AdventureWorldNode {
   return {

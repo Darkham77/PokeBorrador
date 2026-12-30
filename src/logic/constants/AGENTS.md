@@ -22,6 +22,7 @@ Frontend Developers / Systems Engineers.
 - `pokedexConstants.ts`: Module implementation.
 - `tags.ts`: Module implementation.
 - `visuals.ts`: Module implementation.
+- [`worldMap.ts`](./worldMap.ts): Canonical 2D world canvas tile, zoom, and NPC offset constants.
 - [`pokemonSortConstants.ts`](./pokemonSortConstants.ts): Module implementation.
 
 ## Work Guidance

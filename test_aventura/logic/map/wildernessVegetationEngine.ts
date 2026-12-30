@@ -11,6 +11,8 @@
  *   5. Strict Y-Sorting: Tree instances are sorted strictly North-to-South (Y ascending) so lower canopies overlap upper bases correctly.
  */
 
+import { WILDERNESS_PROP_TYPES, type WildernessPropType } from '@/types/world/worldRuntimeTypes';
+
 import type { AssetRotationDeg } from '../../types/map/canonicalAssetTypes.ts';
 import type { POINode } from '../../types/map/poiTypes.ts';
 import type { ContinentMapResult } from './continentGenerator.ts';
@@ -44,18 +46,7 @@ export interface TreePlacement {
   readonly isManual?: boolean;
 }
 
-export const WILDERNESS_PROP_TYPES = [
-  'flower',
-  'fence_h',
-  'fence_v',
-  'boulder',
-  'bush',
-  'log',
-  'sapling',
-  'signpost'
-] as const;
-
-export type WildernessPropType = (typeof WILDERNESS_PROP_TYPES)[number];
+export { WILDERNESS_PROP_TYPES, type WildernessPropType };
 
 export interface WildernessPropPlacement {
   readonly type: WildernessPropType;

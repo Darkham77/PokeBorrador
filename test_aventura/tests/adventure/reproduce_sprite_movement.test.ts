@@ -31,7 +31,10 @@ import { buildCanonicalRegionMap } from '../../logic/map/continent/canonicalRegi
 import type { AdventureInventoryState } from '../../types/adventure/continentAdventureTypes.ts';
 import type { SpriteFacingDirection } from '../../types/map/poiTypes.ts';
 
-const TRAINERS_SPRITES_DIR = path.resolve(import.meta.dirname, '../../assets/sprites/trainers');
+const TRAINERS_SPRITES_DIR = path.resolve(
+  import.meta.dirname,
+  '../../../public/assets/world/kanto/trainers'
+);
 
 const ALL_DIRECTIONS: readonly SpriteFacingDirection[] = ['up', 'down', 'left', 'right'];
 
@@ -205,7 +208,7 @@ describe('Sprite Movement, Direction Fidelity & Path Continuity Audit', () => {
     const allUrls = PLAYER_SKIN_IDS.flatMap((skinId) => listPlayerSkinSheetUrls(skinId));
     expect(allUrls).toHaveLength(PLAYER_SKIN_IDS.length * 3);
     for (const url of allUrls) {
-      const relPath = url.replace('/test_aventura/assets/sprites/trainers/', '');
+      const relPath = url.replace('/assets/world/kanto/trainers/', '');
       expect(fs.existsSync(path.join(TRAINERS_SPRITES_DIR, relPath))).toBe(true);
     }
 
@@ -217,7 +220,7 @@ describe('Sprite Movement, Direction Fidelity & Path Continuity Audit', () => {
         framesSeen.add(frame);
         for (const dir of ALL_DIRECTIONS) {
           const resolved = resolvePlayerSpriteFrame(DEFAULT_PLAYER_SKIN_ID, mode, dir, frame);
-          const relPath = resolved.sheetUrl.replace('/test_aventura/assets/sprites/trainers/', '');
+          const relPath = resolved.sheetUrl.replace('/assets/world/kanto/trainers/', '');
           expect(fs.existsSync(path.join(TRAINERS_SPRITES_DIR, relPath))).toBe(true);
         }
       }

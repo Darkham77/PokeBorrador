@@ -697,7 +697,7 @@ npm run database:admin server=server_franco action=promote email=user@example.co
 
 ### 9. 🗺️ Continental Studio & Procedural Adventure Engine (`test_aventura`)
 
-The project includes an advanced procedural 2D world generation suite and map studio located in `test_aventura/`:
+The official Kanto 2D production runtime lives under `src/` consuming Kanto-only pre-baked `.webp` and JSON packages in `public/assets/world/kanto/` (`scripts/assets/bake_official_kanto_runtime.ts`). `test_aventura/` remains strictly decoupled (one-way `test_aventura/` → `src/` imports, zero production dependencies on `test_aventura/`) as an experimental procedural 2D world generation suite and map studio:
 
 - **Continental World Generation**: Web Worker-driven procedural synthesis of full continental regions (up to 400x400 cells) with multi-tier mountain massifs, inland lakes, sandy coastlines, organic settlements, and Hamiltonian route topologies.
 - **Autotile Healing Brush**: A model-first, Lyapunov-convergent autotile healing engine and pattern defect scanner that detects and repairs boundary defects across terrain, elevation, and road networks.

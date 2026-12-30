@@ -18,15 +18,14 @@ import { describe, expect, it } from 'vite-plus/test';
 import { resolveCroquisNodeToMapRouteId } from '@/data/world/adventureNodeMap';
 import type { MapRouteId } from '@/data/world/map-assets';
 import { FIRE_RED_MAPS, MAPS_BY_ROUTE_ID } from '@/data/world/maps';
+import { getZoneCodeAtTile, ZONE_CODE_SAFE } from '@/logic/adventure/zoneGrid';
 import type { DayPhase } from '@/types/system/time';
 import { FISHING_ROD_TIERS } from '@/types/world/adventure';
 
 import { OFFICIAL_KANTO_METADATA } from '../../../test_aventura/data/map/officialKantoMetadata.ts';
 import {
   buildOfficialKantoZoneGrid,
-  findCrossRouteOverlaps,
-  getZoneCodeAtTile,
-  ZONE_CODE_SAFE
+  findCrossRouteOverlaps
 } from '../../../test_aventura/logic/adventure/zoneGrid.ts';
 
 const DAY_PHASES: readonly DayPhase[] = ['morning', 'day', 'dusk', 'night'];

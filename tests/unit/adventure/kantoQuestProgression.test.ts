@@ -11,6 +11,10 @@ import { GYM_IDS, resolveGymIdByBuildingId, resolveGymIdByNodeId } from '@/data/
 import { KANTO_QUESTS } from '@/data/world/kantoQuests';
 import { getMapLocationById, MAPS_BY_ROUTE_ID } from '@/data/world/maps';
 import {
+  findAdventureRoutes,
+  resolveAdventureMapKey
+} from '@/logic/adventure/continentAdventureGraph';
+import {
   applyKantoQuestCompletion,
   canCompleteKantoQuest,
   evaluateAutomaticKantoMilestones,
@@ -27,20 +31,16 @@ import {
   type KantoProgressState,
   type KantoQuestId
 } from '@/types/world/adventure';
-
-import { OFFICIAL_KANTO_METADATA } from '../../../test_aventura/data/map/officialKantoMetadata.ts';
-import {
-  buildAdventureWorldGraph,
-  findAdventureRoutes,
-  resolveAdventureMapKey
-} from '../../../test_aventura/logic/adventure/continentAdventureGraph.ts';
-import { compileOfficialKantoWorld } from '../../../test_aventura/logic/map/officialRasterWorldCompiler.ts';
-import type { AdventureInventoryState } from '../../../test_aventura/types/adventure/continentAdventureTypes.ts';
+import type { AdventureInventoryState } from '@/types/world/continentAdventureTypes';
 import type {
   AdventureGateContext,
   RouteGateKeyItemId,
   RouteGateStoryFlagId
-} from '../../../test_aventura/types/adventure/routeGateTypes.ts';
+} from '@/types/world/routeGateTypes';
+
+import { OFFICIAL_KANTO_METADATA } from '../../../test_aventura/data/map/officialKantoMetadata.ts';
+import { buildAdventureWorldGraph } from '../../../test_aventura/logic/adventure/continentAdventureGraph.ts';
+import { compileOfficialKantoWorld } from '../../../test_aventura/logic/map/officialRasterWorldCompiler.ts';
 
 const EMPTY_INVENTORY: AdventureInventoryState = {
   Corte: false,
@@ -514,7 +514,7 @@ describe('Kanto quest guidance, DAG integrity & 0->League progression sanity', (
     expect(hoverEnterSource).toContain('closest(\'[data-gsap-custom-hover="true"]\')');
 
     const canvasSource = readFileSync(
-      resolve(process.cwd(), 'test_aventura/components/adventure/AdventureWorldCanvas.vue'),
+      resolve(process.cwd(), 'src/components/adventure/AdventureWorldCanvas.vue'),
       'utf8'
     );
     const worldStart = canvasSource.indexOf('id="world-container"');

@@ -27,7 +27,7 @@ Frontend Engineers / Map Systems Architects.
 - [`continentBrushTypes.ts`](./continentBrushTypes.ts): Strict domain contracts for creative brush modes/targets, `DirtyRectHistoryDelta` snapshots, eyedropper samples, and sparse manual edit patches.
 - [`continentTypes.ts`](./continentTypes.ts): Continental render modes (`tiles_only`, `hybrid`, `boxes_only`, `pokégear`), biome tuples, and regional dimension contracts.
 - [`mapLenses.ts`](./mapLenses.ts): Module implementation.
-- [`poiTypes.ts`](./poiTypes.ts): POI nodes, gateways, multi-rect `parcelBoxes`, `MOSAIC_ROUTE_COLOR_SLOTS`, `PORT_LAYOUT_VARIANTS` (`PortLayoutVariant`), urban layout contracts, and composable `UrbanGenome` domain unions (`UrbanFloorStyle`, `UrbanPerimeterFrame`, `UrbanGardenFocus`, `UrbanFenceStyle`, `UrbanPerimeterWallStyle`).
+- [`poiTypes.ts`](./poiTypes.ts): One-way re-export of `@/types/world/poiTypes` (POI nodes, gateways, multi-rect `parcelBoxes`, `MOSAIC_ROUTE_COLOR_SLOTS`, `PORT_LAYOUT_VARIANTS`, urban layout contracts, and composable `UrbanGenome` domain unions).
 - [`pokemonGraphTypes.ts`](./pokemonGraphTypes.ts): Module implementation.
 - [`proceduralMapTypes.ts`](./proceduralMapTypes.ts): Canonical type contracts for procedural map generation, tiles, layers, collision matrices, spawns, and warps.
 - [`routeDesignTypes.ts`](./routeDesignTypes.ts): Domain-Type-First contracts for Block 4B/4C/10D route genomes (`RouteGenome`, `RouteCorridorShape`, `RouteTopoRole`), `CAVE_MASSIF_ARCHETYPES` (`CaveMassifArchetype`), `OCEANIC_ISLET_ARCHETYPES` / `OCEANIC_ISLET_SIZES` / `OCEANIC_ISLET_SUBVARIANTS` (`OceanicIsletSpec`), internal mountain reliefs, Surf route plans, and ground item placements.

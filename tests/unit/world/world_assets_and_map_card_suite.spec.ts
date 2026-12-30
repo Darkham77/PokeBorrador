@@ -155,17 +155,17 @@ describe('World Domain: Assets, Map Card & World Helpers Suite', () => {
       });
     });
 
-    describe('AssetService: Raw URLs and Test Paths', () => {
-      it('debe devolver la URL o ruta intacta si empieza con http, data:, o /test aventura/', () => {
+    describe('AssetService: Raw URLs', () => {
+      it('debe devolver la URL intacta si empieza con http o data:', () => {
         expect(getAssetUrl(ASSET_TYPES.MAP, 'https://example.com/image.png')).toBe(
           'https://example.com/image.png'
         );
         expect(getAssetUrl(ASSET_TYPES.POKEMON, 'data:image/png;base64,123')).toBe(
           'data:image/png;base64,123'
         );
-        expect(getAssetUrl(ASSET_TYPES.MAP, '/test aventura/imagenes/Pallet_Town_FRLG.png')).toBe(
-          '/test aventura/imagenes/Pallet_Town_FRLG.png'
-        );
+        expect(
+          getAssetUrl(ASSET_TYPES.MAP, '/test aventura/imagenes/Pallet_Town_FRLG.png')
+        ).not.toBe('/test aventura/imagenes/Pallet_Town_FRLG.png');
       });
     });
 

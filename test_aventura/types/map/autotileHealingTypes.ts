@@ -7,10 +7,14 @@
 
 import type { DisplayText, IsoDateString } from '@francogp/auditor';
 
+import type { DirtyTileBounds } from '@/types/world/worldRuntimeTypes';
+
 import type { WaterTerrainKind } from '../../logic/map/waterAutotileEngine.ts';
 import type { WildernessLayerResult } from '../../logic/map/wildernessVegetationEngine.ts';
 import type { BrushShape, MountainHealPolicy } from './continentBrushTypes.ts';
 import type { POINode } from './poiTypes.ts';
+
+export type { DirtyTileBounds };
 
 export const HEALING_DOMAINS = ['auto', 'path', 'mountain', 'water', 'macro_biome'] as const;
 export type HealingDomain = (typeof HEALING_DOMAINS)[number];
@@ -34,13 +38,6 @@ export const AUTOTILE_DEFECT_KINDS = [
   'macro_biome_diagonal_pinch'
 ] as const;
 export type AutotileDefectKind = (typeof AUTOTILE_DEFECT_KINDS)[number];
-
-export interface DirtyTileBounds {
-  readonly minX: number;
-  readonly minY: number;
-  readonly maxX: number;
-  readonly maxY: number;
-}
 
 export interface AutotileDefectRecord {
   readonly x: number;

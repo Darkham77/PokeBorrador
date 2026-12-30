@@ -14,6 +14,8 @@
  *   Layer 8: Strict North-to-South Y-Sorted Trees (Wilderness & Dungeon Forests)
  */
 
+import type { RuntimeWildernessLayer } from '@/types/world/worldRuntimeTypes';
+
 import { CANVAS_RENDERER } from '../../config/canvasRendererConfig.ts';
 import {
   BIOME_ARID_DESERT_PREVIEW_RGB,
@@ -382,7 +384,7 @@ function buildBuildingReservationMask(
 function renderGroundDecalProps(
   continent: ContinentMapResult,
   buildingFootprintMask: readonly (readonly boolean[])[],
-  wilderness: WildernessLayerResult | null | undefined,
+  wilderness: RuntimeWildernessLayer | null | undefined,
   addBlit: (filename: string, px: number, py: number) => void,
   bounds: DirtyTileBounds
 ): void {
@@ -417,7 +419,7 @@ function renderGroundDecalProps(
 function renderTallGrassLayer(
   continent: ContinentMapResult,
   buildingFootprintMask: readonly (readonly boolean[])[],
-  wilderness: WildernessLayerResult | null | undefined,
+  wilderness: RuntimeWildernessLayer | null | undefined,
   addBlit: (filename: string, px: number, py: number) => void,
   bounds: DirtyTileBounds
 ): void {
@@ -439,7 +441,7 @@ interface EmitMapLayersContext {
   readonly pois: readonly POINode[];
   readonly pathGrid: readonly (readonly boolean[])[];
   readonly bridgeGrid?: readonly (readonly boolean[])[];
-  readonly wilderness?: WildernessLayerResult | null;
+  readonly wilderness?: RuntimeWildernessLayer | null;
   readonly options?: BuildMapBlitOptions;
   readonly addBlit: (filename: string, px: number, py: number) => void;
 }
@@ -542,7 +544,7 @@ export function buildMapBlitInstructions(
   pois: readonly POINode[],
   pathGrid: readonly (readonly boolean[])[],
   bridgeGrid?: readonly (readonly boolean[])[],
-  wilderness?: WildernessLayerResult | null,
+  wilderness?: RuntimeWildernessLayer | null,
   options?: BuildMapBlitOptions
 ): {
   readonly instructions: readonly TileBlitInstruction[];
@@ -578,7 +580,7 @@ export function compilePackedMapBlitBuffer(
   pois: readonly POINode[],
   pathGrid: readonly (readonly boolean[])[],
   bridgeGrid?: readonly (readonly boolean[])[],
-  wilderness?: WildernessLayerResult | null,
+  wilderness?: RuntimeWildernessLayer | null,
   options?: BuildMapBlitOptions
 ): PackedMapBlitPayload {
   const palette: string[] = [];

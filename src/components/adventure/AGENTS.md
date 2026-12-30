@@ -9,7 +9,6 @@ Frontend Developers / Systems Engineers.
 ## Local Contracts
 
 - Follow standard repository modularity guidelines.
-- **Adventure Modular Controls (`AdventureDirectionPad.vue`, `AdventureDirectionButton.vue`, `AdventureCheatPanel.vue`, `AdventureCheatTeamCard.vue`, `AdventureManualSidebar.vue`)**: Components encapsulate directional travel controls, sandbox item injection, team passives, active field moves, and event logs for adventure test simulations. `AdventureDirectionButton.vue` isolates directional buttons, icons, and HM requirement badges across all 4 movement columns. `AdventureCheatTeamCard.vue` encapsulates active team Pokémon metrics and move slots.
 - **Kanto MMO HUD Mobile Layout, Copy & Modal Stacking (`KantoMmoHudOverlay.vue`, `ToastNotification.vue`, `LocalDebugPanel.vue`)**:
   - **Mobile Layering & Clearance (`<= 640px`)**: Toggle `.is-menu-open` (`z-index: calc(var(--z-low) + 20)`) on `.kanto-mmo-hud-root` while `#kanto-mmo-menu-drawer` is open so map pins and bottom cards never cover it; dismiss the drawer on `Escape`. Position `.mmo-team-rail` at `top: 136px` to clear `Diarias 0/3`. Render `#debug-trigger-btn` as a `40×40px` circular icon preserving its `aria-label`. Keep `#btn-exit-free-map` visible whenever `!props.isMapOverviewParked`.
   - **HUD Edit Mode Lock & Visual QA**: Elevate `.kanto-mmo-hud-root.is-hud-edit-mode` to `z-index: var(--z-critical)`, close open popovers on entering edit mode, and render `#mmo-hud-edit-backdrop` (`position: fixed; inset: 0; pointer-events: auto; touch-action: none;`) blocking pointer/wheel/touch events without a redundant `@click` handler on the decorative `<div>` (WCAG 2.1.1). Keep the `Arrastrá el HUD` banner prominent (`$font-size-32` on desktop) and verify HUD layout changes with desktop + mobile E2E screenshot inspection (`kanto_mmo_hud_tour`, `kanto_mmo_hud_resize`).
@@ -24,15 +23,9 @@ Frontend Developers / Systems Engineers.
 - [`KantoQuestLogHud.vue`](./KantoQuestLogHud.vue): Module implementation.
 - [`KantoVisionWeatherOverlay.vue`](./KantoVisionWeatherOverlay.vue): Persistent dual-slot A/B `AtmosphereLayer.vue` crossfade overlay clipped strictly to the Kanto 2D vision circle.
 - [`QuestBeaconPopover.vue`](./QuestBeaconPopover.vue): Screen-space quest detail popover opened from map `!` beacons with route navigation action.
-- `AdventureEventModal.vue`: Module implementation.
-- `adventureDirectionTypes.ts`: Module implementation.
-- [`AdventureCheatPanel.vue`](./AdventureCheatPanel.vue): Module implementation.
-- [`AdventureCheatTeamCard.vue`](./AdventureCheatTeamCard.vue): Module implementation.
-- [`AdventureDirectionButton.vue`](./AdventureDirectionButton.vue): Module implementation.
-- [`AdventureDirectionPad.vue`](./AdventureDirectionPad.vue): Module implementation.
 - [`AdventureLocationHud.vue`](./AdventureLocationHud.vue): Compact bottom location and active-hunt dock with optional `hudLayout` integration (`location_hud`) for Settings -> HUD repositioning, scaling, opacity, visibility, and edit-mode preview.
-- [`AdventureManualSidebar.vue`](./AdventureManualSidebar.vue): Module implementation.
 - [`AdventureOrbitNav.vue`](./AdventureOrbitNav.vue): Fixed directional travel plates orbiting tightly around Red's live screen coordinates with pure CSS chevrons (non-editable in Settings -> HUD).
+- [`AdventureWorldCanvas.vue`](./AdventureWorldCanvas.vue): Full-viewport 32px/tile GBA world renderer backed by `ChunkedMapViewportEngine` accepting any pure `AdventureCanvasWorldSource`.
 
 ## Work Guidance
 

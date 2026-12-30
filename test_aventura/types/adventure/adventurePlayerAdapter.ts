@@ -9,19 +9,19 @@
  */
 
 import type { DisplayText } from '@francogp/auditor';
-import { ref, type ComputedRef, type Ref } from 'vue';
-
-import { safeStorage } from '@/logic/utils/storage';
+import { ref } from 'vue';
 
 import {
   DEFAULT_PLAYER_SKIN_ID,
   resolveSafePlayerSkinId,
   type PlayerSkinId
-} from '../../data/adventure/playerSkins.ts';
-import {
-  loadAdventureProgress,
-  saveAdventureProgress
-} from '../../logic/adventure/continentAdventureGraph.ts';
+} from '@/data/world/playerSkins';
+import { safeStorage } from '@/logic/utils/storage';
+import type {
+  AdventureFishingRodTier,
+  AdventureLandMountId,
+  AdventurePlayerAdapter
+} from '@/types/world/adventurePlayerAdapter';
 import {
   ADVENTURE_COMPANION_IDS,
   type AdventureBuildingActionKind,
@@ -31,64 +31,21 @@ import {
   type AdventureMapProgressSnapshot,
   type AdventureWorldGraph,
   type AdventureWorldNode,
-  type BuildingInteractionEvent,
-  type WildHuntEncounterEvent
-} from './continentAdventureTypes.ts';
+  type BuildingInteractionEvent
+} from '@/types/world/continentAdventureTypes';
 import {
   isRouteGateKeyItemId,
   isRouteGateStoryFlagId,
   type RouteGateKeyItemId,
   type RouteGateStoryFlagId
-} from './routeGateTypes.ts';
+} from '@/types/world/routeGateTypes';
 
-const ADVENTURE_LAND_MOUNT_IDS = ['walk', 'bike'] as const;
-export type AdventureLandMountId = (typeof ADVENTURE_LAND_MOUNT_IDS)[number];
-const ADVENTURE_FISHING_ROD_TIERS = ['old', 'good', 'super'] as const;
-export type AdventureFishingRodTier = (typeof ADVENTURE_FISHING_ROD_TIERS)[number];
+import {
+  loadAdventureProgress,
+  saveAdventureProgress
+} from '../../logic/adventure/continentAdventureGraph.ts';
 
-export interface AdventurePlayerAdapter {
-  readonly inventory: Readonly<Ref<AdventureInventoryState>>;
-  readonly activeCompanion: Readonly<Ref<AdventureCompanionId>>;
-  readonly activeSkin: Readonly<Ref<PlayerSkinId>>;
-  readonly hasHealthyTeam: Readonly<Ref<boolean>> | ComputedRef<boolean>;
-  readonly badgeCount: Readonly<Ref<number>> | ComputedRef<number>;
-  readonly keyItems: Readonly<Ref<ReadonlySet<RouteGateKeyItemId>>>;
-  readonly storyFlags: Readonly<Ref<ReadonlySet<RouteGateStoryFlagId>>>;
-  readonly isDebugFlyEnabled?: Readonly<Ref<boolean>> | ComputedRef<boolean>;
-  readonly preferredLandMount?:
-    | Readonly<Ref<AdventureLandMountId>>
-    | ComputedRef<AdventureLandMountId>;
-  readonly activeFishingRod?:
-    | Readonly<Ref<AdventureFishingRodTier | null>>
-    | ComputedRef<AdventureFishingRodTier | null>;
-
-  setInventoryFlag(hm: ContinentAdventureHmId, enabled: boolean): void;
-  setAllInventoryFlags(next: AdventureInventoryState): void;
-  setCompanion(companion: AdventureCompanionId): void;
-  setSkin(skin: PlayerSkinId): void;
-  setBadgeCount(count: number): void;
-  setPreferredLandMount?(mount: AdventureLandMountId): void;
-  toggleKeyItem(itemId: RouteGateKeyItemId): void;
-  toggleStoryFlag(flagId: RouteGateStoryFlagId): void;
-  loadMapProgress(graph: AdventureWorldGraph): AdventureMapProgressSnapshot;
-  saveMapProgress(mapKey: DisplayText, snapshot: AdventureMapProgressSnapshot): void;
-
-  onExploreZone(node: AdventureWorldNode): void | Promise<void>;
-  onWildHuntEncounter(event: WildHuntEncounterEvent): void | Promise<void>;
-  onBuildingInteract(event: BuildingInteractionEvent): void | Promise<void>;
-  onGateObstacleClick?(
-    obstacle: {
-      readonly baseEdgeId: DisplayText;
-      readonly reason: DisplayText;
-    },
-    context: {
-      readonly currentNodeId: DisplayText;
-      readonly isMoving: boolean;
-    }
-  ): boolean | string;
-  getNodeEntryBlockReason?(nodeId: DisplayText): string | null;
-  beforeEnterNode?(nodeId: DisplayText): boolean;
-}
+export type { AdventureFishingRodTier, AdventureLandMountId, AdventurePlayerAdapter };
 
 export interface SandboxAdventureAdapterOptions {
   readonly onFeedback?: (message: string) => void;
@@ -124,17 +81,25 @@ function loadStoredInventory(): AdventureInventoryState {
   try {
     const raw = safeStorage.getItem(STORAGE_INVENTORY_KEY);
     if (!raw) return { ...DEFAULT_SANDBOX_INVENTORY };
-    const parsed = JSON.parse(raw) as Partial<Record<string, unknown>>;
+    const parsed: unknown = JSON.parse(raw);
+    if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
+      return { ...DEFAULT_SANDBOX_INVENTORY };
+    }
+    const readBool = (key: ContinentAdventureHmId, defaultVal = false): boolean => {
+      if (!(key in parsed)) return defaultVal;
+      const val = Reflect.get(parsed, key);
+      return typeof val === 'boolean' ? val : Boolean(val);
+    };
     return {
-      Corte: Boolean(parsed.Corte),
-      Surf: Boolean(parsed.Surf),
-      Fuerza: Boolean(parsed.Fuerza),
-      Torbellino: Boolean(parsed.Torbellino),
-      Cascada: Boolean(parsed.Cascada),
-      Flauta: Boolean(parsed.Flauta),
-      Medallas: Boolean(parsed.Medallas),
-      Vuelo: Boolean(parsed.Vuelo),
-      Bicicleta: typeof parsed.Bicicleta === 'boolean' ? parsed.Bicicleta : true
+      Corte: readBool('Corte'),
+      Surf: readBool('Surf'),
+      Fuerza: readBool('Fuerza'),
+      Torbellino: readBool('Torbellino'),
+      Cascada: readBool('Cascada'),
+      Flauta: readBool('Flauta'),
+      Medallas: readBool('Medallas'),
+      Vuelo: readBool('Vuelo'),
+      Bicicleta: readBool('Bicicleta', true)
     };
   } catch {
     return { ...DEFAULT_SANDBOX_INVENTORY };
@@ -178,7 +143,7 @@ function loadStoredKeyItems(): ReadonlySet<RouteGateKeyItemId> {
   try {
     const raw = safeStorage.getItem(STORAGE_KEY_ITEMS_KEY);
     if (!raw) return new Set();
-    const parsed = JSON.parse(raw) as readonly string[];
+    const parsed: unknown = JSON.parse(raw);
     if (!Array.isArray(parsed)) return new Set();
     return new Set(
       parsed.filter(
@@ -194,7 +159,7 @@ function loadStoredStoryFlags(): ReadonlySet<RouteGateStoryFlagId> {
   try {
     const raw = safeStorage.getItem(STORAGE_STORY_FLAGS_KEY);
     if (!raw) return new Set();
-    const parsed = JSON.parse(raw) as readonly string[];
+    const parsed: unknown = JSON.parse(raw);
     if (!Array.isArray(parsed)) return new Set();
     return new Set(
       parsed.filter(
@@ -325,7 +290,7 @@ export function createSandboxAdventurePlayerAdapter(
     );
   }
 
-  function onWildHuntEncounter(_event: WildHuntEncounterEvent): void {
+  function onWildHuntEncounter(): void {
     // Standalone sandbox emits 'wild-hunt-encounter' from KantoAdventureView; host adapter overrides this hook.
   }
 

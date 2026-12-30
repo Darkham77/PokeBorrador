@@ -14,6 +14,8 @@
  *   6e: Strict North-to-South Trees (Wilderness + Dungeon Forests)
  */
 
+import type { RuntimeWildernessLayer } from '@/types/world/worldRuntimeTypes';
+
 import { CANVAS_RENDERER } from '../../config/canvasRendererConfig.ts';
 import { CANVAS_TILE_SIZE } from '../../config/studioConstants.ts';
 import type { DirtyTileBounds } from '../../types/map/autotileHealingTypes.ts';
@@ -24,11 +26,7 @@ import { isGroundDecalPrefab } from './canvasImageLoader.ts';
 import { resolvePoiLandmarksAndBuildings } from './canvasLandmarkRenderer.ts';
 import type { BuildMapBlitOptions } from './canvasTileRenderer.ts';
 import type { ContinentMapResult } from './continentGenerator.ts';
-import {
-  type WildernessLayerResult,
-  WILDERNESS_PROP_TYPES,
-  type WildernessPropType
-} from './wildernessVegetationEngine.ts';
+import { WILDERNESS_PROP_TYPES, type WildernessPropType } from './wildernessVegetationEngine.ts';
 
 const ALLOWED_NON_GRASS_PROP_TYPES: ReadonlySet<WildernessPropType> = new Set<WildernessPropType>([
   'boulder',
@@ -53,7 +51,7 @@ export interface DepthEntityCollectorContext {
   readonly buildingFootprintMask: readonly (readonly boolean[])[];
   readonly unifiedPathGrid: readonly (readonly boolean[])[];
   readonly bridgeGrid?: readonly (readonly boolean[])[];
-  readonly wilderness?: WildernessLayerResult | null;
+  readonly wilderness?: RuntimeWildernessLayer | null;
   readonly options?: BuildMapBlitOptions;
 }
 
@@ -242,7 +240,7 @@ interface TreePlacementCheckContext {
   readonly H: number;
   readonly buildingFootprintMask: readonly (readonly boolean[])[];
   readonly propBlockedSet: ReadonlySet<string>;
-  readonly wilderness?: WildernessLayerResult | null;
+  readonly wilderness?: RuntimeWildernessLayer | null;
   readonly continent: ContinentMapResult;
   readonly unifiedPathGrid: readonly (readonly boolean[])[];
 }

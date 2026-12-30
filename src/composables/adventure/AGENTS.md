@@ -11,17 +11,8 @@ Frontend Developers / Systems Engineers.
 - Follow standard repository modularity guidelines.
 
 - [`useCroquisProductionAdapter.ts`](./useCroquisProductionAdapter.ts): Module implementation.
+- [`useOfficialKantoWorld.ts`](./useOfficialKantoWorld.ts): Async loader and reactive cache hydrating pre-baked Official Kanto assets for `CroquisKantoEmbed.vue`.
 - [`useProductionAdventureAdapter.ts`](./useProductionAdventureAdapter.ts): Module implementation.
-- `adventureEventHelpers.ts`: Module implementation.
-- `useAdventureCamera.ts`: Module implementation.
-- `useAdventureEvents.ts`: Module implementation.
-- `useAdventureLayout.ts`: Module implementation.
-- `useAdventureMinigames.ts`: Module implementation.
-- `useAdventureModalAnims.ts`: Module implementation.
-- `useAdventurePassives.ts`: Module implementation.
-- `useAdventureRouting.ts`: Module implementation.
-- `useAdventureSimulation.ts`: Module implementation.
-- `useAdventureTravelLoop.ts`: Module implementation.
 
 ## Work Guidance
 
@@ -33,4 +24,4 @@ Frontend Developers / Systems Engineers.
 
 ## Child DOX Index
 
-- [helpers/AGENTS.md](./helpers/AGENTS.md): Helper constants, utilities, and predicates for adventure simulation.
+- _This directory contains specialized domain logic and files with no subdirectories._

@@ -24,6 +24,7 @@ import { resolveGymIdByBuildingId, resolveGymIdByNodeId } from '@/data/world/gym
 import { KANTO_GAUNTLETS } from '@/data/world/kantoGauntlets';
 import { KANTO_QUESTS } from '@/data/world/kantoQuests';
 import { MAPS_BY_ROUTE_ID } from '@/data/world/maps';
+import { resolveSafePlayerSkinId, type PlayerSkinId } from '@/data/world/playerSkins';
 import {
   STATIC_OVERWORLD_ENCOUNTERS,
   resolveStaticEncounterForObstacle
@@ -80,12 +81,7 @@ import {
   type KantoQuestId,
   type LandMountId
 } from '@/types/world/adventure';
-
-import {
-  resolveSafePlayerSkinId,
-  type PlayerSkinId
-} from '../../../test_aventura/data/adventure/playerSkins.ts';
-import type { AdventurePlayerAdapter } from '../../../test_aventura/types/adventure/adventurePlayerAdapter.ts';
+import type { AdventurePlayerAdapter } from '@/types/world/adventurePlayerAdapter';
 import type {
   AdventureCompanionId,
   AdventureInventoryState,
@@ -94,11 +90,8 @@ import type {
   AdventureWorldNode,
   BuildingInteractionEvent,
   WildHuntEncounterEvent
-} from '../../../test_aventura/types/adventure/continentAdventureTypes.ts';
-import type {
-  RouteGateKeyItemId,
-  RouteGateStoryFlagId
-} from '../../../test_aventura/types/adventure/routeGateTypes.ts';
+} from '@/types/world/continentAdventureTypes';
+import type { RouteGateKeyItemId, RouteGateStoryFlagId } from '@/types/world/routeGateTypes';
 
 const READONLY_INVENTORY: AdventureInventoryState = {
   Corte: false,

@@ -1,8 +1,7 @@
-import { setActivePinia, createPinia } from 'pinia';
-import { describe, it, expect, beforeEach, vi } from 'vite-plus/test';
-import { ref, computed } from 'vue';
+import { createPinia, setActivePinia } from 'pinia';
+import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
+import { computed, ref } from 'vue';
 
-import { useAdventureEvents } from '@/composables/adventure/useAdventureEvents';
 import { handleRewardsReset } from '@/composables/battle/useBattleArenaCoordinator';
 import { useMoveTooltip } from '@/composables/battle/useMoveTooltip';
 import { useWeatherVisuals } from '@/composables/effects/useWeatherVisuals';
@@ -20,105 +19,10 @@ import {
 import { BATTLE_STATES } from '@/logic/battle/battleStateMachine';
 import type { Event as GameEvent, SubCompetitionConfig } from '@/logic/events/eventEngine';
 import { useBattleStore } from '@/stores/battle/battle';
-import { useGameStore } from '@/stores/game';
-import { useInventoryStore } from '@/stores/inventory/inventory';
-import { useShopStore } from '@/stores/inventory/shop';
-import { useMapStore } from '@/stores/map';
 import type { Pokemon, Move } from '@/types/pokemon/pokemon';
 import type { PastEventHistoryItem } from '@/types/system/stores';
 
 describe('Composable Helpers Domain Suite', () => {
-  describe('useAdventureEvents', () => {
-    beforeEach(() => {
-      setActivePinia(createPinia());
-    });
-
-    function createMockConfig() {
-      return {
-        isTraveling: ref(false),
-        isPaused: ref(false),
-        currentSegmentIndex: ref(0),
-        calculatedPath: ref([] as any[]),
-        currentMapId: ref('route1' as any),
-        originMap: ref('pallet' as any),
-        activeHMs: ref(new Set<string>()),
-        travelLog: ref<string[]>([]),
-        injectedItems: ref(new Set<any>()),
-        activeTravelModifiers: ref({
-          encounterRateMod: 1,
-          expMultiplier: 1,
-          moneyMultiplier: 1,
-          shinyChanceMod: 1,
-          typeFocus: null
-        }),
-        activeSweetScent: ref(false),
-        startMinigame: vi.fn(),
-        triggerExtraLoot: vi.fn(),
-        resumeTravelAfterEvent: vi.fn(),
-        cancelTravel: vi.fn(),
-        hasHealthyTeam: ref(true),
-        mapLocationsById: ref({
-          pallet: { id: 'pallet', name: 'Pueblo Paleta', lv: [3, 5] },
-          route1: { id: 'route1', name: 'Ruta 1', lv: [3, 5] }
-        } as any),
-        getSpawnPoolForMap: vi
-          .fn()
-          .mockReturnValue({ generic: ['pidgey'], specific: ['rattata'], rates: {} }),
-        getTravelTween: vi.fn().mockReturnValue(null),
-        getMarkerTimeline: vi.fn().mockReturnValue(null),
-        gameStore: useGameStore(),
-        battleStore: useBattleStore(),
-        inventoryStore: useInventoryStore(),
-        shopStore: useShopStore(),
-        mapStore: useMapStore()
-      };
-    }
-
-    it('triggers explore event and sets activeEvent', async () => {
-      const config = createMockConfig();
-      const { activeEvent, triggerExplore } = useAdventureEvents(config);
-
-      await triggerExplore();
-      expect(activeEvent.value).not.toBeNull();
-      expect(activeEvent.value?.type).toBe('combat');
-      expect(config.travelLog.value.length).toBeGreaterThan(0);
-    });
-
-    it('handles obstacle_cut resolution with inventory rewards', () => {
-      const config = createMockConfig();
-      config.activeHMs.value.add('cut');
-      const { activeEvent, resolveEvent } = useAdventureEvents(config);
-
-      activeEvent.value = {
-        type: 'obstacle_cut',
-        title: 'Arbusto Espeso',
-        desc: 'Cortar',
-        moRequired: 'cut',
-        resolved: false
-      };
-
-      resolveEvent();
-      expect(config.injectedItems.value.has('oranberry')).toBe(true);
-      expect(config.triggerExtraLoot).toHaveBeenCalled();
-    });
-
-    it('handles missing MO and skips event', () => {
-      const config = createMockConfig();
-      const { activeEvent, resolveEvent } = useAdventureEvents(config);
-
-      activeEvent.value = {
-        type: 'obstacle_cut',
-        title: 'Arbusto Espeso',
-        desc: 'Cortar',
-        moRequired: 'cut',
-        resolved: false
-      };
-
-      resolveEvent();
-      expect(config.travelLog.value.some((log) => log.includes('Ignorando obstáculo'))).toBe(true);
-    });
-  });
-
   describe('useBattleArenaCoordinator', () => {
     describe('handleRewardsReset', () => {
       it('resets state when entering REWARDS_PHASE with EMPTY_WAIT', () => {

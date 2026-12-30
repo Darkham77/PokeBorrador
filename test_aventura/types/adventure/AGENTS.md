@@ -14,10 +14,10 @@ Game Prototyping / Adventure Suite.
 
 ## Key Files
 
-- [`adventurePlayerAdapter.ts`](./adventurePlayerAdapter.ts): Decoupled player state and gameplay hook adapter interface plus default `safeStorage` sandbox implementation for Croquis Kanto.
-- [`continentAdventureTypes.ts`](./continentAdventureTypes.ts): Canonical adventure graph, waypoint travel plan, map selection, and building interaction event contracts.
-- [`poiMarkerTypes.ts`](./poiMarkerTypes.ts): POI marker contracts for guardians, faction dominance flags, and class route overlays.
-- [`routeGateTypes.ts`](./routeGateTypes.ts): Domain-Type-First contracts and O(1) catalogs for composable route gate conditions (HMs, gym badges, key items, story flags, day phases).
+- [`adventurePlayerAdapter.ts`](./adventurePlayerAdapter.ts): Re-exports `AdventurePlayerAdapter` from `@/types/world/adventurePlayerAdapter` and defines the sandbox-only `createSandboxAdventurePlayerAdapter` (`safeStorage`) implementation for Croquis Kanto.
+- [`continentAdventureTypes.ts`](./continentAdventureTypes.ts): One-way re-export of `@/types/world/continentAdventureTypes` (adventure graph, waypoint travel plan, map selection, and building interaction event contracts).
+- [`poiMarkerTypes.ts`](../../../src/types/world/poiMarkerTypes.ts): Promoted POI marker contracts for guardians, faction dominance flags, and class route overlays now owned by `src/types/world/`.
+- [`routeGateTypes.ts`](./routeGateTypes.ts): One-way re-export of `@/types/world/routeGateTypes` (Domain-Type-First contracts and O(1) catalogs for composable route gate conditions).
 
 ## Work Guidance
 

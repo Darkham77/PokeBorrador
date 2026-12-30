@@ -2,10 +2,10 @@
 /**
  * src/views/adventure/CroquisKantoEmbed.vue
  *
- * Mounts the EXACT real Croquis Kanto (`test_aventura/views/KantoAdventureView.vue`)
- * locked to `kanto_official` in `'organic'` mode with `productionMode` enabled so
- * sandbox chrome (red header, map selector, Equipo cheats, floating bug button) is
- * hidden from players and exposed inside the global DEBUG panel instead.
+ * Mounts `KantoAdventureView.vue` hydrated from the baked Official Kanto RegionPackage
+ * and ground WebP artifacts under `public/assets/world/kanto/` with `productionMode`
+ * enabled so sandbox chrome (red header, map selector, Equipo cheats, floating bug button)
+ * is hidden from players and exposed inside the global DEBUG panel instead.
  */
 
 import { gsap } from 'gsap';
@@ -17,11 +17,13 @@ import KantoQuestLogHud from '@/components/adventure/KantoQuestLogHud.vue';
 import KantoVisionWeatherOverlay from '@/components/adventure/KantoVisionWeatherOverlay.vue';
 import QuestBeaconPopover from '@/components/adventure/QuestBeaconPopover.vue';
 import { useCroquisProductionAdapter } from '@/composables/adventure/useCroquisProductionAdapter';
+import { useOfficialKantoWorld } from '@/composables/adventure/useOfficialKantoWorld';
 import { resolveCroquisNodeToMapRouteId } from '@/data/world/adventureNodeMap';
 import { KANTO_QUESTS } from '@/data/world/kantoQuests';
 import type { MapRouteId } from '@/data/world/map-assets';
 import { STATIC_OVERWORLD_ENCOUNTERS } from '@/data/world/staticEncounters';
 import { requireWeatherSeasonId } from '@/data/world/weather-tables';
+import { setTravelSpeedOverrides } from '@/logic/adventure/continentAdventureGraph';
 import {
   activeStaticEncounterId,
   clearCroquisDebugBridge,
@@ -48,6 +50,7 @@ import { getTerritoryEligibleMapIds } from '@/logic/map/territoryEligibility';
 import { makePokemon } from '@/logic/pokemon/pokemonFactory';
 import { pokemonDataProvider } from '@/logic/providers/pokemonDataProvider';
 import { maybeAutoOpenDailyLoginModal } from '@/logic/quests/dailyLoginAutoPrompt';
+import { ASSET_TYPES, getAssetUrl } from '@/logic/services/assetService';
 import { getServerInstant } from '@/logic/utils/timeUtils';
 import { getWeatherAnimSeed } from '@/logic/weather/weatherMath';
 import { toRegisteredWeatherId } from '@/logic/weather/weatherRegistry';
@@ -67,19 +70,12 @@ import { useWarStore } from '@/stores/war';
 import type { Pokemon } from '@/types/pokemon/pokemon';
 import type { DayPhase } from '@/types/system/time';
 import { EMPTY_KANTO_PROGRESS } from '@/types/world/adventure';
+import type { TransitNodeStepEvent } from '@/types/world/continentAdventureTypes';
+import type { AdventureQuestBeacon } from '@/types/world/poiMarkerTypes';
+import KantoAdventureView from '@/views/adventure/KantoAdventureView.vue';
 import KantoMmoViewModal from '@/views/adventure/KantoMmoViewModal.vue';
 
-import { setTravelSpeedOverrides } from '../../../test_aventura/logic/adventure/continentAdventureGraph.ts';
-import { OFFICIAL_KANTO_RASTER_IMAGE_URL } from '../../../test_aventura/logic/map/officialRasterWorldCompiler.ts';
-import { useRegionalContinentStudioStore } from '../../../test_aventura/stores/continentStudioStore.ts';
-
-import '../../../test_aventura/styles/animations.scss';
-import type { AdventureQuestBeacon } from '../../../test_aventura/types/adventure/poiMarkerTypes.ts';
-import KantoAdventureView, {
-  type TransitNodeStepEvent
-} from '../../../test_aventura/views/KantoAdventureView.vue';
-
-const studioStore = useRegionalContinentStudioStore();
+const officialKantoWorld = useOfficialKantoWorld();
 const battleStore = useBattleStore();
 const breedingStore = useBreedingStore();
 const gameStore = useGameStore();
@@ -692,14 +688,17 @@ function handlePrewarmReady(): void {
 }
 
 watch(
-  () => studioStore.isGenerating || !studioStore.continentMap,
+  () =>
+    officialKantoWorld.worldRuntime.value.worldSource.isGenerating ||
+    !officialKantoWorld.worldRuntime.value.worldSource.continentMap,
   (generating) => {
     if (generating) {
       isContinentReady.value = false;
       loadingStore.start(
         'world-continent',
         'Preparando continente...',
-        studioStore.generationStatusMessage || 'Generando mapa de Kanto',
+        officialKantoWorld.worldRuntime.value.worldSource.generationStatusMessage ||
+          'Cargando mapa oficial de Kanto',
         true,
         '🗺️',
         { timeoutMs: WORLD_PREWARM_FAILSAFE_MS }
@@ -742,14 +741,11 @@ onBeforeMount(() => {
     preloadLink.id = 'preload-kanto-official-raster';
     preloadLink.rel = 'preload';
     preloadLink.as = 'image';
-    preloadLink.href = OFFICIAL_KANTO_RASTER_IMAGE_URL;
+    preloadLink.href = getAssetUrl(ASSET_TYPES.WORLD_KANTO, 'kanto_official_ground');
     preloadLink.setAttribute('fetchpriority', 'high');
     document.head.appendChild(preloadLink);
   }
-  studioStore.setOfficialFillerMode('organic');
-  if (studioStore.activeCanonicalPresetId !== 'kanto_official' || !studioStore.continentMap) {
-    studioStore.loadCanonicalPreset('kanto_official');
-  }
+  void officialKantoWorld.ensureLoaded();
 });
 
 onMounted(() => {
@@ -802,6 +798,7 @@ onUnmounted(() => {
     <KantoAdventureView
       ref="kantoViewRef"
       :adapter="adapter"
+      :world-runtime="officialKantoWorld.worldRuntime.value"
       :production-mode="true"
       :paused="battleStore.isBattleActive || modalStore.isOpen('Fishing')"
       :occluded="isMapOccluded"

@@ -28,7 +28,7 @@ import {
   resolvePlayerStepFrame
 } from '../../logic/adventure/playerSpriteAnimator.ts';
 
-const TRAINERS_DIR = path.resolve(process.cwd(), 'test_aventura', 'assets', 'sprites', 'trainers');
+const TRAINERS_DIR = path.resolve(process.cwd(), 'public', 'assets', 'world', 'kanto', 'trainers');
 
 describe('playerSkins catalog & safety', () => {
   it('registers all 8 playable skins with unique IDs and valid default skin', () => {
@@ -46,9 +46,9 @@ describe('playerSkins catalog & safety', () => {
     expect(resolveSafePlayerSkinId(undefined)).toBe(DEFAULT_PLAYER_SKIN_ID);
   });
 
-  it('has all 3 required spritesheet PNGs on disk for every registered skin', () => {
+  it('has all 3 required spritesheet WebPs on disk for every registered skin', () => {
     for (const skin of PLAYER_SKIN_LIST) {
-      for (const sheetName of ['walk.png', 'bike.png', 'surf.png'] as const) {
+      for (const sheetName of ['walk.webp', 'bike.webp', 'surf.webp'] as const) {
         const sheetPath = path.join(TRAINERS_DIR, skin.folder, sheetName);
         expect(fs.existsSync(sheetPath), `Missing ${sheetPath}`).toBe(true);
       }
@@ -59,9 +59,7 @@ describe('playerSkins catalog & safety', () => {
 describe('playerSpriteAnimator UV cropping & modes', () => {
   it('computes exact percentage UV offsets for walk and bike 3x4 sheets', () => {
     const walkDownIdle = resolvePlayerSpriteFrame('entrenador_h', 'walk', 'down', 1);
-    expect(walkDownIdle.sheetUrl).toBe(
-      '/test_aventura/assets/sprites/trainers/entrenador_h/walk.png'
-    );
+    expect(walkDownIdle.sheetUrl).toBe('/assets/world/kanto/trainers/entrenador_h/walk.webp');
     expect(walkDownIdle.cols).toBe(3);
     expect(walkDownIdle.rows).toBe(4);
     expect(walkDownIdle.col).toBe(1);
@@ -73,9 +71,7 @@ describe('playerSpriteAnimator UV cropping & modes', () => {
     expect(walkDownIdle.visualScale).toBe(OVERWORLD_PIXEL_SCALE);
 
     const validBikeRight = resolvePlayerSpriteFrame('rocket_m', 'bike', 'right', 2);
-    expect(validBikeRight.sheetUrl).toBe(
-      '/test_aventura/assets/sprites/trainers/rocket_m/bike.png'
-    );
+    expect(validBikeRight.sheetUrl).toBe('/assets/world/kanto/trainers/rocket_m/bike.webp');
     expect(validBikeRight.col).toBe(2);
     expect(validBikeRight.row).toBe(3);
     expect(validBikeRight.offsetXPercent).toBeCloseTo(-66.666667, 4);
@@ -89,7 +85,7 @@ describe('playerSpriteAnimator UV cropping & modes', () => {
     const surfLeft = resolvePlayerSpriteFrame('criador_h', 'surf', 'left', 0);
     const flyRight = resolvePlayerSpriteFrame('criador_h', 'fly', 'right', 0);
 
-    expect(surfLeft.sheetUrl).toBe('/test_aventura/assets/sprites/trainers/criador_h/surf.png');
+    expect(surfLeft.sheetUrl).toBe('/assets/world/kanto/trainers/criador_h/surf.webp');
     expect(surfLeft.cols).toBe(4);
     expect(surfLeft.rows).toBe(1);
     expect(surfLeft.col).toBe(2);
@@ -106,9 +102,9 @@ describe('playerSpriteAnimator UV cropping & modes', () => {
     expect(flyRight.viewportHeightPx).toBe(64 * OVERWORLD_PIXEL_SCALE);
   });
 
-  it('resolves backpack preview frames from walk.png (down, idle) and builds GPU styles', () => {
+  it('resolves backpack preview frames from walk.webp (down, idle) and builds GPU styles', () => {
     const preview = resolvePlayerSkinPreviewFrame('cazabichos_m');
-    expect(preview.sheetUrl).toBe('/test_aventura/assets/sprites/trainers/cazabichos_m/walk.png');
+    expect(preview.sheetUrl).toBe('/assets/world/kanto/trainers/cazabichos_m/walk.webp');
     expect(preview.row).toBe(0);
     expect(preview.col).toBe(resolvePlayerIdleFrame('walk'));
 
@@ -120,9 +116,9 @@ describe('playerSpriteAnimator UV cropping & modes', () => {
 
   it('lists exactly 3 lazy sheet URLs per skin and preserves motion priority & step cadence', () => {
     expect(listPlayerSkinSheetUrls('entrenador_m')).toEqual([
-      '/test_aventura/assets/sprites/trainers/entrenador_m/walk.png',
-      '/test_aventura/assets/sprites/trainers/entrenador_m/bike.png',
-      '/test_aventura/assets/sprites/trainers/entrenador_m/surf.png'
+      '/assets/world/kanto/trainers/entrenador_m/walk.webp',
+      '/assets/world/kanto/trainers/entrenador_m/bike.webp',
+      '/assets/world/kanto/trainers/entrenador_m/surf.webp'
     ]);
 
     expect(

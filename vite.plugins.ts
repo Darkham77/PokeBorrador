@@ -571,23 +571,6 @@ if (!isVitest) {
     ),
     vitePrecompressPlugin(),
     {
-      name: 'copy-test-aventura-canon-assets',
-      apply: 'build',
-      async closeBundle(): Promise<void> {
-        const srcDir = path.resolve(import.meta.dirname, 'test_aventura/assets/canon');
-        const destDir = path.resolve(import.meta.dirname, 'dist/test_aventura/assets/canon');
-        try {
-          await fsPromises.access(srcDir);
-        } catch {
-          throw new Error(
-            `[copy-test-aventura-canon-assets] Missing canonical assets directory: ${srcDir}`
-          );
-        }
-        await fsPromises.mkdir(path.dirname(destDir), { recursive: true });
-        await fsPromises.cp(srcDir, destDir, { recursive: true, force: true });
-      }
-    },
-    {
       name: 'worker-reload-plugin',
       handleHotUpdate({ file, server }: HmrContext) {
         if (file.endsWith('showdown.worker.ts')) {

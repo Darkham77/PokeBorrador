@@ -2,13 +2,12 @@ import { computed, type ComputedRef } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 
 function isDevOrTestPath(path: string): boolean {
-  return path.startsWith('/dev/') || path.startsWith('/test-');
+  return path.startsWith('/dev/');
 }
 
 export interface UseAppRouteGateReturn {
   readonly currentPath: ComputedRef<string>;
   readonly isLoginPage: ComputedRef<boolean>;
-  readonly isAdventureTestPage: ComputedRef<boolean>;
   readonly isDevShadowEditorPage: ComputedRef<boolean>;
   readonly isStandaloneDevPage: ComputedRef<boolean>;
 }
@@ -26,23 +25,18 @@ export function useAppRouteGate(): UseAppRouteGateReturn {
     return currentPath.value === '/login';
   });
 
-  const isAdventureTestPage = computed<boolean>(() => {
-    return currentPath.value === '/test-aventura';
-  });
-
   const isDevShadowEditorPage = computed<boolean>(() => {
     return currentPath.value.startsWith('/dev/shadow-editor');
   });
 
   const isStandaloneDevPage = computed<boolean>(() => {
     const path = currentPath.value;
-    return isAdventureTestPage.value || isDevShadowEditorPage.value || isDevOrTestPath(path);
+    return isDevShadowEditorPage.value || isDevOrTestPath(path);
   });
 
   return {
     currentPath,
     isLoginPage,
-    isAdventureTestPage,
     isDevShadowEditorPage,
     isStandaloneDevPage
   };

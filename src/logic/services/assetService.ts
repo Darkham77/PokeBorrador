@@ -9,6 +9,8 @@ import type { PokemonSpeciesId } from '@/data/pokemon/pokedex';
 import type { RankedTierId } from '@/data/system/rankedData';
 import type { GymId } from '@/data/world/gyms';
 import { isMapWithCycleId, type MapRouteId } from '@/data/world/map-assets';
+import type { PlayerSkinId } from '@/data/world/playerSkins';
+import type { PlayerSheetKind } from '@/logic/adventure/playerSpriteAnimator';
 
 import { resolveAsset } from '../utils/assetResolver.ts';
 
@@ -262,6 +264,17 @@ export function clearAssetCache(): void {
   assetUrlCache.clear();
 }
 
+const WORLD_KANTO_RUNTIME_ASSETS = [
+  'kanto_official_package.json',
+  'kanto_official_visual.json',
+  'kanto_official_ground'
+] as const;
+export type WorldKantoRuntimeAssetId = (typeof WORLD_KANTO_RUNTIME_ASSETS)[number];
+export type WorldKantoAssetId =
+  | WorldKantoRuntimeAssetId
+  | `trainers/${PlayerSkinId}/${PlayerSheetKind}`
+  | `canon/${DisplayText}`;
+
 export function getAssetUrl(
   type: typeof ASSET_TYPES.ITEM,
   rawId: ItemId,
@@ -293,6 +306,11 @@ export function getAssetUrl(
   options?: AssetOptions
 ): string;
 export function getAssetUrl(
+  type: typeof ASSET_TYPES.WORLD_KANTO,
+  rawId: WorldKantoAssetId,
+  options?: AssetOptions
+): string;
+export function getAssetUrl(
   type: AssetType,
   rawId: string | number,
   options?: AssetOptions
@@ -309,11 +327,8 @@ export function getAssetUrl(
     );
   }
 
-  // If it's already a full URL, data URI, or test_aventura path, return it directly
-  if (
-    typeof rawId === 'string' &&
-    (rawId.startsWith('http') || rawId.startsWith('data:') || rawId.startsWith('/test aventura/'))
-  ) {
+  // If it's already a full URL or data URI, return it directly
+  if (typeof rawId === 'string' && (rawId.startsWith('http') || rawId.startsWith('data:'))) {
     return rawId;
   }
 

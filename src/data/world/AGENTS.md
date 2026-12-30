@@ -19,8 +19,10 @@ Poké Vicio Development Team.
 - [`deferredKantoGates.ts`](./deferredKantoGates.ts): Module implementation.
 - [`kantoGauntlets.ts`](./kantoGauntlets.ts): Module implementation.
 - [`kantoQuests.ts`](./kantoQuests.ts): Module implementation.
+- [`playerSkins.ts`](./playerSkins.ts): Canonical playable overworld trainer skin catalog and metadata.
 - [`routeTrainerChances.ts`](./routeTrainerChances.ts): Module implementation.
 - [`staticEncounters.ts`](./staticEncounters.ts): Module implementation.
+- [`territoryFlagPositions.ts`](./territoryFlagPositions.ts): Territory flag anchor coordinates and offsets by route ID.
 - `gymRematches.ts`: Module implementation.
 - `gyms.ts`: Module implementation.
 - `map-assets.ts`: Module implementation.

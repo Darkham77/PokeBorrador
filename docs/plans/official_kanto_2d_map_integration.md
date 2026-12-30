@@ -16,7 +16,7 @@ This document defines the architecture and phased migration plan to promote the 
 2. **Tight coupling to studio tooling:** `test_aventura/views/KantoAdventureView.vue` (2,334 lines) and `test_aventura/components/adventure/AdventureWorldCanvas.vue` (2,236 lines) directly import `useRegionalContinentStudioStore` (2,450 lines), which transitively pulls in map editors, autotile defect scanners, procedural generators, and Johto assets.
 3. **Incompatible identifiers and assets:** Prototype files use Spanish HM/item/flag IDs, mix in Johto-only entries, use `DisplayText` as node IDs, and hardcode `/test_aventura/...` asset paths. Meanwhile, `src/data/world/map-assets.ts` leaks 10 `/test_aventura/imagenes/*_FRLG.png` URLs, and `src/logic/services/assetService.ts:311-319` still carries a `/test_aventura/` passthrough bypass.
 4. **No durable player position:** `GameState.map` only stores `{ currentMap, region, lastNavigateAt }`, defaulting `currentMap` to `'route1'` in `src/stores/gameInitialState.ts:26`, `src/logic/auth/saveSerializer.ts:17`, and `src/stores/map.ts:25`. It does not track an adventure node ID or start players at Pallet Town.
-5. **Existing boundary breach:** `src/views/adventure/AdventureTestView.vue` (registered on `/test-aventura` in `src/router/index.ts:53-59`) already imports `../../../test_aventura/logic/adventure/kantoGraph.ts`.
+5. **Existing boundary breach (resolved in Phase 3):** The former `/test-aventura` debug view (previously registered in `src/router/index.ts`) was retired in Phase 3.
 
 ## Goals
 
@@ -255,9 +255,9 @@ The architecture separates **build-time world baking** (stays in `test_aventura/
 
 ### Slice 5 - Cleanup & Cutover
 
-#### 12. `src/components/map/MapGrid.vue`, `src/components/map/MapCard.vue`, `src/views/adventure/AdventureTestView.vue`, `src/router/index.ts` (Remove / Modify after verification)
+#### 12. `src/components/map/MapGrid.vue`, `src/components/map/MapCard.vue`, and `src/router/index.ts` (Remove / Modify after verification)
 
-- **Proposed Changes**: Remove legacy card grid and `AdventureTestView.vue` plus its `/test-aventura` route entry in `src/router/index.ts:53-59` once Slices 1-4 pass verification.
+- **Proposed Changes**: Remove legacy card grid once Slices 1-4 pass verification (`AdventureTestView.vue` and `/test-aventura` were already removed cleanly).
 
 ### Verification Plan
 

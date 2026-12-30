@@ -4,11 +4,6 @@ import type { PokemonType } from '@/data/battle/types';
 import type { ItemId } from '@/data/inventory/items';
 import { isPokemonSpeciesId, type PokemonSpeciesId } from '@/data/pokemon/pokedex';
 import { isEnabledPokemonId } from '@/data/system/constants';
-import {
-  REPEL_ENCOUNTER_RATE_MODIFIER,
-  SUPER_REPEL_ENCOUNTER_RATE_MODIFIER,
-  MAX_REPEL_ENCOUNTER_RATE_MODIFIER
-} from '@/logic/constants/encounters.ts';
 import { calculateTotalBaseStats } from '@/logic/pokemon/statsMath';
 import { pokemonDataProvider } from '@/logic/providers/pokemonDataProvider';
 import { getAssetUrl, ASSET_TYPES } from '@/logic/services/assetService';
@@ -29,10 +24,6 @@ const TRAVEL_INCENSE_ITEM_IDS = [
   'incensepsychic'
 ] as const satisfies readonly ItemId[];
 
-type TravelIncenseItemId = (typeof TRAVEL_INCENSE_ITEM_IDS)[number];
-
-import { LUCKY_EGG_EXP_MULTIPLIER } from '@/logic/constants/gameplay.ts';
-
 const SPAWN_PERCENTAGE_DIFF_THRESHOLD_PCT = 0.05;
 
 const TRAVEL_BUFF_ITEM_IDS = [
@@ -46,15 +37,6 @@ const TRAVEL_BUFF_ITEM_IDS = [
 ] as const satisfies readonly ItemId[];
 
 export type TravelBuffItemId = (typeof TRAVEL_BUFF_ITEM_IDS)[number];
-
-const TRAVEL_INCENSE_TYPES: Record<TravelIncenseItemId, PokemonType> = {
-  incensefire: 'fire',
-  incensewater: 'water',
-  incensegrass: 'grass',
-  incensenormal: 'normal',
-  incenseghost: 'ghost',
-  incensepsychic: 'psychic'
-};
 
 export const TRAVEL_BUFF_ITEM_IDS_SET: ReadonlySet<string> = new Set(TRAVEL_BUFF_ITEM_IDS);
 export const TRAVEL_INCENSE_ITEM_IDS_SET: ReadonlySet<string> = new Set(TRAVEL_INCENSE_ITEM_IDS);
@@ -100,46 +82,6 @@ export function translateWeather(w: string): string {
   if (visual) return visual.label;
   const mech = getMechanicalWeather(w);
   return WEATHER_UI_METADATA[mech]?.label || w;
-}
-
-export function calculateActiveTravelModifiers(
-  items: ReadonlySet<TravelBuffItemId> | readonly TravelBuffItemId[]
-): {
-  encounterRateMod: number;
-  expMultiplier: number;
-  moneyMultiplier: number;
-  shinyChanceMod: number;
-  typeFocus: PokemonType | null;
-} {
-  const itemSet = items instanceof Set ? items : new Set(items);
-  let encounterRateMod = 0;
-  let expMultiplier = 1.0;
-  let moneyMultiplier = 1.0;
-  let shinyChanceMod = 1.0;
-  let typeFocus: PokemonType | null = null;
-
-  if (itemSet.has('repel')) encounterRateMod = REPEL_ENCOUNTER_RATE_MODIFIER;
-  else if (itemSet.has('superrepel')) encounterRateMod = SUPER_REPEL_ENCOUNTER_RATE_MODIFIER;
-  else if (itemSet.has('maxrepel')) encounterRateMod = MAX_REPEL_ENCOUNTER_RATE_MODIFIER;
-
-  if (itemSet.has('luckyegg')) expMultiplier = LUCKY_EGG_EXP_MULTIPLIER;
-  if (itemSet.has('amuletcoin')) moneyMultiplier = 2.0;
-  if (itemSet.has('ticketshiny')) shinyChanceMod = 2.0;
-
-  for (const incenseItemId of TRAVEL_INCENSE_ITEM_IDS) {
-    if (itemSet.has(incenseItemId)) {
-      typeFocus = TRAVEL_INCENSE_TYPES[incenseItemId];
-      break;
-    }
-  }
-
-  return {
-    encounterRateMod,
-    expMultiplier,
-    moneyMultiplier,
-    shinyChanceMod,
-    typeFocus
-  };
 }
 
 function getPokedexVisibility(

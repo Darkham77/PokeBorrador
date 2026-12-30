@@ -9,7 +9,6 @@ import { describe, it, expect, vi, beforeEach, afterAll } from 'vite-plus/test';
 import { nextTick } from 'vue';
 
 import AtmosphereLayer from '@/components/common/AtmosphereLayer.vue';
-import { useAdventureSimulation } from '@/composables/adventure/useAdventureSimulation';
 import { getWeatherFamily } from '@/data/system/weatherFamilies';
 import { FIRE_RED_MAPS } from '@/data/world/maps';
 import {
@@ -36,36 +35,6 @@ vi.mock('@/logic/utils/logger', () => ({
     warn: vi.fn(),
     error: vi.fn()
   }
-}));
-
-// Mock useMapStore for useAdventureSimulation
-vi.mock('@/stores/map', () => ({
-  useMapStore: vi.fn(() => ({
-    currentSeason: { id: 'spring', label: 'Primavera', icon: '🌸' },
-    currentEpochHour: 12,
-    currentCycle: 'day',
-    globalWeather: 'rain',
-    activeEvents: []
-  }))
-}));
-
-vi.mock('@/stores/inventory/shop', () => ({
-  useShopStore: vi.fn(() => ({}))
-}));
-vi.mock('@/stores/inventory/inventory', () => ({
-  useInventoryStore: vi.fn(() => ({
-    addItem: vi.fn()
-  }))
-}));
-vi.mock('@/stores/game', () => ({
-  useGameStore: vi.fn(() => ({
-    state: { team: [] }
-  }))
-}));
-vi.mock('@/stores/battle/battle', () => ({
-  useBattleStore: vi.fn(() => ({
-    state: { locationId: 'route1' }
-  }))
 }));
 
 describe('World Weather & Atmosphere Domain Suite', () => {
@@ -208,13 +177,6 @@ describe('World Weather & Atmosphere Domain Suite', () => {
       if (typeof window === 'undefined') {
         delete (global as unknown as Record<string, unknown>).window;
       }
-    });
-
-    it('debe priorizar globalWeather en getWeatherForMap dentro de useAdventureSimulation', () => {
-      const { getWeatherForMap } = useAdventureSimulation();
-      const weather = getWeatherForMap('route1');
-
-      expect(weather).toBe('rain');
     });
   });
 

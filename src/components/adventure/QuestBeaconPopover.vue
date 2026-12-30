@@ -8,11 +8,10 @@
 import { computed, onUnmounted, watch } from 'vue';
 
 import PVIcon from '@/components/common/PVIcon.vue';
-
 import type {
   AdventureQuestBeacon,
   AdventureQuestBeaconCategory
-} from '../../../test_aventura/types/adventure/poiMarkerTypes.ts';
+} from '@/types/world/poiMarkerTypes';
 
 const props = defineProps<{
   readonly beacon: AdventureQuestBeacon | null;

@@ -131,12 +131,9 @@ La `AdventureTestView.vue` necesitará modificaciones significativas para soport
   - Añadir `weatherResistance?: { [weatherType: string]: number }` para ropa.
   - Ejemplo para un pico: `{ miningPower: 1.2, minigameChance: 0.3 }`.
 
-### 4.2. Lógica de Simulación (`src/composables/adventure/useAdventureSimulation.ts`)
+### 4.2. Lógica de Simulación (Retirada en Fase 3)
 
-- **`ADVENTURE_PASSIVES`:** Extender este objeto para incluir todos los buffs de farmeo y sus IDs.
-- **Cálculo de `activeTravelModifiers`:** Modificar esta función para que, además de los buffs de viaje existentes, incorpore los buffs de farmeo de los Pokémon del equipo y del equipo del personaje.
-- **Gestión de Clima:** Integrar la lógica de resistencia al clima del equipo y Pokémon para ajustar las penalizaciones o bonificaciones climáticas.
-- **Minijuegos:** Implementar la lógica para disparar los minijuegos de recolección, pasar los parámetros de buffs y procesar los resultados.
+- Prototipo original (ya retirado tras integrar el mapa 2D oficial en `src/views/adventure/KantoAdventureView.vue`): extender buffs de farmeo y resistencia al clima para planificación de rutas.
 
 ### 4.3. Grafo de Kanto (`test aventura/kantoGraph.ts`)
 

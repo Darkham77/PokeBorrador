@@ -6,11 +6,10 @@ import { useGameStore } from '@/stores/game';
 import { useModalStore } from '@/stores/modals';
 import { useUIStore } from '@/stores/ui';
 import type { Pokemon } from '@/types/pokemon/pokemon';
-
 import type {
   AdventureWorldGraph,
   AdventureWorldNode
-} from '../../../test_aventura/types/adventure/continentAdventureTypes.ts';
+} from '@/types/world/continentAdventureTypes';
 
 function makePokemon(overrides: Partial<Pokemon> = {}): Pokemon {
   return {

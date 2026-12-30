@@ -147,9 +147,6 @@ describe('Modal responsive architecture contract', () => {
     const parkedAllowlist = new Set([
       'src/components/admin/debug/DebugTrainerBattleLauncher.vue',
       'src/components/admin/debug/DebugTrainerMetaCard.vue',
-      'src/components/adventure/AdventureCheatPanel.vue',
-      'src/components/adventure/AdventureEventModal.vue',
-      'src/components/adventure/AdventureManualSidebar.vue',
       'src/components/battle/BattleInfoCardLevelRow.vue'
     ]);
     const violations: string[] = [];

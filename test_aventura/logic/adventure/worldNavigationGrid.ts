@@ -13,6 +13,22 @@
  *   - One-way jumpable ledges enforce directional movement (can jump down, never climb up).
  */
 
+import {
+  createWorldNavigationGridFromFlags,
+  NAV_FLAG_BLOCKED_SOLID,
+  NAV_FLAG_BRIDGE,
+  NAV_FLAG_GATE_PORTAL,
+  NAV_FLAG_HM_CUT_GATE,
+  NAV_FLAG_HM_STRENGTH_GATE,
+  NAV_FLAG_LEDGE_SOUTH,
+  NAV_FLAG_NPC,
+  NAV_FLAG_STREET,
+  NAV_FLAG_WATER,
+  type HmGateObstacleKind,
+  type WorldNavigationGrid
+} from '@/logic/adventure/worldNavigationGrid';
+import { REGION_NAV_FLAGS } from '@/types/world/regionPackage';
+
 import type { POINode, UrbanPropType } from '../../types/map/poiTypes.ts';
 import {
   resolveRouteGatePortalGeometry,
@@ -31,18 +47,12 @@ import {
 } from '../map/wildernessBoundarySealing.ts';
 import type { WildernessLayerResult } from '../map/wildernessVegetationEngine.ts';
 
-export const NAV_FLAG_BLOCKED_SOLID = 1;
-export const NAV_FLAG_STREET = 1 << 1;
-const NAV_FLAG_BRIDGE = 1 << 2;
-const NAV_FLAG_GATE_PORTAL = 1 << 3;
-const NAV_FLAG_WATER = 1 << 4;
-const NAV_FLAG_NPC = 1 << 5;
-export const NAV_FLAG_LEDGE_SOUTH = 1 << 6;
-export const NAV_FLAG_LEDGE_LATERAL = 1 << 7;
-const NAV_FLAG_HM_CUT_GATE = 1 << 8;
-const NAV_FLAG_HM_STRENGTH_GATE = 1 << 9;
-
-export type HmGateObstacleKind = 'cut' | 'strength';
+export {
+  NAV_FLAG_BLOCKED_SOLID,
+  NAV_FLAG_STREET,
+  type HmGateObstacleKind,
+  type WorldNavigationGrid
+};
 
 const GATE_DOORSTEP_APRON_SCAN_TILES = 6;
 const FENCE_PREFAB_SUBSTRING = 'fence' as const;
@@ -83,24 +93,6 @@ export interface BuildWorldNavigationGridInput {
   readonly progressionObstacles?: readonly ProgressionObstacle[];
   readonly microVignettes?: readonly MicroVignette[];
   readonly npcs?: readonly WorldNpcPlacement[];
-}
-
-export interface WorldNavigationGrid {
-  readonly width: number;
-  readonly height: number;
-  readonly flags: Uint16Array;
-  readonly gateInteriorTileIds: ReadonlySet<number>;
-  readonly lateralLedgeFacing: ReadonlyMap<number, 'east' | 'west'>;
-  isInBounds(x: number, y: number): boolean;
-  isSolidBlocked(x: number, y: number): boolean;
-  isSolidExceptHmGate(x: number, y: number): boolean;
-  getHmGateKind(x: number, y: number): HmGateObstacleKind | null;
-  isStreet(x: number, y: number): boolean;
-  isBridge(x: number, y: number): boolean;
-  isGatePortal(x: number, y: number): boolean;
-  isOpenWater(x: number, y: number): boolean;
-  hasNpc(x: number, y: number): boolean;
-  isStepAllowedByLedge(fromX: number, fromY: number, toX: number, toY: number): boolean;
 }
 
 function isWaterTerrain(kind: WaterTerrainKind | undefined): boolean {
@@ -475,7 +467,11 @@ function stampNpcsAndLedges(
       if (ledge.facing === 'south') {
         flags[idx] = flags[idx]! | NAV_FLAG_LEDGE_SOUTH;
       } else {
-        flags[idx] = flags[idx]! | NAV_FLAG_LEDGE_LATERAL;
+        const lateralBit =
+          ledge.facing === 'west'
+            ? REGION_NAV_FLAGS.LEDGE_LATERAL_WEST
+            : REGION_NAV_FLAGS.LEDGE_LATERAL_EAST;
+        flags[idx] = flags[idx]! | lateralBit;
         lateralLedgeFacing.set(idx, ledge.facing);
       }
     }
@@ -499,53 +495,11 @@ export function buildWorldNavigationGrid(
   const gateInteriorTileIds = stampGatePortals(input.pois, flags, width, height);
   const lateralLedgeFacing = stampNpcsAndLedges(input, flags);
 
-  const isInBounds = (x: number, y: number): boolean => x >= 0 && y >= 0 && x < width && y < height;
-  const hmGateMask = NAV_FLAG_HM_CUT_GATE | NAV_FLAG_HM_STRENGTH_GATE;
-
-  return {
+  return createWorldNavigationGridFromFlags({
     width,
     height,
     flags,
     gateInteriorTileIds,
-    lateralLedgeFacing,
-    isInBounds,
-    isSolidBlocked: (x: number, y: number): boolean =>
-      !isInBounds(x, y) || (flags[y * width + x]! & NAV_FLAG_BLOCKED_SOLID) !== 0,
-    isSolidExceptHmGate: (x: number, y: number): boolean => {
-      if (!isInBounds(x, y)) return true;
-      const cellFlags = flags[y * width + x]!;
-      return (cellFlags & NAV_FLAG_BLOCKED_SOLID) !== 0 && (cellFlags & hmGateMask) === 0;
-    },
-    getHmGateKind: (x: number, y: number): HmGateObstacleKind | null => {
-      if (!isInBounds(x, y)) return null;
-      const cellFlags = flags[y * width + x]!;
-      if ((cellFlags & NAV_FLAG_HM_STRENGTH_GATE) !== 0) return 'strength';
-      if ((cellFlags & NAV_FLAG_HM_CUT_GATE) !== 0) return 'cut';
-      return null;
-    },
-    isStreet: (x: number, y: number): boolean =>
-      isInBounds(x, y) && (flags[y * width + x]! & NAV_FLAG_STREET) !== 0,
-    isBridge: (x: number, y: number): boolean =>
-      isInBounds(x, y) && (flags[y * width + x]! & NAV_FLAG_BRIDGE) !== 0,
-    isGatePortal: (x: number, y: number): boolean =>
-      isInBounds(x, y) && (flags[y * width + x]! & NAV_FLAG_GATE_PORTAL) !== 0,
-    isOpenWater: (x: number, y: number): boolean =>
-      isInBounds(x, y) && (flags[y * width + x]! & NAV_FLAG_WATER) !== 0,
-    hasNpc: (x: number, y: number): boolean =>
-      isInBounds(x, y) && (flags[y * width + x]! & NAV_FLAG_NPC) !== 0,
-    isStepAllowedByLedge: (fromX: number, fromY: number, toX: number, toY: number): boolean => {
-      if (!isInBounds(toX, toY)) return false;
-      const toIdx = toY * width + toX;
-      const toFlags = flags[toIdx]!;
-      if ((toFlags & NAV_FLAG_LEDGE_SOUTH) !== 0) {
-        return toY > fromY;
-      }
-      if ((toFlags & NAV_FLAG_LEDGE_LATERAL) !== 0) {
-        const facing = lateralLedgeFacing.get(toIdx);
-        if (facing === 'east') return toX > fromX;
-        if (facing === 'west') return toX < fromX;
-      }
-      return true;
-    }
-  };
+    lateralLedgeFacing
+  });
 }

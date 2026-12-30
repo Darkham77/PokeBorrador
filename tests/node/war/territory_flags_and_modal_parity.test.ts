@@ -140,7 +140,7 @@ describe('Territory Eligibility, War Flags & Modal 1:1 Parity', () => {
 
   it('enforces KantoAdventureView zone-grid transit laws (no targetNode fallback, matches route_kanto_r*)', () => {
     const viewSource = fs.readFileSync(
-      path.resolve('test_aventura/views/KantoAdventureView.vue'),
+      path.resolve('src/views/adventure/KantoAdventureView.vue'),
       'utf8'
     );
     assert.ok(
@@ -155,7 +155,7 @@ describe('Territory Eligibility, War Flags & Modal 1:1 Parity', () => {
 
   it('enforces roadside PokéCenters attach to adjacent cave nodes (Mt. Moon & Rock Tunnel)', () => {
     const consolidationSource = fs.readFileSync(
-      path.resolve('test_aventura/logic/adventure/adventureGraphConsolidation.ts'),
+      path.resolve('src/logic/adventure/adventureGraphConsolidation.ts'),
       'utf8'
     );
     assert.ok(

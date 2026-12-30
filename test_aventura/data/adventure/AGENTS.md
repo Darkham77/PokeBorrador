@@ -9,15 +9,15 @@ Game Prototyping / Adventure Suite.
 ## Local Contracts
 
 - All finite domain catalogs in this directory MUST declare `as const` tuples, derived union types, and $O(1)$ lookup dictionaries (`Readonly<Record<DomainId, T>>`).
-- Adding or deleting a trainer skin requires only updating `playerSkins.ts` and the matching folder under `test_aventura/assets/sprites/trainers/<id>/`.
+- Adding or deleting a trainer skin requires updating `@/data/world/playerSkins` (`src/data/world/playerSkins.ts`) and the matching sheet folders under `public/assets/world/kanto/trainers/<id>/` (and `test_aventura/assets/sprites/trainers/<id>/` for sandbox).
 
 ## Key Files
 
-- [`playerSkins.ts`](./playerSkins.ts): Single Source of Truth catalog, type guards, and safe fallback resolver for playable adventure trainer skins.
+- [`playerSkins.ts`](./playerSkins.ts): One-way sandbox re-export wrapper of `@/data/world/playerSkins` (the Single Source of Truth catalog, type guards, and safe fallback resolver for playable adventure trainer skins).
 
 ## Work Guidance
 
-- Keep every skin folder aligned with the 3-sheet contract (`walk.png`, `bike.png`, `surf.png`).
+- Keep every skin folder aligned with the 3-sheet contract (`walk.webp`, `bike.webp`, `surf.webp` in `public/assets/world/kanto/trainers/<id>/` and `.png` in sandbox).
 
 ## Verification
 

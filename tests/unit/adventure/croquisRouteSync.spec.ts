@@ -3,8 +3,7 @@ import { beforeEach, describe, expect, it } from 'vite-plus/test';
 
 import { useCroquisProductionAdapter } from '@/composables/adventure/useCroquisProductionAdapter';
 import { useGameStore } from '@/stores/game';
-
-import type { AdventureWorldGraph } from '../../../test_aventura/types/adventure/continentAdventureTypes.ts';
+import type { AdventureWorldGraph } from '@/types/world/continentAdventureTypes';
 
 function buildMinimalGraph(): AdventureWorldGraph {
   const viridianNode = {

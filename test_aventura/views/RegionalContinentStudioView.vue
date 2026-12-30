@@ -33,7 +33,7 @@ import {
 import { ChunkedMapViewportEngine } from '../logic/map/canvasChunkedViewport.ts';
 import { computeContinentFitZoom } from '../logic/map/canvasLodTileRasterizer.ts';
 import {
-  buildStudioRenderLayers,
+  buildAdventureRenderLayers,
   createOfficialRasterImageLoader
 } from '../logic/map/canvasViewportBlitter.ts';
 import { bresenhamLinePoints, brushSizeToRadius } from '../logic/utils/gridGeometryUtils.ts';
@@ -152,7 +152,7 @@ function refreshStudioRasterCanvas(): void {
   if (!isStudioViewActive || !store.continentMap) return;
   chunkEngine.updateLayers(
     store.continentMap,
-    buildStudioRenderLayers(store, officialRasterLoader),
+    buildAdventureRenderLayers(store, officialRasterLoader),
     store.rawPreviewBuffer
   );
   chunkEngine.clearCache();
@@ -253,7 +253,7 @@ function syncFullMapIntoChunkEngine(): void {
   store.beginTileRender();
   chunkEngine.setMapData(
     continent,
-    buildStudioRenderLayers(store, officialRasterLoader),
+    buildAdventureRenderLayers(store, officialRasterLoader),
     store.rawPreviewBuffer
   );
   scheduleViewportComposite();
@@ -359,7 +359,7 @@ watch(
     if (!isStudioViewActive || !update || !store.continentMap) return;
     chunkEngine.updateLayers(
       store.continentMap,
-      buildStudioRenderLayers(store, officialRasterLoader),
+      buildAdventureRenderLayers(store, officialRasterLoader),
       store.rawPreviewBuffer
     );
     chunkEngine.invalidateTileBounds(update.bounds);
@@ -373,7 +373,7 @@ watch(
     if (!isStudioViewActive || !store.continentMap) return;
     chunkEngine.updateLayers(
       store.continentMap,
-      buildStudioRenderLayers(store, officialRasterLoader),
+      buildAdventureRenderLayers(store, officialRasterLoader),
       store.rawPreviewBuffer
     );
     chunkEngine.clearCache();

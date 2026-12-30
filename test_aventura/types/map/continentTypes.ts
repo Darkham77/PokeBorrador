@@ -8,6 +8,10 @@
 
 import type { DisplayText } from '@francogp/auditor';
 
+import { URBAN_SCALES, type UrbanScale } from '@/types/world/worldRuntimeTypes';
+
+export { URBAN_SCALES, type UrbanScale };
+
 export const CONTINENT_BIOMES = [
   'ocean',
   'beach',
@@ -22,9 +26,6 @@ export type ContinentBiomeType = (typeof CONTINENT_BIOMES)[number];
 
 export const CONTINENT_AMENITIES = ['center', 'mart', 'gym', 'lab'] as const;
 export type ContinentAmenity = (typeof CONTINENT_AMENITIES)[number];
-
-export const URBAN_SCALES = ['hamlet', 'village', 'town', 'city', 'metropolis'] as const;
-export type UrbanScale = (typeof URBAN_SCALES)[number];
 
 export const CONTINENT_RENDER_MODES = ['tiles_only', 'hybrid', 'boxes_only', 'pokégear'] as const;
 export type ContinentRenderMode = (typeof CONTINENT_RENDER_MODES)[number];

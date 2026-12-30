@@ -21,8 +21,7 @@ import {
   type ScreenPoint
 } from '@/logic/adventure/hudOrbitPosition';
 import type { AdventureCardinalDirection } from '@/types/world/adventure';
-
-import type { AdventureAdjacentButtonInfo } from '../../../test_aventura/types/adventure/continentAdventureTypes.ts';
+import type { AdventureAdjacentButtonInfo } from '@/types/world/continentAdventureTypes';
 
 const props = defineProps<{
   readonly adjacentButtons: readonly AdventureAdjacentButtonInfo[];

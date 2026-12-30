@@ -10,20 +10,27 @@
  */
 
 import {
+  getZoneCodeAtPixel,
+  getZoneCodeAtTile,
+  type OfficialZoneGrid,
+  ZONE_CODE_SAFE,
+  ZONE_CODE_UNASSIGNED
+} from '@/logic/adventure/zoneGrid';
+
+import {
   OFFICIAL_KANTO_HEIGHT,
   OFFICIAL_KANTO_METADATA,
   OFFICIAL_KANTO_WIDTH
 } from '../../data/map/officialKantoMetadata.ts';
 import type { ParcelBoxRect } from '../../types/map/poiTypes.ts';
 
-export const ZONE_CODE_UNASSIGNED = 0;
-export const ZONE_CODE_SAFE = 255;
-
-export interface OfficialZoneGrid {
-  readonly width: number;
-  readonly height: number;
-  readonly cells: Uint8Array;
-}
+export {
+  getZoneCodeAtPixel,
+  getZoneCodeAtTile,
+  type OfficialZoneGrid,
+  ZONE_CODE_SAFE,
+  ZONE_CODE_UNASSIGNED
+};
 
 export interface CrossRouteOverlap {
   readonly routeA: number;
@@ -77,28 +84,6 @@ export function buildOfficialKantoZoneGrid(): OfficialZoneGrid {
   }
 
   return { width, height, cells };
-}
-
-/**
- * Returns the raw zone code at tile `(tx, ty)` in O(1), or `ZONE_CODE_UNASSIGNED` if out of bounds.
- */
-export function getZoneCodeAtTile(grid: OfficialZoneGrid, tx: number, ty: number): number {
-  const x = Math.floor(tx);
-  const y = Math.floor(ty);
-  if (x < 0 || y < 0 || x >= grid.width || y >= grid.height) return ZONE_CODE_UNASSIGNED;
-  return grid.cells[y * grid.width + x] ?? ZONE_CODE_UNASSIGNED;
-}
-
-/**
- * Resolves the zone code at world pixel coordinates `(px, py)` given `tileSizePx` (32 in live game).
- */
-export function getZoneCodeAtPixel(
-  grid: OfficialZoneGrid,
-  px: number,
-  py: number,
-  tileSizePx: number
-): number {
-  return getZoneCodeAtTile(grid, Math.floor(px / tileSizePx), Math.floor(py / tileSizePx));
 }
 
 /**

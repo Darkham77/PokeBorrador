@@ -13,6 +13,12 @@
 
 import type { DisplayText } from '@francogp/auditor';
 
+import {
+  MAP_LAYER_IDS,
+  type MapLayerId,
+  type MapLayerVisibilityRecord
+} from '@/types/world/worldRuntimeTypes';
+
 import type { MicroVignette } from '../../logic/map/microVignetteEngine.ts';
 import type { WorldNpcPlacement } from '../../logic/map/parcelNpcComposer.ts';
 import type { LedgeRun } from '../../logic/map/routeLedgeEngine.ts';
@@ -29,6 +35,8 @@ import type { AssetRotationDeg, CanonicalAssetCategory } from './canonicalAssetT
 import type { DirtyRectHistoryDelta } from './continentBrushTypes.ts';
 import type { CardinalDirection, POINode, RouteEdge } from './poiTypes.ts';
 
+export { MAP_LAYER_IDS, type MapLayerId, type MapLayerVisibilityRecord };
+
 const STUDIO_TOOL_IDS = [
   'select',
   'hand',
@@ -41,18 +49,6 @@ const STUDIO_TOOL_IDS = [
   'heal'
 ] as const;
 export type StudioToolId = (typeof STUDIO_TOOL_IDS)[number];
-
-export const MAP_LAYER_IDS = [
-  'terrain',
-  'cliffs',
-  'paths',
-  'buildings',
-  'trees',
-  'props',
-  'npcs',
-  'network'
-] as const;
-export type MapLayerId = (typeof MAP_LAYER_IDS)[number];
 
 const RIGHT_PANEL_TABS = ['layers', 'assets', 'inspector', 'generator'] as const;
 export type RightPanelTabId = (typeof RIGHT_PANEL_TABS)[number];
@@ -76,7 +72,6 @@ export interface MapLayerState {
 }
 
 export type MapLayerConfigRecord = Readonly<Record<MapLayerId, MapLayerState>>;
-export type MapLayerVisibilityRecord = Readonly<Record<MapLayerId, boolean>>;
 
 interface SelectedEntityBase {
   readonly x: number;
