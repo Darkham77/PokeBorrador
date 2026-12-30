@@ -1,4 +1,4 @@
-import type { BakedKantoWaypoint } from '@/types/world/adventure';
+import type { RegionTileCoord } from '@/types/world/regionPackage';
 
 export const KANTO_TILE_CODE = {
   SOLID: 0,
@@ -51,7 +51,7 @@ function findNearestPassableTile(
   tx: number,
   ty: number,
   allowSurf: boolean
-): BakedKantoWaypoint {
+): RegionTileCoord {
   const cx = Math.max(0, Math.min(grid.width - 1, Math.round(tx)));
   const cy = Math.max(0, Math.min(grid.height - 1, Math.round(ty)));
   const startCode = grid.cells[cy * grid.width + cx] ?? 0;
@@ -77,9 +77,9 @@ function findNearestPassableTile(
   return { x: cx, y: cy };
 }
 
-function simplifyCollinearPath(path: readonly BakedKantoWaypoint[]): readonly BakedKantoWaypoint[] {
+function simplifyCollinearPath(path: readonly RegionTileCoord[]): readonly RegionTileCoord[] {
   if (path.length <= 2) return path;
-  const out: BakedKantoWaypoint[] = [path[0]!];
+  const out: RegionTileCoord[] = [path[0]!];
   for (let i = 1; i < path.length - 1; i++) {
     const prev = out.at(-1)!;
     const curr = path[i]!;
@@ -109,11 +109,11 @@ const NEIGHBOR_DIRS: ReadonlyArray<readonly [number, number]> = [
  */
 export function findKantoGridPath(
   grid: DecodedKantoNavGrid,
-  startRaw: BakedKantoWaypoint,
-  goalRaw: BakedKantoWaypoint,
+  startRaw: RegionTileCoord,
+  goalRaw: RegionTileCoord,
   allowSurf: boolean,
   maxExpanded = 18_000
-): readonly BakedKantoWaypoint[] | null {
+): readonly RegionTileCoord[] | null {
   const start = findNearestPassableTile(grid, startRaw.x, startRaw.y, allowSurf);
   const goal = findNearestPassableTile(grid, goalRaw.x, goalRaw.y, allowSurf);
   if (start.x === goal.x && start.y === goal.y) return [start];
@@ -187,7 +187,7 @@ export function findKantoGridPath(
     expanded++;
 
     if (cur === goalIdx) {
-      const rev: BakedKantoWaypoint[] = [];
+      const rev: RegionTileCoord[] = [];
       let p = cur;
       while (p !== -1) {
         rev.push({ x: p % w, y: Math.floor(p / w) });

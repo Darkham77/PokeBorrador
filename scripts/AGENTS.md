@@ -76,4 +76,3 @@ DevOps / Tooling Engineers.
 - [auditors/](./auditors/AGENTS.md): Domain module documentation for auditors and validators.
 - [lib/](./lib/AGENTS.md): Core infrastructure libraries, base classes, streaming runners, and terminal rendering themes.
 - [tools/](./tools/AGENTS.md): Domain module documentation for tools.
-- [world/](./world/AGENTS.md): Offline map baking and world-data build scripts.

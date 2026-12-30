@@ -36,6 +36,7 @@ import {
 } from '@/logic/adventure/hudOrbitPosition';
 import { TRANSIT_ROLL_SPACING_PX } from '@/logic/adventure/transitEncounterEngine';
 import { ASSET_TYPES, getAssetUrl } from '@/logic/services/assetService';
+import type { DayPhase } from '@/types/system/time';
 
 import AdventureDebugModal from '../components/adventure/AdventureDebugModal.vue';
 import AdventureInventoryModal from '../components/adventure/AdventureInventoryModal.vue';
@@ -112,7 +113,6 @@ import type {
 } from '../types/adventure/poiMarkerTypes.ts';
 import type {
   AdventureGateContext,
-  RouteGateDayPhase,
   RouteGateKeyItemId,
   RouteGateStoryFlagId
 } from '../types/adventure/routeGateTypes.ts';
@@ -186,7 +186,7 @@ const props = defineProps<{
   ) => void;
   readonly occluded?: boolean;
   readonly lowPower?: boolean;
-  readonly dayPhase?: RouteGateDayPhase;
+  readonly dayPhase?: DayPhase;
   readonly dockStyle?: CSSProperties | null;
   readonly dockIsEditMode?: boolean;
   readonly dockIsPositioned?: boolean;
@@ -274,12 +274,10 @@ const effectiveUseBike = computed<boolean>(
     playerInventory.value.Bicicleta &&
     (playerAdapter.value.preferredLandMount?.value ?? 'bike') === 'bike'
 );
-const standaloneDayPhase = ref<RouteGateDayPhase>(
+const standaloneDayPhase = ref<DayPhase>(
   resolveCanonicalDayPhaseFromEpochMs(Temporal.Now.instant().epochMilliseconds)
 );
-const currentDayPhase = computed<RouteGateDayPhase>(
-  () => props.dayPhase ?? standaloneDayPhase.value
-);
+const currentDayPhase = computed<DayPhase>(() => props.dayPhase ?? standaloneDayPhase.value);
 
 const activeGateContext = computed<AdventureGateContext>(() => ({
   inventory: playerInventory.value,

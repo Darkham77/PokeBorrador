@@ -11,16 +11,17 @@
 
 import type { DisplayText } from '@francogp/auditor';
 
+import type { DayPhase } from '@/types/system/time';
+import {
+  ROUTE_GATE_CONDITION_KINDS,
+  type RegionGateLogicMode,
+  type RegionGateScope,
+  type RouteGateConditionKind
+} from '@/types/world/regionPackage';
+
 import type { ContinentAdventureHmId, AdventureInventoryState } from './continentAdventureTypes.ts';
 
-export const ROUTE_GATE_CONDITION_KINDS = [
-  'hm',
-  'min_badges',
-  'item',
-  'story_flag',
-  'time_of_day'
-] as const;
-export type RouteGateConditionKind = (typeof ROUTE_GATE_CONDITION_KINDS)[number];
+export { ROUTE_GATE_CONDITION_KINDS, type RouteGateConditionKind };
 
 const ROUTE_GATE_KEY_ITEM_IDS = [
   'cana_pescar',
@@ -55,12 +56,6 @@ const ROUTE_GATE_STORY_FLAG_IDS = [
   'campeon_johto'
 ] as const;
 export type RouteGateStoryFlagId = (typeof ROUTE_GATE_STORY_FLAG_IDS)[number];
-
-export const ROUTE_GATE_DAY_PHASES = ['morning', 'day', 'dusk', 'night'] as const;
-export type RouteGateDayPhase = (typeof ROUTE_GATE_DAY_PHASES)[number];
-
-export type RouteGateLogicMode = 'all' | 'any';
-export type RouteGateScope = 'both' | 'from_to_route' | 'route_to_to';
 
 export interface RouteGateCatalogEntry<TId extends string> {
   readonly id: TId;
@@ -122,7 +117,7 @@ export const ROUTE_GATE_STORY_FLAG_CATALOG: Readonly<
 export const ROUTE_GATE_STORY_FLAG_LIST: readonly RouteGateCatalogEntry<RouteGateStoryFlagId>[] =
   ROUTE_GATE_STORY_FLAG_IDS.map((id) => ROUTE_GATE_STORY_FLAG_CATALOG[id]);
 
-export const ROUTE_GATE_DAY_PHASE_LABELS: Readonly<Record<RouteGateDayPhase, string>> = {
+export const ROUTE_GATE_DAY_PHASE_LABELS: Readonly<Record<DayPhase, string>> = {
   morning: 'Amanecer',
   day: 'Día',
   dusk: 'Atardecer',
@@ -134,7 +129,7 @@ export type RouteGateCondition =
   | { readonly kind: 'min_badges'; readonly count: number }
   | { readonly kind: 'item'; readonly itemId: RouteGateKeyItemId }
   | { readonly kind: 'story_flag'; readonly flagId: RouteGateStoryFlagId }
-  | { readonly kind: 'time_of_day'; readonly allowed: readonly RouteGateDayPhase[] };
+  | { readonly kind: 'time_of_day'; readonly allowed: readonly DayPhase[] };
 
 export interface RouteGateObstaclePosition {
   readonly x: number;
@@ -142,8 +137,8 @@ export interface RouteGateObstaclePosition {
 }
 
 export interface RouteGateRule {
-  readonly mode: RouteGateLogicMode;
-  readonly scope?: RouteGateScope;
+  readonly mode: RegionGateLogicMode;
+  readonly scope?: RegionGateScope;
   readonly conditions: readonly RouteGateCondition[];
   readonly blockMessage?: DisplayText;
   readonly obstaclePosition?: RouteGateObstaclePosition;
@@ -156,7 +151,7 @@ export interface AdventureGateContext {
   readonly badgeCount: number;
   readonly keyItems: ReadonlySet<RouteGateKeyItemId>;
   readonly storyFlags: ReadonlySet<RouteGateStoryFlagId>;
-  readonly dayPhase: RouteGateDayPhase;
+  readonly dayPhase: DayPhase;
 }
 
 export interface RouteGateEvaluationResult {

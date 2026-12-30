@@ -8,7 +8,8 @@ Game Prototyping / Adventure Suite.
 
 ## Local Contracts
 
-- Types in this subtree are scoped to `test_aventura` and decoupled from production schemas in `src/types/`.
+- Sandbox-specific editor and procedural map types in this subtree remain scoped to `test_aventura/`, while shared world/time domain unions (`POI_TYPES`, `URBAN_BUILDING_TYPES`, `FISHING_OVERRIDE_MODES`, `ROUTE_GATE_CONDITION_KINDS`, `DAY_PHASES`, `SpriteFacingDirection`, `AdventureNodeRole`, `AdventureBuildingActionKind`, `RegionGateLogicMode`, `RegionGateScope`) are consumed one-way from `src/types/` (`@/types/world/regionPackage` and `@/types/system/time`).
+- **No Renamed 1:1 Passthrough Type Aliases (`noRedundantAliases`)**: When migrating shared unions into `src/types/`, consume canonical identifiers directly (e.g., `DayPhase`, `RegionGateLogicMode`, `RegionGateScope`) or re-export identical names temporarily; never declare renamed 1:1 passthrough aliases.
 
 ## Key Files
 

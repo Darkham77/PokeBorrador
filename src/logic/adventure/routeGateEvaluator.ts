@@ -2,12 +2,14 @@ import {
   DEFERRED_KANTO_GATES,
   ENFORCE_DEFERRED_KANTO_GATES
 } from '@/data/world/deferredKantoGates';
-import type {
-  AdventureHmId,
-  BakedKantoEdge,
-  KantoKeyItemId,
-  KantoStoryFlagId
-} from '@/types/world/adventure';
+import type { AdventureHmId, KantoKeyItemId, KantoStoryFlagId } from '@/types/world/adventure';
+
+interface KantoEdgeGateInput {
+  readonly requiredMinBadges?: number;
+  readonly requiredHm?: AdventureHmId;
+  readonly requiredKeyItem?: KantoKeyItemId;
+  readonly requiredStoryFlag?: KantoStoryFlagId;
+}
 
 export interface KantoGateEvaluationContext {
   readonly badgeCount: number;
@@ -29,10 +31,7 @@ export interface KantoGateEvaluationResult {
  * `enforceDeferredGates` is `false`.
  */
 export function evaluateKantoEdgeGate(
-  edge: Pick<
-    BakedKantoEdge,
-    'requiredMinBadges' | 'requiredHm' | 'requiredKeyItem' | 'requiredStoryFlag'
-  >,
+  edge: KantoEdgeGateInput,
   ctx: KantoGateEvaluationContext
 ): KantoGateEvaluationResult {
   const enforceDeferred = ctx.enforceDeferredGates ?? ENFORCE_DEFERRED_KANTO_GATES;

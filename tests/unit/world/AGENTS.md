@@ -14,6 +14,9 @@ Poké Vicio Development Team.
 - [`world_gyms_and_guardians_suite.spec.ts`](./world_gyms_and_guardians_suite.spec.ts): Gym engine victories, Showdown gym leader battle simulation, Kanto Gen 1 restriction, and guardian lockout system integrity.
 - [`world_spawns_and_maps_suite.spec.ts`](./world_spawns_and_maps_suite.spec.ts): Map wild spawns, spawn integrity, route spawn tables, and encounters.
 - [`world_weather_and_atmosphere_suite.spec.ts`](./world_weather_and_atmosphere_suite.spec.ts): Weather tables, weather utilities, reactive climate system, and AtmosphereLayer animations.
+- [`kantoNavPathfinder.test.ts`](./kantoNavPathfinder.test.ts): A* obstacle pathfinding, sprite facing/style resolution, and offscreen player pointer tests.
+- [`kantoReachability.test.ts`](./kantoReachability.test.ts): Kanto edge gate evaluation and full Kanto progression BFS reachability verification.
+- [`regionPackage.test.ts`](./regionPackage.test.ts): Pluggable `RegionPackage` schema validation, LE/zone grid decoding, $O(1)$ hydration, world-map projection, and cross-region link composition tests.
 
 ## Work Guidance
 

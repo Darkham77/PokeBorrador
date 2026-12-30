@@ -9,7 +9,7 @@ Game Prototyping / Adventure Suite.
 ## Local Contracts
 
 - All finite domains MUST be declared as `as const` tuples and derived union types.
-- Types remain strictly isolated to `test_aventura` and decoupled from production schemas in `src/types/`.
+- Shared navigation/gate domain types and tuples are consumed one-way from `src/types/` (`@/types/world/regionPackage` and `@/types/system/time`), while sandbox-only adapter/quest/HM schemas remain isolated to `test_aventura`.
 - **Prototype Export Collision Prevention**: Prototype types whose names collide with production schemas in `src/types/world/adventure.ts` (English IDs) use the `Continent*` prefix (`CONTINENT_ADVENTURE_HM_IDS`, `ContinentAdventureHmId`, `ContinentAdventureBuildingHotspot`, `ContinentAdventureHuntSurface`) to prevent `duplicate-export` errors in `fallow`.
 
 ## Key Files

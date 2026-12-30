@@ -13,6 +13,7 @@ World Exploration & Map Integration Team.
 - Every quest in `src/data/world/kantoQuests.ts` MUST declare an explicit `trigger: KantoQuestTrigger` (`building`, `gate_obstacle`, `gauntlet`, `static_encounter`, or `automatic_milestone`). No `if (event.poiId === ...)` fallback routing is allowed in `onBuildingInteract`.
 - Multi-quest buildings (e.g. `vermilion_fan_club`, `fuchsia_safari_gate`) evaluate eligibility with `canCompleteKantoQuest` and pick the first eligible quest in canonical declaration order.
 - Reusable HMs (`hm01`–`hm05`) live in `src/logic/items/helpers/hmItems.ts`, validate via `canLearnMove`, are protected in `PROTECTED_ITEM_IDS`, and are NEVER consumed upon use.
+- **Pluggable `RegionPackage` Grid & Wire Invariants (`regionPackage.ts`)**: Regional packages store world placement in unified logical tile coordinates (`worldPlacement: { offsetX, offsetY }`) independent of raster pixel dimensions (`rasterWidthPx`, `rasterHeightPx`), serialize `navGridBase64` as little-endian 16-bit `REGION_NAV_FLAGS` (decoded via `DataView.prototype.getUint16(..., true)`) and `zoneGridBase64` as `Uint8Array` (`0` unassigned, `255` safe, `1..254` bound via `zoneBindings`), and reject asymmetric `bidirectional` declarations in `composeMultiRegionLinks`.
 - **New-Region Progression Checklist**:
   1. Declare every quest with an explicit typed `trigger` matched against real compiled building/route IDs.
   2. Never attach a `gate` or `buildingGates` rule requiring a key item or story flag to the same building that grants it.
@@ -29,6 +30,7 @@ World Exploration & Map Integration Team.
 - [`kantoSpriteAnimator.ts`](./kantoSpriteAnimator.ts): Module implementation.
 - [`offscreenPlayerPointer.ts`](./offscreenPlayerPointer.ts): Module implementation.
 - [`poiLabelScale.ts`](./poiLabelScale.ts): Pure zoom counter-scaling (`computePoiLabelZoomScale`) keeping POI/route labels legible across zoom levels and cave/mountain node predicate (`isCaveOrMountainNode`).
+- [`regionPackage.ts`](./regionPackage.ts): Valibot parser, strict referential integrity & base64 LE/zone grid decoder (`parseRegionPackage`), $O(1)$ `hydrateRegionPackage`, `projectRegionPointToWorld`, and `composeMultiRegionLinks`.
 - [`transitEncounterEngine.ts`](./transitEncounterEngine.ts): Module implementation.
 - [`routeGateEvaluator.ts`](./routeGateEvaluator.ts): Canonical Kanto route gate evaluator with explicit deferred-gate override.
 - [`kantoQuestEngine.ts`](./kantoQuestEngine.ts): Pure quest eligibility, completion, trigger resolution, automatic milestone evaluator, and O(1) gauntlet/static-encounter lookups.

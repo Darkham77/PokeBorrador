@@ -1,6 +1,5 @@
 import type { ComputedRef, Ref } from 'vue';
 
-import type { MapRouteId } from '@/data/world/map-assets';
 import type { DayPhase } from '@/types/system/time';
 
 const ADVENTURE_SETTLEMENT_NODE_IDS = [
@@ -193,50 +192,6 @@ export interface AdventureBuildingHotspot {
   readonly y: number;
   readonly w: number;
   readonly h: number;
-}
-
-export interface BakedKantoNode {
-  readonly id: AdventureNodeId;
-  readonly name: string;
-  readonly mapRouteId: MapRouteId | null;
-  readonly x: number;
-  readonly y: number;
-  readonly w: number;
-  readonly h: number;
-  readonly anchorX: number;
-  readonly anchorY: number;
-  readonly hasWildGrass: boolean;
-  readonly hasWater: boolean;
-}
-
-export interface BakedKantoWaypoint {
-  readonly x: number;
-  readonly y: number;
-}
-
-export interface BakedKantoEdge {
-  readonly id: string;
-  readonly from: AdventureNodeId;
-  readonly to: AdventureNodeId;
-  readonly label?: string;
-  readonly isWater?: boolean;
-  readonly waypoints?: readonly BakedKantoWaypoint[];
-  readonly requiredHm?: AdventureHmId;
-  readonly requiredKeyItem?: KantoKeyItemId;
-  readonly requiredStoryFlag?: KantoStoryFlagId;
-  readonly requiredMinBadges?: number;
-}
-
-export interface BakedKantoWorld {
-  readonly version: 1;
-  readonly width: number;
-  readonly height: number;
-  readonly tilePx: number;
-  readonly defaultNodeId: AdventureNodeId;
-  readonly nodes: readonly BakedKantoNode[];
-  readonly edges: readonly BakedKantoEdge[];
-  readonly buildings: readonly AdventureBuildingHotspot[];
-  readonly navGridBase64: string;
 }
 
 const ADVENTURE_CARDINAL_DIRECTIONS = ['N', 'S', 'E', 'W'] as const;

@@ -1,10 +1,8 @@
 import { ASSET_TYPES, getAssetUrl } from '@/logic/services/assetService';
+import type { SpriteFacingDirection } from '@/types/world/regionPackage';
 
 const PLAYER_MOTION_MODES = ['walk', 'bike', 'surf', 'fly'] as const;
 export type PlayerMotionMode = (typeof PLAYER_MOTION_MODES)[number];
-
-const SPRITE_FACING_DIRECTIONS = ['down', 'up', 'left', 'right'] as const;
-export type SpriteFacingDirection = (typeof SPRITE_FACING_DIRECTIONS)[number];
 
 export interface ResolvedTrainerSpriteStyle {
   readonly width: string;

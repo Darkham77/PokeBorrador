@@ -10,6 +10,14 @@
 
 import type { DisplayText } from '@francogp/auditor';
 
+import type { AdventureCardinalDirection } from '@/types/world/adventure';
+import {
+  FISHING_OVERRIDE_MODES,
+  type AdventureBuildingActionKind,
+  type AdventureNodeRole,
+  type FishingOverrideMode
+} from '@/types/world/regionPackage';
+
 import type { WorldNavigationGrid } from '../../logic/adventure/worldNavigationGrid.ts';
 import type { CanonicalPresetId } from '../map/canonicalPresetTypes.ts';
 import type {
@@ -22,6 +30,13 @@ import type {
   UrbanBuildingType
 } from '../map/poiTypes.ts';
 import type { RouteGateRule } from './routeGateTypes.ts';
+
+export {
+  FISHING_OVERRIDE_MODES,
+  type AdventureBuildingActionKind,
+  type AdventureNodeRole,
+  type FishingOverrideMode
+};
 
 const ADVENTURE_MAP_SOURCE_KINDS = [
   'active_studio',
@@ -44,33 +59,11 @@ export const CONTINENT_ADVENTURE_HM_IDS = [
 ] as const;
 export type ContinentAdventureHmId = (typeof CONTINENT_ADVENTURE_HM_IDS)[number];
 
-export const FISHING_OVERRIDE_MODES = ['allow', 'deny'] as const;
-export type FishingOverrideMode = (typeof FISHING_OVERRIDE_MODES)[number];
-
-import type { AdventureCardinalDirection } from '@/types/world/adventure';
-
 const ADVENTURE_LEG_KINDS = ['walk', 'bike', 'surf', 'fly', 'cave_warp', 'gate_pass'] as const;
 export type AdventureLegKind = (typeof ADVENTURE_LEG_KINDS)[number];
 
 export const ADVENTURE_COMPANION_IDS = ['none', 'pikachu', 'meowth', 'squirtle'] as const;
 export type AdventureCompanionId = (typeof ADVENTURE_COMPANION_IDS)[number];
-
-const ADVENTURE_BUILDING_ACTION_KINDS = [
-  'heal',
-  'shop',
-  'gym_battle',
-  'league_challenge',
-  'lab_visit',
-  'daycare',
-  'bike_shop',
-  'safari_gate',
-  'landmark_info',
-  'underground_warp'
-] as const;
-export type AdventureBuildingActionKind = (typeof ADVENTURE_BUILDING_ACTION_KINDS)[number];
-
-const ADVENTURE_NODE_ROLES = ['settlement', 'route_stop', 'landmark', 'cave'] as const;
-export type AdventureNodeRole = (typeof ADVENTURE_NODE_ROLES)[number];
 
 const ADVENTURE_HUNT_SURFACES = ['tall_grass', 'water', 'fishing'] as const;
 export type ContinentAdventureHuntSurface = (typeof ADVENTURE_HUNT_SURFACES)[number];

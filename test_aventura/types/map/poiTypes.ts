@@ -11,23 +11,25 @@
 
 import type { AssetUri, DisplayText } from '@francogp/auditor';
 
+import {
+  POI_TYPES,
+  URBAN_BUILDING_TYPES,
+  type POIType,
+  type SpriteFacingDirection,
+  type UrbanBuildingType
+} from '@/types/world/regionPackage';
+
 import type { FishingOverrideMode } from '../adventure/continentAdventureTypes.ts';
 import type { RouteGateRule } from '../adventure/routeGateTypes.ts';
 import type { UrbanScale } from './continentTypes.ts';
 
-export const POI_TYPES = [
-  'metropolis',
-  'city',
-  'town',
-  'dungeon_forest',
-  'cave_entrance',
-  'port_dock',
-  'route_gate',
-  'route_junction',
-  'water_landmark',
-  'pokemon_league'
-] as const;
-export type POIType = (typeof POI_TYPES)[number];
+export {
+  POI_TYPES,
+  URBAN_BUILDING_TYPES,
+  type POIType,
+  type SpriteFacingDirection,
+  type UrbanBuildingType
+};
 
 export const POI_TERRAIN_PREFERENCES = [
   'flat_grass',
@@ -77,9 +79,6 @@ export function isPrimaryNode(node: Pick<POINode, 'type'>): boolean {
 export const GEO_CARDINAL_DIRECTIONS = ['north', 'south', 'east', 'west'] as const;
 export type CardinalDirection = (typeof GEO_CARDINAL_DIRECTIONS)[number];
 
-const SPRITE_FACING_DIRECTIONS = ['up', 'down', 'left', 'right'] as const;
-export type SpriteFacingDirection = (typeof SPRITE_FACING_DIRECTIONS)[number];
-
 export const TRAVEL_TERRAIN_MODES = ['land', 'water'] as const;
 export type TravelTerrainMode = (typeof TRAVEL_TERRAIN_MODES)[number];
 
@@ -93,32 +92,6 @@ export interface POIGateway {
   readonly y: number;
   readonly direction: CardinalDirection;
 }
-
-export const URBAN_BUILDING_TYPES = [
-  'pokecenter',
-  'pokemart',
-  'gym',
-  'house',
-  'lab',
-  'dept_store',
-  'corp_tower',
-  'dojo',
-  'condo',
-  'museum',
-  'game_corner',
-  'bike_shop',
-  'daycare',
-  'fan_club',
-  'fishing_house',
-  'tower',
-  'pokemon_league',
-  'checkpoint_gate',
-  'power_plant',
-  'cinnabar_mansion',
-  'cinnabar_lab',
-  'safari_zone_gate'
-] as const;
-export type UrbanBuildingType = (typeof URBAN_BUILDING_TYPES)[number];
 
 import type { AssetRotationDeg } from './canonicalAssetTypes.ts';
 

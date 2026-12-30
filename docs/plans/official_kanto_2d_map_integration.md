@@ -68,10 +68,10 @@ The architecture separates **build-time world baking** (stays in `test_aventura/
 
 ```text
 +-----------------------------------------------------------------------+
-| BUILD-TIME (remains hermetic inside test_aventura/)                   |
+| BUILD-TIME (historical Slice 1; retired in Phase 2 in favor of RegionPackage) |
 |   officialKantoMetadata + officialKantoWorld -> bake script           |
-|   outputs (committed or reproducible via npm script):                 |
-|     1. src/data/world/kantoWorldBaked.json (nodes, edges, navGrid)    |
+|   outputs (historical; superseded by RegionPackage):                  |
+|     1. baked Kanto JSON (nodes, edges, navGrid)                       |
 |     2. public/assets/world/kanto/* (referenced Kanto sprites + cities)|
 +----------------------------------+------------------------------------+
                                    | static JSON + getAssetUrl()
@@ -112,13 +112,13 @@ The architecture separates **build-time world baking** (stays in `test_aventura/
 
 ### 2. Pre-Baked World Data & Asset Pipeline
 
-- An offline Node script (`scripts/world/bake_official_kanto.ts`) reads the official Kanto output inside `test_aventura/` and emits:
-  - `src/data/world/kantoWorldBaked.json`: frozen nodes, edges, building hotspots, tile semantics, and navigation grid serialized as a base64-encoded `Uint16Array` bitmask.
+- An offline Node script (originally `bake_official_kanto`, later retired in Phase 2 in favor of [regionPackage.ts](../../src/types/world/regionPackage.ts)) reads the official Kanto output inside `test_aventura/` and emits:
+  - Baked Kanto JSON (originally `kantoWorldBaked`, superseded in Phase 2 by `RegionPackage`): frozen nodes, edges, building hotspots, tile semantics, and navigation grid serialized as a base64-encoded `Uint16Array` bitmask.
   - An explicit Kanto-only allowlist of images converted to `.webp` (or explicitly typed `.png` entries) copied into `public/assets/world/kanto/` (including `kanto_full_official`, the 10 city images moved out of `test_aventura/imagenes/`, and trainer `walk`/`bike`/`surf` sheets).
 - In `src/logic/services/assetService.ts`:
   - Remove the hardcoded `/test_aventura/` and `/test aventura/` passthrough bypass (`assetService.ts:311-319`) once `src/data/world/map-assets.ts` drops all `/test_aventura/` URLs.
   - Because `getAssetUrl` strips `.png` and forces `.webp` (`assetService.ts:328-331`), convert baked Kanto raster assets to `.webp` inside `bake_official_kanto.ts` (or register an explicit `.png` resolver overload for `ASSET_TYPES.WORLD_KANTO`). Preferred default: convert to `.webp` during bake to stay aligned with `assetService.ts` and shrink payload size.
-- `KantoMapRuntimeView.vue` and `kantoWorldBaked.json` are loaded dynamically (`defineAsyncComponent` / dynamic `import()`) so main app TTI/LCP and PWA precache budgets remain bounded.
+- `KantoMapRuntimeView.vue` and the baked world payload (now superseded by `RegionPackage`) are loaded dynamically (`defineAsyncComponent` / dynamic `import()`) so main app TTI/LCP and PWA precache budgets remain bounded.
 
 ### 3. Feature Flag (`ENABLE_KANTO_2D_MAP`)
 
@@ -193,7 +193,7 @@ The architecture separates **build-time world baking** (stays in `test_aventura/
 
 ## Non-Functional Requirements
 
-- **Performance & Bundle Budget:** `KantoMapRuntimeView.vue` and `kantoWorldBaked.json` MUST be lazy-loaded. `kanto_full_official` and trainer sprite sheets MUST be served statically from `public/assets/world/kanto/`, never inlined into JS chunks.
+- **Performance & Bundle Budget:** `KantoMapRuntimeView.vue` and the baked world payload MUST be lazy-loaded. `kanto_full_official` and trainer sprite sheets MUST be served statically from `public/assets/world/kanto/`, never inlined into JS chunks.
 - **Rollout & Rollback:** Controlled by `ENABLE_KANTO_2D_MAP` (`VITE_KANTO_2D_MAP`). Disabling it immediately restores `MapGrid` using the last valid `gameStore.state.map.currentMap`.
 - **Observability:** Log invalid/missing node IDs, pallet fallback hydrations, gate blocks, and `currentMap` vs `adventureNodeId` mismatches via structured `logger` (zero silent `catch {}`).
 
@@ -203,13 +203,13 @@ The architecture separates **build-time world baking** (stays in `test_aventura/
 
 ### Slice 1 - Pre-Bake & Pure Runtime Core (Zero DB Migration)
 
-#### 1. `scripts/world/bake_official_kanto.ts` (Create) & `package.json` (Modify)
+#### 1. Official Kanto Bake Script (Create) & `package.json` (Modify)
 
-- **Proposed Changes**: Add `world:bake-kanto` script reading official Kanto data inside `test_aventura/`, writing `src/data/world/kantoWorldBaked.json` (base64 `Uint16Array` nav grid), and converting/copying only referenced Kanto images to `.webp` under `public/assets/world/kanto/`.
+- **Proposed Changes**: Add `world:bake-kanto` script (retired in Phase 2 in favor of `RegionPackage`) reading official Kanto data inside `test_aventura/`, writing baked JSON (base64 `Uint16Array` nav grid), and converting/copying only referenced Kanto images to `.webp` under `public/assets/world/kanto/`.
 
 #### 2. `src/types/world/adventure.ts` (Create)
 
-- **Proposed Changes**: Define Kanto-only `as const` unions (`AdventureNodeId`, `AdventureHmId`, `KantoKeyItemId`, `KantoStoryFlagId`), read-only `AdventurePlayerPort` interface (explicit `Ref`/`ComputedRef` fields + action callback signatures), and `BakedKantoWorld` schema. Import `DayPhase` from `src/types/system/time.ts`.
+- **Proposed Changes**: Define Kanto-only `as const` unions (`AdventureNodeId`, `AdventureHmId`, `KantoKeyItemId`, `KantoStoryFlagId`) and read-only `AdventurePlayerPort` interface (explicit `Ref`/`ComputedRef` fields + action callback signatures). (Initial `BakedKantoWorld` schema was later replaced in Phase 2 by `RegionPackage` in `src/types/world/regionPackage.ts`). Import `DayPhase` from `src/types/system/time.ts`.
 
 #### 3. `src/data/world/adventureNodeMap.ts` (Create)
 
@@ -266,6 +266,6 @@ The architecture separates **build-time world baking** (stays in `test_aventura/
   - `tests/unit/world/kantoReachability.test.ts`: BFS reachability confirming zero unreachable Kanto nodes under `DEFERRED_KANTO_GATES` (both flag `false` and `true` modes).
   - `tests/unit/world/mapNavigationGuard.test.ts`: extortion, Official Route (30m active / 24h cooldown), Gym tab, `IndigoPlateau`, and modal-open blocking.
   - `tests/unit/system/system_save_and_persistence_suite.spec.ts`: nested `map.adventureNodeId` round-trip serialization, Pallet Town default, and zero per-step DB write amplification.
-- **Static Analysis & Build:** `npm run auditor` (confirm zero `test_aventura/` imports in `src/`, clean `oxlint`/`stylelint`/`dox-integrity`) and `vp build` (confirm `kantoWorldBaked.json` and `kanto_full_official` are not inlined into main chunk).
+- **Static Analysis & Build:** `npm run auditor` (confirm zero `test_aventura/` imports in `src/`, clean `oxlint`/`stylelint`/`dox-integrity`) and `vp build` (confirm world JSON and `kanto_full_official` are not inlined into main chunk).
 - **Live Browser QA:** Verify Pallet Town spawn, Route 1 -> Viridian travel, reload persistence, MMO HUD pills, building modals, and `ENABLE_KANTO_2D_MAP` rollback on `https://localhost:5173` (or active dev server URL) with 0 console errors and screenshots.
 - **Dual-DB Tests (with Docker):** `npm run test` (ensuring existing persistence suites stay green with `'pallet_town'` default).

@@ -11,6 +11,9 @@
 
 import { computed, ref, watch } from 'vue';
 
+import { DAY_PHASES, type DayPhase } from '@/types/system/time';
+import type { RegionGateLogicMode, RegionGateScope } from '@/types/world/regionPackage';
+
 import { formatRouteGateConditionLabel } from '../../logic/adventure/routeGateEvaluator.ts';
 import {
   CONTINENT_ADVENTURE_HM_IDS,
@@ -19,17 +22,13 @@ import {
 import {
   ROUTE_GATE_CONDITION_KINDS,
   ROUTE_GATE_DAY_PHASE_LABELS,
-  ROUTE_GATE_DAY_PHASES,
   ROUTE_GATE_KEY_ITEM_LIST,
   ROUTE_GATE_STORY_FLAG_LIST,
   type RouteGateCondition,
   type RouteGateConditionKind,
-  type RouteGateDayPhase,
   type RouteGateKeyItemId,
-  type RouteGateLogicMode,
   type RouteGateObstaclePosition,
   type RouteGateRule,
-  type RouteGateScope,
   type RouteGateStoryFlagId
 } from '../../types/adventure/routeGateTypes.ts';
 
@@ -49,7 +48,7 @@ const props = defineProps<{
   readonly routeLabel: string;
   readonly fromNodeLabel: string;
   readonly toNodeLabel: string;
-  readonly defaultScope: RouteGateScope;
+  readonly defaultScope: RegionGateScope;
   readonly gate?: RouteGateRule;
 }>();
 
@@ -60,7 +59,7 @@ const selectedHm = ref<ContinentAdventureHmId>('Corte');
 const selectedBadgeCount = ref<number>(1);
 const selectedKeyItem = ref<RouteGateKeyItemId>('pokeflauta');
 const selectedStoryFlag = ref<RouteGateStoryFlagId>('snorlax_despierto');
-const selectedDayPhase = ref<RouteGateDayPhase>('night');
+const selectedDayPhase = ref<DayPhase>('night');
 const customMessage = ref<string>(props.gate?.blockMessage ?? '');
 const obsPosX = ref<string>(
   props.gate?.obstaclePosition ? String(props.gate.obstaclePosition.x) : ''
@@ -86,14 +85,14 @@ watch(
 );
 
 const conditions = computed<readonly RouteGateCondition[]>(() => props.gate?.conditions ?? []);
-const logicMode = computed<RouteGateLogicMode>(() => props.gate?.mode ?? 'all');
-const activeScope = computed<RouteGateScope>(() => props.gate?.scope ?? props.defaultScope);
+const logicMode = computed<RegionGateLogicMode>(() => props.gate?.mode ?? 'all');
+const activeScope = computed<RegionGateScope>(() => props.gate?.scope ?? props.defaultScope);
 
 function emitRule(
   nextConditions: readonly RouteGateCondition[],
-  nextMode: RouteGateLogicMode = logicMode.value,
+  nextMode: RegionGateLogicMode = logicMode.value,
   nextMessage: string = customMessage.value,
-  nextScope: RouteGateScope = activeScope.value,
+  nextScope: RegionGateScope = activeScope.value,
   nextObstaclePos: RouteGateObstaclePosition | null | undefined = props.gate?.obstaclePosition
 ): void {
   if (nextConditions.length === 0) {
@@ -131,7 +130,7 @@ function resetObstaclePosition(): void {
   emitRule(conditions.value, logicMode.value, customMessage.value, activeScope.value, null);
 }
 
-function setScope(scope: RouteGateScope): void {
+function setScope(scope: RegionGateScope): void {
   if (conditions.value.length === 0) return;
   emitRule(conditions.value, logicMode.value, customMessage.value, scope);
 }
@@ -166,7 +165,7 @@ function removeCondition(index: number): void {
   emitRule(next);
 }
 
-function setMode(mode: RouteGateLogicMode): void {
+function setMode(mode: RegionGateLogicMode): void {
   emitRule(conditions.value, mode);
 }
 
@@ -330,7 +329,7 @@ function clearAllConditions(): void {
         class="gate-select"
         aria-label="Horario permitido"
       >
-        <option v-for="phase in ROUTE_GATE_DAY_PHASES" :key="phase" :value="phase">
+        <option v-for="phase in DAY_PHASES" :key="phase" :value="phase">
           {{ ROUTE_GATE_DAY_PHASE_LABELS[phase] }}
         </option>
       </select>

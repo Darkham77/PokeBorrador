@@ -10,13 +10,14 @@
 
 import { computed, ref, watch, type CSSProperties } from 'vue';
 
+import type { RegionGateScope } from '@/types/world/regionPackage';
+
 import {
   getCanonicalAssetFlip,
   resolveCanonicalAssetUrl
 } from '../../logic/map/canonicalAssetsRegistry.ts';
 import { useRegionalContinentStudioStore } from '../../stores/continentStudioStore.ts';
 import type { FishingOverrideMode } from '../../types/adventure/continentAdventureTypes.ts';
-import type { RouteGateScope } from '../../types/adventure/routeGateTypes.ts';
 import {
   ROUTE_TYPES,
   type POINode,
@@ -172,7 +173,7 @@ interface RouteConnectionDisplay {
   readonly destinationLabel: string | null;
   readonly fromNodeLabel: string;
   readonly toNodeLabel: string;
-  readonly defaultScope: RouteGateScope;
+  readonly defaultScope: RegionGateScope;
 }
 
 const poisByIdMap = computed<ReadonlyMap<string, (typeof store.pois)[number]>>(() => {
@@ -204,7 +205,7 @@ function getRouteDisplayInfo(edge: RouteEdge): RouteConnectionDisplay {
   const isFromCurrent = edge.fromNodeId === currentPoi.value.id;
   const targetPoi = isFromCurrent ? toPoi : fromPoi;
   const destName = targetPoi ? targetPoi.name : '';
-  const defaultScope: RouteGateScope = isFromCurrent ? 'from_to_route' : 'route_to_to';
+  const defaultScope: RegionGateScope = isFromCurrent ? 'from_to_route' : 'route_to_to';
 
   let arrow = '→';
   if (targetPoi) {

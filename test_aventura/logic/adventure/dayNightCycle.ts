@@ -7,7 +7,7 @@
  * production game clock.
  */
 
-import type { RouteGateDayPhase } from '../../types/adventure/routeGateTypes.ts';
+import type { DayPhase } from '@/types/system/time';
 
 const ONE_HOUR_MS = 3_600_000;
 const CYCLE_HOURS = 8;
@@ -15,7 +15,7 @@ const MORNING_END_HOUR = 2;
 const DAY_END_HOUR = 4;
 const DUSK_END_HOUR = 6;
 
-export const DAY_NIGHT_OVERLAY_BY_PHASE: Readonly<Record<RouteGateDayPhase, string>> = {
+export const DAY_NIGHT_OVERLAY_BY_PHASE: Readonly<Record<DayPhase, string>> = {
   morning: 'rgba(255, 200, 120, 0.08)',
   day: 'transparent',
   dusk: 'rgba(255, 100, 0, 0.14)',
@@ -25,7 +25,7 @@ export const DAY_NIGHT_OVERLAY_BY_PHASE: Readonly<Record<RouteGateDayPhase, stri
 /**
  * Resolves the canonical 8-hour cycle phase for a given UTC epoch timestamp (ms).
  */
-export function resolveCanonicalDayPhaseFromEpochMs(epochMs: number): RouteGateDayPhase {
+export function resolveCanonicalDayPhaseFromEpochMs(epochMs: number): DayPhase {
   const totalHours = Math.floor(epochMs / ONE_HOUR_MS);
   const phase = ((totalHours % CYCLE_HOURS) + CYCLE_HOURS) % CYCLE_HOURS;
   if (phase < MORNING_END_HOUR) return 'morning';
@@ -34,6 +34,6 @@ export function resolveCanonicalDayPhaseFromEpochMs(epochMs: number): RouteGateD
   return 'night';
 }
 
-export function resolveDayNightOverlayColor(phase: RouteGateDayPhase): string {
+export function resolveDayNightOverlayColor(phase: DayPhase): string {
   return DAY_NIGHT_OVERLAY_BY_PHASE[phase];
 }
