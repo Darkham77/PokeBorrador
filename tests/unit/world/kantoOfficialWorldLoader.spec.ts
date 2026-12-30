@@ -4,7 +4,10 @@ import { extname, join, relative, resolve } from 'node:path';
 import type { DisplayText } from '@francogp/auditor';
 import { describe, expect, it } from 'vite-plus/test';
 
-import { findAdventureRoutes } from '@/logic/adventure/continentAdventureGraph';
+import {
+  extractCityBuildingHotspots,
+  findAdventureRoutes
+} from '@/logic/adventure/continentAdventureGraph';
 import { hydrateOfficialKantoRuntime } from '@/logic/adventure/kantoOfficialWorldLoader';
 import { getZoneCodeAtPixel, ZONE_CODE_SAFE } from '@/logic/adventure/zoneGrid';
 import { CANVAS_TILE_SIZE } from '@/logic/constants/worldMap';
@@ -100,6 +103,38 @@ describe('kantoOfficialWorldLoader', () => {
     const world = hydrateOfficialKantoRuntime(rawPkg, rawVisual);
     const hydratedNode = world.graph.nodesById.get(route1Node!.id);
     expect(hydratedNode?.territoryFlagTile).toEqual({ x: 63.33, y: 242.18 });
+  });
+
+  it('never duplicates building hotspots between urbanLayout and routeHotspots across Kanto', () => {
+    const kantoDir = resolve(process.cwd(), 'public/assets/world/kanto');
+    const rawPkg = JSON.parse(
+      readFileSync(resolve(kantoDir, 'kanto_official_package.json'), 'utf8')
+    );
+    const rawVisual = JSON.parse(
+      readFileSync(resolve(kantoDir, 'kanto_official_visual.json'), 'utf8')
+    );
+    const world = hydrateOfficialKantoRuntime(rawPkg, rawVisual);
+
+    const duplicates: string[] = [];
+    for (const node of world.graph.nodes) {
+      const hotspots = extractCityBuildingHotspots(node);
+      const seen = new Set<string>();
+      for (const hotspot of hotspots) {
+        if (seen.has(hotspot.id)) {
+          duplicates.push(`${node.id}:${hotspot.id}`);
+        }
+        seen.add(hotspot.id);
+      }
+    }
+    expect(duplicates).toEqual([]);
+
+    const viridian = world.graph.nodesById.get('viridian');
+    expect(viridian).toBeDefined();
+    expect(extractCityBuildingHotspots(viridian!).map((h) => h.id)).toEqual([
+      'viridian_pokecenter',
+      'viridian_pokemart',
+      'viridian_gym'
+    ]);
   });
 
   it('enforces zero src/ -> test_aventura/ imports and zero AdventureTestView references', () => {

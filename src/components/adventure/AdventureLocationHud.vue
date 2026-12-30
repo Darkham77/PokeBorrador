@@ -80,6 +80,7 @@ const emit = defineEmits<{
   (e: 'building-interact', payload: BuildingInteractionEvent): void;
   (e: 'dock-pointer-down', event: PointerEvent): void;
   (e: 'dock-top-change', topPx: number | null): void;
+  (e: 'reset-position'): void;
 }>();
 
 const locationHudRef = useTemplateRef<HTMLElement>('locationHudRef');
@@ -123,6 +124,10 @@ const dockCardClasses = computed(() => ({
 function handleDockPointerDown(event: PointerEvent): void {
   if (!props.isEditMode) return;
   emit('dock-pointer-down', event);
+}
+
+function emitResetPosition(): void {
+  emit('reset-position');
 }
 
 function emitExplore(): void {
@@ -276,6 +281,18 @@ const parkedSubtitleText = computed<string>(() => {
         </p>
       </div>
       <button
+        v-if="props.isEditMode && props.isPositioned"
+        id="btn-hud-reset-hunt-position"
+        type="button"
+        class="adventure-hud-reset-btn"
+        title="Restablecer barra al centro inferior"
+        @pointerdown.stop
+        @click.stop="emitResetPosition"
+      >
+        <PVIcon name="location" :size="14" />
+        <span>Centrar</span>
+      </button>
+      <button
         id="btn-stop-hunt"
         v-gsap-hover="'button'"
         type="button"
@@ -395,6 +412,18 @@ const parkedSubtitleText = computed<string>(() => {
             <PVIcon :name="resolveBuildingIcon(hotspot.actionKind)" :size="16" />
             <span>{{ hotspot.label }}</span>
           </button>
+          <button
+            v-if="props.isEditMode && props.isPositioned"
+            id="btn-hud-reset-position"
+            type="button"
+            class="adventure-hud-reset-btn"
+            title="Restablecer barra al centro inferior"
+            @pointerdown.stop
+            @click.stop="emitResetPosition"
+          >
+            <PVIcon name="location" :size="14" />
+            <span>Centrar</span>
+          </button>
         </div>
       </div>
     </section>
@@ -458,6 +487,31 @@ const parkedSubtitleText = computed<string>(() => {
 
     * {
       pointer-events: none;
+    }
+
+    .adventure-hud-reset-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: $spacing-xs;
+      padding: $spacing-xs $spacing-sm;
+      border: 1px solid Rgb(251 191 36 / 70%);
+      border-radius: $radius-md;
+      background: Rgb(15 23 42 / 92%);
+      color: var(--amber-300);
+      font-size: var(--font-12);
+      font-weight: $font-weight-bold;
+      cursor: pointer;
+      pointer-events: auto;
+
+      @media (hover: hover) and (pointer: fine) {
+        &:hover {
+          background: Rgb(30 41 59 / 96%);
+        }
+      }
+
+      * {
+        pointer-events: none;
+      }
     }
   }
 

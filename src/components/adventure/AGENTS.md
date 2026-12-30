@@ -23,7 +23,7 @@ Frontend Developers / Systems Engineers.
 - [`KantoQuestLogHud.vue`](./KantoQuestLogHud.vue): Module implementation.
 - [`KantoVisionWeatherOverlay.vue`](./KantoVisionWeatherOverlay.vue): Persistent dual-slot A/B `AtmosphereLayer.vue` crossfade overlay clipped strictly to the Kanto 2D vision circle.
 - [`QuestBeaconPopover.vue`](./QuestBeaconPopover.vue): Screen-space quest detail popover opened from map `!` beacons with route navigation action.
-- [`AdventureLocationHud.vue`](./AdventureLocationHud.vue): Compact bottom location and active-hunt dock with optional `hudLayout` integration (`location_hud`) for Settings -> HUD repositioning, scaling, opacity, visibility, and edit-mode preview.
+- [`AdventureLocationHud.vue`](./AdventureLocationHud.vue): Compact bottom location and active-hunt dock with optional `hudLayout` integration (`location_hud`) for Settings -> HUD repositioning, scaling, opacity, visibility, edit-mode preview, and `#btn-hud-reset-position` / `#btn-hud-reset-hunt-position` (`@reset-position`, `pointer-events: auto`, `@pointerdown.stop`) when `isEditMode && isPositioned`.
 - [`AdventureOrbitNav.vue`](./AdventureOrbitNav.vue): Fixed directional travel plates orbiting tightly around Red's live screen coordinates with pure CSS chevrons (non-editable in Settings -> HUD).
 - [`AdventureWorldCanvas.vue`](./AdventureWorldCanvas.vue): Full-viewport 32px/tile GBA world renderer backed by `ChunkedMapViewportEngine` accepting any pure `AdventureCanvasWorldSource`.
 

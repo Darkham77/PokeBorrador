@@ -32,7 +32,7 @@ World Exploration & Map Integration Team.
 - [`hudOrbitPosition.ts`](./hudOrbitPosition.ts): Pure world-to-screen projection and viewport-clamped close-orbit positioning math for the 4 directional tactile plates around Red.
 - [`kantoMapMarkers.ts`](./kantoMapMarkers.ts): Pure O(1) resolver for daily guardians, faction dominance, and active class route markers on the Kanto 2D map.
 - [`kantoNavPathfinder.ts`](./kantoNavPathfinder.ts): Module implementation.
-- [`kantoOfficialWorldLoader.ts`](./kantoOfficialWorldLoader.ts): Hydrates pre-baked Official Kanto `RegionPackage` and visual manifest into runtime graph, zone grid, and WebP layer state.
+- [`kantoOfficialWorldLoader.ts`](./kantoOfficialWorldLoader.ts): Hydrates pre-baked Official Kanto `RegionPackage` and visual manifest into runtime graph, zone grid, and WebP layer state; `hydrateAdventureNode` excludes `pkg.buildings` entries whose `id` already exists in `extras.urbanLayout.buildings` before populating `routeHotspots` so city buildings never duplicate.
 - [`kantoQuestEvents.ts`](./kantoQuestEvents.ts): Module implementation.
 - [`kantoSpriteAnimator.ts`](./kantoSpriteAnimator.ts): Module implementation.
 - [`offscreenPlayerPointer.ts`](./offscreenPlayerPointer.ts): Screen-edge indicator math keeping off-screen player markers clamped within safe HUD margins.

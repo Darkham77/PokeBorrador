@@ -60,7 +60,7 @@ import { useBattleStore } from '@/stores/battle/battle';
 import { useBreedingStore } from '@/stores/breeding';
 import { useGameStore } from '@/stores/game';
 import { useGauntletStore } from '@/stores/gauntlet';
-import { useHudLayoutStore } from '@/stores/hudLayout';
+import { resolveCenterAnchoredDragPct, useHudLayoutStore } from '@/stores/hudLayout';
 import { useLoadingStore } from '@/stores/loading';
 import { useMapStore } from '@/stores/map';
 import { useModalStore } from '@/stores/modals';
@@ -102,6 +102,8 @@ const locationHudWidgetStyle = computed(() =>
 const isLocationHudHiddenByLayout = computed<boolean>(
   () => !uiStore.useLegacyHud && !hudLayout.widgets.location_hud.visible
 );
+
+const isLocationHudSnappedCenter = ref<boolean>(false);
 
 let activeLocationHudDrag: {
   offsetX: number;
@@ -148,21 +150,21 @@ function handleLocationHudPointerMove(e: PointerEvent): void {
 
   const xLeft = e.clientX - rootRect.left - activeLocationHudDrag.offsetX;
   const yTop = e.clientY - rootRect.top - activeLocationHudDrag.offsetY;
-  const centerX = xLeft + activeLocationHudDrag.width / 2;
-  const centerY = yTop + activeLocationHudDrag.height / 2;
-  const xPct =
-    centerX >= rootRect.width / 2
-      ? ((xLeft + activeLocationHudDrag.width) / rootRect.width) * 100
-      : (xLeft / rootRect.width) * 100;
-  const yPct =
-    centerY >= rootRect.height / 2
-      ? ((yTop + activeLocationHudDrag.height) / rootRect.height) * 100
-      : (yTop / rootRect.height) * 100;
+  const { xPct, yPct, snappedCenterX } = resolveCenterAnchoredDragPct({
+    xLeft,
+    yTop,
+    width: activeLocationHudDrag.width,
+    height: activeLocationHudDrag.height,
+    rootWidth: rootRect.width,
+    rootHeight: rootRect.height
+  });
+  isLocationHudSnappedCenter.value = snappedCenterX;
   hudLayout.setWidgetPosition('location_hud', xPct, yPct);
 }
 
 function handleLocationHudPointerUp(): void {
   activeLocationHudDrag = null;
+  isLocationHudSnappedCenter.value = false;
   globalThis.removeEventListener('pointermove', handleLocationHudPointerMove);
   globalThis.removeEventListener('pointerup', handleLocationHudPointerUp);
   globalThis.removeEventListener('pointercancel', handleLocationHudPointerUp);
@@ -813,6 +815,7 @@ onUnmounted(() => {
       :dock-is-positioned="isLocationHudPositioned"
       :dock-is-hidden-by-layout="isLocationHudHiddenByLayout"
       @dock-pointer-down="handleLocationHudPointerDown"
+      @dock-reset-position="hudLayout.resetWidgetPosition('location_hud')"
       @transit-node-entered="handleTransitNodeEntered"
       @territory-flag-click="handleTerritoryFlagClick"
       @quest-beacon-click="(beacon) => (activeQuestPopoverBeacon = beacon)"
@@ -850,6 +853,11 @@ onUnmounted(() => {
     </KantoMmoHudOverlay>
     <KantoQuestLogHud v-else v-show="!isMapOccluded" />
     <DungeonGauntletModal @start-floor="handleStartGauntletFloor" />
+    <div
+      v-if="isLocationHudSnappedCenter && !uiStore.useLegacyHud && hudLayout.isEditMode"
+      class="hud-center-snap-guide"
+      aria-hidden="true"
+    />
   </div>
 </template>
 
@@ -915,6 +923,18 @@ onUnmounted(() => {
         white-space: nowrap;
       }
     }
+  }
+
+  .hud-center-snap-guide {
+    position: absolute;
+    z-index: calc(var(--z-critical) + 1);
+    background: var(--amber-400);
+    opacity: 0.75;
+    inset-block: 0;
+    inset-inline-start: 50%;
+    inline-size: 2px;
+    translate: -50% 0;
+    pointer-events: none;
   }
 }
 </style>

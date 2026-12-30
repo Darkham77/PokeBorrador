@@ -28,6 +28,52 @@ const MIN_OPACITY = 0.4;
 const MAX_OPACITY = 1;
 const MAX_POS_PCT = 100;
 const WIDGET_EDGE_PADDING_PX = 8;
+export const HUD_CENTER_SNAP_THRESHOLD_PX = 16;
+
+const CENTER_ANCHORED_HUD_WIDGETS: ReadonlySet<HudWidgetId> = new Set<HudWidgetId>([
+  'location_hud'
+]);
+
+export interface CenterAnchoredDragParams {
+  readonly xLeft: number;
+  readonly yTop: number;
+  readonly width: number;
+  readonly height: number;
+  readonly rootWidth: number;
+  readonly rootHeight: number;
+}
+
+export interface CenterAnchoredDragPosition {
+  readonly xPct: number;
+  readonly yPct: number;
+  readonly snappedCenterX: boolean;
+}
+
+/**
+ * Computes center-anchored horizontal percentage (with magnetic center snap and
+ * edge clamping) and quadrant-aware vertical percentage for wide dynamic-width HUD docks.
+ */
+export function resolveCenterAnchoredDragPct(
+  params: CenterAnchoredDragParams
+): CenterAnchoredDragPosition {
+  const halfWidth = params.width / 2;
+  const minCenterX = Math.min(params.rootWidth / 2, halfWidth + WIDGET_EDGE_PADDING_PX);
+  const maxCenterX = Math.max(
+    params.rootWidth / 2,
+    params.rootWidth - halfWidth - WIDGET_EDGE_PADDING_PX
+  );
+  const rawCenterX = params.xLeft + halfWidth;
+  const centerX = clamp(rawCenterX, minCenterX, maxCenterX);
+  const centerY = params.yTop + params.height / 2;
+  const snappedCenterX =
+    Math.abs(rawCenterX - params.rootWidth / 2) <= HUD_CENTER_SNAP_THRESHOLD_PX;
+  const xPct = snappedCenterX ? 50 : (centerX / params.rootWidth) * MAX_POS_PCT;
+  const yPct =
+    centerY >= params.rootHeight / 2
+      ? ((params.yTop + params.height) / params.rootHeight) * MAX_POS_PCT
+      : (params.yTop / params.rootHeight) * MAX_POS_PCT;
+  return { xPct, yPct, snappedCenterX };
+}
 
 const WIDGET_SAFE_FOOTPRINT: Readonly<
   Record<HudWidgetId, { readonly minWidthPx: number; readonly minHeightPx: number }>
@@ -159,6 +205,12 @@ export const useHudLayoutStore = defineStore('hudLayout', () => {
     persist();
   }
 
+  function resetWidgetPosition(id: HudWidgetId): void {
+    widgets.value[id].xPct = null;
+    widgets.value[id].yPct = null;
+    persist();
+  }
+
   function setWidgetScale(id: HudWidgetId, val: number): void {
     widgets.value[id].scale = clamp(val, MIN_SCALE, MAX_SCALE);
     persist();
@@ -254,7 +306,12 @@ export const useHudLayoutStore = defineStore('hudLayout', () => {
       const maxXOffset = footprint.minWidthPx + WIDGET_EDGE_PADDING_PX;
       const maxYOffset = footprint.minHeightPx + WIDGET_EDGE_PADDING_PX;
 
-      if (cfg.xPct >= 50) {
+      if (CENTER_ANCHORED_HUD_WIDGETS.has(id)) {
+        const minHalfWidthOffset = Math.round(footprint.minWidthPx / 2) + WIDGET_EDGE_PADDING_PX;
+        style.left = `clamp(${minHalfWidthOffset}px, ${cfg.xPct}%, max(${minHalfWidthOffset}px, calc(100% - ${minHalfWidthOffset}px)))`;
+        style.right = 'auto';
+        style.translate = '-50% 0';
+      } else if (cfg.xPct >= 50) {
         const rightPct = Math.max(0, Math.round((MAX_POS_PCT - cfg.xPct) * 10) / 10);
         style.right = `clamp(${WIDGET_EDGE_PADDING_PX}px, ${rightPct}%, max(${WIDGET_EDGE_PADDING_PX}px, calc(100% - ${maxXOffset}px)))`;
         style.left = 'auto';
@@ -286,6 +343,7 @@ export const useHudLayoutStore = defineStore('hudLayout', () => {
     setGlobalScale,
     setMenuColumns,
     setWidgetPosition,
+    resetWidgetPosition,
     setWidgetScale,
     setWidgetOpacity,
     setWidgetVisible,

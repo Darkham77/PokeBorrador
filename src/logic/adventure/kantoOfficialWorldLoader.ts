@@ -243,9 +243,12 @@ function hydrateAdventureNode(
 ): AdventureWorldNode {
   const halfTile = CANVAS_TILE_SIZE / 2;
   const portalAnchorsByNeighbor = buildPortalAnchorsRecord(node);
+  const urbanBuildingIds = new Set<string>(extras?.urbanLayout?.buildings.map((b) => b.id) ?? []);
+  const fallbackRouteHotspots = buildings
+    .filter((b) => !urbanBuildingIds.has(b.id))
+    .map(buildHotspotFromBuilding);
   const routeHotspots =
-    extras?.routeHotspots ??
-    (buildings.length > 0 ? buildings.map(buildHotspotFromBuilding) : undefined);
+    extras?.routeHotspots ?? (fallbackRouteHotspots.length > 0 ? fallbackRouteHotspots : undefined);
 
   return {
     id: requireDisplayText(node.id, 'node.id'),

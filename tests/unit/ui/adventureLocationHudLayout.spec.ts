@@ -1,13 +1,17 @@
 // @vitest-environment jsdom
 import { mount } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
-import { beforeEach, describe, expect, it } from 'vite-plus/test';
+import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { defineComponent, h, nextTick, shallowRef } from 'vue';
 
 import AdventureLocationHud from '@/components/adventure/AdventureLocationHud.vue';
 import AdventureOrbitNav from '@/components/adventure/AdventureOrbitNav.vue';
 import { ORBIT_BUTTONS_MIN_ZOOM } from '@/logic/adventure/hudOrbitPosition';
-import { useHudLayoutStore } from '@/stores/hudLayout';
+import {
+  HUD_CENTER_SNAP_THRESHOLD_PX,
+  resolveCenterAnchoredDragPct,
+  useHudLayoutStore
+} from '@/stores/hudLayout';
 import { HUD_WIDGET_IDS, HUD_WIDGET_LABELS } from '@/types/ui/hudLayout';
 import type {
   AdventureAdjacentButtonInfo,
@@ -216,6 +220,106 @@ describe('AdventureLocationHud & AdventureOrbitNav (Fase 1)', () => {
     const emitted = wrapper.emitted('dock-top-change');
     expect(emitted).toBeDefined();
     expect(emitted?.[emitted.length - 1]).toEqual([null]);
+
+    wrapper.unmount();
+  });
+
+  it('centers location_hud by translate -50% and supports resetWidgetPosition without resetting other widgets', () => {
+    const hudLayout = useHudLayoutStore();
+    hudLayout.setWidgetScale('location_hud', 1.15);
+    hudLayout.setWidgetOpacity('location_hud', 0.85);
+    hudLayout.setWidgetPosition('location_hud', 50, 90);
+    hudLayout.setWidgetPosition('mission', 12, 20);
+
+    const style = hudLayout.getWidgetStyle('location_hud');
+    expect(style.left).toContain('50%');
+    expect(style.right).toBe('auto');
+    expect(style.translate).toBe('-50% 0');
+
+    hudLayout.resetWidgetPosition('location_hud');
+    expect(hudLayout.widgets.location_hud.xPct).toBeNull();
+    expect(hudLayout.widgets.location_hud.yPct).toBeNull();
+    expect(hudLayout.widgets.location_hud.scale).toBe(1.15);
+    expect(hudLayout.widgets.location_hud.opacity).toBe(0.85);
+    expect(hudLayout.widgets.mission.xPct).toBe(12);
+    expect(hudLayout.widgets.mission.yPct).toBe(20);
+  });
+
+  it('snaps location_hud drag horizontally to 50% within threshold and tracks center outside it', () => {
+    const snapped = resolveCenterAnchoredDragPct({
+      xLeft: 500 + HUD_CENTER_SNAP_THRESHOLD_PX - 150,
+      yTop: 600,
+      width: 300,
+      height: 64,
+      rootWidth: 1000,
+      rootHeight: 800
+    });
+    expect(snapped.snappedCenterX).toBe(true);
+    expect(snapped.xPct).toBe(50);
+
+    const unsnapped = resolveCenterAnchoredDragPct({
+      xLeft: 100,
+      yTop: 600,
+      width: 300,
+      height: 64,
+      rootWidth: 1000,
+      rootHeight: 800
+    });
+    expect(unsnapped.snappedCenterX).toBe(false);
+    expect(unsnapped.xPct).toBe(25);
+
+    const clampedLeft = resolveCenterAnchoredDragPct({
+      xLeft: -100,
+      yTop: 600,
+      width: 300,
+      height: 64,
+      rootWidth: 1000,
+      rootHeight: 800
+    });
+    expect(clampedLeft.snappedCenterX).toBe(false);
+    expect(clampedLeft.xPct).toBe(15.8);
+  });
+
+  it('renders Centrar button only in edit mode when positioned and emits reset-position without starting drag', async () => {
+    const isPositioned = shallowRef<boolean>(true);
+    const onResetPosition = vi.fn();
+    const onDockPointerDown = vi.fn();
+    const Host = defineComponent({
+      setup() {
+        return () =>
+          h(AdventureLocationHud, {
+            currentNode: createNode(),
+            buildingHotspots: [],
+            visible: true,
+            isEditMode: true,
+            isPositioned: isPositioned.value,
+            hasSurf: false,
+            hasFishingRod: false,
+            isHunting: false,
+            activeHuntSurface: null,
+            isStoppingHunt: false,
+            huntStepsCount: 0,
+            onResetPosition,
+            onDockPointerDown
+          });
+      }
+    });
+
+    const wrapper = mount(Host, {
+      global: { directives: { 'gsap-hover': {} } }
+    });
+
+    const resetBtn = wrapper.find('#btn-hud-reset-position');
+    expect(resetBtn.exists()).toBe(true);
+
+    await resetBtn.trigger('pointerdown');
+    await resetBtn.trigger('click');
+    expect(onResetPosition).toHaveBeenCalledTimes(1);
+    expect(onDockPointerDown).not.toHaveBeenCalled();
+
+    isPositioned.value = false;
+    await nextTick();
+    expect(wrapper.find('#btn-hud-reset-position').exists()).toBe(false);
 
     wrapper.unmount();
   });

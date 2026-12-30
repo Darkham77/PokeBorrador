@@ -202,6 +202,7 @@ const emit = defineEmits<{
   (e: 'quest-beacon-click', beacon: AdventureQuestBeacon): void;
   (e: 'prewarm-ready'): void;
   (e: 'dock-pointer-down', event: PointerEvent): void;
+  (e: 'dock-reset-position'): void;
 }>();
 
 const measuredLocationDockTopPx = ref<number | null>(null);
@@ -2567,6 +2568,7 @@ defineExpose({
       @building-interact="handleBuildingInteraction"
       @dock-pointer-down="emit('dock-pointer-down', $event)"
       @dock-top-change="(top) => (measuredLocationDockTopPx = top)"
+      @reset-position="emit('dock-reset-position')"
     />
 
     <!-- GPS Route Planning Panel -->
