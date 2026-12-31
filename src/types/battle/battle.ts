@@ -10,6 +10,7 @@ import type { NpcArchetype } from '@/logic/utils/npcSpriteRouter';
 import type { DayPhase } from '@/logic/utils/timeUtils';
 import type { WeatherId } from '@/logic/weather/weatherRegistry';
 import type { Inventory } from '@/types/inventory/items';
+import type { LeagueRunPokemonMetric } from '@/types/league/league';
 import type { Pokemon, PokemonMoveId } from '@/types/pokemon/pokemon';
 import type { PlayerClassId, GenderId } from '@/types/system/game';
 
@@ -218,6 +219,8 @@ export interface BattleState {
   trainerArchetype?: NpcArchetype;
   isGym?: boolean;
   isLeague?: boolean;
+  allowBag?: boolean;
+  leagueRoomMetrics?: Record<BattleParticipantUid, LeagueRunPokemonMetric>;
   isRematch?: boolean;
   gymId?: GymId;
   fixedCycle?: DayPhase;

@@ -66,14 +66,15 @@ function stealItemsFromEnemy(
 interface RocketStealFlags {
   isTrainer: boolean;
   isGym: boolean;
+  isLeague?: boolean;
 }
 
 async function executePlayerRocketSteal(
   ctx: BattleContext,
   flags: RocketStealFlags
 ): Promise<void> {
-  const { isTrainer, isGym } = flags;
-  if (ctx.gs.state.playerClass !== 'rocket' || !isTrainer || isGym) return;
+  const { isTrainer, isGym, isLeague } = flags;
+  if (ctx.gs.state.playerClass !== 'rocket' || !isTrainer || isGym || isLeague) return;
 
   const level = ctx.classStore.classLevel;
   const stealChance = calculateQuickStealChance(level);
@@ -155,8 +156,8 @@ async function executeEnemyRocketSteal(
   battleState: BattleState | null,
   flags: RocketStealFlags
 ): Promise<void> {
-  const { isTrainer, isGym } = flags;
-  if (!isTrainer || isGym || !battleState?.trainerSprite) return;
+  const { isTrainer, isGym, isLeague } = flags;
+  if (!isTrainer || isGym || isLeague || !battleState?.trainerSprite) return;
 
   const npcArchetype = classifyNpcArchetype(battleState.trainerSprite || trainerName || '');
   if (npcArchetype !== 'rocket') return;
@@ -222,6 +223,7 @@ async function executeEnemyRocketSteal(
 export interface RocketStealOptions {
   isTrainer: boolean;
   isGym: boolean;
+  isLeague?: boolean;
 }
 
 export async function processRocketStealMechanics(

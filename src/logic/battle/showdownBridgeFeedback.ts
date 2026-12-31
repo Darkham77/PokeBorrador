@@ -1,3 +1,4 @@
+import { ensureLeagueMetric } from './showdownBridgeCore.ts';
 import type { SBCtx } from './showdownBridgeCtx.ts';
 
 function handleCombatResultFeedback(ctx: SBCtx): boolean {
@@ -16,6 +17,16 @@ function handleCombatResultFeedback(ctx: SBCtx): boolean {
       const targetSide = ctx.getSide(parts[2] || '');
       if (targetSide === 'enemy' && store.activeBattle.value) {
         store.activeBattle.value.hadPlayerSuperEffectiveHit = true;
+        const player = store.activeBattle.value.player;
+        if (player) {
+          const metric = ensureLeagueMetric(store, player);
+          if (metric) {
+            store.activeBattle.value.leagueRoomMetrics![player.uid] = {
+              ...metric,
+              superEffectiveHits: metric.superEffectiveHits + 1
+            };
+          }
+        }
       }
       store.addLog('¡Es súper efectivo!', 'log-info', '🔥');
       return true;

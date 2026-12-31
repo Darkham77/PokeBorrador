@@ -20,10 +20,4 @@ export class LeagueBattleSession extends PvEBattleSession {
     this.roomIndex = options.roomIndex;
     this.tier = options.tier;
   }
-
-  public override async processRewards(won: boolean): Promise<void> {
-    await super.processRewards(won);
-    const { useLeagueStore } = await import('@/stores/league');
-    await useLeagueStore().onLeagueBattleFinished(won);
-  }
 }

@@ -122,7 +122,7 @@ export async function processBattleRewardsPhase(
     await calculateBattleRewards(ctx);
     if (ctx.activeBattle.value !== active || hasExitedBattle(ctx)) return;
     await handleStolenResources(ctx, active, uiStore);
-    if (!active.isGauntlet) {
+    if (!active.isGauntlet && !active.isLeague) {
       await handleFieldPassiveRewards(ctx, active, uiStore);
     }
 

@@ -40,7 +40,13 @@ const onTabEnter = (el: Element, done: () => void): void => {
 const gameStore = useGameStore();
 const uiStore = useUIStore();
 const isSmallScreen = computed(() => uiStore.isSmallScreen);
-const maxObeyLv = computed(() => getRegionalLevelCap('kanto', gameStore.state.badges ?? 0));
+const maxObeyLv = computed(() =>
+  getRegionalLevelCap(
+    'kanto',
+    gameStore.state.badges ?? 0,
+    Boolean(gameStore.state.hasChampionTitle)
+  )
+);
 
 const {
   activeTab,

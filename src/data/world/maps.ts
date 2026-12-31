@@ -2777,7 +2777,7 @@ const RAW_FIRE_RED_MAPS: MapLocation[] = [
     isIndoors: true,
     isLeagueHub: true,
     weatherEnabled: false,
-    allowedWeathers: ['clear'],
+    allowedWeathers: ['clear', 'hail', 'sandstorm', 'fog', 'rain', 'sun'],
     supportedCycles: ['day'],
     fixedCycle: 'day',
     lv: [55, 75]
@@ -2864,7 +2864,7 @@ const RAW_FIRE_RED_MAPS: MapLocation[] = [
     isIndoors: true,
     visibleInWorldMap: false,
     weatherEnabled: false,
-    allowedWeathers: ['clear'],
+    allowedWeathers: ['clear', 'hail', 'sandstorm', 'fog', 'rain', 'sun'],
     supportedCycles: ['day'],
     fixedCycle: 'day',
     lv: [1, 100]

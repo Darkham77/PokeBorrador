@@ -286,7 +286,10 @@ export async function terminateBattle(
       }
       if (active.isLeague) {
         const { useLeagueStore } = await import('@/stores/league.ts');
-        await useLeagueStore().onLeagueBattleFinished(false);
+        await useLeagueStore().onLeagueBattleFinished(false, {
+          turns: active.turnCount,
+          pokemonMetrics: Object.values(active.leagueRoomMetrics ?? {})
+        });
       }
       await handleBattleDefeatFlow(ctx, active);
       return;
@@ -316,7 +319,14 @@ export async function terminateBattle(
     }
     if (win && active.isLeague) {
       const { useLeagueStore } = await import('@/stores/league.ts');
-      await useLeagueStore().onLeagueBattleFinished(true);
+      await useLeagueStore().onLeagueBattleFinished(
+        true,
+        {
+          turns: active.turnCount,
+          pokemonMetrics: Object.values(active.leagueRoomMetrics ?? {})
+        },
+        active.enemyTeam
+      );
     }
 
     await ctx.gs.save(false);

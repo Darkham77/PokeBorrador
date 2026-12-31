@@ -6,5 +6,5 @@
  * Decouples client version checks from the heavy migrations SQL data chunk.
  */
 
-export const CLIENT_DB_VERSION = 20261228171000;
-export const LATEST_MIGRATION_ID = '20261228171000_faction_change_monthly_cooldown';
+export const CLIENT_DB_VERSION = 20261230180000;
+export const LATEST_MIGRATION_ID = '20261230180000_pokemon_league_v2';

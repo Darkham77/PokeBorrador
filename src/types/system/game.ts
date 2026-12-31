@@ -10,6 +10,7 @@ import type { BattleState } from '@/types/battle/battle';
 import type { RankedSeasonMedal, PersonalPvPMatchSummary } from '@/types/battle/pvp';
 import type { DaycareMission, DaycareWarehouseItem } from '@/types/breeding/breeding';
 import type { Inventory } from '@/types/inventory/items';
+import type { LeagueActiveRun, LeagueMasterySealId } from '@/types/league/league';
 import type { GatheringToolTier } from '@/types/pokemon/encounters';
 import type { Pokemon, PokemonEgg } from '@/types/pokemon/pokemon';
 import type {
@@ -160,6 +161,8 @@ export interface GameState {
   playtime?: number;
   badges: number;
   hasChampionTitle?: boolean;
+  activeLeagueRun?: LeagueActiveRun | null;
+  leagueMasterySeals?: readonly LeagueMasterySealId[];
   unlockedCosmetics?: string[];
   balls: number;
   money: number;

@@ -322,7 +322,11 @@ export async function initWorkerForBattle(
     );
     const p1ObedienceCap = isCompetitive
       ? undefined
-      : getRegionalLevelCap('kanto', ctx.gs.state.badges ?? 0);
+      : getRegionalLevelCap(
+          'kanto',
+          ctx.gs.state.badges ?? 0,
+          Boolean(ctx.gs.state.hasChampionTitle)
+        );
     const initPayload = buildInitPayload(
       p1Data,
       p2Data,

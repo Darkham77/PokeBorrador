@@ -13,9 +13,10 @@ export interface NickStyle {
   readonly requiredRole?: DisplayText;
   readonly requiredClass?: PlayerClassId;
   readonly requiredFaction?: FactionId;
+  readonly requiredUnlockId?: CosmeticUnlockId;
 }
 
-const COSMETIC_UNLOCK_IDS = ['league_champion'] as const;
+const COSMETIC_UNLOCK_IDS = ['league_champion', 'league_master', 'league_monotype'] as const;
 export type CosmeticUnlockId = (typeof COSMETIC_UNLOCK_IDS)[number];
 
 export interface AvatarStyle {
@@ -93,6 +94,18 @@ export const NICK_STYLES: readonly NickStyle[] = [
     name: 'Voluntad de Poder',
     class: 'nt-faction-poder',
     requiredFaction: 'poder'
+  },
+  {
+    id: 'nt-league-master',
+    name: 'Maestro de la Meseta',
+    class: 'nt-gold',
+    requiredUnlockId: 'league_master'
+  },
+  {
+    id: 'nt-monotype-champ',
+    name: 'Campeón Monotype',
+    class: 'nt-royal',
+    requiredUnlockId: 'league_monotype'
   },
 
   // Admin

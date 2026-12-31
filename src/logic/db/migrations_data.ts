@@ -692,5 +692,11 @@ export const DATABASE_MIGRATIONS = [
     "sql": "",
     "sqlite_sql": "ALTER TABLE war_factions ADD COLUMN last_changed_at TEXT;\nINSERT OR REPLACE INTO system_config (key, value, updated_at)\nVALUES ('db_version', '20261228171000', strftime('%Y-%m-%dT%H:%M:%SZ', 'now'));",
     "check": null
+  },
+  {
+    "id": "20261230180000_pokemon_league_v2",
+    "sql": "",
+    "sqlite_sql": "ALTER TABLE hall_of_fame ADD COLUMN mode TEXT NOT NULL DEFAULT 'classic';\nALTER TABLE hall_of_fame ADD COLUMN mutators TEXT NOT NULL DEFAULT '[]';\nALTER TABLE hall_of_fame ADD COLUMN turns_count INTEGER NOT NULL DEFAULT 0;\nALTER TABLE hall_of_fame ADD COLUMN mvp_species_id TEXT;\nALTER TABLE hall_of_fame ADD COLUMN serialized_team TEXT;\nINSERT OR REPLACE INTO system_config (key, value, updated_at)\nVALUES ('db_version', '20261230180000', strftime('%Y-%m-%dT%H:%M:%SZ', 'now'));",
+    "check": null
   }
 ];

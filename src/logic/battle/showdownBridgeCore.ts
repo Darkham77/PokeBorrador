@@ -6,6 +6,7 @@ import { toID } from '@/logic/utils/strings.ts';
 
 import type { BattleSide, BattleWinnerResult } from '../../types/battle/battle.ts';
 import type { BattleContext } from '../../types/battle/battleContext.ts';
+import type { LeagueRunPokemonMetric } from '../../types/league/league.ts';
 import {
   isPokemonStatus,
   type Move,
@@ -96,12 +97,53 @@ function parseShowdownHp(hpString: string, currentMaxHp: number): number {
   return parsedHp;
 }
 
+const RED_HP_THRESHOLD_RATIO = 0.25 as const;
+
+export function ensureLeagueMetric(
+  store: BattleContext,
+  pokemon: Pokemon
+): LeagueRunPokemonMetric | null {
+  const active = store.activeBattle.value;
+  if (!active?.isLeague || !pokemon.uid) return null;
+  if (!active.leagueRoomMetrics) {
+    active.leagueRoomMetrics = {};
+  }
+  const existing = active.leagueRoomMetrics[pokemon.uid];
+  if (existing) return existing;
+  const created: LeagueRunPokemonMetric = {
+    uid: pokemon.uid,
+    speciesId: pokemon.id,
+    name: pokemon.name,
+    kos: 0,
+    damageTaken: 0,
+    survivedRedHp: 0,
+    superEffectiveHits: 0
+  };
+  active.leagueRoomMetrics[pokemon.uid] = created;
+  return created;
+}
+
 async function handleDamageToken(ctx: SBCtx): Promise<boolean> {
   const { store, parts, line, p, getPoke } = ctx;
   const victim = getPoke(parts[2] || '');
   const hpString = parts[3] || '';
   if (victim && hpString) {
-    victim.hp = parseShowdownHp(hpString, victim.maxHp);
+    const prevHp = victim.hp ?? 0;
+    const newHp = parseShowdownHp(hpString, victim.maxHp);
+    victim.hp = newHp;
+    if (victim === p) {
+      const metric = ensureLeagueMetric(store, victim);
+      if (metric) {
+        const netDamage = Math.max(0, prevHp - newHp);
+        const redThreshold = Math.floor((victim.maxHp || 1) * RED_HP_THRESHOLD_RATIO);
+        const survivedRed = prevHp > redThreshold && newHp > 0 && newHp <= redThreshold ? 1 : 0;
+        store.activeBattle.value!.leagueRoomMetrics![victim.uid] = {
+          ...metric,
+          damageTaken: metric.damageTaken + netDamage,
+          survivedRedHp: metric.survivedRedHp + survivedRed
+        };
+      }
+    }
     const fromClause = parts.find((part) => part.startsWith('[from]'));
     const isSilent = line.includes('[silent]');
     if (!isSilent) {
@@ -160,6 +202,15 @@ function handleFaintToken(ctx: SBCtx): boolean {
     }
     if (remainedAlive) {
       store.addLog(`¡${target.name} se debilitó!`, 'log-info', target);
+      if (ctx.getSide(parts[2] || '') === 'enemy' && ctx.p) {
+        const metric = ensureLeagueMetric(store, ctx.p);
+        if (metric) {
+          store.activeBattle.value!.leagueRoomMetrics![ctx.p.uid] = {
+            ...metric,
+            kos: metric.kos + 1
+          };
+        }
+      }
     }
     syncCombatantToTeam(store, target);
   }

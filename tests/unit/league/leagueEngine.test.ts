@@ -31,9 +31,10 @@ describe('Expansion Plan 02 — Kanto Pokémon League Engine & Data', () => {
     }
   });
 
-  it('grants full obedience cap (100) with all 8 Kanto badges', () => {
-    expect(getRegionalLevelCap('kanto', 7)).toBe(90);
-    expect(getRegionalLevelCap('kanto', 8)).toBe(100);
+  it('caps obedience at 75 with 8 Kanto badges and grants 100 as Champion', () => {
+    expect(getRegionalLevelCap('kanto', 7)).toBe(70);
+    expect(getRegionalLevelCap('kanto', 8)).toBe(75);
+    expect(getRegionalLevelCap('kanto', 8, true)).toBe(100);
   });
 
   it('resolves first clear, weekly rematch, and practice-run rewards accurately', () => {
@@ -57,11 +58,12 @@ describe('Expansion Plan 02 — Kanto Pokémon League Engine & Data', () => {
 
     const practice = resolveLeagueCompletionRewards({
       isFirstTime: false,
+      tier: 'rematch',
       currentWeekKey: weekA,
       lastRematchRewardWeek: weekA
     });
     expect(practice.money).toBe(0);
-    expect(practice.battleCoins).toBe(0);
+    expect(practice.battleCoins).toBe(40);
     expect(practice.recordHallOfFame).toBe(true);
 
     const rematch = resolveLeagueCompletionRewards({

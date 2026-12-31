@@ -120,7 +120,9 @@ export function pickActivePlayerTeam(
   cfg: ReturnType<typeof extractBattleConfig>,
   gsTeam: Pokemon[] | undefined
 ): Pokemon[] {
-  if (cfg.isPvP && cfg.playerTeam && cfg.playerTeam.length > 0) return cfg.playerTeam;
+  if ((cfg.isPvP || cfg.isLeague) && cfg.playerTeam && cfg.playerTeam.length > 0) {
+    return cfg.playerTeam;
+  }
   return gsTeam ?? [];
 }
 

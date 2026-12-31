@@ -30,7 +30,7 @@ const TRAINER_EXP_FACTOR_PER_LEVEL = 2;
 const SECONDS_TO_MS_MULTIPLIER = 1000;
 
 export function handleRivalSpecialDrops(ctx: BattleContext, active: BattleState): void {
-  if (active.isGauntlet) return;
+  if (active.isGauntlet || active.isLeague) return;
   if (!active.isRival && active.trainerArchetype !== 'rival') return;
 
   const randRec = Math.random() * RIVAL_DROP_PROB_MAX_PERCENT;
@@ -145,7 +145,7 @@ export function processCurrencyAndTrainerExp(
   combatants: Pokemon[],
   warMods: { moneyMult: number }
 ): void {
-  if (active.isGauntlet) return;
+  if (active.isGauntlet || active.isLeague) return;
   const isGymRematch = Boolean(
     active.isGym && active.gymId && ctx.gs.state.defeatedGyms.includes(active.gymId)
   );

@@ -99,6 +99,7 @@ export interface BattleOptions {
   trainerQuote?: DisplayText;
   fixedCycle?: DayPhase;
   fixedWeather?: WeatherId;
+  allowBag?: boolean;
   isPvP?: boolean;
   isRanked?: boolean;
   pvpMatchId?: DisplayText;

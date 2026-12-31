@@ -11,15 +11,17 @@ import {
 
 describe('obedienceEngine (levelCapEngine.ts)', () => {
   it('returns canonical obedience caps for 0..8 badges and clamps out-of-range inputs', () => {
-    expect(CANONICAL_BADGE_OBEDIENCE_CAPS).toEqual([20, 30, 40, 50, 60, 70, 80, 90, 100]);
+    const expected = [20, 28, 36, 44, 52, 58, 64, 70, 75];
+    expect(CANONICAL_BADGE_OBEDIENCE_CAPS).toEqual(expected);
     for (let badges = 0; badges <= 8; badges++) {
-      expect(getRegionalLevelCap('kanto', badges)).toBe(20 + badges * 10);
-      expect(getRegionalLevelCap('johto', badges)).toBe(20 + badges * 10);
-      expect(getRegionalLevelCap('hoenn', badges)).toBe(20 + badges * 10);
+      expect(getRegionalLevelCap('kanto', badges)).toBe(expected[badges]);
+      expect(getRegionalLevelCap('johto', badges)).toBe(expected[badges]);
+      expect(getRegionalLevelCap('hoenn', badges)).toBe(expected[badges]);
+      expect(getRegionalLevelCap('kanto', badges, true)).toBe(100);
     }
     expect(getRegionalLevelCap('kanto', -3)).toBe(20);
-    expect(getRegionalLevelCap('kanto', 12)).toBe(100);
-    expect(getRegionalLevelCap('kanto', 2.9)).toBe(40);
+    expect(getRegionalLevelCap('kanto', 12)).toBe(75);
+    expect(getRegionalLevelCap('kanto', 2.9)).toBe(36);
     expect(() => getRegionalLevelCap('kanto', Number.NaN)).toThrow('[ObedienceEngine]');
   });
 

@@ -120,6 +120,7 @@ export interface ExtractedBattleConfig {
   pvpOpponentId: string | undefined;
   pvpOpponentName: string | undefined;
   playerTeam: Pokemon[] | undefined;
+  allowBag: boolean | undefined;
 }
 
 export function extractBattleConfig(options: BattleOptions): ExtractedBattleConfig {
@@ -147,7 +148,8 @@ export function extractBattleConfig(options: BattleOptions): ExtractedBattleConf
     pvpIsHost,
     pvpOpponentId,
     pvpOpponentName,
-    playerTeam
+    playerTeam,
+    allowBag
   } = options;
 
   const { resolvedTrainerArchetype, resolvedGymId } = resolveArchetypeAndGym(options);
@@ -180,7 +182,8 @@ export function extractBattleConfig(options: BattleOptions): ExtractedBattleConf
     pvpIsHost,
     pvpOpponentId,
     pvpOpponentName,
-    playerTeam
+    playerTeam,
+    allowBag: allowBag ?? battleOptions.allowBag
   };
 }
 
@@ -347,6 +350,7 @@ export function buildInitialBattleState(p: BuildBattleStateParams): BattleState 
     _rewardCombatants: [],
     isGym: cfg.isGym,
     isLeague: cfg.isLeague,
+    allowBag: cfg.allowBag,
     isGuardian: cfg.isGuardian,
     guardianSpawnId: cfg.guardianSpawnId,
     isWarDefender: cfg.isWarDefender,

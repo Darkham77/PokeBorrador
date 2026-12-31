@@ -102,6 +102,7 @@ Frontend Developers / Systems Engineers.
   - The inner modal scrollable body must use `flex: 1` so that in mobile fullscreen mode (`type="fullscreen"`) the modal background gradient covers the entire screen seamlessly without color leakage.
 - **Black Market Modal Modularization (`BlackMarketModal.vue`, `BlackMarketHeader.vue`, `BlackMarketCard.vue`, `BlackMarketModal.styles.scss`)**: The Black Market modal is cleanly decomposed into `BlackMarketHeader.vue` (Rocket rank, title and currency counter) and `BlackMarketCard.vue` (individual item showcase with tier badge, sprite, discount calculations, sold stamp, and buy action), sharing modular styles via `BlackMarketModal.styles.scss`.
 - **Idempotent `@close` Binding on Hosted Modals**: Hosted modals managed by `@francogp/auditor/modals` (`ModalHost`) MUST bind `@close` to an explicit close action (e.g. `() => uiStore.close('TeamManagement')` or `emit('close')`) and NEVER to a `toggle*` helper, because `stackManager.requestClose()` transitions the entry to `'closing'` (`isOpen() === false`) before emitting `close-start` -> `@close`, which causes `toggle*` to immediately re-open the modal.
+- **Unified PokéDollar Symbol (`₱`) & Canonical Starters Export**: All modals and components under `src/components/` MUST render currency exclusively with `₱` (never `₽`), enforced by `tests/unit/modals/modalArchitectureContract.spec.ts`; starter species configurations must be imported from `STARTER_POKEMON` in `@/data/pokemon/starters` (never `STARTERS`).
 
 ## Key Files
 
@@ -133,6 +134,7 @@ Frontend Developers / Systems Engineers.
 - `InventoryModal.vue`: Module implementation.
 - `InventoryModalHeader.vue`: Module implementation.
 - `LeagueCorridorModal.vue`: Inter-room hallway modal between Elite Four and Champion battles.
+- `LeagueDraftModal.vue`: Rental Draft selection (3 rounds) and post-room enemy recruit/swap modal for Indigo Plateau Draft runs.
 - `LibraryModal.vue`: Module implementation.
 - `MoveDetailModal.vue`: Module implementation.
 - `MovePpPickerModal.vue`: Move selection modal for restoring PP with Ether consumables.

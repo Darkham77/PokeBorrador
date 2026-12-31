@@ -20,11 +20,21 @@ import {
   boolean,
   unknown,
   picklist,
+  custom,
   type InferOutput,
   type InferInput,
   type SafeParseResult
 } from 'valibot';
 
+import { POKEMON_TYPES } from '@/data/battle/types';
+import { isPokemonSpeciesId, type PokemonSpeciesId } from '@/data/pokemon/pokedex';
+import {
+  LEAGUE_MASTERY_SEAL_IDS,
+  LEAGUE_MODE_IDS,
+  LEAGUE_MUTATOR_IDS,
+  LEAGUE_TIERS
+} from '@/types/league/league';
+import type { Pokemon } from '@/types/pokemon/pokemon';
 import type { PersistedGameState } from '@/types/system/game.ts';
 import {
   ADVENTURE_HM_IDS,
@@ -180,6 +190,38 @@ export const saveDataSchema = object({
   lastGymWins: optional(record(string(), union([number(), string()]))),
   lastGymAttempts: optional(record(string(), union([number(), string()]))),
   hasChampionTitle: optional(boolean()),
+  activeLeagueRun: optional(
+    nullable(
+      object({
+        tier: picklist(LEAGUE_TIERS),
+        mode: picklist(LEAGUE_MODE_IDS),
+        mutators: array(picklist(LEAGUE_MUTATOR_IDS)),
+        monotypeType: nullable(picklist(POKEMON_TYPES)),
+        currentRoomIndex: number(),
+        faintedUids: array(string()),
+        draftTeam: array(custom<Pokemon>((val) => typeof val === 'object' && val !== null)),
+        runStats: object({
+          totalTurns: number(),
+          totalKos: number(),
+          pokemonMetrics: array(
+            object({
+              uid: optional(string()),
+              speciesId: custom<PokemonSpeciesId>(
+                (val) => typeof val === 'string' && isPokemonSpeciesId(val)
+              ),
+              name: string(),
+              kos: number(),
+              damageTaken: number(),
+              survivedRedHp: number(),
+              superEffectiveHits: number()
+            })
+          )
+        }),
+        startedAt: string()
+      })
+    )
+  ),
+  leagueMasterySeals: optional(array(picklist(LEAGUE_MASTERY_SEAL_IDS))),
   unlockedCosmetics: optional(array(string())),
   starterChosen: boolean(),
   lastRankedSeason: optional(nullable(string())),

@@ -114,6 +114,8 @@ export function createInitialGameState(): GameState {
     guardianCaptures: {},
     playtime: 0,
     hasChampionTitle: false,
+    activeLeagueRun: null,
+    leagueMasterySeals: [],
     unlockedCosmetics: [],
     kantoProgress: {
       hms: [...EMPTY_KANTO_PROGRESS.hms],

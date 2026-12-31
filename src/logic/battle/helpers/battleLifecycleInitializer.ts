@@ -148,7 +148,8 @@ async function applyPostIntroSetup(
 
   await processRocketStealMechanics(ctx, trainerName || '', battleState ?? null, {
     isTrainer,
-    isGym
+    isGym,
+    isLeague: Boolean(battleState?.isLeague)
   });
 }
 

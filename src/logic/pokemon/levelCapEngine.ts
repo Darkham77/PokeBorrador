@@ -9,7 +9,18 @@ const REGION_IDS = ['kanto', 'johto', 'hoenn'] as const;
 export type RegionId = (typeof REGION_IDS)[number];
 
 /** Canonical obedience caps by badge count (0..8). SSoT for code and manuals. */
-export const CANONICAL_BADGE_OBEDIENCE_CAPS = [20, 30, 40, 50, 60, 70, 80, 90, 100] as const;
+const DEFAULT_MAX_BADGE_OBEDIENCE_CAP = 75 as const;
+export const CANONICAL_BADGE_OBEDIENCE_CAPS = [
+  20,
+  28,
+  36,
+  44,
+  52,
+  58,
+  64,
+  70,
+  DEFAULT_MAX_BADGE_OBEDIENCE_CAP
+] as const;
 
 const DISOBEDIENCE_CHANCE_PER_LEVEL = 0.1 as const;
 const DISOBEDIENCE_SLEEP_THRESHOLD = 0.15 as const;
@@ -59,13 +70,20 @@ const LOAFING_MESSAGES: Readonly<Record<LoafingBehavior, (name: string) => strin
  * Returns the maximum level at which a Pokémon obeys unconditionally for the given badge count.
  * Validates finite `regionBadges`, floors fractional values, and clamps to `[0, 8]`.
  */
-export function getRegionalLevelCap(regionId: RegionId, regionBadges: number): number {
+export function getRegionalLevelCap(
+  regionId: RegionId,
+  regionBadges: number,
+  hasChampionTitle = false
+): number {
   if (!Number.isFinite(regionBadges)) {
     throw new Error(`[ObedienceEngine] Invalid regionBadges: ${String(regionBadges)}`);
   }
+  if (hasChampionTitle) {
+    return 100;
+  }
   const table = REGIONAL_OBEDIENCE_CAPS[regionId];
   const idx = Math.max(0, Math.min(table.length - 1, Math.floor(regionBadges)));
-  return table[idx] ?? 100;
+  return table[idx] ?? DEFAULT_MAX_BADGE_OBEDIENCE_CAP;
 }
 
 /**

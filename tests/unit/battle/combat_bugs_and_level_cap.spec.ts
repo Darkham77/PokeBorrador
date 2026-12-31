@@ -44,19 +44,20 @@ describe('Plan 07 — Combat Logic Bugs & Canonical Obedience Cap', () => {
 
   it('returns canonical Kanto obedience cap table by badge count', () => {
     expect(getRegionalLevelCap('kanto', 0)).toBe(20);
-    expect(getRegionalLevelCap('kanto', 1)).toBe(30);
-    expect(getRegionalLevelCap('kanto', 2)).toBe(40);
-    expect(getRegionalLevelCap('kanto', 3)).toBe(50);
-    expect(getRegionalLevelCap('kanto', 4)).toBe(60);
-    expect(getRegionalLevelCap('kanto', 5)).toBe(70);
-    expect(getRegionalLevelCap('kanto', 6)).toBe(80);
-    expect(getRegionalLevelCap('kanto', 7)).toBe(90);
-    expect(getRegionalLevelCap('kanto', 8)).toBe(100);
+    expect(getRegionalLevelCap('kanto', 1)).toBe(28);
+    expect(getRegionalLevelCap('kanto', 2)).toBe(36);
+    expect(getRegionalLevelCap('kanto', 3)).toBe(44);
+    expect(getRegionalLevelCap('kanto', 4)).toBe(52);
+    expect(getRegionalLevelCap('kanto', 5)).toBe(58);
+    expect(getRegionalLevelCap('kanto', 6)).toBe(64);
+    expect(getRegionalLevelCap('kanto', 7)).toBe(70);
+    expect(getRegionalLevelCap('kanto', 8)).toBe(75);
+    expect(getRegionalLevelCap('kanto', 8, true)).toBe(100);
   });
 
   it('clamps out-of-range badge counts for canonical obedience caps', () => {
     expect(getRegionalLevelCap('kanto', -1)).toBe(20);
-    expect(getRegionalLevelCap('kanto', 9)).toBe(100);
-    expect(getRegionalLevelCap('kanto', 1.9)).toBe(30);
+    expect(getRegionalLevelCap('kanto', 9)).toBe(75);
+    expect(getRegionalLevelCap('kanto', 1.9)).toBe(28);
   });
 });

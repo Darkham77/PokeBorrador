@@ -466,9 +466,18 @@ export async function emulateRecordHallOfFame(
   context: { userId: string } = { userId: 'local_user' }
 ): Promise<DBResponse> {
   const tier = typeof params.p_tier === 'string' ? params.p_tier : '';
+  const mode = typeof params.p_mode === 'string' ? params.p_mode : 'classic';
   const rawTeam = params.p_team_data;
-  if (tier !== 'initial' && tier !== 'rematch') {
+  const rawMutators = params.p_mutators;
+  const turnsCount = Math.max(0, Math.floor(Number(params.p_turns_count ?? 0) || 0));
+  const mvpSpeciesId = typeof params.p_mvp_species_id === 'string' ? params.p_mvp_species_id : null;
+  const rawSerializedTeam = params.p_serialized_team;
+
+  if (tier !== 'initial' && tier !== 'rematch' && tier !== 'free') {
     return { data: { ok: false, error: 'Tier inválido.' }, error: null };
+  }
+  if (mode !== 'classic' && mode !== 'title_defense' && mode !== 'draft') {
+    return { data: { ok: false, error: 'Modo inválido.' }, error: null };
   }
   let teamArr: unknown;
   try {
@@ -480,7 +489,23 @@ export async function emulateRecordHallOfFame(
     return { data: { ok: false, error: 'team_data inválido.' }, error: null };
   }
   const serialized = JSON.stringify(teamArr);
-  if (new TextEncoder().encode(serialized).byteLength > MAX_HOF_PAYLOAD_BYTES) {
+  const mutatorsJson =
+    typeof rawMutators === 'string'
+      ? rawMutators
+      : JSON.stringify(Array.isArray(rawMutators) ? rawMutators : []);
+  const serializedTeamStr =
+    rawSerializedTeam === null || rawSerializedTeam === undefined
+      ? null
+      : typeof rawSerializedTeam === 'string'
+        ? rawSerializedTeam
+        : JSON.stringify(rawSerializedTeam);
+
+  const encoder = new TextEncoder();
+  if (
+    encoder.encode(serialized).byteLength > MAX_HOF_SUMMARY_BYTES ||
+    (serializedTeamStr !== null &&
+      encoder.encode(serializedTeamStr).byteLength > MAX_HOF_PAYLOAD_BYTES)
+  ) {
     return { data: { ok: false, error: 'team_data demasiado grande.' }, error: null };
   }
 
@@ -495,16 +520,50 @@ export async function emulateRecordHallOfFame(
   const runNumber = Number(maxRows[0]?.max_run ?? 0) + 1;
   const id = crypto.randomUUID();
   sqliteDb.run(
-    'INSERT INTO hall_of_fame (id, user_id, trainer_name, tier, run_number, team_data, inducted_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
-    [id, context.userId, trainerName, tier, runNumber, serialized, getServerInstant().toString()]
+    'INSERT INTO hall_of_fame (id, user_id, trainer_name, tier, mode, mutators, turns_count, mvp_species_id, run_number, team_data, serialized_team, inducted_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+    [
+      id,
+      context.userId,
+      trainerName,
+      tier,
+      mode,
+      mutatorsJson,
+      turnsCount,
+      mvpSpeciesId,
+      runNumber,
+      serialized,
+      serializedTeamStr,
+      getServerInstant().toString()
+    ]
   );
   await persistSQLite();
   return { data: { ok: true, id, run_number: runNumber }, error: null };
 }
 
+export async function emulateGetLeagueGhostChallengers(
+  _sqliteDb: SQLiteDatabase,
+  params: Record<string, unknown> = {},
+  context: { userId: string } = { userId: 'local_user' }
+): Promise<DBResponse> {
+  const rawLimit = Number(params.p_limit ?? 10);
+  const limit = Math.min(20, Math.max(1, Number.isFinite(rawLimit) ? Math.floor(rawLimit) : 10));
+  const rows = (await queryLocal(
+    'SELECT id, trainer_name, mode, serialized_team, inducted_at FROM hall_of_fame WHERE serialized_team IS NOT NULL AND user_id <> ? ORDER BY inducted_at DESC LIMIT ?',
+    [context.userId, limit]
+  )) as Array<{
+    id: string;
+    trainer_name: string;
+    mode: string;
+    serialized_team: string;
+    inducted_at: string;
+  }>;
+  return { data: rows, error: null };
+}
+
 const TOP_REPLAY_PLAYERS_LIMIT = 10 as const;
 const MAX_HOF_TEAM_SIZE = 6 as const;
-const MAX_HOF_PAYLOAD_BYTES = 8192 as const;
+const MAX_HOF_SUMMARY_BYTES = 8192 as const;
+const MAX_HOF_PAYLOAD_BYTES = 65536 as const;
 
 async function checkReplayParticipantsTop10(
   p1UserUid: string,

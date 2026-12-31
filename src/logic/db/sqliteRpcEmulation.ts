@@ -28,6 +28,7 @@ import { emulateChangeUsername } from './rpcEmulations/profileRpc.ts';
 import {
   emulateAwardRankedSeasonAutomated,
   emulateGetFeaturedReplays,
+  emulateGetLeagueGhostChallengers,
   emulatePublishBattleReplay,
   emulateRecordHallOfFame,
   emulateRecordPassiveBattleResult,
@@ -103,6 +104,7 @@ export async function emulateOfflineRpc(
     record_passive_battle_result: (db, p, ctx) => emulateRecordPassiveBattleResult(db, p, ctx),
     record_ranked_match_elo: (db, p, ctx) => emulateRecordRankedMatchElo(db, p, ctx),
     record_hall_of_fame: (db, p, ctx) => emulateRecordHallOfFame(db, p, ctx),
+    get_league_ghost_challengers: (db, p, ctx) => emulateGetLeagueGhostChallengers(db, p, ctx),
     fn_publish_battle_replay: (db, p, ctx) => emulatePublishBattleReplay(db, p, ctx),
     fn_get_featured_replays: (db, p) => emulateGetFeaturedReplays(db, p),
     fn_get_trade_partner_pokemon: (db, p, ctx) => emulateGetTradePartnerPokemon(db, p, ctx),

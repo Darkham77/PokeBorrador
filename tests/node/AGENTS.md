@@ -41,6 +41,7 @@ Frontend Developers / Systems Engineers.
 - [evolution/](./evolution/AGENTS.md): Domain module documentation for evolution.
 - [events/](./events/AGENTS.md): Domain module documentation for events.
 - [inventory/](./inventory/AGENTS.md): Domain module documentation for inventory.
+- [league/](./league/AGENTS.md): Dual-DB tests for Pokémon League Hall of Fame v2 and ghost challengers.
 - [items/](./items/AGENTS.md): Domain module documentation for items.
 - [maintenance/](./maintenance/AGENTS.md): Domain module documentation for maintenance.
 - [player/](./player/AGENTS.md): Domain module documentation for player.

@@ -6,6 +6,7 @@
  */
 
 import { MAX_POKEMON_TEAM_SIZE } from '@/logic/constants/gameplay';
+import { cloneReactive } from '@/logic/utils/cloneUtils';
 import type { SaveDataDto } from '@/logic/validation/schemas';
 import type { GameState } from '@/types/system/game';
 import {
@@ -262,6 +263,8 @@ function serializeGymAndPokedex(
   | 'lastGymAttempts'
   | 'dailyGymRematches'
   | 'hasChampionTitle'
+  | 'activeLeagueRun'
+  | 'leagueMasterySeals'
   | 'unlockedCosmetics'
 > {
   return {
@@ -273,6 +276,24 @@ function serializeGymAndPokedex(
     lastGymAttempts: state.lastGymAttempts,
     dailyGymRematches: state.dailyGymRematches,
     hasChampionTitle: Boolean(state.hasChampionTitle),
+    activeLeagueRun: state.activeLeagueRun
+      ? {
+          tier: state.activeLeagueRun.tier,
+          mode: state.activeLeagueRun.mode,
+          mutators: [...state.activeLeagueRun.mutators],
+          monotypeType: state.activeLeagueRun.monotypeType,
+          currentRoomIndex: state.activeLeagueRun.currentRoomIndex,
+          faintedUids: [...state.activeLeagueRun.faintedUids],
+          draftTeam: state.activeLeagueRun.draftTeam.map((p) => cloneReactive(p)),
+          runStats: {
+            totalTurns: state.activeLeagueRun.runStats.totalTurns,
+            totalKos: state.activeLeagueRun.runStats.totalKos,
+            pokemonMetrics: state.activeLeagueRun.runStats.pokemonMetrics.map((m) => ({ ...m }))
+          },
+          startedAt: state.activeLeagueRun.startedAt
+        }
+      : null,
+    leagueMasterySeals: [...(state.leagueMasterySeals ?? [])],
     unlockedCosmetics: [...(state.unlockedCosmetics ?? [])]
   };
 }
