@@ -30,7 +30,6 @@ export const QUICK_SWITCHER_MODALS = [
   { key: '1', modal: 'Map', title: 'Mapa', icon: '🗺️' },
   { key: '2', modal: 'Box', title: 'PC / Cajas', icon: '💻' },
   { key: '3', modal: 'Inventory', title: 'Mochila', icon: '🎒' },
-  { key: '4', modal: 'Shop', title: 'Tienda', icon: '🏪' },
   { key: '5', modal: 'Daycare', title: 'Guardería', icon: '🥚' },
   { key: '6', modal: 'Pokedex', title: 'Pokédex', icon: '📖' }
 ] as const;

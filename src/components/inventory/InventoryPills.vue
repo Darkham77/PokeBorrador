@@ -95,13 +95,7 @@ onMounted(async () => {
       :description="`Saldo: ₱${(money || 0).toLocaleString()}. Moneda principal obtenida en combates y venta de objetos.`"
       position="bottom"
     >
-      <div
-        id="inventory-pills-div-1"
-        class="hud-pill money-pill clickable-pill"
-        role="button"
-        tabindex="0"
-        @click.stop="modalStore.open('Shop', { initialCategory: 'todos' })"
-      >
+      <div id="inventory-pills-div-1" class="hud-pill money-pill">
         <span class="currency-icon-money">₱</span>
         <span id="hud-money" ref="moneyRef" class="pill-value">{{ formatCurrency(money) }}</span>
       </div>

@@ -40,7 +40,6 @@ const {
       :active="
         uiStore.openHudGroup === 'MARKET' ||
         modalStore.isOpen('GlobalMarket') ||
-        modalStore.isOpen('Shop') ||
         modalStore.isOpen('BCShop') ||
         modalStore.isOpen('WarShop') ||
         modalStore.isOpen('ReputationShop') ||
@@ -76,18 +75,6 @@ const {
           <span v-if="gtsStore.unclaimedGtsCount > 0" class="hud-notification-badge">
             {{ gtsStore.unclaimedGtsCount }}
           </span>
-        </button>
-        <button
-          id="nav-market-local-btn"
-          class="hud-nav-btn"
-          :class="{ active: modalStore.isOpen('Shop') }"
-          @click.stop="
-            handleTabChange('market');
-            uiStore.openHudGroup = null;
-          "
-        >
-          <PVIcon name="bag" :size="16" />
-          <span class="nav-item-label">LOCAL</span>
         </button>
         <button
           id="nav-market-bc-btn"

@@ -150,10 +150,6 @@ const deletePlan = (id: string): void => {
 const openMarket = (): void => {
   modalStore.open('GlobalMarket');
 };
-
-const openShop = (): void => {
-  modalStore.open('Shop');
-};
 </script>
 
 <template>
@@ -313,10 +309,6 @@ const openShop = (): void => {
       <button id="planner-search-market-btn" type="button" class="act-btn" @click="openMarket">
         <PVIcon name="shop" :size="16" />
         <span>Buscar en Mercado</span>
-      </button>
-      <button id="planner-buy-item-btn" type="button" class="act-btn" @click="openShop">
-        <PVIcon name="bag" :size="16" />
-        <span>Ir a Tienda</span>
       </button>
     </div>
   </div>

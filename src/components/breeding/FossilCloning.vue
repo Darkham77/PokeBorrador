@@ -15,6 +15,10 @@ import { useGameStore } from '@/stores/game';
 const breedingStore = useBreedingStore();
 const gameStore = useGameStore();
 
+withDefaults(defineProps<{ readOnly?: boolean }>(), {
+  readOnly: false
+});
+
 interface FossilDef {
   id: ItemId;
   pokemonId: PokemonSpeciesId;
@@ -310,7 +314,7 @@ watch(extraSacrifices, () => {
         </div>
 
         <!-- Action Button -->
-        <div class="action-wrapper">
+        <div v-if="!readOnly" class="action-wrapper">
           <div v-if="showFailureTooltip" class="failure-tooltip font-pixel">
             <PVIcon name="warning" :size="16" /> ¡EXTRACCIÓN FALLIDA! Recursos consumidos.
           </div>

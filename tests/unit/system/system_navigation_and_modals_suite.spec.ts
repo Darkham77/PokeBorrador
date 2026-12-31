@@ -271,9 +271,12 @@ describe('System Navigation & Modals Suite', () => {
         uiStore.openHudGroup = 'MARKET';
         await wrapper.vm.$nextTick();
 
-        const marketSubmenuBtn = wrapper.findAll('button').find((b) => b.text().includes('LOCAL'));
-        await marketSubmenuBtn!.trigger('click');
-        expect(spy).toHaveBeenCalledWith('Shop');
+        const localShopBtn = wrapper.findAll('button').find((b) => b.text().includes('LOCAL'));
+        expect(localShopBtn).toBeUndefined();
+
+        const globalMarketBtn = wrapper.findAll('button').find((b) => b.text().includes('GLOBAL'));
+        await globalMarketBtn!.trigger('click');
+        expect(spy).toHaveBeenCalledWith('GlobalMarket');
       });
     });
 

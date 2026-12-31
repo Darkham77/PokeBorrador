@@ -19,6 +19,10 @@ import { usePlayerClassStore } from '@/stores/player/playerClass';
 
 const TIMER_POLL_INTERVAL_SEC = 1;
 
+withDefaults(defineProps<{ readOnly?: boolean }>(), {
+  readOnly: false
+});
+
 const breedingStore = useBreedingStore();
 const classStore = usePlayerClassStore();
 
@@ -258,7 +262,7 @@ const formattedEstimatedCost = computed(() => formatCurrency(estimatedCost.value
       </div>
       <div ref="heartRef" class="heart-fx emoji">❤️</div>
 
-      <DaycareBerryAccelerator v-if="isActivelyBreeding" />
+      <DaycareBerryAccelerator v-if="isActivelyBreeding && !readOnly" />
     </div>
 
     <div v-if="forecast" class="forecast-card">

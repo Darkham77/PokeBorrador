@@ -97,7 +97,8 @@ const navigateToMap = async (loc: MapLocation | MapRouteId): Promise<void> => {
       uiStore.activeTab = 'gyms';
       return;
     case 'open_league_hub':
-      modalStore.open('IndigoPlateau');
+      uiStore.activeTab = 'gyms';
+      uiStore.notify('Acercate a Meseta Añil en el mapa 2D para desafiar la Liga.', '🏆');
       return;
     case 'navigate':
       mapStore.navigate(decision.routeId);

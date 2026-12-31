@@ -746,7 +746,7 @@ export function useCroquisProductionAdapter(): CroquisProductionAdapter {
     const lowerId = event.buildingId.toLowerCase();
     const lowerLabel = event.label.toLowerCase();
     if (lowerId.includes('daycare') || lowerLabel.includes('guard')) {
-      modalStore.open('Daycare');
+      modalStore.open('Daycare', { readOnly: false });
       return;
     }
     const progress = gameStore.state.kantoProgress ?? EMPTY_KANTO_PROGRESS;

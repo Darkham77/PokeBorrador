@@ -24,9 +24,12 @@ const GSAP_HOVER_BRIGHTNESS_BOOST_PERCENT = 1.15;
 
 interface Props {
   pokemon: Pokemon;
+  readOnly?: boolean;
 }
 
-const props = defineProps<Props>();
+const props = withDefaults(defineProps<Props>(), {
+  readOnly: false
+});
 
 const emit = defineEmits<(e: 'withdraw') => void>();
 
@@ -109,6 +112,7 @@ const findPokemonLocation = (
 };
 
 const handleItemClick = (): void => {
+  if (props.readOnly) return;
   const p = props.pokemon;
   const loc = findPokemonLocation(p);
   if (!loc) {
@@ -256,6 +260,7 @@ const heldItemSprite = computed(() => {
     </div>
 
     <button
+      v-if="!readOnly"
       id="daycare-slot-filled-btn-retirar"
       class="withdraw-btn-retro"
       @click.stop="emit('withdraw')"

@@ -5,6 +5,7 @@ import { computed, type ComputedRef, type WritableComputedRef } from 'vue';
 import { useUnifiedRewards } from '@/composables/rewards/useUnifiedRewards';
 import { getItemById, isItemId } from '@/data/inventory/items';
 import { useBreedingStore } from '@/stores/breeding';
+import { computeCarriedEggStats } from '@/stores/breeding/breedingStoreHelpers';
 import { useGameStore } from '@/stores/game';
 import { useGTSStore } from '@/stores/gts';
 import { useGymsStore } from '@/stores/gyms';
@@ -18,7 +19,6 @@ import { categorizeHomeRewards, formatHomeTooltip } from './homeTooltipFormatter
 const TAB_MODAL_MAP: Readonly<Record<DisplayText, string>> = {
   // open-record: Navigation tab to modal name mapping
   bag: 'Inventory',
-  market: 'Shop',
   'online-market': 'GlobalMarket',
   'trainer-shop': 'BCShop',
   'reputation-shop': 'ReputationShop',
@@ -98,10 +98,10 @@ export function useNavigationState(): UseNavigationStateReturn {
     totalHomeNotifications: baseHomeNotifications
   } = useUnifiedRewards();
 
-  const readyEggsCount = computed(() => {
-    return (gameStore.state.eggs || []).filter((egg) => egg.ready === true || egg.steps <= 0)
-      .length;
-  });
+  const carriedEggStats = computed(() =>
+    computeCarriedEggStats(gameStore.state.eggs || [], breedingStore.warehouseEggs?.length || 0)
+  );
+  const readyEggsCount = computed(() => carriedEggStats.value.readyEggsCount);
 
   const totalHomeNotifications = computed(() => {
     return baseHomeNotifications.value + readyEggsCount.value + gymsStore.availableRematchesCount;
@@ -242,19 +242,7 @@ export function useNavigationState(): UseNavigationStateReturn {
     return `Medallas obtenidas (${defeated.length}/8):\n${earnedList.map((item) => `• ${item}`).join('\n')}${rematchNote}\n\nDesbloquean nuevas zonas y Pokémon.\n\nHaz clic para ver los Gimnasios.`;
   });
 
-  const warehouseEggsCount = computed(() => breedingStore.warehouseEggs?.length || 0);
-  const walkingEggsCount = computed(() => (gameStore.state.eggs || []).length);
-  const freeEggSlots = computed(() => Math.max(0, 6 - walkingEggsCount.value));
-
-  const crianzaBadgeValue = computed(() => {
-    const ready = readyEggsCount.value;
-    if (ready > 0) return ready;
-
-    if (freeEggSlots.value > 0 && warehouseEggsCount.value > 0) {
-      return Math.min(freeEggSlots.value, warehouseEggsCount.value);
-    }
-    return 0;
-  });
+  const crianzaBadgeValue = computed(() => carriedEggStats.value.crianzaBadgeValue);
 
   const eggsBreakdown = computed(() => {
     const incubating = gameStore.state.eggs || [];

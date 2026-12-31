@@ -33,6 +33,7 @@ import {
   CLASS_BONUS_MIN_LEVEL,
   CRIADOR_PRESERVE_ITEM_CHANCE,
   EGG_SCANNER_MIN_CLASS_LEVEL,
+  MAX_CARRIED_EGGS,
   MAX_POKEMON_VIGOR
 } from '@/logic/constants/gameplay.ts';
 import { getMaxVigor, getVigor } from '@/logic/pokemon/pokemonVigorHelper.ts';
@@ -422,4 +423,44 @@ function createDefaultClassData(): PlayerClassState {
     criminality: 0,
     blackMarketDaily: { date: '', items: [], purchased: [] }
   };
+}
+
+export interface CarriedEggItem {
+  readonly ready?: boolean;
+  readonly steps: number;
+  readonly isNpc?: boolean;
+}
+
+export interface CarriedEggStats {
+  readonly readyEggsCount: number;
+  readonly regularEggsCount: number;
+  readonly freeEggSlots: number;
+  readonly crianzaBadgeValue: number;
+}
+
+/**
+ * Computes carried-egg readiness, free incubator slots, and the combined Daycare badge count.
+ */
+export function computeCarriedEggStats(
+  eggs: readonly CarriedEggItem[],
+  warehouseCount: number
+): CarriedEggStats {
+  let readyEggsCount = 0;
+  let regularEggsCount = 0;
+  for (const egg of eggs) {
+    if (!egg.isNpc) {
+      regularEggsCount++;
+    }
+    if (egg.ready === true || egg.steps <= 0) {
+      readyEggsCount++;
+    }
+  }
+  const freeEggSlots = Math.max(0, MAX_CARRIED_EGGS - regularEggsCount);
+  const crianzaBadgeValue =
+    readyEggsCount > 0
+      ? readyEggsCount
+      : freeEggSlots > 0 && warehouseCount > 0
+        ? Math.min(freeEggSlots, warehouseCount)
+        : 0;
+  return { readyEggsCount, regularEggsCount, freeEggSlots, crianzaBadgeValue };
 }

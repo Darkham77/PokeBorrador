@@ -8,7 +8,6 @@ import type { KeybindActionId } from '@/types/ui/hudLayout';
 
 const ACTION_TO_MODAL: Partial<Record<KeybindActionId, string>> = {
   bag: 'Inventory',
-  shop: 'Shop',
   daycare: 'Daycare',
   team: 'TeamManagement'
 };

@@ -8,14 +8,6 @@ Single source of truth for active focus and parked items across AI sessions. Rul
 
 ## Next
 
-<!-- Prioritized queue ready to pull into Active once it is empty. -->
-
-- **Enforce 2D Map Physical Presence for Gyms, League, Shop & Daycare (Menu = Read-Only Tracker)**:
-  - **Gyms (`GymsView.vue`, `GymCard.vue`, `KantoMmoHudOverlay.vue`)**: Keep `🏆 Gimnasios` in the menu strictly as a read-only progress and cooldown tracker (earned badges, `F/N/D` difficulties, daily rematch cooldowns, and city location), disabling remote `DESAFIAR LÍDER` / `REVANCHA DIARIA` actions unless the player is physically at that city's gym on the 2D map (`GymDetailModal.vue` via `useCroquisProductionAdapter.ts`).
-  - **Pokémon League (`IndigoPlateauModal.vue`, `useLeagueStore`, `KantoMmoHudOverlay.vue`, `HomeGymsProgress.vue`)**: Keep `👑 Liga Pokémon` in the menu as a read-only status, Hall of Fame, and weekly rematch cooldown hub; require physical presence at `indigo_plateau` on the 2D map to start a League run (`startLeagueRun` / `Desafiar Liga` / `Defender Título` / `Iniciar Draft`).
-  - **Shop (`ShopModal`, `KantoMmoHudOverlay.vue`)**: Remove the classic `Tienda` (`Shop`) shortcut (and its menu keybind if applicable) from the main menu so players can only open the classic Poké Mart when entering a `pokemart`/`shop` building in a city on the 2D map. Also audit which special shops in `SHOPS_GROUP_IDS` (`GlobalMarket`, `BCShop`, `WarShop`, `ReputationShop`, `BlackMarket`) should stay in the menu vs. become map-gated.
-  - **Daycare (`DaycareModal`, `KantoMmoHudOverlay.vue`, `useCroquisProductionAdapter.ts`)**: Keep depositing, withdrawing, and picking up eggs strictly physical at the Daycare building on the 2D map, while converting the `🐾 Pokémon` → `Guardería` menu entry into a read-only monitor showing deposited Pokémon, compatibility/step or time progress, and `"Egg ready for pickup"` status.
-  - **Daycare Egg-Ready Notification Audit**: Verify whether a player notification (toast / notification history / HUD indicator) currently fires when an egg becomes ready in Daycare, and implement/fix it if missing so players are alerted without walking to Daycare blindly.
 - **Get PvP working**: Restore/complete end-to-end PvP battle flow and ranked/matchmaking integration (see [docs/backlog_pendientes_pvp_ligas_torneos.md](./docs/backlog_pendientes_pvp_ligas_torneos.md)).
 - **Party system**: Design and implement a player party / co-op group system.
 - **Online multiplayer players visible on the 2D map**: Design and implement real-time/presence rendering of online players on [KantoAdventureView.vue](./src/views/adventure/KantoAdventureView.vue) / [AdventureWorldCanvas.vue](./src/components/adventure/AdventureWorldCanvas.vue) (node/tile coordinates, active player skin & companion, GSAP interpolation, nameplates/interaction menu, and low-power/visibility caps).

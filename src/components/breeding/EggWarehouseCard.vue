@@ -21,9 +21,12 @@ interface Props {
   egg: DaycareEgg;
   isCriador: boolean;
   isLevelAdequate: boolean;
+  readOnly?: boolean;
 }
 
-const props = defineProps<Props>();
+const props = withDefaults(defineProps<Props>(), {
+  readOnly: false
+});
 const emit = defineEmits<{
   (e: 'claim', egg: DaycareEgg): void;
   (e: 'delete', egg: DaycareEgg): void;
@@ -164,14 +167,16 @@ const handleTrashMouseLeave = (e: MouseEvent): void => {
   <div
     :id="'egg-card-' + egg.id"
     role="button"
-    tabindex="0"
+    :tabindex="readOnly ? -1 : 0"
+    :aria-disabled="readOnly || undefined"
     class="egg-card"
-    @click.stop="emit('claim', egg)"
+    @click.stop="!readOnly && emit('claim', egg)"
     @mouseenter="handleCardMouseEnter"
     @mouseleave="handleCardMouseLeave"
   >
     <!-- Trash button to discard egg (available to all players to prevent 30/30 warehouse soft-locks) -->
     <button
+      v-if="!readOnly"
       :id="'egg-warehouse-card-btn-tirar-' + egg.id"
       type="button"
       class="egg-trash-btn"
@@ -223,6 +228,7 @@ const handleTrashMouseLeave = (e: MouseEvent): void => {
     </div>
 
     <div
+      v-if="!readOnly"
       class="egg-hover-action"
       :class="{ 'two-lines': isCriador && isLevelAdequate && !egg.inherited_ivs?._scanned }"
     >

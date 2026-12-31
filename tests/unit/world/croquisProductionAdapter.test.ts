@@ -121,7 +121,7 @@ describe('useCroquisProductionAdapter - building modals & whiteout safety', () =
       label: 'Guardería',
       actionKind: 'daycare'
     });
-    expect(openSpy).toHaveBeenCalledWith('Daycare');
+    expect(openSpy).toHaveBeenCalledWith('Daycare', { readOnly: false });
 
     adapter.onBuildingInteract({
       poiId: 'indigo_plateau',

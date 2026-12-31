@@ -79,11 +79,14 @@ import {
   ZONE_CODE_SAFE,
   ZONE_CODE_UNASSIGNED
 } from '@/logic/adventure/zoneGrid';
+import { EGG_WAREHOUSE_MAX_CAPACITY } from '@/logic/constants/gameplay';
 import { CANVAS_TILE_SIZE } from '@/logic/constants/worldMap';
 import type { ChunkedMapViewportEngine } from '@/logic/map/canvasChunkedViewport';
 import { computePlayerBeaconScale } from '@/logic/map/canvasLodTileRasterizer';
 import { ASSET_TYPES, getAssetUrl } from '@/logic/services/assetService';
+import { getServerTime } from '@/logic/utils/timeUtils';
 import type { ActiveRoamingBirdOption } from '@/logic/war/roamingBirdEngine';
+import { useBreedingStore } from '@/stores/breeding';
 import type { DayPhase } from '@/types/system/time';
 import type { AdventurePlayerAdapter } from '@/types/world/adventurePlayerAdapter';
 import {
@@ -170,6 +173,8 @@ const IN_CAVE_HUNT_STEP_DURATION_SEC = 0.42;
 const IN_CAVE_PULSE_MIN_OPACITY = 0.58;
 const FISHING_CAST_WAIT_SEC = 2.4;
 const FISHING_BITE_FLASH_SEC = 0.65;
+const EGG_CHECK_MIN_DELAY_SEC = 0.05;
+const MS_PER_SEC = 1000;
 const IN_CAVE_FACING_CYCLE: readonly SpriteFacingDirection[] = ['down', 'left', 'up', 'right'];
 
 const props = defineProps<{
@@ -208,6 +213,32 @@ const emit = defineEmits<{
   (e: 'dock-pointer-down', event: PointerEvent): void;
   (e: 'dock-reset-position'): void;
 }>();
+
+const breedingStore = useBreedingStore();
+let backgroundEggTween: gsap.core.Tween | null = null;
+
+function clearBackgroundEggTimer(): void {
+  if (backgroundEggTween) {
+    backgroundEggTween.kill();
+    backgroundEggTween = null;
+  }
+}
+
+function scheduleBackgroundEggCheck(): void {
+  clearBackgroundEggTimer();
+  if (!props.productionMode) return;
+  if (!breedingStore.isBreeding || breedingStore.nextEggTime === null) return;
+  if (breedingStore.warehouseEggs.length >= EGG_WAREHOUSE_MAX_CAPACITY) return;
+
+  const delaySec = Math.max(
+    EGG_CHECK_MIN_DELAY_SEC,
+    (breedingStore.nextEggTime - getServerTime()) / MS_PER_SEC
+  );
+  backgroundEggTween = gsap.delayedCall(delaySec, () => {
+    backgroundEggTween = null;
+    void breedingStore.checkAndGenerateEgg();
+  });
+}
 
 const measuredLocationDockTopPx = ref<number | null>(null);
 
@@ -2173,11 +2204,27 @@ watch(
   { immediate: true }
 );
 
+watch(
+  [
+    () => props.productionMode,
+    () => breedingStore.isBreeding,
+    () => breedingStore.nextEggTime,
+    () => breedingStore.warehouseEggs.length
+  ],
+  () => {
+    scheduleBackgroundEggCheck();
+  },
+  { immediate: true }
+);
+
 onMounted(() => {
   void preloadPlayerSkinSprites(activeSkin.value);
   updateDayNightCycle();
   scheduleDayNightTick();
   props.worldRuntime?.ensureInitialized?.();
+  if (props.productionMode && !breedingStore.isLoaded) {
+    void breedingStore.loadDaycare();
+  }
 });
 
 onActivated(() => {
@@ -2196,6 +2243,7 @@ onUnmounted(() => {
   isViewActive.value = false;
   cachedWorldGraph = null;
   clearFishingTimers();
+  clearBackgroundEggTimer();
   abortActiveTravel();
   dayNightTimer?.kill();
   dayNightTimer = null;

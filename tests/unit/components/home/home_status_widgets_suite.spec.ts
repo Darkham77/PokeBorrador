@@ -260,18 +260,33 @@ describe('Home Status & Activity Widgets Suite', () => {
       expect(slots[2]!.classes()).not.toContain('is-conquered');
     });
 
-    it('opens Gyms modal when clicking anywhere on the widget', async () => {
+    it('opens read-only Revanchas tracker without opening IndigoPlateau', async () => {
       const uiStore = useUIStore();
+      const modalStore = useModalStore();
+      const openSpy = vi.spyOn(modalStore, 'open');
+      const dispatched: string[] = [];
+      const listener = (e: Event) => {
+        dispatched.push((e as CustomEvent<string>).detail);
+      };
+      globalThis.addEventListener('kanto-mmo-open-tab', listener);
+
       const wrapper = mount(HomeGymsProgress, {
         global: { plugins: [pinia] }
       });
 
       expect(wrapper.find('#home-gyms-open-btn').exists()).toBe(false);
 
+      await wrapper.get('#open-league-hub-btn').trigger('click');
+      expect(openSpy).not.toHaveBeenCalledWith('IndigoPlateau');
+
+      uiStore.setUseLegacyHud(true);
       const medalSlot = wrapper.find('.medal-slot');
       expect(medalSlot.exists()).toBe(true);
       await medalSlot.trigger('click');
       expect(uiStore.activeTab).toBe('gyms');
+      expect(dispatched.length).toBeGreaterThanOrEqual(1);
+
+      globalThis.removeEventListener('kanto-mmo-open-tab', listener);
     });
   });
 

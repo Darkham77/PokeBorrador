@@ -7,7 +7,6 @@ import { GYMS, type GymId } from '@/data/world/gyms';
 import { getAssetUrl, ASSET_TYPES } from '@/logic/services/assetService';
 import { useGameStore } from '@/stores/game';
 import { useGymsStore } from '@/stores/gyms';
-import { useModalStore } from '@/stores/modals';
 import { useUIStore } from '@/stores/ui';
 import type { BattleDifficulty } from '@/types/battle/battle';
 
@@ -16,10 +15,13 @@ import HomeWidgetMinimizeBtn from './HomeWidgetMinimizeBtn.vue';
 const gameStore = useGameStore();
 const uiStore = useUIStore();
 const gymsStore = useGymsStore();
-const modalStore = useModalStore();
 
-const openLeagueHub = (): void => {
-  modalStore.open('IndigoPlateau');
+const openGyms = (): void => {
+  if (!uiStore.useLegacyHud) {
+    globalThis.dispatchEvent(new CustomEvent('kanto-mmo-open-tab', { detail: 'gyms' }));
+    return;
+  }
+  uiStore.activeTab = 'gyms';
 };
 
 const defeatedGyms = computed<readonly GymId[]>(() => gameStore.state.defeatedGyms || []);
@@ -66,10 +68,6 @@ const getGymTooltipDesc = (gym: (typeof GYMS)[number]): string => {
 
   return `${gym.leader} (${gym.city}) · ${status} | ${easy} · ${norm} · ${hard}${rematchStatus}`;
 };
-
-const openGyms = (): void => {
-  uiStore.activeTab = 'gyms';
-};
 </script>
 
 <template>
@@ -90,7 +88,7 @@ const openGyms = (): void => {
           id="open-league-hub-btn"
           type="button"
           class="league-hub-open-btn"
-          @click.stop="openLeagueHub"
+          @click.stop="openGyms"
         >
           <PVIcon name="hall" :size="16" />
           <span>LIGA</span>

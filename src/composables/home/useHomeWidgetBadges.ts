@@ -3,6 +3,7 @@ import { computed, ref, type ComputedRef } from 'vue';
 import { type HomeWidgetId } from '@/composables/home/useHomeWidgetsCollapse';
 import { useUnifiedRewards } from '@/composables/rewards/useUnifiedRewards';
 import { useBuffsStore } from '@/stores/battle/buffs';
+import { computeCarriedEggStats } from '@/stores/breeding/breedingStoreHelpers';
 import { useEventStore } from '@/stores/events';
 import { useGameStore } from '@/stores/game';
 import { useGTSStore } from '@/stores/gts';
@@ -67,10 +68,9 @@ export function useHomeWidgetBadges(): {
   });
 
   // 3. Daycare & Walking (number of eggs ready to hatch)
-  const readyEggsCount = computed<number>(() => {
-    const eggs = gameStore.state.eggs || [];
-    return eggs.filter((egg) => egg.ready === true || egg.steps <= 0).length;
-  });
+  const readyEggsCount = computed<number>(
+    () => computeCarriedEggStats(gameStore.state.eggs || [], 0).readyEggsCount
+  );
 
   const breedingBadge = computed<WidgetBadgeValue>(() => {
     return readyEggsCount.value > 0 ? readyEggsCount.value : undefined;

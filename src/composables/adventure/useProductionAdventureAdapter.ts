@@ -211,7 +211,7 @@ export function useProductionAdventureAdapter(): AdventurePlayerPort {
         uiStore.activeTab = 'gyms';
         break;
       case 'daycare':
-        modalStore.open('Daycare');
+        modalStore.open('Daycare', { readOnly: false });
         break;
       case 'league':
         modalStore.open('IndigoPlateau');

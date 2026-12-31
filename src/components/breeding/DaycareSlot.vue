@@ -15,11 +15,13 @@ interface Props {
   slotId: string;
   pokemon?: Pokemon | null;
   item?: string | null;
+  readOnly?: boolean;
 }
 
 const props = withDefaults(defineProps<Props>(), {
   pokemon: null,
-  item: null
+  item: null,
+  readOnly: false
 });
 
 const emit = defineEmits<{
@@ -143,10 +145,11 @@ onUnmounted(() => {
     id="daycare-slot-div-slotref"
     ref="slotRef"
     role="button"
-    tabindex="0"
+    :tabindex="props.readOnly ? -1 : 0"
+    :aria-disabled="props.readOnly || undefined"
     class="daycare-slot-legacy"
     :class="{ empty: !pokemon }"
-    @click.stop="!pokemon ? emit('deposit') : null"
+    @click.stop="!pokemon && !props.readOnly ? emit('deposit') : null"
     @mouseenter="handleSlotMouseEnter"
     @mouseleave="handleSlotMouseLeave"
   >
@@ -154,12 +157,20 @@ onUnmounted(() => {
 
     <!-- Empty State -->
     <div v-if="!pokemon" class="slot-empty">
-      <div class="plus-icon">+</div>
-      <div class="hint"><PVIcon name="bolt" :size="16" /> DEPOSITAR POKÉMON</div>
+      <div v-if="!props.readOnly" class="plus-icon">+</div>
+      <div class="hint">
+        <PVIcon name="bolt" :size="16" />
+        {{ props.readOnly ? 'RANURA VACÍA' : 'DEPOSITAR POKÉMON' }}
+      </div>
     </div>
 
     <!-- Occupied State -->
-    <DaycareSlotFilled v-else :pokemon="pokemon" @withdraw="emit('withdraw')" />
+    <DaycareSlotFilled
+      v-else
+      :pokemon="pokemon"
+      :read-only="props.readOnly"
+      @withdraw="emit('withdraw')"
+    />
   </div>
 </template>
 

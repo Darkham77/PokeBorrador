@@ -16,10 +16,12 @@ import type { Pokemon } from '@/types/pokemon/pokemon';
 
 interface Props {
   show?: boolean;
+  readOnly?: boolean;
 }
 
-withDefaults(defineProps<Props>(), {
-  show: false
+const props = withDefaults(defineProps<Props>(), {
+  show: false,
+  readOnly: true
 });
 
 const emit = defineEmits<(e: 'close') => void>();
@@ -33,6 +35,7 @@ const showHelpPanel = ref(false);
 const showPlannerPanel = ref(false);
 
 const openPicker = (slotIdx: number): void => {
+  if (props.readOnly) return;
   modalStore.open('PokemonSelection', {
     title: `SELECCIONAR POKÉMON SLOT ${slotIdx + 1}`,
     isDaycareContext: true,
@@ -48,6 +51,7 @@ const openPicker = (slotIdx: number): void => {
 };
 
 const withdraw = (slotIdx: number): void => {
+  if (props.readOnly) return;
   const pokemon = breedingStore.slots[slotIdx]?.pokemon;
   if (!pokemon) return;
 
@@ -85,6 +89,14 @@ onMounted(() => {
     @close="emit('close')"
   >
     <div class="daycare-modal-container custom-scrollbar-vicio">
+      <div v-if="props.readOnly" id="daycare-readonly-banner" class="daycare-header-hint">
+        <PVIcon name="info" :size="16" class="hint-icon" />
+        <p>
+          Modo monitoreo — Acercate a la Guardería en Ruta 5 para depositar, retirar o recoger
+          huevos. Podés eclosionar acá los huevos que ya llevás encima.
+        </p>
+      </div>
+
       <div class="daycare-header-hint">
         <PVIcon name="psychic" :size="16" class="hint-icon" />
         <p>
@@ -153,18 +165,20 @@ onMounted(() => {
             slot-id="a"
             class="daycare-slot-a"
             :pokemon="breedingStore.slots[0]?.pokemon"
+            :read-only="props.readOnly"
             @deposit="openPicker(0)"
             @withdraw="withdraw(0)"
           />
 
           <div class="compat-summary-wrapper">
-            <BreedingSummary />
+            <BreedingSummary :read-only="props.readOnly" />
           </div>
 
           <DaycareSlot
             slot-id="b"
             class="daycare-slot-b"
             :pokemon="breedingStore.slots[1]?.pokemon"
+            :read-only="props.readOnly"
             @deposit="openPicker(1)"
             @withdraw="withdraw(1)"
           />
@@ -182,14 +196,14 @@ onMounted(() => {
 
       <!-- Lower section: Almacén (Egg Warehouse) -->
       <div class="warehouse-section">
-        <EggWarehouse />
+        <EggWarehouse :read-only="props.readOnly" />
       </div>
 
       <div class="divider-line" />
 
       <!-- Fossil Cloning Section (Archaeology Warehouse) -->
       <div class="fossil-cloning-section">
-        <FossilCloning />
+        <FossilCloning :read-only="props.readOnly" />
       </div>
     </div>
   </BaseModal>

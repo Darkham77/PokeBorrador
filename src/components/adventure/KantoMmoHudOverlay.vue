@@ -41,11 +41,13 @@ import {
 } from '@/logic/weather/weatherRegistry';
 import { getWeatherModifiersDescription } from '@/logic/weather/weatherUtils';
 import { useBreedingStore } from '@/stores/breeding';
+import { computeCarriedEggStats } from '@/stores/breeding/breedingStoreHelpers';
 import { useEventStore } from '@/stores/events';
 import { useGameStore } from '@/stores/game';
 import { useGTSStore } from '@/stores/gts';
 import { useGymsStore } from '@/stores/gyms';
 import { useHudLayoutStore } from '@/stores/hudLayout';
+import { useLeagueStore } from '@/stores/league';
 import { useMapStore } from '@/stores/map';
 import { useModalStore } from '@/stores/modals';
 import { useQuestsStore } from '@/stores/quests';
@@ -153,6 +155,7 @@ const eventStore = useEventStore();
 const gameStore = useGameStore();
 const gtsStore = useGTSStore();
 const gymsStore = useGymsStore();
+const leagueStore = useLeagueStore();
 const hudLayout = useHudLayoutStore();
 const mapStore = useMapStore();
 const modalStore = useModalStore();
@@ -231,7 +234,7 @@ function handleExternalToggleMenu(): void {
 }
 
 function handleExternalOpenTab(event: Event): void {
-  const custom = event as CustomEvent<'map' | 'box' | 'pokedex'>;
+  const custom = event as CustomEvent<'map' | MmoHostedViewId>;
   const target = custom.detail;
   if (!target) return;
   isMenuOpen.value = false;
@@ -410,7 +413,6 @@ let hasPrefetchedCommonModals = false;
 function prefetchCommonModalsOnce(): void {
   if (hasPrefetchedCommonModals || import.meta.env.MODE === 'test') return;
   hasPrefetchedCommonModals = true;
-  void import('@/components/modals/ShopModal.vue');
   void import('@/components/modals/InventoryModal.vue');
   void import('@/components/modals/TeamManagementModal.vue');
   void import('@/components/box/BoxView.vue');
@@ -616,18 +618,21 @@ const socialUnreadCount = computed(
 );
 const arenaBattleCount = computed(() => socialStore.notifications?.battles ?? 0);
 const gymRematchesCount = computed(() => gymsStore.availableRematchesCount ?? 0);
-const readyEggsCount = computed(() => {
-  return (gameStore.state.eggs || []).filter((egg) => egg.ready === true || egg.steps <= 0).length;
-});
-const crianzaBadgeValue = computed(() => {
-  if (readyEggsCount.value > 0) return readyEggsCount.value;
-  const freeSlots = Math.max(0, MAX_TEAM_SLOTS - (gameStore.state.eggs || []).length);
-  const warehouseCount = breedingStore.warehouseEggs?.length ?? 0;
-  if (freeSlots > 0 && warehouseCount > 0) {
-    return Math.min(freeSlots, warehouseCount);
-  }
-  return 0;
-});
+const leagueWeeklyRematchCount = computed(() =>
+  leagueStore.isEligibleForLeague && leagueStore.isWeeklyRematchRewardAvailable ? 1 : 0
+);
+const totalRematchesBadge = computed(
+  () => gymRematchesCount.value + leagueWeeklyRematchCount.value
+);
+const warehouseEggsCount = computed(() => breedingStore.warehouseEggs?.length ?? 0);
+const carriedEggStats = computed(() =>
+  computeCarriedEggStats(gameStore.state.eggs || [], warehouseEggsCount.value)
+);
+const hasWarehouseEggsOnly = computed(
+  () => eggSummary.value.count === 0 && warehouseEggsCount.value > 0
+);
+const readyEggsCount = computed(() => carriedEggStats.value.readyEggsCount);
+const crianzaBadgeValue = computed(() => carriedEggStats.value.crianzaBadgeValue);
 const totalHomeNotifications = computed(() => {
   return baseHomeNotifications.value + readyEggsCount.value + gymRematchesCount.value;
 });
@@ -636,7 +641,7 @@ const totalMenuBadge = computed(
     gtsUnclaimedCount.value +
     socialUnreadCount.value +
     arenaBattleCount.value +
-    gymRematchesCount.value +
+    totalRematchesBadge.value +
     crianzaBadgeValue.value +
     baseHomeNotifications.value
 );
@@ -890,14 +895,6 @@ const allMenuItems = computed<readonly MmoMenuItemEntry[]>(() => {
       run: () => openTab('pokedex')
     },
     {
-      id: 'shop',
-      icon: '🛒',
-      label: 'Tienda',
-      section: 'main',
-      hint: hudLayout.keybinds.shop.toUpperCase(),
-      run: () => openModal('Shop')
-    },
-    {
       id: 'market',
       icon: '🌎',
       label: 'Market Global',
@@ -944,17 +941,10 @@ const allMenuItems = computed<readonly MmoMenuItemEntry[]>(() => {
     {
       id: 'gyms',
       icon: '🏆',
-      label: 'Gimnasios',
+      label: 'Revanchas',
       section: 'main',
-      badge: gymRematchesCount.value,
+      badge: totalRematchesBadge.value,
       run: () => openTab('gyms')
-    },
-    {
-      id: 'league',
-      icon: '👑',
-      label: 'Liga Pokémon',
-      section: 'main',
-      run: () => openModal('IndigoPlateau')
     },
     {
       id: 'daycare',
@@ -1000,7 +990,7 @@ const normalizedMenuQuery = computed(() => menuSearchQuery.value.trim().toLowerC
 
 type MmoSubmenuId = 'pokemon' | 'shops';
 const POKEMON_GROUP_IDS = new Set(['team', 'box', 'pokedex', 'daycare']);
-const SHOPS_GROUP_IDS = new Set(['shop', 'market', 'bc-shop', 'war-shop']);
+const SHOPS_GROUP_IDS = new Set(['market', 'bc-shop', 'war-shop']);
 const GROUPED_MENU_IDS = new Set([...POKEMON_GROUP_IDS, ...SHOPS_GROUP_IDS]);
 
 const openSubmenus = ref<Record<MmoSubmenuId, boolean>>({
@@ -1795,23 +1785,34 @@ onUnmounted(() => {
 
       <!-- Independent Draggable Eggs Incubation Pill -->
       <button
-        v-if="eggSummary.count > 0 || hudLayout.isEditMode"
+        v-if="eggSummary.count > 0 || warehouseEggsCount > 0 || hudLayout.isEditMode"
         v-show="hudLayout.isEditMode || hudLayout.widgets.eggs_pill.visible"
         id="btn-mmo-eggs-pill"
         type="button"
         class="mmo-eggs-pill"
-        :class="{ 'is-ready': eggSummary.ready, 'is-editable-widget': hudLayout.isEditMode }"
+        :class="{
+          'is-ready': eggSummary.ready || hasWarehouseEggsOnly,
+          'is-editable-widget': hudLayout.isEditMode
+        }"
         :style="hudLayout.getWidgetStyle('eggs_pill')"
         aria-label="Abrir incubadora de huevos"
         @pointerdown.capture="handleWidgetPointerDown('eggs_pill', $event)"
         @click.stop="!hudLayout.isEditMode && openModal('Daycare')"
       >
         <PVIcon name="egg" :size="16" />
-        <span class="mmo-eggs-count">{{ eggSummary.count }}</span>
-        <span v-if="!eggSummary.ready" class="mmo-eggs-bar">
+        <span class="mmo-eggs-count">{{
+          eggSummary.count > 0 ? eggSummary.count : warehouseEggsCount
+        }}</span>
+        <span v-if="eggSummary.count > 0 && !eggSummary.ready" class="mmo-eggs-bar">
           <span class="mmo-eggs-fill" :style="{ width: `${eggSummary.pct}%` }" />
         </span>
-        <span class="mmo-eggs-pct">{{ eggSummary.ready ? '¡LISTO!' : `${eggSummary.pct}%` }}</span>
+        <span class="mmo-eggs-pct">{{
+          hasWarehouseEggsOnly
+            ? '¡Huevo en Ruta 5!'
+            : eggSummary.ready
+              ? '¡LISTO!'
+              : `${eggSummary.pct}%`
+        }}</span>
       </button>
 
       <!-- Reward / Mission Completed Popup -->

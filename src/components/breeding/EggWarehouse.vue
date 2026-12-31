@@ -23,6 +23,10 @@ import type { DaycareEgg } from '@/types/breeding/breeding';
 
 import EggWarehouseCard from './EggWarehouseCard.vue';
 
+const props = withDefaults(defineProps<{ readOnly?: boolean }>(), {
+  readOnly: false
+});
+
 const breedingStore = useBreedingStore();
 const uiStore = useUIStore();
 const gameStore = useGameStore();
@@ -96,6 +100,7 @@ onUnmounted(() => {
 });
 
 const handleClaim = (egg: DaycareEgg): void => {
+  if (props.readOnly) return;
   // Early slot guard — show toast immediately without opening any dialog
   const regularEggs = (gameStore.state.eggs || []).filter((e) => !e.isNpc);
   if (regularEggs.length >= MAX_CARRIED_EGGS) {
@@ -146,6 +151,7 @@ const handleClaim = (egg: DaycareEgg): void => {
 };
 
 const handleDeleteEgg = (egg: DaycareEgg): void => {
+  if (props.readOnly) return;
   const isScanned = !!egg.inherited_ivs?._scanned;
   const displayName = isScanned ? `huevo de ${getPokemonName(egg.species)}` : 'Huevo Pokémon';
   uiStore.openConfirm({
@@ -195,6 +201,7 @@ const handleDeleteEgg = (egg: DaycareEgg): void => {
         :egg="egg"
         :is-criador="isCriador"
         :is-level-adequate="isLevelAdequate"
+        :read-only="props.readOnly"
         @claim="handleClaim"
         @delete="handleDeleteEgg"
       />

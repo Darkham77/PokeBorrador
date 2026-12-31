@@ -51,7 +51,7 @@ const HOSTED_VIEW_META: Readonly<Record<MmoHostedViewId, HostedViewMeta>> = {
   home: { title: 'Inicio', emoji: '🏠', maxWidth: '1080px' },
   box: { title: 'Caja PC', emoji: '💻', maxWidth: '1120px' },
   pokedex: { title: 'Pokédex', emoji: '📖', maxWidth: '1080px' },
-  gyms: { title: 'Gimnasios de Kanto', emoji: '🏆', maxWidth: '1080px' }
+  gyms: { title: 'Revanchas — Kanto', emoji: '🏆', maxWidth: '1080px' }
 };
 
 const props = defineProps<{
@@ -80,7 +80,7 @@ const meta = computed<HostedViewMeta | null>(() =>
       <HomeView v-if="props.viewId === 'home'" />
       <BoxView v-else-if="props.viewId === 'box'" />
       <PokedexView v-else-if="props.viewId === 'pokedex'" />
-      <GymsView v-else-if="props.viewId === 'gyms'" />
+      <GymsView v-else-if="props.viewId === 'gyms'" :read-only="true" />
     </div>
   </BaseModal>
 </template>

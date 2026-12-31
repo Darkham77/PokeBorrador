@@ -6,13 +6,28 @@ import PVIcon from '@/components/common/PVIcon.vue';
 import PVTooltip from '@/components/common/PVTooltip.vue';
 import GymCard from '@/components/gyms/GymCard.vue';
 import type { GymId, Gym } from '@/data/world/gyms';
+import { getLeagueWeekKey } from '@/logic/league/leagueEngine';
 import { getAssetUrl, ASSET_TYPES } from '@/logic/services/assetService';
 import { useGameStore } from '@/stores/game';
 import { useGymsStore } from '@/stores/gyms';
+import { useLeagueStore } from '@/stores/league';
+import { useModalStore } from '@/stores/modals';
 import type { BattleDifficulty } from '@/types/battle/battle';
+
+const props = withDefaults(defineProps<{ readOnly?: boolean }>(), {
+  readOnly: true
+});
 
 const gymsStore = useGymsStore();
 const gameStore = useGameStore();
+const leagueStore = useLeagueStore();
+const modalStore = useModalStore();
+
+const openHallOfFame = (): void => {
+  modalStore.open('HallOfFame');
+};
+
+const currentLeagueWeek = getLeagueWeekKey();
 
 // Local state for difficulties to keep them reactive per card
 const cardDifficulties = reactive<Partial<Record<GymId, BattleDifficulty>>>({});
@@ -99,6 +114,32 @@ const handleBadgeLeave = (e: MouseEvent): void => {
       </div>
     </div>
 
+    <div class="pv-league-rematch-card">
+      <div class="league-rematch-info">
+        <h2 class="league-rematch-title">
+          <PVIcon name="trophy" :size="16" /> LIGA POKÉMON — MESETA AÑIL
+        </h2>
+        <p class="league-rematch-status">
+          <span v-if="!leagueStore.isEligibleForLeague">
+            Requiere 8 Medallas de Kanto para desafiar al Alto Mando.
+          </span>
+          <span v-else-if="leagueStore.isWeeklyRematchRewardAvailable">
+            🔥 Recompensa semanal disponible ({{ currentLeagueWeek }}) —
+            {{ leagueStore.hasChampionTitle ? 'Defensa del Título / Draft' : 'Desafío Inicial' }}
+            en Meseta Añil (Mapa 2D).
+          </span>
+          <span v-else>
+            ✓ Recompensa semanal cobrada ({{
+              leagueStore.lastRematchRewardWeek ?? currentLeagueWeek
+            }}) · Reset: Lunes 00:00 (GMT-3).
+          </span>
+        </p>
+      </div>
+      <button id="revanchas-hof-btn" type="button" class="league-hof-btn" @click="openHallOfFame">
+        Salón de la Fama
+      </button>
+    </div>
+
     <div class="pv-gyms-grid">
       <GymCard
         v-for="gym in gymsStore.gyms"
@@ -107,6 +148,7 @@ const handleBadgeLeave = (e: MouseEvent): void => {
         :gym="gym"
         :is-defeated="gymsStore.isDifficultyDefeated(gym.id, cardDifficulties[gym.id] || 'easy')"
         :is-locked="gameStore.state.badges < gym.badgesRequired"
+        :read-only="props.readOnly"
       />
     </div>
   </div>
@@ -118,6 +160,53 @@ const handleBadgeLeave = (e: MouseEvent): void => {
 .pv-gyms-view {
   padding: 0 0 40px;
   background: var(--bg-dark);
+}
+
+.pv-league-rematch-card {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: $spacing-md;
+  padding: 16px 20px;
+  border: 1px solid Rgb(255 255 255 / 12%);
+  border-radius: $radius-lg;
+  background: Rgb(255 255 255 / 4%);
+  margin-inline: 30px;
+  margin-block-end: 20px;
+
+  .league-rematch-title {
+    display: flex;
+    align-items: center;
+    gap: $spacing-sm;
+    margin: 0;
+    color: var(--text-light);
+    font-family: $font-family-pokemon;
+    font-size: var(--font-14);
+    margin-block-end: 4px;
+  }
+
+  .league-rematch-status {
+    margin: 0;
+    color: var(--text-muted);
+    font-size: var(--font-13);
+  }
+
+  .league-hof-btn {
+    padding: 8px 16px;
+    border: 1px solid Rgb(255 255 255 / 20%);
+    border-radius: $radius-md;
+    background: Rgb(255 255 255 / 8%);
+    color: var(--text-light);
+    font-family: $font-family-pokemon;
+    font-size: var(--font-12);
+    cursor: pointer;
+
+    &:focus-visible {
+      outline: 2px solid var(--text-light);
+      outline-offset: 2px;
+    }
+  }
 }
 
 .pv-region-selector {

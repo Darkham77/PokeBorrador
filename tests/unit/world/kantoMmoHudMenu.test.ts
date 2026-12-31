@@ -76,14 +76,18 @@ describe('KantoMmoHudOverlay menu & HUD button wiring', () => {
     const modalCases: ReadonlyArray<{ readonly id: string; readonly expectedModal: string }> = [
       { id: '#btn-mmo-menu-team', expectedModal: 'TeamManagement' },
       { id: '#btn-mmo-menu-bag', expectedModal: 'Inventory' },
-      { id: '#btn-mmo-menu-shop', expectedModal: 'Shop' },
       { id: '#btn-mmo-menu-market', expectedModal: 'GlobalMarket' },
-      { id: '#btn-mmo-menu-league', expectedModal: 'IndigoPlateau' },
       { id: '#btn-mmo-menu-daycare', expectedModal: 'Daycare' },
       { id: '#btn-mmo-menu-social', expectedModal: 'SocialCenter' },
       { id: '#btn-mmo-menu-arena', expectedModal: 'Arena' },
       { id: '#btn-mmo-menu-war', expectedModal: 'FactionWar' }
     ];
+
+    await wrapper.get('#btn-kanto-mmo-menu').trigger('click');
+    expect(wrapper.find('#btn-mmo-menu-shop').exists()).toBe(false);
+    expect(wrapper.find('#btn-mmo-menu-league').exists()).toBe(false);
+    expect(wrapper.get('#btn-mmo-menu-gyms').text()).toContain('Revanchas');
+    await wrapper.get('#btn-kanto-mmo-menu').trigger('click');
 
     for (const mc of modalCases) {
       openSpy.mockClear();

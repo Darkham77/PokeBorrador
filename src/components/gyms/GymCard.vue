@@ -28,12 +28,14 @@ interface Props {
   isDefeated?: boolean;
   isLocked?: boolean;
   isReaffirming?: boolean;
+  readOnly?: boolean;
 }
 
 const props = withDefaults(defineProps<Props>(), {
   isDefeated: false,
   isLocked: false,
-  isReaffirming: false
+  isReaffirming: false,
+  readOnly: false
 });
 
 const gymsStore = useGymsStore();
@@ -57,12 +59,12 @@ onMounted(() => {
 });
 
 const handleChallenge = (): void => {
-  if (props.isLocked) return;
+  if (props.readOnly || props.isLocked) return;
   gymsStore.challengeGym(props.gym.id, selectedDifficulty.value);
 };
 
 const handleRematch = (): void => {
-  if (props.isLocked) return;
+  if (props.readOnly || props.isLocked) return;
   gymsStore.challengeRematch(props.gym.id);
 };
 
@@ -232,21 +234,30 @@ const handleBtnLeave = (e: MouseEvent): void => {
           <!-- Revancha Diaria (desbloqueada tras vencer modo Difícil) -->
           <template v-if="isHardDefeated">
             <button
-              v-if="isRematchAvailable"
+              v-if="isRematchAvailable && !readOnly"
               :id="'btn-rematch-' + gym.id"
               class="rematch-challenge-btn"
               @click.stop="handleRematch"
             >
               <PVIcon name="type_fire" :size="16" /> REVANCHA DIARIA (Lv 70-80)
             </button>
+            <div v-else-if="isRematchAvailable && readOnly" class="rematch-completed-tag">
+              <PVIcon name="type_fire" :size="16" /> Revancha Diaria Disponible — Ir al Gimnasio
+            </div>
             <div v-else-if="isRematchDone" class="rematch-completed-tag">
               <span class="emoji">✓</span> Revancha Diaria Completada Hoy
             </div>
           </template>
 
-          <button class="pv-challenge-btn" :style="challengeBtnStyle" @click.stop="handleChallenge">
+          <button
+            v-if="!readOnly"
+            class="pv-challenge-btn"
+            :style="challengeBtnStyle"
+            @click.stop="handleChallenge"
+          >
             <PVIcon name="battle" :size="16" /> {{ isDefeated ? 'REAFIRMAR' : 'DESAFIAR LÍDER' }}
           </button>
+          <div v-else class="rematch-completed-tag">📍 Desafiá en {{ gym.city }}</div>
         </div>
       </div>
     </div>
