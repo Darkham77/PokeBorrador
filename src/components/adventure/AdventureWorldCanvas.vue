@@ -27,6 +27,7 @@ import flagNeutralUrl from '@/assets/ui/flags/flag-neutral.svg';
 import flagPoderUrl from '@/assets/ui/flags/flag-poder.svg';
 import flagUnionUrl from '@/assets/ui/flags/flag-union.svg';
 import PVIcon from '@/components/common/PVIcon.vue';
+import type { MapRouteId } from '@/data/world/map-assets';
 import type { PlayerSkinId } from '@/data/world/playerSkins';
 import {
   FLAG_WORLD_OFFSET_DEFAULT,
@@ -74,6 +75,8 @@ import {
   buildAdventureRenderLayers,
   createOfficialRasterImageLoader
 } from '@/logic/map/canvasViewportBlitter';
+import { getAssetUrl, ASSET_TYPES } from '@/logic/services/assetService';
+import type { ActiveRoamingBirdOption } from '@/logic/war/roamingBirdEngine';
 import type {
   AdventurePlannedRoute,
   AdventureWorldGraph,
@@ -173,7 +176,57 @@ const props = defineProps<{
   readonly lowPower?: boolean;
   readonly worldSource?: AdventureCanvasWorldSource | null;
   readonly viewportEngineFactory?: (onImagesReady: () => void) => ChunkedMapViewportEngine;
+  readonly activeRoamingBird?: ActiveRoamingBirdOption | null;
+  readonly currentRouteId?: MapRouteId | null;
 }>();
+
+const ROAMING_SILHOUETTE_DURATION_SEC = 4.5;
+const ROAMING_SILHOUETTE_START_X_PCT = -20;
+const ROAMING_SILHOUETTE_START_Y_PCT = 15;
+const ROAMING_SILHOUETTE_END_X_PCT = 120;
+const ROAMING_SILHOUETTE_END_Y_PCT = 5;
+const roamingSilhouetteRef = useTemplateRef<HTMLImageElement>('roamingSilhouetteRef');
+let roamingSilhouetteTween: gsap.core.Tween | null = null;
+
+const showRoamingSilhouette = computed(() =>
+  Boolean(
+    !props.occluded &&
+    props.currentRouteId &&
+    props.activeRoamingBird &&
+    props.currentRouteId === props.activeRoamingBird.routeId
+  )
+);
+
+const roamingSilhouetteUrl = computed(() =>
+  props.activeRoamingBird ? getAssetUrl(ASSET_TYPES.POKEMON, props.activeRoamingBird.speciesId) : ''
+);
+
+watch(
+  [showRoamingSilhouette, roamingSilhouetteRef],
+  ([visible, el]) => {
+    roamingSilhouetteTween?.kill();
+    roamingSilhouetteTween = null;
+    if (visible && el) {
+      roamingSilhouetteTween = gsap.fromTo(
+        el,
+        { xPercent: ROAMING_SILHOUETTE_START_X_PCT, yPercent: ROAMING_SILHOUETTE_START_Y_PCT },
+        {
+          xPercent: ROAMING_SILHOUETTE_END_X_PCT,
+          yPercent: ROAMING_SILHOUETTE_END_Y_PCT,
+          duration: ROAMING_SILHOUETTE_DURATION_SEC,
+          repeat: -1,
+          ease: 'sine.inOut'
+        }
+      );
+    }
+  },
+  { immediate: true }
+);
+
+onUnmounted(() => {
+  roamingSilhouetteTween?.kill();
+  roamingSilhouetteTween = null;
+});
 
 function isWorldPointInsideVision(
   px: number,
@@ -1906,6 +1959,17 @@ defineExpose({
     <!-- 60 FPS Chunked 32px/tile GBA World Canvas -->
     <canvas id="canvas-adventure-world" ref="canvasRef" class="adventure-tilemap-canvas" />
 
+    <!-- Roaming Bird Flying Silhouette Overlay -->
+    <img
+      v-if="showRoamingSilhouette && roamingSilhouetteUrl"
+      ref="roamingSilhouetteRef"
+      :src="roamingSilhouetteUrl"
+      width="96"
+      height="96"
+      alt=""
+      class="adventure-roaming-bird-silhouette"
+    />
+
     <!-- Synchronized World-Space Interactive Overlay (Shielded from global GSAP hover transforms) -->
     <div
       v-show="!props.occluded"
@@ -3220,6 +3284,19 @@ $continent-beacon-shadow:
       var(--emerald, $emerald) 100%
     );
   }
+}
+
+.adventure-roaming-bird-silhouette {
+  position: absolute;
+  top: 12%;
+  left: 0;
+  z-index: calc(var(--z-map-floor) - 4);
+  width: 96px;
+  height: 96px;
+  opacity: 0.45;
+  pointer-events: none;
+  filter: Brightness(0);
+  will-change: transform;
 }
 
 .adventure-quest-beacon-glyph {

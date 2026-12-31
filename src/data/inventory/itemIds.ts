@@ -486,7 +486,6 @@ export const ITEM_IDS = [
   'throatspray',
   'thunderstone',
   'ticketarticuno',
-  'ticketcerulean',
   'ticketmewtwo',
   'ticketsafari',
   'ticketshiny',

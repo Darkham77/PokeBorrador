@@ -30,6 +30,7 @@ import {
 } from '@/logic/pokemon/pokemonFieldAbilities';
 import type { DayPhase } from '@/logic/utils/timeUtils';
 import type { WeatherId } from '@/logic/weather/weatherRegistry';
+import { useRoamingBirdStore } from '@/stores/roamingBird';
 import type {
   MapLocation,
   Encounter,
@@ -151,9 +152,13 @@ export function handleRepellentEncounter(
   }
 
   const weather = options.weather || 'clear';
+  const activeBird = useRoamingBirdStore().activeBird;
   const { pool, rates: rawRates } = getEncounterPool(loc, cycle, weather, activeEvents, {
     articunoTicketSecs: state.articunoTicketSecs,
-    mewtwoTicketSecs: state.mewtwoTicketSecs
+    mewtwoTicketSecs: state.mewtwoTicketSecs,
+    activeRoamingBird: activeBird
+      ? { speciesId: activeBird.speciesId, routeId: activeBird.routeId }
+      : undefined
   });
   const rates = rawRates.map((r) => (r === -1 ? VISITOR_WEIGHT_REPLACEMENT_VALUE : r));
   clampLegendaryRates(pool, rates);

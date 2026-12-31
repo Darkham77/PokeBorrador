@@ -55,7 +55,6 @@ export function createInitialGameState(): GameState {
     daycare_missions: [],
     daycare_mission_refreshes: 3,
     safariTicketSecs: 0,
-    ceruleanTicketSecs: 0,
     articunoTicketSecs: 0,
     mewtwoTicketSecs: 0,
     repelSecs: 0,

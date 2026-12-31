@@ -65,7 +65,8 @@ const KEY_ITEM_LABELS: Readonly<Record<KantoKeyItemId, string>> = Object.freeze(
   silph_scope: 'Scope Silph (Escondite Rocket, Casino de Ciudad Azulona)',
   safari_pass: 'Pase Safari (Ciudad Fucsia)',
   secret_key: 'Llave Secreta (Mansión Pokémon, Isla Canela)',
-  card_key: 'Llave Magnética (Silph S.A., Ciudad Azafrán)'
+  card_key: 'Llave Magnética (Silph S.A., Ciudad Azafrán)',
+  ss_aqua_ticket: 'Ticket S.S. Aqua (Laboratorio de Oak, Pueblo Paleta)'
 });
 
 const STORY_FLAG_LABELS: Readonly<Record<KantoStoryFlagId, string>> = Object.freeze({
@@ -73,7 +74,8 @@ const STORY_FLAG_LABELS: Readonly<Record<KantoStoryFlagId, string>> = Object.fre
   saffron_guard_drink: 'darle una bebida al guardia de Ciudad Azafrán',
   pokemon_tower_cleared: 'completar la Torre Pokémon en Pueblo Lavanda',
   silph_co_cleared: 'liberar Silph S.A. en Ciudad Azafrán',
-  league_unlocked: 'desbloquear la Liga Pokémon (8 medallas)'
+  league_unlocked: 'desbloquear la Liga Pokémon (8 medallas)',
+  cerulean_cave_unlocked: 'desbloquear Cueva Celeste'
 });
 
 export type GauntletRunStatus = 'idle' | 'active' | 'victory' | 'defeated' | 'abandoned';
@@ -98,13 +100,17 @@ export interface GauntletAccessResult {
 export function canEnterGauntlet(
   gauntletId: GauntletId,
   progress: KantoProgressState,
-  completedGauntlets: ReadonlySet<GauntletId>
+  completedGauntlets: ReadonlySet<GauntletId>,
+  hasChampionTitle = false
 ): GauntletAccessResult {
   if (completedGauntlets.has(gauntletId)) {
     return { allowed: false, reason: 'Ya completaste esta mazmorra.' };
   }
 
   const def = KANTO_GAUNTLETS[gauntletId];
+  if (def.requirements.requiredChampionTitle && !hasChampionTitle) {
+    return { allowed: false, reason: 'Requiere el título de Campeón de Kanto.' };
+  }
   for (const hm of def.requirements.hms ?? []) {
     if (!progress.hms.includes(hm)) {
       return { allowed: false, reason: `Requiere MO ${hm.toUpperCase()}.` };

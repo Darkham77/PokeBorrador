@@ -236,24 +236,17 @@ const SIMPLE_BUFF_DEFS: readonly SimpleBuffDef[] = [
     itemId: 'ticketsafari'
   }, // spanish-ok: UI Spanish text localization label
   {
-    key: 'ceruleanTicketSecs',
-    id: 'cerulean',
-    name: '🌀 Ticket Cueva Celeste',
-    desc: 'Permite entrar a la Cueva Celeste.',
-    itemId: 'ticketcerulean'
-  }, // spanish-ok: UI Spanish text localization label
-  {
     key: 'articunoTicketSecs',
     id: 'articuno',
-    name: '❄️ Ticket Articuno',
-    desc: 'Permite entrar a las Islas Espuma.',
+    name: '🪶 Ticket Ave Errante',
+    desc: 'Permite enfrentar al Ave Errante activa en su ruta actual.',
     itemId: 'ticketarticuno'
   }, // spanish-ok: UI Spanish text localization label
   {
     key: 'mewtwoTicketSecs',
     id: 'mewtwo',
     name: '🧬 Ticket Mewtwo',
-    desc: 'Permite entrar a la Cueva Celeste (Mewtwo).',
+    desc: 'Atrae a Mewtwo salvaje en Cueva Celeste.',
     itemId: 'ticketmewtwo'
   }, // spanish-ok: UI Spanish text localization label
   {

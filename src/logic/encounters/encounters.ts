@@ -10,8 +10,10 @@ import { makePokemon } from '@/logic/pokemon/pokemonFactory';
 import { pokemonDataProvider } from '@/logic/providers/pokemonDataProvider';
 import { getDayCycle, requireDayPhase } from '@/logic/utils/timeUtils';
 import { applyEncounterBonuses } from '@/logic/war/bonusEngine';
+import type { ActiveRoamingBirdOption } from '@/logic/war/roamingBirdEngine';
 import { requireWeatherId, type WeatherId } from '@/logic/weather/weatherRegistry';
 import { useEventStore } from '@/stores/events';
+import { useRoamingBirdStore } from '@/stores/roamingBird';
 import type {
   MapLocation,
   Encounter,
@@ -43,13 +45,17 @@ export {
   getSpeciesEntries
 };
 
-/**
- * General walking wild encounter tables, weather visitor quota, incense, and region boosts.
- */
 import {
   getCazabichosSpeciesShinyMultiplier,
   resolveFieldEncounterModifiers
 } from '@/logic/rules/fieldRulesCoordinator';
+
+const ROAMING_BIRD_SURF_PROB = 0.015;
+
+function getActiveRoamingBirdOption(): ActiveRoamingBirdOption | undefined {
+  const activeBird = useRoamingBirdStore().activeBird;
+  return activeBird ? { speciesId: activeBird.speciesId, routeId: activeBird.routeId } : undefined;
+}
 
 function generateGroundEncounter(
   loc: MapLocation,
@@ -62,7 +68,8 @@ function generateGroundEncounter(
 ): Encounter | null {
   let { pool, rates } = getFinalGroundRates(loc, cycle, weather, activeEvents, {
     articunoTicketSecs: state.articunoTicketSecs,
-    mewtwoTicketSecs: state.mewtwoTicketSecs
+    mewtwoTicketSecs: state.mewtwoTicketSecs,
+    activeRoamingBird: getActiveRoamingBirdOption()
   });
 
   const modifiers = resolveFieldEncounterModifiers({
@@ -199,7 +206,12 @@ function generateSurfEncounter(
   options: EncounterOptions
 ): Encounter | null {
   if (!loc.surf || loc.surf.pool.length === 0) return null;
-  const speciesId = selectFromPool(loc.surf.pool, loc.surf.rates);
+  const activeBird = getActiveRoamingBirdOption();
+  const isBirdRoll =
+    Boolean(activeBird && loc.id === activeBird.routeId && (state.articunoTicketSecs ?? 0) > 0) &&
+    Math.random() < ROAMING_BIRD_SURF_PROB;
+  const speciesId =
+    isBirdRoll && activeBird ? activeBird.speciesId : selectFromPool(loc.surf.pool, loc.surf.rates);
   const minLv = loc.surf.lv[0] ?? loc.lv[0] ?? 5;
   const maxLv = loc.surf.lv[1] ?? loc.lv[1] ?? minLv;
   const lv = minLv + Math.floor(Math.random() * Math.max(1, maxLv - minLv + 1));

@@ -31,7 +31,8 @@ const PROTECTED_ITEM_IDS: ReadonlySet<string> = new Set([
 const CATEGORY_PRIORITY: Readonly<Record<QuestCategoryId, number>> = Object.freeze({
   main_story: 0,
   event: 1,
-  side: 2
+  side: 2,
+  postgame: 3
 });
 
 function buildQuestIdsByGauntlet(): Readonly<Record<GauntletId, readonly KantoQuestId[]>> {
@@ -40,7 +41,8 @@ function buildQuestIdsByGauntlet(): Readonly<Record<GauntletId, readonly KantoQu
     celadon_game_corner: [],
     pokemon_tower: [],
     silph_co: [],
-    cinnabar_mansion: []
+    cinnabar_mansion: [],
+    cerulean_cave_boss: []
   };
   for (const qid of KANTO_QUEST_IDS) {
     const trigger = KANTO_QUESTS[qid].trigger;

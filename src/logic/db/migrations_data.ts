@@ -698,5 +698,11 @@ export const DATABASE_MIGRATIONS = [
     "sql": "",
     "sqlite_sql": "ALTER TABLE hall_of_fame ADD COLUMN mode TEXT NOT NULL DEFAULT 'classic';\nALTER TABLE hall_of_fame ADD COLUMN mutators TEXT NOT NULL DEFAULT '[]';\nALTER TABLE hall_of_fame ADD COLUMN turns_count INTEGER NOT NULL DEFAULT 0;\nALTER TABLE hall_of_fame ADD COLUMN mvp_species_id TEXT;\nALTER TABLE hall_of_fame ADD COLUMN serialized_team TEXT;\nINSERT OR REPLACE INTO system_config (key, value, updated_at)\nVALUES ('db_version', '20261230180000', strftime('%Y-%m-%dT%H:%M:%SZ', 'now'));",
     "check": null
+  },
+  {
+    "id": "20261230220000_roaming_bird_spawns",
+    "sql": "",
+    "sqlite_sql": "CREATE TABLE IF NOT EXISTS roaming_bird_spawns (\nid TEXT PRIMARY KEY,\nspawn_date TEXT NOT NULL,\nslot_index INTEGER NOT NULL CHECK (slot_index >= 0 AND slot_index < 4),\nspecies_id TEXT NOT NULL CHECK (species_id IN ('articuno', 'zapdos', 'moltres')),\nroute_id TEXT NOT NULL,\nstarts_at TEXT NOT NULL,\nends_at TEXT NOT NULL,\ncreated_at TEXT DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now')),\nUNIQUE (spawn_date, slot_index)\n);\nCREATE INDEX IF NOT EXISTS idx_roaming_bird_spawns_date_slot\nON roaming_bird_spawns (spawn_date, slot_index);\nUPDATE game_saves\nSET save_data = json_remove(save_data, '$.inventory.ticketcerulean', '$.ceruleanTicketSecs')\nWHERE json_extract(save_data, '$.ceruleanTicketSecs') IS NOT NULL\nOR json_extract(save_data, '$.inventory.ticketcerulean') IS NOT NULL;\nINSERT OR REPLACE INTO system_config (key, value, updated_at)\nVALUES ('db_version', '20261230220000', strftime('%Y-%m-%dT%H:%M:%SZ', 'now'));",
+    "check": null
   }
 ];

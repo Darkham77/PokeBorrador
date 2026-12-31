@@ -581,5 +581,37 @@ export const KANTO_QUESTS: Readonly<Record<KantoQuestId, KantoQuestDefinition>> 
       keyItems: ['card_key']
     },
     missingHint: 'Superá el desafío de Silph S.A. (Ciudad Azafrán) para obtener la Llave Magnética.'
+  },
+  postgame_cerulean_anomaly: {
+    id: 'postgame_cerulean_anomaly',
+    category: 'postgame',
+    title: 'Anomalía en Cueva Celeste',
+    description:
+      'La radio reporta interferencias psíquicas en Ciudad Celeste. Superá el desafío de Cueva Celeste para abrir su acceso.',
+    giverNodeId: 'cerulean',
+    giverLabel: 'Cueva Celeste (Ciudad Celeste)',
+    trigger: { kind: 'gauntlet', gauntletId: 'cerulean_cave_boss' },
+    prerequisites: ['kanto_pokemon_league_champion'],
+    requiredChampionTitle: true,
+    reward: {
+      storyFlags: ['cerulean_cave_unlocked']
+    },
+    missingHint: 'Coronate Campeón de Kanto y entrá a la Cueva Celeste.'
+  },
+  postgame_johto_horizons: {
+    id: 'postgame_johto_horizons',
+    category: 'postgame',
+    title: 'Horizontes de Johto',
+    description:
+      'Visitá el Laboratorio de Oak en Pueblo Paleta para recibir el Ticket S.S. Aqua y presentarlo en el muelle de Ciudad Carmín.',
+    giverNodeId: 'pallet',
+    giverLabel: 'Laboratorio de Oak (Pueblo Paleta)',
+    trigger: { kind: 'building', buildingIdMatchers: ['oaks_lab'] },
+    prerequisites: ['postgame_cerulean_anomaly'],
+    requiredChampionTitle: true,
+    reward: {
+      keyItems: ['ss_aqua_ticket']
+    },
+    missingHint: 'Desbloqueá Cueva Celeste y visitá el Laboratorio de Oak.'
   }
 };

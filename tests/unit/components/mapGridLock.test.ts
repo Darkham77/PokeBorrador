@@ -25,12 +25,12 @@ describe('MapGrid.vue Cerulean Cave Lock Logic', () => {
     }
   ];
 
-  it('locks cerulean_cave when player has 0 badges and 0 ticket seconds', () => {
+  it('locks cerulean_cave when isCeruleanLocked is true even with 8 badges', () => {
     const wrapper = mount(MapGrid, {
       props: {
         maps: mockMaps,
-        badgeCount: 0,
-        ceruleanTicketSecs: 0
+        badgeCount: 8,
+        isCeruleanLocked: true
       },
       global: {
         stubs: {
@@ -46,12 +46,12 @@ describe('MapGrid.vue Cerulean Cave Lock Logic', () => {
     expect(card.attributes('data-locked')).toBe('true');
   });
 
-  it('unlocks cerulean_cave when player has 0 badges but ceruleanTicketSecs > 0', () => {
+  it('unlocks cerulean_cave when isCeruleanLocked is false and player has enough badges', () => {
     const wrapper = mount(MapGrid, {
       props: {
         maps: mockMaps,
-        badgeCount: 0,
-        ceruleanTicketSecs: 1800
+        badgeCount: 8,
+        isCeruleanLocked: false
       },
       global: {
         stubs: {

@@ -94,6 +94,7 @@ State Architects / Frontend Developers.
 - [`gts.ts`](./gts.ts): Module implementation.
 - [`livePvP.ts`](./livePvP.ts): Module implementation.
 - [`pvp.ts`](./pvp.ts): Module implementation.
+- [`roamingBird.ts`](./roamingBird.ts): Global roaming bird state and radio broadcast sync.
 - [`trade.ts`](./trade.ts): Module implementation.
 - [`ui.ts`](./ui.ts): Module implementation.
 - [`update.ts`](./update.ts): Module implementation.

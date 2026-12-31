@@ -86,7 +86,8 @@ export const KANTO_KEY_ITEM_IDS = [
   'silph_scope',
   'safari_pass',
   'secret_key',
-  'card_key'
+  'card_key',
+  'ss_aqua_ticket'
 ] as const;
 export type KantoKeyItemId = (typeof KANTO_KEY_ITEM_IDS)[number];
 
@@ -95,7 +96,8 @@ export const KANTO_STORY_FLAG_IDS = [
   'saffron_guard_drink',
   'pokemon_tower_cleared',
   'silph_co_cleared',
-  'league_unlocked'
+  'league_unlocked',
+  'cerulean_cave_unlocked'
 ] as const;
 export type KantoStoryFlagId = (typeof KANTO_STORY_FLAG_IDS)[number];
 
@@ -104,14 +106,15 @@ export const GAUNTLET_IDS = [
   'celadon_game_corner',
   'pokemon_tower',
   'silph_co',
-  'cinnabar_mansion'
+  'cinnabar_mansion',
+  'cerulean_cave_boss'
 ] as const;
 export type GauntletId = (typeof GAUNTLET_IDS)[number];
 
 export const STATIC_ENCOUNTER_IDS = ['snorlax_r12', 'snorlax_r16'] as const;
 export type StaticEncounterId = (typeof STATIC_ENCOUNTER_IDS)[number];
 
-const QUEST_CATEGORIES = ['main_story', 'side', 'event'] as const;
+const QUEST_CATEGORIES = ['main_story', 'side', 'event', 'postgame'] as const;
 export type QuestCategoryId = (typeof QUEST_CATEGORIES)[number];
 
 export const KANTO_QUEST_IDS = [
@@ -146,7 +149,10 @@ export const KANTO_QUEST_IDS = [
   'route2_hm_flash',
   'route16_snorlax',
   'route16_hm_fly',
-  'saffron_silph_card_key'
+  'saffron_silph_card_key',
+  // Post-game quests
+  'postgame_cerulean_anomaly',
+  'postgame_johto_horizons'
 ] as const;
 export type KantoQuestId = (typeof KANTO_QUEST_IDS)[number];
 

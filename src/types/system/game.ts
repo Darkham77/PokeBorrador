@@ -207,7 +207,6 @@ export interface GameState {
   daycare_missions: DaycareMission[];
   daycare_mission_refreshes: number;
   safariTicketSecs: number;
-  ceruleanTicketSecs: number;
   articunoTicketSecs: number;
   mewtwoTicketSecs: number;
   repelSecs: number;

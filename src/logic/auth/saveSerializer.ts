@@ -47,14 +47,12 @@ function serializeMapData(map: (GameState | SaveDataDto)['map']): SaveDataDto['m
 
 function serializeTicketBuffs(state: GameState | SaveDataDto): {
   safariTicketSecs: number;
-  ceruleanTicketSecs: number;
   articunoTicketSecs: number;
   mewtwoTicketSecs: number;
   repelSecs: number;
 } {
   return {
     safariTicketSecs: state.safariTicketSecs ?? 0,
-    ceruleanTicketSecs: state.ceruleanTicketSecs ?? 0,
     articunoTicketSecs: state.articunoTicketSecs ?? 0,
     mewtwoTicketSecs: state.mewtwoTicketSecs ?? 0,
     repelSecs: state.repelSecs ?? 0
@@ -114,7 +112,6 @@ function serializeTimedBuffs(state: GameState | SaveDataDto): {
   incenseSecs: number;
   incenseType: string | null;
   safariTicketSecs: number;
-  ceruleanTicketSecs: number;
   articunoTicketSecs: number;
   mewtwoTicketSecs: number;
   repelSecs: number;

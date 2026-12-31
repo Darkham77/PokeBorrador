@@ -39,7 +39,12 @@ export const useGauntletStore = defineStore('gauntlet', () => {
 
   function openGauntlet(gauntletId: GauntletId): boolean {
     const progress = gameStore.state.kantoProgress ?? EMPTY_KANTO_PROGRESS;
-    const access = canEnterGauntlet(gauntletId, progress, completedIds.value);
+    const access = canEnterGauntlet(
+      gauntletId,
+      progress,
+      completedIds.value,
+      Boolean(gameStore.state.hasChampionTitle)
+    );
     if (!access.allowed) {
       uiStore.notify(access.reason || 'No podés entrar todavía.', '🔒');
       return false;

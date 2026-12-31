@@ -22,6 +22,7 @@ import {
 } from '@/logic/events/eventEngine';
 import { redistributeWeatherSpawns } from '@/logic/utils/routeSpawnHelpers';
 import { getGMT3Date } from '@/logic/utils/timeUtils';
+import type { ActiveRoamingBirdOption } from '@/logic/war/roamingBirdEngine';
 import { requireWeatherId, type WeatherId } from '@/logic/weather/weatherRegistry';
 import { getWeatherMultiplier } from '@/logic/weather/weatherUtils';
 import type { MapLocation, MapLocationWeatherConfig } from '@/types/pokemon/encounters';
@@ -53,9 +54,10 @@ function requireWeatherFamilyId(weather: WeatherId): WeatherId {
 export interface EncounterTicketOptions {
   articunoTicketSecs?: number;
   mewtwoTicketSecs?: number;
+  activeRoamingBird?: ActiveRoamingBirdOption;
 }
 
-const ARTICUNO_TICKET_SPAWN_WEIGHT = 1;
+const ROAMING_BIRD_SPAWN_WEIGHT = 1.5;
 const MEWTWO_TICKET_SPAWN_WEIGHT = 0.1;
 
 function populateBaseSpawns(
@@ -197,13 +199,14 @@ function injectTicketSpawns(
   rates: number[]
 ): void {
   if (
-    tickets?.articunoTicketSecs &&
-    tickets.articunoTicketSecs > 0 &&
-    loc.id === 'seafoam_islands'
+    tickets?.activeRoamingBird &&
+    loc.id === tickets.activeRoamingBird.routeId &&
+    (tickets.articunoTicketSecs ?? 0) > 0
   ) {
-    if (!pool.includes('articuno')) {
-      pool.push('articuno');
-      rates.push(ARTICUNO_TICKET_SPAWN_WEIGHT);
+    const birdSpecies = tickets.activeRoamingBird.speciesId;
+    if (!pool.includes(birdSpecies)) {
+      pool.push(birdSpecies);
+      rates.push(ROAMING_BIRD_SPAWN_WEIGHT);
     }
   }
 

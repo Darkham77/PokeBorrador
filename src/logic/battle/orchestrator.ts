@@ -1,5 +1,6 @@
 import { getActiveFishingRodForState } from '@/logic/adventure/fishingRodHelpers';
 import { getSpeciesBoosts } from '@/logic/events/eventEngine';
+import { isRoamingBirdId } from '@/logic/war/roamingBirdEngine';
 import type { BattleContext } from '@/types/battle/battleContext';
 import type { Pokemon } from '@/types/pokemon/pokemon';
 import type { BattleOptions } from '@/types/system/stores.ts';
@@ -81,6 +82,31 @@ export async function startBattleSequence(
   const isDebugOrReplay = checkIsDebugOrReplay(options.isDebug);
   const isPlayerLegal = await validatePlayerTeamLegality(effectivePlayerTeam, isDebugOrReplay);
   if (!isPlayerLegal) return;
+
+  const isPureWild =
+    !cfg.isTrainer &&
+    !cfg.isGym &&
+    !cfg.isLeague &&
+    !cfg.isPvP &&
+    !cfg.isGauntlet &&
+    !cfg.isGuardian &&
+    !cfg.isWarDefender;
+
+  if (isPureWild) {
+    let consumedMsg: string | null = null;
+    if (enemyPoke.id === 'mewtwo' && (ctx.gs.state.mewtwoTicketSecs ?? 0) > 0) {
+      ctx.gs.state.mewtwoTicketSecs = 0;
+      consumedMsg = '¡Tu Ticket Mewtwo se consumió al iniciar el encuentro!';
+    } else if (isRoamingBirdId(enemyPoke.id) && (ctx.gs.state.articunoTicketSecs ?? 0) > 0) {
+      ctx.gs.state.articunoTicketSecs = 0;
+      consumedMsg = '¡Tu Ticket Ave Errante se consumió al iniciar el encuentro!';
+    }
+    if (consumedMsg) {
+      const { useUIStore } = await import('@/stores/ui');
+      useUIStore().notify(consumedMsg, '🎫');
+      await ctx.gs.save(false);
+    }
+  }
 
   await handleOngoingBattleConflict(ctx);
 

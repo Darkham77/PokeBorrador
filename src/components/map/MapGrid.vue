@@ -8,6 +8,7 @@ import { getMapSpawnPoolData, isMapVisibleInWorld } from '@/logic/encounters/enc
 import { pokemonDataProvider } from '@/logic/providers/pokemonDataProvider';
 import { type DayPhase } from '@/logic/utils/timeUtils';
 import { getGuardianData } from '@/logic/war/guardianEngine';
+import type { ActiveRoamingBirdOption } from '@/logic/war/roamingBirdEngine';
 import { requireWeatherId, type WeatherId } from '@/logic/weather/weatherRegistry';
 import { getRouteWeather } from '@/logic/weather/weatherUtils';
 import { useEventStore } from '@/stores/events';
@@ -29,7 +30,8 @@ interface Props {
   playerClass?: string;
   classData?: Record<string, unknown>;
   safariTicketSecs?: number;
-  ceruleanTicketSecs?: number;
+  isCeruleanLocked?: boolean;
+  activeRoamingBird?: ActiveRoamingBirdOption | null;
   dominanceData?: Partial<Record<MapRouteId, DominanceInfo>>;
   dailyGuardianCaptures?: MapRouteId[];
 }
@@ -41,7 +43,8 @@ const props = withDefaults(defineProps<Props>(), {
   playerClass: 'trainer',
   classData: () => ({}),
   safariTicketSecs: 0,
-  ceruleanTicketSecs: 0,
+  isCeruleanLocked: false,
+  activeRoamingBird: null,
   dominanceData: () => ({}),
   dailyGuardianCaptures: () => []
 });
@@ -87,7 +90,7 @@ const getMapData = (loc: MapLocation): SpawnPoolData => {
 
 const isMapLocked = (loc: MapLocation): boolean => {
   if (loc.id === 'safari_zone') return props.safariTicketSecs <= 0;
-  if (loc.id === 'cerulean_cave' && (props.ceruleanTicketSecs || 0) > 0) return false;
+  if (loc.id === 'cerulean_cave' && props.isCeruleanLocked) return true;
   return (props.badgeCount || 0) < (loc.badges || 0);
 };
 
@@ -141,6 +144,8 @@ const isRocketExtorted = (loc: MapLocation): boolean => {
       :map="loc"
       :is-locked="isMapLocked(loc)"
       :is-safari-locked="loc.id === 'safari_zone' && safariTicketSecs <= 0"
+      :is-cerulean-locked="loc.id === 'cerulean_cave' && isCeruleanLocked"
+      :has-roaming-bird="Boolean(activeRoamingBird && activeRoamingBird.routeId === loc.id)"
       :cycle="cycle"
       :weather="weather"
       :forced-weather="getMapData(loc).weather"

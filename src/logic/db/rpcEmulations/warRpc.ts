@@ -6,7 +6,7 @@
  */
 
 import { requireItemId, type ItemId } from '@/data/inventory/items';
-import type { MapRouteId } from '@/data/world/map-assets.ts';
+import { requireMapRouteId, type MapRouteId } from '@/data/world/map-assets.ts';
 import { isPokemonBusy } from '@/logic/constants/tags.ts';
 import { getGMT3Date, getServerInstant } from '@/logic/utils/timeUtils.ts';
 import {
@@ -15,6 +15,11 @@ import {
   requireGuardianTier,
   type GuardianTier
 } from '@/logic/war/guardianEngine.ts';
+import {
+  computeDeterministicRoamingBird,
+  getCurrentRoamingBirdWindow,
+  requireRoamingBirdId
+} from '@/logic/war/roamingBirdEngine.ts';
 import {
   calculateDefenseWarCoinsReward,
   getAllowedDefenderSlots
@@ -297,6 +302,39 @@ export async function emulateGetOrCreateActiveGuardian(
      FROM guardian_spawns WHERE id = ? LIMIT 1`,
     [candidate.id]
   )) as Array<{ tier?: GuardianTier } & Record<string, unknown>>;
+  return { data: saved[0] ?? null, error: null };
+}
+
+export async function emulateGetOrCreateActiveRoamingBird(
+  sqliteDb: SQLiteDatabase,
+  params: Record<string, unknown> = {}
+): Promise<DBResponse> {
+  const win = getCurrentRoamingBirdWindow(getServerInstant());
+  const det = computeDeterministicRoamingBird(win.spawnDate, win.slotIndex);
+
+  const spawnDate = asString(params.p_spawn_date) || win.spawnDate;
+  const slotIndex = typeof params.p_slot_index === 'number' ? params.p_slot_index : win.slotIndex;
+  const spawnId = asString(params.p_spawn_id) || `${spawnDate}#${slotIndex}`;
+  const speciesId = requireRoamingBirdId(asString(params.p_species_id) || det.speciesId);
+  const routeId = requireMapRouteId(asString(params.p_route_id) || det.routeId);
+  const startsAt = asString(params.p_starts_at) || win.startsAt;
+  const endsAt = asString(params.p_ends_at) || win.endsAt;
+
+  sqliteDb.run(
+    `INSERT OR IGNORE INTO roaming_bird_spawns (
+       id, spawn_date, slot_index, species_id, route_id, starts_at, ends_at
+     ) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+    [spawnId, spawnDate, slotIndex, speciesId, routeId, startsAt, endsAt]
+  );
+  await persistSQLite();
+
+  const saved = await queryLocal(
+    `SELECT id, spawn_date, slot_index, species_id, route_id, starts_at, ends_at, created_at
+     FROM roaming_bird_spawns
+     WHERE spawn_date = ? AND slot_index = ?
+     LIMIT 1`,
+    [spawnDate, slotIndex]
+  );
   return { data: saved[0] ?? null, error: null };
 }
 

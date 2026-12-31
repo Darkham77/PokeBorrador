@@ -41,6 +41,7 @@ interface MapCardProps {
   map: MapLocation;
   isLocked?: boolean;
   isSafariLocked?: boolean;
+  isCeruleanLocked?: boolean;
   cycle?: DayPhase;
   weather?: WeatherId;
   badgeCount?: number;
@@ -444,6 +445,7 @@ export function useMapCardState(
 
   const lockReason = computed(() => {
     if (props.isSafariLocked) return 'REQUIERE TICKET SAFARI';
+    if (props.isCeruleanLocked) return 'REQUIERE DESBLOQUEO';
     if (gameStore.isSaveLocked && !uiStore.hasDismissedSessionLock) return 'SESIÓN BLOQUEADA';
     if (!props.isLocked) return '';
     const requiredBadges = props.map.badges || 0;
@@ -460,6 +462,8 @@ export function useMapCardState(
 
   const lockDescription = computed(() => {
     if (props.isSafariLocked) return 'Necesitas un Ticket Safari para entrar a esta zona.';
+    if (props.isCeruleanLocked)
+      return 'Supera el desafío psíquico de Cueva Celeste en el modo Aventura para acceder.';
     if (gameStore.isSaveLocked && !uiStore.hasDismissedSessionLock)
       return 'Sesión activa en otra pestaña. Toma el control para habilitar el guardado.';
     if (!props.isLocked) return '';

@@ -5799,7 +5799,7 @@
       "tier": "legend",
       "isGlobal": true,
       "showInNormalShop": false,
-      "showInBCShop": true,
+      "showInBCShop": false,
       "showInWarShop": false,
       "desc": "Aumenta la probabilidad de encontrar Pokémon Variocolor durante 1 hora.",
       "isCanon": false
@@ -5840,25 +5840,6 @@
       "showInBCShop": true,
       "showInWarShop": false,
       "desc": "Acceso especial o mejoras en la Zona Safari durante 30 min.",
-      "isCanon": false
-    },
-    {
-      "id": "ticketcerulean",
-      "craftingTier": 3,
-      "cat": "otros",
-      "sprite": "crafting/tier3/ticketcerulean",
-      "name": "Ticket Cueva Celeste",
-      "icon": "🌌",
-      "price": 120000,
-      "bcPrice": 4000,
-      "warPrice": 400,
-      "unlockLv": 25,
-      "tier": "legend",
-      "isGlobal": true,
-      "showInNormalShop": false,
-      "showInBCShop": true,
-      "showInWarShop": false,
-      "desc": "Aumenta la probabilidad de raros en la Cueva Celeste durante 30 min.",
       "isCanon": false
     },
     {
@@ -6928,7 +6909,7 @@
       "craftingTier": 3,
       "cat": "otros",
       "sprite": "crafting/tier3/ticketarticuno",
-      "name": "Ticket Articuno",
+      "name": "Ticket Ave Errante",
       "icon": "❄️",
       "price": 0,
       "bcPrice": 0,
@@ -6938,9 +6919,9 @@
       "type": "booster",
       "isGlobal": true,
       "showInNormalShop": false,
-      "showInBCShop": true,
+      "showInBCShop": false,
       "showInWarShop": false,
-      "desc": "Aumenta la probabilidad de que aparezca Articuno en las Islas Espuma (30 min).",
+      "desc": "Permite avistar y enfrentar al Ave Errante activa en su ruta actual durante 1 hora. Se consume al primer encuentro.",
       "isCanon": false
     },
     {
@@ -6958,9 +6939,9 @@
       "type": "booster",
       "isGlobal": true,
       "showInNormalShop": false,
-      "showInBCShop": true,
+      "showInBCShop": false,
       "showInWarShop": false,
-      "desc": "Aumenta la probabilidad de que aparezca Mewtwo en la Cueva Celeste (30 min).",
+      "desc": "Atrae la presencia de Mewtwo salvaje dentro de Cueva Celeste durante 1 hora. Se consume al primer encuentro.",
       "isCanon": false
     },
     {

@@ -33,13 +33,14 @@ describe('Encounters & Weather Domain Suite', () => {
         expect(pool).not.toContain('articuno');
       });
 
-      it('injects Articuno into Seafoam Islands when ticket is active', () => {
+      it('injects Articuno into Seafoam Islands when ticket and activeRoamingBird match', () => {
         const { pool, rates } = getEncounterPool(seafoam, 'day', 'clear', [], {
-          articunoTicketSecs: 1800
+          articunoTicketSecs: 1800,
+          activeRoamingBird: { speciesId: 'articuno', routeId: 'seafoam_islands' }
         });
         expect(pool).toContain('articuno');
         const idx = pool.indexOf('articuno');
-        expect(rates[idx]).toBe(1);
+        expect(rates[idx]).toBe(1.5);
       });
     });
 

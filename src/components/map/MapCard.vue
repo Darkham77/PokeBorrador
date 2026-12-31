@@ -49,6 +49,8 @@ interface Props {
   map: MapLocation;
   isLocked?: boolean;
   isSafariLocked?: boolean;
+  isCeruleanLocked?: boolean;
+  hasRoamingBird?: boolean;
   cycle?: DayPhase;
   weather?: WeatherId;
   badgeCount?: number;
@@ -340,6 +342,7 @@ const cardDynamicStyles = computed(() => ({
         :guardian="processedGuardian"
         :processed-sprite="guardianProcessedSprite"
       />
+      <span v-if="props.hasRoamingBird" class="map-card-roaming-bird-badge"> 🪶 Ave Errante </span>
 
       <!-- 2. Cycle Pill (Top Right) -->
       <MapCardCyclePill

@@ -28,6 +28,7 @@ import AdventureOrbitNav from '@/components/adventure/AdventureOrbitNav.vue';
 import AdventureWorldCanvas from '@/components/adventure/AdventureWorldCanvas.vue';
 import BaseModal from '@/components/common/BaseModal.vue';
 import PVIcon from '@/components/common/PVIcon.vue';
+import type { MapRouteId } from '@/data/world/map-assets';
 import {
   DEFAULT_PLAYER_SKIN_ID,
   resolveSafePlayerSkinId,
@@ -82,6 +83,7 @@ import { CANVAS_TILE_SIZE } from '@/logic/constants/worldMap';
 import type { ChunkedMapViewportEngine } from '@/logic/map/canvasChunkedViewport';
 import { computePlayerBeaconScale } from '@/logic/map/canvasLodTileRasterizer';
 import { ASSET_TYPES, getAssetUrl } from '@/logic/services/assetService';
+import type { ActiveRoamingBirdOption } from '@/logic/war/roamingBirdEngine';
 import type { DayPhase } from '@/types/system/time';
 import type { AdventurePlayerAdapter } from '@/types/world/adventurePlayerAdapter';
 import {
@@ -192,6 +194,8 @@ const props = defineProps<{
   readonly dockIsHiddenByLayout?: boolean;
   readonly worldRuntime?: KantoViewWorldRuntime | null;
   readonly viewportEngineFactory?: (onImagesReady: () => void) => ChunkedMapViewportEngine;
+  readonly activeRoamingBird?: ActiveRoamingBirdOption | null;
+  readonly currentRouteId?: MapRouteId | null;
 }>();
 
 const emit = defineEmits<{
@@ -2475,6 +2479,8 @@ defineExpose({
       :on-vision-mask-update="props.onVisionMaskUpdate"
       :occluded="props.occluded"
       :low-power="props.lowPower"
+      :active-roaming-bird="props.activeRoamingBird"
+      :current-route-id="props.currentRouteId"
       @select-poi="planTravel"
       @building-interact="handleBuildingInteraction"
       @gate-obstacle-click="handleGateObstacleClick"

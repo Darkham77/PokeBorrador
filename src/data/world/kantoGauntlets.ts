@@ -49,6 +49,7 @@ export interface GauntletRequirements {
   readonly hms?: readonly AdventureHmId[];
   readonly keyItems?: readonly KantoKeyItemId[];
   readonly storyFlags?: readonly KantoStoryFlagId[];
+  readonly requiredChampionTitle?: boolean;
 }
 
 const GAUNTLET_BACKDROP_KEYS = [
@@ -56,7 +57,8 @@ const GAUNTLET_BACKDROP_KEYS = [
   'gauntlets/celadon_game_corner.jpg',
   'maps_battle/torrepokemon.webp',
   'gauntlets/silph_co.jpg',
-  'maps_battle/mansionpokemon_noche.webp'
+  'maps_battle/mansionpokemon_noche.webp',
+  'maps_battle/cuevaceleste.webp'
 ] as const;
 export type GauntletBackdropKey = (typeof GAUNTLET_BACKDROP_KEYS)[number];
 
@@ -513,6 +515,67 @@ export const KANTO_GAUNTLETS: Readonly<Record<GauntletId, GauntletDefinition>> =
       money: 9500,
       items: [{ itemId: 'fullrestore', quantity: 2 }],
       keyItems: ['secret_key']
+    }
+  },
+  cerulean_cave_boss: {
+    id: 'cerulean_cave_boss',
+    name: 'Cueva Celeste — Anomalía Psíquica',
+    icon: '🧬',
+    backdropKey: 'maps_battle/cuevaceleste.webp',
+    battleLocationId: 'cerulean_cave',
+    buildingIdMatchers: ['cerulean_cave'],
+    requirements: { requiredChampionTitle: true },
+    floors: [
+      {
+        floorNumber: 1,
+        kind: 'wild_boss',
+        title: 'Umbral Distorsionado',
+        trainerName: 'Proyección Psíquica I',
+        quote: 'Una distorsión psíquica bloquea el umbral de la cueva.',
+        uncatchable: true,
+        team: [
+          { speciesId: 'kadabra', level: 62 },
+          { speciesId: 'hypno', level: 62 }
+        ]
+      },
+      {
+        floorNumber: 2,
+        kind: 'wild_boss',
+        title: 'Galería Mental',
+        trainerName: 'Proyección Psíquica II',
+        quote: 'La presión mental se intensifica en las profundidades.',
+        uncatchable: true,
+        team: [
+          { speciesId: 'alakazam', level: 66 },
+          { speciesId: 'slowbro', level: 66 }
+        ]
+      },
+      {
+        floorNumber: 3,
+        kind: 'wild_boss',
+        title: 'Cámara Interior',
+        trainerName: 'Guardián del Abismo',
+        quote: 'Solo los dignos resisten el eco de la cámara interior.',
+        uncatchable: true,
+        team: [
+          { speciesId: 'golduck', level: 70 },
+          { speciesId: 'rhydon', level: 70 }
+        ]
+      },
+      {
+        floorNumber: 4,
+        kind: 'wild_boss',
+        title: 'Santuario de Mewtwo',
+        trainerName: 'Jefe Mewtwo',
+        quote: 'Una presencia abrumadora protege el santuario... ¡no puede ser capturado aquí!',
+        uncatchable: true,
+        team: [{ speciesId: 'mewtwo', level: 75 }]
+      }
+    ],
+    reward: {
+      money: 15000,
+      items: [],
+      storyFlags: ['cerulean_cave_unlocked']
     }
   }
 });

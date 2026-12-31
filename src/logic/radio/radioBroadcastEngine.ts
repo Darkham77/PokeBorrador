@@ -1,4 +1,11 @@
-export const RADIO_BROADCAST_KINDS = ['guardian', 'swarm', 'world_event', 'faction'] as const;
+export const RADIO_BROADCAST_KINDS = [
+  'guardian',
+  'swarm',
+  'world_event',
+  'faction',
+  'roaming_bird',
+  'postgame_anomaly'
+] as const;
 export type RadioBroadcastKind = (typeof RADIO_BROADCAST_KINDS)[number];
 
 export type RadioBroadcastAccent = 'danger' | 'info' | 'warning' | 'gold';
@@ -24,6 +31,14 @@ export type RadioBroadcastPayload =
       readonly factionName: string;
       readonly routeName: string;
       readonly action: 'captured' | 'lost';
+    }
+  | {
+      readonly kind: 'roaming_bird';
+      readonly birdName: string;
+      readonly hint: string;
+    }
+  | {
+      readonly kind: 'postgame_anomaly';
     };
 
 export interface RadioBroadcastMessage {
@@ -81,6 +96,18 @@ const FACTION_CAPTURED_TEMPLATES: readonly ((faction: string, route: string) => 
 const FACTION_LOST_TEMPLATES: readonly ((faction: string, route: string) => string)[] = [
   (faction, route) => `Cambio de bandera en ${route}: ${faction} perdió el dominio de la zona.`,
   (faction, route) => `Noticias del frente: ${faction} fue desplazado de ${route} hace instantes.`
+];
+
+const ROAMING_BIRD_TEMPLATES: readonly ((birdName: string, hint: string) => string)[] = [
+  (birdName, hint) =>
+    `¡Avistamiento en el cielo de Kanto! Radar atmosférico detecta a ${birdName} sobrevolando ${hint}.`,
+  (birdName, hint) =>
+    `Boletín aéreo: una silueta legendaria de ${birdName} fue divisada cerca de ${hint}. ¡Sigan las pistas!`
+];
+
+const POSTGAME_ANOMALY_TEMPLATES: readonly (() => string)[] = [
+  () =>
+    '¡Interferencias psíquicas en Ciudad Celeste! Se detectó una energía colosal en la entrada de Cueva Celeste.'
 ];
 
 let sequenceCounter = 0;
@@ -146,6 +173,33 @@ export function formatRadioBroadcast(
       badge: 'EVENTO',
       message,
       accent: 'gold',
+      durationSec: estimateBroadcastDurationSec(message)
+    };
+  }
+
+  if (payload.kind === 'roaming_bird') {
+    const message = pickTemplate(ROAMING_BIRD_TEMPLATES, templateIndex)(
+      payload.birdName,
+      payload.hint
+    );
+    return {
+      id,
+      kind: 'roaming_bird',
+      badge: 'AVE ERRANTE',
+      message,
+      accent: 'info',
+      durationSec: estimateBroadcastDurationSec(message)
+    };
+  }
+
+  if (payload.kind === 'postgame_anomaly') {
+    const message = pickTemplate(POSTGAME_ANOMALY_TEMPLATES, templateIndex)();
+    return {
+      id,
+      kind: 'postgame_anomaly',
+      badge: 'ANOMALÍA',
+      message,
+      accent: 'danger',
       durationSec: estimateBroadcastDurationSec(message)
     };
   }

@@ -29,6 +29,14 @@ const DEBUG_TEST_PAYLOADS: Readonly<Record<RadioBroadcastKind, RadioBroadcastPay
     factionName: 'Equipo Rocket',
     routeName: 'Ruta 24',
     action: 'captured'
+  },
+  roaming_bird: {
+    kind: 'roaming_bird',
+    birdName: 'Zapdos',
+    hint: 'corrientes eléctricas entre desfiladeros al este de Ciudad Celeste'
+  },
+  postgame_anomaly: {
+    kind: 'postgame_anomaly'
   }
 };
 

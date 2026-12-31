@@ -23,12 +23,16 @@ import { pokemonDataProvider } from '@/logic/providers/pokemonDataProvider';
 import { useGameStore } from '@/stores/game';
 import { useMapStore } from '@/stores/map';
 import { useModalStore } from '@/stores/modals';
+import { useRoamingBirdStore } from '@/stores/roamingBird';
 import { useUIStore } from '@/stores/ui';
 import type { MapLocation } from '@/types/pokemon/encounters';
 
 const gameStore = useGameStore();
 const mapStore = useMapStore();
+const roamingBirdStore = useRoamingBirdStore();
 const uiStore = useUIStore();
+
+void roamingBirdStore.refreshActiveRoamingBird(true);
 const modalStore = useModalStore();
 const useKanto2DView = ref<boolean>(!uiStore.useLegacyHud || ENABLE_KANTO_2D_MAP);
 const isFullscreenKantoHud = computed(() => useKanto2DView.value && !uiStore.useLegacyHud);
@@ -137,7 +141,17 @@ const navigateToMap = async (loc: MapLocation | MapRouteId): Promise<void> => {
       :player-class="gameStore.state.playerClass || undefined"
       :class-data="gameStore.state.classData"
       :safari-ticket-secs="gameStore.state.safariTicketSecs || 0"
-      :cerulean-ticket-secs="gameStore.state.ceruleanTicketSecs || 0"
+      :is-cerulean-locked="
+        !gameStore.state.kantoProgress.storyFlags.includes('cerulean_cave_unlocked')
+      "
+      :active-roaming-bird="
+        roamingBirdStore.activeBird
+          ? {
+              speciesId: roamingBirdStore.activeBird.speciesId,
+              routeId: roamingBirdStore.activeBird.routeId
+            }
+          : null
+      "
       :dominance-data="mapStore.mapWinners"
       :daily-guardian-captures="gameStore.dailyGuardianCaptures"
       @navigate="navigateToMap"

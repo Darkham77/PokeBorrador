@@ -72,6 +72,7 @@ import { useGameStore } from '@/stores/game';
 import { useGauntletStore } from '@/stores/gauntlet';
 import { useMapStore } from '@/stores/map';
 import { useModalStore } from '@/stores/modals';
+import { useRadioStore } from '@/stores/radio';
 import { useUIStore } from '@/stores/ui';
 import type { Pokemon } from '@/types/pokemon/pokemon';
 import {
@@ -234,6 +235,9 @@ export function useCroquisProductionAdapter(): CroquisProductionAdapter {
         completedId
       );
       uiStore.notify(`¡Hito completado: ${quest.title}!`, '🎉');
+      if (completedId === 'kanto_pokemon_league_champion') {
+        useRadioStore().broadcast({ kind: 'postgame_anomaly' });
+      }
     }
   }
 
@@ -745,8 +749,30 @@ export function useCroquisProductionAdapter(): CroquisProductionAdapter {
       modalStore.open('Daycare');
       return;
     }
+    const progress = gameStore.state.kantoProgress ?? EMPTY_KANTO_PROGRESS;
+    if (
+      (event.buildingId === 'vermilion_port' || lowerId.includes('vermilion_port')) &&
+      (progress.completedGauntlets ?? []).includes('ss_anne') &&
+      progress.keyItems.includes('ss_aqua_ticket')
+    ) {
+      uiStore.notify(
+        '¡Ese Ticket S.S. Aqua es auténtico! El ferry rumbo a Ciudad Olivo (Johto) está en mantenimiento para la próxima expansión de la flota. ¡Conserva tu ticket!',
+        '🚢'
+      );
+      return;
+    }
     const gauntletId = getGauntletIdForBuilding(event.buildingId, event.label);
     if (gauntletId) {
+      if (
+        gauntletId === 'cerulean_cave_boss' &&
+        progress.storyFlags.includes('cerulean_cave_unlocked')
+      ) {
+        uiStore.notify(
+          'Cueva Celeste está despejada. ¡Usa el mapa o inicia una cacería salvaje aquí!',
+          '🌌'
+        );
+        return;
+      }
       gauntletStore.openGauntlet(gauntletId);
       return;
     }

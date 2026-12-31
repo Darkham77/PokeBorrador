@@ -223,9 +223,10 @@ describe('Kanto Full Progression BFS Simulator (Pallet -> Indigo Plateau & Cerul
       }
     }
 
-    const canEnterGauntlet = (gid: GauntletId): boolean => {
+    const canEnterGauntlet = (gid: GauntletId, hasChampionTitle = false): boolean => {
       const def = KANTO_GAUNTLETS[gid];
       if ((progress.completedGauntlets ?? []).includes(gid)) return false;
+      if (def.requirements.requiredChampionTitle && !hasChampionTitle) return false;
       for (const hm of def.requirements.hms ?? []) {
         if (!progress.hms.includes(hm)) return false;
       }
@@ -338,10 +339,11 @@ describe('Kanto Full Progression BFS Simulator (Pallet -> Indigo Plateau & Cerul
         { gid: 'celadon_game_corner', nodeId: 'celadon' },
         { gid: 'pokemon_tower', nodeId: 'lavender' },
         { gid: 'silph_co', nodeId: 'saffron' },
-        { gid: 'cinnabar_mansion', nodeId: 'cinnabar' }
+        { gid: 'cinnabar_mansion', nodeId: 'cinnabar' },
+        { gid: 'cerulean_cave_boss', nodeId: 'cerulean' }
       ];
       for (const { gid, nodeId } of gauntletNodes) {
-        if (reachable.has(nodeId) && canEnterGauntlet(gid)) {
+        if (reachable.has(nodeId) && canEnterGauntlet(gid, hasChampionTitle)) {
           completeGauntlet(gid);
           changed = true;
         }

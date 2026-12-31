@@ -65,6 +65,7 @@ import { useLoadingStore } from '@/stores/loading';
 import { useMapStore } from '@/stores/map';
 import { useModalStore } from '@/stores/modals';
 import { useQuestsStore } from '@/stores/quests';
+import { useRoamingBirdStore } from '@/stores/roamingBird';
 import { useUIStore } from '@/stores/ui';
 import { useWarStore } from '@/stores/war';
 import type { Pokemon } from '@/types/pokemon/pokemon';
@@ -87,7 +88,10 @@ const uiStore = useUIStore();
 const warStore = useWarStore();
 const authStore = useAuthStore();
 const questsStore = useQuestsStore();
+const roamingBirdStore = useRoamingBirdStore();
 const adapter = useCroquisProductionAdapter();
+
+void roamingBirdStore.refreshActiveRoamingBird(true);
 
 const embedRootRef = useTemplateRef<HTMLElement>('embedRootRef');
 const isLocationHudPositioned = computed<boolean>(
@@ -427,6 +431,7 @@ async function handleStartGauntletFloor(): Promise<void> {
       uncatchable: Boolean(floor.uncatchable),
       cannotEscape: true,
       wasSearching: false,
+      enemyTeam,
       locationId: def.battleLocationId
     });
     return;
@@ -814,6 +819,15 @@ onUnmounted(() => {
       :dock-is-edit-mode="!uiStore.useLegacyHud && hudLayout.isEditMode"
       :dock-is-positioned="isLocationHudPositioned"
       :dock-is-hidden-by-layout="isLocationHudHiddenByLayout"
+      :active-roaming-bird="
+        roamingBirdStore.activeBird
+          ? {
+              speciesId: roamingBirdStore.activeBird.speciesId,
+              routeId: roamingBirdStore.activeBird.routeId
+            }
+          : null
+      "
+      :current-route-id="mapStore.currentMap"
       @dock-pointer-down="handleLocationHudPointerDown"
       @dock-reset-position="hudLayout.resetWidgetPosition('location_hud')"
       @transit-node-entered="handleTransitNodeEntered"

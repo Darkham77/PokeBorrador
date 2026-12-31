@@ -67,17 +67,13 @@ export const GLOBAL_BUFF_EFFECTS: Record<DisplayText, (p: unknown) => ItemEffect
     useBuffsStore().addBuff('safari', BUFF_DURATION_30_MIN_SEC);
     return { success: true, message: 'activó el Ticket Safari (30 min)' };
   }),
-  ticketcerulean: stateEffect((_state) => {
-    useBuffsStore().addBuff('cerulean', BUFF_DURATION_30_MIN_SEC);
-    return { success: true, message: 'activó el Ticket Cueva Celeste (30 min)' };
-  }),
   ticketarticuno: stateEffect((_state) => {
-    useBuffsStore().addBuff('articuno', BUFF_DURATION_30_MIN_SEC);
-    return { success: true, message: 'activó el Ticket Articuno (30 min)' };
+    useBuffsStore().addBuff('articuno', BUFF_DURATION_60_MIN_SEC);
+    return { success: true, message: 'activó el Ticket Ave Errante (60 min)' };
   }),
   ticketmewtwo: stateEffect((_state) => {
-    useBuffsStore().addBuff('mewtwo', BUFF_DURATION_30_MIN_SEC);
-    return { success: true, message: 'activó el Ticket Mewtwo (30 min)' };
+    useBuffsStore().addBuff('mewtwo', BUFF_DURATION_60_MIN_SEC);
+    return { success: true, message: 'activó el Ticket Mewtwo (60 min)' };
   }),
   ivscanner: stateEffect((_state) => {
     useBuffsStore().addBuff('iv-scanner', BUFF_DURATION_60_MIN_SEC);

@@ -89,7 +89,8 @@ const KEY_ITEM_LABELS: Readonly<Record<KantoKeyItemId, string>> = {
   silph_scope: 'Scope Silph',
   safari_pass: 'Pase Safari',
   secret_key: 'Llave Secreta',
-  card_key: 'Llave Magnética'
+  card_key: 'Llave Magnética',
+  ss_aqua_ticket: 'Ticket S.S. Aqua'
 };
 
 const DAY_PHASE_EMOJI: Readonly<Record<DayPhase, string>> = {
@@ -527,16 +528,6 @@ const activeBuffs = computed<readonly BuffPill[]>(() => {
       label: 'Pase Safari',
       timeLabel: formatShortDuration(s.safariTicketSecs),
       tone: 'emerald'
-    });
-  }
-  if ((s.ceruleanTicketSecs ?? 0) > 0) {
-    list.push({
-      id: 'cerulean-ticket',
-      kind: 'buff',
-      icon: '🗝️',
-      label: 'Cueva Celeste',
-      timeLabel: formatShortDuration(s.ceruleanTicketSecs),
-      tone: 'sky'
     });
   }
   for (const ev of eventStore.activeEvents ?? []) {

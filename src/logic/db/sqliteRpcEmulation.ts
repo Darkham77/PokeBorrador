@@ -47,6 +47,7 @@ import {
   emulateClaimGuardian,
   emulateClaimWeeklyWarRewards,
   emulateGetOrCreateActiveGuardian,
+  emulateGetOrCreateActiveRoamingBird,
   emulatePickRandomWarDefender,
   emulatePurchaseWarShopItem,
   emulateRemoveWarDefender,
@@ -124,6 +125,7 @@ export async function emulateOfflineRpc(
     daily_rewards_action: (db, p, ctx) => emulateDailyRewardsAction(db, p, ctx),
     reset_my_war_points_for_faction_change: (db, p, ctx) => emulateResetWarPoints(db, p, ctx),
     get_or_create_active_guardian: (db) => emulateGetOrCreateActiveGuardian(db),
+    get_or_create_active_roaming_bird: (db, p) => emulateGetOrCreateActiveRoamingBird(db, p),
     fn_get_server_time: async () => ({ data: getServerInstant().toString(), error: null })
   };
 

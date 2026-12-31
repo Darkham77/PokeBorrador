@@ -155,7 +155,6 @@ export interface EncounterState {
   incenseType?: ItemId | null;
   articunoTicketSecs?: number;
   mewtwoTicketSecs?: number;
-  ceruleanTicketSecs?: number;
   safariTicketSecs?: number;
   shinyBoostSecs?: number;
   ivScannerSecs?: number;

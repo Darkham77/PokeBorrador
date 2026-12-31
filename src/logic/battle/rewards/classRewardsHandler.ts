@@ -14,11 +14,10 @@ import { calculateMoneyGain } from '../battleRewards.ts';
 
 const RIVAL_DROP_PROB_MAX_PERCENT = 100;
 const RIVAL_DROP_PROB_MASTERBALL = 10;
-const RIVAL_DROP_PROB_SHINY_TICKET = 25;
-const RIVAL_DROP_PROB_SAFARI_TICKET = 40;
-const RIVAL_DROP_PROB_CERULEAN_TICKET = 55;
-const RIVAL_DROP_PROB_ARTICUNO_TICKET = 70;
-const RIVAL_DROP_PROB_MEWTWO_TICKET = 85;
+const RIVAL_DROP_PROB_SHINY_TICKET = 28;
+const RIVAL_DROP_PROB_SAFARI_TICKET = 46;
+const RIVAL_DROP_PROB_ARTICUNO_TICKET = 64;
+const RIVAL_DROP_PROB_MEWTWO_TICKET = 82;
 
 const ROCKET_EXTORTION_WINDOW_MS = 24 * 3600 * 1000;
 const ROCKET_EXTORTION_BONUS_PCT_TEXT = '50%';
@@ -41,8 +40,6 @@ export function handleRivalSpecialDrops(ctx: BattleContext, active: BattleState)
     rewardedItemKey = 'ticketshiny';
   } else if (randRec < RIVAL_DROP_PROB_SAFARI_TICKET) {
     rewardedItemKey = 'ticketsafari';
-  } else if (randRec < RIVAL_DROP_PROB_CERULEAN_TICKET) {
-    rewardedItemKey = 'ticketcerulean';
   } else if (randRec < RIVAL_DROP_PROB_ARTICUNO_TICKET) {
     rewardedItemKey = 'ticketarticuno';
   } else if (randRec < RIVAL_DROP_PROB_MEWTWO_TICKET) {

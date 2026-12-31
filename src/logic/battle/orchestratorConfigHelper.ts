@@ -94,6 +94,7 @@ function resolveDifficultyAndReward(options: BattleOptions): {
 
 export interface ExtractedBattleConfig {
   isGym: boolean;
+  isGauntlet: boolean;
   isLeague: boolean;
   isGuardian: boolean;
   guardianSpawnId: string | undefined;
@@ -157,6 +158,7 @@ export function extractBattleConfig(options: BattleOptions): ExtractedBattleConf
 
   return {
     isGym,
+    isGauntlet: Boolean(options.isGauntlet || battleOptions.isGauntlet),
     isLeague: Boolean(options.isLeague || battleOptions.isLeague),
     isGuardian: Boolean(options.isGuardian || battleOptions.isGuardian),
     guardianSpawnId: options.guardianSpawnId,

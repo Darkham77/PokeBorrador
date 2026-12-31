@@ -124,7 +124,6 @@ describe('Stores Domain Suite', () => {
         amuletCoinSecs: 0,
         luckyEggSecs: 0,
         safariTicketSecs: 0,
-        ceruleanTicketSecs: 0,
         articunoTicketSecs: 0,
         mewtwoTicketSecs: 0,
         ivScannerSecs: 0,

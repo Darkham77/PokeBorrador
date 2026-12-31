@@ -33,7 +33,8 @@ const KEY_ITEM_LABELS: Readonly<Record<KantoKeyItemId, string>> = {
   silph_scope: 'Scope Silph',
   safari_pass: 'Pase Safari',
   secret_key: 'Llave Secreta',
-  card_key: 'Llave Magnética'
+  card_key: 'Llave Magnética',
+  ss_aqua_ticket: 'Ticket S.S. Aqua'
 };
 
 const gameStore = useGameStore();
@@ -165,6 +166,9 @@ onUnmounted(() => {
         >
           <div class="quest-card-top">
             <span class="quest-card-title">{{ nextQuest.title }}</span>
+            <span v-if="nextQuest.category === 'postgame'" class="quest-badge-ready"
+              >Post-Juego</span
+            >
             <span class="quest-badge-ready">{{ nextQuest.ready ? 'En curso' : 'Pendiente' }}</span>
           </div>
           <p class="quest-card-giver">

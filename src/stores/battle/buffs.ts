@@ -56,7 +56,6 @@ const CUMULATIVE_BUFF_NAMES = [
   'amulet',
   'lucky-egg',
   'safari',
-  'cerulean',
   'articuno',
   'mewtwo'
 ] as const;
@@ -69,7 +68,6 @@ type StateCumulativeBuffField =
   | 'amuletCoinSecs'
   | 'luckyEggSecs'
   | 'safariTicketSecs'
-  | 'ceruleanTicketSecs'
   | 'articunoTicketSecs'
   | 'mewtwoTicketSecs';
 
@@ -79,7 +77,6 @@ const CUMULATIVE_BUFF_FIELDS: Readonly<Record<CumulativeBuffName, StateCumulativ
   amulet: 'amuletCoinSecs',
   'lucky-egg': 'luckyEggSecs',
   safari: 'safariTicketSecs',
-  cerulean: 'ceruleanTicketSecs',
   articuno: 'articunoTicketSecs',
   mewtwo: 'mewtwoTicketSecs'
 };

@@ -244,7 +244,6 @@ export const saveDataSchema = object({
   daycare_missions: optional(array(daycareMissionSchema)),
   daycare_mission_refreshes: number(),
   safariTicketSecs: optional(number()),
-  ceruleanTicketSecs: optional(number()),
   articunoTicketSecs: optional(number()),
   mewtwoTicketSecs: optional(number()),
   repelSecs: optional(number()),
