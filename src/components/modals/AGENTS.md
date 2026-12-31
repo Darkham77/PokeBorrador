@@ -8,6 +8,7 @@ Frontend Developers / Systems Engineers.
 
 ## Local Contracts
 
+- **Indigo Plateau Map Backdrop & Cycle Resolution (`IndigoPlateauModal.vue`)**: When resolving a map backdrop via `getAssetUrl(ASSET_TYPES.MAP, ...)` for a route ID mapped to a cycle-enabled map in `MAP_ROUTE_MAPPING` (e.g. `MAP_ROUTE_MAPPING.indigo_plateau` -> `'callevictoria'`), always pass `MAP_ROUTE_MAPPING.<routeId>` with `{ cycle: 'day' }`, because `resolveMapAsset` does not consult `MAP_ROUTE_MAPPING` and passing `'indigo_plateau'` directly resolves to a 404.
 - Follow standard repository modularity guidelines.
 - **Arena Milestone Track Direct Claiming (`ArenaMilestoneTrack.vue`)**: Renders the ranked milestone track with scroll navigation and direct in-modal reward claiming. Claims rewards via `pvp.claimReward(id)` without closing the Arena modal or redirecting to Home.
 - **Arena Match History Card Decomposition (`ArenaMatchHistorySection.vue`, `ArenaMatchHistoryCard.vue`)**: Isolates individual PvP and casual match cards into `ArenaMatchHistoryCard.vue`, displaying result badges, ELO deltas, opponent meta, turns count, and replay/code actions (`watch-replay`, `copy-code`), reducing template render complexity.

@@ -12,14 +12,11 @@
 - **Implementado:**
   - Datos de los 5 retadores en [`src/data/world/pokemonLeague.ts`](../src/data/world/pokemonLeague.ts) (100% especies dentro de `ENABLED_POKEMON_IDS`, equipos `initial` y `rematch`).
   - Motor puro de recompensas y clave semanal en [`src/logic/league/leagueEngine.ts`](../src/logic/league/leagueEngine.ts).
-  - Store [`src/stores/league.ts`](../src/stores/league.ts) y modales `IndigoPlateauModal.vue`, `LeagueCorridorModal.vue` y `HallOfFameModal.vue` (accesibles desde el botón `#open-league-hub-btn` en `HomeGymsProgress.vue`).
+  - Store [`src/stores/league.ts`](../src/stores/league.ts) (con persistencia completa de `p_serialized_team` mediante `serializePokemonTeam` y desbloqueo de cosméticos `av-league-champion` / `av-sq-league-champion` en [`src/data/player/cosmeticsData.ts`](../src/data/player/cosmeticsData.ts)) y modales `IndigoPlateauModal.vue` (rediseñado al estándar Gauntlet con banner de Meseta Añil, retratos del Alto Mando y cards de modos/mutadores), `LeagueCorridorModal.vue` (conectado a `battleStore.startBattle` con `isLeague: true` y `locationId: 'indigo_plateau'`) y `HallOfFameModal.vue` (accesibles desde el botón `#open-league-hub-btn` en `HomeGymsProgress.vue`).
+  - Ubicación `indigo_plateau` registrada en [`src/data/world/map-assets.ts`](../src/data/world/map-assets.ts) (`MAP_ROUTE_MAPPING.indigo_plateau`) y [`src/data/world/maps.ts`](../src/data/world/maps.ts).
   - Tabla `hall_of_fame` con migraciones dual-DB en `database/migrations/20261221160000_pokemon_league_hall_of_fame.{sql,sqlite.sql}` y `src/logic/db/schema.ts`.
   - `'league'` incluido en `BATTLE_MODES` en [`src/types/battle/battleConfig.ts`](../src/types/battle/battleConfig.ts).
-- **Pendiente de completar:**
-  - Registrar la ubicación `indigo_plateau` en `MAP_IMAGE_ASSETS` y `FIRE_RED_MAPS` (hoy `route23` y `victory_road` ya existen con `badges: 8`).
-  - `LeagueBattleSession` conectando la batalla real Showdown desde `LeagueCorridorModal.vue`.
-  - Persistir el equipo campeón completo con `serializePokemonTeam` (hoy `src/stores/league.ts` guarda un `teamSummary` compacto: `{ speciesId, name, level, isShiny }`).
-  - Cosmético dedicado `av-league-champion` / `av-sq-league-champion` con desbloqueo `requiredUnlockId` en `cosmeticsData.ts` y `cosmetics.ts` (no usar `av-class-entrenador`, ya asignado a la clase `entrenador`).
+- **Estado:** §1 completado.
 
 ### Equipos Actuales Implementados (`pokemonLeague.ts`)
 
