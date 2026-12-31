@@ -180,11 +180,11 @@ const props = defineProps<{
   readonly currentRouteId?: MapRouteId | null;
 }>();
 
-const ROAMING_SILHOUETTE_DURATION_SEC = 4.5;
-const ROAMING_SILHOUETTE_START_X_PCT = -20;
-const ROAMING_SILHOUETTE_START_Y_PCT = 15;
-const ROAMING_SILHOUETTE_END_X_PCT = 120;
-const ROAMING_SILHOUETTE_END_Y_PCT = 5;
+const ROAMING_SILHOUETTE_DURATION_SEC = 5.5;
+const ROAMING_SILHOUETTE_START_X_PX = -120;
+const ROAMING_SILHOUETTE_Y_AMPLITUDE_PX = 28;
+const ROAMING_SILHOUETTE_END_MARGIN_PX = 120;
+const ROAMING_SILHOUETTE_MIN_SPAN_PX = 800;
 const roamingSilhouetteRef = useTemplateRef<HTMLImageElement>('roamingSilhouetteRef');
 let roamingSilhouetteTween: gsap.core.Tween | null = null;
 
@@ -207,12 +207,14 @@ watch(
     roamingSilhouetteTween?.kill();
     roamingSilhouetteTween = null;
     if (visible && el) {
+      const vpW = el.parentElement?.clientWidth ?? ROAMING_SILHOUETTE_MIN_SPAN_PX;
+      const endX = Math.max(vpW, ROAMING_SILHOUETTE_MIN_SPAN_PX) + ROAMING_SILHOUETTE_END_MARGIN_PX;
       roamingSilhouetteTween = gsap.fromTo(
         el,
-        { xPercent: ROAMING_SILHOUETTE_START_X_PCT, yPercent: ROAMING_SILHOUETTE_START_Y_PCT },
+        { x: ROAMING_SILHOUETTE_START_X_PX, y: ROAMING_SILHOUETTE_Y_AMPLITUDE_PX },
         {
-          xPercent: ROAMING_SILHOUETTE_END_X_PCT,
-          yPercent: ROAMING_SILHOUETTE_END_Y_PCT,
+          x: endX,
+          y: -ROAMING_SILHOUETTE_Y_AMPLITUDE_PX,
           duration: ROAMING_SILHOUETTE_DURATION_SEC,
           repeat: -1,
           ease: 'sine.inOut'
@@ -3288,12 +3290,12 @@ $continent-beacon-shadow:
 
 .adventure-roaming-bird-silhouette {
   position: absolute;
-  top: 12%;
+  top: 28%;
   left: 0;
-  z-index: calc(var(--z-map-floor) - 4);
+  z-index: calc(var(--z-base) + 25);
   width: 96px;
   height: 96px;
-  opacity: 0.45;
+  opacity: 0.55;
   pointer-events: none;
   filter: Brightness(0);
   will-change: transform;

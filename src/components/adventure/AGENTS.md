@@ -16,6 +16,7 @@ Frontend Developers / Systems Engineers.
   - **Notifications Ownership**: Do not mount `#btn-mmo-notifications` inside `menu_cluster`; notification bell, history popover, and toasts are owned exclusively by `ToastNotification.vue` (see `src/components/ui/AGENTS.md`).
   - **Icon Parity**: Render mapped UI emojis via `<PVIcon />` instead of `<span class="emoji">` (`tests/node/assets/no_template_emojis.test.ts`).
   - **Copy & Localization**: Player-facing HUD and modal strings use Argentine voseo, resolve canonical localized location/item names (`getMapLocationById`, `getItemById` failing loudly if missing), format daily quest featured types in Spanish via `formatDailyQuestDescription`, and mask synthetic local email suffixes (`@local`, `@test.local`) as `Cuenta local`.
+- **Roaming Bird Silhouette Overlay (`AdventureWorldCanvas.vue`)**: Animate horizontal sky crossings in pixels (`x` from `-120` to `Math.max(el.parentElement?.clientWidth ?? 800, 800) + 120`) instead of `xPercent` (which scales against the 96px sprite width, not the viewport). In `{ immediate: true }` watchers, read `el.parentElement?.clientWidth` rather than referencing later `const` viewport refs (TDZ risk), and keep `.roaming-bird-silhouette` at `z-index: calc(var(--z-base) + 25)` (`top: 28%`, `opacity: 0.55`) so it remains visible above night/fog layers.
 
 - [`DungeonGauntletModal.vue`](./DungeonGauntletModal.vue): Module implementation.
 - [`KantoMmoHudOverlay.vue`](./KantoMmoHudOverlay.vue): Module implementation.

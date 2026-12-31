@@ -10,9 +10,10 @@ Single source of truth for active focus and parked items across AI sessions. Rul
 
 <!-- Prioritized queue ready to pull into Active once it is empty. -->
 
-- **PvE Pokémon League (Indigo Plateau)**: Complete pending integration items tracked in [docs/backlog_pendientes_pvp_ligas_torneos.md](./docs/backlog_pendientes_pvp_ligas_torneos.md) (§1).
+- **PvE Pokémon League (Indigo Plateau)**: Complete pending integration items tracked in [docs/backlog_pendientes_pvp_ligas_torneos.md](./docs/backlog_pendientes_pvp_ligas_torneos.md) (§1), and visually redesign [IndigoPlateauModal.vue](./src/components/modals/IndigoPlateauModal.vue) (Indigo Plateau header banner, Elite Four + Champion portraits, and richer mode/mutator/reward cards matching the Gauntlet modal quality).
 - **Get PvP working**: Restore/complete end-to-end PvP battle flow and ranked/matchmaking integration (see [docs/backlog_pendientes_pvp_ligas_torneos.md](./docs/backlog_pendientes_pvp_ligas_torneos.md)).
 - **Party system**: Design and implement a player party / co-op group system.
+- **Online multiplayer players visible on the 2D map**: Design and implement real-time/presence rendering of online players on [KantoAdventureView.vue](./src/views/adventure/KantoAdventureView.vue) / [AdventureWorldCanvas.vue](./src/components/adventure/AdventureWorldCanvas.vue) (node/tile coordinates, active player skin & companion, GSAP interpolation, nameplates/interaction menu, and low-power/visibility caps).
 - **Johto `ss_aqua_ticket` symmetric inter-region link**: When Johto (`olivine_port`) and starter-region selection (Kanto ↔ Johto) enter production, wire `ss_aqua_ticket` symmetrically so players starting in Johto can travel from Olivine Port to Vermilion Port (`interRegionLinks`) and vice versa.
 - **Audit Docker servers & evaluate channel-based unification**: Check how many Docker containers/servers are running due to high PC resource usage, and evaluate consolidating them into a single server split by channels (e.g., live game vs. testing channel with debug options enabled).
 - **Out-of-combat HUD quick slots (hotbar)**: Add square shortcut slots on the overworld HUD to assign bag items (investigate useful items, starting with Repel) with configurable keybindings in Controls.
