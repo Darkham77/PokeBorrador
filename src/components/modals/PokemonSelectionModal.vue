@@ -1,7 +1,10 @@
 <script setup lang="ts">
-import { ref, computed, watch } from 'vue';
+import { ref, computed, watch, inject, useTemplateRef, type Ref } from 'vue';
 
 import BaseModal from '@/components/common/BaseModal.vue';
+import { useGridKeyboardNav } from '@/composables/ui/useGridKeyboardNav';
+import { isEditableHotkeyTarget, useKeyboardRouter } from '@/composables/ui/useKeyboardRouter';
+import { useModalChromeKeyboard } from '@/composables/ui/useModalChromeKeyboard';
 import { checkCompatibility, evaluateDaycareEligibility } from '@/logic/breeding/breedingEngine';
 import {
   isPokemonBusy,
@@ -352,6 +355,54 @@ if (typeof globalThis.window !== 'undefined') {
 function openDetail(item: PokemonSelectionItemEntry): void {
   uiStore.openPokemonDetail(item.pokemon, item.index, item._source, { source: 'selection' });
 }
+
+const isModalTop = inject<Ref<boolean>>('isModalTop', ref(false));
+const isSelectionActive = computed(() => props.show && isModalTop.value);
+const modalContainerRef = useTemplateRef<HTMLElement>('modalContainerRef');
+const listRef = useTemplateRef<HTMLElement>('listRef');
+
+const { focusSearchInput } = useModalChromeKeyboard({
+  isActive: isSelectionActive,
+  containerRef: modalContainerRef,
+  searchInputSelector: '#pokemon-selection-filters-input-searchquery',
+  toolbarSelector: '.filters-bar button',
+  onReturnToGrid: () => resetGridSelection()
+});
+
+const { selectedIndex, resetSelection: resetGridSelection } = useGridKeyboardNav({
+  itemCount: computed(() => availablePokemon.value.length),
+  containerRef: listRef,
+  cardSelector: '.list-item',
+  isActive: isSelectionActive,
+  onReachTop: focusSearchInput,
+  confirmOnEnter: () => props.autoConfirm,
+  onConfirm: (idx) => {
+    const item = availablePokemon.value[idx];
+    if (item) toggleSelection(item);
+  }
+});
+
+const POKEMON_SELECTION_CONFIRM_PRIORITY = 11;
+const { registerKeyboardHandler } = useKeyboardRouter();
+registerKeyboardHandler(
+  'modal',
+  (e: KeyboardEvent): boolean => {
+    if (!isSelectionActive.value || props.autoConfirm) return false;
+    if (e.key !== 'Enter') return false;
+    if (isEditableHotkeyTarget(e.target)) return false;
+    if (
+      e.target instanceof HTMLElement &&
+      e.target.closest('button, a[href], [role="button"]') !== null
+    ) {
+      return false;
+    }
+    if (selectedUids.value.length >= (props.minSelect || 1)) {
+      confirm();
+    }
+    return true;
+  },
+  POKEMON_SELECTION_CONFIRM_PRIORITY
+);
 </script>
 
 <template>
@@ -374,7 +425,7 @@ function openDetail(item: PokemonSelectionItemEntry): void {
       </div>
     </template>
 
-    <div class="selection-container">
+    <div ref="modalContainerRef" class="selection-container">
       <PokemonSelectionFilters
         v-model:search-query="searchQuery"
         v-model:sort-by="sortBy"
@@ -385,12 +436,13 @@ function openDetail(item: PokemonSelectionItemEntry): void {
         :other-daycare-pokemon="otherDaycarePokemon"
       />
 
-      <div class="ps-vertical-list scrollable-content">
+      <div ref="listRef" class="ps-vertical-list scrollable-content">
         <PokemonSelectionItem
-          v-for="item in availablePokemon"
+          v-for="(item, idx) in availablePokemon"
           :key="item.pokemon.uid"
           :item="item"
           :is-selected="selectedUids.includes(item.pokemon.uid)"
+          :is-kb-selected="isSelectionActive && idx === selectedIndex"
           :total="calculateTotalPower(item.pokemon)"
           :is-battle-context="
             props.isBattleSwitch ||

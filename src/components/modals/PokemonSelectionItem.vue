@@ -38,6 +38,7 @@ interface Props {
     index: number;
   };
   isSelected?: boolean;
+  isKbSelected?: boolean;
   total: number;
   isBattleContext?: boolean;
   autoConfirm?: boolean;
@@ -49,6 +50,7 @@ interface Props {
 
 const props = withDefaults(defineProps<Props>(), {
   isSelected: false,
+  isKbSelected: false,
   isBattleContext: false,
   autoConfirm: false,
   isDaycareContext: false,
@@ -130,6 +132,7 @@ function handleClick(): void {
     :data-pokemon-uid="item.pokemon.uid"
     :class="{
       'is-selected': isSelected,
+      'is-kb-selected': isKbSelected && !uiStore.isTouchDevice,
       'is-active-battle': isBattleContext && item.pokemon.hp > 0,
       'is-fainted': item.pokemon.hp <= 0,
       'is-premium-tier': isPremiumTier,

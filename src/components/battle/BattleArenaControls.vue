@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { gsap } from 'gsap';
-import { computed, watch, toValue, onWatcherCleanup } from 'vue';
+import { computed, ref, watch, toValue, onWatcherCleanup, useTemplateRef } from 'vue';
 
+import { useKeyboardRouter } from '@/composables/ui/useKeyboardRouter';
 import { AUTO_BATTLE_NPC_DIALOG_DELAY_SEC } from '@/data/system/constants.ts';
 import {
   getActiveCombatTeam,
@@ -10,6 +11,7 @@ import {
 import { isPokemonLocked } from '@/logic/pokemon/pokemonUtils.ts';
 import { useBattleStore } from '@/stores/battle/battle';
 import { useGameStore } from '@/stores/game';
+import { useHudLayoutStore } from '@/stores/hudLayout';
 import { useLivePvPStore } from '@/stores/livePvP';
 import { useModalStore } from '@/stores/modals';
 import { useUIStore } from '@/stores/ui';
@@ -29,6 +31,8 @@ const uiStore = useUIStore();
 const gameStore = useGameStore();
 const modalStore = useModalStore();
 const livePvP = useLivePvPStore();
+const hudLayout = useHudLayoutStore();
+const actionButtonsRef = useTemplateRef<{ toggleBallPicker: () => void }>('actionButtonsRef');
 
 import {
   isControlsDisabledState,
@@ -36,6 +40,7 @@ import {
   isFinishOverlaySearchSubstate,
   resolveForcedMoveIndex
 } from './battleArenaControlsHelper.ts';
+import { isBattleMoveDisabled, isBattleStruggleMode } from './battleMoveSlotHelpers.ts';
 
 const battle = computed(() => battleStore.state);
 const player = computed(() => battle.value?.player);
@@ -133,6 +138,142 @@ const execShowBattleBag = (): void => {
 };
 
 const BATTLE_SWITCH_RECHECK_DELAY_SEC = 0.1;
+
+const kbCursorZone = ref<'moves' | 'actions'>('moves');
+const kbCursorIndex = ref<number>(0);
+
+const isStruggleMode = computed(() =>
+  isBattleStruggleMode(player.value, isPokemonLocked(player.value))
+);
+
+const canUseMoveSlot = (idx: number): boolean => {
+  const move = (player.value?.moves || [])[idx] ?? null;
+  if (!move) return false;
+  return !isBattleMoveDisabled(
+    move,
+    isControlsDisabled.value,
+    player.value ?? null,
+    battleStore.showdownRequest ?? undefined
+  );
+};
+
+const canUseActionSlot = (idx: number): boolean => {
+  const locked = isPokemonLocked(player.value);
+  if (idx === 0) {
+    const hasBench = getHealthyBenchCombatants(battleStore.getContext()).length > 0;
+    const isInputReady = battleStore.isPvP
+      ? livePvP.battleState.phase === 'choosing' || battleStore.currentSubState === 'WAIT_INPUT'
+      : battleStore.currentSubState === 'WAIT_INPUT';
+    return (
+      !battleStore.isPlayerTrapped &&
+      !locked &&
+      hasBench &&
+      toValue(battleStore.currentFsmState) !== 'REORDER_TEAM' &&
+      isInputReady
+    );
+  }
+  if (idx === 1) return !locked && battleStore.uiConfig.allowCatch;
+  if (idx === 2) return !locked && battleStore.uiConfig.allowBag;
+  return false;
+};
+
+const triggerBattleMove = (idx: number): boolean => {
+  if (isStruggleMode.value) {
+    battleStore.executeStruggle();
+    return true;
+  }
+  if (!canUseMoveSlot(idx)) return false;
+  battleStore.executeMove(idx);
+  return true;
+};
+
+const triggerBattleAction = (idx: number): boolean => {
+  if (!canUseActionSlot(idx)) return false;
+  if (idx === 0) {
+    execShowBattleSwitch();
+    return true;
+  }
+  if (idx === 1) {
+    actionButtonsRef.value?.toggleBallPicker?.();
+    return true;
+  }
+  if (idx === 2) {
+    execShowBattleBag();
+    return true;
+  }
+  return false;
+};
+
+const { registerKeyboardHandler } = useKeyboardRouter();
+
+registerKeyboardHandler('battle', (e: KeyboardEvent): boolean => {
+  if (isControlsDisabled.value) return false;
+
+  const action = hudLayout.resolveKeybindAction(e.key, 'battle');
+  if (action === 'battle_move_1') return triggerBattleMove(0);
+  if (action === 'battle_move_2') return triggerBattleMove(1);
+  if (action === 'battle_move_3') return triggerBattleMove(2);
+  if (action === 'battle_move_4') return triggerBattleMove(3);
+  if (action === 'battle_switch') return triggerBattleAction(0);
+  if (action === 'battle_ball') return triggerBattleAction(1);
+  if (action === 'battle_bag') return triggerBattleAction(2);
+  if (action === 'battle_flee') {
+    if (!battleStore.uiConfig.allowFlee) return false;
+    battleStore.flee();
+    return true;
+  }
+
+  if (e.key === 'ArrowLeft') {
+    if (kbCursorZone.value === 'moves') {
+      if (kbCursorIndex.value === 1 || kbCursorIndex.value === 3) kbCursorIndex.value -= 1;
+    } else if (kbCursorIndex.value > 0) {
+      kbCursorIndex.value -= 1;
+    }
+    return true;
+  }
+
+  if (e.key === 'ArrowRight') {
+    if (kbCursorZone.value === 'moves') {
+      if (kbCursorIndex.value === 0 || kbCursorIndex.value === 2) kbCursorIndex.value += 1;
+    } else if (kbCursorIndex.value < 2) {
+      kbCursorIndex.value += 1;
+    }
+    return true;
+  }
+
+  if (e.key === 'ArrowUp') {
+    if (kbCursorZone.value === 'moves') {
+      if (kbCursorIndex.value >= 2) kbCursorIndex.value -= 2;
+    } else {
+      kbCursorZone.value = 'moves';
+      kbCursorIndex.value = kbCursorIndex.value === 2 ? 3 : 2;
+    }
+    return true;
+  }
+
+  if (e.key === 'ArrowDown') {
+    if (kbCursorZone.value === 'moves') {
+      if (kbCursorIndex.value < 2) {
+        kbCursorIndex.value += 2;
+      } else {
+        kbCursorZone.value = 'actions';
+        kbCursorIndex.value = kbCursorIndex.value === 3 ? 2 : 0;
+      }
+    }
+    return true;
+  }
+
+  if (e.key === ' ') {
+    if (kbCursorZone.value === 'moves') {
+      triggerBattleMove(kbCursorIndex.value);
+    } else {
+      triggerBattleAction(kbCursorIndex.value);
+    }
+    return true;
+  }
+
+  return false;
+});
 
 watch(
   () => uiStore.isBattleSwitchForced,
@@ -273,6 +414,7 @@ const onEnter = (el: Element, done: () => void): void => {
               :moves="player?.moves || []"
               :is-processing="isControlsDisabled"
               :player-info="player"
+              :kb-selected-move-index="kbCursorZone === 'moves' ? kbCursorIndex : null"
               @use-move="(idx: number) => battleStore.executeMove(idx)"
             />
             <!-- Forcejeo: se superpone al grid cuando todos los PP = 0 -->
@@ -280,7 +422,9 @@ const onEnter = (el: Element, done: () => void): void => {
           </div>
 
           <BattleActionButtons
+            ref="actionButtonsRef"
             :is-finishing="isControlsDisabled"
+            :kb-selected-action-index="kbCursorZone === 'actions' ? kbCursorIndex : null"
             @switch="execShowBattleSwitch"
             @bag="execShowBattleBag"
             @catch="execTryCatch"

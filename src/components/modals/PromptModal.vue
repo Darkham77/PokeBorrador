@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue';
+import { inject, ref, watch, type Ref } from 'vue';
 
 import BaseModal from '@/components/common/BaseModal.vue';
+import { isEditableHotkeyTarget, useKeyboardRouter } from '@/composables/ui/useKeyboardRouter';
 
 interface Props {
   show?: boolean;
@@ -50,6 +51,25 @@ const handleCancel = (): void => {
   emit('cancel');
   emit('close');
 };
+
+const isModalTop = inject<Ref<boolean>>('isModalTop', ref(false));
+const PROMPT_KEYBOARD_PRIORITY = 10;
+const { registerKeyboardHandler } = useKeyboardRouter();
+
+registerKeyboardHandler(
+  'modal',
+  (e: KeyboardEvent): boolean => {
+    if (!props.show || !isModalTop.value) return false;
+    if (e.key !== ' ' && e.key !== 'Enter') return false;
+    if (isEditableHotkeyTarget(e.target)) return false;
+    if (e.target instanceof HTMLElement && e.target.closest('#prompt-modal-cancel-btn') !== null) {
+      return false;
+    }
+    handleConfirm();
+    return true;
+  },
+  PROMPT_KEYBOARD_PRIORITY
+);
 </script>
 
 <template>

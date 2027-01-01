@@ -1,13 +1,16 @@
 <script setup lang="ts">
-import { computed, toRef } from 'vue';
+import { computed, toRef, useTemplateRef } from 'vue';
 
 import BaseModal from '@/components/common/BaseModal.vue';
 import PVIcon from '@/components/common/PVIcon.vue';
 import ShopSearchControls from '@/components/common/ShopSearchControls.vue';
 // Sub-components
 import UnifiedSidebar from '@/components/common/UnifiedSidebar.vue';
+import { useShopLogic } from '@/composables/inventory/useShopLogic';
+import { useShopKeyboardNav } from '@/composables/ui/useShopKeyboardNav';
 import { formatCurrency } from '@/logic/utils/formatters';
 import { useGameStore } from '@/stores/game';
+import { useShopStore } from '@/stores/inventory/shop';
 import { useUIStore } from '@/stores/ui';
 
 import ShopItemCard from './shop/ShopItemCard.vue';
@@ -25,11 +28,12 @@ const props = withDefaults(defineProps<Props>(), {
 const emit = defineEmits<(e: 'close') => void>();
 
 const gameStore = useGameStore();
+const shopStore = useShopStore();
 
 const ui = useUIStore();
 const isSmallScreen = computed(() => ui.isSmallScreen);
-
-import { useShopLogic } from '@/composables/inventory/useShopLogic';
+const modalContainerRef = useTemplateRef<HTMLElement>('modalContainerRef');
+const gridWrapperRef = useTemplateRef<HTMLElement>('gridWrapperRef');
 
 const {
   activeMainTab,
@@ -50,6 +54,29 @@ const {
 const close = (): void => {
   emit('close');
 };
+
+const { selectedIndex, isActive: isShopActive } = useShopKeyboardNav({
+  show: () => props.show,
+  containerRef: modalContainerRef,
+  gridRef: gridWrapperRef,
+  cardSelector: '.shop-item-card',
+  toolbarSelector: '.shop-search-toolbar button',
+  items: filteredItems,
+  activeTab,
+  availableCategories,
+  activeMainTab,
+  onAdjustQuantity: (item, delta) => {
+    if ((gameStore.state.trainerLevel || 1) < (item.unlockLv || 1)) return;
+    shopStore.setQuantity(item.id, shopStore.getQuantity(item.id) + delta);
+  },
+  onConfirm: (item) => {
+    if ((gameStore.state.trainerLevel || 1) < (item.unlockLv || 1)) {
+      ui.notify('¡Objeto bloqueado! Sube tu nivel de entrenador.', '🔒');
+      return;
+    }
+    shopStore.buyItem(item.id);
+  }
+});
 </script>
 
 <template>
@@ -88,7 +115,7 @@ const close = (): void => {
       </div>
     </template>
 
-    <div class="shop-modal-container">
+    <div ref="modalContainerRef" class="shop-modal-container">
       <!-- Sidebar de Categorías -->
       <UnifiedSidebar
         v-model:active-category="activeTab"
@@ -101,6 +128,7 @@ const close = (): void => {
       <div class="shop-main">
         <!-- Pestañas Principales en el modal de Tienda -->
         <div class="modal-main-tabs">
+          <kbd v-if="!ui.isTouchDevice" class="modal-tab-keycap" aria-hidden="true">Q</kbd>
           <button
             id="shop-main-tab-productos"
             class="modal-tab-btn"
@@ -117,6 +145,7 @@ const close = (): void => {
           >
             Materiales
           </button>
+          <kbd v-if="!ui.isTouchDevice" class="modal-tab-keycap" aria-hidden="true">E</kbd>
         </div>
 
         <!-- Buscador de Objetos -->
@@ -139,9 +168,14 @@ const close = (): void => {
         </div>
 
         <!-- Rejilla de Objetos -->
-        <div class="shop-grid-wrapper custom-scrollbar">
+        <div ref="gridWrapperRef" class="shop-grid-wrapper custom-scrollbar">
           <div v-if="filteredItems.length > 0" class="shop-premium-grid">
-            <ShopItemCard v-for="item in filteredItems" :key="item.id" :item="item" />
+            <ShopItemCard
+              v-for="(item, idx) in filteredItems"
+              :key="item.id"
+              :item="item"
+              :is-kb-selected="!ui.isTouchDevice && isShopActive && idx === selectedIndex"
+            />
           </div>
 
           <!-- Empty State -->

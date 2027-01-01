@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, watch } from 'vue';
 
+import { useKeyboardRouter } from '@/composables/ui/useKeyboardRouter';
 import {
   kantoBattleContext,
   requestCancelKantoTravel,
@@ -18,9 +19,49 @@ interface Props {
 
 const props = defineProps<Props>();
 
+const BATTLE_OVERLAY_KEYBOARD_PRIORITY = 10;
 const battleStore = useBattleStore();
 const gameStore = useGameStore();
 const uiStore = useUIStore();
+const { registerKeyboardHandler } = useKeyboardRouter();
+
+const shouldShowExitAsPrimary = computed(
+  () =>
+    !(battleStore.isSearching && battleStore.state?.wasSearching !== false) &&
+    (battleStore.isReadyToExit || props.isRewardsWait)
+);
+
+registerKeyboardHandler(
+  'battle',
+  (e: KeyboardEvent): boolean => {
+    if (!shouldShowFinishOverlay.value) return false;
+    if (e.key !== ' ' && e.key !== 'Enter') return false;
+
+    if (isKanto2DHuntFlow.value && (battleStore.isReadyToExit || props.isRewardsWait)) {
+      handleContinueKantoHunt();
+      return true;
+    }
+
+    if (battleStore.isSearching && battleStore.state?.wasSearching !== false) {
+      battleStore.startEncounter();
+      return true;
+    }
+
+    if (
+      battleStore.isReadyToExit ||
+      props.isRewardsWait ||
+      (battleStore.isSearching &&
+        battleStore.state?.wasSearching !== false &&
+        battleStore.uiConfig.allowFlee)
+    ) {
+      battleStore.completeBattleFlow('map');
+      return true;
+    }
+
+    return false;
+  },
+  BATTLE_OVERLAY_KEYBOARD_PRIORITY
+);
 
 const isKanto2DHuntFlow = computed(() => {
   const returnTab = battleStore.state?.returnTab;
@@ -181,6 +222,9 @@ const shouldShowFinishOverlay = computed(
       >
         <span class="emoji">{{ continueBtnEmoji }}</span>
         <span class="btn-text">{{ continueBtnLabel }}</span>
+        <kbd v-if="!uiStore.isTouchDevice" class="finish-keycap-badge" aria-hidden="true"
+          >ESPACIO</kbd
+        >
       </button>
       <button
         id="kanto-stop-hunt-btn"
@@ -200,6 +244,9 @@ const shouldShowFinishOverlay = computed(
       >
         <span class="emoji">{{ encounterBtnEmoji }}</span>
         <span class="btn-text">{{ encounterBtnText }}</span>
+        <kbd v-if="!uiStore.isTouchDevice" class="finish-keycap-badge" aria-hidden="true"
+          >ESPACIO</kbd
+        >
       </button>
       <button
         v-if="
@@ -215,6 +262,13 @@ const shouldShowFinishOverlay = computed(
       >
         <span class="emoji">{{ exitButtonConfig.emoji }}</span>
         <span class="btn-text">{{ exitButtonConfig.text }}</span>
+        <kbd
+          v-if="!uiStore.isTouchDevice && shouldShowExitAsPrimary"
+          class="finish-keycap-badge"
+          aria-hidden="true"
+        >
+          ESPACIO
+        </kbd>
       </button>
     </div>
   </div>
@@ -290,6 +344,22 @@ const shouldShowFinishOverlay = computed(
   .btn-text {
     display: inline-flex;
     align-items: center;
+  }
+}
+
+.finish-keycap-badge {
+  padding: 2px 6px;
+  border: 1px solid Rgb(250 204 21 / 60%);
+  border-radius: $radius-sm;
+  background: Rgb(15 23 42 / 80%);
+  color: var(--yellow);
+  font-size: var(--font-9);
+  font-weight: $font-weight-bold;
+  line-height: 1;
+  margin-inline-start: auto;
+
+  @media (hover: none) and (pointer: coarse) {
+    display: none;
   }
 }
 </style>

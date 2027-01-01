@@ -81,6 +81,14 @@ export function isBattleMoveDisabled(
   return false;
 }
 
+export function isBattleStruggleMode(
+  player: Pokemon | null | undefined,
+  isLocked: boolean
+): boolean {
+  if (!player || !player.moves || isLocked) return false;
+  return player.moves.every((m) => !m || m.pp <= 0);
+}
+
 export interface WeatherAuraFlags {
   hasMove: boolean;
   hasMoveModifier: boolean;

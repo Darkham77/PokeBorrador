@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue';
+import { computed, inject, ref, watch, type Ref } from 'vue';
 
 import BattleMoveSlot from '@/components/battle/BattleMoveSlot.vue';
 import BaseModal from '@/components/common/BaseModal.vue';
 import PVIcon from '@/components/common/PVIcon.vue';
+import { useKeyboardRouter } from '@/composables/ui/useKeyboardRouter';
 import { useUIStore, type LearnItem } from '@/stores/ui';
 import type { Pokemon, Move } from '@/types/pokemon/pokemon';
 
@@ -12,9 +13,11 @@ interface Props {
   id?: string;
 }
 
-defineProps<Props>();
+const props = defineProps<Props>();
 
 const uiStore = useUIStore();
+const isModalTop = inject<Ref<boolean>>('isModalTop', ref(false));
+const selectedSlot = ref(0);
 
 const currentData = computed(() => uiStore.currentMoveToLearn);
 const lastData = ref<LearnItem | null>(currentData.value);
@@ -60,6 +63,63 @@ const handleForget = (): void => {
   }
   uiStore.finishMoveLearning();
 };
+
+const MOVE_LEARN_KEYBOARD_PRIORITY = 10;
+const CANCEL_SLOT_INDEX = 4;
+const { registerKeyboardHandler } = useKeyboardRouter();
+
+watch(currentData, () => {
+  selectedSlot.value = 0;
+});
+
+registerKeyboardHandler(
+  'modal',
+  (e: KeyboardEvent): boolean => {
+    if (!props.show || !currentData.value || !isModalTop.value) return false;
+
+    if (e.key === '1' || e.key === '2' || e.key === '3' || e.key === '4') {
+      handleReplace(Number(e.key) - 1);
+      return true;
+    }
+
+    if (e.key === 'ArrowLeft') {
+      if (selectedSlot.value === 1 || selectedSlot.value === 3) selectedSlot.value -= 1;
+      return true;
+    }
+    if (e.key === 'ArrowRight') {
+      if (selectedSlot.value === 0 || selectedSlot.value === 2) selectedSlot.value += 1;
+      return true;
+    }
+    if (e.key === 'ArrowUp') {
+      if (selectedSlot.value === CANCEL_SLOT_INDEX) {
+        selectedSlot.value = 2;
+      } else if (selectedSlot.value >= 2) {
+        selectedSlot.value -= 2;
+      }
+      return true;
+    }
+    if (e.key === 'ArrowDown') {
+      if (selectedSlot.value < 2) {
+        selectedSlot.value += 2;
+      } else if (selectedSlot.value < CANCEL_SLOT_INDEX) {
+        selectedSlot.value = CANCEL_SLOT_INDEX;
+      }
+      return true;
+    }
+
+    if (e.key === ' ' || e.key === 'Enter') {
+      if (selectedSlot.value === CANCEL_SLOT_INDEX) {
+        handleForget();
+      } else {
+        handleReplace(selectedSlot.value);
+      }
+      return true;
+    }
+
+    return false;
+  },
+  MOVE_LEARN_KEYBOARD_PRIORITY
+);
 </script>
 
 <template>
@@ -99,12 +159,20 @@ const handleForget = (): void => {
           :move="m ?? null"
           :index="Number(index)"
           :player-info="pokemon ?? null"
+          :is-kb-selected="!uiStore.isTouchDevice && selectedSlot === Number(index)"
           @use-move="handleReplace"
         />
       </div>
 
       <div class="actions-footer">
-        <button id="btn-move-learn-cancel" class="forget-btn" @click.stop="handleForget">
+        <button
+          id="btn-move-learn-cancel"
+          class="forget-btn"
+          :class="{
+            'is-kb-selected': !uiStore.isTouchDevice && selectedSlot === CANCEL_SLOT_INDEX
+          }"
+          @click.stop="handleForget"
+        >
           <PVIcon name="error" :size="16" /> CANCELAR Y NO APRENDER
         </button>
       </div>
@@ -198,6 +266,11 @@ const handleForget = (): void => {
     background: Rgb(239 68 68 / 10%);
     color: Rgb(248 113 113 / 100%);
     border-color: Rgb(239 68 68 / 100%);
+  }
+
+  &.is-kb-selected {
+    outline: 2px solid var(--yellow);
+    outline-offset: 2px;
   }
 }
 </style>

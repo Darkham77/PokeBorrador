@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { computed, ref, useSlots } from 'vue';
+import { computed, inject, ref, useSlots, type Ref } from 'vue';
 
 import { useBodyClass } from '@/composables/ui/useBodyClass';
+import { useModalSpatialNav } from '@/composables/ui/useModalSpatialNav';
 import { useUIStore } from '@/stores/ui';
 
 import BaseModalFooter from './BaseModalFooter.vue';
@@ -101,6 +102,7 @@ const panelRef = ref<HTMLElement | null>(null);
 const backdropEl = computed<HTMLElement | null>(() => overlayRef.value?.backdropEl ?? null);
 
 const {
+  activeEntry,
   isSurfaceRendered,
   isClosing,
   isSimplified,
@@ -119,6 +121,15 @@ const {
   },
   () => emit('close')
 );
+
+const injectedModalTop = inject<Ref<boolean> | null>('isModalTop', null);
+const resolvedIsTop = computed(() =>
+  injectedModalTop ? injectedModalTop.value : (activeEntry.value?.isActiveTop ?? true)
+);
+useModalSpatialNav({
+  panelRef,
+  isActive: computed(() => isSurfaceRendered.value && !isClosing.value && resolvedIsTop.value)
+});
 
 useBodyClass(
   'modal-open',

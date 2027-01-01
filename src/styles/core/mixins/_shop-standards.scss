@@ -423,3 +423,24 @@
     }
   }
 }
+
+@mixin modal-tab-keycap {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  padding: 2px 6px;
+  border: 1px solid Rgb(250 204 21 / 55%);
+  border-radius: $radius-sm;
+  background: Rgb(15 23 42 / 85%);
+  color: var(--yellow);
+  font-size: var(--font-9);
+  font-weight: $font-weight-bold;
+  line-height: 1;
+  min-inline-size: 20px;
+  user-select: none;
+  flex-shrink: 0;
+
+  @media (hover: none) and (pointer: coarse) {
+    display: none;
+  }
+}

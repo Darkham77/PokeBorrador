@@ -63,6 +63,15 @@ export const useUIStore = defineStore('ui', () => {
     return windowWidth.value / appZoom.value <= SMALL_SCREEN_BREAKPOINT_PX;
   });
 
+  const touchMediaQuery =
+    typeof globalThis.matchMedia === 'function'
+      ? globalThis.matchMedia('(hover: none) and (pointer: coarse)')
+      : null;
+  const isTouchDevice = ref<boolean>(touchMediaQuery?.matches ?? false);
+  touchMediaQuery?.addEventListener?.('change', (ev) => {
+    isTouchDevice.value = ev.matches;
+  });
+
   // Low Power Mode
   const lowPowerMode = ref<LowPowerModeSetting>(
     (safeStorage.getItem('low-power-mode') as LowPowerModeSetting) || 'auto'
@@ -152,6 +161,10 @@ export const useUIStore = defineStore('ui', () => {
   const isChatOpen = ref(false);
   const isHistoryOpen = ref(false);
   const openHudGroup = ref<string | null>(null); // Tracks which HUD menu group is open (e.g., 'POKEMON', 'MARKET')
+  const isOverworldOccluded = ref(false);
+  function setOverworldOccluded(val: boolean): void {
+    isOverworldOccluded.value = val;
+  }
 
   // ── MODAL TRIGGERS ─────────────────────────────────────────────────────────
 
@@ -309,6 +322,7 @@ export const useUIStore = defineStore('ui', () => {
     isAnyBlockingModalOpen,
     windowWidth,
     isSmallScreen,
+    isTouchDevice,
     lowPowerMode,
     isLowPowerActive,
     setLowPowerMode,
@@ -328,6 +342,8 @@ export const useUIStore = defineStore('ui', () => {
     debugPokedexMode,
     isHistoryOpen,
     isChatOpen,
+    isOverworldOccluded,
+    setOverworldOccluded,
     libraryTab,
 
     selectedPokemon,

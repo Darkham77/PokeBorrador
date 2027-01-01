@@ -3,25 +3,30 @@ import { onClickOutside } from '@vueuse/core';
 import { gsap } from 'gsap';
 import { ScrollToPlugin } from 'gsap/ScrollToPlugin';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import { ref, computed } from 'vue';
+import { ref, computed, watch } from 'vue';
 
 import PVIcon from '@/components/common/PVIcon.vue';
 import PVTooltip from '@/components/common/PVTooltip.vue';
+import { useKeyboardRouter } from '@/composables/ui/useKeyboardRouter';
 import { getItemById, isItemId, type ItemId } from '@/data/inventory/items';
 import { getAssetUrl, ASSET_TYPES } from '@/logic/services/assetService';
 import { useBattleStore } from '@/stores/battle/battle';
 import { useGameStore } from '@/stores/game';
+import { useHudLayoutStore } from '@/stores/hudLayout';
+import { useUIStore } from '@/stores/ui';
 
 gsap.registerPlugin(ScrollToPlugin, ScrollTrigger);
 
 interface Props {
   disabled?: boolean;
   isFinishing?: boolean;
+  isKbSelected?: boolean;
 }
 
 const props = withDefaults(defineProps<Props>(), {
   disabled: false,
-  isFinishing: false
+  isFinishing: false,
+  isKbSelected: false
 });
 
 const emit = defineEmits<{
@@ -33,6 +38,21 @@ const gameStore = useGameStore();
 const battleStore = useBattleStore();
 
 const isBallMenuOpen = ref(false);
+const isClosingMenu = ref(false);
+const selectedBallIndex = ref(0);
+const uiStore = useUIStore();
+const hudLayout = useHudLayoutStore();
+const ballKeyLabel = computed(() => {
+  const key = hudLayout.keybinds.battle_ball;
+  return key === ' ' ? 'ESPACIO' : key.toUpperCase();
+});
+
+watch(isBallMenuOpen, (open) => {
+  if (open) {
+    selectedBallIndex.value = 0;
+    isClosingMenu.value = false;
+  }
+});
 const menuRef = ref<HTMLElement | null>(null);
 
 const availableBalls = computed(() => {
@@ -121,11 +141,13 @@ const openMenu = (): void => {
 };
 
 const closeMenu = (): void => {
+  if (isClosingMenu.value) return;
   if (!menuRef.value) {
     isBallMenuOpen.value = false;
     return;
   }
 
+  isClosingMenu.value = true;
   gsap.to(menuRef.value, {
     scale: 0.5,
     opacity: 0,
@@ -133,6 +155,7 @@ const closeMenu = (): void => {
     duration: BALL_MENU_CLOSE_DURATION_SEC, // Ultra-fast close
     ease: 'power2.in',
     onComplete: () => {
+      isClosingMenu.value = false;
       isBallMenuOpen.value = false;
     }
   });
@@ -142,6 +165,54 @@ const selectBall = (ballId: ItemId): void => {
   emit('select-ball', ballId);
   closeMenu();
 };
+
+const BALL_PICKER_KEYBOARD_PRIORITY = 15;
+const { registerKeyboardHandler } = useKeyboardRouter();
+registerKeyboardHandler(
+  'battle',
+  (e: KeyboardEvent): boolean => {
+    if (!isBallMenuOpen.value || isClosingMenu.value) return false;
+    const balls = availableBalls.value;
+
+    if (e.key === 'Escape') {
+      closeMenu();
+      return true;
+    }
+    if (balls.length === 0) return false;
+
+    if (e.key === 'ArrowUp') {
+      selectedBallIndex.value =
+        selectedBallIndex.value <= 0 ? balls.length - 1 : selectedBallIndex.value - 1;
+      const ball = balls[selectedBallIndex.value];
+      if (ball && typeof globalThis.document !== 'undefined') {
+        globalThis.document
+          .getElementById(`battle-ball-option-${ball.id}`)
+          ?.scrollIntoView?.({ block: 'nearest' });
+      }
+      return true;
+    }
+
+    if (e.key === 'ArrowDown') {
+      selectedBallIndex.value = (selectedBallIndex.value + 1) % balls.length;
+      const ball = balls[selectedBallIndex.value];
+      if (ball && typeof globalThis.document !== 'undefined') {
+        globalThis.document
+          .getElementById(`battle-ball-option-${ball.id}`)
+          ?.scrollIntoView?.({ block: 'nearest' });
+      }
+      return true;
+    }
+
+    if (e.key === ' ' || e.key === 'Enter') {
+      const ball = balls[selectedBallIndex.value];
+      if (ball) selectBall(ball.id);
+      return true;
+    }
+
+    return false;
+  },
+  BALL_PICKER_KEYBOARD_PRIORITY
+);
 
 const containerRef = ref<HTMLElement | null>(null);
 
@@ -165,7 +236,7 @@ defineExpose({
       </div>
       <div class="menu-items-container">
         <PVTooltip
-          v-for="ball in availableBalls"
+          v-for="(ball, idx) in availableBalls"
           :key="ball.name"
           :title="ball.name"
           :description="ball.desc"
@@ -176,6 +247,7 @@ defineExpose({
           <button
             :id="'battle-ball-option-' + ball.id"
             class="ball-option-item"
+            :class="{ 'is-kb-selected': !uiStore.isTouchDevice && idx === selectedBallIndex }"
             @click.stop="selectBall(ball.id)"
           >
             <span class="ball-sprite-wrapper">
@@ -203,7 +275,10 @@ defineExpose({
       id="battle-catch-ball-btn"
       v-gsap-hover="{ scale: 1.12, rotation: 5, y: 0 }"
       class="btn-catch-ball"
-      :class="{ 'is-active': isBallMenuOpen }"
+      :class="{
+        'is-active': isBallMenuOpen,
+        'is-kb-selected': !uiStore.isTouchDevice && props.isKbSelected
+      }"
       :disabled="
         props.disabled ||
         battleStore.isProcessing ||
@@ -215,6 +290,9 @@ defineExpose({
     >
       <span class="sr-only">CAPTURAR</span>
     </button>
+    <kbd v-if="!uiStore.isTouchDevice" class="battle-ball-keycap" aria-hidden="true">{{
+      ballKeyLabel
+    }}</kbd>
   </div>
 </template>
 
@@ -235,6 +313,26 @@ defineExpose({
 
   &.menu-open {
     z-index: var(--z-max);
+  }
+}
+
+.battle-ball-keycap {
+  position: absolute;
+  z-index: calc(var(--z-map-spawns) + 2);
+  padding: 2px 5px;
+  border: 1px solid var(--yellow);
+  border-radius: v.$radius-sm;
+  background: Rgb(15 23 42 / 92%);
+  color: var(--yellow);
+  font-size: var(--font-9);
+  font-weight: v.$font-weight-bold;
+  line-height: 1;
+  inset-inline-end: -4px;
+  inset-block-end: -4px;
+  pointer-events: none;
+
+  @media (hover: none) and (pointer: coarse) {
+    display: none;
   }
 }
 
@@ -265,6 +363,11 @@ defineExpose({
     opacity: 0.7;
     filter: Grayscale(0.8);
     cursor: not-allowed;
+  }
+
+  &.is-kb-selected {
+    outline: 2px solid var(--yellow);
+    outline-offset: 2px;
   }
 
   &.is-active {
@@ -479,6 +582,11 @@ defineExpose({
     opacity: 0.3;
     flex-shrink: 0;
   }
+}
+
+.ball-option-item.is-kb-selected {
+  outline: 2px solid var(--yellow);
+  outline-offset: -2px;
 }
 </style>
 >

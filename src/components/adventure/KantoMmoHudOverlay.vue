@@ -17,6 +17,7 @@ import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 type MmoHostedViewId = 'home' | 'box' | 'pokedex' | 'gyms';
 import PVIcon from '@/components/common/PVIcon.vue';
 import { useUnifiedRewards } from '@/composables/rewards/useUnifiedRewards';
+import { useKeyboardRouter } from '@/composables/ui/useKeyboardRouter';
 import { PLAYER_CLASSES } from '@/data/player/playerClasses';
 import { getMapLocationById } from '@/data/world/maps';
 import {
@@ -405,6 +406,7 @@ const menuSearchQuery = ref('');
 const activeViewModal = ref<MmoHostedViewId | null>(null);
 
 watch(activeViewModal, (next) => {
+  uiStore.setOverworldOccluded(next !== null);
   emit('view-modal-change', next !== null);
 });
 let dismissTween: gsap.core.Tween | null = null;
@@ -419,13 +421,94 @@ function prefetchCommonModalsOnce(): void {
   emit('prefetch-views');
 }
 
+const selectedRodIndex = ref(0);
+const selectedMenuIndex = ref(0);
+const { registerKeyboardHandler } = useKeyboardRouter();
+
+watch(isRodPickerOpen, (open) => {
+  if (open) selectedRodIndex.value = 0;
+});
+
 watch(isMenuOpen, (open) => {
   if (open) {
+    selectedMenuIndex.value = 0;
     prefetchCommonModalsOnce();
     return;
   }
   menuSearchQuery.value = '';
 });
+
+const HUD_POPOVER_KEYBOARD_PRIORITY = 20;
+
+registerKeyboardHandler(
+  'overworld',
+  (e: KeyboardEvent): boolean => {
+    if (isRodPickerOpen.value) {
+      const rods = ownedFishingRods.value;
+      if (rods.length === 0) return false;
+      if (e.key === 'ArrowUp') {
+        selectedRodIndex.value =
+          selectedRodIndex.value <= 0 ? rods.length - 1 : selectedRodIndex.value - 1;
+        return true;
+      }
+      if (e.key === 'ArrowDown') {
+        selectedRodIndex.value = (selectedRodIndex.value + 1) % rods.length;
+        return true;
+      }
+      if (e.key === ' ' || e.key === 'Enter') {
+        const tier = rods[selectedRodIndex.value];
+        if (tier) selectFishingRod(tier);
+        return true;
+      }
+      return false;
+    }
+
+    if (isMenuOpen.value && typeof globalThis.document !== 'undefined') {
+      const buttons = Array.from(
+        globalThis.document.querySelectorAll<HTMLButtonElement>(
+          '.mmo-menu-item, .mmo-menu-group-toggle'
+        )
+      ).filter((el) => el.offsetParent !== null);
+      if (buttons.length === 0) return false;
+
+      const clearKbClass = (): void => {
+        for (const btn of buttons) btn.classList.remove('is-kb-selected');
+      };
+
+      if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
+        selectedMenuIndex.value =
+          selectedMenuIndex.value <= 0 ? buttons.length - 1 : selectedMenuIndex.value - 1;
+        clearKbClass();
+        const target = buttons[selectedMenuIndex.value];
+        if (target) {
+          target.classList.add('is-kb-selected');
+          target.scrollIntoView?.({ block: 'nearest' });
+        }
+        return true;
+      }
+
+      if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
+        selectedMenuIndex.value = (selectedMenuIndex.value + 1) % buttons.length;
+        clearKbClass();
+        const target = buttons[selectedMenuIndex.value];
+        if (target) {
+          target.classList.add('is-kb-selected');
+          target.scrollIntoView?.({ block: 'nearest' });
+        }
+        return true;
+      }
+
+      if (e.key === ' ' || e.key === 'Enter') {
+        const target = buttons[selectedMenuIndex.value];
+        if (target) target.click();
+        return true;
+      }
+    }
+
+    return false;
+  },
+  HUD_POPOVER_KEYBOARD_PRIORITY
+);
 
 const progress = computed(() => gameStore.state.kantoProgress ?? EMPTY_KANTO_PROGRESS);
 
@@ -1294,6 +1377,42 @@ onUnmounted(() => {
           >
             <PVIcon name="search" :size="20" />
           </button>
+
+          <section
+            v-if="isEnvOpen"
+            id="kanto-env-details-panel"
+            class="mmo-env-dropdown"
+            aria-label="Estado ambiental de la ruta"
+          >
+            <div class="mmo-buffs-dd-title"><span class="emoji">🌤️</span> ESTADO AMBIENTAL</div>
+            <div class="mmo-env-grid">
+              <span class="mmo-env-row">
+                <span class="mmo-env-label">Estación:</span>
+                <span class="mmo-env-value">
+                  <span class="emoji">{{ currentSeason.icon }}</span> {{ currentSeason.label }}
+                </span>
+              </span>
+              <span class="mmo-env-row">
+                <span class="mmo-env-label">Ciclo:</span>
+                <span class="mmo-env-value">
+                  <span class="emoji">{{ dayPhaseEmoji }}</span> {{ dayPhaseLabel }}
+                </span>
+              </span>
+              <span class="mmo-env-row">
+                <span class="mmo-env-label">Clima:</span>
+                <span class="mmo-env-value">
+                  <span class="emoji">{{ weatherMeta.icon }}</span> {{ weatherMeta.label }}
+                </span>
+              </span>
+            </div>
+            <p class="mmo-env-modifiers" :class="{ 'is-empty': !weatherMeta.modifiersText }">
+              {{
+                weatherMeta.modifiersText
+                  ? weatherMeta.modifiersText
+                  : 'Sin modificadores de clima activos.'
+              }}
+            </p>
+          </section>
         </div>
 
         <div
@@ -1310,42 +1429,6 @@ onUnmounted(() => {
             <div class="mmo-criminality-fill" :style="{ width: `${rocketCriminality}%` }" />
           </div>
         </div>
-
-        <section
-          v-if="isEnvOpen"
-          id="kanto-env-details-panel"
-          class="mmo-env-dropdown"
-          aria-label="Estado ambiental de la ruta"
-        >
-          <div class="mmo-buffs-dd-title"><span class="emoji">🌤️</span> ESTADO AMBIENTAL</div>
-          <div class="mmo-env-grid">
-            <span class="mmo-env-row">
-              <span class="mmo-env-label">Estación:</span>
-              <span class="mmo-env-value">
-                <span class="emoji">{{ currentSeason.icon }}</span> {{ currentSeason.label }}
-              </span>
-            </span>
-            <span class="mmo-env-row">
-              <span class="mmo-env-label">Ciclo:</span>
-              <span class="mmo-env-value">
-                <span class="emoji">{{ dayPhaseEmoji }}</span> {{ dayPhaseLabel }}
-              </span>
-            </span>
-            <span class="mmo-env-row">
-              <span class="mmo-env-label">Clima:</span>
-              <span class="mmo-env-value">
-                <span class="emoji">{{ weatherMeta.icon }}</span> {{ weatherMeta.label }}
-              </span>
-            </span>
-          </div>
-          <p class="mmo-env-modifiers" :class="{ 'is-empty': !weatherMeta.modifiersText }">
-            {{
-              weatherMeta.modifiersText
-                ? weatherMeta.modifiersText
-                : 'Sin modificadores de clima activos.'
-            }}
-          </p>
-        </section>
 
         <!-- Unified Events & Buffs: always compact icon/count chip; expands into full list on click -->
         <div v-if="activeBuffs.length > 0" class="mmo-buffs-collapsible">
@@ -1524,14 +1607,17 @@ onUnmounted(() => {
             aria-label="Elegir caña de pescar"
           >
             <button
-              v-for="tier in ownedFishingRods"
+              v-for="(tier, idx) in ownedFishingRods"
               :id="`btn-pick-rod-${tier}`"
               :key="tier"
               type="button"
               role="menuitemradio"
               :aria-checked="activeFishingRod === tier"
               class="mmo-rod-picker-row"
-              :class="{ 'is-active': activeFishingRod === tier }"
+              :class="{
+                'is-active': activeFishingRod === tier,
+                'is-kb-selected': !uiStore.isTouchDevice && idx === selectedRodIndex
+              }"
               @click.stop="selectFishingRod(tier)"
             >
               <img
@@ -2207,6 +2293,7 @@ onUnmounted(() => {
 }
 
 .mmo-route-row {
+  position: relative;
   display: inline-flex;
   align-items: center;
   gap: $spacing-sm-alt;
@@ -2397,6 +2484,8 @@ onUnmounted(() => {
 }
 
 .mmo-env-dropdown {
+  position: absolute;
+  z-index: calc(var(--z-low) + 6);
   display: flex;
   flex-direction: column;
   gap: $spacing-xs-5;
@@ -2407,7 +2496,8 @@ onUnmounted(() => {
   border-radius: $radius-lg-alt;
   background: Rgb(15 23 42 / 96%);
   color: var(--white, #fff);
-  margin-bottom: 4px;
+  inset-block-start: calc(100% + 6px);
+  inset-inline-end: 0;
   box-shadow: $shadow-card-dark;
 }
 
@@ -3245,5 +3335,12 @@ onUnmounted(() => {
   .is-hidden-mobile {
     display: none;
   }
+}
+
+.mmo-menu-item.is-kb-selected,
+.mmo-menu-group-toggle.is-kb-selected,
+.mmo-rod-picker-row.is-kb-selected {
+  outline: 2px solid var(--yellow);
+  outline-offset: -2px;
 }
 </style>

@@ -8,6 +8,7 @@ import CriminalityBar from '@/components/ui/CriminalityBar.vue';
 import HUD_SidebarLeft from '@/components/ui/HUD_SidebarLeft.vue';
 import { useBodyClass } from '@/composables/ui/useBodyClass';
 import { useGlobalModalHotkeys } from '@/composables/ui/useGlobalModalHotkeys';
+import { useKeyboardRouterMount } from '@/composables/ui/useKeyboardRouter';
 import { useMainLayout } from '@/composables/ui/useMainLayout';
 import { preloadShowdownWorker } from '@/logic/battle/showdownWorkerClient.ts';
 import { HUD_HEIGHT_UPDATE_DELAY_SEC } from '@/logic/constants/animations.ts';
@@ -60,6 +61,7 @@ const livePvP = useLivePvPStore();
 const breedingStore = useBreedingStore();
 const authStore = useAuthStore();
 
+useKeyboardRouterMount();
 useGlobalModalHotkeys();
 
 const isDebugActive = computed(

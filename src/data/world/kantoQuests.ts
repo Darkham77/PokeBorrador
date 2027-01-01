@@ -69,7 +69,6 @@ export interface KantoQuestDefinition {
   readonly followUpHint?: string;
 }
 
-export const KANTO_BICYCLE_PRICE = 1_000_000;
 const ROUTE2_FLASH_MIN_POKEDEX = 10;
 
 export const KANTO_QUESTS: Readonly<Record<KantoQuestId, KantoQuestDefinition>> = {
@@ -501,20 +500,19 @@ export const KANTO_QUESTS: Readonly<Record<KantoQuestId, KantoQuestDefinition>> 
     category: 'side',
     title: 'La Bicicleta de Ciudad Celeste',
     description:
-      'Canjeá tu Vale por una Bici en la Tienda de Bicis de Ciudad Celeste (se consume el vale) o comprala por ₽1.000.000.',
+      'Canjeá tu Vale por una Bici en la Tienda de Bicis de Ciudad Celeste (se consume el vale).',
     giverNodeId: 'cerulean',
     giverLabel: 'Tienda de Bicis',
     trigger: { kind: 'building', buildingIdMatchers: ['cerulean_bike_shop'] },
     prerequisites: ['vermilion_bike_voucher'],
     requiredKeyItems: ['bike_voucher'],
     consumedKeyItems: ['bike_voucher'],
-    alternativePriceMoney: KANTO_BICYCLE_PRICE,
     mapBuildingId: 'cerulean_bike_shop',
     reward: {
       hms: ['bicycle'],
       inventoryItems: [{ itemId: 'bicycle', qty: 1 }]
     },
-    missingHint: 'Necesitás el Vale por una Bici (Club de Fans de Ciudad Carmín) o ₽1.000.000.'
+    missingHint: 'Necesitás el Vale por una Bici (Club de Fans de Ciudad Carmín).'
   },
   route2_hm_flash: {
     id: 'route2_hm_flash',

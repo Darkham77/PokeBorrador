@@ -10,6 +10,7 @@ Battle UI Developers / QA Engineers.
 
 - Test component mounting, props, and DOM rendering for battle tooltips, modifiers, and battle UI sections under jsdom.
 - `test_move_tooltip_modifiers.spec.ts`: Unit tests verifying power calculations, weather/terrain modifiers, recovery/recoil text, and tactical notes in move tooltips.
+- [`BattleArenaControls.keyboard.test.ts`](./BattleArenaControls.keyboard.test.ts): Unit tests for battle arena keyboard shortcuts, arrow navigation, and touch suppression.
 
 ## Work Guidance
 

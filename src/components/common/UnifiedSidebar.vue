@@ -2,7 +2,10 @@
 import { computed, useTemplateRef, watch } from 'vue';
 
 import { useHorizontalScrollFade } from '@/composables/ui/useHorizontalScrollFade';
-import { CATEGORY_LABELS } from '@/data/inventory/items';
+import {
+  getOrderedSidebarCategories,
+  isSidebarCategoryId
+} from '@/logic/inventory/sidebarCategories';
 import type { BagMainTab } from '@/types/inventory/items';
 
 interface Props {
@@ -19,38 +22,9 @@ const props = withDefaults(defineProps<Props>(), {
 
 const emit = defineEmits<(e: 'update:activeCategory', category: string) => void>();
 
-const categories = computed(() => {
-  const allCats =
-    props.mainTab === 'materiales'
-      ? [
-          { id: 'todos', label: 'Todos', icon: '📦' },
-          { id: 'raw_material', label: CATEGORY_LABELS.raw_material, icon: '🪵' },
-          { id: 'refined_material', label: CATEGORY_LABELS.refined_material, icon: '🪙' },
-          { id: 'component', label: CATEGORY_LABELS.component, icon: '⚙️' }
-        ]
-      : [
-          { id: 'todos', label: 'Todos', icon: '📦' },
-          { id: 'utilizables', label: 'Utilizables', icon: '⭐' },
-          { id: 'stones', label: CATEGORY_LABELS.stones || 'Piedras', icon: '💎' },
-          { id: 'pokeballs', label: CATEGORY_LABELS.pokeballs, icon: '⚪' },
-          { id: 'potions', label: CATEGORY_LABELS.potions, icon: '🧪' },
-          { id: 'combat_held', label: CATEGORY_LABELS.combat_held, icon: '🎒' },
-          { id: 'breeding_held', label: CATEGORY_LABELS.breeding_held, icon: '🥚' },
-          { id: 'machinery', label: CATEGORY_LABELS.machinery, icon: '🏭' },
-          { id: 'tools', label: CATEGORY_LABELS.tools, icon: '🛠️' },
-          { id: 'tms', label: CATEGORY_LABELS.tms, icon: '📀' },
-          { id: 'otros', label: CATEGORY_LABELS.otros, icon: '✨' }
-        ];
-
-  const avail = props.availableCategories;
-  if (avail) {
-    return allCats.filter((cat) => {
-      if (cat.id === 'todos') return true;
-      return avail.includes(cat.id);
-    });
-  }
-  return allCats;
-});
+const categories = computed(() =>
+  getOrderedSidebarCategories(props.mainTab, props.availableCategories?.filter(isSidebarCategoryId))
+);
 
 const setCategory = (id: string): void => {
   emit('update:activeCategory', id);

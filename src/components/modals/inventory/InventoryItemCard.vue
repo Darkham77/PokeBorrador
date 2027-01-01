@@ -7,6 +7,7 @@ import PVTooltip from '@/components/common/PVTooltip.vue';
 import { SHOP_SELLBACK_PRICE_RATIO } from '@/logic/constants/gameplay';
 import { getAssetUrl, ASSET_TYPES } from '@/logic/services/assetService';
 import { getItemTierLabel, getItemTierColor } from '@/logic/utils/itemTierResolver';
+import { useUIStore } from '@/stores/ui';
 import type { ItemTier } from '@/types/inventory/items';
 
 interface InventoryItem {
@@ -23,15 +24,19 @@ interface InventoryItem {
 interface Props {
   item: InventoryItem;
   isSelected?: boolean;
+  isKbSelected?: boolean;
   multiSelectMode?: boolean;
   sellMode?: boolean;
 }
 
 const props = withDefaults(defineProps<Props>(), {
   isSelected: false,
+  isKbSelected: false,
   multiSelectMode: false,
   sellMode: false
 });
+
+const uiStore = useUIStore();
 
 defineEmits<(e: 'click', event: MouseEvent) => void>();
 
@@ -202,11 +207,13 @@ onMounted(() => {
     class="inventory-item-card"
     :class="{
       selected: isSelected,
+      'is-kb-selected': props.isKbSelected && !uiStore.isTouchDevice,
       'multi-mode': multiSelectMode,
       [tierClass]: true
     }"
     :style="{ '--tier-color': tierColor }"
     role="button"
+    data-kb-grid-card="true"
     tabindex="0"
     @click.stop="$emit('click', $event)"
   >
@@ -488,6 +495,11 @@ onMounted(() => {
         color: var(--black) !important;
       }
     }
+  }
+
+  &.is-kb-selected {
+    outline: 2px solid var(--yellow);
+    outline-offset: 2px;
   }
 }
 </style>

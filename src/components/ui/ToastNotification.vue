@@ -215,6 +215,8 @@ function onLeave(el: Element, done: () => void): void {
       id="notification-stack"
       class="toast-stack"
       :class="{
+        'has-active-toasts': uiStore.notifications.length > 0,
+        'is-popover-open': isNotificationsOpen,
         'is-fullscreen-toast': uiStore.isAnyFullscreenModalOpen,
         'is-modal-open': isAnyModalOpen,
         'is-hud-editable': hudLayout.isEditMode,
@@ -285,13 +287,18 @@ function onLeave(el: Element, done: () => void): void {
   position: fixed;
   top: 182px;
   right: 12px;
-  z-index: var(--z-toast);
+  z-index: calc(var(--z-low) - 4);
   display: flex;
   flex-direction: column;
   align-items: flex-end;
   gap: $spacing-md-alt;
   max-width: 340px;
   pointer-events: none;
+
+  &.has-active-toasts,
+  &.is-popover-open {
+    z-index: var(--z-toast);
+  }
 
   &.is-align-left {
     align-items: flex-start;

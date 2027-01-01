@@ -1,10 +1,12 @@
 <script setup lang="ts">
-import { computed, toRef } from 'vue';
+import { computed, toRef, useTemplateRef } from 'vue';
 
 import BaseModal from '@/components/common/BaseModal.vue';
 import ShopEmptyState from '@/components/common/ShopEmptyState.vue';
 import ShopSearchControls from '@/components/common/ShopSearchControls.vue';
 import UnifiedSidebar from '@/components/common/UnifiedSidebar.vue';
+import { useShopLogic } from '@/composables/inventory/useShopLogic';
+import { useShopKeyboardNav } from '@/composables/ui/useShopKeyboardNav';
 import { formatCurrency } from '@/logic/utils/formatters';
 import { useGameStore } from '@/stores/game';
 import { useShopStore } from '@/stores/inventory/shop';
@@ -29,8 +31,8 @@ const PORYGON_REWARD_LEVEL = 20 as const;
 
 const ui = useUIStore();
 const isSmallScreen = computed(() => ui.isSmallScreen);
-
-import { useShopLogic } from '@/composables/inventory/useShopLogic';
+const modalContainerRef = useTemplateRef<HTMLElement>('modalContainerRef');
+const gridWrapperRef = useTemplateRef<HTMLElement>('gridWrapperRef');
 
 const {
   activeMainTab,
@@ -51,6 +53,20 @@ const {
 const close = (): void => {
   emit('close');
 };
+
+const { selectedIndex, isActive: isShopActive } = useShopKeyboardNav({
+  show: () => props.show,
+  containerRef: modalContainerRef,
+  gridRef: gridWrapperRef,
+  cardSelector: '.bc-shop-item-card',
+  items: filteredItems,
+  activeTab,
+  availableCategories,
+  activeMainTab,
+  onConfirm: (item) => {
+    shopStore.buyItemBC(item.id);
+  }
+});
 </script>
 
 <template>
@@ -93,7 +109,7 @@ const close = (): void => {
       </div>
     </template>
 
-    <div class="shop-modal-container">
+    <div ref="modalContainerRef" class="shop-modal-container">
       <!-- Sidebar de Categorías -->
       <UnifiedSidebar
         v-model:active-category="activeTab"
@@ -106,6 +122,7 @@ const close = (): void => {
       <div class="shop-main">
         <!-- Pestañas Principales en el modal de Tienda BC -->
         <div class="modal-main-tabs">
+          <kbd v-if="!ui.isTouchDevice" class="modal-tab-keycap" aria-hidden="true">Q</kbd>
           <button
             class="modal-tab-btn"
             :class="{ active: activeMainTab === 'productos' }"
@@ -120,6 +137,7 @@ const close = (): void => {
           >
             Materiales
           </button>
+          <kbd v-if="!ui.isTouchDevice" class="modal-tab-keycap" aria-hidden="true">E</kbd>
         </div>
 
         <!-- Object Search Bar -->
@@ -182,9 +200,14 @@ const close = (): void => {
         </div>
 
         <!-- Items Grid -->
-        <div class="bc-shop-grid-wrapper custom-scrollbar">
+        <div ref="gridWrapperRef" class="bc-shop-grid-wrapper custom-scrollbar">
           <div v-if="filteredItems.length > 0" class="bc-shop-premium-grid">
-            <BCShopItemCard v-for="item in filteredItems" :key="item.id" :item="item" />
+            <BCShopItemCard
+              v-for="(item, idx) in filteredItems"
+              :key="item.id"
+              :item="item"
+              :is-kb-selected="!ui.isTouchDevice && isShopActive && idx === selectedIndex"
+            />
           </div>
 
           <!-- Empty State -->

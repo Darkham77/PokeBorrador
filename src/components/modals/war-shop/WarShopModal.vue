@@ -1,14 +1,16 @@
 <script setup lang="ts">
 import { gsap } from 'gsap';
-import { ref, computed, watch, nextTick, onMounted } from 'vue';
+import { ref, computed, watch, nextTick, onMounted, inject, useTemplateRef, type Ref } from 'vue';
 
 import BaseModal from '@/components/common/BaseModal.vue';
 import PVIcon from '@/components/common/PVIcon.vue';
 import ShopEmptyState from '@/components/common/ShopEmptyState.vue';
 import ShopSearchControls from '@/components/common/ShopSearchControls.vue';
 import UnifiedSidebar from '@/components/common/UnifiedSidebar.vue';
+import { useShopKeyboardNav } from '@/composables/ui/useShopKeyboardNav';
 import { SHOP_ITEMS } from '@/data/inventory/items';
 import { useGameStore } from '@/stores/game';
+import { useShopStore } from '@/stores/inventory/shop';
 import { useModalStore } from '@/stores/modals';
 import { useUIStore } from '@/stores/ui';
 import { useWarStore } from '@/stores/war';
@@ -21,6 +23,12 @@ import WarShopItemCard from './WarShopItemCard.vue';
 const uiStore = useUIStore();
 const warStore = useWarStore();
 const gameStore = useGameStore();
+const shopStore = useShopStore();
+const isModalTop = inject<Ref<boolean>>('isModalTop', ref(false));
+const isShopActive = computed(() => props.show && isModalTop.value);
+const modalContainerRef = useTemplateRef<HTMLElement>('modalContainerRef');
+const gridWrapperRef = useTemplateRef<HTMLElement>('gridWrapperRef');
+const isBuying = ref(false);
 
 const WAR_SHOP_CARD_INITIAL_OPACITY = 0;
 const WAR_SHOP_CARD_INITIAL_Y_OFFSET = 15;
@@ -70,6 +78,25 @@ const availableCategories = computed<string[]>(() => {
     cats.add(item.cat || 'otros');
   }
   return Array.from(cats);
+});
+
+const { selectedIndex } = useShopKeyboardNav({
+  isActive: isShopActive,
+  containerRef: modalContainerRef,
+  gridRef: gridWrapperRef,
+  cardSelector: '.war-shop-item-card',
+  items: filteredItems,
+  activeTab,
+  availableCategories,
+  onConfirm: async (item) => {
+    if (isBuying.value) return;
+    isBuying.value = true;
+    try {
+      await shopStore.buyItemWar(item.id);
+    } finally {
+      isBuying.value = false;
+    }
+  }
 });
 
 const animateGrid = async (): Promise<void> => {
@@ -175,7 +202,7 @@ if (typeof globalThis.window !== 'undefined') {
       </div>
     </template>
 
-    <div class="shop-modal-container">
+    <div ref="modalContainerRef" class="shop-modal-container">
       <!-- Sidebar de Categorías -->
       <UnifiedSidebar
         v-model:active-category="activeTab"
@@ -203,7 +230,7 @@ if (typeof globalThis.window !== 'undefined') {
         </ShopSearchControls>
 
         <!-- Rejilla de Objetos -->
-        <div class="shop-grid-wrapper custom-scrollbar">
+        <div ref="gridWrapperRef" class="shop-grid-wrapper custom-scrollbar">
           <!-- Hint Message Banner -->
           <div class="war-shop-hint-banner">
             <PVIcon name="info" :size="16" class="info-icon" />
@@ -211,7 +238,12 @@ if (typeof globalThis.window !== 'undefined') {
           </div>
 
           <div v-if="filteredItems.length > 0" class="shop-premium-grid">
-            <WarShopItemCard v-for="item in filteredItems" :key="item.id" :item="item" />
+            <WarShopItemCard
+              v-for="(item, idx) in filteredItems"
+              :key="item.id"
+              :item="item"
+              :is-kb-selected="!uiStore.isTouchDevice && isShopActive && idx === selectedIndex"
+            />
           </div>
 
           <!-- Empty State -->

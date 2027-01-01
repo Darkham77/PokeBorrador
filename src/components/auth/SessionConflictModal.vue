@@ -1,14 +1,17 @@
 <script setup lang="ts">
+import { computed, inject, ref, useTemplateRef, type Ref } from 'vue';
+
 import PVIcon from '@/components/common/PVIcon.vue';
 import PVLoadingOverlay from '@/components/common/PVLoadingOverlay.vue';
 import { useGsapTransition } from '@/composables/ui/useGsapTransition';
+import { useModalSpatialNav } from '@/composables/ui/useModalSpatialNav';
 import { useAuthStore } from '@/stores/auth';
 
 interface Props {
   show?: boolean;
 }
 
-withDefaults(defineProps<Props>(), {
+const props = withDefaults(defineProps<Props>(), {
   show: false
 });
 
@@ -20,6 +23,13 @@ defineEmits<(e: 'close') => void>();
 
 const authStore = useAuthStore();
 const { beforeEnter, enter, leave } = useGsapTransition({ type: 'fade' });
+const dialogRef = useTemplateRef<HTMLElement>('dialogRef');
+const isModalTop = inject<Ref<boolean>>('isModalTop', ref(true));
+
+useModalSpatialNav({
+  panelRef: dialogRef,
+  isActive: computed(() => props.show && isModalTop.value)
+});
 
 function handleReconnect(): void {
   globalThis.location.reload();
@@ -33,36 +43,44 @@ async function handleLogout(): Promise<void> {
 <template>
   <Teleport to="body">
     <Transition :css="false" @before-enter="beforeEnter" @enter="enter" @leave="leave">
-      <PVLoadingOverlay
-        v-if="show"
-        theme="warning"
-        title="SESIÓN ABIERTA EN OTRO LUGAR"
-        message="Parece que abriste el juego en otra pestaña o navegador. Para jugar aquí, debés cerrar las otras instancias."
-        icon="⚠️"
-        :show-spinner="false"
-        :critical="true"
+      <div
+        v-if="props.show"
+        ref="dialogRef"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Sesión abierta en otro lugar"
+        data-modal-spatial-root="true"
       >
-        <template #actions>
-          <button
-            id="session-conflict-reclaim-btn"
-            class="action-btn reclaim-btn"
-            @click.stop="handleReconnect"
-          >
-            <PVIcon name="play" :size="16" /> USAR AQUÍ
-          </button>
-          <button
-            id="session-conflict-logout-btn"
-            class="action-btn danger-btn"
-            @click.stop="handleLogout"
-          >
-            CERRAR SESIÓN
-          </button>
-        </template>
+        <PVLoadingOverlay
+          theme="warning"
+          title="SESIÓN ABIERTA EN OTRO LUGAR"
+          message="Parece que abriste el juego en otra pestaña o navegador. Para jugar aquí, debés cerrar las otras instancias."
+          icon="⚠️"
+          :show-spinner="false"
+          :critical="true"
+        >
+          <template #actions>
+            <button
+              id="session-conflict-reclaim-btn"
+              class="action-btn reclaim-btn"
+              @click.stop="handleReconnect"
+            >
+              <PVIcon name="play" :size="16" /> USAR AQUÍ
+            </button>
+            <button
+              id="session-conflict-logout-btn"
+              class="action-btn danger-btn"
+              @click.stop="handleLogout"
+            >
+              CERRAR SESIÓN
+            </button>
+          </template>
 
-        <template #footer>
-          ID de sesión: <code>{{ authStore.sessionId.substring(0, 8) }}</code>
-        </template>
-      </PVLoadingOverlay>
+          <template #footer>
+            ID de sesión: <code>{{ authStore.sessionId.substring(0, 8) }}</code>
+          </template>
+        </PVLoadingOverlay>
+      </div>
     </Transition>
   </Teleport>
 </template>

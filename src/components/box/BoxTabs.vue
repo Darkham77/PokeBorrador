@@ -2,6 +2,9 @@
 import { computed } from 'vue';
 
 import { MAX_POKEMON_BOX_PAGES_LIMIT } from '@/logic/constants/gameplay';
+import { useUIStore } from '@/stores/ui';
+
+const uiStore = useUIStore();
 
 const props = withDefaults(
   defineProps<{
@@ -25,6 +28,7 @@ const canBuyMoreBoxes = computed(() => (props.boxCount ?? 0) < MAX_POKEMON_BOX_P
 <template>
   <div class="box-tabs glass-morphism">
     <div class="tabs-list">
+      <kbd v-if="!uiStore.isTouchDevice" class="modal-tab-keycap" aria-hidden="true">Q</kbd>
       <button
         v-for="i in props.boxCount"
         id="box-tabs-btn-caja-i"
@@ -35,6 +39,7 @@ const canBuyMoreBoxes = computed(() => (props.boxCount ?? 0) < MAX_POKEMON_BOX_P
       >
         CAJA {{ i }}
       </button>
+      <kbd v-if="!uiStore.isTouchDevice" class="modal-tab-keycap" aria-hidden="true">E</kbd>
 
       <button
         v-if="canBuyMoreBoxes"

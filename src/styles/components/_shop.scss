@@ -269,3 +269,7 @@
     }
   }
 }
+
+.modal-tab-keycap {
+  @include modal-tab-keycap;
+}

@@ -16,6 +16,7 @@ interface Props {
   isBoxEmpty?: boolean;
   hasActiveFilters?: boolean;
   isFastMode?: boolean;
+  kbSelectedIndex?: number;
 }
 
 withDefaults(defineProps<Props>(), {
@@ -23,7 +24,8 @@ withDefaults(defineProps<Props>(), {
   selectionType: null,
   isBoxEmpty: false,
   hasActiveFilters: false,
-  isFastMode: false
+  isFastMode: false,
+  kbSelectedIndex: -1
 });
 
 const emit = defineEmits<(e: 'pokemonClick', index: number) => void>();
@@ -40,12 +42,13 @@ const emit = defineEmits<(e: 'pokemonClick', index: number) => void>();
   </div>
   <div v-else class="box-grid">
     <BoxPokemonCard
-      v-for="item in displayList"
+      v-for="(item, idx) in displayList"
       id="box-grid-boxpokemoncard-1"
       :key="item.index"
       :pokemon="item.p"
       :index="item.index"
       :is-selected="selection.includes(item.index)"
+      :is-kb-selected="kbSelectedIndex === idx"
       :selection-type="selectionType"
       :is-fast-mode="isFastMode"
       data-ignore="[PureVue-Ignore]"

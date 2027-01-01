@@ -4,15 +4,17 @@ const GSAP_ANIM_SCALE_START = 0.95;
 const GSAP_ANIM_GRID_DURATION_SEC = 0.4;
 const GSAP_ANIM_GRID_STAGGER_SEC = 0.04;
 import { gsap } from 'gsap';
-import { ref, computed, watch, nextTick } from 'vue';
+import { ref, computed, watch, nextTick, inject, useTemplateRef, type Ref } from 'vue';
 
 import BaseModal from '@/components/common/BaseModal.vue';
 import ShopEmptyState from '@/components/common/ShopEmptyState.vue';
 import ShopSearchControls from '@/components/common/ShopSearchControls.vue';
 import UnifiedSidebar from '@/components/common/UnifiedSidebar.vue';
 import { compareShopItems } from '@/composables/inventory/useShopLogic';
+import { useShopKeyboardNav } from '@/composables/ui/useShopKeyboardNav';
 import { getItemById, type ItemId } from '@/data/inventory/items';
 import { useGameStore } from '@/stores/game';
+import { useShopStore } from '@/stores/inventory/shop';
 import { useUIStore } from '@/stores/ui';
 import type { ItemTier } from '@/types/inventory/items';
 import type { ItemSortKey } from '@/types/system/game';
@@ -134,6 +136,10 @@ const activeTab = ref('todos');
 const search = ref('');
 const sortKey = ref<ItemSortKey>('name');
 const sortOrder = ref<'asc' | 'desc'>('asc');
+const shopStore = useShopStore();
+const isModalTop = inject<Ref<boolean>>('isModalTop', ref(false));
+const isShopActive = computed(() => props.show && isModalTop.value);
+const modalContainerRef = useTemplateRef<HTMLElement>('modalContainerRef');
 const gridRef = ref<HTMLElement | null>(null);
 
 const filteredItems = computed<
@@ -190,6 +196,19 @@ watch([activeTab, search], () => {
   animateGrid();
 });
 
+const { selectedIndex } = useShopKeyboardNav({
+  isActive: isShopActive,
+  containerRef: modalContainerRef,
+  gridRef: gridRef,
+  cardSelector: '.rep-shop-item-card',
+  items: filteredItems,
+  activeTab,
+  availableCategories,
+  onConfirm: (item) => {
+    void shopStore.buyReputationItem(item);
+  }
+});
+
 watch(
   () => props.show,
   (val) => {
@@ -244,7 +263,7 @@ const close = (): void => {
       </div>
     </template>
 
-    <div class="shop-modal-container">
+    <div ref="modalContainerRef" class="shop-modal-container">
       <!-- Sidebar de Categorías -->
       <UnifiedSidebar
         v-model:active-category="activeTab"
@@ -278,9 +297,14 @@ const close = (): void => {
         </ShopSearchControls>
 
         <!-- Rejilla de Objetos -->
-        <div class="rep-shop-grid-wrapper custom-scrollbar">
+        <div ref="gridRef" class="rep-shop-grid-wrapper custom-scrollbar">
           <div v-if="filteredItems.length > 0" class="rep-shop-premium-grid">
-            <ReputationShopItemCard v-for="item in filteredItems" :key="item.id" :item="item" />
+            <ReputationShopItemCard
+              v-for="(item, idx) in filteredItems"
+              :key="item.id"
+              :item="item"
+              :is-kb-selected="!uiStore.isTouchDevice && isShopActive && idx === selectedIndex"
+            />
           </div>
 
           <!-- Empty State -->

@@ -22,6 +22,12 @@ export type ItemCategory = (typeof ITEM_CATEGORIES)[number];
 export const BAG_MAIN_TABS = ['productos', 'materiales'] as const;
 export type BagMainTab = (typeof BAG_MAIN_TABS)[number];
 
+export const INVENTORY_TAB_IDS = ['productos', 'materiales', 'key_items'] as const;
+export type InventoryTabId = (typeof INVENTORY_TAB_IDS)[number];
+
+export const SIDEBAR_CATEGORY_IDS = ['todos', 'utilizables', ...ITEM_CATEGORIES] as const;
+export type SidebarCategoryId = (typeof SIDEBAR_CATEGORY_IDS)[number];
+
 export const ITEM_MENU_ACTIONS = ['use', 'sell', 'release'] as const;
 export type ItemMenuAction = (typeof ITEM_MENU_ACTIONS)[number];
 

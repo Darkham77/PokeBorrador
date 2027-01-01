@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, ref, watch } from 'vue';
 
 import BaseModal from '@/components/common/BaseModal.vue';
 import PVIcon from '@/components/common/PVIcon.vue';
+import { useKeyboardRouter } from '@/composables/ui/useKeyboardRouter';
 import { getItemById } from '@/data/inventory/items';
 import { isProtectedKeyItem } from '@/logic/adventure/kantoQuestEngine';
 import { isEquippableHeldItem } from '@/logic/items/helpers/itemTargetValidator';
@@ -59,6 +60,55 @@ const isProtectedItem = computed(() => (props.item ? isProtectedKeyItem(props.it
 const handleSelect = (actionType: ItemMenuAction): void => {
   emit('action', actionType);
 };
+
+const visibleActions = computed<ItemMenuAction[]>(() => {
+  const actions: ItemMenuAction[] = [];
+  if (
+    (uiStore.inventoryTarget && isUsableOnInventoryTarget.value) ||
+    (!uiStore.inventoryTarget && !props.battleMode && isItemUsableOrEquippable.value)
+  ) {
+    actions.push('use');
+  }
+  if (!props.battleMode && !isProtectedItem.value) {
+    actions.push('sell', 'release');
+  }
+  return actions;
+});
+
+const selectedActionIndex = ref(0);
+watch(
+  () => props.show,
+  (isOpen) => {
+    if (isOpen) selectedActionIndex.value = 0;
+  }
+);
+
+const ACTION_MENU_KEYBOARD_PRIORITY = 15;
+const { registerKeyboardHandler } = useKeyboardRouter();
+registerKeyboardHandler(
+  'modal',
+  (e: KeyboardEvent): boolean => {
+    if (!props.show || !props.item) return false;
+    const actions = visibleActions.value;
+    if (actions.length === 0) return false;
+
+    if (e.key === 'ArrowUp') {
+      selectedActionIndex.value = Math.max(0, selectedActionIndex.value - 1);
+      return true;
+    }
+    if (e.key === 'ArrowDown') {
+      selectedActionIndex.value = Math.min(actions.length - 1, selectedActionIndex.value + 1);
+      return true;
+    }
+    if (e.key === ' ' || e.key === 'Enter') {
+      const action = actions[selectedActionIndex.value];
+      if (action) handleSelect(action);
+      return true;
+    }
+    return false;
+  },
+  ACTION_MENU_KEYBOARD_PRIORITY
+);
 </script>
 
 <template>
@@ -81,6 +131,9 @@ const handleSelect = (actionType: ItemMenuAction): void => {
         id="inventory-action-menu-btn-use-target"
         type="button"
         class="menu-btn vicio-primary"
+        :class="{
+          'is-kb-selected': !uiStore.isTouchDevice && visibleActions[selectedActionIndex] === 'use'
+        }"
         @click.stop="handleSelect('use')"
       >
         <PVIcon name="shiny" :size="16" class="icon" /> USAR / EQUIPAR
@@ -90,6 +143,9 @@ const handleSelect = (actionType: ItemMenuAction): void => {
         id="inventory-action-menu-btn-use"
         type="button"
         class="menu-btn vicio-primary"
+        :class="{
+          'is-kb-selected': !uiStore.isTouchDevice && visibleActions[selectedActionIndex] === 'use'
+        }"
         @click.stop="handleSelect('use')"
       >
         <template v-if="isItemHeld">
@@ -102,6 +158,9 @@ const handleSelect = (actionType: ItemMenuAction): void => {
         id="inventory-action-menu-btn-sell"
         type="button"
         class="menu-btn vicio-warning"
+        :class="{
+          'is-kb-selected': !uiStore.isTouchDevice && visibleActions[selectedActionIndex] === 'sell'
+        }"
         @click.stop="handleSelect('sell')"
       >
         <PVIcon name="money" :size="16" class="icon" /> VENDER
@@ -111,6 +170,10 @@ const handleSelect = (actionType: ItemMenuAction): void => {
         id="inventory-action-menu-btn-release"
         type="button"
         class="menu-btn vicio-danger"
+        :class="{
+          'is-kb-selected':
+            !uiStore.isTouchDevice && visibleActions[selectedActionIndex] === 'release'
+        }"
         @click.stop="handleSelect('release')"
       >
         <PVIcon name="trash" :size="16" class="icon" /> TIRAR
@@ -153,6 +216,11 @@ const handleSelect = (actionType: ItemMenuAction): void => {
 
     .icon {
       font-size: var(--font-16);
+    }
+
+    &.is-kb-selected {
+      outline: 2px solid var(--yellow);
+      outline-offset: 2px;
     }
   }
 }

@@ -36,6 +36,7 @@ const props = withDefaults(
     pokemon: Pokemon;
     index: number;
     isSelected?: boolean;
+    isKbSelected?: boolean;
     selectionType?: string | null;
     isFastMode?: boolean;
     hideStats?: boolean;
@@ -43,6 +44,7 @@ const props = withDefaults(
   }>(),
   {
     isSelected: false,
+    isKbSelected: false,
     selectionType: null,
     isFastMode: false,
     hideStats: false,
@@ -205,7 +207,8 @@ onUnmounted(() => {
 <template>
   <div
     id="box-pokemon-card-div-1"
-    :class="cardClasses"
+    data-kb-grid-card="true"
+    :class="[cardClasses, { 'is-kb-selected': !uiStore.isTouchDevice && props.isKbSelected }]"
     :style="{
       '--tier-color': tierInfo.color,
       '--tier-color-rgb': tierInfo.rgb
@@ -347,6 +350,12 @@ onUnmounted(() => {
 
   transform: Translatez(0);
   border-color: var(--tier-color, Rgb(255 255 255 / 15%));
+
+  &.is-kb-selected {
+    outline: 2px solid var(--yellow);
+    outline-offset: -2px;
+    box-shadow: var(--shadow-glow-yellow-sm);
+  }
 
   &.is-premium-tier {
     @include pokemon-card-premium-tier;

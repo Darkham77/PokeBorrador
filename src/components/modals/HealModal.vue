@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { gsap } from 'gsap';
-import { ref, computed, onMounted, onUnmounted, watch } from 'vue';
+import { ref, computed, onMounted, onUnmounted, watch, inject, type Ref } from 'vue';
 
 import BaseModal from '@/components/common/BaseModal.vue';
 import PVIcon from '@/components/common/PVIcon.vue';
 import PVSpriteFX from '@/components/common/PVSpriteFX.vue';
+import { useKeyboardRouter } from '@/composables/ui/useKeyboardRouter';
 import { toPokemonType } from '@/data/battle/types';
 import { getPokemonTier } from '@/logic/pokemon/tierEngine';
 import { pokemonDataProvider } from '@/logic/providers/pokemonDataProvider';
@@ -36,7 +37,7 @@ interface Props {
   show?: boolean;
 }
 
-defineProps<Props>();
+const props = defineProps<Props>();
 
 const emit = defineEmits<(e: 'close') => void>();
 
@@ -235,6 +236,30 @@ function onBadgeEnter(el: Element, done: () => void): void {
     ease: 'power1.inOut'
   });
 }
+
+const isModalTop = inject<Ref<boolean>>('isModalTop', ref(false));
+const HEAL_MODAL_KEYBOARD_PRIORITY = 10;
+const { registerKeyboardHandler } = useKeyboardRouter();
+
+registerKeyboardHandler(
+  'modal',
+  (e: KeyboardEvent): boolean => {
+    if (!props.show || !isModalTop.value) return false;
+    if (e.key !== ' ' && e.key !== 'Enter') return false;
+    if (
+      e.target instanceof HTMLElement &&
+      e.target.closest('#heal-modal-cancel-btn, #heal-modal-primary-btn') !== null
+    ) {
+      return false;
+    }
+    if (cost.value > 0 && !isHealing.value && !healButtonState.value.disabled) {
+      void handleHeal();
+      return true;
+    }
+    return false;
+  },
+  HEAL_MODAL_KEYBOARD_PRIORITY
+);
 
 async function handleHeal(): Promise<void> {
   if (cost.value === 0) {

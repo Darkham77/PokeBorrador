@@ -126,6 +126,12 @@
 %shop-card-unified-base {
   mask-image: Radial-Gradient(white, black);
 
+  &.is-kb-selected {
+    outline: 2px solid var(--yellow);
+    outline-offset: -2px;
+    box-shadow: var(--shadow-glow-yellow-sm);
+  }
+
   &.tier-common {
     background: Rgb(148 163 184 / 3%) !important;
     border-color: Rgb(148 163 184 / 25%);

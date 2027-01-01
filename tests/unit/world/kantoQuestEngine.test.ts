@@ -1,7 +1,6 @@
 import { safeParse } from 'valibot';
 import { describe, expect, it } from 'vite-plus/test';
 
-import { KANTO_BICYCLE_PRICE } from '@/data/world/kantoQuests';
 import {
   applyKantoQuestCompletion,
   canCompleteKantoQuest,
@@ -76,25 +75,22 @@ describe('Kanto Tanda 1 Quest Engine & Key Item Protection', () => {
     expect(bikeRes!.nextMoney).toBe(0);
   });
 
-  it('allows buying Bicycle directly for ₽1,000,000 without voucher', () => {
+  it('requires bike_voucher even with ₽1,000,000+ (no cash alternative)', () => {
     const denied = canCompleteKantoQuest('cerulean_bicycle', {
       progress: EMPTY_KANTO_PROGRESS,
       badgeCount: 0,
       pokedexCount: 1,
-      money: KANTO_BICYCLE_PRICE - 1
+      money: 1_000_000
     });
     expect(denied.eligible).toBe(false);
-
-    const bought = applyKantoQuestCompletion('cerulean_bicycle', {
-      progress: EMPTY_KANTO_PROGRESS,
-      badgeCount: 0,
-      pokedexCount: 1,
-      money: KANTO_BICYCLE_PRICE
-    });
-    expect(bought).not.toBeNull();
-    expect(bought!.nextMoney).toBe(0);
-    expect(bought!.consumedKeyItems).toEqual([]);
-    expect(bought!.nextProgress.hms).toContain('bicycle');
+    expect(
+      applyKantoQuestCompletion('cerulean_bicycle', {
+        progress: EMPTY_KANTO_PROGRESS,
+        badgeCount: 0,
+        pokedexCount: 1,
+        money: 1_000_000
+      })
+    ).toBeNull();
   });
 
   it('grants S.S. Anne ticket from Bill and unlocks HM Cut without consuming the ticket', () => {

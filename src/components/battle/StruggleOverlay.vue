@@ -8,18 +8,15 @@ import { useBattleStore } from '@/stores/battle/battle';
 import type { Move } from '@/types/pokemon/pokemon';
 
 import BattleMoveSlot from './BattleMoveSlot.vue';
+import { isBattleStruggleMode } from './battleMoveSlotHelpers';
 
 const battleStore = useBattleStore();
 const player = computed(() => battleStore.player);
 
 /** True when all PP are 0 and the Pokémon is not in a locked/forced cycle. */
-const isStruggleMode = computed(() => {
-  const p = player.value;
-  if (!p || !p.moves) return false;
-  const isLocked = isPokemonLocked(p);
-  if (isLocked) return false;
-  return p.moves.every((m) => !m || m.pp <= 0);
-});
+const isStruggleMode = computed(() =>
+  isBattleStruggleMode(player.value, isPokemonLocked(player.value))
+);
 
 const STRUGGLE_BASE_POWER = 50;
 const STRUGGLE_RECOIL_RATIO = 0.25;

@@ -26,7 +26,7 @@ import type { Pokemon, Move } from '@/types/pokemon/pokemon';
 // ─────────────────────────────────────────────────────────────────────────────
 
 vi.mock('@/logic/events/gameBus', () => ({
-  gameBus: { emit: vi.fn() }
+  gameBus: { emit: vi.fn(), on: vi.fn(), off: vi.fn() }
 }));
 
 vi.mock('@/logic/providers/pokemonDataProvider', () => ({

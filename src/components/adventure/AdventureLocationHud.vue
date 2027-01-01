@@ -14,8 +14,10 @@ import { computed, useTemplateRef, watch, type CSSProperties } from 'vue';
 
 import PVIcon from '@/components/common/PVIcon.vue';
 import { useElementResizeObserver } from '@/composables/ui/useElementResizeObserver';
+import { useKeyboardRouter } from '@/composables/ui/useKeyboardRouter';
 import type { UiIconId } from '@/data/ui/uiIcons';
 import { isCaveOrMountainNode } from '@/logic/adventure/poiLabelScale';
+import { useUIStore } from '@/stores/ui';
 import type {
   AdventureBuildingActionKind,
   AdventureWorldNode,
@@ -165,6 +167,86 @@ const effectiveHasWaterHunt = computed<boolean>(
   () => props.hasWaterHuntOverride ?? Boolean(props.currentNode?.hasWaterHunt)
 );
 
+const HUD_ACTION_KEYS = ['w', 'a', 's', 'd', 'f', 'g'] as const;
+const HUD_ACTION_KEY_INDEX: ReadonlyMap<string, number> = new Map(
+  HUD_ACTION_KEYS.map((k, idx) => [k, idx])
+);
+
+interface VisibleHudAction {
+  id: string;
+  trigger: () => void;
+}
+
+const visibleHudActions = computed<readonly VisibleHudAction[]>(() => {
+  if (!showParkedBar.value || !props.currentNode) return [];
+  const list: VisibleHudAction[] = [];
+
+  if (canHuntGrass.value && !isGrassHuntBlocked.value) {
+    list.push({ id: 'hunt', trigger: () => emitHuntWild('tall_grass') });
+  }
+  if (canHuntWater.value && !isWaterHuntBlocked.value) {
+    list.push({ id: 'hunt-water', trigger: () => emitHuntWild('water') });
+  }
+  if (canFish.value && !isFishBlocked.value) {
+    list.push({ id: 'fish', trigger: () => emitHuntWild('fishing') });
+  }
+  if (
+    isCurrentNodeCave.value &&
+    !canHuntGrass.value &&
+    !isGrassHuntBlocked.value &&
+    !canHuntWater.value &&
+    !isWaterHuntBlocked.value &&
+    !canFish.value &&
+    !isFishBlocked.value
+  ) {
+    list.push({ id: 'explore', trigger: emitExplore });
+  }
+
+  for (const hotspot of props.buildingHotspots.slice(0, 5)) {
+    list.push({
+      id: `building-${hotspot.id}`,
+      trigger: () => emitBuildingClick(hotspot)
+    });
+  }
+
+  return list;
+});
+
+const hudActionKeyMap = computed<ReadonlyMap<string, string>>(() => {
+  const map = new Map<string, string>();
+  visibleHudActions.value.forEach((act, idx) => {
+    const key = HUD_ACTION_KEYS[idx];
+    if (key) map.set(act.id, key.toUpperCase());
+  });
+  return map;
+});
+
+const uiStore = useUIStore();
+const { registerKeyboardHandler } = useKeyboardRouter();
+
+registerKeyboardHandler('overworld', (e: KeyboardEvent): boolean => {
+  if (props.isEditMode || props.isHiddenByLayout) return false;
+  if (uiStore.isTouchDevice) return false;
+
+  const lower = e.key.toLowerCase();
+  if (showHuntBar.value) {
+    if (lower === 'w' && !props.isStoppingHunt) {
+      emitStopHunt();
+      return true;
+    }
+    return false;
+  }
+
+  if (!showParkedBar.value) return false;
+  const keyIdx = HUD_ACTION_KEY_INDEX.get(lower);
+  if (keyIdx === undefined) return false;
+
+  const target = visibleHudActions.value[keyIdx];
+  if (!target) return false;
+  target.trigger();
+  return true;
+});
+
 const canHuntGrass = computed<boolean>(() => {
   const node = props.currentNode;
   if (!node || !effectiveHasTallGrass.value) return false;
@@ -302,6 +384,7 @@ const parkedSubtitleText = computed<string>(() => {
       >
         <PVIcon name="blocked" :size="16" />
         <span>{{ props.activeHuntSurface === 'fishing' ? 'Detener Pesca' : 'Detener Caza' }}</span>
+        <kbd v-if="!props.isStoppingHunt" class="hud-keycap-badge" aria-hidden="true">W</kbd>
       </button>
     </section>
   </div>
@@ -346,6 +429,9 @@ const parkedSubtitleText = computed<string>(() => {
             <PVIcon :name="isCurrentNodeCave ? 'fossil' : 'type_grass'" :size="16" />
             <span>Cazar</span>
             <PVIcon v-if="isGrassHuntBlocked" name="lock" :size="16" />
+            <kbd v-if="hudActionKeyMap.get('hunt')" class="hud-keycap-badge" aria-hidden="true">{{
+              hudActionKeyMap.get('hunt')
+            }}</kbd>
           </button>
 
           <button
@@ -361,6 +447,12 @@ const parkedSubtitleText = computed<string>(() => {
             <PVIcon name="type_water" :size="16" />
             <span>Surf</span>
             <PVIcon v-if="isWaterHuntBlocked" name="lock" :size="16" />
+            <kbd
+              v-if="hudActionKeyMap.get('hunt-water')"
+              class="hud-keycap-badge"
+              aria-hidden="true"
+              >{{ hudActionKeyMap.get('hunt-water') }}</kbd
+            >
           </button>
 
           <button
@@ -376,6 +468,9 @@ const parkedSubtitleText = computed<string>(() => {
             <PVIcon name="fishing" :size="16" />
             <span>Pescar</span>
             <PVIcon v-if="isFishBlocked" name="lock" :size="16" />
+            <kbd v-if="hudActionKeyMap.get('fish')" class="hud-keycap-badge" aria-hidden="true">{{
+              hudActionKeyMap.get('fish')
+            }}</kbd>
           </button>
 
           <button
@@ -396,6 +491,12 @@ const parkedSubtitleText = computed<string>(() => {
           >
             <PVIcon name="search" :size="16" />
             <span>Explorar</span>
+            <kbd
+              v-if="hudActionKeyMap.get('explore')"
+              class="hud-keycap-badge"
+              aria-hidden="true"
+              >{{ hudActionKeyMap.get('explore') }}</kbd
+            >
           </button>
 
           <button
@@ -411,6 +512,12 @@ const parkedSubtitleText = computed<string>(() => {
           >
             <PVIcon :name="resolveBuildingIcon(hotspot.actionKind)" :size="16" />
             <span>{{ hotspot.label }}</span>
+            <kbd
+              v-if="hudActionKeyMap.get(`building-${hotspot.id}`)"
+              class="hud-keycap-badge"
+              aria-hidden="true"
+              >{{ hudActionKeyMap.get(`building-${hotspot.id}`) }}</kbd
+            >
           </button>
           <button
             v-if="props.isEditMode && props.isPositioned"
@@ -643,6 +750,26 @@ const parkedSubtitleText = computed<string>(() => {
     &:hover:not(:disabled) {
       filter: Brightness(1.12);
     }
+  }
+}
+
+.hud-keycap-badge {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  padding: 1px 5px;
+  border: 1px solid Rgb(148 163 184 / 55%);
+  border-radius: $radius-sm;
+  background: Rgb(15 23 42 / 85%);
+  color: var(--yellow);
+  font-family: inherit;
+  font-size: var(--font-9);
+  font-weight: $font-weight-bold;
+  line-height: 1.2;
+  min-inline-size: 18px;
+
+  @media (hover: none) and (pointer: coarse) {
+    display: none;
   }
 }
 </style>

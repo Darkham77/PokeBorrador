@@ -40,10 +40,12 @@ import {
   provide,
   inject,
   computed,
-  type ComputedRef
+  type ComputedRef,
+  type Ref
 } from 'vue';
 
 import PVSpriteFX from '@/components/common/PVSpriteFX.vue';
+import { useKeyboardRouter } from '@/composables/ui/useKeyboardRouter';
 import { getAuraStyles } from '@/logic/breeding/hatchAuras';
 import {
   GSAP_FAST_DURATION_SEC,
@@ -459,6 +461,27 @@ const handleClose = async (): Promise<void> => {
   }
   emit('close');
 };
+
+const HATCH_KEYBOARD_PRIORITY = 10;
+const isModalTop = inject<Ref<boolean>>('isModalTop', ref(true));
+const { registerKeyboardHandler } = useKeyboardRouter();
+registerKeyboardHandler(
+  'modal',
+  (e: KeyboardEvent): boolean => {
+    if (!props.show || !isModalTop.value) return false;
+    if (e.key !== ' ' && e.key !== 'Enter') return false;
+    if (stage.value === 'egg') {
+      handleContainerClick();
+      return true;
+    }
+    if (stage.value === 'reveal' || stage.value === 'final') {
+      void handleClose();
+      return true;
+    }
+    return false;
+  },
+  HATCH_KEYBOARD_PRIORITY
+);
 
 watch(
   () => props.show,

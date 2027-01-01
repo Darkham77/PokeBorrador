@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref } from 'vue';
+import { computed, inject, ref, useTemplateRef, type Ref } from 'vue';
 
 import PVIcon from '@/components/common/PVIcon.vue';
 import { useBoxFilters } from '@/composables/pokemon/useBoxFilters';
-import { isEditableHotkeyTarget } from '@/composables/ui/useGlobalModalHotkeys';
+import { useGridKeyboardNav } from '@/composables/ui/useGridKeyboardNav';
+import { useModalChromeKeyboard } from '@/composables/ui/useModalChromeKeyboard';
 import { getNatureDataByNameOrId } from '@/data/battle/natures';
 import { POKEMON_BOX_SLOT_CAPACITY, DEFAULT_POKEMON_BOX_COUNT } from '@/logic/constants/gameplay';
 import { ASSET_TYPES, getAssetUrl } from '@/logic/services/assetService';
@@ -20,6 +21,15 @@ import BoxGrid from './BoxGrid.vue';
 import BoxHeader from './BoxHeader.vue';
 import BoxModeActionsBar from './BoxModeActionsBar.vue';
 import BoxTabs from './BoxTabs.vue';
+
+const boxProps = withDefaults(
+  defineProps<{
+    isModalTop?: boolean;
+  }>(),
+  {
+    isModalTop: undefined
+  }
+);
 
 const gameStore = useGameStore();
 const boxStore = useBoxStore();
@@ -270,33 +280,51 @@ const depositTeamMemberToBox = (idx: number, name: string): void => {
 const getPokemonSprite = (mon: Pokemon): string =>
   getAssetUrl(ASSET_TYPES.POKEMON, mon.id, { shiny: Boolean(mon.isShiny) });
 
-const onBoxKeyDown = (e: KeyboardEvent): void => {
-  if (e.ctrlKey || e.metaKey || e.altKey) return;
-  if (isEditableHotkeyTarget(e.target)) return;
-  if (modalStore.stack.length > 0) return;
-
-  const key = e.key.toLowerCase();
-  const boxCount = gs.value.boxCount || DEFAULT_POKEMON_BOX_COUNT;
-  if (key === 'q') {
-    e.preventDefault();
-    switchBox((currentBoxIndex.value - 1 + boxCount) % boxCount);
-  } else if (key === 'e') {
-    e.preventDefault();
-    switchBox((currentBoxIndex.value + 1) % boxCount);
-  }
-};
-
-onMounted(() => {
-  globalThis.addEventListener('keydown', onBoxKeyDown);
+const injectedModalTop = inject<Ref<boolean> | null>('isModalTop', null);
+const isModalContext = boxProps.isModalTop !== undefined || injectedModalTop !== null;
+const boxKeyboardContext = isModalContext ? 'modal' : 'overworld';
+const isBoxActive = computed(() => {
+  if (boxProps.isModalTop !== undefined) return boxProps.isModalTop;
+  if (injectedModalTop) return injectedModalTop.value;
+  return uiStore.activeTab === 'box' && modalStore.stack.length === 0;
 });
 
-onUnmounted(() => {
-  globalThis.removeEventListener('keydown', onBoxKeyDown);
+const boxViewRef = useTemplateRef<HTMLElement>('boxViewRef');
+const boxGridWrapRef = useTemplateRef<HTMLElement>('boxGridWrapRef');
+
+const cycleBoxTab = (delta: 1 | -1): void => {
+  const boxCount = gs.value.boxCount || DEFAULT_POKEMON_BOX_COUNT;
+  switchBox((currentBoxIndex.value + delta + boxCount) % boxCount);
+  resetGridSelection();
+};
+
+const { focusSearchInput } = useModalChromeKeyboard({
+  isActive: isBoxActive,
+  containerRef: boxViewRef,
+  context: boxKeyboardContext,
+  searchInputSelector: '.box-search-input',
+  toolbarSelector: '.box-controls-wrapper button',
+  onPrevTab: () => cycleBoxTab(-1),
+  onNextTab: () => cycleBoxTab(1),
+  onReturnToGrid: () => resetGridSelection()
+});
+
+const { selectedIndex, resetSelection: resetGridSelection } = useGridKeyboardNav({
+  itemCount: computed(() => displayList.value.length),
+  containerRef: boxGridWrapRef,
+  cardSelector: '.box-pokemon-card',
+  isActive: isBoxActive,
+  context: boxKeyboardContext,
+  onReachTop: focusSearchInput,
+  onConfirm: (idx) => {
+    const item = displayList.value[idx];
+    if (item) handlePokemonClick(item.index);
+  }
 });
 </script>
 
 <template>
-  <div class="box-view">
+  <div ref="boxViewRef" class="box-view">
     <div class="box-split-layout">
       <!-- Left Column (Desktop): Active Team 0/6 -->
       <aside class="box-team-sidebar" aria-label="Equipo activo">
@@ -441,14 +469,17 @@ onUnmounted(() => {
           @confirm-release="handleConfirmRelease"
         />
 
-        <BoxGrid
-          :display-list="displayList"
-          :selection="isRocketMode ? rocketSelection : boxStore.boxReleaseSelected"
-          :selection-type="isRocketMode ? 'rocket' : boxStore.boxReleaseMode ? 'release' : null"
-          :is-box-empty="!gs.box || gs.box.length === 0"
-          :has-active-filters="hasActiveFilters"
-          @pokemon-click="handlePokemonClick"
-        />
+        <div ref="boxGridWrapRef" class="box-grid-scroll-host">
+          <BoxGrid
+            :display-list="displayList"
+            :selection="isRocketMode ? rocketSelection : boxStore.boxReleaseSelected"
+            :selection-type="isRocketMode ? 'rocket' : boxStore.boxReleaseMode ? 'release' : null"
+            :is-box-empty="!gs.box || gs.box.length === 0"
+            :has-active-filters="hasActiveFilters"
+            :kb-selected-index="!uiStore.isTouchDevice && isBoxActive ? selectedIndex : -1"
+            @pokemon-click="handlePokemonClick"
+          />
+        </div>
       </div>
 
       <!-- Right Column (Desktop): Quick Inspector -->

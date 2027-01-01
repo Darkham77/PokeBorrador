@@ -255,3 +255,36 @@
     text-shadow: 0 0 2px Rgb(239 68 68 / 40%);
   }
 }
+
+.kb-focus-ring {
+  position: absolute;
+  z-index: calc(var(--z-base) + 4);
+  border: 2px solid var(--yellow);
+  border-radius: inherit;
+  inset: 0;
+  pointer-events: none;
+
+  @media (hover: none) and (pointer: coarse) {
+    display: none;
+  }
+}
+
+.battle-move-keycap {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  padding: 1px 4px;
+  border: 1px solid Rgb(148 163 184 / 55%);
+  border-radius: $radius-sm;
+  background: Rgb(15 23 42 / 85%);
+  color: var(--yellow);
+  font-family: inherit;
+  font-size: var(--font-8);
+  font-weight: $font-weight-bold;
+  line-height: 1.1;
+  min-inline-size: 16px;
+
+  @media (hover: none) and (pointer: coarse) {
+    display: none;
+  }
+}

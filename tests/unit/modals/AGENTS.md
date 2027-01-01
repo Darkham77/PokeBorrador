@@ -10,6 +10,7 @@ Poké Vicio Development Team.
 
 - Follow repository architecture, clean code standards, and strict domain typing.
 - Ensure strict module decoupling and zero side-effects.
+- [`modalKeyboardCoverage.test.ts`](./modalKeyboardCoverage.test.ts): Contract test verifying every `MODAL_REGISTRY` key is registered in `MODAL_KEYBOARD_COVERAGE` and wired with `useKeyboardRouter` or `useGridKeyboardNav`.
 
 ## Work Guidance
 

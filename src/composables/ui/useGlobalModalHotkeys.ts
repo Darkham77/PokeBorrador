@@ -1,10 +1,10 @@
-import { onMounted, onUnmounted } from 'vue';
-
-import { useBattleStore } from '@/stores/battle/battle';
+import { useKeyboardRouter } from '@/composables/ui/useKeyboardRouter';
 import { useHudLayoutStore } from '@/stores/hudLayout';
 import { useModalStore } from '@/stores/modals';
 import { useUIStore } from '@/stores/ui';
 import type { KeybindActionId } from '@/types/ui/hudLayout';
+
+const GLOBAL_HOTKEYS_PRIORITY = -10;
 
 const ACTION_TO_MODAL: Partial<Record<KeybindActionId, string>> = {
   bag: 'Inventory',
@@ -18,78 +18,52 @@ const ACTION_TO_TAB: Partial<Record<KeybindActionId, 'map' | 'box' | 'pokedex'>>
   pokedex: 'pokedex'
 };
 
-export function isEditableHotkeyTarget(target: EventTarget | null): boolean {
-  if (!(target instanceof HTMLElement)) return false;
-  const tag = target.tagName.toUpperCase();
-  if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return true;
-  return Boolean(target.isContentEditable);
-}
-
 /**
- * Registers global desktop hotkeys driven by `useHudLayoutStore().keybinds`.
- * Automatically ignored when focused in an editable field, during active battle,
- * or while a background-obscuring modal is on top of the stack.
+ * Registers global desktop hotkeys driven by `useHudLayoutStore().keybinds`
+ * in the `'overworld'` context of `useKeyboardRouter`.
  */
 export function useGlobalModalHotkeys(): void {
   const modalStore = useModalStore();
-  const battleStore = useBattleStore();
   const hudLayout = useHudLayoutStore();
   const uiStore = useUIStore();
+  const { registerKeyboardHandler } = useKeyboardRouter();
 
-  const onKeyDown = (e: KeyboardEvent): void => {
-    if (e.ctrlKey || e.metaKey || e.altKey) return;
-    if (isEditableHotkeyTarget(e.target)) return;
-    if (battleStore.isBattleActive) return;
+  registerKeyboardHandler(
+    'overworld',
+    (e: KeyboardEvent): boolean => {
+      const action = hudLayout.resolveKeybindAction(e.key, 'overworld');
+      if (!action) return false;
 
-    const action = hudLayout.resolveKeybindAction(e.key);
-    if (!action) return;
-
-    // Never fire outside hotkeys when any modal or hosted view dialog is open
-    const hasModalStack = modalStore.stack.length > 0;
-    const hasOpenDialog =
-      typeof globalThis.document !== 'undefined' &&
-      Boolean(globalThis.document.querySelector('[role="dialog"]'));
-    if (hasModalStack || hasOpenDialog) return;
-
-    if (action === 'chat') {
-      e.preventDefault();
-      uiStore.isChatOpen = !uiStore.isChatOpen;
-      return;
-    }
-
-    if (action === 'menu') {
-      e.preventDefault();
-      globalThis.dispatchEvent(new CustomEvent('kanto-mmo-toggle-menu'));
-      return;
-    }
-
-    const targetTab = ACTION_TO_TAB[action];
-    if (targetTab) {
-      e.preventDefault();
-      if (!uiStore.useLegacyHud) {
-        globalThis.dispatchEvent(new CustomEvent('kanto-mmo-open-tab', { detail: targetTab }));
-        return;
+      if (action === 'chat') {
+        uiStore.isChatOpen = !uiStore.isChatOpen;
+        return true;
       }
-      uiStore.activeTab = targetTab;
-      return;
-    }
 
-    const targetModal = ACTION_TO_MODAL[action];
-    if (!targetModal) return;
+      if (action === 'menu') {
+        globalThis.dispatchEvent(new CustomEvent('kanto-mmo-toggle-menu'));
+        return true;
+      }
 
-    e.preventDefault();
-    if (modalStore.isOpen(targetModal)) {
-      modalStore.close(targetModal);
-      return;
-    }
-    modalStore.open(targetModal);
-  };
+      const targetTab = ACTION_TO_TAB[action];
+      if (targetTab) {
+        if (!uiStore.useLegacyHud) {
+          globalThis.dispatchEvent(new CustomEvent('kanto-mmo-open-tab', { detail: targetTab }));
+          return true;
+        }
+        uiStore.activeTab = targetTab;
+        return true;
+      }
 
-  onMounted(() => {
-    globalThis.addEventListener('keydown', onKeyDown);
-  });
+      const targetModal = ACTION_TO_MODAL[action];
+      if (!targetModal) return false;
 
-  onUnmounted(() => {
-    globalThis.removeEventListener('keydown', onKeyDown);
-  });
+      if (modalStore.isOpen(targetModal)) {
+        modalStore.close(targetModal);
+        return true;
+      }
+      modalStore.open(targetModal);
+      return true;
+    },
+    GLOBAL_HOTKEYS_PRIORITY
+  );
 }

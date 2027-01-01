@@ -14,12 +14,14 @@ interface Props {
   isProcessing?: boolean;
   playerInfo?: Pokemon | null;
   canReorder?: boolean;
+  kbSelectedMoveIndex?: number | null;
 }
 
 const props = withDefaults(defineProps<Props>(), {
   isProcessing: false,
   playerInfo: null,
-  canReorder: false
+  canReorder: false,
+  kbSelectedMoveIndex: null
 });
 
 const emit = defineEmits<{
@@ -211,6 +213,7 @@ onUnmounted(() => {
       :can-reorder="canReorder"
       :dragged-index="draggedIndex"
       :drag-over-index="dragOverIndex"
+      :is-kb-selected="props.kbSelectedMoveIndex === i"
       :style="touchDragStyle(i)"
       :draggable="canReorder && !!move"
       @dragstart="onDragStart(i, $event)"

@@ -28,6 +28,7 @@ import AdventureOrbitNav from '@/components/adventure/AdventureOrbitNav.vue';
 import AdventureWorldCanvas from '@/components/adventure/AdventureWorldCanvas.vue';
 import BaseModal from '@/components/common/BaseModal.vue';
 import PVIcon from '@/components/common/PVIcon.vue';
+import { useKeyboardRouter } from '@/composables/ui/useKeyboardRouter';
 import type { MapRouteId } from '@/data/world/map-assets';
 import {
   DEFAULT_PLAYER_SKIN_ID,
@@ -87,6 +88,7 @@ import { ASSET_TYPES, getAssetUrl } from '@/logic/services/assetService';
 import { getServerTime } from '@/logic/utils/timeUtils';
 import type { ActiveRoamingBirdOption } from '@/logic/war/roamingBirdEngine';
 import { useBreedingStore } from '@/stores/breeding';
+import { useHudLayoutStore } from '@/stores/hudLayout';
 import type { DayPhase } from '@/types/system/time';
 import type { AdventurePlayerAdapter } from '@/types/world/adventurePlayerAdapter';
 import {
@@ -2121,6 +2123,70 @@ function toggleRadarModal(): void {
   showRadarModal.value = !showRadarModal.value;
 }
 
+const RADAR_MODAL_KEYBOARD_PRIORITY = 10;
+const selectedRadarIndex = ref(0);
+const quickRadarHudLayout = useHudLayoutStore();
+const { registerKeyboardHandler } = useKeyboardRouter();
+
+watch(showRadarModal, (isOpen) => {
+  if (isOpen) selectedRadarIndex.value = 0;
+});
+
+registerKeyboardHandler('overworld', (e: KeyboardEvent): boolean => {
+  if (props.occluded) return false;
+  if (quickRadarHudLayout.resolveKeybindAction(e.key, 'overworld') === 'quick_radar') {
+    toggleRadarModal();
+    return true;
+  }
+  return false;
+});
+
+registerKeyboardHandler(
+  'modal',
+  (e: KeyboardEvent): boolean => {
+    if (!showRadarModal.value) return false;
+    const cities = radarDiscoverableCities.value;
+    if (cities.length === 0) return false;
+
+    if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') {
+      selectedRadarIndex.value = Math.max(0, selectedRadarIndex.value - 1);
+      const city = cities[selectedRadarIndex.value];
+      if (city && typeof globalThis.document !== 'undefined') {
+        globalThis.document
+          .getElementById(`btn-radar-city-${city.id}`)
+          ?.scrollIntoView?.({ block: 'nearest' });
+      }
+      return true;
+    }
+
+    if (e.key === 'ArrowDown' || e.key === 'ArrowRight') {
+      selectedRadarIndex.value = Math.min(cities.length - 1, selectedRadarIndex.value + 1);
+      const city = cities[selectedRadarIndex.value];
+      if (city && typeof globalThis.document !== 'undefined') {
+        globalThis.document
+          .getElementById(`btn-radar-city-${city.id}`)
+          ?.scrollIntoView?.({ block: 'nearest' });
+      }
+      return true;
+    }
+
+    if (e.key === ' ' || e.key === 'Enter') {
+      if (
+        e.target instanceof HTMLElement &&
+        e.target.closest('button, a[href], [role="button"]') !== null
+      ) {
+        return false;
+      }
+      const city = cities[selectedRadarIndex.value];
+      if (city) focusRadarCity(city);
+      return true;
+    }
+
+    return false;
+  },
+  RADAR_MODAL_KEYBOARD_PRIORITY
+);
+
 function toggleDebugModal(): void {
   showDebugModal.value = !showDebugModal.value;
 }
@@ -2758,12 +2824,13 @@ defineExpose({
     >
       <div class="kanto-radar-body">
         <button
-          v-for="city in radarDiscoverableCities"
+          v-for="(city, idx) in radarDiscoverableCities"
           :id="`btn-radar-city-${city.id}`"
           :key="city.id"
           v-gsap-hover="'button'"
           type="button"
           class="kanto-radar-city-btn"
+          :class="{ 'is-kb-selected': !uiStore.isTouchDevice && idx === selectedRadarIndex }"
           @click="focusRadarCity(city)"
         >
           <PVIcon name="location" :size="16" />
@@ -3317,6 +3384,12 @@ defineExpose({
   &:hover {
     background: var(--slate-700);
   }
+
+  &.is-kb-selected {
+    background: var(--slate-700);
+    outline: 2px solid var(--yellow);
+    outline-offset: -2px;
+  }
 }
 
 .kanto-radar-body {
@@ -3347,6 +3420,12 @@ defineExpose({
 
   &:hover {
     background: var(--slate-700);
+  }
+
+  &.is-kb-selected {
+    background: var(--slate-700);
+    outline: 2px solid var(--yellow);
+    outline-offset: -2px;
   }
 }
 

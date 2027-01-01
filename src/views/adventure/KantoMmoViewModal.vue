@@ -7,11 +7,12 @@
  * using the new HUD never flash back to the legacy top-bar/bottom-nav chrome.
  */
 
-import { computed } from 'vue';
+import { computed, provide } from 'vue';
 
 import BaseModal from '@/components/common/BaseModal.vue';
 import ModalLoadingSkeleton from '@/components/common/ModalLoadingSkeleton.vue';
 import { defineResilientAsyncComponent } from '@/logic/utils/resilientComponent';
+import { useModalStore } from '@/stores/modals';
 
 const MODAL_LOADING_OPTIONS = {
   loadingComponent: ModalLoadingSkeleton,
@@ -63,6 +64,19 @@ const emit = defineEmits<(e: 'close') => void>();
 const meta = computed<HostedViewMeta | null>(() =>
   props.viewId ? HOSTED_VIEW_META[props.viewId] : null
 );
+
+const modalStore = useModalStore();
+const isHostedModalTop = computed(
+  () =>
+    Boolean(props.viewId && meta.value) &&
+    modalStore.snapshot.entries.every(
+      (entry) =>
+        entry.phase === 'closing' ||
+        entry.kind === 'battle-arena-modal' ||
+        entry.kind === 'kanto-mmo-view-modal'
+    )
+);
+provide('isModalTop', isHostedModalTop);
 </script>
 
 <template>
@@ -78,7 +92,7 @@ const meta = computed<HostedViewMeta | null>(() =>
   >
     <div v-if="props.viewId" :data-hosted-view="props.viewId" class="mmo-hosted-view-body">
       <HomeView v-if="props.viewId === 'home'" />
-      <BoxView v-else-if="props.viewId === 'box'" />
+      <BoxView v-else-if="props.viewId === 'box'" :is-modal-top="isHostedModalTop" />
       <PokedexView v-else-if="props.viewId === 'pokedex'" />
       <GymsView v-else-if="props.viewId === 'gyms'" :read-only="true" />
     </div>

@@ -29,6 +29,7 @@ import { makePokemon } from '@/logic/pokemon/pokemonFactory';
 import { hashString, mulberry32 } from '@/logic/utils/math';
 import { getGMT3Date } from '@/logic/utils/timeUtils';
 import { useGameStore } from '@/stores/game.ts';
+import { useInventoryStore } from '@/stores/inventory/inventory';
 import { useUIStore } from '@/stores/ui.ts';
 import { useWarStore } from '@/stores/war.ts';
 import type { Pokemon, Move } from '@/types/pokemon/pokemon';
@@ -48,6 +49,14 @@ export function getDeterministicDailyBlackMarketItemIds(dateStr: string): ItemId
     items[j] = temp!;
   }
   return items.slice(0, 3).map((i) => i.id);
+}
+
+export interface ReputationShopPurchaseItem {
+  readonly id: string;
+  readonly name: string;
+  readonly repCost: number;
+  readonly givesId: ItemId;
+  readonly givesQty: number;
 }
 
 export const useShopStore = defineStore('shop', () => {
@@ -309,8 +318,6 @@ export const useShopStore = defineStore('shop', () => {
     return true;
   }
 
-  // ── BLACK MARKET (TEAM ROCKET) ─────────────────────────────────────────────
-
   function getBlackMarketItems(): ShopItemData[] {
     if (
       gameStore.state.playerClass !== 'rocket' ||
@@ -394,6 +401,51 @@ export const useShopStore = defineStore('shop', () => {
     gameStore.scheduleSave();
   }
 
+  async function buyReputationItem(item: ReputationShopPurchaseItem): Promise<boolean> {
+    if (gameStore.state.playerClass !== 'entrenador') {
+      uiStore.notify('Solo los Entrenadores pueden comprar en esta tienda.', '🔒');
+      return false;
+    }
+
+    const reputation = Number(gameStore.state.classData?.reputation) || 0;
+    if (reputation < item.repCost) {
+      uiStore.notify('No tienes suficiente Reputación.', '⚠️');
+      return false;
+    }
+
+    if (!gameStore.state.classData) {
+      gameStore.state.classData = {
+        captureStreak: 0,
+        longestStreak: 0,
+        reputation: 0,
+        blackMarketSales: 0,
+        criminality: 0,
+        blackMarketDaily: { date: '', items: [], purchased: [] }
+      };
+    }
+    gameStore.state.classData.reputation = reputation - item.repCost;
+
+    const inventoryStore = useInventoryStore();
+    inventoryStore.addItem(item.givesId, item.givesQty);
+
+    try {
+      const audioStore = await import('@/stores/audio').then((m) => m.useAudioStore());
+      void audioStore.play('victoryTrainer');
+    } catch (e) {
+      console.error('Audio trigger error:', e);
+    }
+
+    uiStore.notify(`¡Canjeaste ${item.name}!`, '🏆');
+    gameBus.emit('ITEM_BOUGHT', {
+      itemId: item.givesId,
+      qty: item.givesQty,
+      totalCost: item.repCost,
+      currency: 'reputation'
+    });
+    gameStore.scheduleSave();
+    return true;
+  }
+
   return {
     SHOP_ITEMS,
     getQuantity,
@@ -405,6 +457,7 @@ export const useShopStore = defineStore('shop', () => {
     getHealCost,
     getBlackMarketItems,
     buyBlackMarketItem,
-    buyItemWar
+    buyItemWar,
+    buyReputationItem
   };
 });

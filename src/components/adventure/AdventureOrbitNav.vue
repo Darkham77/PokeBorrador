@@ -8,10 +8,12 @@
  */
 
 import type { DisplayText } from '@francogp/auditor';
-import { computed, shallowRef, useTemplateRef } from 'vue';
+import { gsap } from 'gsap';
+import { computed, nextTick, onUnmounted, ref, shallowRef, useTemplateRef, watch } from 'vue';
 
 import PVIcon from '@/components/common/PVIcon.vue';
 import { useElementResizeObserver } from '@/composables/ui/useElementResizeObserver';
+import { useKeyboardRouter } from '@/composables/ui/useKeyboardRouter';
 import {
   computeDirectionalOrbitPositions,
   shouldShowOrbitTravelButtons,
@@ -20,6 +22,7 @@ import {
   type OrbitLayoutResult,
   type ScreenPoint
 } from '@/logic/adventure/hudOrbitPosition';
+import { useUIStore } from '@/stores/ui';
 import type { AdventureCardinalDirection } from '@/types/world/adventure';
 import type { AdventureAdjacentButtonInfo } from '@/types/world/continentAdventureTypes';
 
@@ -104,6 +107,115 @@ const adjacentBuckets = computed<Record<AdventureCardinalDirection, AdventureAdj
 const showOrbitNav = computed<boolean>(
   () => props.visible && shouldShowOrbitTravelButtons(props.cameraZoom)
 );
+
+function resolveArrowDirection(key: string): AdventureCardinalDirection | null {
+  switch (key) {
+    case 'ArrowUp':
+      return 'N';
+    case 'ArrowDown':
+      return 'S';
+    case 'ArrowLeft':
+      return 'W';
+    case 'ArrowRight':
+      return 'E';
+    default:
+      return null;
+  }
+}
+
+const selectedNeighborId = ref<DisplayText | null>(null);
+const uiStore = useUIStore();
+const { registerKeyboardHandler, activeContext } = useKeyboardRouter();
+
+function killFocusRingTweens(): void {
+  const root = orbitNavRef.value;
+  if (!root) return;
+  const rings = root.querySelectorAll('.kb-focus-ring');
+  if (rings.length > 0) gsap.killTweensOf(rings);
+}
+
+watch(
+  [() => props.adjacentButtons, showOrbitNav, activeContext, () => uiStore.isTouchDevice],
+  ([, visible, ctx, isTouch]) => {
+    if (!visible || ctx !== 'overworld' || isTouch) {
+      selectedNeighborId.value = null;
+      return;
+    }
+    if (
+      selectedNeighborId.value !== null &&
+      !props.adjacentButtons.some((b) => b.id === selectedNeighborId.value)
+    ) {
+      selectedNeighborId.value = null;
+    }
+  }
+);
+
+const FOCUS_RING_PULSE_DUR_SEC = 0.55;
+
+watch(selectedNeighborId, async (nextId) => {
+  killFocusRingTweens();
+  if (!nextId) return;
+  const prefersReducedMotion =
+    typeof globalThis.matchMedia === 'function' &&
+    globalThis.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (prefersReducedMotion) return;
+  await nextTick();
+  if (selectedNeighborId.value !== nextId) return;
+  const root = orbitNavRef.value;
+  if (!root) return;
+  const escapedId =
+    typeof globalThis.CSS?.escape === 'function' ? globalThis.CSS.escape(nextId) : nextId;
+  const ring = root.querySelector(`#btn-neighbor-${escapedId} .kb-focus-ring`);
+  if (!ring) return;
+  gsap.fromTo(
+    ring,
+    { scale: 0.94, opacity: 0.75 },
+    {
+      scale: 1.03,
+      opacity: 1,
+      duration: FOCUS_RING_PULSE_DUR_SEC,
+      repeat: -1,
+      yoyo: true,
+      ease: 'sine.inOut'
+    }
+  );
+});
+
+onUnmounted(() => {
+  killFocusRingTweens();
+});
+
+registerKeyboardHandler('overworld', (e: KeyboardEvent): boolean => {
+  if (!showOrbitNav.value || uiStore.isTouchDevice) return false;
+
+  const dir = resolveArrowDirection(e.key);
+  if (dir) {
+    const groupButtons = adjacentBuckets.value[dir];
+    const pool = groupButtons;
+    if (pool.length === 0) return false;
+
+    const currentIdx = pool.findIndex((b) => b.id === selectedNeighborId.value);
+    const nextIdx = currentIdx === -1 ? 0 : (currentIdx + 1) % pool.length;
+    const nextBtn = pool[nextIdx];
+    if (nextBtn) selectedNeighborId.value = nextBtn.id;
+    return true;
+  }
+
+  if (e.key === ' ' && selectedNeighborId.value !== null) {
+    const target = props.adjacentButtons.find((b) => b.id === selectedNeighborId.value);
+    if (!target) return true;
+    if (target.isLocked) {
+      uiStore.notify(getButtonTitle(target), '🔒');
+      return true;
+    }
+    const targetId = target.id;
+    selectedNeighborId.value = null;
+    emit('travel-adjacent', targetId);
+    return true;
+  }
+
+  return false;
+});
 
 const orbitLayout = computed<OrbitLayoutResult>(() => {
   const buckets = adjacentBuckets.value;
@@ -198,11 +310,20 @@ function getButtonTitle(btn: AdventureAdjacentButtonInfo): string {
         v-gsap-hover="'button'"
         type="button"
         class="pokedex-plate-btn"
-        :class="{ 'is-sea': btn.isSeaRoute, 'is-locked': btn.isLocked }"
+        :class="{
+          'is-sea': btn.isSeaRoute,
+          'is-locked': btn.isLocked,
+          'is-kb-selected': !uiStore.isTouchDevice && btn.id === selectedNeighborId
+        }"
         :title="getButtonTitle(btn)"
         :aria-label="getButtonTitle(btn)"
         @click="emit('travel-adjacent', btn.id)"
       >
+        <span
+          v-if="!uiStore.isTouchDevice && btn.id === selectedNeighborId"
+          class="kb-focus-ring"
+          aria-hidden="true"
+        />
         <span v-if="!group.iconAfterLabel" class="pokedex-plate-badge-circle" aria-hidden="true">
           <span class="pokedex-plate-chevron" :class="`is-${group.className}`" />
         </span>
@@ -333,6 +454,7 @@ $plate-badge-inset-shadow: inset 0 1px 0 color-mix(in sRGB, var(--white) 28%, tr
 }
 
 .pokedex-plate-btn {
+  position: relative;
   display: inline-flex;
   justify-content: center;
   align-items: center;
@@ -361,6 +483,11 @@ $plate-badge-inset-shadow: inset 0 1px 0 color-mix(in sRGB, var(--white) 28%, tr
 
   &:active {
     box-shadow: $plate-bezel-shadow-active;
+  }
+
+  &.is-kb-selected {
+    background: color-mix(in sRGB, var(--slate-900) 88%, var(--yellow) 12%);
+    border-color: var(--yellow);
   }
 
   &.is-sea {
@@ -439,5 +566,13 @@ $plate-badge-inset-shadow: inset 0 1px 0 color-mix(in sRGB, var(--white) 28%, tr
   font-size: var(--font-12);
   line-height: 1;
   flex-shrink: 0;
+}
+
+.kb-focus-ring {
+  position: absolute;
+  border: 2px solid var(--yellow);
+  border-radius: inherit;
+  inset: -4px;
+  pointer-events: none;
 }
 </style>

@@ -6,6 +6,7 @@ import { safeStorage } from '@/logic/utils/storage';
 import {
   DEFAULT_KEYBINDS,
   HUD_WIDGET_IDS,
+  KEYBIND_ACTION_CONTEXT,
   KEYBIND_ACTION_IDS,
   MENU_COLUMN_OPTIONS,
   createDefaultHudWidgets,
@@ -14,6 +15,7 @@ import {
   type HudWidgetConfig,
   type HudWidgetId,
   type KeybindActionId,
+  type KeybindContext,
   type MenuColumnCount
 } from '@/types/ui/hudLayout';
 
@@ -283,9 +285,14 @@ export const useHudLayoutStore = defineStore('hudLayout', () => {
     return favoriteMenuIds.value.includes(id);
   }
 
-  function resolveKeybindAction(key: string): KeybindActionId | null {
+  function resolveKeybindAction(
+    key: string,
+    context: KeybindContext = 'overworld'
+  ): KeybindActionId | null {
     const lower = key.toLowerCase();
     for (const action of KEYBIND_ACTION_IDS) {
+      const actionContext = KEYBIND_ACTION_CONTEXT[action];
+      if (actionContext !== context && actionContext !== 'global') continue;
       if (keybinds.value[action] === lower) {
         return action;
       }

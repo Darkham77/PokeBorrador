@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, inject, ref, type Ref } from 'vue';
 
 import PVIcon from '@/components/common/PVIcon.vue';
+import { useKeyboardRouter } from '@/composables/ui/useKeyboardRouter';
 
 import type { EvolutionStep } from './evolutionTypes';
 
@@ -25,6 +26,21 @@ const emit = defineEmits<{
 }>();
 
 const isProgressing = computed(() => props.step === 'intro' || props.step === 'flashing');
+const isModalTop = inject<Ref<boolean>>('isModalTop', ref(true));
+const EVOLUTION_KEYBOARD_PRIORITY = 10;
+const { registerKeyboardHandler } = useKeyboardRouter();
+
+registerKeyboardHandler(
+  'modal',
+  (e: KeyboardEvent): boolean => {
+    if (!isModalTop.value) return false;
+    if (props.step !== 'final' && props.step !== 'cancelled') return false;
+    if (e.key !== ' ' && e.key !== 'Enter') return false;
+    emit('close');
+    return true;
+  },
+  EVOLUTION_KEYBOARD_PRIORITY
+);
 </script>
 
 <template>

@@ -1,7 +1,9 @@
 <script setup lang="ts">
-import { ref } from 'vue';
+import { inject, ref, watch, type Ref } from 'vue';
 
 import BaseModal from '@/components/common/BaseModal.vue';
+import { useKeyboardRouter } from '@/composables/ui/useKeyboardRouter';
+import { useUIStore } from '@/stores/ui';
 
 interface Props {
   show?: boolean;
@@ -16,7 +18,7 @@ interface Props {
   onCancel?: () => void;
 }
 
-withDefaults(defineProps<Props>(), {
+const props = withDefaults(defineProps<Props>(), {
   show: false,
   title: '¿ESTÁS SEGURO?',
   message: '',
@@ -56,6 +58,54 @@ const handleModalClose = (dismissOnly: boolean): void => {
   }
   handleCancel();
 };
+
+const uiStore = useUIStore();
+const isModalTop = inject<Ref<boolean>>('isModalTop', ref(false));
+const selectedAction = ref<'cancel' | 'confirm'>('confirm');
+const CONFIRM_KEYBOARD_PRIORITY = 10;
+const { registerKeyboardHandler } = useKeyboardRouter();
+
+watch(
+  () => props.show,
+  (isOpen) => {
+    if (isOpen) {
+      selectedAction.value = 'confirm';
+      clicked.value = false;
+    }
+  }
+);
+
+registerKeyboardHandler(
+  'modal',
+  (e: KeyboardEvent): boolean => {
+    if (!props.show || !isModalTop.value) return false;
+
+    if (e.key === 'ArrowLeft') {
+      selectedAction.value = 'cancel';
+      return true;
+    }
+    if (e.key === 'ArrowRight') {
+      selectedAction.value = 'confirm';
+      return true;
+    }
+    if (e.key === ' ' || e.key === 'Enter') {
+      if (
+        e.target instanceof HTMLElement &&
+        e.target.closest('#cancel-modal-btn, #confirm-modal-btn') !== null
+      ) {
+        return false;
+      }
+      if (selectedAction.value === 'cancel') {
+        handleCancel();
+      } else {
+        handleConfirm();
+      }
+      return true;
+    }
+    return false;
+  },
+  CONFIRM_KEYBOARD_PRIORITY
+);
 </script>
 
 <template>
@@ -73,13 +123,21 @@ const handleModalClose = (dismissOnly: boolean): void => {
 
     <template #footer>
       <div class="confirm-footer">
-        <button id="cancel-modal-btn" class="btn-cancel" @click.stop="handleCancel">
+        <button
+          id="cancel-modal-btn"
+          class="btn-cancel"
+          :class="{ 'is-kb-selected': !uiStore.isTouchDevice && selectedAction === 'cancel' }"
+          @click.stop="handleCancel"
+        >
           {{ cancelText }}
         </button>
         <button
           id="confirm-modal-btn"
           class="btn-confirm"
-          :class="{ 'is-danger': type === 'danger' }"
+          :class="{
+            'is-danger': type === 'danger',
+            'is-kb-selected': !uiStore.isTouchDevice && selectedAction === 'confirm'
+          }"
           :disabled="clicked"
           @click.stop="handleConfirm"
         >
@@ -181,6 +239,11 @@ const handleModalClose = (dismissOnly: boolean): void => {
         box-shadow: var(--shadow-card);
       }
     }
+  }
+
+  button.is-kb-selected {
+    outline: 2px solid var(--yellow);
+    outline-offset: 2px;
   }
 }
 </style>

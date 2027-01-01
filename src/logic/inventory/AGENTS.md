@@ -13,6 +13,7 @@ Frontend Developers / Systems Engineers.
 ## Key Files
 
 - `inventoryEngine.ts`: Module implementation.
+- [`sidebarCategories.ts`](./sidebarCategories.ts): Ordered category list builder and cyclic navigation helper for `UnifiedSidebar` and shop/inventory modals.
 
 ## Work Guidance
 

@@ -1,13 +1,20 @@
 <script setup lang="ts">
 import { gsap } from 'gsap';
-import { ref, computed, reactive, watch, nextTick } from 'vue';
+import { ref, computed, reactive, watch, nextTick, inject, useTemplateRef, type Ref } from 'vue';
 
 import BaseModal from '@/components/common/BaseModal.vue';
 import PVIcon from '@/components/common/PVIcon.vue';
 // Sub-components
 import UnifiedSidebar from '@/components/common/UnifiedSidebar.vue';
+import { useGridKeyboardNav } from '@/composables/ui/useGridKeyboardNav';
 import { useGridTransitions } from '@/composables/ui/useGridTransitions';
+import { useModalChromeKeyboard } from '@/composables/ui/useModalChromeKeyboard';
 import { getItemById } from '@/data/inventory/items';
+import {
+  cycleCategoryId,
+  getOrderedSidebarCategories,
+  toSidebarCategoryId
+} from '@/logic/inventory/sidebarCategories';
 import type { HmItemId } from '@/logic/items/helpers/hmItems';
 import { isEquippableHeldItem } from '@/logic/items/helpers/itemTargetValidator';
 import { isGlobalItem } from '@/logic/providers/itemProvider';
@@ -20,7 +27,14 @@ import {
 } from '@/stores/inventory/inventoryHelpers';
 import { useModalStore } from '@/stores/modals';
 import { useUIStore } from '@/stores/ui';
-import type { Item, ItemDiscardAction, ShopMainTab } from '@/types/inventory/items';
+import {
+  INVENTORY_TAB_IDS,
+  type BagMainTab,
+  type InventoryTabId,
+  type Item,
+  type ItemDiscardAction,
+  type ShopMainTab
+} from '@/types/inventory/items';
 import type { Pokemon } from '@/types/pokemon/pokemon';
 
 import InventoryActionMenu from './inventory/InventoryActionMenu.vue';
@@ -441,6 +455,71 @@ const close = (): void => {
 };
 
 const { onBeforeEnter, onEnter, onLeave } = useGridTransitions(isCategorySwitching);
+
+const isModalTop = inject<Ref<boolean>>('isModalTop', ref(false));
+const modalContainerRef = useTemplateRef<HTMLElement>('modalContainerRef');
+const gridWrapperRef = useTemplateRef<HTMLElement>('gridWrapperRef');
+const isChromeActive = computed(
+  () => props.show && isModalTop.value && !itemActionMenu.value && !quantitySelectionItem.value
+);
+const isGridActive = computed(() => isChromeActive.value && !showKeyItemsTab.value);
+
+const INVENTORY_TAB_INDEX: Readonly<Record<InventoryTabId, number>> = {
+  productos: 0,
+  materiales: 1,
+  key_items: 2
+};
+
+const cycleInventoryMainTab = (delta: 1 | -1): void => {
+  if (props.battleMode) return;
+  const currentTab: InventoryTabId = showKeyItemsTab.value ? 'key_items' : activeMainTab.value;
+  const idx = INVENTORY_TAB_INDEX[currentTab];
+  const nextTab =
+    INVENTORY_TAB_IDS[(idx + delta + INVENTORY_TAB_IDS.length) % INVENTORY_TAB_IDS.length];
+  if (!nextTab) return;
+  if (nextTab === 'key_items') {
+    showKeyItemsTab.value = true;
+  } else {
+    showKeyItemsTab.value = false;
+    activeMainTab.value = nextTab;
+  }
+  resetGridSelection();
+};
+
+const cycleInventoryCategory = (delta: 1 | -1): void => {
+  if (props.battleMode || showKeyItemsTab.value) return;
+  const cats = getOrderedSidebarCategories(activeMainTab.value);
+  inventoryStore.activeCategory = cycleCategoryId(
+    cats,
+    toSidebarCategoryId(inventoryStore.activeCategory),
+    delta
+  );
+  resetGridSelection();
+};
+
+const { focusSearchInput } = useModalChromeKeyboard({
+  isActive: isChromeActive,
+  containerRef: modalContainerRef,
+  searchInputSelector: '.premium-search-input',
+  toolbarSelector: '.inventory-controls button',
+  onPrevTab: () => cycleInventoryMainTab(-1),
+  onNextTab: () => cycleInventoryMainTab(1),
+  onPrevCategory: () => cycleInventoryCategory(-1),
+  onNextCategory: () => cycleInventoryCategory(1),
+  onReturnToGrid: () => resetGridSelection()
+});
+
+const { selectedIndex, resetSelection: resetGridSelection } = useGridKeyboardNav({
+  itemCount: computed(() => displayedItems.value.length),
+  containerRef: gridWrapperRef,
+  cardSelector: '.inventory-item-card',
+  isActive: isGridActive,
+  onReachTop: focusSearchInput,
+  onConfirm: (idx) => {
+    const item = displayedItems.value[idx];
+    if (item) handleItemClick(item);
+  }
+});
 </script>
 
 <template>
@@ -463,7 +542,11 @@ const { onBeforeEnter, onEnter, onLeave } = useGridTransitions(isCategorySwitchi
       />
     </template>
 
-    <div class="inventory-modal-container" :class="{ 'is-battle-mode': battleMode }">
+    <div
+      ref="modalContainerRef"
+      class="inventory-modal-container"
+      :class="{ 'is-battle-mode': battleMode }"
+    >
       <!-- SIDEBAR (Hidden in battle mode) -->
       <UnifiedSidebar
         v-if="!battleMode"
@@ -476,6 +559,7 @@ const { onBeforeEnter, onEnter, onLeave } = useGridTransitions(isCategorySwitchi
       <div class="inventory-main">
         <!-- Pestañas Principales en el modal de Mochila -->
         <div v-if="!battleMode" class="modal-main-tabs">
+          <kbd v-if="!uiStore.isTouchDevice" class="modal-tab-keycap" aria-hidden="true">Q</kbd>
           <button
             id="inventory-main-tab-productos"
             class="modal-tab-btn"
@@ -506,6 +590,7 @@ const { onBeforeEnter, onEnter, onLeave } = useGridTransitions(isCategorySwitchi
           >
             🔑 Clave
           </button>
+          <kbd v-if="!uiStore.isTouchDevice" class="modal-tab-keycap" aria-hidden="true">E</kbd>
         </div>
 
         <!-- CONTROLS (Hidden in battle mode and key items tab) -->
@@ -534,7 +619,7 @@ const { onBeforeEnter, onEnter, onLeave } = useGridTransitions(isCategorySwitchi
         </div>
 
         <!-- GRID AREA -->
-        <div class="inventory-grid-wrapper custom-scrollbar">
+        <div ref="gridWrapperRef" class="inventory-grid-wrapper custom-scrollbar">
           <InventoryKeyItemsGrid
             v-if="!battleMode && showKeyItemsTab"
             @use-hm="handleUseHmFromKeyTab"
@@ -549,10 +634,11 @@ const { onBeforeEnter, onEnter, onLeave } = useGridTransitions(isCategorySwitchi
             @leave="onLeave"
           >
             <InventoryItemCard
-              v-for="item in displayedItems"
+              v-for="(item, idx) in displayedItems"
               :key="item.id"
               :item="item"
               :is-selected="selectedItems.has(item.id)"
+              :is-kb-selected="isGridActive && idx === selectedIndex"
               :multi-select-mode="!!multiSelectMode"
               :sell-mode="multiSelectMode === 'sell'"
               @click.stop="handleItemClick(item)"

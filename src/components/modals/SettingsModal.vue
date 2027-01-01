@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { computed, onUnmounted, ref } from 'vue';
+import { computed, inject, onUnmounted, ref, useTemplateRef, watch, type Ref } from 'vue';
 
 import BaseModal from '@/components/common/BaseModal.vue';
+import { useModalChromeKeyboard } from '@/composables/ui/useModalChromeKeyboard';
 import { useAudioStore } from '@/stores/audio';
 import { useHudLayoutStore } from '@/stores/hudLayout';
 import { useUIStore } from '@/stores/ui';
@@ -10,30 +11,73 @@ import {
   HUD_LAYOUT_PRESET_LABELS,
   HUD_WIDGET_IDS,
   HUD_WIDGET_LABELS,
+  KEYBIND_ACTION_CONTEXT,
   KEYBIND_ACTION_IDS,
   KEYBIND_ACTION_LABELS,
   MENU_COLUMN_OPTIONS,
-  type KeybindActionId
+  SETTINGS_TAB_IDS,
+  type KeybindActionId,
+  type SettingsTabId
 } from '@/types/ui/hudLayout';
 
 interface Props {
   show?: boolean;
 }
 
-withDefaults(defineProps<Props>(), {
+const props = withDefaults(defineProps<Props>(), {
   show: false
 });
 
 const emit = defineEmits<(e: 'close') => void>();
-
-type SettingsTabId = 'general' | 'hud' | 'audio' | 'controls';
 
 const uiStore = useUIStore();
 const audioStore = useAudioStore();
 const hudLayout = useHudLayoutStore();
 
 const activeTab = ref<SettingsTabId>('general');
+watch(
+  () => uiStore.isTouchDevice,
+  (isTouch) => {
+    if (isTouch && activeTab.value === 'controls') {
+      activeTab.value = 'general';
+    }
+  },
+  { immediate: true }
+);
 const capturingAction = ref<KeybindActionId | null>(null);
+const keybindConflictWarning = ref<string | null>(null);
+
+const isModalTop = inject<Ref<boolean>>('isModalTop', ref(false));
+const modalContainerRef = useTemplateRef<HTMLElement>('modalContainerRef');
+const isChromeActive = computed(
+  () => props.show && isModalTop.value && capturingAction.value === null
+);
+const visibleTabs = computed<readonly SettingsTabId[]>(() =>
+  SETTINGS_TAB_IDS.filter((tab) => !uiStore.isTouchDevice || tab !== 'controls')
+);
+
+const cycleSettingsTab = (delta: 1 | -1): void => {
+  const tabs = visibleTabs.value;
+  if (tabs.length === 0) return;
+  const idx = tabs.indexOf(activeTab.value);
+  const baseIdx = idx === -1 ? 0 : idx;
+  const nextTab = tabs[(baseIdx + delta + tabs.length) % tabs.length];
+  if (nextTab) activeTab.value = nextTab;
+};
+
+useModalChromeKeyboard({
+  isActive: isChromeActive,
+  containerRef: modalContainerRef,
+  onPrevTab: () => cycleSettingsTab(-1),
+  onNextTab: () => cycleSettingsTab(1)
+});
+
+const overworldKeybindActions = KEYBIND_ACTION_IDS.filter(
+  (id) => KEYBIND_ACTION_CONTEXT[id] !== 'battle'
+);
+const battleKeybindActions = KEYBIND_ACTION_IDS.filter(
+  (id) => KEYBIND_ACTION_CONTEXT[id] === 'battle'
+);
 
 const sfxPct = computed(() => Math.round(audioStore.sfxVolume * 100));
 const bgmPct = computed(() => Math.round(audioStore.bgmVolume * 100));
@@ -88,15 +132,34 @@ const onCaptureKeyDown = (e: KeyboardEvent): void => {
   e.stopPropagation();
 
   if (e.key === 'Escape') {
+    keybindConflictWarning.value = null;
     stopCapturing();
     return;
   }
 
+  const normalized = e.key.trim().toLowerCase();
+  if (!normalized) return;
+
+  const targetContext = KEYBIND_ACTION_CONTEXT[capturingAction.value];
+  const conflictingAction = KEYBIND_ACTION_IDS.find((actionId) => {
+    if (actionId === capturingAction.value) return false;
+    const ctx = KEYBIND_ACTION_CONTEXT[actionId];
+    const sameScope = ctx === targetContext || ctx === 'global' || targetContext === 'global';
+    return sameScope && hudLayout.keybinds[actionId] === normalized;
+  });
+
+  if (conflictingAction) {
+    keybindConflictWarning.value = `La tecla "${formatKeyLabel(normalized)}" ya está asignada a "${KEYBIND_ACTION_LABELS[conflictingAction]}".`;
+    return;
+  }
+
+  keybindConflictWarning.value = null;
   hudLayout.setKeybind(capturingAction.value, e.key);
   stopCapturing();
 };
 
 const startCapturing = (action: KeybindActionId): void => {
+  keybindConflictWarning.value = null;
   stopCapturing();
   capturingAction.value = action;
   globalThis.addEventListener('keydown', onCaptureKeyDown, true);
@@ -124,45 +187,55 @@ const formatKeyLabel = (key: string): string => {
       emit('close');
     "
   >
-    <div class="settings-container">
+    <div ref="modalContainerRef" class="settings-container">
       <!-- Tabs -->
-      <div class="settings-tabs" role="tablist" aria-label="Secciones de configuración">
-        <button
-          id="settings-tab-general"
-          type="button"
-          class="settings-tab-btn"
-          :class="{ 'is-active': activeTab === 'general' }"
-          @click="activeTab = 'general'"
+      <div class="settings-tabs-row">
+        <kbd v-if="!uiStore.isTouchDevice" class="modal-tab-keycap" aria-hidden="true">Q</kbd>
+        <div
+          class="settings-tabs"
+          :class="{ 'is-touch-compact': uiStore.isTouchDevice }"
+          role="tablist"
+          aria-label="Secciones de configuración"
         >
-          General
-        </button>
-        <button
-          id="settings-tab-hud"
-          type="button"
-          class="settings-tab-btn"
-          :class="{ 'is-active': activeTab === 'hud' }"
-          @click="activeTab = 'hud'"
-        >
-          HUD
-        </button>
-        <button
-          id="settings-tab-audio"
-          type="button"
-          class="settings-tab-btn"
-          :class="{ 'is-active': activeTab === 'audio' }"
-          @click="activeTab = 'audio'"
-        >
-          Audio
-        </button>
-        <button
-          id="settings-tab-controls"
-          type="button"
-          class="settings-tab-btn"
-          :class="{ 'is-active': activeTab === 'controls' }"
-          @click="activeTab = 'controls'"
-        >
-          Controles
-        </button>
+          <button
+            id="settings-tab-general"
+            type="button"
+            class="settings-tab-btn"
+            :class="{ 'is-active': activeTab === 'general' }"
+            @click="activeTab = 'general'"
+          >
+            General
+          </button>
+          <button
+            id="settings-tab-hud"
+            type="button"
+            class="settings-tab-btn"
+            :class="{ 'is-active': activeTab === 'hud' }"
+            @click="activeTab = 'hud'"
+          >
+            HUD
+          </button>
+          <button
+            id="settings-tab-audio"
+            type="button"
+            class="settings-tab-btn"
+            :class="{ 'is-active': activeTab === 'audio' }"
+            @click="activeTab = 'audio'"
+          >
+            Audio
+          </button>
+          <button
+            v-if="!uiStore.isTouchDevice"
+            id="settings-tab-controls"
+            type="button"
+            class="settings-tab-btn"
+            :class="{ 'is-active': activeTab === 'controls' }"
+            @click="activeTab = 'controls'"
+          >
+            Controles
+          </button>
+        </div>
+        <kbd v-if="!uiStore.isTouchDevice" class="modal-tab-keycap" aria-hidden="true">E</kbd>
       </div>
 
       <!-- TAB: GENERAL -->
@@ -473,14 +546,39 @@ const formatKeyLabel = (key: string): string => {
       </div>
 
       <!-- TAB: CONTROLES -->
-      <div v-else-if="activeTab === 'controls'" class="tab-panel">
+      <div v-else-if="!uiStore.isTouchDevice && activeTab === 'controls'" class="tab-panel">
         <p class="power-desc controls-intro">
           Hacé click en una tecla y presioná la nueva combinación (<strong>Esc</strong> para
           cancelar).
         </p>
 
+        <p v-show="keybindConflictWarning" class="keybind-conflict-warning" role="alert">
+          {{ keybindConflictWarning ?? '' }}
+        </p>
+
+        <div class="keybinds-group-title">Overworld / HUD</div>
         <div class="keybinds-list">
-          <div v-for="actionId in KEYBIND_ACTION_IDS" :key="actionId" class="keybind-row">
+          <div v-for="actionId in overworldKeybindActions" :key="actionId" class="keybind-row">
+            <span class="keybind-label">{{ KEYBIND_ACTION_LABELS[actionId] }}</span>
+            <button
+              :id="`settings-keybind-${actionId}`"
+              type="button"
+              class="keybind-btn"
+              :class="{ 'is-capturing': capturingAction === actionId }"
+              @click.stop="startCapturing(actionId)"
+            >
+              {{
+                capturingAction === actionId
+                  ? 'PRESIONÁ TECLA...'
+                  : formatKeyLabel(hudLayout.keybinds[actionId])
+              }}
+            </button>
+          </div>
+        </div>
+
+        <div class="keybinds-group-title">Combate</div>
+        <div class="keybinds-list">
+          <div v-for="actionId in battleKeybindActions" :key="actionId" class="keybind-row">
             <span class="keybind-label">{{ KEYBIND_ACTION_LABELS[actionId] }}</span>
             <button
               :id="`settings-keybind-${actionId}`"
@@ -532,11 +630,22 @@ const formatKeyLabel = (key: string): string => {
   padding: 8px 16px 16px;
 }
 
+.settings-tabs-row {
+  display: flex;
+  align-items: center;
+  gap: $spacing-sm-alt;
+  margin-block-end: 16px;
+}
+
 .settings-tabs {
   display: grid;
   gap: $spacing-sm-alt;
   grid-template-columns: repeat(4, 1fr);
-  margin-bottom: 16px;
+  flex: 1;
+
+  &.is-touch-compact {
+    grid-template-columns: repeat(3, 1fr);
+  }
 }
 
 .settings-tab-btn {
@@ -703,6 +812,25 @@ const formatKeyLabel = (key: string): string => {
 
 .controls-intro {
   margin: 0 0 12px;
+}
+
+.keybinds-group-title {
+  color: var(--yellow);
+  font-size: var(--font-9);
+  font-weight: $font-weight-bold;
+  margin-block: 10px 6px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.keybind-conflict-warning {
+  padding: 6px 10px;
+  border: 1px solid var(--red);
+  border-radius: $radius-md;
+  background: Rgb(239 68 68 / 15%);
+  color: var(--white);
+  font-size: var(--font-9);
+  margin-block: 0 10px;
 }
 
 .keybinds-list {

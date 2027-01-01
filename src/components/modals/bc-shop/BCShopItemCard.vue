@@ -25,9 +25,12 @@ interface ShopItem {
 
 interface Props {
   item: ShopItem;
+  isKbSelected?: boolean;
 }
 
-const props = defineProps<Props>();
+const props = withDefaults(defineProps<Props>(), {
+  isKbSelected: false
+});
 
 const shopStore = useShopStore();
 const gameStore = useGameStore();
@@ -75,7 +78,10 @@ const handleImageError = (e: Event): void => {
 <template>
   <div
     class="bc-shop-item-card"
-    :class="[{ locked: !isUnlocked }, 'tier-' + (item.tier || 'common')]"
+    :class="[
+      { locked: !isUnlocked, 'is-kb-selected': props.isKbSelected },
+      'tier-' + (item.tier || 'common')
+    ]"
     :style="{ '--tier-color': tierColor }"
   >
     <!-- Tier Tag (Retro Style) -->

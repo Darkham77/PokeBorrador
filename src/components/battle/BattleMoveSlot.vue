@@ -12,6 +12,8 @@ import { MOBILE_SCREEN_BREAKPOINT_PX } from '@/logic/constants/gameplay';
 import { PDEX_TYPE_COLORS as TYPE_COLORS } from '@/logic/constants/pokedexConstants';
 import { Z_LAYERS, SCALE_DEFAULT_BASE_FACTOR } from '@/logic/constants/visuals';
 import { useBattleStore } from '@/stores/battle/battle';
+import { useHudLayoutStore } from '@/stores/hudLayout';
+import { useUIStore } from '@/stores/ui';
 import type { Pokemon, Move } from '@/types/pokemon/pokemon';
 
 import {
@@ -31,6 +33,7 @@ interface Props {
   canReorder?: boolean;
   draggedIndex?: number | null;
   dragOverIndex?: number | null;
+  isKbSelected?: boolean;
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -38,7 +41,8 @@ const props = withDefaults(defineProps<Props>(), {
   playerInfo: null,
   canReorder: false,
   draggedIndex: null,
-  dragOverIndex: null
+  dragOverIndex: null,
+  isKbSelected: false
 });
 
 const GLOW_PULSE_DURATION_SEC = 0.8;
@@ -228,6 +232,22 @@ const buttonClass = computed(() => ({
 }));
 
 const isButtonDisabled = computed(() => !props.move || (!props.canReorder && isDisabled.value));
+
+const hudLayout = useHudLayoutStore();
+const uiStore = useUIStore();
+const MOVE_KEYBIND_IDS = [
+  'battle_move_1',
+  'battle_move_2',
+  'battle_move_3',
+  'battle_move_4'
+] as const;
+
+const moveKeyLabel = computed<string | null>(() => {
+  const actionId = MOVE_KEYBIND_IDS[props.index];
+  if (!actionId) return null;
+  const raw = hudLayout.keybinds[actionId];
+  return raw === ' ' ? 'ESP' : raw.toUpperCase();
+});
 </script>
 
 <template>
@@ -242,6 +262,11 @@ const isButtonDisabled = computed(() => !props.move || (!props.canReorder && isD
   >
     <!-- Weather Aura layer to prevent GSAP boxShadow overrides -->
     <div v-if="move && weatherAuraClass" class="weather-aura-overlay" :class="weatherAuraClass" />
+    <div
+      v-if="props.isKbSelected && !uiStore.isTouchDevice"
+      class="kb-focus-ring"
+      aria-hidden="true"
+    />
 
     <!-- Info Zone with Tooltip -->
     <BattleMoveInfoZone
@@ -261,6 +286,12 @@ const isButtonDisabled = computed(() => !props.move || (!props.canReorder && isD
       <template v-if="move">
         <div class="move-top">
           <span class="mv-name pixelated">{{ move.name ? formatMoveName(move.name) : '???' }}</span>
+          <kbd
+            v-if="moveKeyLabel && !uiStore.isTouchDevice"
+            class="battle-move-keycap"
+            aria-hidden="true"
+            >{{ moveKeyLabel }}</kbd
+          >
           <PokemonTypeTag :type="moveType" size="ssm" />
         </div>
 

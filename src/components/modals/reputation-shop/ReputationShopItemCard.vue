@@ -2,12 +2,10 @@
 import { computed } from 'vue';
 
 import type { ItemId } from '@/data/inventory/items';
-import { gameBus } from '@/logic/events/gameBus';
 import { getAssetUrl, ASSET_TYPES } from '@/logic/services/assetService';
 import { getItemTierLabel, getItemTierColor } from '@/logic/utils/itemTierResolver';
 import { useGameStore } from '@/stores/game';
-import { useInventoryStore } from '@/stores/inventory/inventory';
-import { useUIStore } from '@/stores/ui';
+import { useShopStore } from '@/stores/inventory/shop';
 import type { ItemTier } from '@/types/inventory/items';
 
 interface ReputationShopItem {
@@ -24,60 +22,22 @@ interface ReputationShopItem {
 
 interface Props {
   item: ReputationShopItem;
+  isKbSelected?: boolean;
 }
 
-const props = defineProps<Props>();
+const props = withDefaults(defineProps<Props>(), {
+  isKbSelected: false
+});
 
 const gameStore = useGameStore();
-const uiStore = useUIStore();
+const shopStore = useShopStore();
 
 const reputation = computed(() => {
   return Number(gameStore.state.classData?.reputation) || 0;
 });
 
 const buy = async (): Promise<void> => {
-  if (gameStore.state.playerClass !== 'entrenador') {
-    uiStore.notify('Solo los Entrenadores pueden comprar en esta tienda.', '🔒');
-    return;
-  }
-
-  if (reputation.value < props.item.repCost) {
-    uiStore.notify('No tienes suficiente Reputación.', '⚠️');
-    return;
-  }
-
-  // Deduct cost and add reward
-  if (!gameStore.state.classData) {
-    gameStore.state.classData = {
-      captureStreak: 0,
-      longestStreak: 0,
-      reputation: 0,
-      blackMarketSales: 0,
-      criminality: 0,
-      blackMarketDaily: { date: '', items: [], purchased: [] }
-    };
-  }
-  gameStore.state.classData.reputation = reputation.value - props.item.repCost;
-
-  const inventoryStore = useInventoryStore();
-  inventoryStore.addItem(props.item.givesId, props.item.givesQty);
-
-  // Chiptune/audio notification
-  try {
-    const audioStore = await import('@/stores/audio').then((m) => m.useAudioStore());
-    audioStore.play('victoryTrainer');
-  } catch (e) {
-    console.error('Audio trigger error:', e);
-  }
-
-  uiStore.notify(`¡Canjeaste ${props.item.name}!`, '🏆');
-  gameBus.emit('ITEM_BOUGHT', {
-    itemId: props.item.givesId,
-    qty: props.item.givesQty,
-    totalCost: props.item.repCost,
-    currency: 'reputation'
-  });
-  gameStore.scheduleSave();
+  await shopStore.buyReputationItem(props.item);
 };
 
 const tierLabel = computed(() => getItemTierLabel(props.item.tier));
@@ -91,7 +51,10 @@ const handleImageError = (): void => {
 <template>
   <div
     class="rep-shop-item-card"
-    :class="['tier-' + item.tier, { 'insufficient-funds': reputation < item.repCost }]"
+    :class="[
+      'tier-' + item.tier,
+      { 'insufficient-funds': reputation < item.repCost, 'is-kb-selected': props.isKbSelected }
+    ]"
     :style="{ '--tier-color': tierColor }"
   >
     <!-- Tier Tag -->

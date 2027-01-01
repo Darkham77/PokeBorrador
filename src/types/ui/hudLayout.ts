@@ -18,6 +18,12 @@ export type HudLayoutPresetId = (typeof HUD_LAYOUT_PRESET_IDS)[number];
 export const MENU_COLUMN_OPTIONS = [1, 2, 3] as const;
 export type MenuColumnCount = (typeof MENU_COLUMN_OPTIONS)[number];
 
+const KEYBOARD_CONTEXTS = ['editable', 'modal', 'battle', 'overworld'] as const;
+export type KeyboardContext = (typeof KEYBOARD_CONTEXTS)[number];
+
+const KEYBIND_CONTEXTS = ['global', 'overworld', 'battle'] as const;
+export type KeybindContext = (typeof KEYBIND_CONTEXTS)[number];
+
 export const KEYBIND_ACTION_IDS = [
   'map',
   'box',
@@ -26,7 +32,16 @@ export const KEYBIND_ACTION_IDS = [
   'pokedex',
   'team',
   'chat',
-  'menu'
+  'menu',
+  'quick_radar',
+  'battle_move_1',
+  'battle_move_2',
+  'battle_move_3',
+  'battle_move_4',
+  'battle_switch',
+  'battle_ball',
+  'battle_bag',
+  'battle_flee'
 ] as const;
 
 export type KeybindActionId = (typeof KEYBIND_ACTION_IDS)[number];
@@ -67,7 +82,16 @@ export const KEYBIND_ACTION_LABELS: Readonly<Record<KeybindActionId, string>> = 
   pokedex: 'Pokédex',
   team: 'Equipo',
   chat: 'Chat global',
-  menu: 'Menú principal'
+  menu: 'Menú principal',
+  quick_radar: 'Radar Rápido',
+  battle_move_1: 'Movimiento 1',
+  battle_move_2: 'Movimiento 2',
+  battle_move_3: 'Movimiento 3',
+  battle_move_4: 'Movimiento 4',
+  battle_switch: 'Cambiar Pokémon',
+  battle_ball: 'Lanzar Pokéball',
+  battle_bag: 'Mochila (Combate)',
+  battle_flee: 'Huir'
 };
 
 export const DEFAULT_KEYBINDS: Readonly<Record<KeybindActionId, string>> = {
@@ -78,7 +102,36 @@ export const DEFAULT_KEYBINDS: Readonly<Record<KeybindActionId, string>> = {
   pokedex: '6',
   team: 'e',
   chat: 'c',
-  menu: 'm'
+  menu: 'm',
+  quick_radar: 'r',
+  battle_move_1: '1',
+  battle_move_2: '2',
+  battle_move_3: '3',
+  battle_move_4: '4',
+  battle_switch: 'q',
+  battle_ball: 'e',
+  battle_bag: 'b',
+  battle_flee: 'x'
+};
+
+export const KEYBIND_ACTION_CONTEXT: Readonly<Record<KeybindActionId, KeybindContext>> = {
+  map: 'overworld',
+  box: 'overworld',
+  bag: 'overworld',
+  daycare: 'overworld',
+  pokedex: 'overworld',
+  team: 'overworld',
+  chat: 'overworld',
+  menu: 'overworld',
+  quick_radar: 'overworld',
+  battle_move_1: 'battle',
+  battle_move_2: 'battle',
+  battle_move_3: 'battle',
+  battle_move_4: 'battle',
+  battle_switch: 'battle',
+  battle_ball: 'battle',
+  battle_bag: 'battle',
+  battle_flee: 'battle'
 };
 
 function createDefaultWidgetConfig(): HudWidgetConfig {
@@ -110,3 +163,6 @@ export const HUD_LAYOUT_PRESET_LABELS: Readonly<Record<HudLayoutPresetId, string
   compact: 'Compacto',
   minimal: 'Minimalista'
 };
+
+export const SETTINGS_TAB_IDS = ['general', 'hud', 'audio', 'controls'] as const;
+export type SettingsTabId = (typeof SETTINGS_TAB_IDS)[number];

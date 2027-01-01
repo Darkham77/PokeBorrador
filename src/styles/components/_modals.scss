@@ -76,3 +76,21 @@
   flex: 1;
   overflow-y: auto;
 }
+
+.base-modal-card
+  .is-kb-selected:not(
+    .shop-item-card,
+    .bc-shop-item-card,
+    .rep-shop-item-card,
+    .war-shop-item-card,
+    .box-pokemon-card,
+    .inventory-item-card
+  ),
+[data-modal-spatial-root] .is-kb-selected {
+  outline: 2px solid var(--yellow);
+  outline-offset: 2px;
+
+  @media (hover: none) and (pointer: coarse) {
+    outline: none;
+  }
+}

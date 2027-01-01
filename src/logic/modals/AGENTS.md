@@ -13,6 +13,7 @@ Frontend Developers / Systems Engineers.
 
 ## Key Files
 
+- [`keyboardCoverage.ts`](./keyboardCoverage.ts): Canonical 1:1 keyboard-support coverage ledger for `MODAL_REGISTRY`.
 - `metadata.ts`: Static modal policies (`singletonPolicy`, `dismissMode`, `obscuresBackground`, `isFullscreen`).
 - `modalEngine.ts`: `@francogp/auditor/modals` runtime factory, GSAP motion resolver, and `ModalDomController` builder.
 - `registry.ts`: Consolidated `MODAL_REGISTRY` catalog.
