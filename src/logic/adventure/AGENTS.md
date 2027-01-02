@@ -19,6 +19,7 @@ World Exploration & Map Integration Team.
   2. Never attach a `gate` or `buildingGates` rule requiring a key item or story flag to the same building that grants it.
   3. Sync gauntlet completions and static encounters to `completedQuests` via O(1) lookup dictionaries (`QUEST_IDS_BY_GAUNTLET_ID`, `QUEST_IDS_BY_STATIC_ENCOUNTER_ID`).
   4. Ship both a **Contract Validator** (matching triggers & zero circular gates) and a **Fixed-Point BFS Reachability Simulator** evaluating edge gates AND `buildingGates` from the starting node through all 8 badges and the Pokémon League.
+- **Standalone Gauntlet POI Walk-and-Open Contract (`questBeaconRouting.ts`, `continentAdventureGraph.ts`, `useCroquisProductionAdapter.ts`)**: Standalone gauntlet POIs (`vermilion_port`, `cerulean_cave`) allow walking toward them via `evaluateRouteNodeEntry` while blocking direct `isFly` onto incomplete gauntlet nodes. Arrival hooks invoke `onArrivedAtNode(nodeId)` backed by `tryOpenIncompleteNodeGauntlet` to open the gauntlet upon arrival.
 
 ## Key Files
 
@@ -38,6 +39,7 @@ World Exploration & Map Integration Team.
 - [`offscreenPlayerPointer.ts`](./offscreenPlayerPointer.ts): Screen-edge indicator math keeping off-screen player markers clamped within safe HUD margins.
 - [`playerSpriteAnimator.ts`](./playerSpriteAnimator.ts): Spritesheet walk/bike/surf frame selector and preloader resolving WebP trainer sheets via `getAssetUrl`.
 - [`poiLabelScale.ts`](./poiLabelScale.ts): Pure zoom counter-scaling (`computePoiLabelZoomScale`) keeping POI/route labels legible across zoom levels and cave/mountain node predicate (`isCaveOrMountainNode`).
+- [`questBeaconRouting.ts`](./questBeaconRouting.ts): Pure quest beacon navigation resolver (`resolveQuestBeaconNavigation`) distinguishing intra-city buildings from standalone POI nodes.
 - [`regionPackage.ts`](./regionPackage.ts): Valibot parser (`assertCoordInBounds` validating waypoints and optional decimal `territoryFlagTile`), strict referential integrity & base64 LE/zone grid decoder (`parseRegionPackage`), $O(1)$ `hydrateRegionPackage`, `projectRegionPointToWorld`, and `composeMultiRegionLinks`.
 - [`routeGateGeometry.ts`](./routeGateGeometry.ts): Route gatehouse footprint and interior door portal geometry helpers.
 - [`routeGateObstacleResolver.ts`](./routeGateObstacleResolver.ts): Active overworld gate obstacle placement and blocked tile set builder.

@@ -129,7 +129,7 @@ export const KANTO_QUESTS: Readonly<Record<KantoQuestId, KantoQuestDefinition>> 
     trigger: { kind: 'gauntlet', gauntletId: 'ss_anne' },
     prerequisites: ['cape_ss_anne_ticket'],
     requiredKeyItems: ['ss_anne_ticket'],
-    travelApproachNodeIds: ['vermilion'],
+    travelApproachNodeIds: ['vermilion_port'],
     reward: {
       hms: ['cut']
     },
@@ -591,6 +591,7 @@ export const KANTO_QUESTS: Readonly<Record<KantoQuestId, KantoQuestDefinition>> 
     trigger: { kind: 'gauntlet', gauntletId: 'cerulean_cave_boss' },
     prerequisites: ['kanto_pokemon_league_champion'],
     requiredChampionTitle: true,
+    travelApproachNodeIds: ['cerulean_cave'],
     reward: {
       storyFlags: ['cerulean_cave_unlocked']
     },
@@ -607,6 +608,7 @@ export const KANTO_QUESTS: Readonly<Record<KantoQuestId, KantoQuestDefinition>> 
     trigger: { kind: 'building', buildingIdMatchers: ['oaks_lab'] },
     prerequisites: ['postgame_cerulean_anomaly'],
     requiredChampionTitle: true,
+    mapBuildingId: 'pallet_oaks_lab',
     reward: {
       keyItems: ['ss_aqua_ticket']
     },

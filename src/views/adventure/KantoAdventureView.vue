@@ -40,6 +40,7 @@ import {
   compileWildHuntEntryPlan,
   compileWildHuntReturnPlan,
   computeTravelLegDurationSec,
+  evaluateRouteNodeEntry,
   extractCityBuildingHotspots,
   findAdventureRoutes,
   getAdjacentAdventureButtons,
@@ -68,6 +69,7 @@ import {
   resolvePlayerStepFrame,
   type SpriteFrameIndex
 } from '@/logic/adventure/playerSpriteAnimator';
+import { resolveQuestBeaconNavigation } from '@/logic/adventure/questBeaconRouting';
 import { evaluateRouteGate } from '@/logic/adventure/routeGateEvaluator';
 import {
   buildActiveObstacleBlockedTileKeys,
@@ -89,6 +91,7 @@ import { getServerTime } from '@/logic/utils/timeUtils';
 import type { ActiveRoamingBirdOption } from '@/logic/war/roamingBirdEngine';
 import { useBreedingStore } from '@/stores/breeding';
 import { useHudLayoutStore } from '@/stores/hudLayout';
+import { useUIStore } from '@/stores/ui';
 import type { DayPhase } from '@/types/system/time';
 import type { AdventurePlayerAdapter } from '@/types/world/adventurePlayerAdapter';
 import {
@@ -217,6 +220,7 @@ const emit = defineEmits<{
 }>();
 
 const breedingStore = useBreedingStore();
+const uiStore = useUIStore();
 let backgroundEggTween: gsap.core.Tween | null = null;
 
 function clearBackgroundEggTimer(): void {
@@ -1317,24 +1321,14 @@ function appendLegListToTimeline(
 }
 
 function canEnterRouteNodes(nodeIds: readonly DisplayText[], isFly = false): boolean {
-  const isRemoteTravel = isFly || nodeIds.length > 2;
-  const getBlockReason = playerAdapter.value.getNodeEntryBlockReason;
-  const guard = playerAdapter.value.beforeEnterNode;
-
-  for (let idx = 1; idx < nodeIds.length; idx += 1) {
-    const nodeId = nodeIds[idx];
-    if (!nodeId) continue;
-
-    if (isRemoteTravel && getBlockReason) {
-      const reason = getBlockReason(nodeId);
-      if (reason) {
-        showActionAlert(`🔒 ${reason}`);
-        return false;
-      }
-      continue;
-    }
-
-    if (guard && !guard(nodeId)) return false;
+  const blockReason = evaluateRouteNodeEntry({
+    nodeIds,
+    isFly,
+    getNodeEntryBlockReason: playerAdapter.value.getNodeEntryBlockReason
+  });
+  if (blockReason) {
+    showActionAlert(`🔒 ${blockReason}`);
+    return false;
   }
   return true;
 }
@@ -1396,6 +1390,7 @@ function executeTravelRoute(route: AdventurePlannedRoute): void {
       planningTargetId.value = null;
       setStatus('Estacionado', false);
       enterParkedMode();
+      playerAdapter.value.onArrivedAtNode?.(destinationId);
     }
   });
 
@@ -1551,7 +1546,6 @@ function confirmFlyTravel(): void {
 
 function travelToAdjacent(targetId: DisplayText): void {
   if (!ensureHealthyTeamToAct()) return;
-  if (playerAdapter.value.beforeEnterNode && !playerAdapter.value.beforeEnterNode(targetId)) return;
   const graph = worldGraph.value;
   if (!graph || isMoving.value) return;
 
@@ -2421,49 +2415,25 @@ function planTravelToQuestBeacon(beacon: AdventureQuestBeacon): void {
   const graph = worldGraph.value;
   if (!graph) return;
 
-  let resolvedNodeId: DisplayText | null = null;
-
-  if (beacon.travelNodeIds && beacon.travelNodeIds.length > 0) {
-    let bestCost = Infinity;
-    for (const candidate of beacon.travelNodeIds) {
-      if (!graph.nodesById.has(candidate)) continue;
-      if (candidate === currentNodeId.value) {
-        resolvedNodeId = candidate;
-        break;
-      }
-      const res = findAdventureRoutes(
+  const action = resolveQuestBeaconNavigation({
+    beacon,
+    currentNodeId: currentNodeId.value,
+    graph,
+    findRoutes: (from, to) =>
+      findAdventureRoutes(
         graph,
-        currentNodeId.value,
-        candidate,
+        from,
+        to,
         playerInventory.value,
         discoveredSet.value,
         activeGateContext.value,
         { bypassFlyDiscovery: Boolean(playerAdapter.value.isDebugFlyEnabled?.value) }
-      );
-      const cost = res.routes[0]?.totalCost ?? Infinity;
-      if (cost < bestCost) {
-        bestCost = cost;
-        resolvedNodeId = candidate;
-      }
-    }
-  }
+      ).routes
+  });
 
-  if (!resolvedNodeId && beacon.buildingId) {
-    for (const node of graph.nodes) {
-      const hasBuilding =
-        node.urbanLayout?.buildings?.some((b) => b.id === beacon.buildingId) ||
-        node.routeHotspots?.some((h) => h.id === beacon.buildingId);
-      if (hasBuilding) {
-        resolvedNodeId = node.id;
-        break;
-      }
-    }
-  }
-
-  const finalNodeId = resolvedNodeId ?? beacon.nodeId;
-  if (finalNodeId === currentNodeId.value && beacon.buildingId) {
+  if (action.kind === 'interact_building') {
     if (isPlanning.value) cancelPlanning();
-    const hotspot = activeBuildingHotspotsById.value.get(beacon.buildingId);
+    const hotspot = activeBuildingHotspotsById.value.get(action.buildingId);
     if (hotspot) {
       handleBuildingInteraction({
         poiId: hotspot.poiId,
@@ -2475,8 +2445,14 @@ function planTravelToQuestBeacon(beacon: AdventureQuestBeacon): void {
       });
       return;
     }
+    planTravel(beacon.nodeId);
+    return;
   }
-  planTravel(finalNodeId);
+
+  planTravel(action.targetNodeId);
+  if (action.targetNodeId === currentNodeId.value) {
+    playerAdapter.value.onArrivedAtNode?.(action.targetNodeId);
+  }
 }
 
 defineExpose({

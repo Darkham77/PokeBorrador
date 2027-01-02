@@ -35,6 +35,7 @@ import type {
 } from '@/types/pokemon/pokemon';
 import type { GameState, GenderId, FactionId } from '@/types/system/game';
 import type { DayPhase } from '@/types/system/time';
+import type { GauntletId } from '@/types/world/adventure';
 
 export interface WorldMap {
   id: MapRouteId;
@@ -96,6 +97,8 @@ export interface BattleOptions {
   cannotEscape?: boolean;
   uncatchable?: boolean;
   isGauntlet?: boolean;
+  gauntletId?: GauntletId | null;
+  gauntletFloorIndex?: number | null;
   trainerQuote?: DisplayText;
   fixedCycle?: DayPhase;
   fixedWeather?: WeatherId;

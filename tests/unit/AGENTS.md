@@ -55,4 +55,5 @@ Frontend Developers / Systems Engineers.
 - [ui/](./ui/AGENTS.md): Unit tests for UI hotkeys and modal navigation.
 - [views/](./views/AGENTS.md): Domain module documentation for views.
 - [adventure/](./adventure/AGENTS.md): Unit test suites covering adventure engines, dungeon gauntlets, and Kanto progression mechanics.
+- [auditors/](./auditors/AGENTS.md): Static and AST-level auditor regression tests for Vue templates and frontend contracts.
 - [world/](./world/AGENTS.md): Domain module documentation for world.

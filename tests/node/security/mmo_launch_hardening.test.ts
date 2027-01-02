@@ -104,12 +104,12 @@ describe('MMO Launch Hardening Regressions', () => {
     assert.equal(next.actionStreakDays, 1);
   });
 
-  it('fixes Cerulean Cave gate to campeon_kanto and S.S. Anne approach to vermilion', () => {
+  it('fixes Cerulean Cave gate to campeon_kanto and S.S. Anne approach to vermilion_port', () => {
     const cave = OFFICIAL_KANTO_METADATA.progressionGates.ceruleanCave;
     assert.ok(
       cave?.conditions.some((c) => c.kind === 'story_flag' && c.flagId === 'campeon_kanto')
     );
-    assert.deepEqual(KANTO_QUESTS.vermilion_hm_cut.travelApproachNodeIds, ['vermilion']);
+    assert.deepEqual(KANTO_QUESTS.vermilion_hm_cut.travelApproachNodeIds, ['vermilion_port']);
   });
 
   it('keeps daycare berries, destinyknot, and vigor items active and verifies all mission rewards are active', () => {

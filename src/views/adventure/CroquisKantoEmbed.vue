@@ -424,29 +424,31 @@ async function handleStartGauntletFloor(): Promise<void> {
   isGauntletBattleInFlight.value = true;
   lastGauntletWinner.value = null;
 
+  const sharedBattleOptions = {
+    isGauntlet: true,
+    gauntletId: def.id,
+    gauntletFloorIndex: gauntletStore.runState.currentFloorIndex,
+    cannotEscape: true,
+    wasSearching: false,
+    enemyTeam,
+    locationId: def.battleLocationId
+  };
+
   if (floor.kind === 'wild_boss') {
     await battleStore.startBattle(lead, {
+      ...sharedBattleOptions,
       isTrainer: false,
-      isGauntlet: true,
-      uncatchable: Boolean(floor.uncatchable),
-      cannotEscape: true,
-      wasSearching: false,
-      enemyTeam,
-      locationId: def.battleLocationId
+      uncatchable: Boolean(floor.uncatchable)
     });
     return;
   }
 
   await battleStore.startBattle(lead, {
+    ...sharedBattleOptions,
     isTrainer: true,
-    isGauntlet: true,
-    cannotEscape: true,
-    wasSearching: false,
     trainerName: floor.trainerName,
     trainerSprite: floor.spriteId,
-    trainerQuote: floor.quote,
-    enemyTeam,
-    locationId: def.battleLocationId
+    trainerQuote: floor.quote
   });
 }
 
@@ -540,6 +542,16 @@ function recoverFromWhiteoutIfNeeded(): void {
     kantoViewRef.value?.teleportToNode(recoveryNodeId);
   }
 }
+
+watch(
+  () => Boolean(battleStore.isBattleActive && battleStore.state?.isGauntlet),
+  (inGauntletBattle) => {
+    if (inGauntletBattle) {
+      isGauntletBattleInFlight.value = true;
+    }
+  },
+  { immediate: true }
+);
 
 watch(
   () => battleStore.state?.winnerResult,

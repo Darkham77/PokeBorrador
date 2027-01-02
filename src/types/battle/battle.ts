@@ -13,6 +13,7 @@ import type { Inventory } from '@/types/inventory/items';
 import type { LeagueRunPokemonMetric } from '@/types/league/league';
 import type { Pokemon, PokemonMoveId } from '@/types/pokemon/pokemon';
 import type { PlayerClassId, GenderId } from '@/types/system/game';
+import type { GauntletId } from '@/types/world/adventure';
 
 /** Canonical Showdown PRNG 4-word integer seed tuple ([w, x, y, z]) */
 export type NumericSeed = [number, number, number, number];
@@ -232,6 +233,8 @@ export interface BattleState {
   fled?: boolean;
   uncatchable?: boolean;
   isGauntlet?: boolean;
+  gauntletId?: GauntletId | null;
+  gauntletFloorIndex?: number | null;
   turn?: BattleSide | null;
   isCapture?: boolean;
   capturedPokemon?: Pokemon;

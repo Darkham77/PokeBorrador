@@ -2709,3 +2709,28 @@ export function resolveAdventureNodeLocationBoxes(
     }
   ];
 }
+
+export interface EvaluateRouteNodeEntryParams {
+  readonly nodeIds: readonly string[];
+  readonly isFly: boolean;
+  readonly getNodeEntryBlockReason?: (nodeId: string) => string | null;
+}
+
+/**
+ * Evaluates whether a planned route may start moving, returning a block reason or null.
+ * Flying directly onto an uncompleted gauntlet entry node is blocked, while
+ * walking allows reaching the destination POI so its arrival hook triggers upon arrival.
+ */
+export function evaluateRouteNodeEntry(params: EvaluateRouteNodeEntryParams): string | null {
+  const { nodeIds, isFly, getNodeEntryBlockReason } = params;
+  if (!getNodeEntryBlockReason) return null;
+
+  const endExclusive = isFly ? nodeIds.length : Math.max(1, nodeIds.length - 1);
+  for (let idx = 1; idx < endExclusive; idx += 1) {
+    const nodeId = nodeIds[idx];
+    if (!nodeId) continue;
+    const reason = getNodeEntryBlockReason(nodeId);
+    if (reason) return reason;
+  }
+  return null;
+}

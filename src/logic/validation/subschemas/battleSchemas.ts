@@ -15,9 +15,12 @@ import {
   optional,
   nullable,
   literal,
+  picklist,
   unknown,
   type InferOutput
 } from 'valibot';
+
+import { GAUNTLET_IDS } from '@/types/world/adventure';
 
 import { pokemonSchema } from './pokemonSchemas.ts';
 
@@ -79,6 +82,10 @@ export const battleMinigameSchema = union([literal('fishing'), literal('archaeol
 
 export const activeBattleSchema = object({
   isGym: boolean(),
+  isGauntlet: optional(boolean()),
+  gauntletId: optional(nullable(picklist(GAUNTLET_IDS))),
+  gauntletFloorIndex: optional(nullable(number())),
+  uncatchable: optional(boolean()),
   isLeague: optional(boolean()),
   isGuardian: optional(boolean()),
   guardianSpawnId: optional(nullable(string())),

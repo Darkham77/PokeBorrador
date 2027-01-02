@@ -464,13 +464,21 @@ export function useCroquisProductionAdapter(): CroquisProductionAdapter {
     return `No podés viajar a ${def.name} hasta superar su prueba. Acercate a la entrada para iniciar la mazmorra.`;
   }
 
-  function beforeEnterNode(nodeId: string): boolean {
+  function tryOpenIncompleteNodeGauntlet(nodeId: string): boolean {
     const gauntletId = getGauntletIdForNode(nodeId);
     if (gauntletId && !gauntletStore.completedIds.has(gauntletId)) {
       gauntletStore.openGauntlet(gauntletId);
-      return false;
+      return true;
     }
-    return true;
+    return false;
+  }
+
+  function onArrivedAtNode(nodeId: string): void {
+    tryOpenIncompleteNodeGauntlet(nodeId);
+  }
+
+  function beforeEnterNode(nodeId: string): boolean {
+    return !tryOpenIncompleteNodeGauntlet(nodeId);
   }
 
   function blockIncompleteRouteGauntlet(routeId: string): boolean {
@@ -872,6 +880,7 @@ export function useCroquisProductionAdapter(): CroquisProductionAdapter {
     onGateObstacleClick,
     getNodeEntryBlockReason,
     beforeEnterNode,
+    onArrivedAtNode,
     handleWhiteoutIfNeeded
   };
 }

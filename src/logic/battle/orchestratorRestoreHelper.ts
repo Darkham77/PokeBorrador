@@ -154,9 +154,19 @@ function populateRestoredProgressFlags(d: RestorableBattlePayload): void {
   d.escapeAttempts = typeof d.escapeAttempts === 'number' ? d.escapeAttempts : 0;
 
   const isSpecialLock = Boolean(
-    d.isTrainer || d.isGym || d.isPvP || d.isGuardian || d.isLeague || d.isWarDefender
+    d.isTrainer ||
+    d.isGym ||
+    d.isPvP ||
+    d.isGuardian ||
+    d.isLeague ||
+    d.isWarDefender ||
+    d.isGauntlet
   );
   d.cannotEscape = isSpecialLock ? Boolean(d.cannotEscape) : false;
+  d.isGauntlet = Boolean(d.isGauntlet);
+  d.uncatchable = Boolean(d.uncatchable);
+  d.gauntletId = d.gauntletId ?? null;
+  d.gauntletFloorIndex = typeof d.gauntletFloorIndex === 'number' ? d.gauntletFloorIndex : null;
   d.enemyInventory = d.enemyInventory ? { ...d.enemyInventory } : {};
   d.stolenResources = d.stolenResources || { money: 0, items: {} };
 }

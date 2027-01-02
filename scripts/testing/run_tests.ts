@@ -1,5 +1,6 @@
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
+import os from 'node:os';
 /**
  * @file run_tests.ts
  * @description Testing orchestrator script with multi-platform Docker auto-discovery,
@@ -96,6 +97,15 @@ async function setupTestEnvironment(dockerInfo: DockerDiscovery): Promise<{
 
 const EXIT_CODE_SIGINT = 130 as const;
 const EXIT_CODE_SIGTERM = 143 as const;
+const MIN_VITEST_WORKERS = 2 as const;
+const MAX_VITEST_WORKERS = 4 as const;
+const CPU_TO_WORKER_DIVISOR = 4 as const;
+
+function resolveVitestMaxWorkers(): string {
+  const cpuCount = typeof os.availableParallelism === 'function' ? os.availableParallelism() : 4;
+  const balanced = Math.floor(cpuCount / CPU_TO_WORKER_DIVISOR);
+  return String(Math.max(MIN_VITEST_WORKERS, Math.min(MAX_VITEST_WORKERS, balanced)));
+}
 
 function registerCleanupSignals(cleanupContainer: () => void): void {
   process.on('SIGINT', () => {
@@ -121,11 +131,15 @@ function executeVitestSuite(
   options: VitestCliOptions,
   childEnv: Record<DisplayText, string>
 ): number {
+  const maxWorkers = resolveVitestMaxWorkers();
   if (!options.project && !options.coverage && !options.filter) {
     console.log(
       styleText(
         'bold',
-        styleText('cyan', '📦 [1/2] Ejecutando suite de tests unitarios y componentes (unit)...')
+        styleText(
+          'cyan',
+          `📦 [1/2] Ejecutando suite de tests unitarios y componentes (unit, maxWorkers=${maxWorkers})...`
+        )
       )
     );
     const unitProcess = spawnSync(
@@ -135,7 +149,9 @@ function executeVitestSuite(
         './node_modules/vitest/vitest.mjs',
         'run',
         '--project',
-        'unit'
+        'unit',
+        '--maxWorkers',
+        maxWorkers
       ],
       { stdio: 'inherit', env: childEnv }
     );
@@ -146,7 +162,10 @@ function executeVitestSuite(
     console.log(
       styleText(
         'bold',
-        styleText('cyan', '\n📦 [2/2] Ejecutando suite de tests de lógica y persistencia (node)...')
+        styleText(
+          'cyan',
+          `\n📦 [2/2] Ejecutando suite de tests de lógica y persistencia (node, maxWorkers=${maxWorkers})...`
+        )
       )
     );
     const nodeProcess = spawnSync(
@@ -156,7 +175,9 @@ function executeVitestSuite(
         './node_modules/vitest/vitest.mjs',
         'run',
         '--project',
-        'node'
+        'node',
+        '--maxWorkers',
+        maxWorkers
       ],
       { stdio: 'inherit', env: childEnv }
     );
@@ -169,7 +190,7 @@ function executeVitestSuite(
     ? ['--allow-inspector', ...BASE_NODE_RUN_ARGS]
     : [...BASE_NODE_RUN_ARGS];
 
-  const vitestArgs = ['run'];
+  const vitestArgs = ['run', '--maxWorkers', maxWorkers];
   if (options.project) {
     vitestArgs.push('--project', options.project);
   }

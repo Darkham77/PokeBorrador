@@ -24,7 +24,7 @@ import type { MapLocation } from '@/types/pokemon/encounters';
 import type { Pokemon } from '@/types/pokemon/pokemon';
 import { isGenderId, type GenderId, type PlayerClassId } from '@/types/system/game';
 import type { BattleOptions } from '@/types/system/stores.ts';
-import type { FishingRodTier } from '@/types/world/adventure';
+import type { FishingRodTier, GauntletId } from '@/types/world/adventure';
 
 import {
   isWeatherId,
@@ -95,6 +95,8 @@ function resolveDifficultyAndReward(options: BattleOptions): {
 export interface ExtractedBattleConfig {
   isGym: boolean;
   isGauntlet: boolean;
+  gauntletId: GauntletId | null;
+  gauntletFloorIndex: number | null;
   isLeague: boolean;
   isGuardian: boolean;
   guardianSpawnId: string | undefined;
@@ -159,6 +161,8 @@ export function extractBattleConfig(options: BattleOptions): ExtractedBattleConf
   return {
     isGym,
     isGauntlet: Boolean(options.isGauntlet || battleOptions.isGauntlet),
+    gauntletId: options.gauntletId ?? battleOptions.gauntletId ?? null,
+    gauntletFloorIndex: options.gauntletFloorIndex ?? battleOptions.gauntletFloorIndex ?? null,
     isLeague: Boolean(options.isLeague || battleOptions.isLeague),
     isGuardian: Boolean(options.isGuardian || battleOptions.isGuardian),
     guardianSpawnId: options.guardianSpawnId,
@@ -393,6 +397,8 @@ export function buildInitialBattleState(p: BuildBattleStateParams): BattleState 
     cannotEscape: cfg.cannotEscape || Boolean(battleOptions.cannotEscape),
     uncatchable: Boolean(options.uncatchable || battleOptions.uncatchable),
     isGauntlet: Boolean(options.isGauntlet || battleOptions.isGauntlet),
+    gauntletId: cfg.gauntletId,
+    gauntletFloorIndex: cfg.gauntletFloorIndex,
     weather,
     playerTeamIndex: effectivePlayerTeam.indexOf(playerPoke),
     enemyTeamIndex: 0,

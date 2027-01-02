@@ -10,6 +10,7 @@ import { compareSemVer } from '@/logic/utils/semver';
 import type { useAuthStore } from '@/stores/auth';
 import type { useBattleStore } from '@/stores/battle/battle';
 import type { useGameStore } from '@/stores/game';
+import { useGauntletStore } from '@/stores/gauntlet';
 import type { useLoadingStore } from '@/stores/loading';
 import type { useProfileStore } from '@/stores/player/profile';
 import type { useQuestsStore } from '@/stores/quests';
@@ -130,7 +131,7 @@ async function validateAppAndDbCompatibility(
   return true;
 }
 
-async function restoreActiveCombatOrMap(
+export async function restoreActiveCombatOrMap(
   gameStore: ReturnType<typeof useGameStore>,
   battleStore: ReturnType<typeof useBattleStore>,
   router: Router,
@@ -158,7 +159,26 @@ async function restoreActiveCombatOrMap(
       await gameStore.save(false);
     } else {
       logger.info('App', 'Detectado combate persistente. Restaurando estado...');
-      await battleStore.restoreBattle(gameStore.state.activeBattle);
+      const active = gameStore.state.activeBattle;
+      if (active.isGauntlet) {
+        const gauntletId = active.gauntletId;
+        const floorIndex = active.gauntletFloorIndex;
+        const restored =
+          gauntletId && typeof floorIndex === 'number'
+            ? useGauntletStore().restoreRunState(gauntletId, floorIndex)
+            : false;
+        if (!restored) {
+          logger.warn(
+            'App',
+            'Estado de gauntlet persistido inválido. Abortando combate y regresando al mapa.'
+          );
+          gameStore.state.activeBattle = null;
+          await gameStore.save(false);
+          await router.replace('/game/map');
+          return;
+        }
+      }
+      await battleStore.restoreBattle(active);
     }
   }
 }

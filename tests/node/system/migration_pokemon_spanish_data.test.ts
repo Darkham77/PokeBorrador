@@ -347,18 +347,21 @@ describe('Exhaustive Multi-Engine & Multi-Table Data Migration Suite (2026090901
   async function clonePublicSchemaToTestSchema(
     sql: ReturnType<typeof postgres>,
     schema: string
-  ): Promise<void> {
+  ): Promise<string[]> {
     const tables = await sql`
     SELECT table_name 
     FROM information_schema.tables 
     WHERE table_schema = 'public' AND table_type = 'BASE TABLE'
   `;
+    const clonedTables: string[] = [];
     for (const t of tables) {
       const tName = t.table_name as string;
       if (tName !== '_migrations') {
         await sql.unsafe(`CREATE TABLE ${schema}.${tName} (LIKE public.${tName} INCLUDING ALL)`);
+        clonedTables.push(tName);
       }
     }
+    return clonedTables;
   }
 
   function parseJsonOrNull(sql: any, val: unknown): unknown {
@@ -439,18 +442,56 @@ describe('Exhaustive Multi-Engine & Multi-Table Data Migration Suite (2026090901
 
   async function applyPendingMigrationsPostgres(
     sql: ReturnType<typeof postgres>,
-    appliedSet: Set<string>
+    appliedSet: Set<string>,
+    schema: string,
+    clonedTables: string[]
   ): Promise<void> {
+    const tableTargets = [...new Set([...clonedTables, 'trainer_public_profiles'])];
+    const tablePattern =
+      tableTargets.length > 0
+        ? new RegExp(`\\bpublic\\.(${tableTargets.join('|')})\\b`, 'g')
+        : null;
+    const objectDdlPattern =
+      /\b(CREATE(?:\s+OR\s+REPLACE)?\s+(?:FUNCTION|VIEW)|DROP\s+(?:FUNCTION|VIEW)(?:\s+IF\s+EXISTS)?|ALTER\s+VIEW)\s+public\.([a-zA-Z_][a-zA-Z0-9_]*)\b/gi;
+    const createdFnDeclPattern =
+      /\bCREATE(?:\s+OR\s+REPLACE)?\s+FUNCTION\s+public\.([a-zA-Z_][a-zA-Z0-9_]*)\b/gi;
+    const executeFnPattern =
+      /\b(EXECUTE\s+(?:FUNCTION|PROCEDURE))\s+public\.([a-zA-Z_][a-zA-Z0-9_]*)\b/gi;
+    const topLevelFnAclPattern =
+      /^(?:REVOKE|GRANT)\s+[^;]*?\bON\s+FUNCTION\s+public\.([a-zA-Z_][a-zA-Z0-9_]*)\b[^;]*;/gim;
+    const topLevelAlterFnPattern =
+      /^ALTER\s+FUNCTION\s+public\.([a-zA-Z_][a-zA-Z0-9_]*)\b[^;]*;/gim;
+    const indentedOnFnPattern = /\bON\s+FUNCTION\s+public\.([a-zA-Z_][a-zA-Z0-9_]*)\b/gi;
+    const createdFunctions = new Set<string>();
     let appliedCount = 0;
     for (const migration of DATABASE_MIGRATIONS) {
       if (appliedSet.has(migration.id)) continue;
 
       const pgFile = path.resolve('database/migrations', `${migration.id}.sql`);
       let sqlSource = fs.readFileSync(pgFile, 'utf-8');
-      sqlSource = sqlSource.replace(
-        /public\.(game_saves|profiles|trade_offers|claim_queue|market_listings|war_defenders|passive_teams|system_config|competition_entries|events_config|war_factions|war_coins|daycare_upgrades|ranked_queue|guardian_captures|war_dominance|trainer_public_profiles)\b/g,
-        '$1'
+      if (tablePattern) {
+        sqlSource = sqlSource.replace(tablePattern, `${schema}.$1`);
+      }
+      for (const match of sqlSource.matchAll(createdFnDeclPattern)) {
+        const fnName = match[1];
+        if (fnName) createdFunctions.add(fnName.toLowerCase());
+      }
+      sqlSource = sqlSource.replaceAll("to_regprocedure('public.", `to_regprocedure('${schema}.`);
+      sqlSource = sqlSource.replace(objectDdlPattern, `$1 ${schema}.$2`);
+      sqlSource = sqlSource.replace(executeFnPattern, (fullMatch, prefix: string, fnName: string) =>
+        createdFunctions.has(fnName.toLowerCase()) ? `${prefix} ${schema}.${fnName}` : fullMatch
       );
+      sqlSource = sqlSource.replace(topLevelFnAclPattern, (fullMatch, fnName: string) =>
+        createdFunctions.has(fnName.toLowerCase())
+          ? fullMatch.replace(/\bON\s+FUNCTION\s+public\./i, `ON FUNCTION ${schema}.`)
+          : ''
+      );
+      sqlSource = sqlSource.replace(topLevelAlterFnPattern, (fullMatch, fnName: string) =>
+        createdFunctions.has(fnName.toLowerCase())
+          ? fullMatch.replace(/\bALTER\s+FUNCTION\s+public\./i, `ALTER FUNCTION ${schema}.`)
+          : ''
+      );
+      sqlSource = sqlSource.replace(indentedOnFnPattern, `ON FUNCTION ${schema}.$1`);
 
       await sql.unsafe(sqlSource);
       appliedCount++;
@@ -597,7 +638,7 @@ describe('Exhaustive Multi-Engine & Multi-Table Data Migration Suite (2026090901
     await sql.unsafe(`CREATE SCHEMA ${schema}`);
 
     try {
-      await clonePublicSchemaToTestSchema(sql, schema);
+      const clonedTables = await clonePublicSchemaToTestSchema(sql, schema);
       await sql.unsafe(`SET search_path TO ${schema}, public`);
 
       const rawBackup = JSON.parse(fs.readFileSync(backupPath, 'utf8'));
@@ -607,7 +648,7 @@ describe('Exhaustive Multi-Engine & Multi-Table Data Migration Suite (2026090901
       const appliedSet = new Set(
         ((bData._migrations || []) as unknown as { id: string }[]).map((r) => r.id)
       );
-      await applyPendingMigrationsPostgres(sql, appliedSet);
+      await applyPendingMigrationsPostgres(sql, appliedSet, schema, clonedTables);
 
       await validatePostgresSaves(sql);
       await validatePostgresTrades(sql);

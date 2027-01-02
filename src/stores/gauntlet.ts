@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia';
 import { computed, ref } from 'vue';
 
-import { type GauntletId } from '@/data/world/kantoGauntlets';
+import { KANTO_GAUNTLETS, type GauntletId } from '@/data/world/kantoGauntlets';
 import { KANTO_QUESTS } from '@/data/world/kantoQuests';
 import {
   INITIAL_GAUNTLET_RUN_STATE,
@@ -133,6 +133,25 @@ export const useGauntletStore = defineStore('gauntlet', () => {
     isModalOpen.value = false;
   }
 
+  function restoreRunState(gauntletId: GauntletId, floorIndex: number): boolean {
+    const def = KANTO_GAUNTLETS[gauntletId];
+    if (
+      !def ||
+      !Number.isInteger(floorIndex) ||
+      floorIndex < 0 ||
+      floorIndex >= def.floors.length
+    ) {
+      return false;
+    }
+    runState.value = {
+      gauntletId,
+      currentFloorIndex: floorIndex,
+      status: 'active'
+    };
+    isModalOpen.value = false;
+    return true;
+  }
+
   function resetCompletedGauntlets(): void {
     const currentProgress = gameStore.state.kantoProgress ?? EMPTY_KANTO_PROGRESS;
     gameStore.state.kantoProgress = {
@@ -152,6 +171,7 @@ export const useGauntletStore = defineStore('gauntlet', () => {
     closeModal,
     markFloorWon,
     markRunExited,
+    restoreRunState,
     resetCompletedGauntlets
   };
 });

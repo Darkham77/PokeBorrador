@@ -12,6 +12,7 @@ Core Architecture & Testing Team.
 
 ## Key Files
 
+- `gauntletReloadPersistence.spec.ts`: Unit and reload persistence checks for gauntlet battle serialization, Valibot schema validation, and session restoration.
 - `obedienceEngine.test.ts`: Hermetic tests for badge obedience caps, `+10%` per-level disobedience chance, lazy roll consumption, and localized loafing outcomes.
 
 ## Work Guidance

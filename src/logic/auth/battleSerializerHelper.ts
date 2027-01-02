@@ -22,11 +22,16 @@ import type {
 import type { Inventory } from '@/types/inventory/items';
 import type { Pokemon } from '@/types/pokemon/pokemon';
 import type { GameState } from '@/types/system/game';
+import type { GauntletId } from '@/types/world/adventure';
 
 const DEFAULT_POKEMON_FRIENDSHIP_FALLBACK = 70;
 
 export interface ActiveBattleSerialized {
   isGym: boolean;
+  isGauntlet?: boolean;
+  gauntletId?: GauntletId | null;
+  gauntletFloorIndex?: number | null;
+  uncatchable?: boolean;
   isLeague?: boolean;
   isGuardian?: boolean;
   guardianSpawnId?: string | null;
@@ -113,6 +118,10 @@ type BattleSerializeInput = BattleState & Partial<ActiveBattleSerialized> & { en
 
 function serializeBattleTrainerMeta(battle: BattleSerializeInput): {
   isGym: boolean;
+  isGauntlet: boolean;
+  gauntletId: GauntletId | null;
+  gauntletFloorIndex: number | null;
+  uncatchable: boolean;
   isLeague: boolean;
   isGuardian: boolean;
   guardianSpawnId: string | null;
@@ -134,6 +143,11 @@ function serializeBattleTrainerMeta(battle: BattleSerializeInput): {
   );
   return {
     isGym: battle.isGym || false,
+    isGauntlet: Boolean(battle.isGauntlet),
+    gauntletId: battle.gauntletId ?? null,
+    gauntletFloorIndex:
+      typeof battle.gauntletFloorIndex === 'number' ? battle.gauntletFloorIndex : null,
+    uncatchable: Boolean(battle.uncatchable),
     isLeague: Boolean(battle.isLeague),
     isGuardian: Boolean(battle.isGuardian),
     guardianSpawnId: battle.guardianSpawnId ?? null,

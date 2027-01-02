@@ -523,6 +523,8 @@ export const KANTO_GAUNTLETS: Readonly<Record<GauntletId, GauntletDefinition>> =
     icon: '🧬',
     backdropKey: 'maps_battle/cuevaceleste.webp',
     battleLocationId: 'cerulean_cave',
+    entryNodeId: 'cerulean_cave',
+    fallbackSafeNodeId: 'cerulean',
     buildingIdMatchers: ['cerulean_cave'],
     requirements: { requiredChampionTitle: true },
     floors: [

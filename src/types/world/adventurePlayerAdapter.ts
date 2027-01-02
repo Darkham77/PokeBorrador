@@ -61,4 +61,5 @@ export interface AdventurePlayerAdapter {
   ): boolean | string;
   getNodeEntryBlockReason?(nodeId: DisplayText): string | null;
   beforeEnterNode?(nodeId: DisplayText): boolean;
+  onArrivedAtNode?(nodeId: DisplayText): void;
 }
